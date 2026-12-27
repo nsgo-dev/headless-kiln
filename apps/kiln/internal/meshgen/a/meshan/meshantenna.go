@@ -37,7 +37,7 @@ func mantDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "antenna `style`: yagi, cell, military, broadcast, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "antenna `style`: yagi, cell, military, broadcast, or scifi; kiln gen mesh radiotower is the full version of cell and broadcast")
 	fs.Float64Var(&height, "height", defaults.Height, "overall antenna mast `height` in meters (0 uses style default: 3.5 yagi/military, 10.0 cell/broadcast, 6.0 scifi; range 0.8..60.0)")
 	fs.IntVar(&elements, "elements", defaults.Elements, "number of Yagi cross-rods, sector panels, radials, dipole bays, or emitter rings (3..12)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate top aviation/signal beacon light")

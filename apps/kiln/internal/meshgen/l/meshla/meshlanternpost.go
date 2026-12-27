@@ -77,7 +77,7 @@ func mlnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mlnpDefaultStyle, "lantern post `style`: timber, victorian, or elven")
+	fs.StringVar(&style, "style", mlnpDefaultStyle, "lantern post `style`: timber, victorian, or elven; kiln gen mesh streetlamp is the full version of victorian")
 	fs.Float64Var(&height, "height", mlnpDefaultHeight, "overall post `height` in metres (0 uses style default: 3.2 timber, 3.6 victorian, 3.8 elven)")
 	fs.Float64Var(&width, "width", mlnpDefaultWidth, "overall lateral `width` in metres (0 preserves style proportion)")
 	fs.Float64Var(&depth, "depth", mlnpDefaultDepth, "overall `depth` in metres (0 preserves style proportion)")

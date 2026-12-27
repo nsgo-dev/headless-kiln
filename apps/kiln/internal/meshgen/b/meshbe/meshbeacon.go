@@ -13,7 +13,7 @@ import (
 
 var MeshbeaconCommand = &clikit.Command{
 	Name:    "meshbeacon",
-	Summary: "Generate procedural sci-fi, radio, buoy, pylon, and signal-fire beacon GLBs",
+	Summary: "Generate procedural sci-fi, radio, buoy, pylon, and signal-fire beacon GLBs that mark an objective, with a light pillar above it on demand",
 	Define:  mbcnDefine,
 }
 
@@ -39,7 +39,7 @@ func mbcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "beacon `style`: scifi, radio, buoy, pylon, or signal")
+	fs.StringVar(&style, "style", defaults.Style, "beacon `style`: scifi, radio, buoy, pylon, or signal; kiln gen mesh radiotower is the full version of radio, kiln gen mesh buoy of buoy, kiln gen mesh bonfire of signal and kiln gen mesh pylonscifi of pylon")
 	fs.Float64Var(&height, "height", defaults.Height, "overall beacon `height` in meters (> 0)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "base footprint `radius` in meters (> 0)")
 	fs.BoolVar(&active, "active", defaults.Active, "illuminate the emissive beacon core, lantern, or signal fire")

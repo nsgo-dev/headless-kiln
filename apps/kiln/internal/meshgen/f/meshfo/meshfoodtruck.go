@@ -81,7 +81,7 @@ func mfdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mfdtDefaultPreset, "food truck `style`: taco, coffee, ramen, icecream, burger, or cyber")
+	fs.StringVar(&preset, "style", mfdtDefaultPreset, "food truck `style`: taco, coffee, ramen, icecream, burger, or cyber; kiln gen mesh icecreamtruck is the full version of icecream")
 	fs.Float64Var(&scale, "scale", mfdtDefaultScale, "uniform `scale` multiplier (> 0)")
 	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: open side serving hatch and fold-down counter")
 	fs.BoolVar(&lit, "lit", true, "include warm lit serving window, headlights, lanterns, and menu sign")

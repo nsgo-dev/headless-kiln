@@ -74,7 +74,7 @@ func mtprTapeReelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mtprDefaultPreset, "tape reel `style`: studio, computer, wiretap, mastering, desktop, or scifi")
+	fs.StringVar(&preset, "style", mtprDefaultPreset, "tape reel `style`: studio, computer, wiretap, mastering, desktop, or scifi; kiln gen mesh mainframe is the full version of computer")
 	fs.Float64Var(&scale, "scale", mtprDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include glowing amber VU meters and transport status lamps")
 	fs.BoolVar(&stand, "stand", true, "include rolling studio trolley, cabinet pedestal, or field cradle")

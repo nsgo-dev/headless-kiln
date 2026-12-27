@@ -40,7 +40,7 @@ func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "submarine `style`: research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls "+strings.Join(msbmhStyleNames, ", ")+" (nuclear attack sub, WWII U-boat and yellow bathyscaphe explorer), or one of the submersibles "+strings.Join(msbmsStyleNames, ", ")+" (deep-sea research submersible, 1930s bathysphere and ROV pod)")
+	fs.StringVar(&style, "style", defaults.Style, "submarine `style`: research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls "+strings.Join(msbmhStyleNames, ", ")+" (nuclear attack sub, WWII U-boat and yellow bathyscaphe explorer), or one of the submersibles "+strings.Join(msbmsStyleNames, ", ")+" (deep-sea research submersible, 1930s bathysphere and ROV pod); kiln gen mesh divingbell is the full version of bathysphere")
 	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe; with "+strings.Join(msbmsStyleNames, ", ")+", "+fmt.Sprintf("%.1f..%.1f, default %.1f", msbmsMinDepth, msbmsMaxDepth, msbmsDefaultDepth)+")")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate front floodlights and viewport glow")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "hull material `color` in #RRGGBB hex (empty uses style default)")

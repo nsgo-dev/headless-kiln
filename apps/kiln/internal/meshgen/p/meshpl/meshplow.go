@@ -89,7 +89,7 @@ func mplowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mplowDefaultStyle, "plow `style`: moldboard, tractor, or snowplow")
+	fs.StringVar(&style, "style", mplowDefaultStyle, "plow `style`: moldboard, tractor, or snowplow; kiln gen mesh snowplow makes whole vehicles that clear snow")
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 = style default; otherwise in [0.4, 8.0])")
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 = style default; otherwise in [0.6, 12.0])")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 = style default; otherwise in [0.4, 4.0])")

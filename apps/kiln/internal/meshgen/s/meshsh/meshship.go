@@ -41,7 +41,7 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", string(authormeshshrinkwrap.DefaultShipStyle),
-		fmt.Sprintf("ship `style`: %s; kiln gen mesh galleon is the full version of galleon and makes pirate ships, and kiln gen kit ship makes vessels that sit on a waterline, with furled or full sails and an open-sea scene", strings.Join(authormeshshrinkwrap.ShipStyleNames(), ", ")))
+		fmt.Sprintf("ship `style`: %s; kiln gen mesh galleon is the full version of galleon and makes pirate ships, kiln gen mesh starfighter is the full version of starfighter, and kiln gen kit ship makes vessels that sit on a waterline, with furled or full sails and an open-sea scene", strings.Join(authormeshshrinkwrap.ShipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", 0, "overall ship length in `metres` (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter)")
 	fs.BoolVar(&sails, "sails", true, "include billowing canvas sails on masts (defaults true for galleon/caravel)")
 	fs.BoolVar(&glow, "lit", false, "illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter)")

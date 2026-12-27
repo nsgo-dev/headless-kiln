@@ -43,7 +43,7 @@ func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", string(defaults.Style),
-		fmt.Sprintf("monument `style`: %s", strings.Join(authorcore.StatueStyleNames(), ", ")))
+		fmt.Sprintf("monument `style`: %s; kiln gen mesh monolith is the full version of monolith", strings.Join(authorcore.StatueStyleNames(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height, "total monument height including plinth in `metres`")
 	fs.BoolVar(&plinth, "plinth", defaults.Plinth, "include stepped base pedestal under the sculpture")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "add subtle emissive glow on runes, eyes or gems")

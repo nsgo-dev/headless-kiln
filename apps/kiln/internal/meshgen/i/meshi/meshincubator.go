@@ -89,7 +89,7 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mincDefaultPreset, "incubator `style`: specimen, lab, hatchery, neonatal, farm, or broken")
+	fs.StringVar(&preset, "style", mincDefaultPreset, "incubator `style`: specimen, lab, hatchery, neonatal, farm, or broken; kiln gen mesh stasis is the full version of specimen")
 	fs.Float64Var(&scale, "scale", mincDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&glow, "lit", mincDefaultGlow, "include emissive nutrient fluid, heat lamp, or LED telemetry readout")
 	fs.IntVar(&eggs, "eggs", mincDefaultEggs, "number of `eggs` for hatchery and farm styles (1..6)")

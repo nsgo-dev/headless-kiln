@@ -77,7 +77,7 @@ func mbnfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbnfDefaultStyle, "bonfire `style`: souls, beacon, or camp")
+	fs.StringVar(&style, "style", mbnfDefaultStyle, "bonfire `style`: souls, beacon, or camp; kiln gen mesh campfire makes more campfires with a pot")
 	fs.Float64Var(&width, "width", mbnfDefaultWidth, "overall footprint `width` in metres ([0.4, 10.0])")
 	fs.Float64Var(&depth, "depth", mbnfDefaultDepth, "overall footprint `depth` in metres ([0.4, 10.0])")
 	fs.Float64Var(&height, "height", mbnfDefaultHeight, "overall vertical `height` scale in metres ([0.4, 10.0])")

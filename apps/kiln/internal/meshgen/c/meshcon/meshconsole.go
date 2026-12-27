@@ -47,7 +47,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "console `style`: bridge, nuclear, studio, radar, or retro; kiln gen mesh radarconsole is the full version of radar and kiln gen mesh mixingboard of studio")
+	fs.StringVar(&preset, "style", defaults.Preset, "console `style`: bridge, nuclear, studio, radar, or retro; kiln gen mesh radarconsole is the full version of radar and kiln gen mesh mixingboard of studio; kiln gen mesh cyberdesk is the full version of security")
 	fs.Float64Var(&width, "width", defaults.Width, "overall console `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall console `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall console `height` in meters (> 0)")

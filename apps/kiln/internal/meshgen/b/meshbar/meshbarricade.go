@@ -39,7 +39,7 @@ func mbrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "barricade `style`: sandbag, jersey, spikes, sawhorse, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "barricade `style`: sandbag, jersey, spikes, sawhorse, or scifi; kiln gen mesh roadbarrier is the full version of sawhorse and kiln gen mesh spikewall of spikes")
 	fs.Float64Var(&length, "length", defaults.Length, "barricade `length` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "cover `height` in meters (> 0)")
 	fs.Float64Var(&curve, "curve", defaults.Curve, "arc curvature `angle` in degrees (0..90)")

@@ -37,7 +37,7 @@ func mbikDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "vehicle `style`: bicycle, sport, chopper, scooter, or lightcycle; kiln gen mesh scooter is the full version of scooter")
+	fs.StringVar(&style, "style", defaults.Style, "vehicle `style`: bicycle, sport, chopper, scooter, or lightcycle; kiln gen mesh scooter is the full version of scooter; kiln gen mesh cyberbike is the full version of lightcycle")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses realistic style default, else 0.4..10.0)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate headlight, taillight, and lightcycle neon wheel rims")
 	fs.BoolVar(&basket, "basket", defaults.Basket, "add front wire basket on bicycle or rear delivery box on scooter")

@@ -66,7 +66,7 @@ func defineWeapon(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&weaponType, "type", sceneprop.WeaponTypeSword, "weapon `type`: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons)")
+	fs.StringVar(&weaponType, "type", sceneprop.WeaponTypeSword, "weapon `type`: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons); the kit is a matching set; kiln gen mesh sword, axe, spear, shield, staff, bow, hammer and dagger are the full version of each")
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultWeaponScale, "uniform scale `factor` applied to the weapon")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultWeaponSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&metalColor, "metal-color", sceneprop.DefaultWeaponMetalColor, "metal material base sRGB `#rrggbb` color")

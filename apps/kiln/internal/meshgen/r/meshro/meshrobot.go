@@ -36,7 +36,7 @@ func mrbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&styleStr, "style", authormeshchair.DefaultMeshRobotStyle,
-		fmt.Sprintf("robot `style`: %s; kiln gen mesh mech is the full version of mech", strings.Join(authormeshchair.MeshRobotStyles(), ", ")))
+		fmt.Sprintf("robot `style`: %s; kiln gen mesh mech is the full version of mech and kiln gen mesh rover of rover", strings.Join(authormeshchair.MeshRobotStyles(), ", ")))
 	fs.Float64Var(&height, "height", 0, "overall robot height in `meters` (0 uses style default: 1.2 helper/retro, 2.4 mech, 0.9 rover, 1.8 automaton)")
 	fs.BoolVar(&glow, "lit", authormeshchair.DefaultMeshRobotGlow, "illuminate visor eyes, chest core and status LEDs with emissive PBR")
 	fs.StringVar(&bodyColor, "body-color", "", "chassis/armor sRGB `#RRGGBB` color (empty uses style default)")

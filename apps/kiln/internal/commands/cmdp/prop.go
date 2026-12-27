@@ -65,7 +65,7 @@ func defineProp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&propType, "type", sceneprop.PropTypeCrate, "prop `type`: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props)")
+	fs.StringVar(&propType, "type", sceneprop.PropTypeCrate, "prop `type`: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props); the kit is a matching set; kiln gen mesh crate, barrel, chest, table, bench and lantern are the full version of each")
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultPropScale, "uniform scale `factor` applied to the prop")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultPropSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&woodColor, "wood-color", sceneprop.DefaultPropWoodColor, "wood material base sRGB `#rrggbb` color")

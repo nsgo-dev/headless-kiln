@@ -42,7 +42,7 @@ func mchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "apparatus `style`: distillation, alchemist, madlab, rack, or bioreactor")
+	fs.StringVar(&preset, "style", defaults.Preset, "apparatus `style`: distillation, alchemist, madlab, rack, or bioreactor; alchemist is glassware on a board to stand on a table, and kiln gen mesh alchemystand makes the whole bench")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform overall `scale` multiplier (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "bench footprint `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall apparatus `height` in meters (> 0)")

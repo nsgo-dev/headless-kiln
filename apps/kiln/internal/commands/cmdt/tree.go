@@ -35,7 +35,7 @@ var treeBuilds = []string{"cards", "solid"}
 var treeCardStyles = []string{scenevfx.TreePresetOak, scenevfx.TreePresetPine, scenevfx.TreePresetBirch, scenevfx.TreePresetDead, scenevfx.TreePresetBush}
 
 func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	style := fs.String("style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", ")+", or with solid foliage "+strings.Join(meshtr.MeshtreeStyles, ", "))
+	style := fs.String("style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", ")+", or with solid foliage "+strings.Join(meshtr.MeshtreeStyles, ", ")+"; kiln gen mesh bush makes berry bushes, ferns and other shrubs")
 	build := fs.String("build", "", "foliage `build`: cards, leaf cards on branches, or solid, closed low-poly crowns (default cards where the style has them)")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: treeCards, For: "-build cards"}, clikit.Builder{Command: meshtr.MeshtreeCommand, For: "-build solid"})
 	fs.Lookup("height").Usage = "tree height in `metres` (0 uses the style's default; 5 for -build solid)"

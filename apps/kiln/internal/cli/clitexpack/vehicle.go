@@ -65,7 +65,7 @@ func defineVehicle(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		outDir        string
 		asJSON        bool
 	)
-	fs.StringVar(&vehicleType, "type", sceneprop.VehicleTypeSpaceship, "vehicle `type`: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles)")
+	fs.StringVar(&vehicleType, "type", sceneprop.VehicleTypeSpaceship, "vehicle `type`: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles); the kit is a matching set; kiln gen mesh rover, boat, cart and drone are the full version of each")
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultVehicleScale, "uniform scale `factor` applied to the vehicle")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultVehicleSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&primaryColor, "primary-color", sceneprop.DefaultVehiclePrimaryColor, "hull material base sRGB `#rrggbb` color")

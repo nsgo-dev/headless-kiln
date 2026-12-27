@@ -90,7 +90,7 @@ func mhgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhgdDefaultStyle, "hangar door `style`: blast, iris, or forcefield")
+	fs.StringVar(&style, "style", mhgdDefaultStyle, "hangar door `style`: blast, iris, or forcefield; kiln gen mesh forcefield is the full version of forcefield")
 	fs.Float64Var(&width, "width", mhgdDefaultWidth, "overall portal frame `width` in meters (3.0..48.0)")
 	fs.Float64Var(&height, "height", mhgdDefaultHeight, "overall portal frame `height` in meters (2.5..36.0)")
 	fs.Float64Var(&depth, "depth", mhgdDefaultDepth, "bulkhead frame `depth` in meters (0.6..10.0)")

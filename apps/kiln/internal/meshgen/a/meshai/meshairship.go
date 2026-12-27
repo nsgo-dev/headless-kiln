@@ -41,7 +41,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&styleStr, "style", string(defaults.Style),
-		fmt.Sprintf("airship `style`: %s", strings.Join(authormeshbathtub.AirshipStyleNames(), ", ")))
+		fmt.Sprintf("airship `style`: %s; kiln gen mesh zeppelin is the full version of zeppelin, kiln gen mesh hotairballoon of balloon and kiln gen mesh blimp of blimp", strings.Join(authormeshbathtub.AirshipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", defaults.Length, "overall ship length in `metres` (or total height, default 12.0, for balloon)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier)")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope or primary hull sRGB `#RRGGBB` colour")

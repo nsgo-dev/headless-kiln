@@ -82,7 +82,7 @@ func mskwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mskwDefaultStyle, "spike trap or barrier `style`: floor, crusher, or barricade")
+	fs.StringVar(&style, "style", mskwDefaultStyle, "spike trap or barrier `style`: floor, crusher, or barricade; kiln gen mesh barricade makes other cover to fight behind")
 	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters (0 uses style default)")

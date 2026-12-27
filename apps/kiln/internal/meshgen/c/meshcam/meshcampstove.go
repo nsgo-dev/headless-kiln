@@ -99,7 +99,7 @@ func mcstStoveDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcstStoveDefaultStyle, "camp stove `style`: suitcase, canister, or woodstove")
+	fs.StringVar(&style, "style", mcstStoveDefaultStyle, "camp stove `style`: suitcase, canister, or woodstove; kiln gen mesh woodstove makes the stoves of a house")
 	fs.Float64Var(&width, "width", 0, "overall stove `width` in metres (0 uses style default; range [0.08, 3.0])")
 	fs.Float64Var(&depth, "depth", 0, "overall stove `depth` in metres (0 uses style default; range [0.08, 3.0])")
 	fs.Float64Var(&height, "height", 0, "overall stove `height` in metres (0 uses style default; range [0.08, 3.5])")

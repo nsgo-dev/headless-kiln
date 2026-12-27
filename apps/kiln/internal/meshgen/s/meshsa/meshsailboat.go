@@ -83,7 +83,7 @@ func mslbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslbtDefaultStyle, "sailboat `style`: sloop, ketch, cutter, or one of "+strings.Join(mslbcStyleNames, ", ")+", the fiberglass coastal sloop yacht, the varnished gaff cutter with tanbark sails and the tropical outrigger proa, which take -width 0.8..25 (default 2.8), -depth 2..60 (default 8.5) and -height 2..60 (default 9.6)")
+	fs.StringVar(&style, "style", mslbtDefaultStyle, "sailboat `style`: sloop, ketch, cutter, or one of "+strings.Join(mslbcStyleNames, ", ")+", the fiberglass coastal sloop yacht, the varnished gaff cutter with tanbark sails and the tropical outrigger proa, which take -width 0.8..25 (default 2.8), -depth 2..60 (default 8.5) and -height 2..60 (default 9.6); kiln gen mesh yacht makes motor yachts and a catamaran")
 	fs.Float64Var(&width, "width", 0, "overall beam `width` along X in meters (0 = style default; 0.5..50.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall length `depth` along Z in meters (0 = style default; 0.5..50.0)")
 	fs.Float64Var(&height, "height", 0, "overall masthead `height` along Y in meters (0 = style default; 0.5..50.0)")

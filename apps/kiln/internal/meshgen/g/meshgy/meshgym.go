@@ -43,7 +43,7 @@ func mgymDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "gym equipment `style`: powerrack, cable, dumbbells, calisthenics, or cardio")
+	fs.StringVar(&preset, "style", defaults.Preset, "gym equipment `style`: powerrack, cable, dumbbells, calisthenics, or cardio; kiln gen mesh weightbench is the full version of powerrack, kiln gen mesh barbell of dumbbells and kiln gen mesh treadmill of cardio")
 	fs.Float64Var(&width, "width", defaults.Width, "reference equipment `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "reference equipment `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "reference equipment `height` in meters (> 0)")

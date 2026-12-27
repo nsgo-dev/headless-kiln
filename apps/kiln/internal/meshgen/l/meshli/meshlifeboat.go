@@ -81,7 +81,7 @@ func mlfbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mlfbtDefaultStyle, "lifeboat `style`: solas, wooden, or raft")
+	fs.StringVar(&style, "style", mlfbtDefaultStyle, "lifeboat `style`: solas, wooden, or raft; kiln gen mesh raft is the full version of raft")
 	fs.Float64Var(&width, "width", 0, "hull beam `width` along X in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "hull length `depth` along Z in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall vessel `height` along Y in meters (0 uses style default)")

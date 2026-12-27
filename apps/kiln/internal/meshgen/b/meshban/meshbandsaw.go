@@ -126,7 +126,7 @@ func mbndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbndsDefaultStyle, "bandsaw `style`: woodshop, metal, or sawmill")
+	fs.StringVar(&style, "style", mbndsDefaultStyle, "bandsaw `style`: woodshop, metal, or sawmill; kiln gen mesh sawmill makes the whole mill")
 	fs.StringVar(&material, "material", "", "enamel/body `preset`: green, grey, blue, red, stainless, or weathered (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall bandsaw `width` in metres (0 uses style default; range [0.4, 3.5])")
 	fs.Float64Var(&depth, "depth", 0, "overall bandsaw `depth` in metres (0 uses style default; range [0.4, 3.5])")

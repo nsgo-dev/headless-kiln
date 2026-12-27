@@ -63,7 +63,7 @@ func mhdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", "nyc", "vendor cart `style`: nyc, pretzel, icecream, coffee, boardwalk, or taco")
+	fs.StringVar(&preset, "style", "nyc", "vendor cart `style`: nyc, pretzel, icecream, coffee, boardwalk, or taco; kiln gen mesh icecreamcart is the full version of icecream")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&umbrella, "umbrella", true, "include tall striped octagonal vendor umbrella or canopy")
 	fs.BoolVar(&condiments, "condiments", true, "include ketchup/mustard bottles, napkin box, and beverage cooler")

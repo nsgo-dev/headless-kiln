@@ -36,7 +36,7 @@ func mtrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "container `style`: metal, dumpster, wheelie, park, or office")
+	fs.StringVar(&style, "style", defaults.Style, "container `style`: metal, dumpster, wheelie, park, or office; kiln gen mesh dumpsterbin is the full version of dumpster")
 	fs.Float64Var(&height, "height", defaults.Height, "optional overall `height` override in meters (0 uses style default)")
 	fs.Float64Var(&openAngle, "open-angle", defaults.OpenAngle, "lid hinge opening `angle` in degrees (0..120)")
 	fs.BoolVar(&lid, "lid", defaults.Lid, "include lid on metal, dumpster, and wheelie styles")

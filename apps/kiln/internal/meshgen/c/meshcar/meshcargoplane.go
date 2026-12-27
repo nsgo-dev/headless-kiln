@@ -125,7 +125,7 @@ func mcrgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrgpDefaultStyle, "cargo aircraft `style`: military, bush, or dropship")
+	fs.StringVar(&style, "style", mcrgpDefaultStyle, "cargo aircraft `style`: military, bush, or dropship; kiln gen mesh dropship is the full version of dropship")
 	fs.Float64Var(&length, "length", 0, "overall fuselage `length` in meters (0 = style default, or 10.0..60.0)")
 	fs.Float64Var(&wingspan, "wingspan", 0, "overall `wingspan` in meters (0 = style default, or 12.0..70.0)")
 	fs.Float64Var(&height, "height", 0, "overall tail-tip `height` in meters (0 = style default, or 3.5..20.0)")

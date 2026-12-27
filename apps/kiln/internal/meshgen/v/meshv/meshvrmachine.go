@@ -74,7 +74,7 @@ func mvrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mvrmDefaultStyle, "VR rig `style`: chair, treadmill, or simulator")
+	fs.StringVar(&style, "style", mvrmDefaultStyle, "VR rig `style`: chair, treadmill, or simulator; kiln gen mesh treadmill makes gym treadmills")
 	fs.StringVar(&theme, "theme", mvrmDefaultTheme, "cyberpunk color `theme`: obsidian, ivory, or arcade")
 	fs.Float64Var(&width, "width", 0, "target overall `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "target overall `depth` in meters (0 uses style default)")

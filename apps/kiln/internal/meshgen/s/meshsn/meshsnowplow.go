@@ -44,7 +44,7 @@ func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: highway, snowcat, blower, pickup, or arctic")
+	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: highway, snowcat, blower, pickup, or arctic; kiln gen mesh snowcat is the full version of snowcat")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 = style default)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 = style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 = style default)")
