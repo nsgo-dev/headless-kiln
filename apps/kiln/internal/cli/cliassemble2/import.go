@@ -434,7 +434,7 @@ layers:
 		floorMat := sceneStem + ".floor.material.yaml"
 		modelMat := sceneStem + ".toon.material.yaml"
 		var b strings.Builder
-		fmt.Fprintf(&b, "version: 4\nname: %s\n", clicore.SanitizeFilePart(stem))
+		fmt.Fprintf(&b, "version: 4\nname: %s\n", scenecore8.YAMLName(clicore.SanitizeFilePart(stem)))
 		b.WriteString(look.Environment)
 		modelID := clicore.SanitizeFilePart(stem)
 		// The model is named after its file, so the objects around it give way when the file has the name of one of them.
@@ -500,7 +500,7 @@ layers:
 			}
 			b.WriteString(y)
 		} else {
-			fmt.Fprintf(&b, "      - id: %s\n", modelID)
+			fmt.Fprintf(&b, "      - id: %s\n", scenecore8.YAMLName(modelID))
 			b.WriteString(place.String())
 			fmt.Fprintf(&b, "        model: %q\n", relModel)
 			b.WriteString(look.MaterialRef(modelMat))
