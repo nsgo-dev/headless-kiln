@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -27,7 +29,7 @@ const (
 	mpdtDefaultWidth  = 3.6
 	mpdtDefaultDepth  = 1.8
 	mpdtDefaultHeight = 4.4
-	mpdtDefaultSwing  = 22.0
+	mpdtDefaultSwing  = 12.0
 	mpdtDefaultSeed   = int64(1)
 
 	mpdtMinSwing = -75.0
@@ -50,19 +52,21 @@ type mpdtOptions struct {
 }
 
 type mpdtReport struct {
-	Output    string     `json:"output"`
-	Style     string     `json:"style"`
-	Width     float64    `json:"width"`
-	Depth     float64    `json:"depth"`
-	Height    float64    `json:"height"`
-	Swing     float64    `json:"swing"`
-	Seed      int64      `json:"seed"`
-	Vertices  int        `json:"vertices"`
-	Triangles int        `json:"triangles"`
-	Submeshes int        `json:"submeshes"`
-	Materials []string   `json:"materials"`
-	BoundsMin [3]float64 `json:"bounds_min"`
-	BoundsMax [3]float64 `json:"bounds_max"`
+	Output string  `json:"output"`
+	Style  string  `json:"style"`
+	Width  float64 `json:"width"`
+	Depth  float64 `json:"depth"`
+	Height float64 `json:"height"`
+	Swing  float64 `json:"swing"`
+	// ClearSwing is how far, in degrees, the pendulum swings to the side of Swing without reaching into the frame.
+	ClearSwing float64    `json:"clear_swing"`
+	Seed       int64      `json:"seed"`
+	Vertices   int        `json:"vertices"`
+	Triangles  int        `json:"triangles"`
+	Submeshes  int        `json:"submeshes"`
+	Materials  []string   `json:"materials"`
+	BoundsMin  [3]float64 `json:"bounds_min"`
+	BoundsMax  [3]float64 `json:"bounds_max"`
 }
 
 type mpdtResult struct {
@@ -87,7 +91,7 @@ func mpdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mpdtDefaultWidth, "overall corridor archway span `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mpdtDefaultDepth, "overall trap corridor `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mpdtDefaultHeight, "overall trap structure `height` in meters (> 0)")
-	fs.Float64Var(&swing, "swing", mpdtDefaultSwing, "pendulum swing pose `degrees` (-75..75)")
+	fs.Float64Var(&swing, "swing", mpdtDefaultSwing, "pendulum swing pose `degrees` (-75..75); the pendulum clears the frame at the default and reaches into it further out, which a warning tells")
 	fs.Int64Var(&seed, "seed", mpdtDefaultSeed, "deterministic PRNG `seed` for masonry and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -137,6 +141,16 @@ func mpdtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		doc := mpdtResult{
 			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshpendulumtrap"},
 			mpdtReport: rep,
+		}
+		if math.Abs(swing) > rep.ClearSwing {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				File:     rep.Output,
+				Severity: diag.Warning,
+				Code:     diag.CodePartsIntersect,
+				Stage:    diag.StageMesh,
+				Message:  fmt.Sprintf("at -swing %g the pendulum reaches into the frame, which is %g m wide", swing, width),
+				Fix:      fmt.Sprintf("swing it at most %g degrees to that side, or pass a larger -width", rep.ClearSwing),
+			})
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, swing=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
@@ -596,6 +610,35 @@ func (m *mpdtMeshSet) mark() mpdtMark {
 	}
 }
 
+// swingXYFromMark swings the pendulum added after mk around pivot (0, pivotY) and returns how many degrees it swings to that side before it reaches past x = reach on either side, below the pivot.
+func (m *mpdtMeshSet) swingXYFromMark(mk mpdtMark, pivotY, degrees, reach float64) (clear float64) {
+	starts := []int{mk.stone, mk.iron, mk.steel, mk.bronze, mk.timber}
+	sign := math.Copysign(1, degrees)
+	fits := func(deg float64) bool {
+		sa, ca := math.Sincos(sign * deg * math.Pi / 180)
+		for i, s := range m.allSubmeshes() {
+			for _, p := range s.positions[starts[i]:] {
+				dx, dy := float64(p.X), float64(p.Y)-pivotY
+				if dy < 0 && math.Abs(dx*ca-dy*sa) > reach {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	for clear < mpdtMaxSwing && fits(clear+0.5) {
+		clear += 0.5
+	}
+	m.rotateXYFromMark(mk, pivotY, degrees*math.Pi/180)
+	return clear
+}
+
+// mpdtShaftFor shortens a pendulum's shaft so that at the default swing its head, which spans head to each side and hangs drop below the shaft's end, stays within x = reach.
+func mpdtShaftFor(shaft, head, drop, reach float64) float64 {
+	sa, ca := math.Sincos(mpdtDefaultSwing * math.Pi / 180)
+	return math.Min(shaft, (reach-head*ca)/sa-drop)
+}
+
 // rotateXYFromMark rotates all vertices and normals added after mk around pivot (0, pivotY) in the XY plane.
 func (m *mpdtMeshSet) rotateXYFromMark(mk mpdtMark, pivotY, angleRad float64) {
 	if math.Abs(angleRad) < 1e-12 {
@@ -654,7 +697,7 @@ func (m *mpdtMeshSet) groundToZero() {
 
 // mpdtBuildAxeTrap builds the classic dungeon stone archway with a swinging crescent double-bladed battleaxe,
 // bronze gear drive housing, counterweights, ceiling slot track, and floor pressure trigger plate.
-func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
+func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) (clearSwing float64) {
 	W, D, H := opts.Width, opts.Depth, opts.Height
 	floorH := math.Min(0.16, H*0.04)
 	pierW := W * 0.20
@@ -820,8 +863,12 @@ func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	if shaftLen < 0.8 {
 		shaftLen = 0.8
 	}
-	axeCenterY := pivotY - shaftLen
 	shaftR := math.Min(0.065, W*0.018)
+	bladeSpan := math.Min(innerSpan*0.20, shaftLen*0.58)
+	bladeH := math.Min(0.86, shaftLen*0.42)
+	reach := innerSpan * 0.485
+	shaftLen = mpdtShaftFor(shaftLen, shaftR*1.5+bladeSpan, bladeH*0.46, reach)
+	axeCenterY := pivotY - shaftLen
 
 	// Upper counterweight extension above pivot.
 	cwTopY := math.Min(H-0.08, pivotY+0.55)
@@ -840,8 +887,6 @@ func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	}
 
 	// Central axe head socket & mounting straps.
-	bladeSpan := math.Min(innerSpan*0.42, shaftLen*0.58)
-	bladeH := math.Min(0.86, shaftLen*0.42)
 	ms.iron.addBox(0, axeCenterY, 0, shaftR*3.4, bladeH*0.52, shaftR*2.6)
 	// Bottom finial spike below axe socket.
 	ms.iron.addFrustum(mpdtVec3{0, axeCenterY - bladeH*0.26, 0}, mpdtVec3{0, axeCenterY - bladeH*0.42, 0}, shaftR*1.2, 0.008, 10, true, false)
@@ -881,12 +926,12 @@ func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 		ms.steel.addTaperedBladeArc(midPts, outerPts, 0, shaftR*0.34, 0.006)
 	}
 
-	ms.rotateXYFromMark(pendMark, pivotY, opts.Swing*math.Pi/180.0)
+	return ms.swingXYFromMark(pendMark, pivotY, opts.Swing, innerSpan*0.5)
 }
 
 // mpdtBuildScytheTrap builds an ancient temple tomb twin-pendulum curved reaper-scythe corridor trap
 // with stepped stone piers, carved skull/warning reliefs, chain-driven pivot hubs, and recessed floor slits.
-func mpdtBuildScytheTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
+func mpdtBuildScytheTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) (clearSwing float64) {
 	W, D, H := opts.Width, opts.Depth, opts.Height
 	floorH := math.Min(0.18, H*0.045)
 	pierW := W * 0.19
@@ -995,7 +1040,9 @@ func mpdtBuildScytheTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	if armLen < 0.85 {
 		armLen = 0.85
 	}
-	scytheR := math.Min(innerSpan*0.44, armLen*0.58)
+	scytheR := math.Min(innerSpan*0.27, armLen*0.58)
+	armLen = mpdtShaftFor(armLen, scytheR, 0, innerSpan*0.485)
+	clearSwing = mpdtMaxSwing
 
 	for idx, zp := range zOffsets {
 		// Overhead iron mounting beam & bronze sprocket hub.
@@ -1054,13 +1101,14 @@ func mpdtBuildScytheTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 		// Honed steel razor cutting edge.
 		ms.steel.addTaperedBladeArc(midPts, edgePts, zp, 0.016, 0.004)
 
-		ms.rotateXYFromMark(pendMark, pivotY, swingDeg*math.Pi/180.0)
+		clearSwing = math.Min(clearSwing, ms.swingXYFromMark(pendMark, pivotY, swingDeg, innerSpan*0.5))
 	}
+	return clearSwing
 }
 
 // mpdtBuildFlailTrap builds a medieval dungeon swinging spiked iron wrecking-ball / mace pendulum
 // suspended on heavy forged link chains from an iron-braced timber & stone gantry.
-func mpdtBuildFlailTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
+func mpdtBuildFlailTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) (clearSwing float64) {
 	W, D, H := opts.Width, opts.Depth, opts.Height
 	floorH := math.Min(0.16, H*0.04)
 	postX := W * 0.40
@@ -1148,13 +1196,15 @@ func mpdtBuildFlailTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	ms.bronze.addTorus(mpdtVec3{0, pivotY, +0.14}, mpdtVec3{0, 0, 1}, 0.11, 0.028, 14, 8)
 
 	pendMark := ms.mark()
-	ballR := math.Min(W*0.13, H*0.11)
+	ballR := math.Min(W*0.10, H*0.11)
 	spikeLen := ballR * 0.48
 	clearanceY := floorH + 0.22
 	ballCenterY := clearanceY + ballR + spikeLen
 	if ballCenterY > pivotY-0.85 {
 		ballCenterY = pivotY - 0.85
 	}
+	footingX := postX - postW*1.1 // inner side of the stone footings
+	ballCenterY = pivotY - mpdtShaftFor(pivotY-ballCenterY, ballR+spikeLen, 0, footingX*0.97)
 
 	// Pivot shackle ring.
 	ms.iron.addTorus(mpdtVec3{0, pivotY - 0.06, 0}, mpdtVec3{0, 0, 1}, 0.12, 0.032, 16, 8)
@@ -1219,7 +1269,7 @@ func mpdtBuildFlailTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	// Bottom nadir spike.
 	addSpike(mpdtVec3{0, -1, 0})
 
-	ms.rotateXYFromMark(pendMark, pivotY, opts.Swing*math.Pi/180.0)
+	return ms.swingXYFromMark(pendMark, pivotY, opts.Swing, footingX)
 }
 
 func mpdtCleanVec3(v [3]float64) [3]float64 {
@@ -1235,16 +1285,17 @@ func mpdtBuildScene(opts mpdtOptions) (*scenemodel.Built, mpdtReport, error) {
 	rng := mpdtNewRNG(opts.Seed)
 	var ms mpdtMeshSet
 
+	var clearSwing float64
 	stoneColor := math3d.Vec4{X: 0.34, Y: 0.35, Z: 0.37, W: 1}
 	switch opts.Style {
 	case "axe":
-		mpdtBuildAxeTrap(&ms, opts, rng)
+		clearSwing = mpdtBuildAxeTrap(&ms, opts, rng)
 	case "scythe":
 		stoneColor = math3d.Vec4{X: 0.44, Y: 0.40, Z: 0.33, W: 1}
-		mpdtBuildScytheTrap(&ms, opts, rng)
+		clearSwing = mpdtBuildScytheTrap(&ms, opts, rng)
 	case "flail":
 		stoneColor = math3d.Vec4{X: 0.31, Y: 0.32, Z: 0.33, W: 1}
-		mpdtBuildFlailTrap(&ms, opts, rng)
+		clearSwing = mpdtBuildFlailTrap(&ms, opts, rng)
 	default:
 		return nil, mpdtReport{}, fmt.Errorf("gen mesh pendulumtrap: unsupported style %q", opts.Style)
 	}
@@ -1315,7 +1366,7 @@ func mpdtBuildScene(opts mpdtOptions) (*scenemodel.Built, mpdtReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1377,18 +1428,19 @@ func mpdtBuildScene(opts mpdtOptions) (*scenemodel.Built, mpdtReport, error) {
 	}
 
 	rep := mpdtReport{
-		Style:     opts.Style,
-		Width:     opts.Width,
-		Depth:     opts.Depth,
-		Height:    opts.Height,
-		Swing:     opts.Swing,
-		Seed:      opts.Seed,
-		Vertices:  totalVerts,
-		Triangles: totalTris,
-		Submeshes: len(parts),
-		Materials: matNames,
-		BoundsMin: mpdtCleanVec3(bMin),
-		BoundsMax: mpdtCleanVec3(bMax),
+		Style:      opts.Style,
+		Width:      opts.Width,
+		Depth:      opts.Depth,
+		Height:     opts.Height,
+		Swing:      opts.Swing,
+		ClearSwing: clearSwing,
+		Seed:       opts.Seed,
+		Vertices:   totalVerts,
+		Triangles:  totalTris,
+		Submeshes:  len(parts),
+		Materials:  matNames,
+		BoundsMin:  mpdtCleanVec3(bMin),
+		BoundsMax:  mpdtCleanVec3(bMax),
 	}
 	return built, rep, nil
 }
