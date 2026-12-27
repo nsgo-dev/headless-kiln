@@ -12,14 +12,18 @@ import (
 
 var TexbarkCommand = &clikit.Command{
 	Name:    "texbark",
-	Summary: "Synthesize seamless procedural tree bark furrows, birch lenticels, pine plates, and mossy trunk PBR textures",
+	Summary: "Synthesize seamless procedural tree bark furrows, birch lenticels, pine plates and mossy trunks, or five PBR maps of ponderosa pine, giant redwood, mossy spruce, charred pine, paper, silver, mature and mossy birch and mossy oak bark",
 	Define:  tbarkDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tbarkResult struct {
 	clikit.Result
 	mediaexr.TexBarkReport
 }
+
+// tbarkVariants are the generators merged into gen tex bark.
+var tbarkVariants = []clikit.Variant{tbrkpVariant, tpnbkVariant, tbrkbVariant, tbrchVariant, tmsbkVariant}
 
 func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -44,10 +48,17 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&moss, "moss", mediaexr.DefaultTexBarkMoss, fmt.Sprintf("organic forest `moss` and lichen coverage in crevices (%g..%g)", mediaexr.MinTexBarkMoss, mediaexr.MaxTexBarkMoss))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBarkSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output tree bark texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output tree bark texture PNG `file`; with a species other than "+strings.Join(mediaexr.ListTexBarkSpecies(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "species", tbarkVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -60,7 +71,7 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		species, err := mediaexr.ParseTexBarkSpecies(speciesStr)
 		if err != nil {
-			return clikit.Usagef("-species: %v", err)
+			return clikit.Usagef("-species must be one of %s, got %q", strings.Join(clikit.VariantValues(mediaexr.ListTexBarkSpecies(), tbarkVariants...), ", "), speciesStr)
 		}
 		if err := tbarkCheckIntRange("width", width, mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim); err != nil {
 			return err

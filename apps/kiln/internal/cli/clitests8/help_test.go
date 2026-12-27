@@ -86,8 +86,8 @@ var helpEvalTasks = []struct {
 	{"start a new character project from a template", []string{"init"}},
 	{"generate a wooden barrel prop", []string{"gen mesh barrel"}},
 	{"generate a red clay texture", []string{"gen tex redclay"}},
-	{"rug", []string{"gen tex carpet", "gen tex carpetpersian"}},
-	{"carpet", []string{"gen tex carpet", "gen tex carpetpersian"}},
+	{"rug", []string{"gen tex carpet"}},
+	{"carpet", []string{"gen tex carpet"}},
 }
 
 // helpCommandExists reports whether kiln help -search may list name: a command of the table, or a generator of kiln gen such as gen mesh barrel.

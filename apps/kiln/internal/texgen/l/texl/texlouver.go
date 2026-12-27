@@ -41,7 +41,7 @@ var tlovrNamedTints = map[string]tlovrRGB{
 
 var TexlouverCommand = &clikit.Command{
 	Name:    "texlouver",
-	Summary: "Synthesize seamless procedural architectural metal vent louvers, wooden plantation shutters, and stamped cooling grille PBR textures",
+	Summary: "Synthesize seamless procedural architectural metal vent louvers, wooden plantation shutters, stamped cooling grille, HVAC vent, factory storm-shutter and sci-fi bulkhead exhaust louver PBR textures",
 	Define:  tlovrDefine,
 	Out:     clikit.OutMaps,
 }
@@ -112,6 +112,9 @@ type tlovrSample struct {
 	microNY   float64
 }
 
+// tlovrVariants are the generators merged into gen tex louver.
+var tlovrVariants = []clikit.Variant{tvntlVariant}
+
 func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
@@ -131,8 +134,12 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tlovrDefaultWear, "surface weathering, soot streaks, and chipped-paint `intensity` (0..1)")
 	fs.Int64Var(&seed, "seed", tlovrDefaultSeed, "deterministic integer `seed` for grain, spangle, and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tlovrVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex louver takes no positional arguments, got %d", len(args))
 		}
@@ -143,7 +150,7 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tlovrIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tlovrStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tlovrStyles, tlovrVariants...), ", "), style)
 		}
 
 		if err := size.Check(); err != nil {

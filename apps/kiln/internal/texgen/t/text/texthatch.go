@@ -12,7 +12,7 @@ import (
 
 var TexthatchCommand = &clikit.Command{
 	Name:    "texthatch",
-	Summary: "Synthesize seamless procedural straw, palm, mossy reed, Japanese kayabuki, and woven grass thatch PBR textures",
+	Summary: "Synthesize seamless procedural straw, palm, mossy reed, Japanese kayabuki, and woven grass thatch PBR textures; kiln gen tex roof makes other roof coverings",
 	Define:  tthcDefine,
 }
 

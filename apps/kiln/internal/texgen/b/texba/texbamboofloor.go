@@ -41,7 +41,7 @@ var tbmbpNamedTints = map[string]tbmbpRGB{
 
 var TexbamboofloorCommand = &clikit.Command{
 	Name:    "texbamboofloor",
-	Summary: "Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures",
+	Summary: "Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures; kiln gen tex bamboo makes bamboo poles and mats",
 	Define:  tbmbpDefine,
 	Out:     clikit.OutMaps,
 }

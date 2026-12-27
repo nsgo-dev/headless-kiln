@@ -11,10 +11,7 @@ var Generators = []*clikit.Command{
 	TexwaveCommand,
 	TexwearCommand,
 	TexweldedseamCommand,
-	TexwetasphaltCommand,
-	TexwetconcreteCommand,
 	TexwoodCommand,
-	TexwoodshinglesCommand,
 	TexwroughtironCommand,
 }
 

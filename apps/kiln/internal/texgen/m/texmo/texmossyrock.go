@@ -9,13 +9,14 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 var TexmossyrockCommand = &clikit.Command{
 	Name:    "texmossyrock",
-	Summary: "Synthesize seamless procedural mossy woodland boulders, wet creek river stones, and overgrown ruin cliff rock PBR textures",
+	Summary: "Synthesize seamless procedural mossy woodland boulders, wet creek river stones, overgrown ruin cliff rock and mossy stone walls: ruin wall temple masonry, fieldstone and damp dungeon cobble PBR textures",
 	Define:  tmsrkDefine,
 	Out:     clikit.OutMaps,
 }
@@ -133,6 +134,9 @@ type tmsrkStoneSample struct {
 	localV     float64
 }
 
+// tmsrkVariants are the generators merged into gen tex mossyrock.
+var tmsrkVariants = []clikit.Variant{tmsstVariant}
+
 func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
@@ -152,8 +156,12 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tmsrkDefaultWear, fmt.Sprintf("weathering, moss spread, and erosion `wear` factor (0..1; uses style default when omitted, %g with mossy-granite, lichen and stream)", tmsrkxDefaultWear))
 	fs.Int64Var(&seed, "seed", tmsrkDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tmsrkVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex mossyrock takes no positional arguments, got %d", len(args))
 		}
@@ -169,7 +177,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		spec, err := tmsrkResolveStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(tmsrkValidStyles, tmsrkRockNames), tmsrkVariants...), ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -13,14 +14,18 @@ import (
 
 var TexceramicCommand = &clikit.Command{
 	Name:    "texceramic",
-	Summary: "Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures, and subway, square, hex, checkerboard and Moroccan tile layouts from colour presets",
+	Summary: "Synthesize seamless procedural glazed ceramic tile and subway, square, hex, checkerboard and Moroccan tile layouts from colour presets, or five PBR maps of crazed subway brick, swimming-pool mosaic and grimy clinical tile; kiln gen tex azulejo and ceramicmosaic have controls of their own",
 	Define:  tcrmDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tcrmResult struct {
 	clikit.Result
 	mediaexr.TexCeramicReport
 }
+
+// tcrmVariants are the generators merged into gen tex ceramic.
+var tcrmVariants = []clikit.Variant{tcrmgxVariant}
 
 func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -57,14 +62,21 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color2, "color2", mediaexr.DefaultTexCeramicColor2, "secondary ceramic glaze or motif `#RRGGBB` hex color")
 	fs.StringVar(&groutColor, "grout-color", mediaexr.DefaultTexCeramicGroutColor, "recessed grout `#RRGGBB` hex color")
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCeramicSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "primary output PNG `file`; with "+strings.Join(tcrmgxStyles, ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional companion heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion tile-vs-grout mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	preset.define(fs)
+	runVariant := clikit.TakeVariants(a, fs, "style", tcrmVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -91,7 +103,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediaexr.ParseTexCeramicStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v, or %s", err, strings.Join(mediatexwear.ListTexTilePresets(), ", "))
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(mediaexr.ListTexCeramicStyles(), mediatexwear.ListTexTilePresets()), tcrmVariants...), ", "), styleStr)
 		}
 		mode, err := mediaexr.ParseTexCeramicMode(modeStr)
 		if err != nil {

@@ -12,14 +12,18 @@ import (
 
 var TexsandCommand = &clikit.Command{
 	Name:    "texsand",
-	Summary: "Synthesize seamless tileable procedural desert sand ripples, wet beach sand, cracked dry mudflats, and riverbed gravel PBR/height textures",
+	Summary: "Synthesize seamless tileable procedural desert sand ripples, wet beach sand, cracked dry mudflats and riverbed gravel, or five PBR maps of Sahara and quartz-flecked dunes, damp shoreline, wet beach and Martian sand",
 	Define:  tsndDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tsndResult struct {
 	clikit.Result
 	mediatexsandstone.TexSandReport
 }
+
+// tsndVariants are the generators merged into gen tex sand.
+var tsndVariants = []clikit.Variant{tsndnsVariant, tsndnVariant}
 
 func tsndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -46,10 +50,17 @@ func tsndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&warp, "warp", mediatexsandstone.DefaultTexSandWarp, fmt.Sprintf("wind-drift domain-warp `distortion` (%g..%g)", mediatexsandstone.MinTexSandWarp, mediatexsandstone.MaxTexSandWarp))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (ripple crests and pebbles bright, troughs and cracks dark)")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexSandSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output sand texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output sand texture PNG `file`; with a mode other than "+strings.Join(mediatexsandstone.ListTexSandModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", tsndVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -62,7 +73,7 @@ func tsndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexsandstone.ParseTexSandMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexsandstone.ListTexSandModes(), tsndVariants...), ", "), modeStr)
 		}
 		preset, err := mediatexsandstone.ParseTexSandPreset(presetStr)
 		if err != nil {

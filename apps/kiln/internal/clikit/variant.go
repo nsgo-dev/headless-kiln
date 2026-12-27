@@ -28,30 +28,55 @@ func TakeVariants(streams *IO, fs *flag.FlagSet, pick string, variants ...Varian
 	own := map[string]bool{}
 	fs.VisitAll(func(f *flag.Flag) { own[f.Name] = true })
 	parts := make([]part, len(variants))
+	var values []string
+	// notes are what the usage of each flag adds for the values of the variants, values with the same note together.
+	notes := map[string][]variantNote{}
+	note := func(name, text string, values []string) {
+		for i, n := range notes[name] {
+			if n.text == text {
+				notes[name][i].values = append(slices.Clone(n.values), values...)
+				return
+			}
+		}
+		notes[name] = append(notes[name], variantNote{values, text})
+	}
 	for i, v := range variants {
 		inner := flag.NewFlagSet(pick, flag.ContinueOnError)
 		inner.SetOutput(io.Discard)
 		parts[i] = part{v, inner, v.Command.Define(streams, inner)}
-		with := "with -" + pick + " " + orList(v.Values)
+		values = append(values, v.Values...)
 		inner.VisitAll(func(f *flag.Flag) {
 			ours := fs.Lookup(f.Name)
 			switch usage, ok := v.Usage[f.Name]; {
 			case f.Name == pick:
-				ours.Usage += ", or " + orList(v.Values)
 			case ours == nil:
-				fs.Var(f.Value, f.Name, with+", "+f.Usage)
+				fs.Var(f.Value, f.Name, f.Usage)
+				note(f.Name, ", "+f.Usage, v.Values)
 			case ok:
-				ours.Usage += "; " + with + ", " + usage
+				note(f.Name, ", "+usage, v.Values)
 			case f.Name != "o":
 				def := ours.DefValue
 				if width := fs.Lookup("width"); f.Name == "size" && def == "" && f.DefValue != "" && width != nil {
 					def = width.DefValue
 				}
 				if d := usageDifference(ours.Usage, def, f); d != "" {
-					ours.Usage += "; " + with + " " + d
+					note(f.Name, " "+d, v.Values)
+				} else if !own[f.Name] {
+					note(f.Name, notes[f.Name][0].text, v.Values)
 				}
 			}
 		})
+	}
+	fs.Lookup(pick).Usage += ", or " + orList(values)
+	for name, list := range notes {
+		var usage []string
+		if own[name] {
+			usage = append(usage, fs.Lookup(name).Usage)
+		}
+		for _, n := range list {
+			usage = append(usage, "with -"+pick+" "+orList(n.values)+n.text)
+		}
+		fs.Lookup(name).Usage = strings.Join(usage, "; ")
 	}
 	return func(args []string) (bool, error) {
 		value := strings.ToLower(strings.TrimSpace(fs.Lookup(pick).Value.String()))
@@ -86,6 +111,12 @@ func TakeVariants(streams *IO, fs *flag.FlagSet, pick string, variants ...Varian
 	}
 }
 
+// variantNote is what the usage of a flag adds for some values of variants.
+type variantNote struct {
+	values []string
+	text   string
+}
+
 // VariantValues are the values of -style or -type of a generator that has variants: its own, then theirs.
 func VariantValues(own []string, variants ...Variant) []string {
 	all := slices.Clone(own)
@@ -117,8 +148,7 @@ func usageValues(usage string) string {
 // usageDifference says how the values and the default of theirs differ from those of a flag of the same name with this usage and default, or "" when they do not.
 func usageDifference(usage, def string, theirs *flag.Flag) string {
 	var parts []string
-	base, _, _ := strings.Cut(usage, "; with -")
-	if v := usageValues(theirs.Usage); v != "" && v != usageValues(base) {
+	if v := usageValues(theirs.Usage); v != "" && v != usageValues(usage) {
 		parts = append(parts, v)
 	}
 	if theirs.DefValue != def {

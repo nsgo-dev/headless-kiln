@@ -14,7 +14,7 @@ import (
 
 var TexgraniteCommand = &clikit.Command{
 	Name:    "texgranite",
-	Summary: "Synthesize seamless procedural polished countertop, bush-hammered monument, and split-face ashlar granite PBR textures",
+	Summary: "Synthesize seamless procedural polished countertop, bush-hammered monument, split-face ashlar, polished grey and rose granite and blue-flash labradorite PBR textures",
 	Define:  tgrntDefine,
 	Out:     clikit.OutMaps,
 }
@@ -139,6 +139,9 @@ type tgrntAshlarSample struct {
 	localV     float64
 }
 
+// tgrntVariants are the generators merged into gen tex granite.
+var tgrntVariants = []clikit.Variant{tgrnpVariant}
+
 func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
@@ -158,8 +161,12 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tgrntDefaultWear, "surface micro-pitting, grime, and edge chipping `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tgrntDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tgrntVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex granite takes no positional arguments, got %d", len(args))
 		}
@@ -170,7 +177,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		styleSpec, err := tgrntResolveStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tgrntValidStyles, tgrntVariants...), ", "), styleStr)
 		}
 		tintSpec, err := tgrntResolveTint(tintStr)
 		if err != nil {

@@ -12,7 +12,6 @@ var Generators = []*clikit.Command{
 	TexgradientCommand,
 	TexgraffitiwallCommand,
 	TexgraniteCommand,
-	TexgranitepolishCommand,
 	TexgrassCommand,
 	TexgravelCommand,
 	TexgridCommand,

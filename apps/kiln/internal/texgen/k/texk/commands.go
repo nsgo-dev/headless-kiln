@@ -8,5 +8,4 @@ var Generators = []*clikit.Command{
 	TexkevlarweaveCommand,
 	TexknitCommand,
 	TexknurlCommand,
-	TexknurlingCommand,
 }

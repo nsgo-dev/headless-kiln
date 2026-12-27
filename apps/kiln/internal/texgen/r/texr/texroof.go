@@ -16,7 +16,7 @@ import (
 
 var TexroofCommand = &clikit.Command{
 	Name:    "texroof",
-	Summary: "Synthesize seamless procedural terracotta, slate, thatch, standing-seam metal, colorable clay barrel, stone slate, scallop, wood shake and straw thatch roofing, five-map Welsh, scalloped and mossy slate shingle, Victorian fish-scale shingle, and overlapping scale shingle PBR textures",
+	Summary: "Synthesize seamless procedural terracotta, slate, thatch, standing-seam metal, colorable clay barrel, stone slate, scallop, wood shake and straw thatch roofing, five-map Welsh, scalloped and mossy slate shingle and Spanish, Tuscan and glazed imperial clay barrel tile, Victorian fish-scale shingle, and overlapping scale shingle PBR textures",
 	Define:  trofDefine,
 	Out:     clikit.OutByStyle,
 }
@@ -25,6 +25,9 @@ type trofResult struct {
 	clikit.Result
 	mediatexsandstone.TexRoofReport
 }
+
+// trofVariants are the generators merged into gen tex roof.
+var trofVariants = []clikit.Variant{ttrcrVariant}
 
 func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -70,7 +73,7 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", mediatexsandstone.DefaultTexRoofWear, fmt.Sprintf("per-tile tonal aging, soot, and edge chipping `wear` (%g..%g; default %g with the slate shingles and %g with -mode %s)", mediatexsandstone.MinTexRoofWear, mediatexsandstone.MaxTexRoofWear, tsltrDefaultWear, mediatexspecaa.DefaultTexShingleWeathering, strings.Join(tshgModeNames, ", ")))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRoofSeed, fmt.Sprintf("deterministic integer `seed` (default %d with the slate shingles)", tsltrDefaultSeed))
-	fs.StringVar(&out, "o", "", "output roof texture PNG `file`; with the slate shingles, "+clikit.PBRMapsAlsoUsage)
+	fs.StringVar(&out, "o", "", "output roof texture PNG `file`; with the slate shingles and "+strings.Join(ttrcrStyles, ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&channel, "channel", string(mediatexsandstone.DefaultTexRoofingMode), "with the colorable roofing, primary output `channel` ("+strings.Join(mediatexsandstone.ListTexRoofingModes(), ", ")+"), or with -mode "+strings.Join(tshgModeNames, ", ")+" ("+strings.Join(mediatexspecaa.ListTexShingleModes(), ", ")+")")
 	fs.StringVar(&color1, "color1", "", "with the colorable roofing or -mode "+strings.Join(tsclModeNames, ", ")+", primary tile `#RRGGBB` hex color (defaults to style palette)")
@@ -87,8 +90,12 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&overlap, "overlap", mediatexspecaa.DefaultTexShingleOverlap, fmt.Sprintf("with -mode %s, course overhang `overlap` fraction (%g..%g)", strings.Join(tshgModeNames, ", "), mediatexspecaa.MinTexShingleOverlap, mediatexspecaa.MaxTexShingleOverlap))
 	fs.Float64Var(&variation, "variation", mediasprite.DefaultTexScalesVariation, fmt.Sprintf("with -mode %s, per-scale color and value `jitter` (%g..%g)", strings.Join(tsclModeNames, ", "), mediasprite.MinTexScalesVariation, mediasprite.MaxTexScalesVariation))
 	fs.Float64Var(&grainStrength, "grain-strength", mediatexspecaa.DefaultTexShingleGrainStrength, fmt.Sprintf("with -mode %s, wood grain, mineral grit, or slate cleavage `intensity` (%g..%g)", strings.Join(tshgModeNames, ", "), mediatexspecaa.MinTexShingleGrainStrength, mediatexspecaa.MaxTexShingleGrainStrength))
+	runVariant := clikit.TakeVariants(a, fs, "mode", trofVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex roof takes no positional arguments, got %d", len(args))
 		}
@@ -131,7 +138,7 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexsandstone.ParseTexRoofMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v, or one of the colorable roofing %s or the slate shingles %s", err, strings.Join(trfgModeNames, ", "), strings.Join(tsltrModeNames, ", "))
+			return clikit.Usagef("-mode: %v, or one of the colorable roofing %s or the five-map tiles %s", err, strings.Join(trfgModeNames, ", "), strings.Join(clikit.VariantValues(tsltrModeNames, trofVariants...), ", "))
 		}
 		preset, err := mediatexsandstone.ParseTexRoofPreset(presetStr)
 		if err != nil {

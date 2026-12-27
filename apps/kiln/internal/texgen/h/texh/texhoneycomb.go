@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -44,7 +45,7 @@ var txhcPresets = []string{
 
 var TexhoneycombCommand = &clikit.Command{
 	Name:    "texhoneycomb",
-	Summary: "Synthesize seamless procedural hexagonal honeycomb PBR textures (sci-fi armor, beeswax, vent grille, cyber conduits, aerospace foil, and ceramic hex tile)",
+	Summary: "Synthesize seamless procedural hexagonal honeycomb PBR textures: sci-fi armor, beeswax, vent grille, cyber conduits, aerospace foil, ceramic hex tile, carbon-fiber panel, aluminum honeycomb, plated armor, expanded-metal grating, grille and hex mesh armor; kiln gen tex hexgrid draws hexagon outlines",
 	Define:  txhcDefine,
 	Out:     clikit.OutMaps,
 }
@@ -118,6 +119,9 @@ type txhcHexSample struct {
 	radialDist float64 // Euclidean distance * 2 from cell center
 }
 
+// txhcVariants are the generators merged into gen tex honeycomb.
+var txhcVariants = []clikit.Variant{tcrbhVariant, thxmsVariant}
+
 func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath string
@@ -129,7 +133,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
+	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+"; no metallic.png with "+strings.Join(slices.Concat(tcrbhStyles, thxmsStyles), ", ")+" (required)")
 	fs.StringVar(&preset, "style", txhcDefaultPreset, "honeycomb material `style` ("+strings.Join(txhcPresets, ", ")+")")
 	size := clikit.SizeVar(fs, txhcDefaultSize, txhcMinSize, txhcMaxSize)
 	fs.IntVar(&cells, "cells", txhcDefaultCells, fmt.Sprintf("hexagonal cell `columns` per tile (%d..%d)", txhcMinCells, txhcMaxCells))
@@ -137,8 +141,12 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", txhcDefaultDepth, fmt.Sprintf("cell cavity relief `depth` (%g..%g)", txhcMinDepth, txhcMaxDepth))
 	fs.Int64Var(&seed, "seed", txhcDefaultSeed, "deterministic integer `seed` for cell and micro-surface variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", txhcVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex honeycomb takes no positional arguments, got %d", len(args))
 		}
@@ -148,7 +156,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		normPreset, err := txhcParsePreset(preset)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(txhcPresets, txhcVariants...), ", "), preset)
 		}
 		if err := size.Check(); err != nil {
 			return err

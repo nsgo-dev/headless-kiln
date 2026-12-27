@@ -12,14 +12,18 @@ import (
 
 var TexbambooCommand = &clikit.Command{
 	Name:    "texbamboo",
-	Summary: "Synthesize seamless procedural bamboo stalk, woven basketry, tropical green, smoked slat, and Japanese fence PBR textures",
+	Summary: "Synthesize seamless procedural bamboo stalks, woven basketry, tropical green, smoked slats and Japanese fence, or five PBR maps of a woven split-bamboo mat, charred bamboo and lashed reed fencing; kiln gen tex bamboofloor makes flooring",
 	Define:  tbmbDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tbmbResult struct {
 	clikit.Result
 	mediaexr.TexBambooReport
 }
+
+// tbmbVariants are the generators merged into gen tex bamboo.
+var tbmbVariants = []clikit.Variant{tbmbmVariant}
 
 func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -41,7 +45,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary bamboo texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary bamboo texture PNG `file`; with a style other than "+strings.Join(mediaexr.ListTexBambooPresets(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
@@ -58,8 +62,15 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&gloss, "gloss", mediaexr.DefaultTexBambooGloss, fmt.Sprintf("natural waxy silica sheen `factor` (%g..%g)", mediaexr.MinTexBambooGloss, mediaexr.MaxTexBambooGloss))
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexBambooSeed, "deterministic integer `seed` for pole variation and fiber detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tbmbVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -72,7 +83,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediaexr.ParseTexBambooPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediaexr.ListTexBambooPresets(), tbmbVariants...), ", "), presetStr)
 		}
 		mode, err := mediaexr.ParseTexBambooMode(modeStr)
 		if err != nil {

@@ -32,7 +32,7 @@ var tbrlpStyles = []string{"sack", "sandbag", "striped"}
 
 var TexburlapCommand = &clikit.Command{
 	Name:    "texburlap",
-	Summary: "Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, hemp sandbag, military sandbag canvas and undyed hemp cloth PBR textures",
+	Summary: "Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, hemp sandbag, military sandbag canvas and undyed hemp cloth PBR textures; kiln gen tex canvas makes sailcloth and tent cloth",
 	Define:  tbrlpDefine,
 	Out:     clikit.OutMaps,
 }

@@ -12,14 +12,18 @@ import (
 
 var TexslateCommand = &clikit.Command{
 	Name:    "texslate",
-	Summary: "Synthesize seamless procedural cleaved slate, hexagonal basalt, shale cliff, obsidian, and slate tile PBR textures",
+	Summary: "Synthesize seamless procedural cleaved slate, hexagonal basalt, shale cliff, obsidian and slate tile, or five PBR maps of slate floors, ashlar, multicolor or honed, and of slate, red canyon and shale cliffs; kiln gen tex sandstone makes other canyon rock",
 	Define:  tsltDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tsltResult struct {
 	clikit.Result
 	mediatexspecaa.TexSlateReport
 }
+
+// tsltVariants are the generators merged into gen tex slate.
+var tsltVariants = []clikit.Variant{tsltfVariant, tsltcVariant}
 
 func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -49,13 +53,20 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color1, "color1", "", "primary rock `#RRGGBB` hex color (defaults to style palette)")
 	fs.StringVar(&color2, "color2", "", "secondary rock `#RRGGBB` hex color (defaults to style palette)")
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSlateSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output primary slate texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary slate texture PNG `file`; with a style other than "+strings.Join(mediatexspecaa.ListTexSlateStyles(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional shelf-vs-crevice mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tsltVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -68,7 +79,7 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediatexspecaa.ParseTexSlateStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexspecaa.ListTexSlateStyles(), tsltVariants...), ", "), styleStr)
 		}
 		mode, err := mediatexspecaa.ParseTexSlateMode(modeStr)
 		if err != nil {

@@ -12,7 +12,7 @@ import (
 
 var TexrustCommand = &clikit.Command{
 	Name:    "texrust",
-	Summary: "Synthesize seamless tileable procedural iron rust, peeling industrial paint, copper verdigris patina, and rain-streak corrosion PBR textures",
+	Summary: "Synthesize seamless tileable procedural iron rust, peeling industrial paint, copper verdigris patina, and rain-streak corrosion PBR textures; kiln gen tex copper makes more copper and bronze",
 	Define:  trstDefine,
 }
 

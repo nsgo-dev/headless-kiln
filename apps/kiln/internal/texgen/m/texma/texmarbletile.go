@@ -12,7 +12,7 @@ import (
 
 var TexmarbletileCommand = &clikit.Command{
 	Name:    "texmarbletile",
-	Summary: "Synthesize seamless procedural palace marble tile, checkerboard ballroom, octagon-dot, hex mosaic, and veined travertine PBR textures",
+	Summary: "Synthesize seamless procedural palace marble tile, checkerboard ballroom, octagon-dot, hex mosaic, and veined travertine PBR textures; kiln gen tex marble makes marble slabs",
 	Define:  tmbtDefine,
 }
 
