@@ -29,7 +29,7 @@ func sdfTransform(vs float64) [16]float64 {
 	return [16]float64{vs, 0, 0, 0, 0, vs, 0, 0, 0, 0, vs, 0, 0, 0, 0, 1}
 }
 
-// meshToSDFGrid is the signed distance to the mesh's surface, negative inside, at the voxels within Band Width voxels of it, at least one; the others are inactive and hold the band's width, negated inside, which is also the background. The distance is to the nearest triangle, so it is exact for a closed mesh that does not intersect itself, but in the outermost voxel of the band, where Blender's distances differ from the nearest triangle's by up to a voxel and some voxels are left out; an open mesh has no inside and only positive distances, and where closed meshes overlap Blender's distances differ near the surfaces inside the overlap. A Voxel Size of 0 makes an empty grid, and a negative one mirrors the grid's transform.
+// meshToSDFGrid is the signed distance to the mesh's surface, negative inside, at the voxels blendvol.SignedDistance puts in a band of Band Width voxels, at least one; the others are inactive and hold the band's width, negated inside, which is also the background. An open mesh has no inside and only positive distances, and surfaces inside other solids are left out. A Voxel Size of 0 makes an empty grid, and a negative one mirrors the grid's transform.
 func meshToSDFGrid(x *gn.Exec) error {
 	geo, err := x.Geometry("Mesh")
 	if err != nil {
@@ -63,7 +63,7 @@ func meshToSDFGrid(x *gn.Exec) error {
 		setGrid(x, "SDF Grid", gn.TFloat, out)
 		return nil
 	}
-	d, near, err := blendvol.SignedDistance(indexTriangles(m, vs), band)
+	d, active, err := blendvol.SignedDistance(indexTriangles(m, vs), band, math.Abs(vs))
 	if err != nil {
 		return err
 	}
@@ -73,8 +73,8 @@ func meshToSDFGrid(x *gn.Exec) error {
 			for i := range d.Size[0] {
 				c := [3]int32{int32(d.Min[0] + i), int32(d.Min[1] + j), int32(d.Min[2] + k)}
 				switch v := d.Values[n]; {
-				case near[n]:
-					out.Set(c, gn.GridValue{float64(v * float32(math.Abs(vs)))}, true)
+				case active[n]:
+					out.Set(c, gn.GridValue{float64(v)}, true)
 				case v < 0:
 					out.Set(c, gn.GridValue{-bg}, false)
 				}
