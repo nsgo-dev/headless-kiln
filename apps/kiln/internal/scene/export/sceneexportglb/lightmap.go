@@ -20,7 +20,7 @@ const (
 	glClampToEdge = 33071
 )
 
-// AttachLightmap embeds the PNG lightmap png in glb as an image in its binary chunk, with a texture on a linear clamp-to-edge sampler, and points every material at it with a MOZ_lightmap extension on texCoord 1 carrying intensity and NSGo Game's encoding hint (encoding is "srgb" or "linear"), keeping the rest of the file as it is. It then loads the result with NSGo Game's gltf package and checks that every primitive has TEXCOORD_1 and a material whose lightmap reads back the texture, texCoord 1 and intensity.
+// AttachLightmap embeds the PNG lightmap png in glb as an image in its binary chunk, with a texture on a linear clamp-to-edge sampler, and points every material a drawn mesh uses at it with a MOZ_lightmap extension on texCoord 1 carrying intensity and NSGo Game's encoding hint (encoding is "srgb" or "linear"), keeping the rest of the file as it is. It then loads the result with NSGo Game's gltf package and checks that every drawn primitive has TEXCOORD_1 and a material whose lightmap reads back the texture, texCoord 1 and intensity.
 func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte, error) {
 	if len(png) == 0 {
 		return nil, errors.New("lightmap: empty PNG")
@@ -43,6 +43,12 @@ func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte
 		return nil, errors.New("lightmap: the model has no materials to carry a lightmap")
 	}
 
+	src, err := gltf.Load(glb, nil)
+	if err != nil {
+		return nil, fmt.Errorf("lightmap: %w", err)
+	}
+	collision := undrawnMaterials(src)
+
 	for len(bin)%4 != 0 {
 		bin = append(bin, 0)
 	}
@@ -64,6 +70,9 @@ func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte
 
 	ext := mustJSON(map[string]any{"index": texture, "texCoord": 1, "intensity": intensity, "encoding": encoding})
 	for i, m := range arrays["materials"] {
+		if collision[i] {
+			continue
+		}
 		exts := map[string]json.RawMessage{}
 		if raw, ok := m["extensions"]; ok {
 			if err := json.Unmarshal(raw, &exts); err != nil || exts == nil {
@@ -99,7 +108,7 @@ func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte
 	return out, nil
 }
 
-// checkLightmap loads glb with NSGo Game's gltf package and requires every primitive to have TEXCOORD_1 and a material whose lightmap is texture on texCoord 1 at intensity.
+// checkLightmap loads glb with NSGo Game's gltf package and requires every primitive a node draws to have TEXCOORD_1 and a material whose lightmap is texture on texCoord 1 at intensity.
 func checkLightmap(glb []byte, texture int, intensity float32) error {
 	d, err := gltf.Load(glb, nil)
 	if err != nil {
@@ -108,7 +117,11 @@ func checkLightmap(glb []byte, texture int, intensity float32) error {
 	if _, err := d.DecodeImage(d.Textures[texture].Source); err != nil {
 		return fmt.Errorf("lightmap image: %w", err)
 	}
+	undrawn := undrawnMeshIndices(d)
 	for mi, mesh := range d.Meshes {
+		if undrawn[mi] {
+			continue
+		}
 		for pi, prim := range mesh.Primitives {
 			if len(prim.TexCoords1) == 0 {
 				return fmt.Errorf("mesh %d primitive %d has no TEXCOORD_1 for the lightmap", mi, pi)
@@ -126,6 +139,41 @@ func checkLightmap(glb []byte, texture int, intensity float32) error {
 		}
 	}
 	return nil
+}
+
+// undrawnMeshIndices returns the meshes of d only nodes that draw nothing use, such as collision-only nodes, which take no lightmap UVs.
+func undrawnMeshIndices(d *gltf.Document) map[int]bool {
+	undrawn, drawn := map[int]bool{}, map[int]bool{}
+	for _, n := range d.Nodes {
+		if n.IsDrawable() {
+			drawn[n.Mesh] = true
+		} else if n.Mesh >= 0 {
+			undrawn[n.Mesh] = true
+		}
+	}
+	for mi := range drawn {
+		delete(undrawn, mi)
+	}
+	return undrawn
+}
+
+// undrawnMaterials returns the materials of d only the meshes of undrawnMeshIndices use.
+func undrawnMaterials(d *gltf.Document) map[int]bool {
+	meshes := undrawnMeshIndices(d)
+	undrawn, drawn := map[int]bool{}, map[int]bool{}
+	for mi, mesh := range d.Meshes {
+		for _, prim := range mesh.Primitives {
+			if meshes[mi] {
+				undrawn[prim.Material] = true
+			} else {
+				drawn[prim.Material] = true
+			}
+		}
+	}
+	for i := range drawn {
+		delete(undrawn, i)
+	}
+	return undrawn
 }
 
 func mustJSON(v any) json.RawMessage {

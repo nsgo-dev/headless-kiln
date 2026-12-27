@@ -132,7 +132,7 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions
 		return scenecore2.PreviewID(name, func(taken string) bool { return taken == id })
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "version: 4\nname: %s\n", id)
+	fmt.Fprintf(&b, "version: 4\nname: %s\n", scenecore8.YAMLName(id))
 	fmt.Fprintf(&b, "environment:\n  sky:\n    kind: %s\n  ambientIntensity: %.4g\nlayers:\n  - name: main\n    objects:\n",
 		scenecore3.DefaultAssetSkyKind, scenecore3.DefaultAssetAmbientIntensity)
 	fmt.Fprintf(&b, "      - id: %s\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
@@ -143,7 +143,7 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions
 	if opts.Floor {
 		fmt.Fprintf(&b, "      - id: %s\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n", preview("ground"), floorSize, floorSize)
 	}
-	fmt.Fprintf(&b, "      - id: %s\n", id)
+	fmt.Fprintf(&b, "      - id: %s\n", scenecore8.YAMLName(id))
 	if math.Abs(offset[0]) > 1e-4 {
 		fmt.Fprintf(&b, "        x: %.4g\n", scenecore2.ImportRound4(offset[0]))
 	}

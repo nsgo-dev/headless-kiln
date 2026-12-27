@@ -24,12 +24,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 )
 
 const (
-	cacheSchemaVersion = "kiln-build-cache-v4"
+	cacheSchemaVersion = "kiln-build-cache-v5"
 
 	// DefaultCacheMaxBytes is the default disk cache size limit (512 MiB).
 	DefaultCacheMaxBytes int64 = 512 << 20
@@ -262,7 +263,7 @@ func storeCache(cacheDir string, maxBytes int64, baseKey, fullKey string, kind a
 	if len(rawScene.MaterialNames) > 0 {
 		scenelod.NameMaterials(rawScene.Built, rawScene.MaterialNames)
 	}
-	glb, err := sceneexportglb.EncodeGLBFull(rawScene.Built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(rawScene.Built, scenefbx.ModelAnimations(rawScene.Built))
 	if err != nil || len(glb) == 0 {
 		return
 	}

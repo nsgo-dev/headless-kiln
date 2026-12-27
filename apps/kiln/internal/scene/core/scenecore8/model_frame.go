@@ -3,6 +3,8 @@ package scenecore8
 import (
 	"fmt"
 	"path"
+	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
@@ -14,8 +16,16 @@ const (
 	PreviewTag = "kiln_preview"
 )
 
+// YAMLName is the asset name or object ID s, made of letters, digits, _ and -, as scene YAML text: quoted when YAML would read it as null, for a model file called null.
+func YAMLName(s string) string {
+	if strings.EqualFold(s, "null") {
+		return strconv.Quote(s)
+	}
+	return s
+}
+
 // WrapModelYAML is a one-object scene named name whose object id, tagged ModelFileTag, draws the model file base, slash-separated relative to the scene, in the default frame of its format.
 func WrapModelYAML(name, id, base string) []byte {
 	f, _ := scenecore7.MeshFrame(path.Ext(base), "", "")
-	return fmt.Appendf(nil, "version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        groups: [%s]\n%s        model: %q\n", name, id, ModelFileTag, f.ObjectYAML("        ", 1), base)
+	return fmt.Appendf(nil, "version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        groups: [%s]\n%s        model: %q\n", YAMLName(name), YAMLName(id), ModelFileTag, f.ObjectYAML("        ", 1), base)
 }
