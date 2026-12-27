@@ -12170,30 +12170,6 @@ kiln gen mesh rifle [flags]
 | `-style style` | `carbine` | weapon style: carbine, sniper, lever, bullpup, scifi, or rack |
 | `-suppressor` |  | attach cylindrical muzzle suppressor (default true for sniper, false otherwise) |
 
-## kiln gen mesh road
-
-Sweep 3D roads, paths, racetracks, and bridge decks along splines with curbs and lane UVs.
-
-```sh
-kiln gen mesh road [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-camber camber` |  | center road crown camber height in meters (0..0.5) |
-| `-closed` |  | close spline into a loop (loop style defaults to true) |
-| `-curb-color color` | `#9a9690` | curb base color in #RRGGBB hex |
-| `-curbs` | `true` | add raised left and right sidewalk curbs in a separate curb material |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-points x,y,z` |  | semicolon-separated x,y,z control points (overrides -style) |
-| `-steps steps` | `12` | spline subdivision steps per control segment (1..64) |
-| `-style style` | `straight` | built-in path style: straight, s-curve, turn90, loop, or bridge |
-| `-surface-color color` | `#3c3f44` | road surface base color in #RRGGBB hex |
-| `-thickness thickness` | `0.15` | road slab thickness below top surface in meters (> 0) |
-| `-uv-tile-v repeats` | `0.25` | UV V repeats per meter along arc length (> 0) |
-| `-width width` | `6` | roadbed lane width in meters (> 0) |
-
 ## kiln gen mesh roadbarrier
 
 Generate procedural water-filled plastic traffic barrier, striped A-frame sawhorse roadblock, and automatic boom-arm checkpoint gate GLBs.
@@ -14243,29 +14219,6 @@ kiln gen mesh spinningwheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
 | `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
 | `-style style` | `saxony` | spinning wheel style: saxony, castle, greatwheel, fairytale, cottage, or weathered |
-
-## kiln gen mesh spline
-
-Extrude architectural and terrain cross-section profiles along a 3D Catmull-Rom spline.
-
-```sh
-kiln gen mesh spline [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bank degrees` |  | maximum curvature-based roll banking in degrees |
-| `-cap` | `true` | add flat UV-mapped start and end caps when open |
-| `-closed` |  | close the spline into a seamless loop without end caps |
-| `-height metres` |  | cross-section height in metres (0 uses profile default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
-| `-profile profile` | `curb` | cross-section profile: curb, guardrail, track, pipe, trench, arch-tunnel, molding, custom |
-| `-profile-points x,y` |  | semicolon-separated 2D x,y cross-section points for -profile custom |
-| `-subdiv N` | `16` | Catmull-Rom samples N per control-point span |
-| `-uv-scale scale` | `1` | world-meter arc-length UV tiling scale |
-| `-width metres` |  | cross-section width in metres (0 uses profile default) |
 
 ## kiln gen mesh spotlight
 
