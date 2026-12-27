@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // The objects Kiln stages around a model: a model file may have the name of any of them.
@@ -106,5 +107,102 @@ func TestStagedObjectsKeepTheirIDs(t *testing.T) {
 				t.Errorf("%s %s.glb: no model object %s", how, name, name)
 			}
 		}
+	}
+}
+
+// TestModelNamedNull runs commands on a model file called null, which YAML reads as no name when it is not quoted.
+func TestModelNamedNull(t *testing.T) {
+	dir := t.TempDir()
+	model := filepath.Join(dir, "null.glb")
+	if err := os.WriteFile(model, modelNodesFixture(false, true), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i, args := range []string{
+		"weld -o OUT.glb",
+		"render -device cpu -size 48x32 -o OUT.png",
+		"import -o OUT.scene.yaml",
+		"lighting -o OUT.scene.yaml",
+		"camera -o OUT.scene.yaml",
+	} {
+		args := strings.Fields(strings.ReplaceAll(args, "OUT", filepath.Join(dir, "out"+string(rune('0'+i)))))
+		out := args[len(args)-1]
+		if code, stdout, stderr := clitest1.RunCapture(t, append(args, model)...); code != clicore.ExitOK {
+			t.Errorf("kiln %s: exit %d\n%s%s", args[0], code, stdout, stderr)
+		} else if strings.HasSuffix(out, ".yaml") {
+			if code, stdout, stderr := clitest1.RunCapture(t, "check", out); code != clicore.ExitOK {
+				t.Errorf("check the scene of kiln %s: exit %d\n%s%s", args[0], code, stdout, stderr)
+			}
+		}
+	}
+}
+
+// TestBuildCacheKeepsClips builds a model with a clip twice with a build cache: the model that comes from the cache has the clip too.
+func TestBuildCacheKeepsClips(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "hero.glb")
+	if err := os.WriteFile(file, modelNodesFixture(false, true), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	clips := func(hit bool) string {
+		t.Helper()
+		res, err := authorglb.Build(t.Context(), file, authorbuild.BuildOptions{CacheDir: filepath.Join(dir, "cache")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.CacheHit != hit {
+			t.Fatalf("cache hit %v, want %v", res.CacheHit, hit)
+		}
+		var names []string
+		for _, a := range res.Scene.Built.Models["hero"].Doc.Animations {
+			names = append(names, a.Name)
+		}
+		return strings.Join(names, " ")
+	}
+	built := clips(false)
+	if cached := clips(true); built == "" || cached != built {
+		t.Errorf("the cached model has the clips %q, want %q", cached, built)
+	}
+}
+
+// TestLightbakeSkipsCollisionMeshes bakes a lightmap for a model with a collision-only mesh, which has no lightmap UVs: only the drawn meshes and their materials get the lightmap.
+func TestLightbakeSkipsCollisionMeshes(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "lit.glb")
+	if err := os.WriteFile(in, modelNodesFixture(false, false), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, "lightbake", "-auto-uv2", "-size", "64", "-samples", "1", "-ao-samples", "1", "-o", filepath.Join(dir, "lm.png"), "-glb", out, in); code != clicore.ExitOK {
+		t.Fatalf("lightbake: exit %d\n%s%s", code, stdout, stderr)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn, collision := 0, 0
+	for _, n := range d.Nodes {
+		if n.Mesh < 0 {
+			continue
+		}
+		for _, prim := range d.Meshes[n.Mesh].Primitives {
+			ref, err := d.MaterialLightmap(prim.Material)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n.IsDrawable() {
+				drawn++
+			} else {
+				collision++
+			}
+			if lit := ref != nil && len(prim.TexCoords1) > 0; lit != n.IsDrawable() {
+				t.Errorf("node %s: lightmap %v with %d lightmap UVs", n.Name, ref, len(prim.TexCoords1))
+			}
+		}
+	}
+	if drawn == 0 || collision == 0 {
+		t.Errorf("%d drawn and %d collision primitives, want some of both", drawn, collision)
 	}
 }
