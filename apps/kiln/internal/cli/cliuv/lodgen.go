@@ -110,7 +110,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&preset, "preset", scenelod.LODPresetProp, "LOD ratio preset `name` (hero, prop, foliage or mobile); ignored when -ratios is set")
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25,0.1")
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
-	fs.IntVar(&minTris, "min-tris", 0, "fewest `triangles` a decimated level keeps, shared among the parts by their triangles (0 sets no floor)")
+	fs.IntVar(&minTris, "min-tris", 0, "fewest `triangles` a decimated level keeps (0 sets no floor)")
 	fs.BoolVar(&borders, "pin-boundaries", false, "lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels")
 	fs.StringVar(&prefix, "prefix", "", "file name `prefix` of the -out-dir level files, <prefix>_LOD<n>.glb (default the input's stem)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
@@ -350,6 +350,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			settings := popOpts.Settings()
 			doc.PixelPop = &settings
 		}
+		scenemeshops.MeasureLODThinning(sc.Built, chain, pixelError, scenelod.DefaultLODReferenceHeight)
 		if dropJoint != nil || minWeight > 0 {
 			scenelod.ApplyBoneLOD(sc.Built, chain, scenelod.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
 			if chain.Reports[0].Joints == 0 {
@@ -398,7 +399,11 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if d := lodgenMissed(inPath, lv.Report, maxError); d != nil {
 				doc.Diagnostics = append(doc.Diagnostics, *d)
 			}
+			if d := lodgenThin(inPath, lv.Report); d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
 		}
+		doc.Diagnostics = append(doc.Diagnostics, lodgenClose(inPath, chain.Reports)...)
 
 		var modelAnims []scenemodel.GLBAnimation
 		clips, _ := scenefbx.ModelClips(sc.Built, 30)
@@ -627,6 +632,53 @@ func lodgenMissed(file string, lv scenelod.LODGenLevelReport, maxError float64) 
 		d.Fix = fmt.Sprintf("raise -max-error %g if it is what stopped the decimation; else ", maxError) + d.Fix
 	}
 	return d
+}
+
+// lodgenThin warns that parts of the level lv, named worst first, lost most of their thickness, or returns nil.
+func lodgenThin(file string, lv scenelod.LODGenLevelReport) *diag.Diagnostic {
+	if len(lv.ThinParts) == 0 {
+		return nil
+	}
+	var names []string
+	for i, p := range lv.ThinParts {
+		if i == lodgenThinNamed {
+			names = append(names, fmt.Sprintf("%d more", len(lv.ThinParts)-i))
+			break
+		}
+		names = append(names, fmt.Sprintf("%s of %s over %.0f%% of its surface", p.Part, p.Object, 100*p.Share))
+	}
+	return &diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeLODThinPart, Stage: diag.StageMesh, File: file,
+		Message: fmt.Sprintf("LOD%d keeps less than half of the thickness LOD0 has in %s", lv.Level, strings.Join(names, ", ")),
+		Fix:     fmt.Sprintf("give the level more triangles than ratio %g in -ratios, or end the chain before it and draw what lies beyond as cards with -far-lod cross", lv.Ratio),
+	}
+}
+
+// lodgenThinNamed is how many of a level's thinned parts its warning names.
+const lodgenThinNamed = 3
+
+// lodgenCloseSwitch is how much smaller than the level before it, as a share of that level's screen size, a level must switch in at for that level to be worth its memory.
+const lodgenCloseSwitch = 0.15
+
+// lodgenClose warns of the levels that switch in so soon after the level before them that it is hardly ever drawn. LOD0 is drawn at every size above LOD1's, however near the full screen that is, so it never counts as such a level.
+func lodgenClose(file string, levels []scenelod.LODGenLevelReport) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for i := 2; i < len(levels); i++ {
+		prev, lv := levels[i-1], levels[i]
+		if lv.ScreenSize < prev.ScreenSize*(1-lodgenCloseSwitch) {
+			continue
+		}
+		fix := fmt.Sprintf("drop LOD%d or LOD%d from -ratios, or set their ratios further apart than %g and %g", prev.Level, lv.Level, prev.Ratio, lv.Ratio)
+		if lv.Billboard != "" {
+			fix = fmt.Sprintf("drop LOD%d from -ratios, or lower -far-screen %g", prev.Level, lv.ScreenSize)
+		}
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeLODLevelsClose, Stage: diag.StageMesh, File: file,
+			Message: fmt.Sprintf("LOD%d switches in at %.4f of the screen height and LOD%d already at %.4f, so LOD%d is hardly ever drawn", prev.Level, prev.ScreenSize, lv.Level, lv.ScreenSize, prev.Level),
+			Fix:     fix,
+		})
+	}
+	return out
 }
 
 // lodPopText is the text report of what -pixel-pop measured for lv against the screen size its surface deviation gives.

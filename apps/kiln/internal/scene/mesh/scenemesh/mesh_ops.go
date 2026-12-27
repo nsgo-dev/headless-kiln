@@ -29,7 +29,9 @@ type MeshProcessOptions struct {
 	TargetTriangles int     // explicit target triangles (>0 overrides DecimateRatio), per part unless WholeModel or JoinParts
 	// WholeModel makes TargetTriangles budget all the visible geometry, shared among the drawables by their triangles and among a drawable's parts as one ratio, as JoinParts shares it without joining the parts.
 	WholeModel bool
-	MaxError   float32 // optional QEM error bound
+	// PartTargets, when not nil, gives each part the triangles it keeps, in place of DecimateRatio and TargetTriangles; a part it leaves out, or gives as many triangles as it has, stays as it is.
+	PartTargets map[*scenemodel.Part]int
+	MaxError    float32 // optional QEM error bound
 	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as kiln lodgen -pin-boundaries locking open borders; skinned parts keep Kiln's QEM simplifier, which carries their joint influences.
 	Simplify SimplifyFunc
 	// FreeSeams decimates parts with UVs across their UV seams and maps the result back into the source's charts (reprojectUVs), so a part cut into many charts reaches small budgets with the texture it has.
@@ -199,7 +201,7 @@ func (opts MeshProcessOptions) firstModifier() string {
 		return "-bend"
 	case opts.TargetTriangles > 0:
 		return "-target-tris"
-	case opts.DecimateRatio > 0 && opts.DecimateRatio < 1:
+	case opts.PartTargets != nil, opts.DecimateRatio > 0 && opts.DecimateRatio < 1:
 		return "-decimate"
 	case opts.NormalizeSize > 0:
 		return "-normalize-size"

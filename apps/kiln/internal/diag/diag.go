@@ -225,6 +225,9 @@ const (
 	CodeLODSkipped      = "lod-skipped"
 	CodePartsUnmatched  = "parts-unmatched" // a kiln parts filter pattern names no part
 	CodeLODTargetMissed = "lod-target-missed"
+	// kiln lodgen
+	CodeLODThinPart    = "lod-thin-part"
+	CodeLODLevelsClose = "lod-levels-close"
 	// -visible-from on kiln mesh, hlod and lodgen
 	CodeVisibleNoneSeen = "visible-none-seen"
 	CodeVisibleAllSeen  = "visible-all-seen"

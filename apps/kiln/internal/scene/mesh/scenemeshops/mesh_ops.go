@@ -151,7 +151,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 	}
 
 	// 1c. QEM-decimate each visible part to the requested budget.
-	if opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
+	if opts.PartTargets != nil || opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
 		if err := ctx.Err(); err != nil {
 			return rep, err
 		}
@@ -210,44 +210,22 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 					return rep, err
 				}
 				p := &d.Parts[pi]
-				in := p.Mesh
-				n := len(in.Positions)
-				if joinedBudget == nil {
-					dec.TargetTriangles += decimationTarget(in, sopts)
-				}
-				free := opts.FreeSeams && n > 0 && len(in.UVs) == n && len(in.UV2s) == 0
-				if free {
-					in = scenecore2.CloneMesh(in)
-					in.UVs, in.Tangents = nil, nil
-				}
-				var (
-					sm   render3d.Mesh
-					vc   []math3d.Vec4
-					skin = p.Skin
-					err  error
-				)
-				if scenecore2.PartSkinned(d, p) {
-					sm, vc, skin, err = scenemesh.SimplifySkinnedPart(in, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
-				} else {
-					var ex scenemesh.VertexExtras
-					if opts.Simplify != nil {
-						sm, ex, err = scenemesh.SimplifyWithExtrasFunc(opts.Simplify, in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
-					} else {
-						sm, ex, err = scenemesh.SimplifyWithExtras(in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+				sopts := sopts
+				if opts.PartTargets != nil {
+					n := partTriangles(p)
+					target, ok := opts.PartTargets[p]
+					if !ok || target >= n {
+						dec.TargetTriangles += n
+						continue
 					}
-					vc = ex.Colors
+					sopts.TargetTriangles = max(target, 1)
 				}
+				if joinedBudget == nil {
+					dec.TargetTriangles += decimationTarget(p.Mesh, sopts)
+				}
+				sm, vc, skin, err := decimatePart(d, pi, opts, sopts)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
-				}
-				if free {
-					var srcIdx []int
-					k := len(sm.Positions)
-					sm, srcIdx = scenemesh.ReprojectUVs(p.Mesh, sm)
-					vc = scenemesh.ExpandVec4(vc, srcIdx, k)
-					if skin != nil && len(skin.Joints) == k {
-						skin = scenemesh.ExpandSkin(skin, srcIdx)
-					}
 				}
 				if err := mm.Set(d, pi, sm, vc, skin, label); err != nil {
 					return rep, err
@@ -449,6 +427,51 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 
 	rep.AfterTriangles, rep.AfterVertices = countGeo()
 	return rep, nil
+}
+
+// decimatePart returns part pi of d decimated by sopts, with its vertex colours and joint influences, the way opts has it: with opts.Simplify when the part is unskinned, and across its UV seams with opts.FreeSeams.
+func decimatePart(d *scenemodel.Drawable, pi int, opts scenemesh.MeshProcessOptions, sopts render3d.SimplifyOptions) (sm render3d.Mesh, vc []math3d.Vec4, skin *scenemodel.PartSkin, err error) {
+	p := &d.Parts[pi]
+	in := p.Mesh
+	n := len(in.Positions)
+	free := opts.FreeSeams && n > 0 && len(in.UVs) == n && len(in.UV2s) == 0
+	if free {
+		in = scenecore2.CloneMesh(in)
+		in.UVs, in.Tangents = nil, nil
+	}
+	skin = p.Skin
+	if scenecore2.PartSkinned(d, p) {
+		sm, vc, skin, err = scenemesh.SimplifySkinnedPart(in, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
+	} else {
+		var ex scenemesh.VertexExtras
+		if opts.Simplify != nil {
+			sm, ex, err = scenemesh.SimplifyWithExtrasFunc(opts.Simplify, in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+		} else {
+			sm, ex, err = scenemesh.SimplifyWithExtras(in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+		}
+		vc = ex.Colors
+	}
+	if err != nil {
+		return render3d.Mesh{}, nil, nil, err
+	}
+	if free {
+		var srcIdx []int
+		k := len(sm.Positions)
+		sm, srcIdx = scenemesh.ReprojectUVs(p.Mesh, sm)
+		vc = scenemesh.ExpandVec4(vc, srcIdx, k)
+		if skin != nil && len(skin.Joints) == k {
+			skin = scenemesh.ExpandSkin(skin, srcIdx)
+		}
+	}
+	return sm, vc, skin, nil
+}
+
+// partTriangles counts the triangles of p.
+func partTriangles(p *scenemodel.Part) int {
+	if len(p.Mesh.Indices) > 0 {
+		return len(p.Mesh.Indices) / 3
+	}
+	return len(p.Mesh.Positions) / 3
 }
 
 // decimationTarget is how many of m's triangles the simplifier aims to keep under o.
