@@ -3735,7 +3735,7 @@ kiln gen mesh colosseum [flags]
 | `-seat-rows rows` | `10` | interior stepped seating rows (3..24) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-stone-color color` |  | outer facade travertine/marble/armor color in #RRGGBB hex (default depends on style) |
-| `-style style` | `roman` | colosseum style: roman, ruined, greek, tournament, or scifi; kiln gen mesh arena makes simpler fighting arenas |
+| `-style style` | `roman` | colosseum style: roman, ruined, greek, tournament, or scifi; kiln gen mesh arena makes simpler fighting arenas, and kiln gen kit forum the arches, columns and chariots of a Roman forum |
 | `-tiers tiers` | `3` | stacked facade tiers (1..5) |
 | `-trim-color color` |  | interior seating stone/timber/deck color in #RRGGBB hex (default depends on style) |
 

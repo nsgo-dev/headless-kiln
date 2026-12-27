@@ -303,7 +303,7 @@ kiln gen kit bathhouse [flags]
 
 ## kiln gen kit bazaar
 
-Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars).
+Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars), and Silk Road caravan camp props (silk pavilion, spice cart, rug loom, oasis well, brass brazier, camel saddle rack, carpet divan and a whole camp).
 
 ```sh
 kiln gen kit bazaar [flags]
@@ -311,15 +311,15 @@ kiln gen kit bazaar [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `marrakech-spice` | material and atmosphere finish: marrakech-spice, persian-cobalt, silk-gold, twilight-souk |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default); for -type silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp: override prop depth in metres (0 uses preset default) |
+| `-finish finish` | `marrakech-spice` | material and atmosphere finish: marrakech-spice, persian-cobalt, silk-gold, twilight-souk; for -type silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp: material and lighting finish: samarkand-crimson, sahara-indigo, saffron-gold, obsidian-night, default samarkand-crimson |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default); for -type silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp: override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with desert souk lighting and hero framing |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with desert souk lighting and hero framing; for -type silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp: optional NSGo Game v4 .scene.yaml path with finish-matched desert caravan lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `spice-stall` | bazaar preset: spice-stall, carpet-loom, brass-lamp-stand, caravan-tent, oasis-fountain, amphora-cluster, tea-lounge, grand-bazaar |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-type preset` | `spice-stall` | bazaar preset: spice-stall, carpet-loom, brass-lamp-stand, caravan-tent, oasis-fountain, amphora-cluster, tea-lounge, grand-bazaar; or silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default); for -type silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan or caravan-camp: override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit biome
 
@@ -557,26 +557,6 @@ kiln gen kit canyon [flags]
 | `-type preset` | `mesa-butte` | canyon or frontier prop preset: mesa-butte, hoodoo-spire, canyon-arch, slot-wall, dry-gulch, water-tower, mine-trestle, canyon-diorama |
 | `-width metres` |  | override asset width in metres (0 uses preset default) |
 
-## kiln gen kit caravan
-
-Generate procedural Silk-Road desert caravan camp, silk pavilion tent, spice cart, rug loom and brass brazier prop assets.
-
-```sh
-kiln gen kit caravan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `samarkand-crimson` | material and lighting finish: samarkand-crimson, sahara-indigo, saffron-gold, obsidian-night |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched desert caravan lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `silk-pavilion` | caravan prop preset: silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan, caravan-camp |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln gen kit carnival
 
 Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
@@ -757,26 +737,6 @@ kiln gen kit clocktower [flags]
 | `-type preset` | `clockface-dial` | clocktower prop preset: clockface-dial, gear-train-frame, belfry-bell-yoke, pendulum-shaft, escapement-wheel, catwalk-bridge, chime-console, clocktower-belfry |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln gen kit colosseum
-
-Generate procedural Classical Roman Forum, Aqueduct and Colosseum prop assets (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes).
-
-```sh
-kiln gen kit colosseum [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `imperial-marble` | atmospheric material finish: imperial-marble, travertine-sun, bronze-senate, ruined-pompeii |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with Mediterranean sky and Roman brazier lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `roman-arch` | Roman architecture/prop preset: roman-arch, corinthian-column, triumphal-arch, chariot-prop, mosaic-plinth, marble-rostra, aqueduct-bay, roman-forum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln gen kit coral
 
 Generate procedural underwater coral reef, kelp forest, anemone, sea arch, sunken anchor, abyssal vent, and reef diorama assets.
@@ -840,7 +800,7 @@ kiln gen kit crystal [flags]
 
 ## kiln gen kit cyber
 
-Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys.
+Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys, and cyberpunk bar props (noodle kiosk, synth bar counter, neon sign rig, holo vending machine, chrome barstool, steam vent, alley booth and a whole alley bar).
 
 ```sh
 kiln gen kit cyber [flags]
@@ -849,34 +809,15 @@ kiln gen kit cyber [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-glow multiplier` | `1.8` | emissive strength multiplier for neon tubes and holograms (0..4) |
+| `-finish finish` | `neo-tokyo` | material and lighting finish: neo-tokyo, magenta-rain, acid-chrome, amber-noir; for -type noodle-kiosk, synth-bar-counter, neon-sign-rig, holo-vending, chrome-barstool, steam-vent-unit, alley-booth or cyber-alley-bar |
+| `-glow multiplier` | `1.8` | emissive strength multiplier for neon tubes and holograms (0..4); for -type neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-neon palette` | `duo` | emissive neon accent palette: cyan, magenta, amber, lime, crimson, duo |
+| `-neon palette` | `duo` | emissive neon accent palette: cyan, magenta, amber, lime, crimson, duo; for -type neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with dark neon-night cyber lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with dark neon-night cyber lighting; for -type noodle-kiosk, synth-bar-counter, neon-sign-rig, holo-vending, chrome-barstool, steam-vent-unit, alley-booth or cyber-alley-bar: optional NSGo Game v4 .scene.yaml path with finish-matched rain-alley neon lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `neon-billboard` | cyberpunk asset preset: neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln gen kit cyberbar
-
-Generate procedural cyberpunk noodle stall, neon-synth bar and rain-alley kiosk prop assets.
-
-```sh
-kiln gen kit cyberbar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `neo-tokyo` | material and lighting finish: neo-tokyo, magenta-rain, acid-chrome, amber-noir |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched rain-alley neon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `noodle-kiosk` | cyberbar prop preset: noodle-kiosk, synth-bar-counter, neon-sign-rig, holo-vending, chrome-barstool, steam-vent-unit, alley-booth, cyber-alley-bar |
+| `-type preset` | `neon-billboard` | cyberpunk asset preset: neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley; or noodle-kiosk, synth-bar-counter, neon-sign-rig, holo-vending, chrome-barstool, steam-vent-unit, alley-booth or cyber-alley-bar |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit datacenter
@@ -1017,7 +958,7 @@ kiln gen kit dojo [flags]
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with serene seasonal lighting |
 | `-season palette` | `spring` | seasonal palette: spring, autumn, winter, night |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dojo-hall` | dojo preset: dojo-hall, arched-bridge, stone-lantern, bamboo-fence, zen-garden, katana-stand, cherry-tree, dojo-courtyard |
+| `-type preset` | `dojo-hall` | dojo preset: dojo-hall, arched-bridge, stone-lantern, bamboo-fence, zen-garden, katana-stand, cherry-tree, dojo-courtyard; kiln gen kit pagoda has more stone lanterns, zen gardens and bridges, with pagodas and a teahouse |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit dungeon
@@ -1236,6 +1177,26 @@ kiln gen kit fortress [flags]
 | `-tower-height metres` |  | tower or keep height in metres (0 uses piece default) |
 | `-wall-height metres` |  | curtain wall rampart height in metres (0 uses default) |
 
+## kiln gen kit forum
+
+Generate procedural classical Roman forum and aqueduct props (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes).
+
+```sh
+kiln gen kit forum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-finish finish` | `imperial-marble` | atmospheric material finish: imperial-marble, travertine-sun, bronze-senate, ruined-pompeii |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with Mediterranean sky and Roman brazier lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `roman-arch` | Roman architecture/prop preset: roman-arch, corinthian-column, triumphal-arch, chariot-prop, mosaic-plinth, marble-rostra, aqueduct-bay, roman-forum; kiln gen mesh colosseum makes the amphitheater itself |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln gen kit foundry
 
 Generate procedural industrial iron foundry, molten crucible, drop-hammer press and ingot mold prop assets.
@@ -1396,6 +1357,27 @@ kiln gen kit helipad [flags]
 | `-type preset` | `landing-deck` | helipad prop preset: landing-deck, windsock-mast, fuel-bowser, foam-cannon, beacon-array, control-kiosk, safety-net-rail, rooftop-helipad; kiln gen mesh helipad makes parametric landing pads and elevated landing deck platforms |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln gen kit industrial
+
+Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props.
+
+```sh
+kiln gen kit industrial [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path showcasing the asset |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-tiers N` | `2` | vertical tier count N for multi-tier presets (1-8) |
+| `-type preset` | `scaffolding` | industrial asset preset: scaffolding, storage-tank, generator, conveyor, pipe-rack, silo, pallet-stack, control-panel |
+| `-weathered factor` | `0.35` | rust/grime weathering factor in \[0, 1\] |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln gen kit island
 
 Generate a procedural coastal island or archipelago (.glb + optional .scene.yaml).
@@ -1419,7 +1401,7 @@ kiln gen kit island [flags]
 
 ## kiln gen kit izakaya
 
-Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths.
+Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths, and sushi bar props (hinoki counter, neta showcase, conveyor belt, sake shelf, noren entry, lantern rack and a whole sushi bar).
 
 ```sh
 kiln gen kit izakaya [flags]
@@ -1427,15 +1409,15 @@ kiln gen kit izakaya [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `shinjuku-night` | material and lighting finish: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default); for -type hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya: override prop depth in metres (0 uses preset default) |
+| `-finish finish` | `shinjuku-night` | material and lighting finish: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir; for -type hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya: material and lighting finish: edomae-hinoki, kyoto-lacquer, neon-shinjuku, modern-slate, default edomae-hinoki |
+| `-height metres` |  | override asset height in metres (0 uses preset default); for -type hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya: override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting; for -type hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya: optional NSGo Game v4 .scene.yaml path with finish-matched izakaya lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley; or hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya |
+| `-width metres` |  | override asset width in metres (0 uses preset default); for -type hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, sushi-booth, lantern-rack or sushi-izakaya: override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit jazzclub
 
@@ -1577,26 +1559,6 @@ kiln gen kit loot [flags]
 | `-state state` | `open` | interactive prop state: closed, open, looted |
 | `-tier tier` | `rare` | rarity tier controlling metal trim and arcane glow: common, rare, epic, legendary |
 | `-type preset` | `treasure-chest` | dungeon loot preset: treasure-chest, mimic-chest, alchemy-table, bookshelf, weapon-rack, brazier, iron-cage, treasure-vault |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gen kit lumberyard
-
-Generate procedural industrial timber and logging lumberyard log crib, plank rack, gantry hoist, sawdust hopper, lumber pallet, sawbuck horse, tally shed, and yard bay assets.
-
-```sh
-kiln gen kit lumberyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `pacific-cedar` | regional timber and steel material finish: pacific-cedar, nordic-pine, redwood-mill, industrial-steel |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with lumberyard daylight lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `log-crib` | industrial lumberyard preset: log-crib, plank-rack, gantry-hoist, sawdust-hopper, lumber-pallet, sawbuck-horse, tally-shed, lumberyard-bay |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit magicshop
@@ -1861,7 +1823,7 @@ kiln gen kit outpost [flags]
 
 ## kiln gen kit pagoda
 
-Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers.
+Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers, and Japanese teahouse props (tea table, garden lantern and fountain, engawa deck, tokonoma alcove, tea hearth, garden bridge and a whole teahouse).
 
 ```sh
 kiln gen kit pagoda [flags]
@@ -1869,15 +1831,15 @@ kiln gen kit pagoda [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `vermilion-classic` | material and lighting finish: vermilion-classic, cedar-zen, autumn-gold, mist-jade |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default); for -type tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse: override prop depth in metres (0 uses preset default) |
+| `-finish finish` | `vermilion-classic` | material and lighting finish: vermilion-classic, cedar-zen, autumn-gold, mist-jade; for -type tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse: material and lighting finish: kyoto-cedar, autumn-maple, moss-granite, snow-hinoki, default kyoto-cedar |
+| `-height metres` |  | override asset height in metres (0 uses preset default); for -type tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse: override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil finish-matched lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil finish-matched lighting; for -type tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse: optional NSGo Game v4 .scene.yaml path with finish-matched teahouse lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard; or tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower, and kiln gen kit dojo a martial arts hall and its garden |
+| `-width metres` |  | override asset width in metres (0 uses preset default); for -type tea-table, tea-garden-lantern, tea-garden-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge or zen-teahouse: override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit patisserie
 
@@ -2190,7 +2152,7 @@ kiln gen kit ruins [flags]
 
 ## kiln gen kit sawmill
 
-Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
+Generate procedural sawmill and lumberyard props: band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hoppers and a sawmill yard, and log crib, plank rack, gantry hoist, lumber pallet, sawbuck horse, tally shed and a lumberyard storage bay.
 
 ```sh
 kiln gen kit sawmill [flags]
@@ -2199,34 +2161,13 @@ kiln gen kit sawmill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `pacific-pine` | timber and industrial material finish: pacific-pine, redwood-rust, nordic-birch, industrial-steel |
+| `-finish finish` | `pacific-pine` | timber and industrial material finish: pacific-pine, redwood-rust, nordic-birch, industrial-steel; for -type log-crib, plank-rack, gantry-hoist, lumberyard-hopper, lumber-pallet, sawbuck-horse, tally-shed or lumberyard-bay: regional timber and steel material finish: pacific-cedar, nordic-pine, redwood-mill, industrial-steel, default pacific-cedar |
 | `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing; for -type log-crib, plank-rack, gantry-hoist, lumberyard-hopper, lumber-pallet, sawbuck-horse, tally-shed or lumberyard-bay: optional companion .scene.yaml path with lumberyard daylight lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gen kit scaffold
-
-Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props.
-
-```sh
-kiln gen kit scaffold [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path showcasing the asset |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers N` | `2` | vertical tier count N for multi-tier presets (1-8) |
-| `-type preset` | `scaffolding` | industrial asset preset: scaffolding, storage-tank, generator, conveyor, pipe-rack, silo, pallet-stack, control-panel |
-| `-weathered factor` | `0.35` | rust/grime weathering factor in \[0, 1\] |
+| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard; or log-crib, plank-rack, gantry-hoist, lumberyard-hopper, lumber-pallet, sawbuck-horse, tally-shed or lumberyard-bay |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit school
@@ -2602,26 +2543,6 @@ kiln gen kit subway [flags]
 | `-type preset` | `turnstile` | metro / subway prop preset: turnstile, ticket-kiosk, platform-bench, tile-pillar, route-sign, subway-car, escalator-bank, station-platform |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln gen kit sushi
-
-Generate procedural Japanese Edo/Omakase sushi bar, neta showcase, conveyor belt, sake shelf and izakaya prop assets.
-
-```sh
-kiln gen kit sushi [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `edomae-hinoki` | material and lighting finish: edomae-hinoki, kyoto-lacquer, neon-shinjuku, modern-slate |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched izakaya lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `hinoki-counter` | sushi bar prop preset: hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, tatami-booth, lantern-rack, sushi-izakaya |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln gen kit swamp
 
 Generate procedural bayou props, bald cypress trees, stilt shacks, boardwalks, glowing mushrooms and bog dioramas.
@@ -2703,26 +2624,6 @@ kiln gen kit tavern [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-type preset` | `bar-counter` | tavern interior preset: bar-counter, hearth-fireplace, feast-table, wine-rack, wheel-chandelier, tavern-booth, keg-stand, tavern-hall |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gen kit teahouse
-
-Generate procedural traditional Japanese teahouse, engawa veranda, stone lantern and chashitsu prop assets.
-
-```sh
-kiln gen kit teahouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `kyoto-cedar` | material and lighting finish: kyoto-cedar, autumn-maple, moss-granite, snow-hinoki |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched teahouse lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `tea-table` | teahouse prop preset: tea-table, stone-lantern, bamboo-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge, zen-teahouse |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit temple
 
@@ -2864,26 +2765,6 @@ kiln gen kit viking [flags]
 | `-type type` | `dragon-prow` | Viking prop type: dragon-prow, mead-table, runestone, shield-rack, hearth-pit, timber-gate, war-banner, longhouse-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln gen kit vineyard
-
-Generate procedural Mediterranean vineyard, grape trellis, wine-press courtyard and stone terrace prop assets.
-
-```sh
-kiln gen kit vineyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `tuscan-sun` | material and lighting finish: tuscan-sun, bordeaux-stone, napa-cedar, autumn-harvest |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched Mediterranean vineyard lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `grape-trellis` | vineyard prop preset: grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table, tuscan-vineyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln gen kit volcano
 
 Generate procedural volcanic, lava, basalt column and obsidian biome props.
@@ -2925,26 +2806,6 @@ kiln gen kit watchmaker [flags]
 | `-type preset` | `horology-bench` | watchmaker prop preset: horology-bench, grandfather-clock, gear-lathe, pendulum-wall, parts-cabinet, watch-display-case, orrery-clock, watchmaker-shop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln gen kit watermill
-
-Generate procedural medieval timber watermill, paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, and mill gearbox assets.
-
-```sh
-kiln gen kit watermill [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `cotswold-oak` | regional material finish: cotswold-oak, alpine-spruce, mossy-granite, black-forest |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with riverside daylight lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `paddle-wheel` | medieval watermill preset: paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox, timber-watermill |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln gen kit windfarm
 
 Generate procedural wind turbine, substation transformer, met-mast and windfarm prop assets.
@@ -2967,7 +2828,7 @@ kiln gen kit windfarm [flags]
 
 ## kiln gen kit windmill
 
-Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets.
+Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets, and timber watermill parts (paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, mill gearbox and a whole watermill).
 
 ```sh
 kiln gen kit windmill [flags]
@@ -2976,18 +2837,18 @@ kiln gen kit windmill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `dutch-brick` | architectural material finish: dutch-brick, alpine-timber, stone-medieval, weathered-frontier |
+| `-finish finish` | `dutch-brick` | architectural material finish: dutch-brick, alpine-timber, stone-medieval, weathered-frontier; for -type paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill: regional material finish: cotswold-oak, alpine-spruce, mossy-granite, black-forest, default cotswold-oak |
 | `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing; for -type paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill: optional companion .scene.yaml path with riverside daylight lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead |
+| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead; or paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit winery
 
-Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars).
+Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars), and Mediterranean vineyard props (grape trellis, wine press, terrace pergola, harvest cart, stone wall gate, amphora rack, tasting table and a whole Tuscan vineyard).
 
 ```sh
 kiln gen kit winery [flags]
@@ -2996,13 +2857,13 @@ kiln gen kit winery [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `tuscan-stone` | material finish: tuscan-stone, bordeaux-oak, napa-modern, aged-crypt |
+| `-finish finish` | `tuscan-stone` | material finish: tuscan-stone, bordeaux-oak, napa-modern, aged-crypt; for -type grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard: material and lighting finish: tuscan-sun, bordeaux-stone, napa-cedar, autumn-harvest, default tuscan-sun |
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm cellar lantern lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm cellar lantern lighting; for -type grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard: optional NSGo Game v4 .scene.yaml path with finish-matched Mediterranean vineyard lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar |
+| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar; or grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit worksite
