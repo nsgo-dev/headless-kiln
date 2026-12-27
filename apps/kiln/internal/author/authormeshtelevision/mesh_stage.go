@@ -829,6 +829,7 @@ func mstgBuildPodium(deck, truss, glow *mstgMeshBuilder, cfg mstgNormalizedOpts)
 	// 3 stepped curved semi-elliptical amphitheater tiers rising from Y = 0.
 	rxBase := w * 0.5
 	rzBase := d * 0.5
+	frontZ := rzBase * math.Sin(math.Pi*0.20) // the flat front edge of mstgBuildCurvedDaisPolygon
 	for i := 0; i < tiers; i++ {
 		scale := 1.0 - float64(i)*0.12
 		y0 := float64(i) * tierH
@@ -838,7 +839,7 @@ func mstgBuildPodium(deck, truss, glow *mstgMeshBuilder, cfg mstgNormalizedOpts)
 
 		// Recessed warm architectural step uplight strip along the front edge of each riser.
 		stripW := (rxBase * scale) * 1.15
-		glow.AddBox(0, y0+tierH*0.25, rzBase*scale+0.012, stripW, tierH*0.18, 0.024)
+		glow.AddBox(0, y0+tierH*0.25, frontZ*scale+0.012, stripW, tierH*0.18, 0.024)
 	}
 
 	// Curved rear classical colonnade / low parapet wall with bronze coping & pilasters.

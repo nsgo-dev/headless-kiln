@@ -981,7 +981,7 @@ func mlntBuildPaper(bs *mlntBuilderSet, handle bool, rng *mlntRNG) {
 
 	if handle {
 		// Wire bail arch & top hanging hook.
-		bs.accent.AddTorusArc([3]float64{0, 0.376, 0}, 0.044, 0.0038, 0, math.Pi, 12, 6, math.Pi/2, 0, 0)
+		bs.accent.AddTorusArc([3]float64{0, 0.376, 0}, 0.044, 0.0038, 0, math.Pi, 12, 6, -math.Pi/2, 0, 0)
 		bs.accent.AddTorusArc([3]float64{0, 0.428, 0}, 0.012, 0.0035, 0, 2.0*math.Pi, 10, 5, math.Pi/2, 0, 0)
 	}
 }

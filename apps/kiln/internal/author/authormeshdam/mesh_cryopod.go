@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -373,7 +374,7 @@ func BuildMeshCryopod(opts MeshCryopodOptions) (*scenemodel.Built, MeshCryopodRe
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -662,8 +663,8 @@ func mcrypBuildHypersleep(cfg mcrypNormalizedOpts, rng *mcrypRNG, b mcrypBuckets
 	bedY := tubFloorY + baseH*0.16
 	bedW := R * 1.48
 	for i := 0; i < 4; i++ {
-		segZ := -halfL*0.48 + float64(i)*L*0.26
-		mcrypAddBox(b.hardware, mcrypVec3{0, bedY, segZ}, bedW, baseH*0.09, L*0.22)
+		segZ := -halfL*0.36 + float64(i)*L*0.17
+		mcrypAddBox(b.hardware, mcrypVec3{0, bedY, segZ}, bedW, baseH*0.09, L*0.15)
 	}
 	// Contoured headrest pillow at -Z end.
 	mcrypAddBox(b.hardware, mcrypVec3{0, bedY + baseH*0.07, -halfL * 0.68}, bedW*0.72, baseH*0.11, L*0.16)

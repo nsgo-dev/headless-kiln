@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -387,7 +388,7 @@ func (b *mgzbBuilder) Finalize(cfg mgzbNormalizedOpts) (*scenemodel.Built, MeshG
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
-				Indices:   bk.indices,
+				Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
 			},
 			MeshID:     idx,
 			MaterialID: idx,
@@ -1432,6 +1433,22 @@ func mgzbAddPolyRoofLathe(bk *mgzbBucket, rings [][2]float64, sides int, capBott
 	// Underside soffit closing the roof base.
 	if capBottom {
 		botR, botY := rings[0][0], rings[0][1]
+		if rings[1][1] < botY {
+			// Upturned eaves dip below their lip: the soffit follows them.
+			lipR, lipY := botR, botY
+			botR, botY = rings[1][0], rings[1][1]-0.02
+			for i := 0; i < sides; i++ {
+				j := (i + 1) % sides
+				ax0, az0 := mgzbPolyPoint(lipR, i, sides)
+				bx0, bz0 := mgzbPolyPoint(lipR, j, sides)
+				ax1, az1 := mgzbPolyPoint(botR, i, sides)
+				bx1, bz1 := mgzbPolyPoint(botR, j, sides)
+				p00, p10 := [3]float64{ax0, lipY, az0}, [3]float64{bx0, lipY, bz0}
+				p01, p11 := [3]float64{ax1, botY, az1}, [3]float64{bx1, botY, bz1}
+				mgzbAddQuad(bk, p00, p10, p11, p01, mgzbQuadNormal(p00, p10, p11),
+					[2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 0.1}, [2]float64{0, 0.1})
+			}
+		}
 		cBot := [3]float64{0, botY, 0}
 		for i := 0; i < sides; i++ {
 			j := (i + 1) % sides

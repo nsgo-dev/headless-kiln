@@ -987,7 +987,7 @@ func mchslBuildVictorian(b *mchslBuckets, width, depth, height float64, pillow b
 	b.frameWood.addSphere(halfW-0.006, seatBaseY+apronH*0.35, 0, 0.018, apronH*0.52, 0.09, 12, 8)
 	// Internal support slats under seat
 	for i := 0; i < 4; i++ {
-		z := -halfD*0.65 + float64(i)*(depth*0.43)
+		z := -halfD*0.65 + float64(i)*(halfD*0.43)
 		b.frameWood.addBox(0, seatBaseY+apronH*0.6, z, width-0.08, 0.025, 0.05)
 	}
 

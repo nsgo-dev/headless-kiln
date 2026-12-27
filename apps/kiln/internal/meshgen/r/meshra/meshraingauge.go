@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -376,7 +377,7 @@ func mrggBuild(opts mrggOptions) (*scenemodel.Built, mrggReport, error) {
 				Positions: b.positions,
 				Normals:   b.normals,
 				UVs:       b.uvs,
-				Indices:   b.indices,
+				Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -522,8 +523,8 @@ func mrggBuildGarden(bufs *mrggBuffers, opts mrggOptions, rng *mrggRNG) {
 	// Ground anchor twin-prong fork (y = 0 .. 0.22*h) with H-step bar.
 	forkTopY := h * 0.22
 	prongSpread := math.Min(halfW*0.58, span*0.24)
-	mrggAddCylinder(&bufs.iron, 0, 0, -prongSpread, forkTopY, 0.002, rodR*0.95, 10, true, true)
-	mrggAddCylinder(&bufs.iron, 0, 0, prongSpread, forkTopY, 0.002, rodR*0.95, 10, true, true)
+	mrggAddCylinder(&bufs.iron, -prongSpread, 0, 0, forkTopY, 0.002, rodR*0.95, 10, true, true)
+	mrggAddCylinder(&bufs.iron, prongSpread, 0, 0, forkTopY, 0.002, rodR*0.95, 10, true, true)
 	// Horizontal step bar for pushing the stake into garden soil.
 	stepY := forkTopY * 0.78
 	mrggAddOrientedBox(&bufs.iron,
@@ -1121,7 +1122,7 @@ func mrggAddOrientedBox(s *mrggSubmesh, p0, p1 mrggVec3, width, thickness float6
 		for i := 0; i < 4; i++ {
 			idx[i] = s.addVert(f.v[i], f.n, uvs[i][0], uvs[i][1])
 		}
-		s.addQuad(idx[0], idx[1], idx[2], idx[3])
+		s.addQuad(idx[0], idx[3], idx[2], idx[1])
 	}
 }
 
@@ -1149,7 +1150,7 @@ func mrggAddCylinder(s *mrggSubmesh, cx, y0, cz, y1, r0, r1 float64, segs int, c
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		s.addQuad(a, c, d, b)
+		s.addQuad(a, b, d, c)
 	}
 
 	if capBot && r0 > 1e-6 {
@@ -1217,7 +1218,7 @@ func mrggAddHollowTube(s *mrggSubmesh, cx, y0, cz, y1, rIn0, rOut0, rIn1, rOut1 
 	}
 	for i := 0; i < segs; i++ {
 		a := inBase + uint32(i*2)
-		s.addQuad(a, a+1, a+3, a+2)
+		s.addQuad(a, a+2, a+3, a+1)
 	}
 
 	// Top annular rim.
@@ -1231,7 +1232,7 @@ func mrggAddHollowTube(s *mrggSubmesh, cx, y0, cz, y1, rIn0, rOut0, rIn1, rOut1 
 	}
 	for i := 0; i < segs; i++ {
 		a := topBase + uint32(i*2)
-		s.addQuad(a, a+1, a+3, a+2)
+		s.addQuad(a, a+2, a+3, a+1)
 	}
 
 	// Bottom annular rim.
@@ -1245,7 +1246,7 @@ func mrggAddHollowTube(s *mrggSubmesh, cx, y0, cz, y1, rIn0, rOut0, rIn1, rOut1 
 	}
 	for i := 0; i < segs; i++ {
 		a := botBase + uint32(i*2)
-		s.addQuad(a, a+2, a+3, a+1)
+		s.addQuad(a, a+1, a+3, a+2)
 	}
 }
 
@@ -1273,7 +1274,7 @@ func mrggAddTorus(s *mrggSubmesh, center mrggVec3, majorR, minorR float64, majSe
 		for j := 0; j < minSegs; j++ {
 			a := base + uint32(i)*stride + uint32(j)
 			b := a + stride
-			s.addQuad(a, b, b+1, a+1)
+			s.addQuad(a, a+1, b+1, b)
 		}
 	}
 }
@@ -1301,7 +1302,7 @@ func mrggAddSphere(s *mrggSubmesh, center mrggVec3, r float64, slices, stacks in
 		for i := 0; i < slices; i++ {
 			a := base + uint32(j)*stride + uint32(i)
 			b := a + stride
-			s.addQuad(a, b, b+1, a+1)
+			s.addQuad(a, a+1, b+1, b)
 		}
 	}
 }
@@ -1366,7 +1367,7 @@ func mrggAddTubeAlongPath(s *mrggSubmesh, pts []mrggVec3, radius float64, segs i
 		for j := 0; j < segs; j++ {
 			a := base + uint32(i)*stride + uint32(j)
 			b := a + stride
-			s.addQuad(a, b, b+1, a+1)
+			s.addQuad(a, a+1, b+1, b)
 		}
 	}
 

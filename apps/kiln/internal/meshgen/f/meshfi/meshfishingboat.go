@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -421,7 +422,7 @@ func mfshbBuild(opts mfshbOptions) (*scenemodel.Built, mfshbReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -663,13 +664,31 @@ func mfshbAddHull(mats *mfshbMaterials, spec mfshbHullSpec, nLong int) {
 		target.addQuad(p0R, p0L, p1L, p1R, 0, 0, 1, 1)
 	}
 
+	// floorY keeps the deck above the keel, which rises towards the bow.
+	floorY := func(t float64) float64 {
+		return math.Min(math.Max(spec.deckY, spec.keelYAt(t)+0.05), spec.sheerYAt(t)-0.08)
+	}
+	// innerHalfBeam is half the room between the bulwarks at height y, where a V-shaped hull is narrower than at its sheer.
+	innerHalfBeam := func(t, y float64) float64 {
+		lo, hi := 0.0, 1.0
+		for range 24 {
+			if mid := (lo + hi) / 2; float64(sectionPt(t, mid, 1).Y) < y {
+				lo = mid
+			} else {
+				hi = mid
+			}
+		}
+		beam := math.Min(float64(sectionPt(t, hi, 1).X), float64(sectionPt(t, 1, 1).X))
+		return math.Max(0.01, beam-spec.bulwarkThick)
+	}
+
 	// Deck floor (top surface +Y) and inner bulwark walls + gunwale cap rail.
 	deckGrid := make([][]math3d.Vec3, nLong+1)
 	for i := 0; i <= nLong; i++ {
 		t := float64(i) / float64(nLong)
 		z := spec.zAt(t)
-		hb := math.Max(0.01, spec.halfBeamAt(t)-spec.bulwarkThick)
-		dy := math.Min(spec.deckY, spec.sheerYAt(t)-0.08)
+		dy := floorY(t)
+		hb := innerHalfBeam(t, dy)
 		deckGrid[i] = []math3d.Vec3{
 			mfshbV3(-hb, dy, z),
 			mfshbV3(0, dy+0.025, z), // subtle deck camber
@@ -688,8 +707,8 @@ func mfshbAddHull(mats *mfshbMaterials, spec mfshbHullSpec, nLong int) {
 			outerTop := sectionPt(t, 1.0, side)
 			hbIn := math.Max(0.01, math.Abs(float64(outerTop.X))-spec.bulwarkThick)
 			innerTop := mfshbV3(side*hbIn, float64(outerTop.Y), float64(outerTop.Z))
-			dy := math.Min(spec.deckY, float64(outerTop.Y)-0.08)
-			innerBot := mfshbV3(side*hbIn, dy, float64(outerTop.Z))
+			dy := floorY(t)
+			innerBot := mfshbV3(side*innerHalfBeam(t, dy), dy, float64(outerTop.Z))
 			innerGrid[i] = []math3d.Vec3{innerBot, innerTop}
 			capGrid[i] = []math3d.Vec3{innerTop, outerTop}
 		}
@@ -704,15 +723,16 @@ func mfshbAddHull(mats *mfshbMaterials, spec mfshbHullSpec, nLong int) {
 	t0OuterR := sectionPt(0, 1.0, 1)
 	hbIn0 := math.Max(0.05, math.Abs(float64(t0OuterR.X))-spec.bulwarkThick)
 	zIn0 := float64(t0OuterR.Z) + spec.bulwarkThick
-	dy0 := math.Min(spec.deckY, float64(t0OuterR.Y)-0.08)
-	pBotL := mfshbV3(-hbIn0, dy0, zIn0)
-	pBotR := mfshbV3(hbIn0, dy0, zIn0)
+	dy0 := floorY(0)
+	hbBot0 := math.Max(0.05, innerHalfBeam(0, dy0))
+	pBotL := mfshbV3(-hbBot0, dy0, zIn0)
+	pBotR := mfshbV3(hbBot0, dy0, zIn0)
 	pTopL := mfshbV3(-hbIn0, float64(t0OuterL.Y), zIn0)
 	pTopR := mfshbV3(hbIn0, float64(t0OuterR.Y), zIn0)
 	// Inner stern wall faces +Z.
 	mats.cabin.addQuad(pBotL, pBotR, pTopR, pTopL, 0, 0, 1, 1)
 	// Top stern cap faces +Y.
-	mats.cabin.addQuad(t0OuterL, t0OuterR, pTopR, pTopL, 0, 0, 1, 1)
+	mats.cabin.addQuad(t0OuterR, t0OuterL, pTopL, pTopR, 1, 0, 0, 1)
 }
 
 // mfshbAddKeelAndProp adds a continuous keel skeg, stern rudder blade, and 3-blade propeller.
