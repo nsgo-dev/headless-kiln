@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
@@ -761,7 +762,7 @@ func AssembleKitbashVariant(spec *KitbashSpec, plan KitbashVariantPlan, assets m
 		// Resolve source material names without mutating template geometry.
 		partNames, _ := scenelod.ResolveGLTFMaterials(src.Built)
 
-		slotNode := scene3d.NewNode(slot.Name)
+		slotNode := scene3d.NewNode(scenecore8.PartNodeName(slot.Name))
 		nodeMap := map[*scene3d.Node]*scene3d.Node{}
 		scenescatter.CloneSceneLayersInto(src.Built, slotNode, nodeMap)
 
@@ -874,7 +875,7 @@ func AssembleKitbashVariant(spec *KitbashSpec, plan KitbashVariantPlan, assets m
 					Y: float32(slot.Offset[1]),
 					Z: float32(slot.Offset[2]),
 				})
-				if err := sockNode.AddChild(slotNode); err != nil {
+				if err := scenecore8.AttachPart(sockNode, slotNode); err != nil {
 					return nil, KitbashVariantReport{}, err
 				}
 			} else {

@@ -260,6 +260,9 @@ func ReparentBone(glb []byte, opts scenecore1.ReparentBoneOptions) ([]byte, scen
 			return nil, rep, fmt.Errorf("pose reparent: cannot reparent %q under its descendant %q (cycle detected)", boneName, parentName)
 		}
 	}
+	if err := checkSocketParent(doc, parents, boneIdx, newParentIdx); err != nil {
+		return nil, rep, fmt.Errorf("pose reparent: %w", err)
+	}
 
 	oldParentIdx := parents[boneIdx]
 	oldParentName := ""

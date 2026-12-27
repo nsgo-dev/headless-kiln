@@ -1,6 +1,7 @@
 package scenevertex
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -346,6 +348,44 @@ func TestArmatureReparentBone(t *testing.T) {
 		t.Errorf("LeftLowerArm world transform drifted after reparent:\nbefore=%v\nafter =%v", lLowerBefore, lLowerAfter)
 	}
 	verifySkinIBMsIdentity(t, out)
+}
+
+// TestArmatureReparentBoneSocket holds that a bone holding a mesh is not hung from a socket, below which NSGo Game would not draw the mesh, while a bone without one may be.
+func TestArmatureReparentBoneSocket(t *testing.T) {
+	glb, _, err := scenelod.AddBone(makeDeleteTestRigGLB(t), scenecore1.AddBoneOptions{Name: "socket_chest", Parent: "Spine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := scenecore1.ReparentBoneOptions{Bone: "LeftLowerArm", Parent: "socket_chest"}
+	if _, _, err := scenecore8.ReparentBone(glb, opts); err != nil {
+		t.Errorf("reparenting a bone without a mesh: %v", err)
+	}
+	doc, bin, err := scenecore3.UnpackGLB(glb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes []map[string]any
+	if err := json.Unmarshal(doc["nodes"], &nodes); err != nil {
+		t.Fatal(err)
+	}
+	for i, n := range nodes {
+		if n["name"] == "LeftLowerArm" {
+			n["children"] = []int{len(nodes)}
+			nodes = append(nodes[:len(nodes):len(nodes)], map[string]any{"name": "Bracer", "mesh": 0})
+			nodes[i] = n
+			break
+		}
+	}
+	if doc["nodes"], err = json.Marshal(nodes); err != nil {
+		t.Fatal(err)
+	}
+	js, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := scenecore8.ReparentBone(scenecore1.PackGLB(js, bin), opts); err == nil || !strings.Contains(err.Error(), `reparent it to "Spine"`) {
+		t.Errorf("reparenting a bone with a mesh: %v, want an error naming Spine", err)
+	}
 }
 
 func TestArmatureSymmetrize(t *testing.T) {

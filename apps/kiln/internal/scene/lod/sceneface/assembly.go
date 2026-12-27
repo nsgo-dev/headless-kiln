@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -107,7 +108,7 @@ func MergeAssemblyParts(file, name string, parts []sceneassembly.LoadedAssemblyP
 		}
 
 		// Create a dedicated transform wrapper node for this part under parent.
-		partNode := scene3d.NewNode(lp.Spec.ID)
+		partNode := scene3d.NewNode(scenecore8.PartNodeName(lp.Spec.ID))
 		partNode.SetPosition(math3d.Vec3{
 			X: float32(lp.Spec.Pos[0]),
 			Y: float32(lp.Spec.Pos[1]),
@@ -127,7 +128,7 @@ func MergeAssemblyParts(file, name string, parts []sceneassembly.LoadedAssemblyP
 				Z: float32(lp.Spec.Scale[2]),
 			})
 		}
-		if err := parent.AddChild(partNode); err != nil {
+		if err := scenecore8.AttachPart(parent, partNode); err != nil {
 			return nil, nil, nil, fmt.Errorf("assembly part %q: attach node: %w", lp.Spec.ID, err)
 		}
 		merged.Objects[lp.Spec.ID] = partNode

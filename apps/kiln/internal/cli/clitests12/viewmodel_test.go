@@ -285,8 +285,13 @@ func TestViewmodelTemplateWeaponDeterministic(t *testing.T) {
 		t.Errorf("%d open arm edges, %d seams", bad, rep.SeamLoops)
 	}
 	w := vmNodeIndex(t, doc, authormeshislands.ViewmodelWeaponNode)
-	if p := doc.Nodes[w].Parent; doc.Nodes[p].Name != authormeshislands.ViewmodelSocket || doc.Nodes[w].Mesh < 0 {
+	// NSGo Game draws nothing below a socket node, so the weapon hangs beside the socket, where the socket is.
+	sock := vmNodeIndex(t, doc, authormeshislands.ViewmodelSocket)
+	if p := doc.Nodes[w].Parent; p != doc.Nodes[sock].Parent || doc.Nodes[p].Name != "RightHand" || doc.Nodes[w].Mesh < 0 {
 		t.Fatalf("weapon node under %q", doc.Nodes[p].Name)
+	}
+	if got, want := doc.Nodes[w].Transform(), doc.Nodes[sock].Transform(); got != want {
+		t.Errorf("weapon at %+v, want the socket's %+v", got, want)
 	}
 	// The left hand reaches the weapon's foregrip: its IK target is the grip less the palm offset.
 	for _, c := range rep.Clips {
