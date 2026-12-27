@@ -58,7 +58,7 @@ func defineDojo(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&dojoType, "type", sceneobject.DefaultDojoType,
-		fmt.Sprintf("dojo `preset`: %s", strings.Join(sceneobject.DojoTypes(), ", ")))
+		fmt.Sprintf("dojo `preset`: %s; kiln gen kit pagoda has more stone lanterns, zen gardens and bridges, with pagodas and a teahouse", strings.Join(sceneobject.DojoTypes(), ", ")))
 	fs.StringVar(&season, "season", sceneobject.DefaultDojoSeason,
 		fmt.Sprintf("seasonal `palette`: %s", strings.Join(sceneobject.DojoSeasons(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

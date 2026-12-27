@@ -8,6 +8,5 @@ var Commands = []*clikit.Command{
 	VetclinicCommand,
 	VfxCommand,
 	VikingCommand,
-	VineyardCommand,
 	VolcanoCommand,
 }

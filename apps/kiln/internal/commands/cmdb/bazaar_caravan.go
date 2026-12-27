@@ -1,4 +1,4 @@
-package cmdsu
+package cmdb
 
 import (
 	"flag"
@@ -8,23 +8,19 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecaravangen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 )
 
-// sushiCommand generates procedural Japanese Edo/Omakase sushi bar and izakaya
-// counter prop assets with optional companion NSGo Game v4 .scene.yaml output.
-var SushiCommand = &clikit.Command{
-	Name:    "sushi",
-	Summary: "Generate procedural Japanese Edo/Omakase sushi bar, neta showcase, conveyor belt, sake shelf and izakaya prop assets",
-	Define:  sushDefine,
-}
+// crvnCommand builds the silk-pavilion to caravan-camp types of kiln gen kit bazaar, the models kiln gen kit caravan made before it was merged into bazaar.
+var crvnCommand = &clikit.Command{Name: "bazaar", Define: crvnDefine}
 
-type sushResult struct {
+type crvnResult struct {
 	clikit.Result
 	Type        string         `json:"type"`
 	Style       string         `json:"style"`
@@ -44,7 +40,7 @@ type sushResult struct {
 	HasTangents bool           `json:"hasTangents"`
 }
 
-func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset   string
 		style    string
@@ -57,26 +53,26 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scenetemple.DefaultSushiType,
-		fmt.Sprintf("sushi bar prop `preset`: %s", strings.Join(scenetemple.SushiTypes(), ", ")))
-	fs.StringVar(&style, "finish", scenetemple.DefaultSushiStyle,
-		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenetemple.SushiStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenecaravangen.DefaultCaravanType,
+		fmt.Sprintf("caravan prop `preset`: %s", strings.Join(scenecaravangen.CaravanTypes(), ", ")))
+	fs.StringVar(&style, "finish", scenecaravangen.DefaultCaravanStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenecaravangen.CaravanStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with finish-matched izakaya lighting")
-	fs.Int64Var(&seed, "seed", scenetemple.DefaultSushiSeed,
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched desert caravan lighting")
+	fs.Int64Var(&seed, "seed", scenecaravangen.DefaultCaravanSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("sushi takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("bazaar takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("sushi needs -o <out.glb>")
+			return clikit.Usagef("bazaar needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -107,7 +103,7 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scenetemple.SushiOptions{
+		opts := scenecaravangen.CaravanOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -116,7 +112,7 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scenetemple.BuildSushi(opts)
+		built, report, err := scenecaravangen.BuildCaravan(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -139,7 +135,7 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scenetemple.BuildSushiSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenecaravangen.BuildCaravanSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}
@@ -148,10 +144,10 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		doc := sushResult{
+		doc := crvnResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "sushi",
+				Command:     "bazaar",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -176,7 +172,7 @@ func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneOut != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneOut)
 			}
-			fmt.Fprintf(w, "generated %s sushi asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated %s bazaar asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				report.Type, report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, len(glbBytes), extra)
 		})
 	}

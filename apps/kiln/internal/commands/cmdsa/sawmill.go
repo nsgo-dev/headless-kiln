@@ -13,15 +13,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
 // sawmillCommand generates procedural logging camp, sawmill, and lumberyard prop assets.
-var SawmillCommand = &clikit.Command{
+var SawmillCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "sawmill",
-	Summary: "Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets",
+	Summary: "Generate procedural sawmill and lumberyard props: band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hoppers and a sawmill yard, and log crib, plank rack, gantry hoist, lumber pallet, sawbuck horse, tally shed and a lumberyard storage bay",
 	Define:  swmlDefine,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenetemple.LumberyardTypes(), [2]string{"lumberyard-hopper", "sawdust-hopper"}),
+	Command: lmbyCommand,
+})
 
 type swmlResult struct {
 	clikit.Result

@@ -1,4 +1,4 @@
-package cmdw
+package cmdi
 
 import (
 	"bytes"
@@ -8,29 +8,34 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
+func TestIndustrialCLIDeterminismAndJSON(t *testing.T) {
 	dir := t.TempDir()
-	outA := filepath.Join(dir, "wheel_a.glb")
-	outB := filepath.Join(dir, "wheel_b.glb")
+	outA := filepath.Join(dir, "scaffold_a.glb")
+	outB := filepath.Join(dir, "scaffold_b.glb")
 
-	run := func(outPath string) wtmlResult {
+	run := func(outPath string) industrialResult {
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"watermill",
-			"-type", "paddle-wheel",
-			"-finish", "cotswold-oak",
+			"industrial",
+			"-type", "scaffolding",
+			"-tiers", "3",
+			"-weathered", "0.45",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("watermill exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
+			t.Fatalf("industrial exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
 		}
-		var doc wtmlResult
+		var doc industrialResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 			t.Fatalf("decode json: %v\n%s", err, out.String())
 		}
@@ -39,13 +44,13 @@ func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
 
 	resA := run(outA)
 	resB := run(outB)
-	if !resA.OK || resA.Command != "watermill" || resA.Type != "paddle-wheel" || resA.Style != "cotswold-oak" || resA.Seed != 19 {
+	if !resA.OK || resA.Command != "industrial" || resA.Type != "scaffolding" || resA.Tiers != 3 || resA.Seed != 19 {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.Output != outA || resA.File != outA {
 		t.Fatalf("output path mismatch: output=%q file=%q want %q", resA.Output, resA.File, outA)
 	}
-	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasUVs || !resA.HasTangents || resA.Bounds == nil || len(resA.Materials) == 0 {
+	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasTangents || resA.Bounds == nil || len(resA.Materials) == 0 {
 		t.Fatalf("expected valid geometry and bounds: %+v", resA)
 	}
 	if math.Abs(resA.Bounds.Min[1]) > 1e-4 {
@@ -68,32 +73,31 @@ func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
 	}
 }
 
-func TestWatermillCLIAllPresetsAndScene(t *testing.T) {
+func TestIndustrialCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
-	styles := scenevfx.WatermillStyles()
 
-	for i, preset := range scenevfx.WatermillTypes() {
-		style := styles[i%len(styles)]
+	for _, preset := range scenebiome.IndustrialTypes() {
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"watermill",
+			"industrial",
 			"-type", preset,
-			"-finish", style,
+			"-tiers", "2",
+			"-weathered", "0.35",
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("watermill %s/%s exited %d: stderr=%s", preset, style, code, errBuf.String())
+			t.Fatalf("industrial %s exited %d: stderr=%s", preset, code, errBuf.String())
 		}
-		var doc wtmlResult
+		var doc industrialResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 			t.Fatalf("decode json (%s): %v", preset, err)
 		}
-		if !doc.OK || doc.Type != preset || doc.Style != style || doc.SceneFile != outScene || doc.Triangles <= 0 || !doc.HasTangents {
+		if !doc.OK || doc.Type != preset || doc.SceneFile != outScene || doc.Triangles <= 0 || !doc.HasTangents {
 			t.Errorf("unexpected result for %s: %+v", preset, doc)
 		}
 		if doc.Bounds == nil || math.Abs(doc.Bounds.Min[1]) > 1e-4 {
@@ -119,7 +123,7 @@ func TestWatermillCLIAllPresetsAndScene(t *testing.T) {
 	}
 }
 
-func TestWatermillCLIInvalidFlags(t *testing.T) {
+func TestIndustrialCLIInvalidFlags(t *testing.T) {
 	dir := t.TempDir()
 	outGLB := filepath.Join(dir, "bad.glb")
 
@@ -127,14 +131,14 @@ func TestWatermillCLIInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"watermill", "-type", "paddle-wheel"}},
-		{"bad extension", []string{"watermill", "-o", filepath.Join(dir, "out.obj")}},
-		{"unknown type", []string{"watermill", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"watermill", "-finish", "neon", "-o", outGLB}},
-		{"negative width", []string{"watermill", "-width", "-1", "-o", outGLB}},
-		{"zero depth override", []string{"watermill", "-depth", "0", "-o", outGLB}},
-		{"zero height override", []string{"watermill", "-height", "0", "-o", outGLB}},
-		{"positional args", []string{"watermill", "-o", outGLB, "extra"}},
+		{"missing -o", []string{"industrial", "-type", "scaffolding"}},
+		{"bad extension", []string{"industrial", "-o", filepath.Join(dir, "out.obj")}},
+		{"unknown type", []string{"industrial", "-type", "reactor-core", "-o", outGLB}},
+		{"negative width", []string{"industrial", "-width", "-1", "-o", outGLB}},
+		{"zero height override", []string{"industrial", "-height", "0", "-o", outGLB}},
+		{"tiers out of range", []string{"industrial", "-tiers", "99", "-o", outGLB}},
+		{"weathered out of range", []string{"industrial", "-weathered", "1.5", "-o", outGLB}},
+		{"positional args", []string{"industrial", "-o", outGLB, "extra"}},
 	}
 
 	for _, tc := range cases {

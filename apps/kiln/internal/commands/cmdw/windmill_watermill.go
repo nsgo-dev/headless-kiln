@@ -1,4 +1,4 @@
-package cmdl
+package cmdw
 
 import (
 	"flag"
@@ -13,19 +13,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 )
 
-// lumberyardCommand generates procedural industrial timber and logging lumberyard prop assets:
-// log crib, cantilever plank rack, gantry hoist, sawdust hopper, lumber pallet, sawbuck horse,
-// tally shed, and composed lumberyard storage bay.
-var LumberyardCommand = &clikit.Command{
-	Name:    "lumberyard",
-	Summary: "Generate procedural industrial timber and logging lumberyard log crib, plank rack, gantry hoist, sawdust hopper, lumber pallet, sawbuck horse, tally shed, and yard bay assets",
-	Define:  lmbyDefine,
-}
+// wtmlCommand builds the paddle-wheel to timber-watermill types of kiln gen kit windmill, the models kiln gen kit watermill made before it was merged into windmill.
+var wtmlCommand = &clikit.Command{Name: "windmill", Define: wtmlDefine}
 
-type lmbyResult struct {
+type wtmlResult struct {
 	clikit.Result
 	Type        string          `json:"type"`
 	Style       string          `json:"style"`
@@ -47,7 +41,7 @@ type lmbyResult struct {
 	HasEmissive bool            `json:"hasEmissive"`
 }
 
-func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		assetType string
 		style     string
@@ -60,24 +54,24 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scenetemple.DefaultLumberyardType,
-		fmt.Sprintf("industrial lumberyard `preset`: %s", strings.Join(scenetemple.LumberyardTypes(), ", ")))
-	fs.StringVar(&style, "finish", scenetemple.DefaultLumberyardStyle,
-		fmt.Sprintf("regional timber and steel material `finish`: %s", strings.Join(scenetemple.LumberyardStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenevfx.DefaultWatermillType,
+		fmt.Sprintf("medieval watermill `preset`: %s", strings.Join(scenevfx.WatermillTypes(), ", ")))
+	fs.StringVar(&style, "finish", scenevfx.DefaultWatermillStyle,
+		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenevfx.WatermillStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
-	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with lumberyard daylight lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scenetemple.DefaultLumberyardSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with riverside daylight lighting and hero framing")
+	fs.Int64Var(&seed, "seed", scenevfx.DefaultWatermillSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("lumberyard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("windmill takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("lumberyard needs -o <out.glb>")
+			return clikit.Usagef("windmill needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -96,7 +90,7 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scenetemple.LumberyardOptions{
+		opts := scenevfx.WatermillOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -104,7 +98,7 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, report, err := scenetemple.BuildLumberyard(opts)
+		built, report, err := scenevfx.BuildWatermill(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -126,7 +120,7 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scenetemple.BuildLumberyardSceneYAML(relModel, report)
+			sceneYAML, err := scenevfx.BuildWatermillSceneYAML(relModel, report)
 			if err != nil {
 				return err
 			}
@@ -139,10 +133,10 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		bounds := report.Bounds
-		doc := lmbyResult{
+		doc := wtmlResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "lumberyard",
+				Command:     "windmill",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -166,11 +160,11 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			if sceneOut != "" {
-				fmt.Fprintf(w, "generated lumberyard %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
+				fmt.Fprintf(w, "generated %s windmill asset (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
 					report.Type, report.Style, report.Seed, report.Triangles, strings.Join(report.Materials, ","), out, len(glbBytes), sceneOut)
 				return
 			}
-			fmt.Fprintf(w, "generated lumberyard %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
+			fmt.Fprintf(w, "generated %s windmill asset (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
 				report.Type, report.Style, report.Seed, report.Triangles, strings.Join(report.Materials, ","), out, len(glbBytes))
 		})
 	}

@@ -13,15 +13,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
 )
 
 // windmillCommand generates procedural windmill, watermill, and rural grain-mill prop assets.
-var WindmillCommand = &clikit.Command{
+var WindmillCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "windmill",
-	Summary: "Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets",
+	Summary: "Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets, and timber watermill parts (paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, mill gearbox and a whole watermill)",
 	Define:  wmilDefine,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenevfx.WatermillTypes()),
+	Command: wtmlCommand,
+})
 
 type wmilResult struct {
 	clikit.Result

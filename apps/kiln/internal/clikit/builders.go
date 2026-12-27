@@ -145,6 +145,21 @@ func (b *Builders) Run(i int, picked string, own map[string]string, args []strin
 	return b.runs[i](args)
 }
 
+// SameNames pairs each of names, a merged builder's own styles, with itself for Builder.Styles. A pair of renamed gives the style of its second name the first name instead, for a style whose name the generator has already.
+func SameNames(names []string, renamed ...[2]string) [][2]string {
+	var pairs [][2]string
+	for _, n := range names {
+		pair := [2]string{n, n}
+		for _, r := range renamed {
+			if r[1] == n {
+				pair = r
+			}
+		}
+		pairs = append(pairs, pair)
+	}
+	return pairs
+}
+
 // WithStyles returns the generator c with the styles of builders beside its own, each builder a kind that was merged into c and still writes what it wrote. The styles are values of -style, or of -type when c has no -style, and builders pick theirs with the flag of the same name. The flags are c's and the builders' together; the help of a flag they share says what is different for a builder's styles, such as its default. It panics when two styles of c and builders have the same name.
 func WithStyles(c *Command, builders ...Builder) *Command {
 	g := *c
@@ -267,7 +282,7 @@ type styleWriter struct {
 
 func (s *styleWriter) Write(p []byte) (int, error) {
 	out := p
-	for _, form := range []string{`"` + s.pick + `": %q`, "(" + s.pick + "=%s,"} {
+	for _, form := range []string{`"` + s.pick + `": %q`, "(" + s.pick + "=%s,", "generated %s "} {
 		out = bytes.Replace(out, fmt.Appendf(nil, form, s.style[1]), fmt.Appendf(nil, form, s.style[0]), 1)
 	}
 	if _, err := s.w.Write(out); err != nil {

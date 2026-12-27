@@ -1,4 +1,4 @@
-package cmdc
+package cmdw
 
 import (
 	"flag"
@@ -8,25 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecaravangen"
-
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
-// caravanCommand generates procedural Silk-Road desert caravan camp, silk
-// pavilion tent, spice cart, rug loom, oasis well, and brass brazier prop
-// assets with optional companion NSGo Game v4 .scene.yaml output.
-var CaravanCommand = &clikit.Command{
-	Name:    "caravan",
-	Summary: "Generate procedural Silk-Road desert caravan camp, silk pavilion tent, spice cart, rug loom and brass brazier prop assets",
-	Define:  crvnDefine,
-}
+// vnydCommand builds the grape-trellis to tuscan-vineyard types of kiln gen kit winery, the models kiln gen kit vineyard made before it was merged into winery.
+var vnydCommand = &clikit.Command{Name: "winery", Define: vnydDefine}
 
-type crvnResult struct {
+type vnydResult struct {
 	clikit.Result
 	Type        string         `json:"type"`
 	Style       string         `json:"style"`
@@ -46,7 +39,7 @@ type crvnResult struct {
 	HasTangents bool           `json:"hasTangents"`
 }
 
-func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset   string
 		style    string
@@ -59,26 +52,26 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scenecaravangen.DefaultCaravanType,
-		fmt.Sprintf("caravan prop `preset`: %s", strings.Join(scenecaravangen.CaravanTypes(), ", ")))
-	fs.StringVar(&style, "finish", scenecaravangen.DefaultCaravanStyle,
-		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenecaravangen.CaravanStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenewaterbody.DefaultVineyardType,
+		fmt.Sprintf("vineyard prop `preset`: %s", strings.Join(scenewaterbody.VineyardTypes(), ", ")))
+	fs.StringVar(&style, "finish", scenewaterbody.DefaultVineyardStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenewaterbody.VineyardStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with finish-matched desert caravan lighting")
-	fs.Int64Var(&seed, "seed", scenecaravangen.DefaultCaravanSeed,
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched Mediterranean vineyard lighting")
+	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultVineyardSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("caravan takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("winery takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("caravan needs -o <out.glb>")
+			return clikit.Usagef("winery needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -109,7 +102,7 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scenecaravangen.CaravanOptions{
+		opts := scenewaterbody.VineyardOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -118,7 +111,7 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scenecaravangen.BuildCaravan(opts)
+		built, report, err := scenewaterbody.BuildVineyard(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -141,7 +134,7 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scenecaravangen.BuildCaravanSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenewaterbody.BuildVineyardSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}
@@ -150,10 +143,10 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		doc := crvnResult{
+		doc := vnydResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "caravan",
+				Command:     "winery",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -178,7 +171,7 @@ func crvnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneOut != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneOut)
 			}
-			fmt.Fprintf(w, "generated %s caravan asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated %s winery asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				report.Type, report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, len(glbBytes), extra)
 		})
 	}

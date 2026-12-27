@@ -1,4 +1,4 @@
-package cmdv
+package cmdi
 
 import (
 	"flag"
@@ -13,19 +13,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 )
 
-// vineyardCommand generates procedural Mediterranean vineyard, grape trellis,
-// wine-press courtyard, and stone terrace prop assets with optional companion
-// NSGo Game v4 .scene.yaml output.
-var VineyardCommand = &clikit.Command{
-	Name:    "vineyard",
-	Summary: "Generate procedural Mediterranean vineyard, grape trellis, wine-press courtyard and stone terrace prop assets",
-	Define:  vnydDefine,
-}
+// sushCommand builds the hinoki-counter to sushi-izakaya types of kiln gen kit izakaya, the models kiln gen kit sushi made before it was merged into izakaya.
+var sushCommand = &clikit.Command{Name: "izakaya", Define: sushDefine}
 
-type vnydResult struct {
+type sushResult struct {
 	clikit.Result
 	Type        string         `json:"type"`
 	Style       string         `json:"style"`
@@ -45,7 +39,7 @@ type vnydResult struct {
 	HasTangents bool           `json:"hasTangents"`
 }
 
-func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func sushDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset   string
 		style    string
@@ -58,26 +52,26 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", scenewaterbody.DefaultVineyardType,
-		fmt.Sprintf("vineyard prop `preset`: %s", strings.Join(scenewaterbody.VineyardTypes(), ", ")))
-	fs.StringVar(&style, "finish", scenewaterbody.DefaultVineyardStyle,
-		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenewaterbody.VineyardStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenetemple.DefaultSushiType,
+		fmt.Sprintf("sushi bar prop `preset`: %s", strings.Join(scenetemple.SushiTypes(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultSushiStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenetemple.SushiStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with finish-matched Mediterranean vineyard lighting")
-	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultVineyardSeed,
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched izakaya lighting")
+	fs.Int64Var(&seed, "seed", scenetemple.DefaultSushiSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("vineyard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("izakaya takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("vineyard needs -o <out.glb>")
+			return clikit.Usagef("izakaya needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -108,7 +102,7 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scenewaterbody.VineyardOptions{
+		opts := scenetemple.SushiOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -117,7 +111,7 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := scenewaterbody.BuildVineyard(opts)
+		built, report, err := scenetemple.BuildSushi(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -140,7 +134,7 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := scenewaterbody.BuildVineyardSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenetemple.BuildSushiSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}
@@ -149,10 +143,10 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		doc := vnydResult{
+		doc := sushResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "vineyard",
+				Command:     "izakaya",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -177,7 +171,7 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneOut != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneOut)
 			}
-			fmt.Fprintf(w, "generated %s vineyard asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated %s izakaya asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				report.Type, report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, len(glbBytes), extra)
 		})
 	}

@@ -1,4 +1,4 @@
-package cmdc
+package cmdi
 
 import (
 	"bytes"
@@ -8,35 +8,35 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestCyberbarCLISingleJSONAndScene(t *testing.T) {
+func TestSushiCLISingleJSONAndScene(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "kiosk.glb")
-	sceneOut := filepath.Join(dir, "kiosk.scene.yaml")
+	out := filepath.Join(dir, "neta-showcase.glb")
+	sceneOut := filepath.Join(dir, "neta-showcase.scene.yaml")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"cyberbar", "-type", "noodle-kiosk", "-finish", "neo-tokyo",
+		"izakaya", "-type", "neta-showcase", "-finish", "kyoto-lacquer",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc cybrResult
+	var doc sushResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "cyberbar" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
-		t.Fatalf("unexpected cybrResult: %+v", doc)
+	if !doc.OK || doc.Command != "izakaya" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
+		t.Fatalf("unexpected sushResult: %+v", doc)
 	}
-	if doc.Type != "noodle-kiosk" || doc.Style != "neo-tokyo" || doc.Seed != 13 {
+	if doc.Type != "neta-showcase" || doc.Style != "kyoto-lacquer" || doc.Seed != 13 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
-	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
+	if doc.Triangles <= 0 || len(doc.Materials) < 5 || !doc.HasUVs || !doc.HasTangents {
 		t.Fatalf("unexpected geometry/material summary: %+v", doc)
 	}
 
@@ -61,18 +61,21 @@ func TestCyberbarCLISingleJSONAndScene(t *testing.T) {
 	}
 }
 
-func TestCyberbarCLIAllPresets(t *testing.T) {
+func TestSushiCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scenelighting.CyberbarStyles()
-	for i, preset := range scenelighting.CyberbarTypes() {
+	styles := scenetemple.SushiStyles()
+	for i, preset := range scenetemple.SushiTypes() {
+		if preset == "tatami-booth" {
+			preset = "sushi-booth" // izakaya has a tatami-booth of its own
+		}
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"cyberbar", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
+			"izakaya", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("cyberbar -type %s: exit=%d stderr=%s", preset, code, stderr.String())
+			t.Fatalf("izakaya -type %s: exit=%d stderr=%s", preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) {
 			t.Errorf("stdout missing preset %q: %q", preset, stdout.String())
@@ -84,50 +87,50 @@ func TestCyberbarCLIAllPresets(t *testing.T) {
 	}
 }
 
-func TestCyberbarCLIDimensions(t *testing.T) {
+func TestSushiCLIDimensions(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "booth.glb")
+	out := filepath.Join(dir, "tatami.glb")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"cyberbar", "-type", "alley-booth", "-finish", "amber-noir",
-		"-width", "2.8", "-depth", "2.4", "-height", "2.6",
+		"izakaya", "-type", "sushi-booth", "-finish", "modern-slate",
+		"-width", "2.6", "-depth", "1.9", "-height", "1.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc cybrResult
+	var doc sushResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Style != "amber-noir" || doc.Type != "alley-booth" {
+	if doc.Style != "modern-slate" || doc.Type != "sushi-booth" {
 		t.Fatalf("unexpected overrides: %+v", doc)
 	}
 }
 
-func TestCyberbarCLIUsageErrors(t *testing.T) {
+func TestSushiCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"cyberbar"}},
-		{"positional arg", []string{"cyberbar", "-o", filepath.Join(dir, "a.glb"), "extra"}},
-		{"bad ext", []string{"cyberbar", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown type", []string{"cyberbar", "-type", "ramen-spaceship", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"cyberbar", "-finish", "pastel-mint", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive width", []string{"cyberbar", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive depth", []string{"cyberbar", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive height", []string{"cyberbar", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},
+		{"missing output", []string{"izakaya", "-type", "hinoki-counter"}},
+		{"positional arg", []string{"izakaya", "-type", "hinoki-counter", "-o", filepath.Join(dir, "a.glb"), "extra"}},
+		{"bad ext", []string{"izakaya", "-type", "hinoki-counter", "-o", filepath.Join(dir, "a.obj")}},
+		{"unknown type", []string{"izakaya", "-type", "ramen-cart", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"izakaya", "-type", "hinoki-counter", "-finish", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive width", []string{"izakaya", "-type", "hinoki-counter", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive depth", []string{"izakaya", "-type", "hinoki-counter", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive height", []string{"izakaya", "-type", "hinoki-counter", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(tc.args, strings.NewReader(""), &stdout, &stderr)
 			if code != ExitUsage {
-				t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", tc.args, code, ExitUsage, stderr.String())
+				t.Errorf("%s: exit=%d, want ExitUsage (%d); stderr=%s", tc.name, code, ExitUsage, stderr.String())
 			}
 		})
 	}

@@ -8,5 +8,4 @@ var Commands = []*clikit.Command{
 	SubmarineCommand,
 	SubwayCommand,
 	SurfacetypeCommand,
-	SushiCommand,
 }

@@ -8,7 +8,6 @@ var Commands = []*clikit.Command{
 	WarpwinCommand,
 	WatchmakerCommand,
 	WaterbodyCommand,
-	WatermillCommand,
 	WeaponCommand,
 	WeatherCommand,
 	WeldCommand,

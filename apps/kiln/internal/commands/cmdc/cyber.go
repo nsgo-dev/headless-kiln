@@ -19,11 +19,14 @@ import (
 // cyberCommand generates procedural cyberpunk urban street and rooftop assets:
 // neon billboards, vending kiosks, HVAC units, holo terminals, cyber barricades,
 // rooftop relay dishes, noodle bars, and complete neon alley dioramas.
-var CyberCommand = &clikit.Command{
+var CyberCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "cyber",
-	Summary: "Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys",
+	Summary: "Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys, and cyberpunk bar props (noodle kiosk, synth bar counter, neon sign rig, holo vending machine, chrome barstool, steam vent, alley booth and a whole alley bar)",
 	Define:  defineCyber,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenelighting.CyberbarTypes()),
+	Command: cybrCommand,
+})
 
 type cyberResult struct {
 	clikit.Result

@@ -446,6 +446,15 @@ var MergedCommands = []Merged{
 	{"meshroad", "road", "run it with -mode slab and -style straight, its default path, or another -style or -points; -surface-color is -color, -curbs=false is -curb-height 0, -uv-tile-v N is -uv-scale N times -width, and -width, -thickness, -camber, -steps, -closed and -curb-color keep their names and defaults"},
 	{"spline", "curve", "run it with -profile curb, its default, or another of its profiles; -subdiv is -segments, -cap is -caps, and -points, -profile-points, -width, -height, -bank, -closed and -uv-scale keep their names"},
 	{"dirtyvc", "vcolor", "run it with -bake dirty; -mode is -blend, -bake FILE.png is -png FILE.png, and -blur-strength, -blur-iterations, -clean-angle, -dirt-angle, -dirt-only, -normalize, -attr and -size keep their names and defaults"},
+	{"lumberyard", "gen kit sawmill", "run it with -type log-crib, its default, or any other -type it had, which keep their names except sawdust-hopper, now lumberyard-hopper, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"sushi", "gen kit izakaya", "run it with -type hinoki-counter, its default, or any other -type it had, which keep their names except tatami-booth, now sushi-booth, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"caravan", "gen kit bazaar", "run it with -type silk-pavilion, its default, or any other -type it had, which all keep their names, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"teahouse", "gen kit pagoda", "run it with -type tea-table, its default, or any other -type it had, which keep their names except stone-lantern and bamboo-fountain, now tea-garden-lantern and tea-garden-fountain, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"cyberbar", "gen kit cyber", "run it with -type noodle-kiosk, its default, or any other -type it had, which all keep their names, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"vineyard", "gen kit winery", "run it with -type grape-trellis, its default, or any other -type it had, which all keep their names, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"watermill", "gen kit windmill", "run it with -type paddle-wheel, its default, or any other -type it had, which all keep their names, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
+	{"scaffold", "gen kit industrial", "only the name changed, run it with the same flags"},
+	{"colosseum", "gen kit forum", "only the name changed, run it with the same flags; kiln gen mesh colosseum makes the amphitheater itself"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

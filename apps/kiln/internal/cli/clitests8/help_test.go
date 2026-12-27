@@ -155,7 +155,7 @@ var helpEverydayTasks = []struct {
 	{"游乐园的过山车", []string{"gen mesh rollercoaster"}},
 	{"生锈的铁皮", []string{"gen tex rust", "gen tex rustysteel"}},
 	{"白色大理石地板", []string{"gen tex marble", "gen tex marbletile"}},
-	{"寿司店里的摆设", []string{"gen kit sushi", "gen kit izakaya"}},
+	{"寿司店里的摆设", []string{"gen kit izakaya"}},
 	{"copy one fence post twenty times in a row", []string{"array", "mesh", "curve", "pathplace"}},
 	{"my scan has gaps in it, close them up", []string{"cap", "meshclean", "gridfill", "mesh"}},
 	{"cut the statue in half at the waist", []string{"bisect"}},

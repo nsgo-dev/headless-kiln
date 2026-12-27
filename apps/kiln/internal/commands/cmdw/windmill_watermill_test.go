@@ -1,4 +1,4 @@
-package cmdsc
+package cmdw
 
 import (
 	"bytes"
@@ -8,34 +8,29 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {
+func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
 	dir := t.TempDir()
-	outA := filepath.Join(dir, "scaffold_a.glb")
-	outB := filepath.Join(dir, "scaffold_b.glb")
+	outA := filepath.Join(dir, "wheel_a.glb")
+	outB := filepath.Join(dir, "wheel_b.glb")
 
-	run := func(outPath string) scaffoldResult {
+	run := func(outPath string) wtmlResult {
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"scaffold",
-			"-type", "scaffolding",
-			"-tiers", "3",
-			"-weathered", "0.45",
+			"windmill",
+			"-type", "paddle-wheel",
+			"-finish", "cotswold-oak",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("scaffold exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
+			t.Fatalf("windmill exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
 		}
-		var doc scaffoldResult
+		var doc wtmlResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 			t.Fatalf("decode json: %v\n%s", err, out.String())
 		}
@@ -44,13 +39,13 @@ func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {
 
 	resA := run(outA)
 	resB := run(outB)
-	if !resA.OK || resA.Command != "scaffold" || resA.Type != "scaffolding" || resA.Tiers != 3 || resA.Seed != 19 {
+	if !resA.OK || resA.Command != "windmill" || resA.Type != "paddle-wheel" || resA.Style != "cotswold-oak" || resA.Seed != 19 {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.Output != outA || resA.File != outA {
 		t.Fatalf("output path mismatch: output=%q file=%q want %q", resA.Output, resA.File, outA)
 	}
-	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasTangents || resA.Bounds == nil || len(resA.Materials) == 0 {
+	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasUVs || !resA.HasTangents || resA.Bounds == nil || len(resA.Materials) == 0 {
 		t.Fatalf("expected valid geometry and bounds: %+v", resA)
 	}
 	if math.Abs(resA.Bounds.Min[1]) > 1e-4 {
@@ -73,31 +68,32 @@ func TestScaffoldCLIDeterminismAndJSON(t *testing.T) {
 	}
 }
 
-func TestScaffoldCLIAllPresetsAndScene(t *testing.T) {
+func TestWatermillCLIAllPresetsAndScene(t *testing.T) {
 	dir := t.TempDir()
+	styles := scenevfx.WatermillStyles()
 
-	for _, preset := range scenebiome.IndustrialTypes() {
+	for i, preset := range scenevfx.WatermillTypes() {
+		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"scaffold",
+			"windmill",
 			"-type", preset,
-			"-tiers", "2",
-			"-weathered", "0.35",
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("scaffold %s exited %d: stderr=%s", preset, code, errBuf.String())
+			t.Fatalf("windmill %s/%s exited %d: stderr=%s", preset, style, code, errBuf.String())
 		}
-		var doc scaffoldResult
+		var doc wtmlResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 			t.Fatalf("decode json (%s): %v", preset, err)
 		}
-		if !doc.OK || doc.Type != preset || doc.SceneFile != outScene || doc.Triangles <= 0 || !doc.HasTangents {
+		if !doc.OK || doc.Type != preset || doc.Style != style || doc.SceneFile != outScene || doc.Triangles <= 0 || !doc.HasTangents {
 			t.Errorf("unexpected result for %s: %+v", preset, doc)
 		}
 		if doc.Bounds == nil || math.Abs(doc.Bounds.Min[1]) > 1e-4 {
@@ -123,7 +119,7 @@ func TestScaffoldCLIAllPresetsAndScene(t *testing.T) {
 	}
 }
 
-func TestScaffoldCLIInvalidFlags(t *testing.T) {
+func TestWatermillCLIInvalidFlags(t *testing.T) {
 	dir := t.TempDir()
 	outGLB := filepath.Join(dir, "bad.glb")
 
@@ -131,14 +127,14 @@ func TestScaffoldCLIInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"scaffold", "-type", "scaffolding"}},
-		{"bad extension", []string{"scaffold", "-o", filepath.Join(dir, "out.obj")}},
-		{"unknown type", []string{"scaffold", "-type", "reactor-core", "-o", outGLB}},
-		{"negative width", []string{"scaffold", "-width", "-1", "-o", outGLB}},
-		{"zero height override", []string{"scaffold", "-height", "0", "-o", outGLB}},
-		{"tiers out of range", []string{"scaffold", "-tiers", "99", "-o", outGLB}},
-		{"weathered out of range", []string{"scaffold", "-weathered", "1.5", "-o", outGLB}},
-		{"positional args", []string{"scaffold", "-o", outGLB, "extra"}},
+		{"missing -o", []string{"windmill", "-type", "paddle-wheel"}},
+		{"bad extension", []string{"windmill", "-type", "paddle-wheel", "-o", filepath.Join(dir, "out.obj")}},
+		{"unknown type", []string{"windmill", "-type", "spaceship", "-o", outGLB}},
+		{"unknown style", []string{"windmill", "-type", "paddle-wheel", "-finish", "neon", "-o", outGLB}},
+		{"negative width", []string{"windmill", "-type", "paddle-wheel", "-width", "-1", "-o", outGLB}},
+		{"zero depth override", []string{"windmill", "-type", "paddle-wheel", "-depth", "0", "-o", outGLB}},
+		{"zero height override", []string{"windmill", "-type", "paddle-wheel", "-height", "0", "-o", outGLB}},
+		{"positional args", []string{"windmill", "-type", "paddle-wheel", "-o", outGLB, "extra"}},
 	}
 
 	for _, tc := range cases {
