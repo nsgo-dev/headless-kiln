@@ -307,7 +307,7 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 
 ## kiln meshdecimate
 
-Decimate GLB meshes with Garland-Heckbert QEM edge collapses for LOD generation (Blender Decimate modifier).
+Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier).
 
 ```sh
 kiln meshdecimate [flags] <input.glb>
@@ -763,7 +763,7 @@ kiln meshanalysis [flags] <input.glb>
 | `-el degrees` | `25` | preview camera elevation in degrees, negative to look from below (needs -o) |
 | `-fail-on list` |  | comma-separated list of analyses that fail the command when they flag anything |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o png` |  | write a heatmap preview png of one analysis, flagged faces blue (mild) to red (worst), the rest grey |
+| `-o file` |  | write a heatmap preview PNG file of one analysis, flagged faces blue (mild) to red (worst), the rest grey |
 | `-overhang-max degrees` | `45` | and at most this many degrees |
 | `-overhang-min degrees` |  | flag faces whose normal is at least this many degrees from the axis |
 | `-sharp-max degrees` | `180` | and at most this many degrees |

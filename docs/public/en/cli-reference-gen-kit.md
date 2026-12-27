@@ -112,7 +112,7 @@ kiln gen kit arcade [flags]
 
 ## kiln gen kit arch
 
-Generate grid-snapped modular game architecture pieces or a full 10-piece level kit.
+Generate grid-snapped modular game architecture pieces or a full 10-piece level kit; for a kit with the manifest kiln wfc lays out levels from, use kiln modular.
 
 ```sh
 kiln gen kit arch [flags]
@@ -179,7 +179,7 @@ kiln gen kit arena [flags]
 | `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with mood lighting and overview camera |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-spawns N` | `4` | symmetric spawn point count N (2-16) |
-| `-type layout` | `colosseum` | arena layout: colosseum, courtyard, temple-ring, scifi-deck, lava-pit, rooftop |
+| `-type layout` | `colosseum` | arena layout: colosseum, courtyard, temple-ring, scifi-deck, lava-pit, rooftop; kiln gen mesh arena makes empty stands around a floor, with their seating tiers, gates and colors to set |
 
 ## kiln gen kit armory
 
@@ -836,7 +836,7 @@ kiln gen kit crystal [flags]
 | `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with moody arcane cavern lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-shards spires` | `7` | number of crystal spires or orbiting shards (1..64) |
-| `-type preset` | `cluster` | crystal or arcane prop preset: cluster, geode, runestone, magic-portal, floating-obelisk, mana-lantern, ley-pylon |
+| `-type preset` | `cluster` | crystal or arcane prop preset: cluster, geode, runestone, magic-portal, floating-obelisk, mana-lantern, ley-pylon; kiln gen mesh crystal makes clusters, spires, geodes and ore nodes of any color and number of sides, with or without a rock base |
 
 ## kiln gen kit cyber
 
@@ -1876,7 +1876,7 @@ kiln gen kit pagoda [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil finish-matched lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard |
+| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower |
 | `-width metres` |  | override asset width in metres (0 uses preset default) |
 
 ## kiln gen kit patisserie
@@ -2307,7 +2307,7 @@ kiln gen kit ship [flags]
 | `-sails state` | `full` | sail deployment state on sailing vessels: full, furled, none |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml file with open-sea lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat |
+| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat; kiln gen mesh ship makes simple low-poly ships in any colors, among them a caravel, a freighter and a starfighter, and kiln gen mesh galleon is the full version of galleon |
 | `-waterline` |  | align the hull waterline to Y=0 so the vessel floats on a Y=0 sea plane (false grounds the keel at Y=0) |
 
 ## kiln gen kit shipyard

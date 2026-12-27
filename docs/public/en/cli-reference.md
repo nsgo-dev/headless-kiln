@@ -59,8 +59,8 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-bg-color #rrggbb` |  | composite the render (with sky IBL preserved) over a solid #rrggbb backdrop colour; excludes -transparent and -bg-image |
 | `-bg-image file` |  | composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate file; excludes -transparent and -bg-color |
 | `-bloom intensity` |  | fog-glow bloom intensity on bright highlights (non-negative; 0 disables) |
-| `-bloom-radius radius` | `12` | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
-| `-bloom-threshold threshold` | `0.8` | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
+| `-bloom-radius radius` |  | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
+| `-bloom-threshold threshold` |  | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
@@ -73,7 +73,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
-| `-denoise-albedo` | `true` | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
+| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
@@ -90,7 +90,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
 | `-freestyle` |  | composite Blender Freestyle-style edge-detected ink lines (silhouettes, object/material boundaries, and surface creases) over the render |
 | `-freestyle-color #rrggbb` |  | hex #rrggbb ink colour for -freestyle lines (default #12141a; needs -freestyle) |
-| `-freestyle-width pixels` | `1.5` | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
+| `-freestyle-width pixels` |  | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-gain r,g,b` |  | Blender Color Balance highlight gain RGB r,g,b (default 1,1,1) |
 | `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
@@ -98,19 +98,19 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
 | `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
 | `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
-| `-glare-intensity multiplier` | `0.5` | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
-| `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
-| `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
-| `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
+| `-glare-intensity multiplier` |  | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
+| `-glare-size px` |  | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
+| `-glare-streaks N` |  | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
+| `-glare-threshold threshold` |  | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
 | `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
 | `-guide-style styles` |  | comma-separated composition guide styles: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides) |
 | `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
 | `-hdri file` |  | override the scene sky and IBL with an equirectangular .hdr or .exr file |
 | `-hdri-rotate degrees` |  | rotate the -hdri sky and IBL around world Y in degrees (needs -hdri) |
-| `-hdri-strength float` | `1` | IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri) |
+| `-hdri-strength float` |  | IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri) |
 | `-hide ids` |  | comma-separated object ids (and descendants) to hide from rendering |
 | `-holdout ids` |  | comma-separated object ids (and descendants) rendered as Blender-style holdout mattes: they still occlude what is behind them but cut an anti-aliased hole in the beauty image and its alpha (needs -transparent, -bg-color or -bg-image) |
-| `-ipd metres` | `0.065` | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
+| `-ipd metres` |  | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
 | `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` |  | Blender Color Balance shadow lift RGB r,g,b (default 1,1,1; >1 lifts shadows, \<1 deepens) |
@@ -122,7 +122,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-lut file` |  | apply a 3D .cube LUT file with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
 | `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
-| `-mist-falloff curve` | `quadratic` | mist AOV pass falloff curve: quadratic (default) or linear |
+| `-mist-falloff curve` |  | mist AOV pass falloff curve: quadratic (default) or linear |
 | `-mist-start metres` |  | camera distance in metres where the mist AOV pass starts (0 auto-fits to scene bounds) |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly |
 | `-motion-path ids` |  | comma-separated object ids whose animated world-space path is drawn over the rendered image (needs -anim) |
@@ -134,18 +134,18 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
-| `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
+| `-passepartout opacity` |  | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
-| `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
+| `-saturation multiplier` |  | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
 | `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
 | `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length; not with -panorama) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
-| `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
+| `-shadow-catcher-opacity float` |  | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
 | `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10; not with -panorama) |
@@ -154,7 +154,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
-| `-sky-sun` | `true` | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
+| `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
@@ -165,11 +165,11 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
 | `-subsurface-walk` |  | path-trace subsurface scattering as a random walk inside closed meshes whose material has a subsurface amount and radius, so light passes through thin parts such as ears and leaves, instead of the rasterizer's wrapped lighting (needs -renderer pathtrace) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
-| `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
-| `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
+| `-sun-azimuth degrees` |  | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
+| `-sun-elevation degrees` |  | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
-| `-target-td px/m` | `512` | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
-| `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
+| `-target-td px/m` |  | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
+| `-td-tex-size px` |  | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transmissive-shadows` |  | let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
@@ -196,8 +196,8 @@ kiln frames [flags] <scene.yaml|model>
 | `-bg-color #rrggbb` |  | composite the render (with sky IBL preserved) over a solid #rrggbb backdrop colour; excludes -transparent and -bg-image |
 | `-bg-image file` |  | composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate file; excludes -transparent and -bg-color |
 | `-bloom intensity` |  | fog-glow bloom intensity on bright highlights (non-negative; 0 disables) |
-| `-bloom-radius radius` | `12` | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
-| `-bloom-threshold threshold` | `0.8` | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
+| `-bloom-radius radius` |  | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
+| `-bloom-threshold threshold` |  | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
@@ -211,7 +211,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
-| `-denoise-albedo` | `true` | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
+| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
@@ -227,7 +227,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
 | `-freestyle` |  | composite Blender Freestyle-style edge-detected ink lines (silhouettes, object/material boundaries, and surface creases) over the render |
 | `-freestyle-color #rrggbb` |  | hex #rrggbb ink colour for -freestyle lines (default #12141a; needs -freestyle) |
-| `-freestyle-width pixels` | `1.5` | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
+| `-freestyle-width pixels` |  | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-gain r,g,b` |  | Blender Color Balance highlight gain RGB r,g,b (default 1,1,1) |
 | `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
@@ -236,19 +236,19 @@ kiln frames [flags] <scene.yaml|model>
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
 | `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
 | `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
-| `-glare-intensity multiplier` | `0.5` | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
-| `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
-| `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
-| `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
+| `-glare-intensity multiplier` |  | glare light multiplier (0 to 1000, default 0.5; needs -glare) |
+| `-glare-size px` |  | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
+| `-glare-streaks N` |  | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
+| `-glare-threshold threshold` |  | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
 | `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
 | `-guide-style styles` |  | comma-separated composition guide styles: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides) |
 | `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
 | `-hdri file` |  | override the scene sky and IBL with an equirectangular .hdr or .exr file |
 | `-hdri-rotate degrees` |  | rotate the -hdri sky and IBL around world Y in degrees (needs -hdri) |
-| `-hdri-strength float` | `1` | IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri) |
+| `-hdri-strength float` |  | IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri) |
 | `-hide ids` |  | comma-separated object ids (and descendants) to hide from rendering |
 | `-holdout ids` |  | comma-separated object ids (and descendants) rendered as Blender-style holdout mattes: they still occlude what is behind them but cut an anti-aliased hole in the beauty image and its alpha (needs -transparent, -bg-color or -bg-image) |
-| `-ipd metres` | `0.065` | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
+| `-ipd metres` |  | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
 | `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` |  | Blender Color Balance shadow lift RGB r,g,b (default 1,1,1; >1 lifts shadows, \<1 deepens) |
@@ -260,7 +260,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-lut file` |  | apply a 3D .cube LUT file with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
 | `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
-| `-mist-falloff curve` | `quadratic` | mist AOV pass falloff curve: quadratic (default) or linear |
+| `-mist-falloff curve` |  | mist AOV pass falloff curve: quadratic (default) or linear |
 | `-mist-start metres` |  | camera distance in metres where the mist AOV pass starts (0 auto-fits to scene bounds) |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly |
 | `-motion-path ids` |  | comma-separated object ids whose animated world-space path is drawn over the rendered image (needs -anim) |
@@ -272,19 +272,19 @@ kiln frames [flags] <scene.yaml|model>
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
 | `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
-| `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
+| `-passepartout opacity` |  | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
-| `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
+| `-saturation multiplier` |  | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
 | `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
 | `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length; not with -panorama) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
-| `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
+| `-shadow-catcher-opacity float` |  | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
@@ -294,7 +294,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
-| `-sky-sun` | `true` | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
+| `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
@@ -305,10 +305,10 @@ kiln frames [flags] <scene.yaml|model>
 | `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
 | `-subsurface-walk` |  | path-trace subsurface scattering as a random walk inside closed meshes whose material has a subsurface amount and radius, so light passes through thin parts such as ears and leaves, instead of the rasterizer's wrapped lighting (needs -renderer pathtrace) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
-| `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
-| `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
-| `-target-td px/m` | `512` | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
-| `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
+| `-sun-azimuth degrees` |  | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
+| `-sun-elevation degrees` |  | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
+| `-target-td px/m` |  | target texel density in px/m for -shading texel-density (default 512; needs -shading texel-density) |
+| `-td-tex-size px` |  | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transmissive-shadows` |  | let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
@@ -469,7 +469,7 @@ kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.asse
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for the hero ground shadow catcher |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size N\|WxH` | `1280x720` | output showcase sheet size N\|WxH (default 1280x720, min 160x90) |
+| `-size N\|WxH` |  | output showcase sheet size N\|WxH (default 1280x720, min 160x90) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-studio-preset preset` | `3-point` | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
@@ -513,19 +513,20 @@ kiln camtrack [flags] [scene.yaml | model]
 
 ## kiln sprite
 
-Bake 3D scenes (static or animated) into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games.
+Bake 3D scenes and models, static or playing a cutscene (-anim) or a model's own clips (-clip), into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games.
 
 ```sh
-kiln sprite [flags] [<scene.yaml>]
+kiln sprite [flags] [<scene.yaml|model.glb>]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene (\*.cutscene.yaml) to bake every frame of per direction: one file, or repeat as name=file to put several clips in one atlas, their frames and tags named \<name>\_\<direction> |
 | `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes) |
+| `-clip name` |  | a model file's own clip to bake every frame of per direction in place of -anim, by name or 0-based index, as kiln frames -clip plays it; repeat it to put several clips in one atlas, their frames and tags named \<name>\_\<direction>; kiln inspect lists them |
 | `-cutout view` |  | cut a rigged character into a 2D cutout skeleton seen from the view side (facing right) or front: each bone's part (the triangles it weighs most) drawn alone in the rest pose and packed on \<out>.png, the bones at their joints projected orthographically, and every glTF clip of the model projected onto them (rotations by their twist about the view axis), written as a Spine 4 skeleton (\<out>.spine.json and \<out>.atlas) and an NSGo Game rig (\<out>.skel.yaml with the TexturePacker atlas \<out>.json); the rest pose fits -size (default 512x512 here) less -margin, or -ppm sets the scale, and -fps sets how often clips are keyed |
 | `-depth-map` |  | bake a pixel-aligned companion linear depth-map spritesheet (\<out>\_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
@@ -533,7 +534,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
 | `-fit` | `true` | frame each subject tightly: one scale for all its directions and frames, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
-| `-fps N` | `12` | frames per second N of -anim (1-240) |
+| `-fps N` | `12` | frames per second N of -anim and -clip (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-hitboxes ids` |  | comma-separated object ids whose projected bounding box every frame records (rectangles in frame shapes, in this order) |
 | `-impostor N` |  | bake an NxN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs |
@@ -545,7 +546,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-mask-map` |  | bake a pixel-aligned companion mask spritesheet (\<out>\_mask.png) packing R = metallic, G = roughness, B = material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, at most 255) and A = the beauty sprite's alpha, and record maskAtlas and maskChannels in the atlas JSON |
 | `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
 | `-motion-range string` | `auto` | per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset |
-| `-motion-vectors` |  | -anim: also bake \<out>\_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 \* -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped |
+| `-motion-vectors` |  | -anim and -clip: also bake \<out>\_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 \* -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-normal-map` |  | bake a pixel-aligned companion camera-space normal-map spritesheet (\<out>\_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas |
@@ -582,7 +583,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-alpha-cutoff cutoff` | `0.5` | card material's alpha mask cutoff (0-1) |
 | `-clips names` |  | comma-separated embedded glTF clip names or 0-based indices to bake, in atlas order (default every clip) |
 | `-depth` |  | bake a linear depth atlas (depth.png) through the bounds sphere, for parallax and depth-offset blending |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-elevation degrees` |  | yaw views' elevation in degrees (-85 to 85) |
 | `-fps rate` |  | sample every clip at rate frames per second instead of -frames (0 uses -frames) |
 | `-frames N` | `8` | frames N per clip (1-256), spread over the clip and stopping a step short of a looping clip's end |
@@ -604,7 +605,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-shader-blend` | `true` | blend the two nearest yaw views in the shaders instead of picking the nearest (hemi and octa grids always blend three) |
 | `-shader-out directory` |  | output directory for -shader files (default \<-o>/shaders) |
 | `-shading mode` | `lit` | albedo shading mode: lit, or unlit for base colour only; any kiln render -shading |
-| `-size N\|WxH` | `64x128` | cell size N\|WxH in pixels (default 64x128 for yaw, 64x64 for hemi and octa) |
+| `-size N\|WxH` |  | cell size N\|WxH in pixels (default 64x128 for yaw, 64x64 for hemi and octa) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | light the bake with a calibrated 3-point studio rig instead of the scene's lights |
 | `-views N` | `8` | yaw view count N (1-64), or the hemi or octa grid's N (2-32) |
@@ -622,7 +623,7 @@ kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | fi
 | `-achievement file` |  | achievement manifest file (YAML or JSON, keys in kiln spec achievements): draw each achievement's unlocked and locked icons at -platform's sizes into -out-dir, with achievements.json listing them; -rarity is the default rarity |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-catalog file` |  | NSGo Game inventory item catalog file: bake one icon per item into -out-dir, the directory the game's asset: URIs name, at its icon's asset: path or icons/\<id>.png |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-drop-shadow` |  | add a soft offset drop shadow behind the item |
 | `-format format` |  | achievement icon format, png or jpg (steam and generic only; default png) |
 | `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
@@ -644,7 +645,7 @@ kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | fi
 | `-pitch degrees` | `20` | camera elevation angle in degrees (-89 to 89) |
 | `-platform preset` | `steam` | achievement store preset: steam (256x256, \<id>\_ACHIEVED and \<id>\_UNACHIEVED), xbox (1920x1080 PNG), playstation (240x240 PNG) or generic (256, 128 and 64) |
 | `-rarity tier` | `none` | optional RPG rarity backdrop and rounded border tier: none, common, uncommon, rare, epic or legendary |
-| `-rewrite file` |  | also write the catalog to file, which may be the catalog itself, with each baked item's empty icon set to its asset: URI |
+| `-rewrite file` |  | also write the catalog to a .yaml file, which may be the catalog itself, with each baked item's empty icon set to its asset: URI |
 | `-roll degrees` |  | camera roll angle in degrees around the view axis (e.g. 35 for diagonal weapons) |
 | `-sheet file` |  | also write a contact sheet PNG file of every achievement, unlocked beside locked, at the first size |
 | `-size pixels` | `256` | square icon width and height in pixels (16-4096) |
@@ -688,7 +689,7 @@ kiln appicon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg spec` | `#f4f6f8,#d5dbe3` | background spec: none, a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover; layers a platform needs opaque take white under none |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
@@ -709,7 +710,7 @@ kiln appicon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml |
 | `-studio-preset preset` | `product` | studio lighting preset: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
-| `-yaml file` |  | write the nsgo.yaml icon section to file, with paths relative to its directory, instead of printing it |
+| `-yaml file` |  | write the nsgo.yaml icon section to a .yaml file, with paths relative to its directory, instead of printing it |
 | `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
 
 ## kiln storeart
@@ -725,7 +726,7 @@ kiln storeart [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml 
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg spec` | `scene` | background spec: scene (the scene's own environment, rendered from each framing camera), a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover, behind the subject lit by -studio-preset |
 | `-cards N` | `5` | trading cards N (5-15) for -stores steam-community, each from a camera turned further around the subject |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-font file` |  | TrueType or OpenType file for -title (default Go Bold) |
 | `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
 | `-hide ids` |  | comma-separated object ids to hide |
@@ -762,7 +763,7 @@ kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | file.glb>
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cameras ids` |  | with a scene, comma-separated camera object ids to render, one frame each (default the scene's current camera) |
 | `-captions file` |  | captions file: YAML with background, device, color and subtitleColor defaults and a shots list, one entry per frame in order, each with an optional id, caption, subtitle and its own background, device and colours (default no captions, the default background and a device bezel) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-font file` | `bold` | caption font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold) |
 | `-font-fallback file` |  | fallback font file for runes the fonts before it lack; repeatable |
 | `-frame-size N\|WxH` | `1080x1920` | with a scene, the N\|WxH each camera renders at |
@@ -772,7 +773,7 @@ kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | file.glb>
 | `-orientation orientation` | `auto` | screenshot orientation: auto (the first frame's), portrait, landscape or both |
 | `-preview sheet` |  | also write a PNG contact sheet of every screenshot with its text margin outlined |
 | `-strings file` |  | string table file (.csv, .po, .xlf or .xliff, as kiln localize reads) with \<id>.caption and \<id>.subtitle per shot, writing one set per locale; repeatable |
-| `-targets classes` | `appstore,play` | comma-separated device classes: iphone-6.9, iphone-6.5, ipad-13, play-phone, play-tablet-7, play-tablet-10, or appstore or play for all of a store's |
+| `-targets classes` | `appstore,play` | comma-separated device classes: iphone-6.9, iphone-6.5, ipad-13, play-phone, play-tablet-7, play-tablet-10, or appstore or play for all of a store's; without the flag, a store that does not take this many shots is left out with a warning |
 
 ## kiln sky
 
@@ -794,13 +795,13 @@ kiln sky [flags]
 | `-o file` |  | output equirectangular skybox file (.hdr, .exr or .png; required) |
 | `-ozone-density multiplier` | `1` | stratospheric ozone absorption density multiplier (0..10) |
 | `-preset preset` |  | sky atmosphere preset: noon, golden-hour, sunset, overcast or twilight (explicit sun/atmosphere flags override) |
-| `-size N\|WxH` | `512x256` | output skybox size N\|WxH (default 512x256) |
+| `-size N\|WxH` |  | output skybox size N\|WxH (default 512x256) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
 | `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360; 0=+X, 90=+Z) |
 | `-sun-disc` | `true` | render the visible solar disc with limb darkening |
 | `-sun-elevation degrees` | `25` | sun elevation angle above the horizon in degrees (-5..90) |
 | `-sun-intensity scale` | `1` | direct solar disc and sun intensity scale (non-negative) |
-| `-sun-size degrees` | `0.545` | angular diameter of the solar disc in degrees (default 0.545) |
+| `-sun-size degrees` |  | angular diameter of the solar disc in degrees (default 0.545) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png output: none, reinhard, aces, neutral, agx or falsecolor |
 
 ## kiln mood
@@ -834,16 +835,16 @@ kiln ibl [flags] [env.hdr|.exr]
 | `-brdf-lut file` |  | output 2D split-sum GGX BRDF integration LUT file (.png or .exr) |
 | `-exposure EV` |  | exposure compensation in EV stops for .png tone-mapping |
 | `-irradiance file` |  | output diffuse irradiance equirectangular map file (.hdr, .exr or .png) |
-| `-irradiance-size N\|WxH` | `64x32` | diffuse irradiance map size N\|WxH (default 64x32) |
+| `-irradiance-size N\|WxH` |  | diffuse irradiance map size N\|WxH (default 64x32) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lut-size pixels` | `128` | width and height in pixels for -brdf-lut (16-1024) |
 | `-mips levels` | `5` | number of GGX prefilter roughness mip levels (1-10) |
 | `-prefilter-dir directory` |  | output directory for GGX prefiltered specular roughness mip chain (mip\_0..mip\_N) |
 | `-prefilter-format format` | `hdr` | image format for prefiltered mips in -prefilter-dir: hdr, exr or png |
-| `-prefilter-size N\|WxH` | `128x64` | base (mip 0) resolution N\|WxH for -prefilter-dir (default 128x64) |
+| `-prefilter-size N\|WxH` |  | base (mip 0) resolution N\|WxH for -prefilter-dir (default 128x64) |
 | `-samples samples` | `64` | Hammersley GGX importance samples per texel for prefilter and BRDF LUT (1-4096) |
 | `-sky-preset preset` |  | generate a Nishita physical sky preset (noon, golden-hour, sunset, overcast or twilight) instead of reading an environment file |
-| `-sky-size N\|WxH` | `256x128` | equirectangular resolution N\|WxH when generating a sky via -sky-preset (default 256x128) |
+| `-sky-size N\|WxH` |  | equirectangular resolution N\|WxH when generating a sky via -sky-preset (default 256x128) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png irradiance/prefilter outputs: none, reinhard, aces, neutral, agx or falsecolor |
 
 ## kiln probes
@@ -985,7 +986,7 @@ kiln batch [flags] <jobs.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-continue` |  | continue running remaining jobs after a job fails |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-workers N` |  | build N variants of consecutive build jobs side by side (0: min(GOMAXPROCS, 8)); outputs and the manifest are the same for any N |
 
@@ -1035,7 +1036,7 @@ kiln bake [flags] <scene.yaml>
 | --- | --- | --- |
 | `-bounces N` | `2` | indirect light bounces N (0 for direct static light only) |
 | `-denoise filter` | `atrous` | post-bake denoise filter: atrous, bilateral or none |
-| `-device device` | `cpu` | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
+| `-device device` |  | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
 | `-directional` |  | also bake companion L1 SH directional lightmap atlases |
 | `-format format` | `rgbm` | lightmap atlas format: rgbm or hdr |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1069,7 +1070,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
-| `-device device` | `cpu` | device that traces the bake's rays: cpu (bit-exact per GOARCH, so the maps are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, and its maps match cpu ones but for under 0.1% of texels; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
+| `-device device` |  | device that traces the bake's rays: cpu (bit-exact per GOARCH, so the maps are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, and its maps match cpu ones but for under 0.1% of texels; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-id-mode mode` | `material` | what each flat colour of the material-id map stands for: mode material, part (high-poly object) or island (high-poly UV island) |
@@ -1230,7 +1231,7 @@ kiln gen [flags] mesh|kit|tex <kind> [generator flags] | -list [mesh|kit|tex] | 
 | `-poll duration` | `10s` | model: how often to poll the job (duration) |
 | `-quality quality` |  | image quality: low, medium, high or auto (default the character's image.quality, else high) |
 | `-ref file` |  | reference image file to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable |
-| `-search words` |  | rank the catalog's generators, or one family's, by how well their kind and summary match these words |
+| `-search words` |  | rank the catalog's generators, or one family's, by how well their kind and summary match these words, with the commands that make sound, UI and 2D art, places and skies; English works best, and common Chinese terms are read too |
 | `-size N\|WxH` |  | image N\|WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
 | `-timeout duration` | `30m0s` | give up after this duration; a submitted model job is resumed by the next run |
 | `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
@@ -1625,7 +1626,7 @@ kiln vcams [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>
 | `-level name` |  | the LDtk project's level name to read (default the first) |
 | `-max-zoom zoom` | `2` | 2D most zoom a small zone may get to fit its view |
 | `-min-distance metres` | `3` | 3D closest follow distance in metres a small zone may get to fit its view |
-| `-o file` |  | the scene file to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default \<input>.vcams.scene.yaml) |
+| `-o file` |  | the scene file to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default \<input>.vcams.scene.yaml); it may be the input scene, which is then rewritten |
 | `-offset x,y,z` |  | target offset x,y,z the camera aims at (default 0,1,0 in 3D, 0,0,0 in 2D) |
 | `-pitch degrees` | `60` | 3D degrees the camera looks down at the target from; more than half -fov |
 | `-preview file` |  | write a top-down PNG file of the floor with each zone, its trigger dashed, its confiner and the walk's target and camera paths |
@@ -1666,7 +1667,7 @@ kiln decals [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl>
 | `-layers mask` |  | render layer mask of the surfaces the decals project onto (0 for every layer) |
 | `-max n` | `64` | most decals, n, each rule places |
 | `-max-slope degrees` | `6` | steepest floor in degrees a puddle lies on |
-| `-o file` |  | the NSGo Game scene file to write: the input scene with the decals added, or for a model a new scene of it with them (default \<input>.decals.scene.yaml); the textures go in \<input>\_decals/ beside it and the other engines' files take its name |
+| `-o file` |  | the NSGo Game scene file to write: the input scene with the decals added, or for a model a new scene of it with them (default \<input>.decals.scene.yaml), which may be the input scene; the textures go in \<input>\_decals/ beside it and the other engines' files take its name |
 | `-overhang metres` | `2.5` | how high in metres above a floor an overhang may be for a leak under it |
 | `-rules rules` | `grime,cracks,puddles,leaks` | comma-separated sampling rules: grime, cracks, puddles, leaks |
 | `-seed seed` | `1` | random seed; the same level, flags and seed give the same decals |
@@ -1857,7 +1858,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-blend mode` | `replace` | mode combining the baked colours with the existing COLOR\_0 at -mix: replace, multiply or add |
 | `-color #rrggbb` |  | uniform #rrggbb or #rrggbbaa hex colour for solid mode (default #ffffff) |
 | `-contrast multiplier` | `1` | contrast multiplier (>= 0) around 0.5 after -gamma and before -invert |
-| `-device device` | `cpu` | device that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-device device` |  | device that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-g field` |  | field to pack into the green channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-gamma power` | `1` | raise each value to the power after -levels and before -invert (above 1 darkens the mid-tones) |
@@ -1917,7 +1918,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
 | `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
-| `-device device` | `cpu` | device that samples the field and places the mesh's vertices: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; many times faster on large sculpts, and its vertices match the cpu's within float32 rounding; primitives it cannot evaluate, such as panels, custom sdf and deforms, stay on the cpu; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-device device` |  | device that samples the field and places the mesh's vertices: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; many times faster on large sculpts, and its vertices match the cpu's within float32 rounding; primitives it cannot evaluate, such as panels, custom sdf and deforms, stay on the cpu; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
@@ -2020,7 +2021,7 @@ kiln morph [flags] <model.glb>
 
 ## kiln cad
 
-Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD.
+Build a watertight parametric hard-surface part or assembly from boxes, cylinders, cones, spheres and other shapes in a \*.cad.yaml file, with booleans, bevels and patterns, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD.
 
 ```sh
 kiln cad [flags] <file.cad.yaml>
@@ -2037,7 +2038,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
 | `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones\[:capsule\|box\] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named \<bone>-capsulecolonly or \<bone>-boxcolonly); every hull keeps at most 256 corners |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
-| `-device device` | `cpu` | device that traces the -bake-ao and -vertex-ao rays: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
+| `-device device` |  | device that traces the -bake-ao and -vertex-ao rays: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift assembly vertically so minY == 0 |
@@ -2115,7 +2116,7 @@ kiln scatter [flags] <surface>
 | `-min-dist metres` |  | Poisson-disk minimum spacing in metres between placed instances |
 | `-min-height metres` |  | minimum surface Y elevation in metres |
 | `-normal-align float` |  | blend instance up-axis from world +Y (0) to surface normal (1) |
-| `-o .glb` |  | output .glb file (required unless -points-only) |
+| `-o .glb` |  | output .glb file, or .placement.yaml file with -engine nsgo (required unless -points-only) |
 | `-points-only` |  | compute and report placed transforms without exporting a .glb |
 | `-rules file` |  | place the ordered layers, dependencies and keep-out zones of a rules file (.yaml) instead of the per-layer flags |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.8,1.3) |
@@ -2320,7 +2321,7 @@ kiln road [flags]
 | `-carve-out .glb` |  | optional output .glb for the carved/flattened terrain mesh (requires -terrain) |
 | `-closed` |  | close the spline into a seamless loop |
 | `-color #rrggbb` |  | optional base sRGB #rrggbb color override (defaults per mode) |
-| `-curb-height metres` | `0.12` | raised curb height in metres (>= 0; defaults to 0.12 for road, 0 for path/river) |
+| `-curb-height metres` |  | raised curb height in metres (>= 0; defaults to 0.12 for road, 0 for path/river) |
 | `-include-terrain` |  | output both carved terrain and road together in -o (requires -terrain) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift metres` | `0.03` | vertical lift above terrain in metres to prevent Z-fighting |
@@ -2412,7 +2413,7 @@ kiln interiormap [flags]
 | `-atlas .png` |  | bake the room atlas to this .png, rooms across and variants down, with its grid in a .json beside it |
 | `-cell pixels` | `256` | room image width and height in pixels (16-1024) |
 | `-depth float` | `1` | room depth over its width (0.1-4), which the shader's room depth must match; the back wall fills 1/(1+2\*depth) of a cell |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-engine files` |  | engine files to write beside -o, needing -atlas: nsgo (\<name>.scene.yaml, an NSGo Game scene of \<name>.shell.glb and of \<name>.windows.glb drawn through \<name>.interior.material.yaml and kiln\_interior.wgsl) |
 | `-facade model` |  | building model or scene (such as kiln gen mesh building output) whose glass faces become interior windows |
 | `-glass names` | `glass,emissive` | comma-separated glass material names whose outward vertical faces are windows |
@@ -2550,7 +2551,7 @@ kiln pcache [flags] <model|scene>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode string` | `surface` | where points go: surface (area-weighted on the triangles), volume (inside the closed mesh, taking the nearest surface point's other attributes) or vertex (on each vertex) |
 | `-o file` |  | output file: a .pcache, or for -format exr\|png the position texture, with \<stem>.\<attribute>.\<ext> textures and the \<stem>.json sidecar beside it |
-| `-points points` | `4096` | exact number of points, at most 4194304 (1048576 with -uniform); in vertex mode 0 keeps every vertex and fewer keeps a seeded subset (default 4096, and every vertex in vertex mode) |
+| `-points points` |  | exact number of points, at most 4194304 (1048576 with -uniform); in vertex mode 0 keeps every vertex and fewer keeps a seeded subset (default 4096, and every vertex in vertex mode) |
 | `-preview file` |  | also write a PNG file of the mesh beside its points from the same view |
 | `-seed seed` | `1` | seed of every random draw; the same seed writes the same bytes |
 | `-uniform` |  | relax surface and volume points into blue noise (Poisson-disk-like spacing) by weighted sample elimination from five times as many candidates |
@@ -2739,7 +2740,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 
 ## kiln clip
 
-Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Make walk, run, idle, attack and other clips for a humanoid, quadruped or creature rig, or edit, mirror, loop, layer and join clips: bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
 kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>
@@ -2815,7 +2816,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-noise amplitude` |  | curve: deterministic fractal noise amplitude (degrees for rotation, scaled metres for root/translating bones) |
 | `-noise-freq Hz` | `2` | curve: fractal noise frequency in Hz |
 | `-noise-seed seed` |  | curve: deterministic noise seed |
-| `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
+| `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb); database writes a .json, and events -engine the engine's .yaml, .json or .tres |
 | `-o-b file` |  | pair: output file (.glb) for B's clip when -rig-b is another rig (default \<rig-b stem>.clips.glb; with one rig both clips go to -o) |
 | `-obstacle-depth metres` |  | vault, mantle, ledge\_hang, shimmy: metres the obstacle's top reaches along +Z from its near edge (default 0.4 leg lengths vaulting, 1 mantling, 0.5 hanging) |
 | `-obstacle-height metres` |  | vault, mantle, ledge\_hang, shimmy: metres from the ground to the obstacle's top edge (default 1 leg length vaulting, 1.2 mantling, 2.3 hanging, or the least the hanging feet clear the ground at) |
@@ -2875,7 +2876,7 @@ kiln clothseparate [flags] <file.scene.yaml>
 | `-along string` | `auto` | world direction: auto, x, -x, y, -y, z or -z |
 | `-gap metres` |  | minimum projected clearance in metres; zero uses the sum of each pair's particle radii |
 | `-json` |  | write a JSON report to stdout |
-| `-o file.scene.yaml` |  | new file.scene.yaml next to the input |
+| `-o file` |  | new .scene.yaml file next to the input |
 | `-object id` |  | cloth object id to move with its pins |
 
 ## kiln clothsim
@@ -2894,7 +2895,7 @@ kiln clothsim [flags] [input]
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
-| `-device device` | `cpu` | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 0.25% of the sheet's size on average; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
+| `-device device` |  | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 0.25% of the sheet's size on average; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
 | `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
 | `-format format` | `glb` | output format: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o |
@@ -3491,10 +3492,10 @@ kiln assetgraph [flags] [dir]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dot file` |  | also write the graph as Graphviz DOT to file |
+| `-dot file` |  | also write the graph as Graphviz DOT to a .dot or .gv file |
 | `-group-label label=pattern` |  | with -groups, label every group holding a file label=pattern matches: kind:\<kind>, a folder ending in /, or a path.Match pattern; repeatable |
 | `-group-max size` |  | with -groups or -groups-check, fail when a group holds more than size bytes, such as 2MiB |
-| `-groups file` |  | write NSGo Game's asset groups manifest (assets-groups.v1) to file: a group per root, a shared group per set of roots sharing files, each labelled with the roots that load it; paths are relative to the directory |
+| `-groups file` |  | write NSGo Game's asset groups manifest (assets-groups.v1) to a .yaml file: a group per root, a shared group per set of roots sharing files, each labelled with the roots that load it; paths are relative to the directory |
 | `-groups-check file` |  | check the asset groups manifest file against the graph instead of writing one |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lfs` |  | fail (exit 1) when a file something references is a Git LFS pointer whose content was not fetched |
@@ -3603,7 +3604,7 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-cloud-error fraction` | `0.03` | distance a triangle may lie from its -mode cloud card, as a fraction of the bounding diagonal (above 0, at most 0.5) |
 | `-cloud-planes N` | `16` | most cards N of -mode cloud (1-256); triangles no card takes within the budget are left out and counted in the JSON |
 | `-depth` | `true` | bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-grid N` | `8` | octahedral grid resolution N (2-32, produces NxN views) for -mode octahedral |
 | `-hemi` | `true` | bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets |
 | `-hide ids` |  | comma-separated object ids to hide |
@@ -3870,7 +3871,7 @@ kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | --- | --- | --- |
 | `-chunks N` | `12` | Voronoi cells N of the partial fracture |
 | `-decal-size metres` | `auto` | decal width: auto (25% of the bounds' diagonal) or metres |
-| `-decal-styles styles` | `scorch,crack` | kiln gen tex damage styles the decals cycle through: bullet, scorch, crack, slash, splatter |
+| `-decal-styles styles` | `scorch,crack` | damage decal styles the decals cycle through: bullet, scorch, crack, slash, splatter |
 | `-decals N` | `8` | scorch and crack decals on the last stage N in \[0, 64\]; earlier stages carry a share |
 | `-dent metres` | `auto` | dent depth on the last stage: auto (1.2% of the bounds' diagonal) or metres (0 for none) |
 | `-dent-freq frequency` |  | spatial frequency of the dent noise (default 3 over the bounds' diagonal) |
@@ -4117,7 +4118,7 @@ kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key-kelvin Kelvin` | `5600` | key light color temperature in Kelvin (1000-40000) |
 | `-list` |  | list available studio light-rig styles and exit |
-| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<style>.scene.yaml for assets, out/\<stem>-\<style>.scene.yaml for scenes; '-' writes YAML to stdout) |
+| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<style>.scene.yaml for assets, out/\<stem>-\<style>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten) |
 | `-rim-kelvin Kelvin` | `6500` | rim light color temperature in Kelvin (1000-40000) |
 | `-style style` | `3-point` | studio light-rig style: 3-point, rembrandt, product, silhouette, outdoor, cyber-dual |
 
@@ -4155,7 +4156,7 @@ kiln fur [flags] <model.glb|scene.yaml>
 
 ## kiln modular
 
-Generate grid-snapped 8-piece modular level kits with snap manifests or validate existing kits.
+Generate grid-snapped 8-piece modular level kits with the kit.json manifest kiln wfc lays out levels from, or validate existing kits; for more pieces, such as stairs, an archway and a gable, without a manifest, use kiln gen kit arch.
 
 ```sh
 kiln modular [flags]
@@ -4278,35 +4279,6 @@ kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-texture file` |  | custom RGBA decal PNG file to project |
 | `-up x,y,z` | `0,1,0` | projector up hint vector x,y,z |
 
-## kiln lens
-
-Generate 3D color-grading LUTs (.cube, 2D strip PNG, Hald-CLUT PNG) and grade PNG images.
-
-```sh
-kiln lens [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-apply file` |  | apply the generated 3D LUT via trilinear interpolation to input PNG file and write graded PNG to -o |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 pivot (>= 0) |
-| `-exposure EV` |  | exposure adjustment in EV stops (-10..10) |
-| `-format format` | `strip` | LUT output format: strip, cube, hald, all |
-| `-gain r,g,b` | `1,1,1` | highlight gain RGB multiplier r,g,b (>= 0 per channel) |
-| `-gamma r,g,b` | `1,1,1` | midtone gamma RGB r,g,b (> 0 per channel) |
-| `-hald-level level` | `8` | Hald-CLUT level (2-16; image size is level^3 x level^3, e.g. 4=64x64, 8=512x512) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lift r,g,b` | `0,0,0` | shadow lift RGB offset r,g,b (-1..1 per channel) |
-| `-list` |  | list available color-grading presets and exit |
-| `-lut-size N` | `32` | 3D LUT lattice size N per axis (2-65; strip is (N\*N)xN, cube has N^3 entries) |
-| `-o file` |  | output file (.png for strip, hald or -apply; .cube for cube) |
-| `-out-dir directory` |  | output directory for -format all (writes \<preset>.cube, \<preset>\_strip.png, \<preset>\_hald.png) |
-| `-preset preset` | `neutral` | color-grading preset: neutral, filmic, cyberpunk, horror, noir, warm-sunset, cold-arctic, vibrant-anime, sepia-retro, night-vision |
-| `-saturation multiplier` | `1` | Rec.709 saturation multiplier (>= 0; 0 = monochrome) |
-| `-temperature -1..1` |  | white-balance temperature shift -1..1 (negative = cool, positive = warm) |
-| `-tint -1..1` |  | white-balance tint shift -1..1 (negative = green, positive = magenta) |
-| `-title string` |  | optional TITLE header written to .cube output (defaults to "Kiln \<preset>") |
-
 ## kiln patrol
 
 Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON, a debug .glb or an NSGo Game scene.
@@ -4395,12 +4367,12 @@ kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-aspect ratio` | `1.7777777777777777` | viewport ratio width/height (default 16/9) |
+| `-aspect ratio` |  | viewport ratio width/height (default 16/9) |
 | `-distance metres` |  | override camera boom/framing distance in metres (0 auto-frames from target bounds) |
 | `-fov degrees` |  | override vertical field of view in degrees (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-list` |  | list available game-genre camera presets and exit |
-| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<preset>.scene.yaml for assets, out/\<stem>-\<preset>.scene.yaml for scenes; '-' writes YAML to stdout) |
+| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<preset>.scene.yaml for assets, out/\<stem>-\<preset>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten) |
 | `-pitch degrees` |  | override camera elevation angle in degrees (positive looks down, negative looks up) |
 | `-preset preset` | `third-person` | game-genre camera preset: third-person, first-person, isometric, top-down, side-scroller, dialogue-ots, boss-arena, racing-chase |
 | `-shoulder metres` |  | override horizontal right-shoulder offset in metres |
@@ -4534,12 +4506,12 @@ kiln lip [flags] <model.glb>
 | `-o file` |  | output animated GLB file (default out/\<name>-lip.glb) |
 | `-set set` | `auto` | morph target set to drive: auto (any known naming), visemes (the Oculus viseme\_ shapes) or arkit (ARKit blend shapes) |
 | `-smooth seconds` | `0.05` | with -audio, co-articulation window in seconds: the shortest a viseme holds and how long each change blends |
-| `-srt file` |  | also write the dialogue as SubRip subtitles to file, a cue per phrase timed from the visemes and split at pauses |
+| `-srt file` |  | also write the dialogue as SubRip subtitles to an .srt file, a cue per phrase timed from the visemes and split at pauses |
 | `-subtitle-fill` |  | with -subtitles, stretch each line over its whole cue however slow that makes it, for cues spotted as the slots a dub must fill |
 | `-subtitles file` |  | timed dialogue file (.srt or .vtt): each cue's text, read in -lang, is spoken from the cue's start, compressed to end with a shorter cue and stretched by at most 1.2x for a longer one, the mouth resting for the rest (mutually exclusive with -text, -cues and -audio) |
 | `-text text` |  | dialogue text converted to timed visemes, read in -lang (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it |
 | `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
-| `-vtt file` |  | also write the dialogue as WebVTT subtitles to file, a cue per phrase timed from the visemes and split at pauses |
+| `-vtt file` |  | also write the dialogue as WebVTT subtitles to a .vtt file, a cue per phrase timed from the visemes and split at pauses |
 | `-wpm minute` | `150` | speaking rate in words per minute for -text and -subtitles; ja, ko and zh are timed by syllables at 3, 2.4 and 2 per word, 7.5 morae and 6 and 5 syllables a second at 150 |
 
 ## kiln navlink
@@ -4648,7 +4620,7 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-baseline row` | `-1` | with -image, the row glyphs stand on, from 0 at the top of their cell (default the row most glyphs end on) |
+| `-baseline row` |  | with -image, the row glyphs stand on, from 0 at the top of their cell (default the row most glyphs end on) |
 | `-cell WxH` |  | with -image, cut the sheet into cells of WxH pixels |
 | `-charset string` |  | characters: comma-separated presets (ascii, kana, latin1), code points and ranges such as 32-126 or U+3000-U+303F (default ascii unless -charset-file is set); with -image, in the order of the sheet's cells |
 | `-charset-file file` |  | UTF-8 text file whose characters join the charset, with -image in the order they appear, line breaks left out |
@@ -4670,7 +4642,7 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 | `-preview text` |  | also write \<name>\_preview.png, this text drawn from the atlas at four times the em size |
 | `-px-range pixels` | `4` | distance field range in pixels, across both sides of the outline; the shader needs it |
 | `-separator #rrggbb` |  | with -image, the guide #rrggbb colour: without -grid or -cell the cells lie between its full rows and columns (default the top-left pixel's colour, or transparent gaps when that pixel is transparent); with them, background cleared from the cells |
-| `-space-width pixels` | `-1` | with -image, the space's advance in pixels (default half the widest glyph, rounded up, plus -letter-spacing; the common advance with -monospace) |
+| `-space-width pixels` |  | with -image, the space's advance in pixels (default half the widest glyph, rounded up, plus -letter-spacing; the common advance with -monospace) |
 | `-spacing pixels` |  | with -grid or -cell, pixels between cells |
 | `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha); with -image, pixel (hard-edged, the default) or alpha (soft edges kept) |
 
@@ -4739,7 +4711,7 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculp
 | `-from-vdm file` |  | rebuild -level by displacing the cage, subdivided -level times, by this vector displacement map file (.exr), read in -vdm-space at each vertex's UV; excludes -target and -layer |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer file` |  | rebuild from this layer file written by -save, captured over the same cage or the cage posed or edited without changing its topology; excludes -target and -from-vdm |
-| `-level level` | `-1` | the level to write to -o and -vdm, 0 being the cage (default the layer's finest; needed with -from-vdm) |
+| `-level level` |  | the level to write to -o and -vdm, 0 being the cage (default the layer's finest; needed with -from-vdm) |
 | `-levels levels` | `3` | with -target, how many subdivision levels (1-6) to capture, each a round of Loop subdivision of the displaced level below, quadrupling the triangles |
 | `-max-ray-dist metres` |  | with -target, how far past each vertex its ray searches inward, in metres (0 picks it as -cage-offset does) |
 | `-o file` |  | output mesh file of -level ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-multires.glb) |
@@ -4796,7 +4768,7 @@ kiln boolean [flags] <base.glb> <cutter.glb>
 | `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
 | `-op operation` | `difference` | boolean operation: difference (or subtract), union or intersect |
 | `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
-| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before boolean |
+| `-repair` | `true` | weld, orient and close an input that is not watertight, and take one whose parts touch or overlap, such as the planks of a crate, apart into its closed shells to compute them one by one; a surface without volume that meets the cutter is left out |
 | `-rot rx,ry,rz` |  | cutter Euler rotation rx,ry,rz in degrees before applying the boolean |
 | `-scale sx,sy,sz` |  | cutter scale sx,sy,sz or uniform float s before applying the boolean |
 | `-uv-scale units/metre` | `1` | world-scale triplanar UV tiling factor in units/metre for -auto-uv |
@@ -4846,7 +4818,7 @@ kiln rigik [flags] <model.glb>
 
 ## kiln glbopt
 
-Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures.
+Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures.
 
 ```sh
 kiln glbopt [flags] <input.glb>
@@ -5060,7 +5032,7 @@ kiln pathplace [flags] <asset.glb>
 | `-face-inward` |  | rotate left/right side assets to face toward the spline centerline |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manifest .json` |  | optional .json file to export engine-ready instance TRS list |
-| `-o .scene.yaml` |  | output .scene.yaml file (required) |
+| `-o .scene.yaml` |  | output .scene.yaml file, required; '-' writes YAML to stdout |
 | `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
 | `-pos-jitter +/-metres` |  | uniform random XZ position jitter range +/-metres |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.9,1.15) |
@@ -5354,7 +5326,7 @@ kiln matswap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-double-sided flag` |  | double-sided shading flag: true or false |
 | `-emissive #RRGGBB` |  | emissive color RGB override #RRGGBB or RRGGBB |
 | `-emissive-scale multiplier` | `1` | -library: multiplier (>= 0) of the library material's emission |
-| `-emissive-strength multiplier` | `1` | emissive intensity multiplier (>= 0, default 1.0 when -emissive is set) |
+| `-emissive-strength multiplier` |  | emissive intensity multiplier (>= 0, default 1.0 when -emissive is set) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-library material` |  | calibrated library material from kiln matlib -list that replaces the targeted slots' materials, textures included, before the other flags apply: gold, silver, copper, bronze, iron, brushed-steel, chrome, titanium, rusted-iron, oak-wood, dark-walnut, stone, granite, marble, clay, leather, cloth, rubber, plastic-gloss, plastic-matte, clear-glass, frosted-glass, neon-cyan, neon-magenta, hologram, lava-glow, skin, eye, hair |
 | `-list` |  | list every material slot's PBR parameters, textures, parts and triangles, the draw calls, and warnings about unused and duplicate slots, and exit (no -o required) |
@@ -5524,7 +5496,7 @@ kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | source animation .glb file to merge onto the base skeleton (repeatable; alternative to positional animation arguments) |
-| `-append` | `true` | keep the clips already in the base .glb (false replaces them with the merged clips); commands that add clips default to true, ones that rewrite clips to false |
+| `-append` |  | keep the clips already in the base .glb (false replaces them with the merged clips); commands that add clips default to true, ones that rewrite clips to false |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-rename-from-file` |  | name single-clip source files after their filename stem |
@@ -5876,7 +5848,7 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` | `true` | keep the existing clips and append the pose clip in clip mode (false keeps only the pose clip); commands that add clips default to true, ones that rewrite clips to false |
+| `-append` |  | keep the existing clips and append the pose clip in clip mode (false keeps only the pose clip); commands that add clips default to true, ones that rewrite clips to false |
 | `-clip name` |  | source animation clip name or 0-based index (clip 0 when omitted) |
 | `-duration seconds` | `0.033333` | static pose clip duration in seconds in clip mode (1 frame at 30fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -6291,7 +6263,7 @@ kiln driver [flags] <input.glb>
 | `-rbf-json file` |  | write the RBF drivers' solver data (poses, Gaussian kernel coefficients and Unreal Pose Driver settings) to this JSON file |
 | `-store` |  | also store the drivers in each target node's extras.kiln\_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others |
 | `-store-json file` |  | also write the stored drivers to this JSON sidecar file (implies -store) |
-| `-unreal file` |  | write an Unreal Editor Python file that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output |
+| `-unreal file` |  | write an Unreal Editor Python .py file that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output |
 
 ## kiln dirtyvc
 
@@ -6703,7 +6675,7 @@ kiln audiobake [flags] [input.glb]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step |
-| `-beatmap file` |  | write the tempo map to file: an NSGo Game rhythm beat map (YAML) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the \[TimingPoints\] section of an osu! beatmap |
+| `-beatmap file` |  | write the tempo map to file: an NSGo Game rhythm beat map (.yaml) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the \[TimingPoints\] section of an osu! beatmap (.osu or .txt) |
 | `-beats-out file` |  | write the onsets as JSON to file: {bpm, beats: \[{time, frame, strength}\]}; with no input model, only analyse |
 | `-chart file` |  | also write the note markers as an NSGo Game rhythm chart (YAML) to file, one lane timed by the -beatmap, which must be in the chart's directory or below it |
 | `-click file` |  | write the track at half level with a metronome click on every beat, higher on downbeats, to file (.wav), to check the grid by ear |
@@ -6772,7 +6744,7 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bits bits` | `16` | bits per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16) |
+| `-bits bits` |  | bits per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16) |
 | `-cue` | `true` | with -variants above 1, also write \<name>.sound.yaml, an NSGo Game sound cue playing the variants at random without repeats, with the preset's pitch and volume jitter and voice limit, naming them from the project root, the nearest directory at or above -o holding game.yaml |
 | `-gap duration` | `250ms` | duration of silence between sounds in -sprite |
 | `-import-sidecar engines` |  | comma-separated engines to write import settings for beside each WAV written: nsgo (\<file>.wav.import.yaml, NSGo Game's audio section with the file's rate, channels and smpl loop, wav as the format of a looping file so its target keeps the loop, and the measured sample peak as peakDB when the command set the level); the level is set with -lufs or a params file's lufs |
@@ -6781,7 +6753,7 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | `-mutate amount` | `0.05` | how far a mutation moves each parameter it changes, up to this amount either way (sfxr's 0.05), for mutate and -variants |
 | `-name name` |  | base name of the files (default the preset as typed, the params file's name, or \<params>-mutant for mutate) |
 | `-o dir` | `.` | output dir for \<name>.wav and its \<name>.json params file |
-| `-rate rate` | `44100` | sample rate in Hz; sfxr synthesizes at 44100 and other rates are resampled with a band-limited filter (default the params file's, else 44100) |
+| `-rate rate` |  | sample rate in Hz; sfxr synthesizes at 44100 and other rates are resampled with a band-limited filter (default the params file's, else 44100) |
 | `-seed seed` | `1` | seed of the preset, random and mutate draws and of the variants; the same seed writes the same bytes |
 | `-spatial near,far` |  | give the -cue a 3D falloff: full volume within the first of these near,far distances, falling inversely to silence at the second |
 | `-sprite file` |  | also pack the sounds into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it, as kiln audiopack -sprite does |
@@ -6966,7 +6938,7 @@ kiln mergeset [flags]
 | `-cols row` |  | frames a row of the sheet (default a square grid) |
 | `-energy energy` | `1` | energy a generator tap spends, 0 or more |
 | `-extras frames` |  | comma-separated extra frames to draw: order, crate (an order board's card and a crate over unopened cells) |
-| `-gen-levels levels` | `2` | levels of each chain's generator, a chain \<chain>\_gen whose levels merge up; 0 draws none, else 2 to 4 |
+| `-gen-levels levels` |  | levels of each chain's generator, a chain \<chain>\_gen whose levels merge up; 0 draws none, else 2 to 4 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` | `mergeset` | base name of the files written to -o |
 | `-o dir` | `mergeset` | dir to write the sheet \<name>.png, its TexturePacker atlas \<name>.json, the chains \<name>.merge.yaml and the generators \<name>.generators.yaml to |
@@ -6988,7 +6960,7 @@ kiln palettecheck [flags] [file.palette.yaml]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-colors colours` |  | check one distinct set of comma-separated colours, #rrggbb or name=#rrggbb, in place of a file |
-| `-fix file` |  | write the palette with every suggested colour in place to this .palette.yaml file |
+| `-fix file` |  | write the palette with every suggested colour in place to this .palette.yaml file, which may be the input |
 | `-image file` |  | check the most frequent colours of a PNG or JPEG file as one distinct set, in place of a file |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-k colours` | `8` | with -image, how many colours to take, 2 to 32: pixels at least half opaque grouped by the top 5 bits of each channel |
@@ -7013,7 +6985,7 @@ kiln rumble [flags] <file.wav|dir|sfx.json|sprite.json>...
 | `-format format` | `nsgo` | pattern format: nsgo (an NSGo Game rumble pattern, which input.LoadRumblePatternFS reads for Haptics.PlayPattern), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic) |
 | `-gain factor` | `1` | factor on every strength after the envelope is normalized to the clip's peak; strengths stay within 0..1 |
 | `-gamma exponent` | `1` | exponent on the normalized envelope; below 1 lifts quiet tails, above 1 keeps only the loud part |
-| `-go file` |  | also write every clip's steps as \[\]input.RumbleStep variables for Haptics.PlayPattern to this Go file |
+| `-go file` |  | also write every clip's steps as \[\]input.RumbleStep variables for Haptics.PlayPattern to this .go file |
 | `-go-package name` | `rumble` | package name of the -go file |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-ms ms` | `10000` | longest pattern in ms; the rest of a longer sound is left out (0 for no limit) |
@@ -7244,7 +7216,7 @@ kiln liquidsim [flags] <scene.yaml|model.glb|scene.blend>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-device device` | `cpu` | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-device device` |  | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
 | `-domain glob` | `domain*` | glob naming the one node whose bounds are the closed simulation box (Blender's Domain) |
 | `-fps rate` | `24` | frame rate of the simulation and clip (1-240) |
 | `-frames N` | `48` | baked frames N, frame 0 the initial state (1-1000) |
@@ -7413,7 +7385,7 @@ kiln smokesim [flags]
 | `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |
 | `-cols int` | `8` | sheet columns; frames fill rows from the top left |
 | `-density float` | `1` | smoke density the emitter sets (>= 0) |
-| `-device device` | `cpu` | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
+| `-device device` |  | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
 | `-dissipation float` |  | rate per second at which smoke fades (>= 0) |
 | `-domain x,y,z` | `1,2,1` | domain size x,y,z in metres; y is up and the emitter sits on its floor |
 | `-emitter shape` | `sphere` | emitter shape: sphere, box, plane or mesh:\<file.glb\|.gltf\|.obj\|.stl> |
@@ -7725,7 +7697,7 @@ kiln tileset [flags] <kit dir>
 | --- | --- | --- |
 | `-cell metres` | `1` | the kit's cell edge in metres: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0 |
 | `-cols int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-frames N` | `8` | N frames (2-64) of every tile drawn from an animated piece, one whose file has a glTF clip (the first; it moves nodes, not skins or morph targets), sampled evenly over the longest clip with each looping over its own: the first frame in the tile's cell, the others in cells after the layout's and the variants', which the -nsgo file plays as the tile's animation; 0 renders every piece at rest |
 | `-godot file` |  | also write a Godot 4 TileSet file (.tres) with terrain peering bits |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7807,7 +7779,7 @@ kiln parallax [flags] [<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-bands distances` |  | comma-separated camera distances between bands, nearest first, instead of -layers and -spacing; the outer edges stay the nearest and farthest depth |
 | `-bleed pixels` | `16` | for -image, pixels each layer extends its colours under nearer layers, so scrolling uncovers no holes; the farthest layer fills them all |
 | `-depth image` |  | depth or layer mask image for -image, brighter nearer, resampled to the backdrop's size |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-distance distance` |  | camera distance from the scene's centre (0 fits every object's height at its own distance) |
 | `-far distance` | `100` | camera distance -depth black maps to |
 | `-fov degrees` | `30` | vertical field of view in degrees for -projection perspective |
@@ -8354,7 +8326,7 @@ kiln spawnwaves [flags] <level.tmx|.tmj|.ldtk>
 | `-o file` |  | the spawn schedule file to write (default the level's path with .spawn.yaml) |
 | `-preset kind` | `td` | starter schedule kind: td (waves that wait for the last to clear and walk paths to the goal, then endless curves), survivors (a horde beyond the screen's edge from the start and timed elite waves) or arena (waves out of every door that wait for the room to clear, then endless curves) |
 | `-preview file` |  | write a PNG file of the map with the entrances, the goal, each path and the run's spawns drawn |
-| `-ramp float` | `-1` | share more enemies each wave than the one before, such as 0.25 (default the preset's) |
+| `-ramp float` |  | share more enemies each wave than the one before, such as 0.25 (default the preset's) |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-seed seed` | `1` | random seed for the waves' enemy picks and the simulated director; the same input, flags and seed write the same bytes |
@@ -8517,7 +8489,7 @@ kiln cursor [flags] [image.png | file.glb | scene.yaml | file.cad.yaml | file.sc
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg-color colour` | `ffffff` | body colour, #rrggbb or #rrggbbaa |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-fg colour` | `16181d` | detail colour, #rrggbb or #rrggbbaa |
 | `-fov degrees` | `35` | model camera vertical field of view in degrees (10-90) |
 | `-frames frames` | `8` | frames of the animated busy cursor (2-32) |
@@ -8557,7 +8529,7 @@ kiln cardface [flags] <cards.yaml>
 | `-atlas-max-size pixels` | `4096` | largest atlas width and height in pixels |
 | `-bleed length` | `3mm` | print bleed length beyond the trim, mm, cm, in or pt |
 | `-cards ids` |  | comma-separated card ids to draw (default every card) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-dpi resolution` | `300` | print sheet resolution, recorded in each PNG |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout file` |  | card layout file (\*.cardface.yaml; default the built-in layout, see -spec) |
@@ -8602,7 +8574,7 @@ kiln portrait [flags] <model.glb | scene.yaml | file.sculpt.yaml | file.assembly
 | `-bg-color #rrggbb` |  | fill the background with this #rrggbb instead of leaving it transparent |
 | `-color colour` |  | cast name plate CSS colour, such as #e06c75 |
 | `-default expression` |  | cast default expression (default the first) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` |  | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-expressions presets` |  | comma-separated expression presets (neutral, smile, angry, sad, surprised, blink, relaxed, wink; default neutral,smile,angry,sad,surprised,blink), or a \*.portrait.yaml whose expressions set morph weights and head and eye turns |
 | `-fov degrees` | `30` | vertical field of view in degrees (10-90) |
 | `-framing string` | `bust` | what the camera holds, measured from the rig's Head joint and the vertices it carries: bust, head, full |
@@ -8897,7 +8869,7 @@ kiln dilate [flags] <input.png>
 | `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg-color for color mode |
 | `-in file` |  | input file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
+| `-keep-alpha` |  | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
 | `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
 | `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
 | `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
@@ -9061,4 +9033,4 @@ kiln help [flags] [command | gen mesh|kit|tex <kind>]
 | `-all` |  | list every command, grouped by purpose |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-s words` |  | short for -search: rank the commands for a task described in words |
-| `-search words` |  | rank the commands by how well they fit a task described in words, best first |
+| `-search words` |  | rank the commands by how well they fit a task described in words, best first; English works best, and common Chinese terms are read too |

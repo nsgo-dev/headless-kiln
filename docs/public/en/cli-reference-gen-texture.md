@@ -110,7 +110,7 @@ kiln gen tex asphalt [flags]
 | `-seed seed` | `1` | deterministic integer seed (42 by default with centerline, zebra and parking) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk), or striped road asphalt that writes five maps: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines) |
-| `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1; 0.3 by default with centerline, zebra and parking) |
+| `-wear intensity` |  | paint chipping and tire-track wear intensity (0..1; 0.3 by default with centerline, zebra and parking) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex astroturf
@@ -150,26 +150,6 @@ kiln gen tex azulejo [flags]
 | `-style style` | `lisbon` | azulejo ceramic style (lisbon, moorish, talavera) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex glaze tint for primary pigment |
 | `-wear amount` | `0.18` | glaze craquelure, chipping, and grout aging amount (0..1) |
-
-## kiln gen tex bake
-
-Bake seamless tileable procedural PBR material maps (albedo, normal, ORM, height) from the built-in library.
-
-```sh
-kiln gen tex bake [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-list` |  | list all built-in procedural PBR materials and exit |
-| `-material preset` | `brick` | PBR material preset: brick, cobblestone, wood-planks, bark, concrete, asphalt, metal-plate, rust, fabric, sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
-| `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier (> 0) |
-| `-o folder` |  | output folder for albedo.png, normal.png, orm.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it, and material.json (required unless -list) |
-| `-scale count` | `1` | integer tiling repeat count (1-16) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-wear amount` |  | weathering, grime and roughness boost amount (0-1) |
 
 ## kiln gen tex bamboo
 
@@ -299,7 +279,7 @@ kiln gen tex barkbirch [flags]
 
 ## kiln gen tex barkpine
 
-Synthesize seamless procedural pine, giant redwood, and mossy boreal spruce conifer bark PBR texture maps.
+Synthesize seamless procedural pine, giant redwood, mossy boreal spruce, flaking ponderosa, fibrous redwood and wildfire-charred conifer bark PBR texture maps.
 
 ```sh
 kiln gen tex barkpine [flags]
@@ -309,12 +289,12 @@ kiln gen tex barkpine [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `3` | pattern tiling repeats across tile (1..16) |
-| `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering |
+| `-repeat repeats` | `3` | pattern tiling repeats across tile (1..16); with -style flaking-ponderosa, fibrous-redwood or charred default 4 |
+| `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering; with -style flaking-ponderosa, fibrous-redwood or charred default 42 |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, mossy) |
-| `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color tint override |
-| `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1) |
+| `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, mossy), or flaking-ponderosa, fibrous-redwood or charred |
+| `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color tint override; with -style flaking-ponderosa, fibrous-redwood or charred #RGB or #RRGGBB |
+| `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1); with -style flaking-ponderosa, fibrous-redwood or charred default 0.3 |
 
 ## kiln gen tex basalt
 
@@ -429,25 +409,6 @@ kiln gen tex brassplate [flags]
 | `-tint tint` | `antique` | brass finish tint (antique, polished, naval, bronze, verdigris) |
 | `-wear wear` | `0.35` | tarnish, verdigris patina, and surface scratch wear intensity (0..1) |
 
-## kiln gen tex brickherringbone
-
-Synthesize seamless procedural 45-degree herringbone brick courtyard and promenade paver PBR texture maps.
-
-```sh
-kiln gen tex brickherringbone [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `4` | periodic herringbone repeat count per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for brick firing, chipping, and mortar variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `redclay` | herringbone brick paver style (redclay, charcoal, terracotta) |
-| `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color tint override |
-| `-wear wear` | `0.35` | weathering, edge chipping, and joint sand/grime wear (0..1) |
-
 ## kiln gen tex brickwall
 
 Synthesize seamless procedural multi-bond brick wall PBR albedo, height, roughness, and mask textures.
@@ -524,7 +485,7 @@ kiln gen tex brushedtitanium [flags]
 
 ## kiln gen tex burlap
 
-Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, and hemp sandbag PBR textures.
+Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, hemp sandbag, military sandbag canvas and undyed hemp cloth PBR textures.
 
 ```sh
 kiln gen tex burlap [flags]
@@ -534,12 +495,12 @@ kiln gen tex burlap [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `8` | plain-weave cycle repeats per tile (2..64) |
+| `-repeat repeats` | `8` | plain-weave cycle repeats per tile (2..64); with -style jute, canvas-sandbag or hemp 1..32, default 4 |
 | `-seed seed` | `42` | deterministic integer seed for yarn slub, twist, stray fibers, and patina |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `sack` | coarse burlap fabric style (sack, sandbag, striped) |
-| `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto the fabric albedo |
-| `-wear wear` | `0.35` | fraying, stray fiber fuzz, dust, and age-stain wear (0..1) |
+| `-style style` | `sack` | coarse burlap fabric style (sack, sandbag, striped), or jute, canvas-sandbag or hemp |
+| `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto the fabric albedo; with -style jute, canvas-sandbag or hemp natural, oatmeal, olive, khaki, charcoal, default natural |
+| `-wear wear` | `0.35` | fraying, stray fiber fuzz, dust, and age-stain wear (0..1); with -style jute, canvas-sandbag or hemp default 0.3 |
 
 ## kiln gen tex camo
 
@@ -601,35 +562,9 @@ kiln gen tex canvasfabric [flags]
 | `-tint #RRGGBB` |  | optional hex color #RRGGBB override for fabric dye tint |
 | `-wear wear` | `0.25` | fading, creasing, staining, or fraying wear intensity (0..1) |
 
-## kiln gen tex carbon
-
-Synthesize seamless procedural 2x2 twill carbon fiber, plain weave, Kevlar aramid, forged marbled carbon, and hex tech-mesh PBR textures.
-
-```sh
-kiln gen tex carbon [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clearcoat level` | `0.8` | glossy resin clearcoat level (0..1) |
-| `-color1 color` |  | optional primary carbon tow hex RGB color override (default #1A1D22) |
-| `-color2 color` |  | optional secondary sheen or Kevlar accent hex RGB color override |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `albedo` | primary output PBR mode (albedo, height, roughness, anisotropy) |
-| `-o file` |  | primary output carbon texture PNG file (required) |
-| `-out-anisotropy file` |  | optional auxiliary anisotropy direction-angle map PNG file |
-| `-out-height file` |  | optional auxiliary seamless heightmap PNG file |
-| `-out-roughness file` |  | optional auxiliary roughness map PNG file |
-| `-scale scale` | `16` | weave or flake repeat scale (1..128) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `twill` | carbon composite style (twill, plain, kevlar, forged, hexmesh) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
-
 ## kiln gen tex carbonfiber
 
-Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted).
+Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted) and bright silver-tow twill, plain, kevlar, forged and hex tech-mesh maps.
 
 ```sh
 kiln gen tex carbonfiber [flags]
@@ -637,13 +572,19 @@ kiln gen tex carbonfiber [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cells repeats` | `8` | weave or flake repeats per tile (2..64; 1..64 with the scuffed styles) |
-| `-gloss glossiness` | `0.85` | clearcoat glossiness (0..1; uses style default when omitted) |
+| `-cells repeats` | `8` | weave or flake repeats per tile (2..64; 1..64 with the scuffed styles); with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh 1..128, default 16 |
+| `-color1 color` |  | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, optional primary carbon tow hex RGB color override (default #1A1D22) |
+| `-color2 color` |  | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, optional secondary sheen or Kevlar accent hex RGB color override |
+| `-gloss glossiness` | `0.85` | clearcoat glossiness (0..1; uses style default when omitted); with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh default 0.8 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-seed seed` | `42` | deterministic integer seed for fiber and flake variation |
+| `-mode mode` | `albedo` | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, primary output PBR mode (albedo, height, roughness, anisotropy) |
+| `-o file` |  | with silver-twill, silver-plain, silver-kevlar, silver-forged, hexmesh, output PNG file of the map -mode names; with the other styles, output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
+| `-out-anisotropy file` |  | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, optional auxiliary anisotropy direction-angle map PNG file |
+| `-out-height file` |  | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, optional auxiliary seamless heightmap PNG file |
+| `-out-roughness file` |  | with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh, optional auxiliary roughness map PNG file |
+| `-seed seed` | `42` | deterministic integer seed for fiber and flake variation; with -style silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh default 1 |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `twill` | carbon-fiber composite style (twill, plain, forged, kevlar, dry, tinted), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss |
+| `-style style` | `twill` | carbon-fiber composite style (twill, plain, forged, kevlar, dry, tinted), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss, or silver-twill, silver-plain, silver-kevlar, silver-forged or hexmesh |
 | `-tint tint` | `charcoal` | clearcoat or resin tint (charcoal, red, blue, gold, green); with the scuffed styles none by default, also crimson, cobalt, emerald or #RRGGBB |
 | `-wear wear` | `0.15` | with the scuffed styles, clearcoat micro-scratch, scuffing, and resin-haze wear (0..1) |
 
@@ -1120,7 +1061,7 @@ kiln gen tex cobblestone [flags]
 
 ## kiln gen tex cobblestreet
 
-Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett and mossy cobble street PBR textures.
+Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett, mossy cobble and rain-soaked fan, sett and medieval cobblestone street PBR textures.
 
 ```sh
 kiln gen tex cobblestreet [flags]
@@ -1133,7 +1074,7 @@ kiln gen tex cobblestreet [flags]
 | `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16; 1..32 for the wet styles) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
-| `-style style` | `fan` | cobblestone street pattern style (fan, medieval, wet), or a wet style (rain, puddle, mossy): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles |
+| `-style style` | `fan` | cobblestone street pattern style (fan, medieval, wet), or a wet style (rain, puddle, mossy): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles, or wet-setts, wet-fan or wet-medieval |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
 
@@ -1264,7 +1205,7 @@ kiln gen tex cork [flags]
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-style style` | `board` | cork material style (board, natural, smoked, raw, tiled), or one that writes five maps beside -o: bulletin (pinned bulletin corkboard), floor-tiles (cork flooring tiles) or bark (raw cork bark) |
 | `-tint tint` | `natural` | with bulletin, floor-tiles and bark, cork color tint (natural, honey, smoked, bleach, espresso) |
-| `-wear wear` | `0.25` | pin-hole, scuff, lichen, and chamfer wear (0..1; 0.25 by default with bulletin, floor-tiles and bark) |
+| `-wear wear` |  | pin-hole, scuff, lichen, and chamfer wear (0..1; 0.25 by default with bulletin, floor-tiles and bark) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex corrugated
@@ -1338,7 +1279,7 @@ kiln gen tex crackedasphalt [flags]
 
 ## kiln gen tex crackedmud
 
-Synthesize seamless procedural sun-baked desert playa, red clay lakebed, and alkali salt-flat cracked mud PBR textures.
+Synthesize seamless procedural sun-baked desert playa, red clay lakebed, alkali and polygon-crust salt-flat, baked mud and damp river-silt cracked mud PBR textures.
 
 ```sh
 kiln gen tex crackedmud [flags]
@@ -1348,10 +1289,10 @@ kiln gen tex crackedmud [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `6` | primary polygonal mud-plate repeats per tile (2..32) |
+| `-repeat repeats` | `6` | primary polygonal mud-plate repeats per tile (2..32); with -style baked, saltflat or damp 1..32, default 4 |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `playa` | desiccated terrain style (playa, redclay, alkali) |
+| `-style style` | `playa` | desiccated terrain style (playa, redclay, alkali), or baked, saltflat or damp |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex albedo tint blended over the style palette |
 | `-wear wear` | `0.35` | rim chipping, micro-cracking, and windblown dust wear factor (0..1; uses style default when omitted) |
 
@@ -1395,25 +1336,6 @@ kiln gen tex crystalvein [flags]
 | `-style style` | `amethyst` | crystal ore vein style (amethyst, mana, emerald) |
 | `-tint #RRGGBB` |  | optional crystal #RRGGBB hex color override |
 | `-wear wear` | `0.35` | cavern dust, crystal chipping, and rock erosion wear (0..1) |
-
-## kiln gen tex damage
-
-Synthesize transparent-background impact decals (bullet hole, scorch, crack, slash, and splatter) with zero-border alpha falloff.
-
-```sh
-kiln gen tex damage [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #RRGGBB` |  | optional #RRGGBB primary tint override (e.g. #33cc44) |
-| `-intensity multiplier` | `1` | opacity and density multiplier in (0..2\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output transparent RGBA PNG file (required) |
-| `-radius radius` | `0.75` | normalized decal spread radius in (0.1..0.95\] |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N` | `256` | output size N in pixels (32..2048); square only |
-| `-style style` | `bullet` | damage decal style (bullet, scorch, crack, slash, splatter) |
 
 ## kiln gen tex damagedplaster
 
@@ -1465,7 +1387,7 @@ kiln gen tex damascus [flags]
 
 ## kiln gen tex decal
 
-Synthesize alpha-transparent procedural game decals (scorch marks, bullet holes, splatters, puddles, and cracked glass).
+Synthesize one alpha-transparent colour image of a procedural game decal (scorch marks, bullet holes, splatters, puddles, cracks, slashes and cracked glass); kiln gen tex decalgen makes albedo, normal and ORM maps and sheets of decals.
 
 ```sh
 kiln gen tex decal [flags]
@@ -1473,21 +1395,21 @@ kiln gen tex decal [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #RRGGBB` |  | optional #RRGGBB hex color override (defaults per decal type) |
+| `-color #RRGGBB` |  | optional #RRGGBB hex color override (defaults per decal type); with -type bullet-impact, scorch-halo, crack, slash or blood-splatter e.g. #33cc44 |
 | `-detail int` | `14` | count of radiating rays, crack arms, or satellite droplets (3..64) |
 | `-height height` | `512` | output decal height in pixels (32..4096) |
-| `-intensity intensity` | `0.9` | peak decal opacity intensity (0.1..1) |
+| `-intensity intensity` | `0.9` | peak decal opacity intensity (0.1..1); with -type bullet-impact, scorch-halo, crack, slash or blood-splatter 0..2, default 1 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output alpha-transparent decal PNG file (required) |
-| `-radius radius` | `0.72` | normalized outer decal radius (0.15..0.92) |
+| `-radius radius` | `0.72` | normalized outer decal radius (0.15..0.92); with -type bullet-impact, scorch-halo, crack, slash or blood-splatter 0.1..0.95, default 0.75 |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
-| `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height; with -type bullet-impact, scorch-halo, crack, slash or blood-splatter, N within 32..2048 only, as it draws a square, default 256 |
+| `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack), or bullet-impact, scorch-halo, crack, slash or blood-splatter |
 | `-width width` | `512` | output decal width in pixels (32..4096) |
 
 ## kiln gen tex decalgen
 
-Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM).
+Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM); kiln gen tex decal makes one colour image, in more types.
 
 ```sh
 kiln gen tex decalgen [flags]
@@ -1663,25 +1585,6 @@ kiln gen tex fabric [flags]
 | `-weave weave` | `plain` | fabric weave pattern (plain, twill, tartan, quilted, chainmail) |
 | `-weft #RRGGBB` |  | optional weft #RRGGBB hex color override |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex fabricvelvet
-
-Synthesize seamless procedural royal crimson velvet, gold-on-burgundy Baroque damask brocade, and gothic crushed indigo velvet PBR textures.
-
-```sh
-kiln gen tex fabricvelvet [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for pile, mottling, and crease variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `royal` | velvet fabric style (royal, damask, crushed) |
-| `-tint override` |  | optional hex color override (e.g. #8B1A2B or 1A6B3C) |
-| `-wear wear` | `0.15` | fabric rubbing, fray, and aging wear intensity (0..1) |
 
 ## kiln gen tex feather
 
@@ -1971,25 +1874,6 @@ kiln gen tex gem [flags]
 | `-sparkle intensity` | `0.4` | specular facet highlight glint intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
-## kiln gen tex glacier
-
-Synthesize seamless procedural glacial blue ice, crevasse, and frozen lake PBR textures.
-
-```sh
-kiln gen tex glacier [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `4` | structural fracture and ridge repeats per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for fracture and frost variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `blueice` | glacial ice style (blueice, crevasse, frozenlake) |
-| `-tint tint` | `glacial` | ice color tint (glacial, arctic, cobalt, turquoise, midnight, or #RRGGBB) |
-| `-wear wear` | `0.35` | frost dust, snowpack drift, and scuff wear intensity (0..1) |
-
 ## kiln gen tex glass
 
 Synthesize seamless tileable raindrop-streaked window glass, frosted privacy glass, fluted reeded glass, and shattered tempered glass PBR/normal/height textures.
@@ -2057,7 +1941,7 @@ kiln gen tex goldleaf [flags]
 
 ## kiln gen tex gradient
 
-Generate procedural gradient and multi-stop color ramp textures modeled after Blender's Gradient Texture node.
+Generate gradient and multi-stop color ramp textures: linear, radial, angular, diamond and more as smooth fields, engine lookup ramps with -lut, or a two-color checker or grid.
 
 ```sh
 kiln gen tex gradient [flags]
@@ -2066,19 +1950,25 @@ kiln gen tex gradient [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alpha-from-fac` |  | write gradient factor into the alpha channel for transparent particle masks |
-| `-angle degrees` |  | rotation degrees around gradient center |
+| `-angle degrees` |  | rotation degrees around the gradient center, clockwise; with -lut, of linear and angular alone |
+| `-cells count` | `8` | with -type checker or grid, subdivision count per axis (2..128) |
 | `-center-x x` | `0.5` | normalized center x coordinate (0..1) |
 | `-center-y y` | `0.5` | normalized center y coordinate (0..1) |
 | `-dither` |  | apply ordered 4x4 Bayer dithering to reduce 8-bit banding |
+| `-exponent exponent` | `1` | with -lut, falloff curve exponent (0.1..8.0; >1 darkens the middle) |
+| `-gradient file` |  | with -lut, also write the ramp's colours as an NSGo Game gradient resource file \<name>.gradient.yaml, stop for stop, or with extra stops where -exponent or -smooth bends the mix |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
-| `-invert` |  | invert gradient factor (1 - fac) |
+| `-invert` |  | run from the last stop to the first, such as a glow that is brightest at the center |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-width pixels` | `2` | with -type grid, line thickness in pixels (1..16) |
+| `-lut` |  | write a lookup ramp for an engine (-type linear, radial, angular or diamond): the first and last texels are exactly the end stops, and the stored sRGB values are mixed, not linear light |
 | `-o file` |  | output gradient PNG file (required) |
 | `-repeat mode` | `clamp` | coordinate wrap mode (clamp, repeat, pingpong) |
 | `-scale scale` | `1` | gradient coordinate scale (0.001..1000) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-stops stops` | `#000000,#ffffff` | comma-separated #RRGGBB, #RRGGBBAA, or pos:#RRGGBB color ramp stops |
-| `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, spherical, quadratic-sphere, radial, diamond) |
+| `-smooth` |  | with -lut, use smoothstep interpolation between the stops instead of linear |
+| `-stops stops` | `#000000,#ffffff` | comma-separated #RRGGBB or #RRGGBBAA color stops, each with an optional position 0..1 as #RRGGBB:pos or pos:#RRGGBB |
+| `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, radial, quadratic-radial, angular, diamond, checker, grid): radial, quadratic-radial and diamond start with the first stop at the center, angular sweeps around it from +X; checker and grid draw the first and last stop |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex graffitiwall
@@ -2163,7 +2053,7 @@ kiln gen tex grass [flags]
 
 ## kiln gen tex gravel
 
-Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, and beach shingle PBR maps.
+Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, beach shingle, crushed-limestone driveway, pea-shingle path and rail ballast PBR maps.
 
 ```sh
 kiln gen tex gravel [flags]
@@ -2176,36 +2066,20 @@ kiln gen tex gravel [flags]
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
-| `-o file` |  | output primary gravel PNG file (required) |
+| `-o file` |  | output primary gravel PNG file; with driveway, pea, rail-ballast, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | optional extra grayscale heightmap PNG file |
 | `-out-mask file` |  | optional extra grayscale stone-vs-soil mask PNG file |
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-repeat repeats` | `8` | with -style driveway, pea or rail-ballast, periodic primary stone cell repeats per tile (2..64) |
 | `-scale density` | `12` | primary stone grid density across tile (2..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
+| `-seed seed` | `1` | deterministic integer seed; with -style driveway, pea or rail-ballast default 42 |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height; with -style driveway, pea or rail-ballast 16..4096 |
 | `-soil-color #RRGGBB` |  | substrate soil or sand #RRGGBB hex color (defaults to style palette) |
-| `-style style` | `crushed` | gravel surface style (crushed, river, ballast, scree, shingle) |
+| `-style style` | `crushed` | gravel surface style (crushed, river, ballast, scree, shingle), or driveway, pea or rail-ballast |
+| `-tint #RRGGBB` |  | with -style driveway, pea or rail-ballast, optional stone aggregate #RRGGBB hex tint override |
+| `-wear wear` | `0.35` | with -style driveway, pea or rail-ballast, tire-track dust, pebble polish, or rail-rust wear intensity (0..1) |
 | `-wet wetness` |  | surface wetness darkening albedo and lowering roughness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
-
-## kiln gen tex gravelroad
-
-Synthesize seamless procedural crushed-limestone gravel driveway, river-pea shingle path, and railway track ballast PBR texture sets.
-
-```sh
-kiln gen tex gravelroad [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `8` | periodic primary stone cell repeats per tile (2..64) |
-| `-seed seed` | `42` | deterministic integer seed for stone layout and mineral variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `driveway` | gravel aggregate style (driveway, pea, ballast) |
-| `-tint #RRGGBB` |  | optional stone aggregate #RRGGBB hex tint override |
-| `-wear wear` | `0.35` | tire-track dust, pebble polish, or rail-rust wear intensity (0..1) |
 
 ## kiln gen tex grid
 
@@ -2295,7 +2169,7 @@ kiln gen tex haircard [flags]
 
 ## kiln gen tex herringbone
 
-Synthesize seamless procedural herringbone parquet, paving brick, glazed ceramic tile, and tweed fabric PBR texture sets.
+Synthesize seamless procedural herringbone parquet, paving brick, red-clay, charcoal and terracotta brick pavers, glazed ceramic tile, and tweed fabric PBR texture sets.
 
 ```sh
 kiln gen tex herringbone [flags]
@@ -2305,12 +2179,12 @@ kiln gen tex herringbone [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32) |
-| `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
-| `-style style` | `parquet` | herringbone material style (parquet, brick, tile, tweed) |
+| `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32); with -style redclay-brick, charcoal-brick or terracotta-brick 1..16 |
+| `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear; with -style redclay-brick, charcoal-brick or terracotta-brick default 42 |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096; with -style redclay-brick, charcoal-brick or terracotta-brick 16..4096 |
+| `-style style` | `parquet` | herringbone material style (parquet, brick, tile, tweed), or redclay-brick, charcoal-brick or terracotta-brick |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the base material palette |
-| `-wear intensity` | `0.25` | surface wear, grime, chipping, or abrasion intensity (0..1; uses style default when omitted) |
+| `-wear intensity` | `0.25` | surface wear, grime, chipping, or abrasion intensity (0..1; uses style default when omitted); with -style redclay-brick, charcoal-brick or terracotta-brick default 0.35 |
 
 ## kiln gen tex hexgrid
 
@@ -2469,7 +2343,7 @@ kiln gen tex houndstooth [flags]
 
 ## kiln gen tex ice
 
-Synthesize seamless tileable procedural glacial ice, window frost crystals, frozen lake cracks, and sastrugi snow crust PBR/height textures.
+Synthesize seamless tileable procedural glacial ice, window frost crystals, frozen lake cracks and sastrugi snow crust, or five PBR maps of glacier walls, blue ice, crevasses, frozen lakes, black ice, permafrost and sastrugi.
 
 ```sh
 kiln gen tex ice [flags]
@@ -2483,51 +2357,16 @@ kiln gen tex ice [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/roughness map instead of albedo RGB |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output ice texture PNG file (required) |
+| `-o file` |  | output ice texture PNG file; with a style other than glacier, frost, frozen-lake, snow-crust, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
+| `-repeat density` | `4` | with -style bubbled-glacier, fractured-lake or sastrugi, fracture, bubble, or sastrugi repeat density per tile (1..64); with -style cracked-glacier, pressure-lake or permafrost 1..32, default 3; with -style blueice, crevasse or black-ice 1..32 |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
-| `-seed seed` | `1` | deterministic integer seed |
+| `-seed seed` | `1` | deterministic integer seed; with -style bubbled-glacier, fractured-lake or sastrugi default 42; with -style blueice, crevasse or black-ice default 42 |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `glacier` | ice style (glacier, frost, frozen-lake, snow-crust) |
+| `-style style` | `glacier` | ice style (glacier, frost, frozen-lake, snow-crust), or bubbled-glacier, fractured-lake or sastrugi, or cracked-glacier, pressure-lake or permafrost, or blueice, crevasse or black-ice |
 | `-surface-color #RRGGBB` |  | bright frost or fracture #RRGGBB hex color override (defaults to mode palette) |
+| `-tint #RRGGBB` |  | with -style bubbled-glacier, fractured-lake or sastrugi, optional #RRGGBB hex color tint overriding style base ice tone; with -style blueice, crevasse or black-ice glacial, arctic, cobalt, turquoise, midnight, or #RRGGBB, default glacial |
+| `-wear wear` | `0.35` | with -style bubbled-glacier, fractured-lake or sastrugi, surface frost, crack crazing, and wind-scour wear factor (0..1; uses style default when omitted) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln gen tex icecrack
-
-Synthesize seamless procedural fractured glacial blue ice, frozen lake pressure cracks, and frosted permafrost PBR texture sets.
-
-```sh
-kiln gen tex icecrack [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `3` | periodic fracture cell repeat count per tile (1..32) |
-| `-seed seed` | `1` | deterministic integer seed for fracture and crystal variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `glacier` | cracked ice style (glacier, lake, frosted) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint color override |
-| `-wear intensity` | `0.35` | fracture weathering, frost, and scratch intensity (0..1) |
-
-## kiln gen tex iceglacier
-
-Synthesize seamless procedural glacial ice wall, fractured frozen lake, and arctic sastrugi snow-ice crust PBR textures.
-
-```sh
-kiln gen tex iceglacier [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat density` | `4` | fracture, bubble, or sastrugi repeat density per tile (1..64) |
-| `-seed seed` | `42` | deterministic integer seed for fracture, bubble, and drift variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `glacier` | ice/snow terrain style (glacier, frozenlake, sastrugi) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint overriding style base ice tone |
-| `-wear wear` | `0.35` | surface frost, crack crazing, and wind-scour wear factor (0..1; uses style default when omitted) |
 
 ## kiln gen tex kevlarweave
 
@@ -2988,29 +2827,6 @@ kiln gen tex marbletile [flags]
 | `-veins intensity` | `1` | marble veining intensity (0..2; 0 disables veins) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
-## kiln gen tex matcap
-
-Synthesize spherical MatCap shader textures with studio lighting, Fresnel rim, and border extension.
-
-```sh
-kiln gen tex matcap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-base-color #RRGGBB` |  | optional #RRGGBB base color override |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-key-azimuth degrees` | `-35` | key light horizontal degrees |
-| `-key-elevation degrees` | `45` | key light vertical degrees |
-| `-metallic factor` | `-1` | metallic reflection factor (0..1, -1 uses style default) |
-| `-o file` |  | output MatCap texture PNG file (required) |
-| `-rim-color #RRGGBB` |  | optional #RRGGBB Fresnel rim color override |
-| `-rim-strength strength` | `-1` | Fresnel rim light strength (0..2, -1 uses style default) |
-| `-roughness roughness` | `-1` | specular surface roughness (0.02..1, -1 uses style default) |
-| `-size N` | `256` | output size N in pixels (32..2048); square only |
-| `-style style` | `clay` | MatCap shading style (clay, chrome, gold, toon, jade, pearl, normal) |
-| `-toon-steps bands` |  | cel-shading quantization bands (0 = style default/smooth, 2..8 = quantized) |
-
 ## kiln gen tex metalgrid
 
 Synthesize seamless procedural chain-link fence, perforated steel, expanded diamond mesh, industrial bar grating, and hex grille PBR maps.
@@ -3199,25 +3015,6 @@ kiln gen tex mud [flags]
 | `-wetness level` | `0.45` | water puddle flood level (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
-## kiln gen tex mudcrack
-
-Synthesize seamless procedural sun-baked cracked mud, alkali salt-flat polygon crust, and damp river-silt PBR textures.
-
-```sh
-kiln gen tex mudcrack [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `4` | periodic polygon plate repeat count per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for polygon layout and surface detail |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `baked` | mud-crack material style (baked, saltflat, damp) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override |
-| `-wear wear` | `0.35` | desiccation, dust, erosion, and sub-crack wear intensity (0..1) |
-
 ## kiln gen tex muddyground
 
 Synthesize seamless procedural muddy ground PBR texture sets (ruts, trench, marsh: albedo, normal, roughness, ao, height).
@@ -3285,7 +3082,7 @@ kiln gen tex neon [flags]
 
 ## kiln gen tex noise
 
-Generate a seamless noise texture in one of 15 patterns, gray or in color, or 4 patterns packed into one RGBA mask.
+Generate a seamless noise texture in one of 20 patterns, gray or in color, among them Perlin fBm, ridged, billow, domain-warped and three-channel RGB noise, or 4 patterns packed into one RGBA mask.
 
 ```sh
 kiln gen tex noise [flags]
@@ -3297,19 +3094,21 @@ kiln gen tex noise [flags]
 | `-color1 color` |  | hex color of the darkest value, for a color image (default #000000 when -color2 is set) |
 | `-color2 color` |  | hex color of the brightest value, for a color image (default #ffffff when -color1 is set) |
 | `-contrast multiplier` | `1` | contrast multiplier around 0.5 (> 0) |
-| `-gain multiplier` | `0.5` | strength multiplier per octave of the multi-octave patterns (0.1-0.9), higher being rougher |
-| `-height pixels` | `512` | texture height in pixels (8-4096) |
+| `-gain multiplier` | `0.5` | strength multiplier per octave of the multi-octave patterns (0.1-0.9), higher being rougher; with -type perlin-fbm, perlin-ridged, billow, warped or rgb 0..1 |
+| `-height pixels` | `512` | texture height in pixels (8-4096); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 16..4096, default 256 |
 | `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lacunarity multiplier` | `2` | frequency multiplier per octave of the multi-octave patterns (2-4) |
+| `-lacunarity multiplier` | `2` | frequency multiplier per octave of the multi-octave patterns (2-4); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 2..4 |
+| `-normalize` | `true` | with -type perlin-fbm, perlin-ridged, billow, warped or rgb, stretch output range cleanly to \[0, 1\] |
 | `-o .png` |  | output .png file (required) |
-| `-octaves N` | `4` | octave count N for multi-octave patterns (1-8) |
+| `-octaves N` | `4` | octave count N for multi-octave patterns (1-8); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 1..8 |
 | `-pack-rgba fbm,voronoi,ridged,curl` |  | pack 4 seamless noise patterns into R,G,B,A of one RGBA PNG, e.g. fbm,voronoi,ridged,curl |
-| `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256) |
+| `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 1..128, default 4 |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 8..4096, instead of -width and -height |
-| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, voronoi-color, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings |
-| `-width pixels` | `512` | texture width in pixels (8-4096) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 8..4096, instead of -width and -height; with -type perlin-fbm, perlin-ridged, billow, warped or rgb 16..4096 |
+| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, voronoi-color, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings, or perlin-fbm, perlin-ridged, billow, warped or rgb |
+| `-warp amplitude` | `0.35` | with -type perlin-fbm, perlin-ridged, billow, warped or rgb, periodic domain warp amplitude (0..4) |
+| `-width pixels` | `512` | texture width in pixels (8-4096); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 16..4096, default 256 |
 
 ## kiln gen tex obsidian
 
@@ -3560,50 +3359,6 @@ kiln gen tex perforatedmetal [flags]
 | `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override; with staggered-round, louver or hex the sheet finish (galvanized, gunmetal, stainless, anodized, rust, default galvanized) |
 | `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1; 0.3 by default with staggered-round, louver or hex) |
 
-## kiln gen tex perlin
-
-Synthesize mathematically seamless periodic Perlin FBM, ridged, billow, domain-warped, and 3-channel RGB noise textures.
-
-```sh
-kiln gen tex perlin [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height height` | `256` | output texture height in pixels (16..4096) |
-| `-invert` |  | invert output values (1 - v) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
-| `-mode mode` | `fbm` | noise synthesis mode (fbm, ridged, billow, warped, rgb) |
-| `-normalize` | `true` | stretch output range cleanly to \[0, 1\] |
-| `-o file` |  | output Perlin noise PNG file (required) |
-| `-octaves octaves` | `4` | fractal octaves count (1..8) |
-| `-persistence gain` | `0.5` | amplitude gain per octave (0..1\] |
-| `-scale period` | `4` | base integer tiling period (1..128) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-warp amplitude` | `0.35` | periodic domain warp amplitude (0..4) |
-| `-width width` | `256` | output texture width in pixels (16..4096) |
-
-## kiln gen tex pinebark
-
-Synthesize seamless procedural ponderosa pine, redwood fibrous, and wildfire-charred conifer bark PBR textures.
-
-```sh
-kiln gen tex pinebark [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `4` | periodic bark plate or ridge repeat frequency (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for bark plates and fissures |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, charred) |
-| `-tint #RGB` |  | optional #RGB or #RRGGBB hex tint applied to bark albedo |
-| `-wear wear` | `0.3` | bark weathering, flaking, moss, or ash wear factor (0..1) |
-
 ## kiln gen tex plaster
 
 Synthesize seamless tileable procedural Venetian stucco, rough adobe plaster, painted drywall, and peeling antique wallpaper PBR/height textures.
@@ -3696,40 +3451,16 @@ kiln gen tex quilt [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `4` | quilt pattern repeats per tile (1..32; default 4 with the dyed leathers and 3 with the leathers) |
+| `-repeat repeats` |  | quilt pattern repeats per tile (1..32; default 4 with the dyed leathers and 3 with the leathers) |
 | `-seed seed` | `42` | deterministic integer seed for grain, mottling, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `chesterfield` | quilted upholstery style (chesterfield, diamond, channel), the dyed leathers antique-chesterfield, sportscar, riveted-gambeson, or the leathers burnished-chesterfield, brass-gambeson, cockpit |
 | `-tint color` |  | optional base upholstery color (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of oxblood, cognac, espresso, obsidian, olive, default oxblood; with the leathers, an optional hex color) |
 | `-wear wear` | `0.2` | surface patina, crest scuffing, and crease wear intensity (0..1; default 0.3 with the dyed leathers and 0.25 with the leathers) |
 
-## kiln gen tex ramp
-
-Generate procedural color ramp, particle glow, vignette, checker or calibration grid PNG textures.
-
-```sh
-kiln gen tex ramp [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | orientation angle in degrees for linear and angular ramps |
-| `-cells count` | `8` | subdivision count per axis for checker and grid types (2..128) |
-| `-gamma exponent` | `1` | falloff curve exponent (0.1..8.0) |
-| `-gradient file` |  | also write the ramp's colours as an NSGo Game gradient resource file \<name>.gradient.yaml, stop for stop, or with extra stops where -gamma or -smooth bends the mix |
-| `-height pixels` | `256` | output height in pixels (1..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-line-width pixels` | `2` | grid line thickness in pixels for grid type (1..16) |
-| `-o file` |  | output PNG file (required) |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-smooth` |  | use smoothstep interpolation between ramp stops instead of linear |
-| `-stops stops` |  | comma-separated hex color stops (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff) |
-| `-type type` | `linear` | ramp type (linear, radial, angular, diamond, checker or grid) |
-| `-width pixels` | `256` | output width in pixels (1..4096) |
-
 ## kiln gen tex rattan
 
-Synthesize seamless procedural woven rattan, wicker, and Viennese cane PBR textures (albedo, normal, roughness, AO, height).
+Synthesize seamless procedural woven rattan, wicker, Viennese cane, open star cane and tropical palm-reed PBR textures (albedo, normal, roughness, AO, height).
 
 ```sh
 kiln gen tex rattan [flags]
@@ -3739,12 +3470,12 @@ kiln gen tex rattan [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `6` | weave pattern repeats per tile (1..32) |
+| `-repeat repeats` | `6` | weave pattern repeats per tile (1..32); with -style star-cane, open-wicker or tropical 1..16, default 4 |
 | `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `cane` | woven rattan style (cane, wicker, herringbone) |
-| `-tint tint` | `natural` | rattan finish tint (natural, honey, walnut, bleached, ebony) |
-| `-wear wear` | `0.15` | surface wear, fiber fray, and patina aging factor (0..1) |
+| `-style style` | `cane` | woven rattan style (cane, wicker, herringbone), or star-cane, open-wicker or tropical |
+| `-tint tint` | `natural` | rattan finish tint (natural, honey, walnut, bleached, ebony); with -style star-cane, open-wicker or tropical natural, honey, bleached, espresso, weathered |
+| `-wear wear` | `0.15` | surface wear, fiber fray, and patina aging factor (0..1); with -style star-cane, open-wicker or tropical default 0.25 |
 
 ## kiln gen tex redclay
 
@@ -4159,25 +3890,32 @@ kiln gen tex shader [flags]
 | --- | --- | --- |
 | `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
 | `-bands N` | `3` | toon-ramp cel band count N (2-8) |
+| `-base-color #RRGGBB` |  | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, optional #RRGGBB base color override |
 | `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in the folder \<engine> of -o |
-| `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
+| `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch, or studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-key-azimuth degrees` | `-35` | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, key light horizontal degrees |
+| `-key-elevation degrees` | `45` | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, key light vertical degrees |
 | `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
+| `-metallic factor` | `-1` | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, metallic reflection factor (0..1, -1 uses finish default) |
 | `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
 | `-o path` |  | output path: the .png of a toon-ramp, matcap, rim-lut or packed hatch texture, or the folder of a pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or of hatch levels (hatch\_0..3.png and tam.png) (required) |
 | `-outline-color #rrggbb` | `#1a1426` | pack: toon shader outline hex #rrggbb (kiln\_outline\_color in shader\_pack.json) |
 | `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
 | `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
 | `-power N` | `3` | Fresnel rim exponent N (> 0) |
-| `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb |
+| `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb; with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal #RRGGBB, none by default |
+| `-rim-strength strength` | `-1` | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, Fresnel rim light strength (0..2, -1 uses finish default) |
+| `-roughness roughness` | `-1` | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, specular surface roughness (0.02..1, -1 uses finish default) |
 | `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
 | `-seed seed` | `1` | deterministic integer seed for hatch patterns |
 | `-shadow-color #rrggbb` | `#2d2444` | toon-ramp shadow hex #rrggbb |
-| `-size N\|WxH` |  | optional texture size N\|WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
+| `-size N\|WxH` |  | optional texture size N\|WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut); with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, N within 32..2048, default 256 |
 | `-softness 0..1` | `0.08` | band / rim transition softness 0..1 (0 = crisp step) |
 | `-specular-color #rrggbb` |  | optional toon-ramp specular highlight hex #rrggbb (defaults to #ffffff for 4+ bands) |
 | `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
-| `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack |
+| `-toon-steps bands` |  | with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, cel-shading quantization bands (0 = finish default/smooth, 2..8 = quantized) |
+| `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack; with -finish studio-clay, studio-chrome, studio-gold, toon, studio-jade, pearl or normal, matcap alone, their default |
 
 ## kiln gen tex shingle
 
@@ -4906,7 +4644,7 @@ kiln gen tex uvgrid [flags]
 
 ## kiln gen tex velvet
 
-Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, and theater-curtain drape PBR textures.
+Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, theater-curtain drape, royal crimson velvet, gold-on-burgundy damask brocade and crushed indigo velvet PBR textures.
 
 ```sh
 kiln gen tex velvet [flags]
@@ -4918,18 +4656,21 @@ kiln gen tex velvet [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
-| `-o file` |  | output primary velvet PNG file (required) |
+| `-o file` |  | output primary velvet PNG file; with royal, burgundy-damask, crushed-indigo, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
 | `-out-height file` |  | optional companion grayscale height/displacement PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness PNG file |
 | `-pile-strength strength` | `0.75` | velvet pile depth and micro-fuzz strength (0..1) |
+| `-repeat repeat` | `3` | with -style royal, burgundy-damask or crushed-indigo, pattern tiling repeat count per tile (1..16) |
 | `-scale scale` | `1` | pattern tiling scale multiplier (0.25..16) |
-| `-seed seed` | `1` | deterministic integer seed for nap and fiber variation |
+| `-seed seed` | `1` | deterministic integer seed for nap and fiber variation; with -style royal, burgundy-damask or crushed-indigo default 42 |
 | `-sheen sheen` | `0.7` | grazing anisotropic velvet sheen intensity (0..1) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `crushed` | velvet fabric style (crushed, tufted, damask, corduroy, curtain) |
+| `-style style` | `crushed` | velvet fabric style (crushed, tufted, damask, corduroy, curtain), or royal, burgundy-damask or crushed-indigo |
+| `-tint override` |  | with -style royal, burgundy-damask or crushed-indigo, optional hex color override (e.g. #8B1A2B or 1A6B3C) |
 | `-tuft-count count` | `4` | diamond tuft button grid repeat count (1..16) |
+| `-wear wear` | `0.15` | with -style royal, burgundy-damask or crushed-indigo, fabric rubbing, fray, and aging wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex ventlouver
@@ -5197,25 +4938,6 @@ kiln gen tex wetasphalt [flags]
 | `-tint tint` | `charcoal` | wet tarmac color tint (charcoal, slate, warm, midnight) |
 | `-wear intensity` | `0.35` | traffic abrasion, aggregate exposure, and weathering intensity (0..1) |
 
-## kiln gen tex wetcobble
-
-Synthesize seamless procedural rain-soaked European fan-pattern, granite setts, and medieval puddled cobblestone PBR textures.
-
-```sh
-kiln gen tex wetcobble [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16) |
-| `-seed seed` | `42` | deterministic integer seed |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
-| `-style style` | `setts` | wet cobblestone pattern style (setts, fan, medieval) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
-| `-wear wear` | `0.35` | surface wear, edge rounding, and rainwater pooling wear factor (0..1) |
-
 ## kiln gen tex wetconcrete
 
 Synthesize seamless procedural rain-slicked concrete sidewalk, wet underground parking garage, and storm-drenched brutalist rooftop PBR maps.
@@ -5249,7 +4971,7 @@ kiln gen tex wood [flags]
 | `-color1 #RRGGBB` | `#c69258` | with the plank layouts, primary earlywood #RRGGBB hex color |
 | `-color2 #RRGGBB` | `#7b4b24` | with the plank layouts, secondary latewood #RRGGBB hex color |
 | `-distortion distortion` | `2.5` | fBm turbulence grain distortion (0..20) |
-| `-finish finish` | `oak` | wood species color finish (oak, walnut, pine, cherry, ebony, weathered), or with -pattern timber its species (oak, walnut, pine, mahogany, driftwood, charred; default oak) |
+| `-finish finish` |  | wood species color finish (oak, walnut, pine, cherry, ebony, weathered), or with -pattern timber its species (oak, walnut, pine, mahogany, driftwood, charred; default oak) |
 | `-gap-color #RRGGBB` | `#24160c` | with the plank layouts, plank seam or caulk #RRGGBB hex color |
 | `-grain contrast` | `1` | with the plank layouts, wood ring and fiber contrast (0..2) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
@@ -5290,44 +5012,6 @@ kiln gen tex woodshingles [flags]
 | `-style style` | `weathered` | wood shingle roofing style (weathered, cedar, scalloped) |
 | `-tint #RRGGBB` |  | optional base wood #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | weathering, splits, lichen, and moss wear (0..1) |
-
-## kiln gen tex wovenburlap
-
-Synthesize seamless procedural coarse jute burlap sack, military sandbag canvas, and medieval undyed hemp cloth PBR textures.
-
-```sh
-kiln gen tex wovenburlap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `4` | weave pattern repeats per edge (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for weave and fiber variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `jute` | woven cloth style (jute, sandbag, hemp) |
-| `-tint tint` | `natural` | cloth dye or fiber tint (natural, oatmeal, olive, khaki, charcoal) |
-| `-wear wear` | `0.3` | fraying, dirt, and sun-bleached fiber wear intensity (0..1) |
-
-## kiln gen tex wovenrattan
-
-Synthesize seamless procedural woven rattan, open-hex Viennese chair cane, interlaced wicker, and tropical palm-reed PBR textures.
-
-```sh
-kiln gen tex wovenrattan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-repeat repeats` | `4` | weave pattern repeats per edge (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
-| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `cane` | woven rattan basketry style (cane, wicker, tropical) |
-| `-tint tint` | `natural` | rattan and cane finish tint (natural, honey, bleached, espresso, weathered) |
-| `-wear wear` | `0.25` | fiber fraying, sun-bleach scuffing, and crevice patina wear intensity (0..1) |
 
 ## kiln gen tex wroughtiron
 
