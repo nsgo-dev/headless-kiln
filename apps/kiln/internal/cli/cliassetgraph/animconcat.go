@@ -31,6 +31,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		outName  string
 		blendSec float64
 		fps      float64
+		anchor   string
 		only     bool
 		replace  bool
 		out      string
@@ -40,6 +41,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&outName, "name", "montage", "output montage clip `name`")
 	fs.Float64Var(&blendSec, "blend-sec", 0.15, "crossfade overlap duration in `seconds` between consecutive clips (0 for hard cut)")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform output sample `rate` in frames per second")
+	fs.StringVar(&anchor, "anchor", animslice.ConcatAnchorTravel, "how each clip lines up with the one before it: `travel` starts it where a travelling clip has carried a rig's hips, so a walk joined to a run goes on instead of sliding back, and leaves clips in place and models without a skeleton as they are; none plays every clip where it was authored")
 	fs.BoolVar(&only, "only", false, "write only the generated montage clip, dropping the model's other clips")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation clip with the same output name if present")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -69,6 +71,9 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(blendSec) || math.IsInf(blendSec, 0) || blendSec < 0 {
 			return clicore.Usagef("-blend-sec must be finite and >= 0, got %v", blendSec)
 		}
+		if anchor != animslice.ConcatAnchorTravel && anchor != animslice.ConcatAnchorNone {
+			return clicore.Usagef("-anchor must be travel or none, got %q", anchor)
+		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps <= 0 {
 			return clicore.Usagef("-fps must be finite and > 0, got %v", fps)
 		}
@@ -85,6 +90,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			OutName:  outName,
 			BlendSec: blendSec,
 			FPS:      fps,
+			Anchor:   anchor,
 			Only:     only,
 			Replace:  replace,
 		})

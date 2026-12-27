@@ -30,6 +30,8 @@ type AnimConcatOptions struct {
 	BlendSec float64
 	// FPS is the uniform output frame rate in frames per second (0 defaults to 30.0).
 	FPS float64
+	// Anchor is ConcatAnchorTravel, which carries a rig's root travel over each seam, or ConcatAnchorNone (the default when empty).
+	Anchor string
 	// Only writes only the generated montage clip, dropping the document's other clips.
 	Only bool
 	// Replace puts the montage in the place of an existing clip named OutName instead of appending it beside.
@@ -42,6 +44,7 @@ func DefaultAnimConcatOptions() AnimConcatOptions {
 		OutName:  acncDefaultOutName,
 		BlendSec: acncDefaultBlendSec,
 		FPS:      acncDefaultFPS,
+		Anchor:   ConcatAnchorTravel,
 	}
 }
 
@@ -52,6 +55,8 @@ type AnimConcatSegment struct {
 	End      float64 `json:"end"`
 	Duration float64 `json:"duration"`
 	BlendIn  float64 `json:"blendIn"`
+	// Offset is how far, in metres along x, y and z, the segment is moved to carry on from the travel before it.
+	Offset []float64 `json:"offset,omitempty"`
 }
 
 // AnimConcatReport summarizes the result of ConcatAnimGLB.
@@ -63,6 +68,7 @@ type AnimConcatReport struct {
 	Frames          int                 `json:"frames"`
 	FPS             float64             `json:"fps"`
 	BlendSec        float64             `json:"blendSec"`
+	Anchor          string              `json:"anchor,omitempty"`
 	Channels        int                 `json:"channels"`
 	TotalAnimations int                 `json:"totalAnimations"`
 	Segments        []AnimConcatSegment `json:"segments"`
@@ -118,6 +124,14 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 		return rep, fmt.Errorf("animconcat: fps must be finite and > 0, got %v", opts.FPS)
 	}
 
+	anchor := opts.Anchor
+	if anchor == "" {
+		anchor = ConcatAnchorNone
+	}
+	if anchor != ConcatAnchorTravel && anchor != ConcatAnchorNone {
+		return rep, fmt.Errorf("animconcat: unknown anchor %q (want %s or %s)", opts.Anchor, ConcatAnchorTravel, ConcatAnchorNone)
+	}
+
 	outName := strings.TrimSpace(opts.OutName)
 	if outName == "" {
 		outName = acncDefaultOutName
@@ -156,7 +170,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 		})
 	}
 
-	built, totalDur, frameCount, repSegments := acncBuildConcatClip(doc, segments, outName, blendSec, fps)
+	built, totalDur, frameCount, repSegments := acncBuildConcatClip(doc, segments, outName, blendSec, fps, anchor)
 	// Each source clip's markers follow it to where its segment starts in the montage.
 	events := make([]animcore.AsliceEventSource, len(segments))
 	pointers := make([]animcore.PointerSpan, len(segments))
@@ -207,6 +221,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 		Frames:          frameCount,
 		FPS:             fps,
 		BlendSec:        animcore.R6(blendSec),
+		Anchor:          anchor,
 		Channels:        len(built.Channels),
 		TotalAnimations: len(outDoc.Animations),
 		Segments:        repSegments,
@@ -219,6 +234,7 @@ func acncBuildConcatClip(
 	segments []acncResolvedSegment,
 	outName string,
 	blendSec, fps float64,
+	anchor string,
 ) (animcore.AsliceClip, float64, int, []AnimConcatSegment) {
 	// Schedule segments sequentially; clamp each overlap so consecutive transition windows never collide.
 	segments[0].start = 0
@@ -243,6 +259,11 @@ func acncBuildConcatClip(
 	totalDur := segments[len(segments)-1].end
 	times := acncBuildSampleTimes(totalDur, fps)
 
+	var travel *acncTravel
+	if anchor == ConcatAnchorTravel {
+		travel = acncCarryTravel(doc, segments)
+	}
+
 	keys, strides := acncSortedChannelKeys(segments)
 	outChannels := make([]animcore.AsliceChannel, 0, len(keys))
 
@@ -256,7 +277,7 @@ func acncBuildConcatClip(
 
 		for _, tf32 := range times {
 			t := float64(tf32)
-			sample := acncEvalChannelAt(segments, key, stride, t, rest)
+			sample := acncEvalChannelAt(segments, travel, key, stride, t, rest)
 			vals = append(vals, sample...)
 		}
 
@@ -283,6 +304,10 @@ func acncBuildConcatClip(
 			Duration: animcore.R6(seg.duration),
 			BlendIn:  animcore.R6(seg.blendIn),
 		}
+		if travel != nil && i > 0 {
+			o := travel.offset[i]
+			repSegs[i].Offset = []float64{animcore.R6(float64(o.X)), animcore.R6(float64(o.Y)), animcore.R6(float64(o.Z))}
+		}
 	}
 
 	return animcore.AsliceClip{
@@ -293,6 +318,7 @@ func acncBuildConcatClip(
 
 func acncEvalChannelAt(
 	segments []acncResolvedSegment,
+	travel *acncTravel,
 	key acncChannelKey,
 	stride int,
 	t float64,
@@ -313,8 +339,8 @@ func acncEvalChannelAt(
 				u = 1
 			}
 			alpha := 0.5 * (1.0 - math.Cos(math.Pi*u))
-			vA := acncSampleSegment(prev, key, t-prev.start, rest)
-			vB := acncSampleSegment(seg, key, t-seg.start, rest)
+			vA := travel.shift(k-1, prev, key, t-prev.start, acncSampleSegment(prev, key, t-prev.start, rest))
+			vB := travel.shift(k, seg, key, t-seg.start, acncSampleSegment(seg, key, t-seg.start, rest))
 			return acncBlendValues(key.path, stride, vA, vB, alpha)
 		}
 	}
@@ -334,7 +360,7 @@ func acncEvalChannelAt(
 	} else if localT > seg.duration {
 		localT = seg.duration
 	}
-	return acncCleanSlice(acncSampleSegment(seg, key, localT, rest))
+	return acncCleanSlice(travel.shift(owner, seg, key, localT, acncSampleSegment(seg, key, localT, rest)))
 }
 
 func acncSampleSegment(seg acncResolvedSegment, key acncChannelKey, localT float64, rest []float32) []float32 {
