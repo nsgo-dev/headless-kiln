@@ -127,17 +127,21 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions
 	}
 
 	id := scenecore2.SanitizeImportID(stem)
+	// The model is named after its file, so the objects around it give way when the file has the name of one of them.
+	preview := func(name string) string {
+		return scenecore2.PreviewID(name, func(taken string) bool { return taken == id })
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "version: 4\nname: %s\n", id)
 	fmt.Fprintf(&b, "environment:\n  sky:\n    kind: %s\n  ambientIntensity: %.4g\nlayers:\n  - name: main\n    objects:\n",
 		scenecore3.DefaultAssetSkyKind, scenecore3.DefaultAssetAmbientIntensity)
-	fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
-		scenecore2.ImportRound4(camPos[0]), scenecore2.ImportRound4(camPos[1]), scenecore2.ImportRound4(camPos[2]),
+	fmt.Fprintf(&b, "      - id: %s\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
+		preview("cam"), scenecore2.ImportRound4(camPos[0]), scenecore2.ImportRound4(camPos[1]), scenecore2.ImportRound4(camPos[2]),
 		scenecore2.ImportRound4(camPitch), scenecore2.ImportRound4(camYaw), scenecore2.ImportCameraNearYAML(camNear))
-	b.WriteString("      - id: key_light\n        \"y\": 6\n        rotX: -0.65\n        rotY: 0.6\n        light:\n          kind: directional\n          color: \"#fff4e6\"\n          intensity: 2.4\n          shadows: true\n")
-	b.WriteString("      - id: fill_light\n        \"y\": 4\n        rotX: -0.35\n        rotY: -0.85\n        light:\n          kind: directional\n          color: \"#c8dcff\"\n          intensity: 0.8\n")
+	fmt.Fprintf(&b, "      - id: %s\n        \"y\": 6\n        rotX: -0.65\n        rotY: 0.6\n        light:\n          kind: directional\n          color: \"#fff4e6\"\n          intensity: 2.4\n          shadows: true\n", preview("key_light"))
+	fmt.Fprintf(&b, "      - id: %s\n        \"y\": 4\n        rotX: -0.35\n        rotY: -0.85\n        light:\n          kind: directional\n          color: \"#c8dcff\"\n          intensity: 0.8\n", preview("fill_light"))
 	if opts.Floor {
-		fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n", floorSize, floorSize)
+		fmt.Fprintf(&b, "      - id: %s\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n", preview("ground"), floorSize, floorSize)
 	}
 	fmt.Fprintf(&b, "      - id: %s\n", id)
 	if math.Abs(offset[0]) > 1e-4 {

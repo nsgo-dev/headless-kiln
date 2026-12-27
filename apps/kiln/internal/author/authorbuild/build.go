@@ -648,18 +648,23 @@ func PrepareAssetScene(sc *sceneclothedit1.Scene, assetPath string, opts BuildOp
 		camPitch, camYaw = -0.35, 0.65
 	}
 
+	// The objects staged around the asset leave the IDs of its own objects alone, such as those of a model named cam.glb.
+	preview := func(name string) string {
+		return scenecore2.PreviewID(name, func(id string) bool { return b.Objects[id] != nil })
+	}
 	if opts.Floor {
 		planeMesh, err := scenemodel.PrimitiveMesh("plane")
 		if err != nil {
 			return fmt.Errorf("kiln: build floor mesh: %w", err)
 		}
-		floorNode := scene3d.NewNode("ground")
+		floorID := preview("ground")
+		floorNode := scene3d.NewNode(floorID)
 		floorNode.SetScale(math3d.Vec3{X: floorSize, Y: 1, Z: floorSize})
 		_ = mainLayer.AddChild(floorNode)
-		b.Objects["ground"] = floorNode
+		b.Objects[floorID] = floorNode
 		b.Drawables = append(b.Drawables, &scenemodel.Drawable{
 			Node:   floorNode,
-			Object: "ground",
+			Object: floorID,
 			Parts: []scenemodel.Part{{
 				Mesh: planeMesh,
 				Material: scenemodel.Material{
@@ -671,15 +676,16 @@ func PrepareAssetScene(sc *sceneclothedit1.Scene, assetPath string, opts BuildOp
 	}
 
 	if len(b.Cameras) == 0 {
-		camNode := scene3d.NewNode("cam")
+		camID := preview("cam")
+		camNode := scene3d.NewNode(camID)
 		camNode.SetPosition(camPos)
 		camNode.SetRotation(math3d.QuatFromEuler(camPitch, camYaw, 0))
 		_ = mainLayer.AddChild(camNode)
-		b.Objects["cam"] = camNode
+		b.Objects[camID] = camNode
 		fov := float32(40)
 		b.Cameras = append(b.Cameras, &scenemodel.Camera{
 			Node:   camNode,
-			Object: "cam",
+			Object: camID,
 			Doc: sceneformat.Camera3DDoc{
 				FOV:     &fov,
 				Near:    camNear,
@@ -690,6 +696,7 @@ func PrepareAssetScene(sc *sceneclothedit1.Scene, assetPath string, opts BuildOp
 
 	if len(b.Lights) == 0 {
 		makeDir := func(name, colorHex string, intensity float32, shadows bool, y, pitch, yaw float32) *scenemodel.Light {
+			name = preview(name)
 			n := scene3d.NewNode(name)
 			n.SetPosition(math3d.Vec3{Y: y})
 			n.SetRotation(math3d.QuatFromEuler(pitch, yaw, 0))

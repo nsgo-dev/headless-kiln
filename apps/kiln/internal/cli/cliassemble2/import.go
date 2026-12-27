@@ -436,10 +436,15 @@ layers:
 		var b strings.Builder
 		fmt.Fprintf(&b, "version: 4\nname: %s\n", clicore.SanitizeFilePart(stem))
 		b.WriteString(look.Environment)
+		modelID := clicore.SanitizeFilePart(stem)
+		// The model is named after its file, so the objects around it give way when the file has the name of one of them.
+		stagedID := func(name string) string {
+			return scenecore2.PreviewID(name, func(id string) bool { return id == modelID })
+		}
 		var staged, modelObjects []sceneformat.ObjectDoc
 		var stageFiles []sceneimport.StageFile
 		if stage != nil {
-			used := map[string]bool{"cam": !stage.HasCamera(), "ground": floor, clicore.SanitizeFilePart(stem): !stage.Split()}
+			used := map[string]bool{stagedID("cam"): !stage.HasCamera(), stagedID("ground"): floor, modelID: !stage.Split()}
 			modelObjects = stage.ModelObjects(relModel, scale, offset, used)
 			var env *sceneformat.EnvironmentDoc
 			env, staged, stageFiles = stage.Docs(scale, offset, relModel+climesh.WorldSuffix, sceneStem+".", used)
@@ -460,13 +465,13 @@ layers:
 		}
 		b.WriteString("layers:\n  - name: main\n    objects:\n")
 		if stage == nil || !stage.HasCamera() {
-			fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
-				clicore.Round4(float32(camPos[0])), clicore.Round4(float32(camPos[1])), clicore.Round4(float32(camPos[2])),
+			fmt.Fprintf(&b, "      - id: %s\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
+				stagedID("cam"), clicore.Round4(float32(camPos[0])), clicore.Round4(float32(camPos[1])), clicore.Round4(float32(camPos[2])),
 				clicore.Round4(float32(camPitch)), clicore.Round4(float32(camYaw)), scenecore2.ImportCameraNearYAML(camNear))
 		}
-		b.WriteString(look.Lights)
+		b.WriteString(strings.ReplaceAll(look.Lights, "- id: "+modelID+"\n", "- id: "+stagedID(modelID)+"\n"))
 		if floor {
-			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
+			fmt.Fprintf(&b, "      - id: %s\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", stagedID("ground"), floorSize, floorSize, floorMat)
 		}
 		var place strings.Builder
 		if math.Abs(offset[0]) > 1e-4 {
@@ -486,7 +491,7 @@ layers:
 					used[id] = true
 				}
 			}
-			b.WriteString(climesh.MapImportYAML(mapRep, clicore.SanitizeFilePart(stem), place.String(), relModel, look.MaterialRef(modelMat), used))
+			b.WriteString(climesh.MapImportYAML(mapRep, modelID, place.String(), relModel, look.MaterialRef(modelMat), used))
 		} else if len(modelObjects) > 0 {
 			// Rigid bodies draw each root object of the model as an object of its own.
 			y, err := stagedYAML(modelObjects, "      ")
@@ -495,7 +500,7 @@ layers:
 			}
 			b.WriteString(y)
 		} else {
-			fmt.Fprintf(&b, "      - id: %s\n", clicore.SanitizeFilePart(stem))
+			fmt.Fprintf(&b, "      - id: %s\n", modelID)
 			b.WriteString(place.String())
 			fmt.Fprintf(&b, "        model: %q\n", relModel)
 			b.WriteString(look.MaterialRef(modelMat))

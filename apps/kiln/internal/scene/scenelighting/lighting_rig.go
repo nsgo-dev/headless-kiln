@@ -928,6 +928,9 @@ func BuildLookdevStage(fsys fs.FS, modelPath, sceneModelRef string, opts Lightin
 		modelRef = base
 	}
 	assetID := scenecore2.SanitizeImportID(stem)
+	preview := func(name string) string {
+		return scenecore2.PreviewID(name, func(id string) bool { return id == assetID })
+	}
 
 	doc := &sceneformat.SceneDoc{
 		Version: sceneformat.CurrentVersion,
@@ -937,7 +940,7 @@ func BuildLookdevStage(fsys fs.FS, modelPath, sceneModelRef string, opts Lightin
 				Name: "main",
 				Objects: []sceneformat.ObjectDoc{
 					{
-						ID:     "cam",
+						ID:     preview("cam"),
 						X:      roundSignedFloat32(camPos[0]),
 						Y:      roundSignedFloat32(camPos[1]),
 						PosZ:   roundSignedFloat32(camPos[2]),
