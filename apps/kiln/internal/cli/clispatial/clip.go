@@ -54,13 +54,9 @@ var ClipFlags = map[string][]string{
 	animbvh.GaitPickupGround: {"map", "duration", "intensity", "side"},
 	ClipQuadruped:            {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration", "side"},
 	ClipCreature:             {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration"},
-	animclipedit.EditMirror:  {"clip", "map"},
-	animclipedit.EditLoop:    {"clip", "map", "blend", "anchor"},
-	animclipedit.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
-	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
-	animbvh.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
+	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "hold", "overlay-events", "influence"},
 	ClipSprings:              {"clip", "map"},
-	ClipFace:                 {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
+	ClipFace:                 {"clip", "livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
 	ClipGraph:                {"graph", "state", "set", "duration"},
 }
 
@@ -110,7 +106,6 @@ type ClipResult struct {
 	Creature     *animclipedit.CreatureReport       `json:"creature,omitempty"`
 	Edit         *animclipedit.EditReport           `json:"edit,omitempty"`
 	NLA          *animcore.NLAReport                `json:"nla,omitempty"`
-	FCurve       *animbvh.FCurveReport              `json:"fcurve,omitempty"`
 	Tween        *animbvh.TweenReport               `json:"tween,omitempty"`
 	Constrain    *animconstraints.ConstrainReport   `json:"constrain,omitempty"`
 	SpeedCurve   *animrootmotion.SpeedCurveReport   `json:"speedCurve,omitempty"`

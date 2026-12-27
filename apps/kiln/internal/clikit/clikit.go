@@ -458,8 +458,6 @@ var RenamedFlags = map[string]string{
 
 // CommandRenamedFlags maps a command to the flags it alone renamed, from old name to new, when other commands still take the old name in another sense, such as softbody's -drop, now -drop-height, next to parts filter's -drop. The command answers the old name as RenamedFlags does.
 var CommandRenamedFlags = map[string]map[string]string{
-	"animadd":                {"mask-prefix": "joints"},
-	"animblend":              {"mask-prefix": "joints"},
 	"animbreakdown":          {"time": "t"},
 	"animclamp":              {"mask": "joints"},
 	"animfilter":             {"include": "joints", "exclude": "joints-exclude", "include-descendants": "joints-descendants", "exclude-descendants": "joints-exclude-descendants", "paths": "channels"},
@@ -747,8 +745,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 
 // RenamedFlagNotes adds to the hint of a CommandRenamedFlags rename, keyed "<command> -<old name>", what changed besides the name, such as a -mask of substrings that became -joints, which takes globs.
 var RenamedFlagNotes = map[string]string{
-	"animadd -mask-prefix":        jointsPrefixNote,
-	"animblend -mask-prefix":      jointsPrefixNote,
 	"animclamp -mask":             jointsSubstringNote,
 	"animscale -node":             jointsSubstringNote,
 	"animshift -mask":             jointsSubstringNote,
@@ -773,9 +769,8 @@ var RenamedFlagNotes = map[string]string{
 
 const (
 	jointsSubstringNote = "it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm"
-	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
 	texsheetUnpackNote  = "it was for -mode unpack, which is kiln texslice now"
-	crossfadeNote       = "run kiln animconcat <model.glb> -clips <a>,<b> -blend-sec 0.3 -name <a>_to_<b> -o <out.glb>, which takes -fps and -replace as animblend did"
+	layerDeltaNote      = "run kiln clip layer <model.glb> -clip <base> -overlay <delta> -mode add -add-ref delta -weight <w> -name <base>_plus_<delta> -hold -overlay-events=false -springs off -o <out.glb>"
 	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
 
@@ -789,6 +784,12 @@ type RemovedOperation struct {
 
 // RemovedOperations maps a command to the operations, its first argument, that were merged into another command. The command answers one of them, whatever flags follow it, with what to run instead.
 var RemovedOperations = map[string]map[string]RemovedOperation{
+	"clip": {
+		"mirror": {"animmirror", "run kiln animmirror <model.glb> -clip <clip> -name <new clip> -append -replace -from-rest -o <out.glb>, with -map as before; without -from-rest it keeps the clip's own keys, and -append=false mirrors the clip itself. kiln clip springs -clip <new clip> bakes a rig's springs into the result and kiln clip face -clip <new clip> -expressions <file> face tracks"},
+		"loop":   {"animloop", "run kiln animloop <model.glb> -clip <clip> -mode stride -o <out.glb>, with -blend-sec for -blend and -anchor and -map as before; it closes the clip in place, so run kiln animcopy -clone <clip>=<new clip> first to keep the original, and kiln clip springs -clip <clip> -spring-loop yes to bake a rig's springs or kiln clip face -clip <clip> -expressions <file> to bake face tracks"},
+		"join":   {"animconcat", "run kiln animconcat <model.glb> -clips <clip>,<next clip> -anchor hips -name <new clip> -replace -o <out.glb>, with -blend-sec for -blend and -anchor, -match and -map as before; kiln clip springs -clip <new clip> bakes a rig's springs into the result and kiln clip face -clip <new clip> -expressions <file> face tracks"},
+		"curve":  {"fcurve", "run kiln fcurve <model.glb> -clip <clip> -mod <modifier> -o <out.glb>, with -mod stepped:step=N for -step, noise:strength=A,scale=S,depth=2 for -noise and -noise-freq, where A is 0.035 for each degree and S is -fps over the frequency, smooth:iterations=N,window=W for -smooth, limits:minx=,maxx=,... for -limit-rot, cycles:after=repeat, offset or mirror and -end <seconds> for -cycles and -cycle-count and envelope:keys=frame:weight/... for -envelope, and -mask as before; kiln animbake -rot-tol and -pos-tol drop keys as -simplify did and kiln animquatfix unwraps flips as -fix-flips did. It edits the clip in place, so run kiln animcopy -clone <clip>=<new clip> first to keep the original"},
+	},
 	"matops": {
 		"list": {"matswap", "run kiln matswap <model> -list, which adds each slot's triangles, parts and textures, the draw calls and the warnings under audit in the -json report"},
 		"edit": {"matswap", "run kiln matswap <model> -o <out.glb>, which requires -o; -match is -slot, which ignores case and takes a name, a glob or an index, -alpha is -alpha-mode, as matswap's -alpha is the opacity, -emissive-intensity is -emissive-strength, which multiplies the emissive colour, where the old flag without -emissive made its brightest channel that value, and lights a slot without an emissive colour only with -emissive, and -color, -roughness, -metallic, -emissive, -double-sided, -rename, -basecolor-tex, -normal-tex and -orm-tex keep their names"},
@@ -809,14 +810,12 @@ func removedOperation(fs *flag.FlagSet, op string) error {
 
 // RemovedFlags maps a command to the flags it dropped or gave up to another command, each with why or what to run instead: a clause that follows "-<old name> was removed: ".
 var RemovedFlags = map[string]map[string]string{
-	"animblend": {
-		"mode":      "animblend only mixes, so drop -mode mix and give -weight; for -mode crossfade " + crossfadeNote,
-		"blend-sec": "animblend only mixes; for a crossfade " + crossfadeNote,
-	},
-	"animstrip": {
-		"drop-clips":      "run kiln animcopy <model.glb> -exclude <clips> -o <out.glb>, before or after kiln animstrip",
-		"keep-clips":      "run kiln animcopy <model.glb> -clips <clips> -o <out.glb>, before or after kiln animstrip; it writes the clips in the order listed",
-		"normalize-quats": "animstrip leaves rotation keys as they are; run kiln animquatfix <model.glb> -o <out.glb> before kiln animstrip to make them unit length, as animstrip did by default",
+	"animadd": {
+		"mode":        "animadd only extracts a delta, so drop -mode extract; for -mode apply " + layerDeltaNote,
+		"add-clip":    layerDeltaNote,
+		"weight":      layerDeltaNote,
+		"joints":      layerDeltaNote + ", with the globs as -mask and -mask-children=false",
+		"mask-prefix": layerDeltaNote + ", with each prefix as a glob, Spine* for Spine, in -mask and -mask-children=false",
 	},
 	"animspeed": {"reverse": "run kiln animreverse <model.glb> -clip <clip> -o <out.glb>, before or after kiln animspeed"},
 	"clip":      {"speed": "only clip retime took it, which was merged into kiln animspeed: run kiln animspeed <model.glb> -clip <clip> -speed <factor> -name <name> -append -replace -o <out.glb>"},

@@ -9,7 +9,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -132,100 +131,7 @@ keys:
 	}
 }
 
-func TestCycleModifiers(t *testing.T) {
-	doc := makeNLATestDoc(t)
-	// Add a travelling 1s clip where Hips moves from Z=0 to Z=1.5 and Spine rotates 0 -> 30 deg Y, with an event at t=0.25.
-	doc.Animations = append(doc.Animations, gltf.Animation{
-		Name:     "travel",
-		Duration: 1.0,
-		Channels: []gltf.AnimationChannel{
-			{
-				TargetNode: 0, Path: gltf.PathTranslation, Interpolation: gltf.InterpolationLinear,
-				Times: []float32{0, 1}, Values: []float32{0, 1, 0, 0, 1, 1.5}, Stride: 3,
-			},
-			{
-				TargetNode: 1, Path: gltf.PathRotation, Interpolation: gltf.InterpolationLinear,
-				Times: []float32{0, 1},
-				Values: func() []float32 {
-					q0, q1 := math3d.QuatIdentity(), animcore.RotY(30*math.Pi/180).Norm()
-					return []float32{q0.X, q0.Y, q0.Z, q0.W, q1.X, q1.Y, q1.Z, q1.W}
-				}(),
-				Stride: 4,
-			},
-		},
-		Extras: json.RawMessage(`{"events":[{"time":0.25,"name":"step"}]}`),
-	})
-
-	// 1. repeat-offset with 3 cycles: duration = 3.0s, Hips Z goes 0 -> 4.5 continuously.
-	anOff, repOff, err := animrootmotion.ApplyFCurve(doc, animbvh.FCurveOptions{
-		Clip:       "travel",
-		FPS:        20,
-		Cycles:     animbvh.CycleRepeatOffset,
-		CycleCount: 3,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if repOff.Cycles != animbvh.CycleRepeatOffset || repOff.CycleCount != 3 || math.Abs(repOff.Duration-3.0) > 1e-6 {
-		t.Fatalf("unexpected repeat-offset report: %+v", repOff)
-	}
-	if len(anOff.Events) != 3 {
-		t.Fatalf("expected 3 repeated events, got %+v", anOff.Events)
-	}
-	posCh, ok := findChannel(anOff, 0, "translation")
-	if !ok {
-		t.Fatal("missing Hips translation channel")
-	}
-	last := len(anOff.Times) - 1
-	if z := animbvh.ReadVec3(posCh.Values, last).Z; math.Abs(float64(z-4.5)) > 1e-3 {
-		t.Errorf("repeat-offset end Z = %g, want 4.5", z)
-	}
-	// At cycle 1 boundary (t=1.0, frame 20), Z should be 1.5.
-	if z := animbvh.ReadVec3(posCh.Values, 20).Z; math.Abs(float64(z-1.5)) > 1e-3 {
-		t.Errorf("repeat-offset t=1.0 Z = %g, want 1.5", z)
-	}
-
-	// 2. repeat with 2 cycles: end Z returns to 1.5 (no accumulation).
-	anRep, _, err := animrootmotion.ApplyFCurve(doc, animbvh.FCurveOptions{
-		Clip:       "travel",
-		FPS:        20,
-		Cycles:     animbvh.CycleRepeat,
-		CycleCount: 2,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	posRep, _ := findChannel(anRep, 0, "translation")
-	if z := animbvh.ReadVec3(posRep.Values, len(anRep.Times)-1).Z; math.Abs(float64(z-1.5)) > 1e-3 {
-		t.Errorf("repeat end Z = %g, want 1.5", z)
-	}
-
-	// 3. mirrored with 2 cycles: forward 0..1s (0 -> 1.5), backward 1..2s (1.5 -> 0), events at 0.25 and 1.75.
-	anMir, repMir, err := animrootmotion.ApplyFCurve(doc, animbvh.FCurveOptions{
-		Clip:       "travel",
-		FPS:        20,
-		Cycles:     animbvh.CycleMirrored,
-		CycleCount: 2,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if repMir.Duration != 2.0 || len(anMir.Events) != 2 {
-		t.Fatalf("unexpected mirrored report/events: %+v / %+v", repMir, anMir.Events)
-	}
-	if math.Abs(float64(anMir.Events[0].Time-0.25)) > 1e-4 || math.Abs(float64(anMir.Events[1].Time-1.75)) > 1e-4 {
-		t.Errorf("mirrored events = %+v, want times 0.25 and 1.75", anMir.Events)
-	}
-	posMir, _ := findChannel(anMir, 0, "translation")
-	if zMid := animbvh.ReadVec3(posMir.Values, 20).Z; math.Abs(float64(zMid-1.5)) > 1e-3 {
-		t.Errorf("mirrored midpoint Z = %g, want 1.5", zMid)
-	}
-	if zEnd := animbvh.ReadVec3(posMir.Values, len(anMir.Times)-1).Z; math.Abs(float64(zEnd)) > 1e-3 {
-		t.Errorf("mirrored end Z = %g, want 0", zEnd)
-	}
-}
-
-func TestEnvelopeModifier(t *testing.T) {
+func TestParseEnvelope(t *testing.T) {
 	pts, err := animbvh.ParseEnvelope("0:0, 0.5:1, 1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -233,52 +139,6 @@ func TestEnvelopeModifier(t *testing.T) {
 	if len(pts) != 3 || pts[1].Time != 0.5 || pts[1].Weight != 1 {
 		t.Fatalf("unexpected parsed envelope: %+v", pts)
 	}
-
-	doc := makeNLATestDoc(t)
-	// In "base", Spine (node 1) is constantly 20 deg Y, LeftUpperLeg (node 11) goes 0 -> 40 deg X.
-	// Apply envelope 0:0,0.5:1,1:0 only to upper_body.
-	an, rep, err := animrootmotion.ApplyFCurve(doc, animbvh.FCurveOptions{
-		Clip:         "base",
-		Mask:         "upper_body",
-		MaskChildren: true,
-		FPS:          20,
-		Envelope:     pts,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rep.Envelope) != 3 {
-		t.Fatalf("expected 3 envelope points in report, got %+v", rep.Envelope)
-	}
-	spineCh, ok := findChannel(an, 1, "rotation")
-	if !ok {
-		t.Fatal("missing Spine rotation channel")
-	}
-	// At t=0 (frame 0) and t=1 (frame 20), weight=0 -> Spine is at rest (0 deg).
-	if errDeg := quatAngleDeg(animbvh.ReadQuat(spineCh.Values, 0), math3d.QuatIdentity()); errDeg > 0.1 {
-		t.Errorf("t=0 Spine should be attenuated to rest, err=%g deg", errDeg)
-	}
-	if errDeg := quatAngleDeg(animbvh.ReadQuat(spineCh.Values, 20), math3d.QuatIdentity()); errDeg > 0.1 {
-		t.Errorf("t=1 Spine should be attenuated to rest, err=%g deg", errDeg)
-	}
-	// At t=0.5 (frame 10), weight=1 -> Spine is at full 20 deg Y.
-	if errDeg := quatAngleDeg(animbvh.ReadQuat(spineCh.Values, 10), animcore.RotY(20*math.Pi/180)); errDeg > 0.1 {
-		t.Errorf("t=0.5 Spine should be 20 deg Y, err=%g deg", errDeg)
-	}
-	// At t=0.25 (frame 5), weight=0.5 -> Spine is at 10 deg Y.
-	if errDeg := quatAngleDeg(animbvh.ReadQuat(spineCh.Values, 5), animcore.RotY(10*math.Pi/180)); errDeg > 0.1 {
-		t.Errorf("t=0.25 Spine should be 10 deg Y, err=%g deg", errDeg)
-	}
-	// Unmasked LeftUpperLeg at t=1 (frame 20) stays 40 deg X.
-	legCh, ok := findChannel(an, 11, "rotation")
-	if !ok {
-		t.Fatal("missing LeftUpperLeg rotation channel")
-	}
-	if errDeg := quatAngleDeg(animbvh.ReadQuat(legCh.Values, 20), animcore.RotX(40*math.Pi/180)); errDeg > 0.1 {
-		t.Errorf("unmasked leg should remain 40 deg X, err=%g deg", errDeg)
-	}
-
-	// ParseEnvelope error cases.
 	if _, err := animbvh.ParseEnvelope(""); err == nil {
 		t.Error("expected error for empty envelope")
 	}
@@ -287,5 +147,17 @@ func TestEnvelopeModifier(t *testing.T) {
 	}
 	if _, err := animbvh.ParseEnvelope("badpair"); err == nil {
 		t.Error("expected error for malformed pair")
+	}
+}
+
+func TestParseRotLimits(t *testing.T) {
+	if lim, err := animbvh.ParseRotLimits("-10,10,-15,15,-20,20"); err != nil || lim != [6]float64{-10, 10, -15, 15, -20, 20} {
+		t.Errorf("limits %v, %v", lim, err)
+	}
+	if _, err := animbvh.ParseRotLimits("10,-10,0,0,0,0"); err == nil {
+		t.Error("expected error when min > max")
+	}
+	if _, err := animbvh.ParseRotLimits("0,10,0"); err == nil {
+		t.Error("expected error when fewer than 6 values")
 	}
 }

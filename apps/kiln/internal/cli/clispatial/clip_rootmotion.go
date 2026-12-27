@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -14,11 +13,9 @@ import (
 
 func init() {
 	ClipFlags[animrootmotion.EditSpeedCurve] = []string{"clip", "curve", "hitstop-at", "hitstop-hold", "points", "duration"}
-	ClipFlags[animbvh.EditCurve] = append(ClipFlags[animbvh.EditCurve], "fix-flips")
 }
 
 type RootMotionFlags struct {
-	FixFlips     bool `json:"-" yaml:"-" xml:"-"`
 	curve        string
 	hitstopAt    float64
 	hitstopHold  float64
@@ -27,7 +24,6 @@ type RootMotionFlags struct {
 }
 
 func (f *RootMotionFlags) Register(fs *flag.FlagSet) {
-	fs.BoolVar(&f.FixFlips, "fix-flips", false, "curve: unwrap 180/360-degree quaternion hemisphere flips across consecutive frames")
 	fs.StringVar(&f.curve, "curve", "", "speedcurve: time-remapping preset: ease-in, ease-out, ease-in-out, hitstop or custom")
 	fs.Float64Var(&f.hitstopAt, "hitstop-at", 0.5, "speedcurve (-curve hitstop): normalized source time in `0..1` where the hitstop hold occurs")
 	fs.Float64Var(&f.hitstopHold, "hitstop-hold", 0.15, "speedcurve (-curve hitstop): hitstop freeze duration in `seconds`")

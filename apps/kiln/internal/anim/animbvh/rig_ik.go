@@ -262,7 +262,7 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 
 	an := rp.Animation(rep.Source, c)
 	// Preserve morph target weight channels from the source clip.
-	SampleMorphsForCurve(&an, doc, ai, c.Times, false, 0, 0)
+	SampleMorphsForCurve(&an, doc, ai, c.Times)
 
 	// Preserve clip events.
 	for _, ev := range srcClip.Events {

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -86,55 +85,5 @@ keys:
 		if !slices.ContainsFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == want }) {
 			t.Errorf("missing animation %q in reloaded glb", want)
 		}
-	}
-}
-
-func TestClipCurveCyclesAndEnvelopeCLI(t *testing.T) {
-	dir := clitest3.ClipRig(t)
-	walkRep := clitest3.ClipRun(t, dir, "walk")
-	if walkRep.Gait == nil {
-		t.Fatal("expected Gait report")
-	}
-	walkDur := walkRep.Gait.Duration
-
-	// 1. Walk with integer -cycles 2 still works.
-	walk2 := clitest3.ClipRun(t, dir, "walk", "-cycles", "2", "-name", "walk2")
-	if walk2.Gait == nil || math.Abs(walk2.Gait.Duration-2*walkDur) > 0.05 {
-		t.Fatalf("walk -cycles 2 failed: %+v", walk2.Gait)
-	}
-
-	// 2. Curve -cycles repeat-offset -cycle-count 3.
-	repOff := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "walk",
-		"-cycles", animbvh.CycleRepeatOffset,
-		"-cycle-count", "3",
-		"-name", "walk_3x",
-	)
-	if repOff.FCurve == nil || repOff.FCurve.Cycles != animbvh.CycleRepeatOffset || repOff.FCurve.CycleCount != 3 {
-		t.Fatalf("unexpected repeat-offset report: %+v", repOff.FCurve)
-	}
-	if math.Abs(repOff.FCurve.Duration-3*walkDur) > 1e-3 {
-		t.Errorf("repeat-offset duration = %g, want %g", repOff.FCurve.Duration, 3*walkDur)
-	}
-
-	// 3. Curve -cycles mirrored -cycle-count 2.
-	repMir := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "walk",
-		"-cycles", animbvh.CycleMirrored,
-		"-cycle-count", "2",
-		"-name", "walk_pingpong",
-	)
-	if repMir.FCurve == nil || repMir.FCurve.Cycles != animbvh.CycleMirrored || repMir.FCurve.CycleCount != 2 {
-		t.Fatalf("unexpected mirrored report: %+v", repMir.FCurve)
-	}
-
-	// 4. Curve -envelope 0:0,0.5:1,1:0.
-	repEnv := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "walk",
-		"-envelope", "0:0,0.5:1,1:0",
-		"-name", "walk_faded",
-	)
-	if repEnv.FCurve == nil || len(repEnv.FCurve.Envelope) != 3 {
-		t.Fatalf("unexpected envelope report: %+v", repEnv.FCurve)
 	}
 }

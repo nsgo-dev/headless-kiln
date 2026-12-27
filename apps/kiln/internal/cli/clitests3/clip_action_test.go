@@ -273,11 +273,11 @@ func TestClipEditEvents(t *testing.T) {
 		speed, start, end float64
 		want              []anim3d.ClipEvent
 	}{
-		{[]string{"mirror", "-clip", "attack", "-name", "attack_m"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
+		{[]string{"mirror", "attack_m"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
 		{[]string{"reverse", "jump_r"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.466667, Name: "land"}, {Time: 0.933333, Name: "takeoff"}}},
 		{[]string{"retime", "attack_t"}, 2, 0.2, 0.8, []anim3d.ClipEvent{{Time: 0.15, Name: "hit", Payload: "right"}}},
 		{[]string{"retime", "attack_tail"}, 1, 0.6, 0.9, nil},
-		{[]string{"loop", "-clip", "attack", "-name", "attack_loop"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
+		{[]string{"loop", "attack_loop"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
 	} {
 		clip := c.args[len(c.args)-1]
 		switch c.args[0] {
@@ -285,10 +285,10 @@ func TestClipEditEvents(t *testing.T) {
 			clitest3.ClipReverse(t, dir, "jump", clip)
 		case "retime":
 			clitest3.ClipRetime(t, dir, "attack", clip, c.speed, c.start, c.end)
-		default:
-			if r := clitest3.ClipRun(t, dir, c.args...); r.Clip != clip || len(r.Edit.Events) != len(c.want) {
-				t.Errorf("clip %v: report %+v, want %+v", c.args, r.Edit.Events, c.want)
-			}
+		case "mirror":
+			clitest3.ClipMirror(t, dir, "attack", clip)
+		case "loop":
+			clitest3.ClipLoop(t, dir, "attack", clip)
 		}
 		got := clitest1.ClipEvents(t, dir, clip)
 		if len(got) != len(c.want) {

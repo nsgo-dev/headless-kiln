@@ -101,7 +101,7 @@ func Correct(doc *gltf.Document, o Options) ([]scenecore4.GLBNodeAnimation, Repo
 			continue
 		}
 		an := m.rp.Animation(name, animcore.SampledClip{Times: times, Frames: fixed})
-		animbvh.SampleMorphsForCurve(&an, doc, ai, times, false, 0, 0)
+		animbvh.SampleMorphsForCurve(&an, doc, ai, times)
 		clip, err := anim3d.ClipFromGLTF(doc, ai)
 		if err != nil {
 			return nil, rep, fmt.Errorf("clip physics: clip %q: %w", name, err)

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -19,7 +20,7 @@ import (
 var animloopCommand = &cliassemble2.Command{
 	Name:    "animloop",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Close animation loop seams smoothly across a tail blend window and optionally repeat cycles",
+	Summary: "Make animation clips loop: ease each one's end into its start, keep a travelling walk's root motion and planted foot with -mode stride, and optionally repeat the cycle",
 	Define:  defineAnimLoop,
 }
 
@@ -41,6 +42,9 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		keepRoot bool
 		rootNode string
 		blendPct float64
+		blendSec float64
+		anchor   string
+		mapFile  string
 		cycles   int
 		fps      float64
 		check    bool
@@ -49,9 +53,12 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	)
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default every clip, as -all)")
 	fs.BoolVar(&all, "all", false, "close every clip instead of one (excludes -clip; the default without it)")
-	fs.StringVar(&mode, "mode", "offset", "seam-closing `mode`: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last")
-	fs.Float64Var(&blendPct, "blend-pct", 0.2, "blend window `fraction` of clip duration in [0.05, 0.5]")
-	fs.BoolVar(&keepRoot, "keep-root-translation", false, "leave root node translation channels open so root motion keeps its travel")
+	fs.StringVar(&mode, "mode", "offset", "seam-closing `mode`: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last, stride eases a rig's whole pose with the speeds matched across the seam and keeps the root motion of a clip whose hips travel more than a quarter of their height, sampled at -fps (30 when 0)")
+	fs.Float64Var(&blendPct, "blend-pct", 0.2, "blend window `fraction` of clip duration in [0.05, 0.5]; -mode stride takes 0.25 when it is not set")
+	fs.Float64Var(&blendSec, "blend-sec", 0, "with -mode stride, the blend window in `seconds` in place of -blend-pct")
+	fs.StringVar(&anchor, "anchor", "hips", "with -mode stride: hold a planted foot of a travelling clip in place through the seam, `left`, right or auto, which finds the supporting one, adjusting the leg from its preceding swing; hips holds none")
+	fs.StringVar(&mapFile, "map", "auto", "with -mode stride, the bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
+	fs.BoolVar(&keepRoot, "keep-root-translation", false, "leave root node translation channels open so root motion keeps its travel, which goes on from cycle to cycle with -cycles; -mode stride does it by itself")
 	fs.StringVar(&rootNode, "root-node", "", "root node `name` for -keep-root-translation (nodes without a parent when omitted)")
 	fs.IntVar(&cycles, "cycles", 1, "number of seamless loop `cycles` to emit (>= 1)")
 	fs.Float64Var(&fps, "fps", 0, "optional uniform resample `rate` in frames per second (0 keeps original keyframes)")
@@ -76,9 +83,32 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-cycles must be >= 1, got %d", cycles)
 		}
 		switch mode {
-		case "offset", "tail", "symmetric", "snap":
+		case "offset", "tail", "symmetric", "snap", "stride":
 		default:
-			return clicore.Usagef("-mode must be offset, tail, symmetric or snap, got %q", mode)
+			return clicore.Usagef("-mode must be offset, tail, symmetric, snap or stride, got %q", mode)
+		}
+		stride := mode == "stride"
+		if err := clikit.OnlyWith(fs, stride, "-mode stride", "blend-sec", "anchor", "map"); err != nil {
+			return err
+		}
+		if stride {
+			if keepRoot {
+				return clicore.Usagef("-mode stride keeps a travelling clip's root motion by itself, so it takes no -keep-root-translation")
+			}
+			if anchor != "hips" && anchor != "auto" && anchor != "left" && anchor != "right" {
+				return clicore.Usagef("-anchor must be hips, auto, left or right, got %q", anchor)
+			}
+			if clicore.FlagSet(fs, "blend-sec") {
+				if clicore.FlagSet(fs, "blend-pct") {
+					return clicore.Usagef("-blend-sec takes the place of -blend-pct, so give one of them")
+				}
+				if !(blendSec > 0) || math.IsInf(blendSec, 0) {
+					return clicore.Usagef("-blend-sec must be above 0, got %v", blendSec)
+				}
+			}
+			if !clicore.FlagSet(fs, "blend-pct") {
+				blendPct = 0
+			}
 		}
 		if all && clipName != "" {
 			return clicore.Usagef("-all and -clip are mutually exclusive")
@@ -109,6 +139,14 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
+		bm, d, err := clispatial.LoadBoneMap(mapFile)
+		if d != nil {
+			doc.Diagnostics = append(doc.Diagnostics, *d)
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		if err != nil {
+			return fail(err)
+		}
 		glb, err := os.ReadFile(src)
 		if err != nil {
 			return fail(err)
@@ -133,6 +171,9 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			Check:               check,
 			KeepRootTranslation: keepRoot,
 			RootNode:            rootNode,
+			BlendSec:            blendSec,
+			Anchor:              anchor,
+			Map:                 bm,
 		})
 		if err != nil {
 			return fail(err)
@@ -160,6 +201,13 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 					fmt.Fprintf(a.Stdout, "animloop: clip=%q duration=%.3fs->%.3fs cycles=%d blend=%.2f channels=%d posErr=%.6f->%.6f rotErr=%.3f->%.3fdeg\n",
 						rep.Clip, rep.DurationBefore, rep.DurationAfter, rep.Cycles, rep.BlendPct, rep.ChannelsProcessed,
 						rep.MaxPosSeamErrBefore, rep.MaxPosSeamErrAfter, rep.MaxRotSeamDegBefore, rep.MaxRotSeamDegAfter)
+					if rep.Travel > 0 {
+						fmt.Fprintf(a.Stdout, "  keeps %.4g m of travel a cycle", rep.Travel)
+						if rep.Anchor != "" && rep.Anchor != "hips" {
+							fmt.Fprintf(a.Stdout, " with the %s foot planted through the seam", rep.Anchor)
+						}
+						fmt.Fprintln(a.Stdout)
+					}
 				}
 			}
 			if !check {

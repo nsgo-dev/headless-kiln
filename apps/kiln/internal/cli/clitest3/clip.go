@@ -3,6 +3,7 @@ package clitest3
 import (
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
@@ -125,6 +127,65 @@ func ClipRetime(t *testing.T, dir, clip, name string, speed, start, end float64)
 	if end > 0 {
 		runOnRig(t, dir, "animtrim", "-clip", name, "-start", fmt.Sprint(start/speed), "-end", fmt.Sprint(end/speed))
 	}
+}
+
+// ClipMirror writes the mirror image of clip onto rig.glb in dir as the clip name, with the command clip mirror names in its place.
+func ClipMirror(t *testing.T, dir, clip, name string) animslice.AnimMirrorReport {
+	t.Helper()
+	var r animslice.AnimMirrorReport
+	reportOnRig(t, dir, &r, "animmirror", "-clip", clip, "-name", name, "-append", "-replace", "-from-rest")
+	return r
+}
+
+// ClipJoin writes clip and then next onto rig.glb in dir as the clip name, lined up at the hips unless args hold another -anchor, with the command clip join names in its place, and returns its length and the seam of next.
+func ClipJoin(t *testing.T, dir, clip, next, name string, args ...string) (float64, animslice.AnimConcatSegment) {
+	t.Helper()
+	if !slices.Contains(args, "-anchor") {
+		args = append([]string{"-anchor", "hips"}, args...)
+	}
+	var r animslice.AnimConcatReport
+	reportOnRig(t, dir, &r, "animconcat", append([]string{"-clips", clip + "," + next, "-name", name, "-replace"}, args...)...)
+	if r.OutName != name || len(r.Segments) != 2 || r.Segments[1].Clip != next {
+		t.Fatalf("joining %s and %s as %s: %+v", clip, next, name, r)
+	}
+	return r.Duration, r.Segments[1]
+}
+
+// ClipLoop writes clip, closed into a cycle, onto rig.glb in dir as the clip name, with the commands clip loop names in its place.
+func ClipLoop(t *testing.T, dir, clip, name string, args ...string) animimport.AnimLoopReport {
+	t.Helper()
+	if !slices.Contains(args, "-mode") {
+		args = append([]string{"-mode", "stride"}, args...)
+	}
+	copyArgs := []string{"-clone", clip + "=" + name}
+	raw, err := os.ReadFile(filepath.Join(dir, "rig.glb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == name }) {
+		copyArgs = append(copyArgs, "-exclude", name)
+	}
+	runOnRig(t, dir, "animcopy", copyArgs...)
+	var r animimport.AnimLoopReport
+	reportOnRig(t, dir, &r, "animloop", append([]string{"-clip", name}, args...)...)
+	if r.Clip != name {
+		t.Fatalf("looping %s as %s: %+v", clip, name, r)
+	}
+	return r
+}
+
+func reportOnRig(t *testing.T, dir string, report any, command string, args ...string) {
+	t.Helper()
+	rig := filepath.Join(dir, "rig.glb")
+	code, st, stderr := clitest1.RunCapture(t, append(append([]string{command, rig}, args...), "-o", rig, "-json")...)
+	if code != clicore.ExitOK {
+		t.Fatalf("%s %v: exit %d %s%s", command, args, code, st, stderr)
+	}
+	clitest1.DecodeOne(t, st, report)
 }
 
 func runOnRig(t *testing.T, dir, command string, args ...string) {

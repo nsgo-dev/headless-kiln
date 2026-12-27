@@ -778,7 +778,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scenecore4.GLBNod
 
 	an := rp.Animation("", c)
 	// Preserve morph target weight channels from the source clip.
-	animbvh.SampleMorphsForCurve(&an, doc, ai, c.Times, false, 0, 0)
+	animbvh.SampleMorphsForCurve(&an, doc, ai, c.Times)
 
 	// Preserve clip events.
 	for _, ev := range srcClip.Events {

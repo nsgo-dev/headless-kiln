@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -554,84 +553,4 @@ func sampleMorphsAt(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int
 		}
 		out.Channels = append(out.Channels, ch)
 	}
-}
-
-// FixQuatFlips unwraps any 180/360-degree quaternion hemisphere flips across consecutive keyframes on all rotation channels of an, returning the number of flipped keyframes fixed.
-func FixQuatFlips(an *scenecore4.GLBNodeAnimation) int {
-	flips := 0
-	for i := range an.Channels {
-		ch := &an.Channels[i]
-		if ch.Path != "rotation" {
-			continue
-		}
-		if ch.Interpolation == "CUBICSPLINE" {
-			n := len(ch.Values) / 12
-			var prev math3d.Quat
-			for k := range n {
-				base := k * 12
-				q := math3d.Quat{X: ch.Values[base+4], Y: ch.Values[base+5], Z: ch.Values[base+6], W: ch.Values[base+7]}.Norm()
-				if k > 0 && prev.Dot(q) < 0 {
-					for m := range 12 {
-						ch.Values[base+m] = -ch.Values[base+m]
-					}
-					q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
-					flips++
-				}
-				ch.Values[base+4], ch.Values[base+5], ch.Values[base+6], ch.Values[base+7] = q.X, q.Y, q.Z, q.W
-				prev = q
-			}
-			continue
-		}
-		n := len(ch.Values) / 4
-		var prev math3d.Quat
-		for k := range n {
-			q := animbvh.ReadQuat(ch.Values, k).Norm()
-			if k > 0 && prev.Dot(q) < 0 {
-				q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
-				flips++
-			}
-			o := k * 4
-			ch.Values[o], ch.Values[o+1], ch.Values[o+2], ch.Values[o+3] = q.X, q.Y, q.Z, q.W
-			prev = q
-		}
-	}
-	return flips
-}
-
-// countSourceQuatFlips counts consecutive quaternion hemisphere flips in doc.Animations[ai].
-func countSourceQuatFlips(doc *gltf.Document, ai int) int {
-	if ai < 0 || ai >= len(doc.Animations) {
-		return 0
-	}
-	flips := 0
-	for _, ch := range doc.Animations[ai].Channels {
-		if ch.Path != gltf.PathRotation {
-			continue
-		}
-		if ch.Interpolation == gltf.InterpolationCubicSpline {
-			n := len(ch.Values) / 12
-			var prev math3d.Quat
-			for k := range n {
-				base := k*12 + 4
-				q := math3d.Quat{X: ch.Values[base], Y: ch.Values[base+1], Z: ch.Values[base+2], W: ch.Values[base+3]}.Norm()
-				if k > 0 && prev.Dot(q) < 0 {
-					q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
-					flips++
-				}
-				prev = q
-			}
-			continue
-		}
-		n := len(ch.Values) / 4
-		var prev math3d.Quat
-		for k := range n {
-			q := animbvh.ReadQuat(ch.Values, k).Norm()
-			if k > 0 && prev.Dot(q) < 0 {
-				q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
-				flips++
-			}
-			prev = q
-		}
-	}
-	return flips
 }

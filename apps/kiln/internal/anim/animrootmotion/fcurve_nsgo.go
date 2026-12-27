@@ -167,7 +167,8 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 	first, last := c.Keys[0].T, c.Keys[len(c.Keys)-1].T
 	seed := func(mi int) uint64 { return afcvMix(afcvMix(uint64(o.Seed), afcvHashString(c.Target)), uint64(mi)) }
 	baseCurve := func(t float64) []float64 { return []float64{base(t)} }
-	stack, _ := afcvApplyStack(baseCurve, mods, fps, first, last, false, seed)
+	span := afcvSpan{fps: fps, first: first, last: last, start: first, end: max(last, o.End)}
+	stack, _ := afcvApplyStack(baseCurve, mods, span, seed)
 	kiln := func(t float64) float64 { return stack(t)[0] }
 
 	out := &resource.Curve{Header: resource.NewHeader(resource.KindCurve), Name: c.Target}
@@ -192,7 +193,8 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 		out.Keys, baked = nsgoKeys(c.Keys, segs, dirs, tangents, base, fps)
 		rep.Baked = baked
 	} else {
-		restCurve, stepped := afcvApplyStack(baseCurve, rest, fps, first, last, false, seed)
+		span.end = hi
+		restCurve, stepped := afcvApplyStack(baseCurve, rest, span, seed)
 		times := nsgoBakeTimes(c.Keys, first, hi, fps)
 		if len(times) > afcvMaxBakeKeys {
 			return nil, rep, fmt.Errorf("%s: baking %d keys exceeds %d; lower -fps or -end", c.Target, len(times), afcvMaxBakeKeys)
