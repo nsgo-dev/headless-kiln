@@ -733,6 +733,9 @@ func BuildCameraScene(fsys fs.FS, modelPath, sceneModelRef string, opts CameraRi
 		modelRef = base
 	}
 	assetID := scenecore2.SanitizeImportID(stem)
+	preview := func(name string) string {
+		return scenecore2.PreviewID(name, func(id string) bool { return id == assetID })
+	}
 
 	keyInt := float32(2.8)
 	fillInt := float32(0.95)
@@ -761,7 +764,7 @@ func BuildCameraScene(fsys fs.FS, modelPath, sceneModelRef string, opts CameraRi
 				Name: "main",
 				Objects: []sceneformat.ObjectDoc{
 					{
-						ID:   "preview_key",
+						ID:   preview("preview_key"),
 						X:    4,
 						Y:    6,
 						PosZ: 4,
@@ -775,7 +778,7 @@ func BuildCameraScene(fsys fs.FS, modelPath, sceneModelRef string, opts CameraRi
 						},
 					},
 					{
-						ID:   "preview_fill",
+						ID:   preview("preview_fill"),
 						X:    -4,
 						Y:    3,
 						PosZ: 3,

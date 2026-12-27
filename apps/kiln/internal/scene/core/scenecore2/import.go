@@ -34,6 +34,14 @@ func ImportRound4(v float64) float64 {
 	return r
 }
 
+// PreviewID returns the ID of an object staged around a model, such as its camera "cam" or its light "key_light": id itself, or "preview_"+id when an object of the scene has that ID already, as a model imported from cam.glb does.
+func PreviewID(id string, taken func(id string) bool) string {
+	for taken(id) {
+		id = "preview_" + id
+	}
+	return id
+}
+
 func SanitizeImportID(s string) string {
 	var b strings.Builder
 	for _, r := range s {
