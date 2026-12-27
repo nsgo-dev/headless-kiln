@@ -4,12 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -17,7 +14,6 @@ import (
 )
 
 const (
-	mrodDefaultPreset          = "straight"
 	mrodDefaultStepsPerSegment = 12
 	mrodDefaultWidth           = 6.0
 	mrodDefaultThickness       = 0.15
@@ -35,30 +31,31 @@ const (
 	mrodMaxCamber = 0.5
 )
 
-// MeshRoadOptions configures BuildMeshRoad and WriteMeshRoadGLB.
+// MeshRoadOptions configures BuildMeshRoad.
 type MeshRoadOptions struct {
-	Points          [][3]float64
-	Preset          string
+	// Points are the control points of the centre line; MeshRoadPath has built-in ones.
+	Points [][3]float64
+	// StepsPerSegment is the number of cross-sections between two control points.
 	StepsPerSegment int
 	Closed          bool
 	Width           float64
 	Thickness       float64
-	Curbs           bool
-	Camber          float64
-	UVTileV         float64
-	Color           string
-	CurbColor       string
+	// CurbHeight is how far the curbs rise above the surface in metres (0 for no curbs).
+	CurbHeight float64
+	Camber     float64
+	UVTileV    float64
+	Color      string
+	CurbColor  string
 }
 
-// DefaultMeshRoadOptions returns the default procedural road generator options.
+// DefaultMeshRoadOptions returns the options of a slab road, without its points.
 func DefaultMeshRoadOptions() MeshRoadOptions {
 	return MeshRoadOptions{
-		Preset:          mrodDefaultPreset,
 		StepsPerSegment: mrodDefaultStepsPerSegment,
 		Closed:          false,
 		Width:           mrodDefaultWidth,
 		Thickness:       mrodDefaultThickness,
-		Curbs:           true,
+		CurbHeight:      mrodCurbHeight,
 		Camber:          mrodDefaultCamber,
 		UVTileV:         mrodDefaultUVTileV,
 		Color:           mrodDefaultColor,
@@ -66,16 +63,16 @@ func DefaultMeshRoadOptions() MeshRoadOptions {
 	}
 }
 
-// MeshRoadReport summarizes a BuildMeshRoad or WriteMeshRoadGLB run.
+// MeshRoadReport summarizes a BuildMeshRoad run.
 type MeshRoadReport struct {
-	Output        string     `json:"output,omitempty"`
-	Preset        string     `json:"preset"`
 	ControlPoints int        `json:"controlPoints"`
 	PathSamples   int        `json:"pathSamples"`
 	Width         float64    `json:"width"`
 	ArcLength     float64    `json:"arcLength"`
 	Closed        bool       `json:"closed"`
 	Curbs         bool       `json:"curbs"`
+	MinElevation  float64    `json:"minElevation"`
+	MaxElevation  float64    `json:"maxElevation"`
 	Vertices      int        `json:"vertices"`
 	Triangles     int        `json:"triangles"`
 	Submeshes     int        `json:"submeshes"`
@@ -130,12 +127,11 @@ func (v mrodVec3) ToMath3d() math3d.Vec3 {
 
 type mrodNormalizedOpts struct {
 	points          []mrodVec3
-	preset          string
 	stepsPerSegment int
 	closed          bool
 	width           float64
 	thickness       float64
-	curbs           bool
+	curbHeight      float64
 	camber          float64
 	uvTileV         float64
 	color           [3]float64
@@ -144,19 +140,22 @@ type mrodNormalizedOpts struct {
 
 func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	if opts.StepsPerSegment < mrodMinSteps || opts.StepsPerSegment > mrodMaxSteps {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: steps must be in [%d, %d], got %d", mrodMinSteps, mrodMaxSteps, opts.StepsPerSegment)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: steps must be in [%d, %d], got %d", mrodMinSteps, mrodMaxSteps, opts.StepsPerSegment)
 	}
 	if !mrodIsFinite(opts.Width) || opts.Width <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: width must be finite and > 0, got %v", opts.Width)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: width must be finite and > 0, got %v", opts.Width)
 	}
 	if !mrodIsFinite(opts.Thickness) || opts.Thickness <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: thickness must be finite and > 0, got %v", opts.Thickness)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: thickness must be finite and > 0, got %v", opts.Thickness)
 	}
 	if !mrodIsFinite(opts.Camber) || opts.Camber < mrodMinCamber || opts.Camber > mrodMaxCamber {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: camber must be in [%.1f, %.1f], got %v", mrodMinCamber, mrodMaxCamber, opts.Camber)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: camber must be in [%.1f, %.1f], got %v", mrodMinCamber, mrodMaxCamber, opts.Camber)
+	}
+	if !mrodIsFinite(opts.CurbHeight) || opts.CurbHeight < 0 {
+		return mrodNormalizedOpts{}, fmt.Errorf("road: curb-height must be finite and >= 0, got %v", opts.CurbHeight)
 	}
 	if !mrodIsFinite(opts.UVTileV) || opts.UVTileV <= 0 {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: uv-tile-v must be finite and > 0, got %v", opts.UVTileV)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: UV repeats per metre must be finite and > 0, got %v", opts.UVTileV)
 	}
 
 	hexColor := strings.TrimSpace(opts.Color)
@@ -165,7 +164,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	roadColor, err := mrodParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: surface-color: %w", err)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: color: %w", err)
 	}
 
 	hexCurb := strings.TrimSpace(opts.CurbColor)
@@ -174,53 +173,31 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	curbColor, err := mrodParseHexRGBLinear(hexCurb)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: curb-color: %w", err)
+		return mrodNormalizedOpts{}, fmt.Errorf("road: curb-color: %w", err)
 	}
 
-	var (
-		pts    []mrodVec3
-		preset string
-		closed = opts.Closed
-	)
-	if len(opts.Points) > 0 {
-		preset = "custom"
-		minPts := 2
-		if closed {
-			minPts = 3
+	minPts := 2
+	if opts.Closed {
+		minPts = 3
+	}
+	if len(opts.Points) < minPts {
+		return mrodNormalizedOpts{}, fmt.Errorf("road: need at least %d control points (closed=%v), got %d", minPts, opts.Closed, len(opts.Points))
+	}
+	pts := make([]mrodVec3, len(opts.Points))
+	for i, p := range opts.Points {
+		if !mrodIsFinite(p[0]) || !mrodIsFinite(p[1]) || !mrodIsFinite(p[2]) {
+			return mrodNormalizedOpts{}, fmt.Errorf("road: control point %d contains non-finite coordinate", i)
 		}
-		if len(opts.Points) < minPts {
-			return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: need at least %d control points (closed=%v), got %d", minPts, closed, len(opts.Points))
-		}
-		pts = make([]mrodVec3, len(opts.Points))
-		for i, p := range opts.Points {
-			if !mrodIsFinite(p[0]) || !mrodIsFinite(p[1]) || !mrodIsFinite(p[2]) {
-				return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: control point %d contains non-finite coordinate", i)
-			}
-			pts[i] = mrodVec3{p[0], p[1], p[2]}
-		}
-	} else {
-		preset = strings.ToLower(strings.TrimSpace(opts.Preset))
-		if preset == "" {
-			preset = mrodDefaultPreset
-		}
-		var defaultClosed bool
-		pts, defaultClosed, err = mrodPresetPoints(preset)
-		if err != nil {
-			return mrodNormalizedOpts{}, err
-		}
-		if defaultClosed {
-			closed = true
-		}
+		pts[i] = mrodVec3{p[0], p[1], p[2]}
 	}
 
 	return mrodNormalizedOpts{
 		points:          pts,
-		preset:          preset,
 		stepsPerSegment: opts.StepsPerSegment,
-		closed:          closed,
+		closed:          opts.Closed,
 		width:           opts.Width,
 		thickness:       opts.Thickness,
-		curbs:           opts.Curbs,
+		curbHeight:      opts.CurbHeight,
 		camber:          opts.Camber,
 		uvTileV:         opts.UVTileV,
 		color:           roadColor,
@@ -228,17 +205,21 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}, nil
 }
 
-func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
-	switch preset {
+// MeshRoadPaths lists the built-in centre lines of MeshRoadPath.
+var MeshRoadPaths = []string{"straight", "s-curve", "turn90", "loop", "bridge"}
+
+// MeshRoadPath returns the control points of the built-in centre line name, and whether it is a loop.
+func MeshRoadPath(name string) (points [][3]float64, closed bool, err error) {
+	switch name {
 	case "straight":
-		return []mrodVec3{
+		return [][3]float64{
 			{0, 0, -12},
 			{0, 0, -4},
 			{0, 0, 4},
 			{0, 0, 12},
 		}, false, nil
 	case "s-curve":
-		return []mrodVec3{
+		return [][3]float64{
 			{0, 0, -16},
 			{5, 0, -8},
 			{0, 0, 0},
@@ -246,7 +227,7 @@ func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
 			{0, 0, 16},
 		}, false, nil
 	case "turn90":
-		return []mrodVec3{
+		return [][3]float64{
 			{0, 0, -16},
 			{0, 0, -8},
 			{2.34, 0, -2.34},
@@ -254,7 +235,7 @@ func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
 			{16, 0, 0},
 		}, false, nil
 	case "loop":
-		return []mrodVec3{
+		return [][3]float64{
 			{12, 0, 0},
 			{10, 0, 14},
 			{0, 0, 20},
@@ -265,7 +246,7 @@ func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
 			{10, 0, -14},
 		}, true, nil
 	case "bridge":
-		return []mrodVec3{
+		return [][3]float64{
 			{0, 0, -20},
 			{0, 0.3, -12},
 			{0, 2.8, -5},
@@ -275,7 +256,7 @@ func mrodPresetPoints(preset string) ([]mrodVec3, bool, error) {
 			{0, 0, 20},
 		}, false, nil
 	default:
-		return nil, false, fmt.Errorf("gen mesh road: unsupported preset %q (want straight, s-curve, turn90, loop, or bridge)", preset)
+		return nil, false, fmt.Errorf("unknown road style %q (want %s)", name, strings.Join(MeshRoadPaths, ", "))
 	}
 }
 
@@ -372,7 +353,7 @@ func mrodSampleSpline(pts []mrodVec3, steps int, closed bool) ([]mrodSample, flo
 		samples[i].arcLen = arcLen
 	}
 	if arcLen <= 1e-6 {
-		return nil, 0, errors.New("gen mesh road: path has zero arc length")
+		return nil, 0, errors.New("road: path has zero arc length")
 	}
 
 	// Build upright-aligned frames: right = normalize(cross(tangent, worldUp)).
@@ -554,7 +535,7 @@ func mrodSweepBox(buf *mrodMeshBuf, samples []mrodSample, xMin, xMax, yMin, yMax
 	}
 }
 
-// BuildMeshRoad constructs a deterministic procedural road scene model according to opts.
+// BuildMeshRoad sweeps a solid road slab with end caps, a crown and curbs of a second material along opts.Points.
 func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, error) {
 	cfg, err := mrodNormalizeOptions(opts)
 	if err != nil {
@@ -644,12 +625,12 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 	totalTris := len(roadBuf.indices) / 3
 	bMin, bMax := mrodComputeBounds(roadBuf.positions)
 
-	if cfg.curbs {
+	if cfg.curbHeight > 0 {
 		var curbBuf mrodMeshBuf
 		// Left sidewalk curb: x in [-halfW - curbWidth, -halfW], y in [-thickness, curbHeight].
-		mrodSweepBox(&curbBuf, samples, -halfW-mrodCurbWidth, -halfW, -cfg.thickness, mrodCurbHeight, cfg.uvTileV, cfg.closed)
+		mrodSweepBox(&curbBuf, samples, -halfW-mrodCurbWidth, -halfW, -cfg.thickness, cfg.curbHeight, cfg.uvTileV, cfg.closed)
 		// Right sidewalk curb: x in [halfW, halfW + curbWidth], y in [-thickness, curbHeight].
-		mrodSweepBox(&curbBuf, samples, halfW, halfW+mrodCurbWidth, -cfg.thickness, mrodCurbHeight, cfg.uvTileV, cfg.closed)
+		mrodSweepBox(&curbBuf, samples, halfW, halfW+mrodCurbWidth, -cfg.thickness, cfg.curbHeight, cfg.uvTileV, cfg.closed)
 
 		curbMat := scenemodel.Material{
 			Name: "curb",
@@ -686,7 +667,7 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("road")
 	if err := root.AddChild(node); err != nil {
-		return nil, MeshRoadReport{}, fmt.Errorf("gen mesh road: build scene graph: %w", err)
+		return nil, MeshRoadReport{}, fmt.Errorf("road: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -702,47 +683,24 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 	}
 
 	rep := MeshRoadReport{
-		Preset:        cfg.preset,
 		ControlPoints: len(cfg.points),
 		PathSamples:   len(samples),
 		Width:         cfg.width,
 		ArcLength:     arcLen,
 		Closed:        cfg.closed,
-		Curbs:         cfg.curbs,
+		Curbs:         cfg.curbHeight > 0,
+		MinElevation:  samples[0].pos.y,
+		MaxElevation:  samples[0].pos.y,
 		Vertices:      totalVerts,
 		Triangles:     totalTris,
 		Submeshes:     len(parts),
 		BoundsMin:     mrodCleanVec3(bMin),
 		BoundsMax:     mrodCleanVec3(bMax),
 	}
+	for _, sm := range samples {
+		rep.MinElevation, rep.MaxElevation = min(rep.MinElevation, sm.pos.y), max(rep.MaxElevation, sm.pos.y)
+	}
 	return built, rep, nil
-}
-
-// WriteMeshRoadGLB generates a procedural road mesh and writes it atomically to outPath.
-func WriteMeshRoadGLB(outPath string, opts MeshRoadOptions) (MeshRoadReport, error) {
-	if strings.TrimSpace(outPath) == "" {
-		return MeshRoadReport{}, errors.New("gen mesh road: output path is required")
-	}
-
-	built, rep, err := BuildMeshRoad(opts)
-	if err != nil {
-		return MeshRoadReport{}, err
-	}
-
-	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-	if err != nil {
-		return MeshRoadReport{}, fmt.Errorf("gen mesh road: export glb: %w", err)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshRoadReport{}, fmt.Errorf("gen mesh road: mkdir: %w", err)
-	}
-	if err := mrodWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshRoadReport{}, fmt.Errorf("gen mesh road: write %s: %w", outPath, err)
-	}
-
-	rep.Output = outPath
-	return rep, nil
 }
 
 func mrodComputeBounds(pos []math3d.Vec3) ([3]float64, [3]float64) {
@@ -828,31 +786,4 @@ func mrodSRGBToLinear(c float64) float64 {
 		return c / 12.92
 	}
 	return math.Pow((c+0.055)/1.055, 2.4)
-}
-
-func mrodWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshroad-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	ok := false
-	defer func() {
-		if !ok {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return err
-	}
-	ok = true
-	return nil
 }

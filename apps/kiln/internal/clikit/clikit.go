@@ -602,7 +602,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"gen mesh radar":         {"elevation": "elev"},
 	"gen mesh radarvan":      {"azimuth": "yaw"},
 	"gen mesh railgun":       {"elevation": "elev"},
-	"gen mesh road":          {"color": "surface-color"},
 	"gen mesh rock":          {"color": "base-color", "detail": "subdiv", "preset": "type", "roughness": "roughness-geo", "style": "type"},
 	"gen mesh roof":          {"color": "base-color"},
 	"gen mesh satellitedish": {"elevation": "elev", "azimuth": "yaw"},

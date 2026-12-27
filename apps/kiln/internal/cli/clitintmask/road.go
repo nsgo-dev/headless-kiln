@@ -4,10 +4,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -23,7 +25,7 @@ import (
 // carves/flattens a smooth corridor into an input terrain mesh.
 var RoadCommand = &cliassemble2.Command{
 	Name:    "road",
-	Summary: "Generate a terrain-conforming spline road, path or river and carve terrain corridors",
+	Summary: "Sweep a road, path or river along points or a built-in path, following a terrain and carving a corridor into it, or as a solid slab with curbs for a bridge deck or a modular street",
 	Define:  defineRoad,
 }
 
@@ -39,12 +41,27 @@ type RoadResult struct {
 	Stats      scenewaterbody.RoadStats `json:"stats"`
 }
 
+// roadModeSlab is the -mode of a solid road, which authormeshrocket builds; the others are ribbons of scenewaterbody.
+const roadModeSlab = "slab"
+
+// roadRibbonFlags are the flags a slab does not take, and roadSlabFlags those only a slab takes.
+var (
+	roadRibbonFlags = []string{"terrain", "shoulder", "lift", "segments", "smooth-grade", "roughness", "carve-out", "blend-width", "carve-depth", "include-terrain"}
+	roadSlabFlags   = []string{"thickness", "camber", "curb-color", "steps"}
+)
+
 func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
+	slab := authormeshrocket.DefaultMeshRoadOptions()
 	var (
 		pointsStr      string
+		style          string
 		terrainPath    string
 		mode           string
 		width          float64
+		thickness      float64
+		camber         float64
+		curbColor      string
+		steps          int
 		shoulder       float64
 		curbHeight     float64
 		lift           float64
@@ -62,12 +79,17 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D x,z or 3D x,y,z Catmull-Rom control `points` (required)")
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D x,z or 3D x,y,z Catmull-Rom control `points` (or name a path with -style)")
+	fs.StringVar(&style, "style", "", "built-in `path` instead of -points: "+strings.Join(authormeshrocket.MeshRoadPaths, ", ")+"; loop is closed and bridge arches 4 metres up")
 	fs.StringVar(&terrainPath, "terrain", "", "optional input terrain .glb/.gltf/.obj/.stl mesh `file` for vertical projection and carving")
-	fs.StringVar(&mode, "mode", string(scenewaterbody.DefaultRoadMode), fmt.Sprintf("cross-section `mode`: %s", strings.Join(scenewaterbody.RoadModes(), ", ")))
-	fs.Float64Var(&width, "width", scenewaterbody.DefaultRoadWidth, "main road, path or river surface width in `metres` (> 0)")
+	fs.StringVar(&mode, "mode", string(scenewaterbody.DefaultRoadMode), fmt.Sprintf("cross-section `mode`: %s, each a ribbon that follows -terrain, or %s, a solid deck with sides, underside, end caps and curbs in a material of their own", strings.Join(scenewaterbody.RoadModes(), ", "), roadModeSlab))
+	fs.Float64Var(&width, "width", scenewaterbody.DefaultRoadWidth, "main road, path or river surface width in `metres` (> 0; the slab's default is 6)")
+	fs.Float64Var(&thickness, "thickness", slab.Thickness, "slab: `metres` from the surface's edges to the underside (> 0)")
+	fs.Float64Var(&camber, "camber", slab.Camber, "slab: `metres` the middle of the road rises above its edges (0 to 0.5)")
+	fs.StringVar(&curbColor, "curb-color", slab.CurbColor, "slab: sRGB `#rrggbb` color of the curbs")
+	fs.IntVar(&steps, "steps", slab.StepsPerSegment, "slab: `cross-sections` between two control points (1 to 64), instead of -segments")
 	fs.Float64Var(&shoulder, "shoulder", scenewaterbody.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0; defaults per mode)")
-	fs.Float64Var(&curbHeight, "curb-height", scenewaterbody.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0; defaults to 0.12 for road, 0 for path/river)")
+	fs.Float64Var(&curbHeight, "curb-height", scenewaterbody.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0; defaults to 0.12 for road, 0.18 for slab, where 0 leaves the curbs out, and 0 for path/river)")
 	fs.Float64Var(&lift, "lift", scenewaterbody.DefaultRoadLift, "vertical lift above terrain in `metres` to prevent Z-fighting")
 	fs.IntVar(&segments, "segments", 0, "uniform arc-length segments `N` (0 auto-spaces every 0.5 m)")
 	fs.IntVar(&smoothGrade, "smooth-grade", scenewaterbody.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` for driveable grades (>= 0)")
@@ -99,16 +121,61 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
-		if !set["points"] || strings.TrimSpace(pointsStr) == "" {
-			return clicore.Usagef("road needs -points \"x,z;...\" or \"x,y,z;...\"")
+		style = strings.ToLower(strings.TrimSpace(style))
+		if hasPoints := strings.TrimSpace(pointsStr) != ""; hasPoints == (style != "") {
+			return clicore.Usagef("road needs either -points \"x,z;...\" or \"x,y,z;...\", or -style with a built-in path")
+		}
+		mode = strings.ToLower(strings.TrimSpace(mode))
+		if mode == roadModeSlab {
+			for _, name := range roadRibbonFlags {
+				if set[name] {
+					return clicore.Usagef("-%s is not used by -mode slab, which has no terrain to follow", name)
+				}
+			}
+		} else {
+			for _, name := range roadSlabFlags {
+				if set[name] {
+					return clicore.Usagef("-%s is only for -mode slab", name)
+				}
+			}
 		}
 		if (carveOut != "" || includeTerrain) && terrainPath == "" {
 			return clicore.Usagef("-carve-out and -include-terrain require -terrain <terrain.glb>")
 		}
 
-		pts, err := scenewaterbody.ParseRoadPointsFlag(pointsStr)
-		if err != nil {
+		var (
+			pts [][3]float64
+			err error
+		)
+		if style != "" {
+			var loop bool
+			if pts, loop, err = authormeshrocket.MeshRoadPath(style); err != nil {
+				return clicore.Usagef("-style: %v", err)
+			}
+			closed = closed || loop
+		} else if pts, err = scenewaterbody.ParseRoadPointsFlag(pointsStr); err != nil {
 			return clicore.Usagef("-points: %v", err)
+		}
+
+		if mode == roadModeSlab {
+			slab.Points, slab.Closed = pts, closed
+			slab.Thickness, slab.Camber, slab.CurbColor, slab.StepsPerSegment = thickness, camber, curbColor, steps
+			if set["width"] {
+				slab.Width = width
+			}
+			if set["curb-height"] {
+				slab.CurbHeight = curbHeight
+			}
+			if set["uv-scale"] {
+				slab.UVTileV = uvScale / slab.Width
+			}
+			if color != "" {
+				slab.Color = color
+			}
+			if err := checkRoadSlab(slab); err != nil {
+				return err
+			}
+			return writeRoadSlab(a, slab, out, asJSON)
 		}
 
 		var terrainScene *sceneclothedit1.Scene
@@ -223,4 +290,71 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 		})
 	}
+}
+
+// checkRoadSlab returns the usage error of the slab's first number out of range.
+func checkRoadSlab(o authormeshrocket.MeshRoadOptions) error {
+	need := 2
+	if o.Closed {
+		need = 3
+	}
+	switch {
+	case len(o.Points) < need:
+		return clicore.Usagef("-points needs at least %d control points (closed=%v), got %d", need, o.Closed, len(o.Points))
+	case !(o.Width > 0) || math.IsInf(o.Width, 0):
+		return clicore.Usagef("-width must be finite and > 0, got %v", o.Width)
+	case !(o.Thickness > 0) || math.IsInf(o.Thickness, 0):
+		return clicore.Usagef("-thickness must be finite and > 0, got %v", o.Thickness)
+	case !(o.Camber >= 0 && o.Camber <= 0.5):
+		return clicore.Usagef("-camber must be in [0, 0.5], got %v", o.Camber)
+	case !(o.CurbHeight >= 0) || math.IsInf(o.CurbHeight, 0):
+		return clicore.Usagef("-curb-height must be finite and >= 0, got %v", o.CurbHeight)
+	case o.StepsPerSegment < 1 || o.StepsPerSegment > 64:
+		return clicore.Usagef("-steps must be in [1, 64], got %d", o.StepsPerSegment)
+	case !(o.UVTileV > 0) || math.IsInf(o.UVTileV, 0):
+		return clicore.Usagef("-uv-scale must be finite and > 0")
+	}
+	return nil
+}
+
+// writeRoadSlab writes the solid road of -mode slab to out and reports it.
+func writeRoadSlab(a *cliassemble2.App, opts authormeshrocket.MeshRoadOptions, out string, asJSON bool) error {
+	built, rep, err := authormeshrocket.BuildMeshRoad(opts)
+	if err != nil {
+		return err
+	}
+	data, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := mediaexr.WriteFile(out, data); err != nil {
+		return err
+	}
+	doc := RoadResult{
+		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "road", Diagnostics: []diag.Diagnostic{}},
+		File:       out,
+		Bytes:      len(data),
+		Meshes:     built.Meshes,
+		Materials:  built.Materials,
+		Stats: scenewaterbody.RoadStats{
+			Mode:          roadModeSlab,
+			ControlPoints: rep.ControlPoints,
+			SamplePoints:  rep.PathSamples,
+			ArcLength:     rep.ArcLength,
+			Width:         rep.Width,
+			CurbHeight:    opts.CurbHeight,
+			Closed:        rep.Closed,
+			MinElevation:  rep.MinElevation,
+			MaxElevation:  rep.MaxElevation,
+			Vertices:      rep.Vertices,
+			Triangles:     rep.Triangles,
+		},
+	}
+	return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+		fmt.Fprintf(w, "generated slab spline (%d samples, len %.2f m, width %.2f m, %d verts, %d tris) -> %s (%d bytes)\n",
+			rep.PathSamples, rep.ArcLength, rep.Width, rep.Vertices, rep.Triangles, out, len(data))
+	})
 }

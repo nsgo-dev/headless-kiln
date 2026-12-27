@@ -396,7 +396,7 @@ scatter	sprinkle rocks on the ground, grass over a hill, random trees, spread pe
 settle	pile of junk, heap of coins, drop objects into a pile, stack of rocks naturally, objects float above the ground, messy pile of books, let things fall into place, rubble heap, natural clutter, trash pile	物体堆叠, 堆放, 杂物堆, 自然掉落摆放, 金币堆, 落地摆放, 垃圾堆, 物体悬空
 terrain	mountain landscape, island with beaches, hills and valleys, heightmap to landscape, canyon, volcano crater, desert dunes, world machine or gaea, ground for my level, snowy peaks, rivers eroded into hills	地形, 山脉, 高度图转地形, 地形侵蚀, 岛屿地形, 火山口, 山谷, 丘陵, 雪山
 splat	paint grass dirt and rock, blend ground layers, terrain layer weights, rock on steep slopes, snow on mountain tops, terrain painting, landscape layer blend, ground material mixing	地形混合, 地表混合, 地形贴图权重, 地形刷草, 泥土草地过渡, 混合图, 地表图层
-road	single track over hills, country lane, river bed, dirt trail, footpath through a field, stream through valley, mountain pass, road follows the ground, highway strip, carve a riverbed	道路, 修路, 山路, 小径, 河道, 沿地形铺路, 公路, 乡间小路
+road	single track over hills, country lane, river bed, dirt trail, footpath through a field, stream through valley, mountain pass, road follows the ground, highway strip, carve a riverbed, street, highway, asphalt lane, winding path, road follows a curve, sidewalk curb, bridge deck, race track loop	道路, 修路, 山路, 小径, 河道, 沿地形铺路, 公路, 乡间小路, 马路, 路面, 弯道, 桥面
 roadnet	city streets, crossroads, intersection, traffic circle, street grid, town road layout, t-junction, traffic lanes for cars, connected streets	路网, 十字路口, 环岛, 城市道路, 丁字路口, 交叉路口, 街道网络, 车道图
 pathexport	send a spline to unity, godot path from a curve, waypoints to engine, camera rail to unreal, guard route to godot, import spline into engine, tiled polyline to path2d, cart track curve export	导出路径, 导出样条, 路径点导出, 曲线转引擎, 巡逻路线导出, 镜头轨道导出
 world	hollow knight map, metroid style map, keys and locked doors, castlevania map, whole game map of rooms, ability gates, backtracking with new powers, zelda dungeon with keys, is the game beatable, connected rooms layout	银河恶魔城, 类银河战士地图, 钥匙与锁, 房间连接, 塞尔达地牢, 关卡世界地图, 能力解锁, 类恶魔城
@@ -1133,7 +1133,6 @@ gen mesh recordplayer	vinyl player, lp turntable, gramophone, dj scratch deck, p
 gen mesh refinery	oil processing plant, chemical factory, pipes and flare stack, gasoline plant, metal smelter	炼油厂, 化工厂, 石化厂, 冶炼厂
 gen mesh revolver	six-shooter, cowboy gun, colt, spinning cylinder handgun, sheriff's sidearm, russian roulette gun	左轮手枪, 左轮, 转轮手枪, 牛仔手枪
 gen mesh rifle	assault gun, ak-47, m16, sniper scope, winchester, gun rack	步枪, 突击步枪, 狙击枪, 杠杆步枪, 枪架
-gen mesh road	street, highway, asphalt lane, winding path, road follows a curve, sidewalk curb	道路, 公路, 马路, 路面, 弯道
 gen mesh roadbarrier	jersey barrier, street closed, construction roadblock, lifting gate arm, orange plastic barrier	路障, 水马, 道闸, 交通护栏, 施工围挡
 gen mesh roadroller	steamroller, flatten asphalt, road construction vehicle, compact the ground, jojo dio	压路机, 压土机, 蒸汽压路机, 双钢轮压路机
 gen mesh roastspit	roast a pig over fire, rotisserie, meat turning over campfire, cooking pot over fire, hog roast	烤肉架, 烤全羊, 篝火烤肉, 旋转烤架, 吊锅

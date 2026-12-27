@@ -54,7 +54,7 @@ var helpGroupPlaces = map[string][]string{
 	"game":      {"bullets", "emitter", "enginenames", "hidemask", "hitbox", "interact", "localize", "physprop", "socket", "spawnwaves", "storeart", "storeshots"},
 	"art2d":     {"abilityicons", "aseprite", "cardface", "cardfit", "cardtable", "colorcycle", "cropset", "fontatlas", "matchset", "mergeset", "parallax", "portrait", "prompts", "rig2d", "rotsprite", "touchkit"},
 	"audio":     {"rumble"},
-	"scene":     {"crowd", "daylight", "footprint", "navlink", "occluder", "pathexport", "portal", "roadnet", "settle", "tilemap", "tilemap3d"},
+	"scene":     {"crowd", "daylight", "footprint", "navlink", "occluder", "pathexport", "portal", "road", "roadnet", "settle", "tilemap", "tilemap3d"},
 	"automate":  {"help"},
 	"generate":  {"tripo"},
 }
