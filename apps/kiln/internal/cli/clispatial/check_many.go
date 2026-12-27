@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
@@ -14,6 +15,28 @@ import (
 type CheckManyResult struct {
 	clicore.JSONResult
 	Files []CheckFileResult `json:"files"`
+	// Models are the models that loaded, grouped by what was checked on them and what was not.
+	Models []CheckedModels `json:"models,omitempty"`
+}
+
+// CheckedModels are models of a kiln check over several files that were checked for the same things.
+type CheckedModels struct {
+	Files []string `json:"files"`
+	CheckCoverage
+}
+
+// AddCoverage records what was checked on the model at path; c is empty for a scene and a file that did not load.
+func (r *CheckManyResult) AddCoverage(path string, c CheckCoverage) {
+	if len(c.Checked) == 0 {
+		return
+	}
+	for i := range r.Models {
+		if m := &r.Models[i]; slices.Equal(m.Checked, c.Checked) && slices.Equal(m.NotChecked, c.NotChecked) {
+			m.Files = append(m.Files, path)
+			return
+		}
+	}
+	r.Models = append(r.Models, CheckedModels{Files: []string{path}, CheckCoverage: c})
 }
 
 // checkFileResult is one file of a kiln check over several files.

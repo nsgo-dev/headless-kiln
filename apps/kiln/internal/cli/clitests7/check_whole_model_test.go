@@ -3,12 +3,15 @@ package clitests7
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -147,5 +150,77 @@ func TestCheckWholeModelGates(t *testing.T) {
 		if code, stdout, _ := clitest1.RunCapture(t, "check", out, "-require-whole-watertight", "-no-nonmanifold", "-no-degenerate"); code != clicore.ExitOK {
 			t.Errorf("check %s after meshclean: exit %d\n%s", name, code, stdout)
 		}
+	}
+}
+
+// TestCheckModelSaysWhatItChecked holds kiln check of a finished model with no flags to a warning on its triangles without area and vertices that are not finite, and to a last line, and a list in the JSON document, of what it did and did not check.
+func TestCheckModelSaysWhatItChecked(t *testing.T) {
+	dir := t.TempDir()
+	type faces = []render3d.Mesh
+	clean := writeFaceCube(t, filepath.Join(dir, "clean.glb"), nil)
+	flat := writeFaceCube(t, filepath.Join(dir, "flat.glb"), func(f faces) faces {
+		f[0].Indices = append(f[0].Indices, 0, 0, 1)
+		return f
+	})
+	const (
+		checked   = "checked: loading, zero-area triangles, non-finite vertices, z-fighting"
+		unchecked = "not checked: holes (-require-whole-watertight), non-manifold edges (-no-nonmanifold), missing UVs (-require-uv), UVs outside 0..1 (-require-unit-uv), PBR values (-pbr-ranges), ground contact (-require-grounded), a platform's budget (-budget)"
+		warning   = "warning asset-topology: 1 of 13 triangles have no area"
+	)
+	code, stdout, stderr := clitest1.RunCapture(t, "check", clean)
+	if want := "ok; " + checked + "; " + unchecked + "\n"; code != clicore.ExitOK || stdout != want || stderr != "" {
+		t.Errorf("check of a clean model: exit %d\ngot  %swant %s%s", code, stdout, want, stderr)
+	}
+	code, stdout, _ = clitest1.RunCapture(t, "check", flat)
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if code != clicore.ExitOK || len(lines) != 2 || !strings.HasPrefix(lines[0], flat+": "+warning) || lines[1] != "ok, 1 warning; "+checked+"; "+unchecked {
+		t.Errorf("check of a model with a flat triangle: exit %d\n%s", code, stdout)
+	}
+	// The gate reports the same triangles once, as an error, and a failed check has no line that says ok.
+	code, stdout, _ = clitest1.RunCapture(t, "check", flat, "-no-degenerate")
+	if code != clicore.ExitFailed || strings.Count(stdout, "asset-topology") != 1 || !strings.Contains(stdout, "error asset-topology") || strings.Contains(stdout, "checked") {
+		t.Errorf("check -no-degenerate: exit %d\n%s", code, stdout)
+	}
+	// A preset judges the most of them itself, and still warns of flat triangles.
+	code, stdout, _ = clitest1.RunCapture(t, "check", flat, "-budget", "desktop")
+	if code != clicore.ExitOK || !strings.Contains(stdout, warning) || !strings.HasSuffix(stdout, "UVs outside 0..1, PBR values, a platform's budget; not checked: holes (-require-whole-watertight), ground contact (-require-grounded)\n") {
+		t.Errorf("check -budget desktop: exit %d\n%s", code, stdout)
+	}
+
+	var doc cliassemble3.CheckResult
+	code, stdout, _ = clitest1.RunCapture(t, "check", flat, "-require-uv", "-json")
+	clitest1.DecodeOne(t, stdout, &doc)
+	if code != clicore.ExitOK || !doc.OK || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Severity != diag.Warning || doc.Diagnostics[0].File != flat {
+		t.Errorf("check -json: exit %d, %+v", code, doc.Diagnostics)
+	}
+	if !slices.Contains(doc.Checked, "missing UVs") || len(doc.NotChecked) != 6 || doc.NotChecked[0] != (clispatial.Unchecked{What: "holes", Flag: "-require-whole-watertight"}) {
+		t.Errorf("check -json: checked %q, notChecked %+v", doc.Checked, doc.NotChecked)
+	}
+
+	// Several files get one line for all, and a broken one no claim about its geometry.
+	code, stdout, _ = clitest1.RunCapture(t, "check", clean, flat)
+	if code != clicore.ExitOK || !strings.HasSuffix(stdout, "\nok, 1 warning; "+checked+"; "+unchecked+"\n") || strings.Count(stdout, "not checked") != 1 {
+		t.Errorf("check of two models: exit %d\n%s", code, stdout)
+	}
+	junk := clitest1.WriteTestFile(t, filepath.Join(dir, "junk.glb"), "hello\n")
+	_, stdout, _ = clitest1.RunCapture(t, "check", junk, "-json")
+	if strings.Contains(stdout, `"checked"`) || strings.Contains(stdout, `"notChecked"`) {
+		t.Errorf("check of a file that is no model says what it checked:\n%s", stdout)
+	}
+}
+
+// TestCheckSourceSaysZeroAreaIsUnchecked checks that kiln check of a source file, whose triangles are not those of the file it builds, names -no-degenerate among what it did not check, and that a scene gets no such list.
+func TestCheckSourceSaysZeroAreaIsUnchecked(t *testing.T) {
+	cad := clitest1.WriteTestFile(t, filepath.Join(t.TempDir(), "box.cad.yaml"), "version: 1\nunits: mm\nmaterials: {alu: {color: '#b0b8c0'}}\nparts:\n  - {name: box, material: alu, primitive: box, size: [20, 20, 20]}\n")
+	code, stdout, stderr := clitest1.RunCapture(t, "check", cad)
+	if code != clicore.ExitOK || !strings.Contains(stdout, "ok; checked: the build, z-fighting; not checked: zero-area triangles (-no-degenerate), holes (") {
+		t.Errorf("check of a CAD file: exit %d\n%s%s", code, stdout, stderr)
+	}
+	code, stdout, _ = clitest1.RunCapture(t, "check", filepath.Join("testdata", "spin.scene.yaml"), "-json")
+	if code != clicore.ExitOK || strings.Contains(stdout, `"notChecked"`) {
+		t.Errorf("check of a scene: exit %d\n%s", code, stdout)
+	}
+	if _, stdout, _ = clitest1.RunCapture(t, "check", filepath.Join("testdata", "spin.scene.yaml")); strings.Contains(stdout, "not checked") {
+		t.Errorf("check of a scene:\n%s", stdout)
 	}
 }

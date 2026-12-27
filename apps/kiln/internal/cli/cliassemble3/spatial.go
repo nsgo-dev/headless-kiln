@@ -236,6 +236,10 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 				return err
 			}
 		}
+		doc.CheckCoverage = clispatial.ModelCoverage(path, budget)
+		if clicore.IsStandaloneModelPath(path) {
+			doc.Diagnostics = append(doc.Diagnostics, authorglb.DegenerateWarnings(path, m.Sc, budget)...)
+		}
 		doc.Diagnostics = append(doc.Diagnostics, lm.Findings(path, m.Sc, false)...)
 		cds, cr := clicore.ColliderFindings(path, m.Sc, colliderTol)
 		doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
@@ -243,7 +247,7 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 	}
 	pen.Add(&doc)
 	diag.Sort(doc.Diagnostics)
-	return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(budget.Profile))
+	return doc.finish(a, c.Json, budget.Profile)
 }
 
 // modelBudgetFindings adds to doc the findings of path held to a game-asset budget, measured on the scene budgetScene gives, the -budget preset's score and how that build used the build cache; with -fix it first repairs that scene and writes it, and holds the repaired model to the budget. When that build fails, its errors that doc lacks are added instead.

@@ -190,3 +190,20 @@ func TestNoDegenerateNonFiniteVertex(t *testing.T) {
 		t.Errorf("a quad with a loose vertex that is not a number: %v", ds)
 	}
 }
+
+// TestDegenerateFindings reports what NoDegenerate fails at the severity asked for, and nothing on a sound model.
+func TestDegenerateFindings(t *testing.T) {
+	s := assetScene([]scenemodel.Part{quadPart(1, 1, 0, scenemodel.Material{})})
+	if ds := DegenerateFindings(s, diag.Warning); len(ds) != 0 {
+		t.Errorf("a quad: %v", ds)
+	}
+	mesh := &s.Built.Drawables[0].Parts[0].Mesh
+	mesh.Indices = append(mesh.Indices, 0, 0, 1)
+	ds, gate := DegenerateFindings(s, diag.Warning), CheckBudget(s, BudgetOptions{NoDegenerate: true})
+	if len(ds) != 1 || len(gate) != 1 || ds[0].Severity != diag.Warning || gate[0].Severity != diag.Error || ds[0].Message != gate[0].Message || !strings.Contains(ds[0].Message, "1 of 3 triangles have no area") {
+		t.Errorf("a quad with a flat triangle: %v, gate %v", ds, gate)
+	}
+	if ds := DegenerateFindings(nil, diag.Warning); ds != nil {
+		t.Errorf("no scene: %v", ds)
+	}
+}

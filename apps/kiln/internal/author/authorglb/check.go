@@ -73,6 +73,8 @@ type CheckResult struct {
 	Collision    *authormeshchest.CollisionReport
 	// BudgetScore is the score from 0 to 100 of a model held to the platform profile Budget names (GameReadyFindings); nil for a scene or when it names none.
 	BudgetScore *int
+	// ModelBuilt is whether a model or source file built, so its geometry was checked; false for a scene.
+	ModelBuilt bool
 }
 
 func validateCheckOptions(opts *CheckOptions) error {
@@ -425,6 +427,7 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 	}
 
 	if sc != nil && sc.Built != nil {
+		res.ModelBuilt = true
 		if opts.MinClearance > 0 || opts.MinWall > 0 {
 			ds = append(ds, SpatialFindings(entryPath, SpatialParts(sc), loc, SpatialOptions{
 				MinClearance: opts.MinClearance,
@@ -474,6 +477,10 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 				}
 				ds, res.BudgetScore = append(ds, bds...), score
 			}
+		}
+		if kind == authorbuild.KindModel {
+			// A source file's triangles are not those of the .glb it builds, so only a finished model is judged by them unasked.
+			ds = append(ds, DegenerateWarnings(entryPath, sc, opts.Budget)...)
 		}
 		if opts.LightmapRes > 0 {
 			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, nil, nil)...)

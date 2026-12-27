@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -106,6 +107,15 @@ func modelBudget(path string, sc *sceneclothedit1.Scene, glb []byte, budget scen
 	}
 	gds, err := authorglb.GLBBudgetFindings(path, glb, budget)
 	return append(ds, gds...), score, err
+}
+
+// finish reports doc: its summary, its findings and, on a model that passed, a last line of what was checked and what was not.
+func (doc *CheckResult) finish(a *cliassemble2.App, asJSON bool, profile string) error {
+	err := a.FinishReport(asJSON, doc, &doc.JSONResult, doc.writeSummary(profile))
+	if err == nil && !asJSON {
+		clispatial.WriteCoverage(a.Stdout, doc.Diagnostics, doc.CheckCoverage)
+	}
+	return err
 }
 
 // writeSummary returns the summary kiln check writes before its findings: the -budget preset's score and what -fix wrote, then the collision summary.
