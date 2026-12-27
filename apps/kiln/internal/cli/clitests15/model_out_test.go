@@ -38,7 +38,6 @@ var modelTools = map[string][]string{
 	"meshskirt":     nil,
 	"meshsubmesh":   nil,
 	"meshtangent":   nil,
-	"meshtransform": {"-scale", "2"},
 	"split":         nil,
 	"weld":          nil,
 }

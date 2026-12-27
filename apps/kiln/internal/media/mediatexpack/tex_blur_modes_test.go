@@ -348,6 +348,8 @@ func TestTexBlurRejectsOptionsOfOtherModes(t *testing.T) {
 		{TexBlurOptions{Mode: TexBlurSpin, CenterX: math.NaN(), CenterSet: true}, "center"},
 		{TexBlurOptions{Mode: TexBlurHighPass, Premultiply: true}, "premultiply"},
 		{TexBlurOptions{Mode: TexBlurBox, LumaOnly: true}, "luma-only"},
+		{TexBlurOptions{Mode: TexBlurNormal, LumaOnly: true}, "luma-only"},
+		{TexBlurOptions{Mode: TexBlurNormal, Grayscale: true}, "grayscale"},
 		{TexBlurOptions{Mode: TexBlurUnsharp, Amount: 101, AmountSet: true}, "amount"},
 	}
 	for _, tc := range cases {
@@ -358,5 +360,52 @@ func TestTexBlurRejectsOptionsOfOtherModes(t *testing.T) {
 	}
 	if err := CheckTexBlurOptions(TexBlurOptions{Mode: TexBlurUnsharp, Amount: 20, AmountSet: true}); err != nil {
 		t.Errorf("amount 20: %v", err)
+	}
+}
+
+// TestTexBlurNormalKeepsTheFineBumps blurs a normal map whose left and right halves lean apart: the lean goes, a bump of one pixel stays and the alpha is the input's.
+func TestTexBlurNormalKeepsTheFineBumps(t *testing.T) {
+	lean := tblrTestFill(32, color.NRGBA{R: 190, G: 160, B: 220, A: 90})
+	opts := DefaultTexBlurOptions()
+	opts.Mode, opts.Radius, opts.Tile, opts.PreserveAlpha = TexBlurNormal, 3, true, false
+	out, _ := tblrTestBlur(t, lean, opts)
+	if px := out.NRGBAAt(16, 16); px != (color.NRGBA{R: 128, G: 128, B: 255, A: 90}) {
+		t.Fatalf("an even lean became %+v, want flat", px)
+	}
+	for y := range 32 {
+		for x := range 32 {
+			c := color.NRGBA{R: 150, G: 160, B: 220, A: 255}
+			if (x+y)%2 == 0 {
+				c.R = 210
+			}
+			lean.SetNRGBA(x, y, c)
+		}
+	}
+	out, _ = tblrTestBlur(t, lean, opts)
+	a, b := out.NRGBAAt(10, 10), out.NRGBAAt(11, 10)
+	if int(a.R)-int(b.R) < 40 || max(a.G, 128)-min(a.G, 128) > 8 || (int(a.R)+int(b.R))/2 < 122 || (int(a.R)+int(b.R))/2 > 134 {
+		t.Fatalf("the bumps became %+v and %+v, want them kept about 128", a, b)
+	}
+}
+
+// TestTexBlurGrayscale writes every mode's colour as grey, a high-pass layer about the same neutral 128.
+func TestTexBlurGrayscale(t *testing.T) {
+	src := tblrTestFill(24, color.NRGBA{R: 210, G: 95, B: 40, A: 200})
+	src.SetNRGBA(12, 12, color.NRGBA{R: 20, G: 220, B: 90, A: 200})
+	for _, mode := range []TexBlurMode{TexBlurGaussian, TexBlurUnsharp, TexBlurHighPass} {
+		opts := DefaultTexBlurOptions()
+		opts.Mode, opts.Grayscale = mode, true
+		out, rep := tblrTestBlur(t, src, opts)
+		if !rep.Grayscale {
+			t.Fatalf("%s report: %+v", mode, rep)
+		}
+		for _, p := range [][2]int{{0, 0}, {12, 12}, {13, 12}} {
+			if px := out.NRGBAAt(p[0], p[1]); px.R != px.G || px.G != px.B || px.A != 200 {
+				t.Errorf("%s at %v is %+v, want grey", mode, p, px)
+			}
+		}
+		if px := out.NRGBAAt(0, 0); mode == TexBlurHighPass && px.R != 128 {
+			t.Errorf("flat high-pass area is %+v, want 128", px)
+		}
 	}
 }

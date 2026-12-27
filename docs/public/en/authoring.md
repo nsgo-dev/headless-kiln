@@ -150,8 +150,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `hull` | `meshcollider`, `collider` and `proxy` |
 | `optimize` | `meshoptimize` |
 | `lodgen` | `meshlod` |
-| `pivot` | `meshpivot`, `meshcenter` and `fitscale` |
-| `meshtransform` | `meshscale` and `meshrot` |
+| `pivot` | `meshpivot`, `meshcenter`, `fitscale`, `meshscale`, `meshrot` and `meshtransform` |
 | `navmesh` | `meshnavmesh` |
 | `smooth` | `meshrelax` |
 | `edgesplit` | `meshcrease` |
@@ -317,7 +316,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex gradient` | `texramp` |
 | `gen tex shader` | `texmatcap` |
 | `texpack` | `orm` and `texormpack` |
-| `texblur` | `texblur2d`, `texbilateral`, `texsharpen` and `texfilter` |
+| `texblur` | `texblur2d`, `texbilateral`, `texsharpen`, `texfilter` and `texdetail` |
 | `texsrgb` | `texgamma` |
 | `texlut` | `texhald` and `lens` |
 | `texcolorgrade` | `texgrade` |
@@ -414,6 +413,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen kit jungle` | `sanctuary` |
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |
+| `texatlas` | `psd` |
 
 ## Scene files
 
@@ -4649,10 +4649,10 @@ kiln aseprite export out/hero.json -o hero.aseprite
 
 ### Photoshop and OpenRaster files
 
-`kiln psd` imports a layered Photoshop `.psd` or OpenRaster `.ora` file (Krita, GIMP, MyPaint) without either program installed, as Unity's 2D PSD Importer and Spine's PhotoshopToSpine do: each shown pixel layer becomes a sprite trimmed to its opaque pixels that keeps its place on the canvas, packed onto one sheet with the metadata formats of `kiln texatlas`. `kiln texatlas` and `kiln rig2d -in` read the same files.
+`kiln texatlas` imports a layered Photoshop `.psd` or OpenRaster `.ora` file (Krita, GIMP, MyPaint) without either program installed, as Unity's 2D PSD Importer and Spine's PhotoshopToSpine do: each shown pixel layer becomes a sprite trimmed to its opaque pixels that keeps its place on the canvas, packed onto one sheet, beside other sprites or alone. `kiln rig2d -in` reads the same files.
 
 ```sh
-kiln psd hero.psd -o sprites/hero.png -atlas-format phaser -rig2d sprites/hero.skeleton.yaml
+kiln texatlas hero.psd -out-dir sprites -name hero -layer-names -atlas-format phaser -rig2d sprites/hero.skeleton.yaml
 kiln rig2d -in hero.psd -skeleton sprites/hero.skeleton.yaml -engine spine,godot -o rigs/hero
 kiln texatlas hero.psd icons/ -out-dir out -groups flatten
 ```
@@ -4661,7 +4661,7 @@ kiln texatlas hero.psd icons/ -out-dir out -groups flatten
 - A layer's opacity, a `.psd` layer's fill opacity and its groups' opacities multiply into its alpha, and colours stay non-premultiplied. Blend modes, layer effects, masks and clipping are not applied, adjustment and fill layers are skipped, and smart objects and text layers keep the pixels Photoshop rendered for them; each gives a warning naming the layer.
 - `-groups parts`, the default, merges each top-level group into one sprite named after it; `skins` makes each a skin whose layers are sprites named `<skin>/<layer>`; `flatten` makes every layer its own sprite. `-hidden skip` leaves hidden layers and groups out and `keep` imports them as if shown. A name already taken becomes the layer's group path joined by `_`.
 - Layer-name tags follow PhotoshopToSpine: `[ignore]` leaves a layer or group out, `[merge]` merges a group into one sprite whatever `-groups` says, and `[skin]` makes a group a skin. Every bracketed tag is stripped from the name; the others give a warning.
-- `-json` reports each sprite's layer path, canvas rectangle and sheet frame, the layers skipped and why, and the warnings. `-rig2d` writes a skeleton file for `kiln rig2d`: a root bone at the bottom centre of the canvas and, in draw order, a bone per part from the centre of its pixels up to their top, the only bone moving it. `kiln rig2d` rigs the sprites outside skins and the topmost skin's, with the same `-groups` and `-hidden`; `kiln texatlas` names each sprite `<file>/<sprite>`.
+- `-json` reports each sprite's sheet frame and, under `documents`, its layer path and canvas rectangle, the layers skipped and why, and the warnings. `-rig2d` writes a skeleton file for `kiln rig2d`: a root bone at the bottom centre of the canvas and, in draw order, a bone per part from the centre of its pixels up to their top, the only bone moving it. `kiln rig2d` rigs the sprites outside skins and the topmost skin's, with the same `-groups` and `-hidden`; A sprite is named `<file>/<sprite>`, or `<sprite>` alone with `-layer-names`.
 
 ### Texture atlases
 
@@ -4868,7 +4868,7 @@ kiln rig2d -in hero.aseprite -skeleton hero.skeleton.yaml -engine spine,godot,un
 kiln rig2d -in hero.aseprite -skeleton hero.skeleton.yaml -engine spine,nsgo -clips walk,run,jump,attack -sheet -json
 ```
 
-- A PNG is one part; an Aseprite file gives a part per visible layer of `-frame`, back to front, and a `.psd` or `.ora` file the parts `kiln psd` makes of it, each its own slot and Polygon2D. Every part's outline is traced and simplified as `kiln spritephysics` does (`-threshold`, `-min-area`, `-tolerance`), its long edges split and a triangular lattice of interior vertices laid every `-spacing` pixels, then triangulated with the outlines as constraints (constrained Delaunay on a 1/64-pixel grid with exact predicates), so the same input always gives the same mesh. Each island of a part, such as a hand drawn apart from its arm, is a region of the mesh with its own outline and weights; islands under `-min-area` are left out with a warning.
+- A PNG is one part; an Aseprite file gives a part per visible layer of `-frame`, back to front, and a `.psd` or `.ora` file the parts `kiln texatlas` makes of it, each its own slot and Polygon2D. Every part's outline is traced and simplified as `kiln spritephysics` does (`-threshold`, `-min-area`, `-tolerance`), its long edges split and a triangular lattice of interior vertices laid every `-spacing` pixels, then triangulated with the outlines as constraints (constrained Delaunay on a 1/64-pixel grid with exact predicates), so the same input always gives the same mesh. Each island of a part, such as a hand drawn apart from its arm, is a region of the mesh with its own outline and weights; islands under `-min-area` are left out with a warning.
 - The skeleton file (`kiln spec skeleton2d` lists its keys) lists `bones`, each with a `name`, a `parent` (none for the one root) and `head` and `tail` points in pixels from the canvas's top left, y down; `parts`, keyed by part name, may limit a part to some `bones` and name its slot's `bone`, otherwise the bone carrying most of its weight. Without `-skeleton`, a one-part sprite's skeleton is guessed from its silhouette's medial axis and written as `<name>.skeleton.yaml` to edit and rerun: bumps shorter than the silhouette is thick are dropped, and limbs are cut where they bend and into fifths of its size, with the root at the point nearest its centroid.
 - Weights are bone heat (Baran and Popović 2007): each bone's weight diffuses along the mesh from the vertices that see it as their nearest bone without leaving the part, so weight does not leak across gaps between an arm and the body. Each vertex keeps its `-influences` heaviest bones (at most 4) above `-min-weight`, normalized.
 - The skeleton's origin is the root bone's head. Spine gets `<name>.spine.json` (4.x, y up) with a weighted mesh attachment per slot and `<name>.atlas`; a Spine mesh has a single hull, so a part's second and later regions get slots of their own after it, `<part>-2` and on, on the same bone and region of the atlas. Godot gets `<name>.tscn`, with the Bone2D rests set to the setup pose and one Polygon2D per part holding every region, its first region's outline first and the other vertices counted as internal, which only the editor's outline uses; Unity `<name>.unity.json` and `KilnRig2D.cs`, an editor script that makes each part a sprite of the page pivoted at the origin and sets its bones and weighted mesh, every region's outline among its edges, through the 2D Animation package's data providers, after which a SpriteSkin's Create Bones builds the transforms. NSGo Game gets `<name>.skel.yaml`, a skeletal rig with one weighted mesh attachment per part, and `<name>.json`, the TexturePacker atlas its frames name. `-preview` draws the parts with the mesh tinted by bone weights and the bones over it.

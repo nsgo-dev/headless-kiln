@@ -79,6 +79,27 @@ func ParsePivotOriginY(s string) (PivotOriginY, error) {
 	}
 }
 
+// PivotAbout is the point that PivotOptions' scales and rotations keep in place under PivotOriginKeep.
+type PivotAbout string
+
+const (
+	PivotAboutOrigin       PivotAbout = "origin"
+	PivotAboutCenter       PivotAbout = "center"
+	PivotAboutBottomCenter PivotAbout = "bottom-center"
+)
+
+// ParsePivotAbout parses an -about value; empty is the origin.
+func ParsePivotAbout(s string) (PivotAbout, error) {
+	switch v := PivotAbout(strings.ToLower(strings.TrimSpace(s))); v {
+	case "":
+		return PivotAboutOrigin, nil
+	case PivotAboutOrigin, PivotAboutCenter, PivotAboutBottomCenter:
+		return v, nil
+	default:
+		return "", fmt.Errorf("want origin, center or bottom-center, got %q", s)
+	}
+}
+
 // PivotFitAxis selects the extent -fit-size matches.
 type PivotFitAxis string
 
@@ -135,6 +156,12 @@ type PivotOptions struct {
 	RotateYDeg float64
 	// AxisConvert turns or mirrors the model by one of authorcore.AxisConvertPresets before RotateYDeg, such as z-up-to-y-up for raw Z-up coordinates; empty is none.
 	AxisConvert string
+	// AxisScale scales each axis by its own factor after AxisConvert, before the rotations; a negative factor mirrors and all zero is 1,1,1.
+	AxisScale [3]float64
+	// RotateDeg turns the mesh about X, then Y, then Z in degrees after AxisScale, before RotateYDeg.
+	RotateDeg [3]float64
+	// About is the point the scales and rotations keep in place when Origin is PivotOriginKeep: origin (the default), or the center or bottom-center of the bounds before them.
+	About PivotAbout
 	// Offset is an optional explicit translation applied after -origin.
 	Offset [3]float64
 	// Cursor is the world-space point moved to (0, 0, 0) when Origin is PivotOriginCursor.
@@ -213,6 +240,25 @@ func (o *PivotOptions) Normalize() (float64, error) {
 	if math.IsNaN(o.RotateYDeg) || math.IsInf(o.RotateYDeg, 0) {
 		return 0, fmt.Errorf("pivot: rotate-y must be finite, got %v", o.RotateYDeg)
 	}
+	if o.AxisScale == ([3]float64{}) {
+		o.AxisScale = [3]float64{1, 1, 1}
+	}
+	for i := range 3 {
+		if c := o.AxisScale[i]; math.IsNaN(c) || math.IsInf(c, 0) || c == 0 {
+			return 0, fmt.Errorf("pivot: scale component %d must be finite and not 0, got %v", i+1, c)
+		}
+		if c := o.RotateDeg[i]; math.IsNaN(c) || math.IsInf(c, 0) {
+			return 0, fmt.Errorf("pivot: rotate component %d must be finite, got %v", i+1, c)
+		}
+	}
+	about, err := ParsePivotAbout(string(o.About))
+	if err != nil {
+		return 0, fmt.Errorf("pivot: invalid about: %w", err)
+	}
+	if about != PivotAboutOrigin && origin != PivotOriginKeep {
+		return 0, fmt.Errorf("pivot: about %s needs the origin kept, not moved to %s", about, origin)
+	}
+	o.About = about
 	for i, c := range o.Offset {
 		if math.IsNaN(c) || math.IsInf(c, 0) {
 			return 0, fmt.Errorf("pivot: offset component %d must be finite, got %v", i+1, c)
@@ -244,7 +290,10 @@ type PivotReport struct {
 	// ScaleApplied is the uniform scale, left out when Stretch scaled each axis on its own.
 	ScaleApplied float64 `json:"scaleApplied,omitempty"`
 	// ScaleFactor is the scale of each axis when Stretch scaled them on their own.
-	ScaleFactor     *[3]float64 `json:"scaleFactor,omitempty"`
+	ScaleFactor *[3]float64 `json:"scaleFactor,omitempty"`
+	// AxisScale is the scale of each axis before the rotations, on top of ScaleApplied, when they differ or mirror.
+	AxisScale       *[3]float64 `json:"axisScale,omitempty"`
+	RotateDeg       *[3]float64 `json:"rotateDeg,omitempty"`
 	RotateYDeg      float64     `json:"rotateYDeg"`
 	AxisConvert     string      `json:"axisConvert,omitempty"`
 	Shift           [3]float64  `json:"shift"`
@@ -330,10 +379,33 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 	rep.FlippedParts = flippedParts
 
 	// 2. Apply axis/facing orientation before scale/origin so fit-height and bounding pivots use the final orientation.
+	turn := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} // what the model is turned and scaled by, for About
 	if _, m, _ := authorcore.ParseAxisConvert(opts.AxisConvert); opts.AxisConvert != "none" {
 		pivApplyAxisConvert(b, m)
+		turn = m
+	}
+	if opts.AxisScale != [3]float64{1, 1, 1} {
+		mirror, size := [3][3]float64{}, [3]float64{}
+		for i, c := range opts.AxisScale {
+			mirror[i][i], size[i] = math.Copysign(1, c), math.Abs(c)
+			for j := range 3 {
+				turn[i][j] *= c
+			}
+		}
+		if mirror != [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
+			pivApplyAxisConvert(b, mirror)
+		}
+		pivApplyScale(b, size)
+		rep.AxisScale = &opts.AxisScale
+	}
+	if opts.RotateDeg != [3]float64{} {
+		m := authorcore.EulerXYZ(opts.RotateDeg)
+		pivApplyAxisConvert(b, m)
+		turn = authorcore.Mul3x3(m, turn)
+		rep.RotateDeg = &opts.RotateDeg
 	}
 	if opts.RotateYDeg != 0 {
+		turn = authorcore.Mul3x3(authorcore.EulerXYZ([3]float64{0, opts.RotateYDeg, 0}), turn)
 		pivApplyRotateY(b, opts.RotateYDeg)
 	}
 
@@ -425,6 +497,19 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 		}
 	} else if opts.Origin == PivotOriginCursor {
 		shift = [3]float64{-opts.Cursor[0], -opts.Cursor[1], -opts.Cursor[2]}
+	}
+
+	if opts.About != PivotAboutOrigin {
+		lo, hi := rep.BoundsBefore.Min, rep.BoundsBefore.Max
+		at := [3]float64{0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2])}
+		if opts.About == PivotAboutBottomCenter {
+			at[1] = lo[1]
+		}
+		for i := range 3 {
+			if opts.OriginY == PivotOriginYFromOrigin || i != 1 {
+				shift[i] += at[i] - scale[i]*(turn[i][0]*at[0]+turn[i][1]*at[1]+turn[i][2]*at[2])
+			}
+		}
 	}
 
 	shift[0] += opts.Offset[0]

@@ -25,7 +25,7 @@ import (
 var TexatlasCommand = &cliassemble2.Command{
 	Name:    "texatlas",
 	Args:    "<dir|png|psd|ora...>",
-	Summary: "Pack 2D sprites, icons and VFX frames into a MaxRects or polygon texture atlas with multi-engine metadata",
+	Summary: "Pack 2D sprites, icons and VFX frames, or the layers of a Photoshop .psd or OpenRaster .ora file (Krita, GIMP) as parts or skins with a kiln rig2d skeleton, into a MaxRects or polygon texture atlas with multi-engine metadata",
 	Define:  defineTexAtlas,
 }
 
@@ -55,8 +55,27 @@ type TexatlasResult struct {
 	RectArea    int    `json:"rectArea,omitempty"`
 	// Pages lists every page of every scale when -multipack or -scales is given; the fields above describe the first.
 	Pages []texatlasPage `json:"pages,omitempty"`
+	// Documents describes each .psd and .ora input: its layers, its sprites in draw order with their place on its canvas, and the layers left out.
+	Documents []TexatlasDocument `json:"documents,omitempty"`
+	// Rig2d is the -rig2d skeleton file.
+	Rig2d string `json:"rig2d,omitempty"`
 	// Warnings are what reading .psd and .ora inputs read past or could not apply, naming the file and layer.
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// TexatlasDocument is one .psd or .ora input in the -json result.
+type TexatlasDocument struct {
+	Input string `json:"input"`
+	// Format is psd or ora; Depth and ColorMode are a .psd file's.
+	Format    string `json:"format"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Depth     int    `json:"depth,omitempty"`
+	ColorMode string `json:"colorMode,omitempty"`
+	// Layers counts the layers and groups read.
+	Layers  int                   `json:"layers"`
+	Sprites []layersprite.Sprite  `json:"sprites"`
+	Skipped []layersprite.Skipped `json:"skipped,omitempty"`
 }
 
 type texatlasPage struct {
@@ -90,6 +109,8 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		polyVerts int
 		threshold float64
 		dilateArg string
+		bareNames bool
+		rigPath   string
 		asJSON    bool
 		lo        = layersprite.DefaultOptions()
 	)
@@ -112,6 +133,8 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&threshold, "threshold", mediasprite.DefaultCardfitThreshold, "-polygon: alpha `fraction` (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it")
 	fs.StringVar(&dilateArg, "dilate", "1px", fmt.Sprintf("-polygon: grow the opaque area by this many `pixels` (0-%d, rounded up to whole pixels) before fitting the outline, as kiln cardfit does", mediasprite.MaxCardfitDilate))
 	lo.Define(fs, ".psd/.ora inputs: ")
+	fs.BoolVar(&bareNames, "layer-names", false, ".psd/.ora inputs: name each sprite after its layer alone instead of <file>/<layer>")
+	fs.StringVar(&rigPath, "rig2d", "", "also write a kiln rig2d skeleton `file` (.skeleton.yaml) of the one .psd or .ora input's parts in draw order, each on a bone from its centre, which kiln rig2d -in <file> -skeleton reads")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -185,14 +208,34 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if len(paths) == 0 {
 			return fmt.Errorf("no .png sprite files found in inputs")
 		}
+		if rigPath != "" {
+			docs := 0
+			for _, p := range paths {
+				if layersprite.Supported(p) {
+					docs++
+				}
+				if filepath.Clean(p) == filepath.Clean(rigPath) {
+					return clicore.Usagef("-rig2d %s would overwrite an input; name another file", rigPath)
+				}
+			}
+			if docs != 1 {
+				return clicore.Usagef("-rig2d writes the skeleton of one .psd or .ora input, got %d", docs)
+			}
+		}
 
 		inputs := make([]mediasprite.SpriteAtlasInput, 0, len(paths))
-		var warnings []string
+		var (
+			warnings  []string
+			documents []TexatlasDocument
+			skeleton  []byte
+		)
+		// A layer is packed from its own pixels and put back in its place afterwards where nothing else looks at the canvas around it, which keeps a document of many layers small in memory.
+		ownPixels := trim && !polygon && variants[0] == 0
+		places := map[string]mediasprite.SpriteAtlasEntry{}
 		for _, p := range paths {
 			base := filepath.Base(p)
 			stem := strings.TrimSuffix(base, filepath.Ext(base))
 			if layersprite.Supported(p) {
-				// Each sprite is packed from its whole canvas, so trimming keeps its place in the document.
 				doc, err := layersprite.ReadFile(p)
 				if err != nil {
 					return err
@@ -206,7 +249,22 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 					warnings = append(warnings, p+": "+w)
 				}
 				for _, s := range res.Sprites {
-					inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: stem + "/" + s.Name, Image: res.Canvas(s)})
+					name := stem + "/" + s.Name
+					if bareNames {
+						name = s.Name
+					}
+					if !ownPixels {
+						inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: name, Image: res.Canvas(s)})
+						continue
+					}
+					inputs = append(inputs, mediasprite.SpriteAtlasInput{Name: name, Image: s.Image})
+					places[name] = mediasprite.SpriteAtlasEntry{SpriteSourceSize: mediasprite.SpriteRect{X: s.X, Y: s.Y, W: s.W, H: s.H}, SourceSize: mediasprite.SpriteSize{W: res.Width, H: res.Height}, Trimmed: s.W != res.Width || s.H != res.Height}
+				}
+				documents = append(documents, TexatlasDocument{Input: p, Format: doc.Format, Width: doc.Width, Height: doc.Height, Depth: doc.Depth, ColorMode: doc.ColorMode, Layers: res.Layers, Sprites: res.Sprites, Skipped: res.Skipped})
+				if rigPath != "" {
+					if skeleton, err = res.Skeleton().Marshal(); err != nil {
+						return err
+					}
 				}
 				continue
 			}
@@ -254,6 +312,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			for _, p := range v.pages {
 				p.Scale = s
+				placeLayers(p, places)
 			}
 			packed = append(packed, v)
 		}
@@ -344,7 +403,17 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Packing:      res.Packing,
 			PolygonArea:  res.PolygonArea,
 			RectArea:     res.RectArea,
+			Documents:    documents,
 			Warnings:     warnings,
+		}
+		if rigPath != "" {
+			if err := os.MkdirAll(filepath.Dir(rigPath), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(rigPath, skeleton); err != nil {
+				return err
+			}
+			doc.Rig2d = rigPath
 		}
 		for _, p := range packed[0].pages {
 			doc.Aliases += p.Aliases
@@ -360,6 +429,15 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			for _, warn := range doc.Warnings {
 				fmt.Fprintf(a.Stderr, "kiln texatlas: warning: %s\n", warn)
+			}
+			for _, d := range doc.Documents {
+				fmt.Fprintf(w, "%s: %d sprites from %d layers of %dx%d (%s), %d skipped\n", d.Input, len(d.Sprites), d.Layers, d.Width, d.Height, d.Format, len(d.Skipped))
+				for _, s := range d.Skipped {
+					fmt.Fprintf(w, "  skipped %s (%s)\n", s.Layer, s.Reason)
+				}
+			}
+			if doc.Rig2d != "" {
+				fmt.Fprintf(w, "skeleton -> %s\n", doc.Rig2d)
 			}
 			switch {
 			case doc.Packing == mediasprite.SpritePackingPolygon:
@@ -379,6 +457,23 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				fmt.Fprintf(w, "  %dx%d, %d sprites, %.1f%% efficiency -> %s, %s\n", p.Width, p.Height, p.Count, p.Efficiency, p.Image, p.MetaFile)
 			}
 		})
+	}
+}
+
+// placeLayers records the place of each packed layer in its document, as trimming a canvas-sized sprite would have: its rectangle within the canvas and the canvas as its source size.
+func placeLayers(page *mediasprite.SpriteAtlasResult, places map[string]mediasprite.SpriteAtlasEntry) {
+	if len(places) == 0 {
+		return
+	}
+	for i := range page.Entries {
+		e := &page.Entries[i]
+		if p, ok := places[e.Name]; ok {
+			page.SourceArea += p.SourceSize.W*p.SourceSize.H - e.SourceSize.W*e.SourceSize.H
+			e.SpriteSourceSize, e.SourceSize, e.Trimmed = p.SpriteSourceSize, p.SourceSize, p.Trimmed
+		}
+	}
+	if page.SourceArea > 0 {
+		page.TrimSavedPct = math.Round((1-float64(page.PackedArea)/float64(page.SourceArea))*10000) / 100
 	}
 }
 

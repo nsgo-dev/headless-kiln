@@ -20,8 +20,3 @@ var Generators = []*clikit.Command{
 	MeshtruckCommand,
 	MeshtrumpetCommand,
 }
-
-// Tools are the package's commands that work on an input model; kiln's command table lists them.
-var Tools = []*clikit.Command{
-	MeshtransformCommand,
-}

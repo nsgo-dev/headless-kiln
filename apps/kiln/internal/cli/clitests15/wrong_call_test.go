@@ -108,7 +108,6 @@ func TestEmptyEditIsUsage(t *testing.T) {
 		{"extrude -style voxel -o out.glb", "-style needs -image"},
 		{"extrude -pivot center -o out.glb", "-pivot needs -image"},
 		{"lattice cube.glb -o out.glb", none},
-		{"meshtransform cube.glb -o out.glb", none},
 		{"texchannel in.png -o out.png", none},
 		{"texchannelmix in.png -o out.png", none},
 		{"texcolorgrade in.png -o out.png", none},

@@ -143,7 +143,7 @@ func TestPivotCLICursorAndUsageErrors(t *testing.T) {
 		{"pivot", inPath, "-origin", "invalid"},
 		{"pivot", inPath, "-units", "parsec"},
 		{"pivot", inPath, "-scale", "0"},
-		{"pivot", inPath, "-scale", "-2"},
+		{"pivot", inPath, "-scale", "1,2"},
 		{"pivot", inPath, "-fit-height", "-1"},
 		{"pivot", inPath, "-offset", "1,2"},
 		{"pivot", inPath, "-offset", "1,bad,3"},
@@ -308,11 +308,75 @@ func TestPivotFitUsage(t *testing.T) {
 		{"-fit-box 1,0,2", "-fit-box"},
 		{"-fit-box 1,2,3 -fit-height 1", "-fit-box"},
 		{"-fit-size 2 -scale 3", "-scale"},
+		{"-scale 1,0,1", "-scale"},
+		{"-scale 1,2", "-scale"},
+		{"-scale NaN", "-scale"},
+		{"-rotate 0,Inf,0", "-rotate"},
+		{"-rotate 0,90,0 -rotate-y 90", "-rotate-y"},
+		{"-origin keep -about top-center", "-about"},
+		{"-about center", "-origin keep"},
+		{"-keep-nodes -snap-grid 0.1", "-keep-nodes"},
 		{"-apply-transforms=false", "-apply-transforms was removed"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"pivot", in}, strings.Fields(tc.flags)...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {
 			t.Errorf("pivot %s: exit %d, want a usage error naming %q:\n%s", tc.flags, code, tc.want, stderr)
+		}
+	}
+}
+
+// TestPivotTakesOverMeshtransform moves a box 100 wide, 200 tall and 50 deep that stands on the ground at x 0 to 100 and z 0 to 50, with the flags pivot took over from meshtransform.
+func TestPivotTakesOverMeshtransform(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "box.obj")
+	obj := "v 0 0 0\nv 100 0 0\nv 100 200 0\nv 0 200 0\nv 0 0 50\nv 100 0 50\nv 100 200 50\nv 0 200 50\nf 4 3 2 1\nf 5 6 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n"
+	if err := os.WriteFile(in, []byte(obj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const ft = 0.3048
+	for _, tc := range []struct {
+		flags    string
+		min, max [3]float64
+	}{
+		// Centimetres, Z up, mirrored in x, a quarter turn and an offset, set back on the ground.
+		{"-units cm-to-m -axis-convert z-up-to-y-up -scale -1,1,1 -rotate 0,90,0 -offset 1,5,2 -origin-y bottom", [3]float64{-1, 5, 2}, [3]float64{1, 5.5, 3}},
+		// Feet to metres about the bottom center, a quarter turn by the preset.
+		{"-units ft-to-m -axis-convert quarter-y -about bottom-center", [3]float64{50 - 25*ft, 0, 25 - 50*ft}, [3]float64{50 + 25*ft, 200 * ft, 25 + 50*ft}},
+		{"-scale 2 -about center", [3]float64{-50, -100, -25}, [3]float64{150, 300, 75}},
+		{"-scale 0.01", [3]float64{}, [3]float64{1, 2, 0.5}},
+	} {
+		for _, keep := range []string{"", " -keep-nodes"} {
+			t.Run(tc.flags+keep, func(t *testing.T) {
+				out := filepath.Join(dir, "out.glb")
+				args := append([]string{"pivot", in, "-origin", "keep", "-o", out, "-json"}, strings.Fields(tc.flags+keep)...)
+				if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+					t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
+				}
+				sc, _, err := climesh.LoadMeshInput(out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				part := sc.Built.Drawables[0].Parts[0]
+				inf := math.Inf(1)
+				lo, hi, volume := [3]float64{inf, inf, inf}, [3]float64{-inf, -inf, -inf}, 0.0
+				for _, p := range part.Mesh.Positions {
+					for k, v := range [3]float32{p.X, p.Y, p.Z} {
+						lo[k], hi[k] = min(lo[k], float64(v)), max(hi[k], float64(v))
+					}
+				}
+				for i := 0; i+2 < len(part.Mesh.Indices); i += 3 {
+					a, b, c := part.Mesh.Positions[part.Mesh.Indices[i]], part.Mesh.Positions[part.Mesh.Indices[i+1]], part.Mesh.Positions[part.Mesh.Indices[i+2]]
+					volume += float64(a.Dot(b.Cross(c))) / 6
+				}
+				for k := range 3 {
+					if math.Abs(lo[k]-tc.min[k]) > 1e-3 || math.Abs(hi[k]-tc.max[k]) > 1e-3 {
+						t.Fatalf("bounds %v to %v, want %v to %v", lo, hi, tc.min, tc.max)
+					}
+				}
+				if want := (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]); math.Abs(volume-want) > want*1e-3 {
+					t.Fatalf("signed volume %g, want %g: the triangles are wound inside out", volume, want)
+				}
+			})
 		}
 	}
 }

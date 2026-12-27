@@ -2,10 +2,11 @@ package authorcore
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
-// UnitPresets names the unit conversions kiln meshtransform and kiln pivot share, in help order, each with the factor it scales positions by.
+// UnitPresets names the unit conversions of kiln pivot, in help order, each with the factor it scales positions by.
 var UnitPresets = []struct {
 	Name   string
 	Factor float64
@@ -19,7 +20,7 @@ var UnitPresets = []struct {
 	{"ft-to-m", 0.3048},
 }
 
-// unitPresetAliases maps the names one of the two commands took before they shared UnitPresets to the shared name.
+// unitPresetAliases maps older names to those of UnitPresets.
 var unitPresetAliases = map[string]string{"": "none", "m": "none", "inch-to-m": "in-to-m"}
 
 // UnitPresetNames lists the UnitPresets names, comma-separated, for help text.
@@ -45,7 +46,7 @@ func ParseUnitPreset(s string) (string, float64, error) {
 	return "", 0, fmt.Errorf("units %q must be one of %s", s, UnitPresetNames())
 }
 
-// AxisConvertPresets names the axis conversions kiln meshtransform and kiln pivot share, in help order, each as the row-major matrix it applies to positions.
+// AxisConvertPresets names the axis conversions of kiln pivot, in help order, each as the row-major matrix it applies to positions.
 var AxisConvertPresets = []struct {
 	Name   string
 	Matrix [3][3]float64
@@ -85,4 +86,44 @@ func ParseAxisConvert(s string) (string, [3][3]float64, error) {
 		}
 	}
 	return "", [3][3]float64{}, fmt.Errorf("axis-convert %q must be one of %s", s, AxisConvertNames())
+}
+
+// EulerXYZ returns the row-major matrix that turns by deg degrees about X, then Y, then Z; quarter turns are exact.
+func EulerXYZ(deg [3]float64) [3][3]float64 {
+	sx, cx := sinCosDeg(deg[0])
+	sy, cy := sinCosDeg(deg[1])
+	sz, cz := sinCosDeg(deg[2])
+	rx := [3][3]float64{{1, 0, 0}, {0, cx, -sx}, {0, sx, cx}}
+	ry := [3][3]float64{{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}}
+	rz := [3][3]float64{{cz, -sz, 0}, {sz, cz, 0}, {0, 0, 1}}
+	return Mul3x3(rz, Mul3x3(ry, rx))
+}
+
+// Mul3x3 returns the product a*b of two row-major matrices, which applies b first.
+func Mul3x3(a, b [3][3]float64) [3][3]float64 {
+	var out [3][3]float64
+	for i := range 3 {
+		for j := range 3 {
+			out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
+		}
+	}
+	return out
+}
+
+func sinCosDeg(deg float64) (sin, cos float64) {
+	rem := math.Mod(deg, 360)
+	if rem < 0 {
+		rem += 360
+	}
+	switch rem {
+	case 0:
+		return 0, 1
+	case 90:
+		return 1, 0
+	case 180:
+		return 0, -1
+	case 270:
+		return -1, 0
+	}
+	return math.Sincos(deg * math.Pi / 180)
 }

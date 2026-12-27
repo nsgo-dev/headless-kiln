@@ -288,4 +288,9 @@ texpack-dilate | dilate -margin 3 -o out.png sprite.png
 texpack-flip-y | texchannel -flip-y -o out.png base.png
 texpack-renormalize | texnormalfix -keep-alpha -o out.png base.png
 texpack-strength | texnormalfix -flip-y -strength 2 -keep-alpha -o out.png base.png
+freq-overlay | texblur -mode highpass -radius 4 -wrap -o out.png color.png
+freq-overlay-gray | texblur -mode highpass -radius 1.5 -amount 1.7 -grayscale -o out.png color.png
+freq-enhance | texblur -mode unsharp -radius 2 -amount 0.8 -wrap -o out.png color.png
+freq-lowpass-gray | texblur -radius 2 -grayscale -wrap -o out.png color.png
+freq-normal | texblur -mode normal -radius 1 -amount 1.3 -o out.png base.png
 `

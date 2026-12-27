@@ -19,14 +19,13 @@ import (
 
 // badModelFlags are what a command needs beside a model and -o before it reads the model.
 var badModelFlags = map[string][]string{
-	"camera":        {"-preset", "isometric"},
-	"collision":     {"-mode", "hull"},
-	"gridfill":      {"-spacing", "1"},
-	"meshextrude":   {"-distance", "0.1"},
-	"meshflatten":   {"-axis", "y"},
-	"meshinflate":   {"-amount", "0.1"},
-	"meshtransform": {"-scale", "2"},
-	"vcolor":        {"-bake", "ao"},
+	"camera":      {"-preset", "isometric"},
+	"collision":   {"-mode", "hull"},
+	"gridfill":    {"-spacing", "1"},
+	"meshextrude": {"-distance", "0.1"},
+	"meshflatten": {"-axis", "y"},
+	"meshinflate": {"-amount", "0.1"},
+	"vcolor":      {"-bake", "ao"},
 }
 
 // modelArg is a usage line that is one model file.
