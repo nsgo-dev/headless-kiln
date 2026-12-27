@@ -125,7 +125,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `wire` | `meshwireframe` and `truss` |
 | `remesh` | `meshremesh` |
 | `weld` | `meshweld` |
-| `meshclean` | `meshrepair` and `meshnormalize` |
+| `meshclean` | `meshrepair`, `meshnormalize` and `seam` |
 | `wnormals` | `meshnormal` |
 | `cap` | `meshcap` |
 | `mirror` | `meshmirror`, `meshsymmetry` and `symmetrize` |

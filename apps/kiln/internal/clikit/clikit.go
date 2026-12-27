@@ -535,7 +535,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"prompts":                {"bg": "bg-color"},
 	"retargetmap":            {"map": "pair-map", "bonemap": "map-out"},
 	"score":                  {"dir": "renders-dir"},
-	"seam":                   {"weld": "weld-tol", "recalc-normals": "fix-winding", "keep-uv-seams": "ignore-seams"},
 	"settle":                 {"restitution": "bounciness"},
 	"gen tex shader":         {"out-dir": "o", "preset": "finish"},
 	"shape":                  {"time": "t"},
@@ -762,7 +761,6 @@ var RenamedFlagNotes = map[string]string{
 	"corrective -time":            frameNote,
 	"dqs -time":                   frameNote,
 	"pose -time":                  frameNote,
-	"seam -keep-uv-seams":         "it has the opposite sense, so -keep-uv-seams is -ignore-seams=false",
 	"texemboss -angle":            "it counts clockwise from the top as texbevel's -light-angle does, so the old -angle A is -light-angle 90-A and the old default 135, top-left, is 315",
 }
 

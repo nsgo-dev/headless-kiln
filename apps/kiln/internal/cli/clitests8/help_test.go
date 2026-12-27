@@ -96,7 +96,7 @@ var helpEverydayTasks = []struct {
 	task string
 	want []string
 }{
-	{"some faces show up black or inside out", []string{"meshflip", "seam", "meshclean", "mesh"}},
+	{"some faces show up black or inside out", []string{"meshflip", "meshclean", "mesh"}},
 	{"cut this down to 5000 triangles", []string{"meshdecimate", "mesh", "lowpoly", "budgetfit"}},
 	{"I only modelled the left side, make the right", []string{"mirror", "mesh"}},
 	{"round off the sharp corners of my crate", []string{"bevel", "stack"}},
@@ -157,7 +157,7 @@ var helpEverydayTasks = []struct {
 	{"白色大理石地板", []string{"gen tex marble", "gen tex marbletile"}},
 	{"寿司店里的摆设", []string{"gen kit sushi", "gen kit izakaya"}},
 	{"copy one fence post twenty times in a row", []string{"array", "mesh", "meshinst", "curve", "pathplace"}},
-	{"my scan has gaps in it, close them up", []string{"cap", "seam", "gridfill", "mesh"}},
+	{"my scan has gaps in it, close them up", []string{"cap", "meshclean", "gridfill", "mesh"}},
 	{"cut the statue in half at the waist", []string{"bisect"}},
 	{"drill holes through a metal plate", []string{"boolean", "knife", "cad", "stack"}},
 	{"bricks look bigger on one wall than another", []string{"texel", "uvfix", "triplanar"}},
