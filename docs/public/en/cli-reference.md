@@ -1231,7 +1231,7 @@ kiln gen [flags] mesh|kit|tex <kind> [generator flags] | -list [mesh|kit|tex] | 
 | `-poll duration` | `10s` | model: how often to poll the job (duration) |
 | `-quality quality` |  | image quality: low, medium, high or auto (default the character's image.quality, else high) |
 | `-ref file` |  | reference image file to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable |
-| `-search words` |  | rank the catalog's generators, or one family's, by how well their kind and summary match these words, with the commands that make sound, UI and 2D art, places and skies; English works best, and common Chinese terms are read too |
+| `-search words` |  | rank the catalog's generators, or one family's, by how well they match these words, English or Chinese, with the commands that make sound, UI and 2D art, places and skies |
 | `-size N\|WxH` |  | image N\|WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
 | `-timeout duration` | `30m0s` | give up after this duration; a submitted model job is resumed by the next run |
 | `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
@@ -9033,4 +9033,4 @@ kiln help [flags] [command | gen mesh|kit|tex <kind>]
 | `-all` |  | list every command, grouped by purpose |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-s words` |  | short for -search: rank the commands for a task described in words |
-| `-search words` |  | rank the commands by how well they fit a task described in words, best first; English works best, and common Chinese terms are read too |
+| `-search words` |  | rank the commands by how well they fit a task described in words, English or Chinese and as plain as you like, best first |
