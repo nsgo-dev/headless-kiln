@@ -12,7 +12,7 @@ import (
 
 var TexgoldCommand = &clikit.Command{
 	Name:    "texgold",
-	Summary: "Synthesize seamless procedural hammered gold, ornate filigree, coin hoard, and Damascus forged steel PBR and heightmap textures",
+	Summary: "Synthesize one seamless tileable colour texture of hammered gold, ornate filigree, a coin hoard or Damascus forged steel, or its height map with -heightmap",
 	Define:  tgldDefine,
 }
 

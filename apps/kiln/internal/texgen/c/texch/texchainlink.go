@@ -32,7 +32,7 @@ var tchlkTints = []string{"galvanized", "black", "green", "rust", "brass"}
 
 var TexchainlinkCommand = &clikit.Command{
 	Name:    "texchainlink",
-	Summary: "Synthesize seamless procedural galvanized diamond chain-link fence, welded wire cage grid, and hexagonal chicken-wire PBR maps",
+	Summary: "Synthesize seamless procedural galvanized diamond chain-link fence, welded wire cage grid, and hexagonal chicken-wire PBR maps, opaque behind the wire",
 	Define:  tchlkDefine,
 	Out:     clikit.OutMaps,
 }
@@ -122,7 +122,7 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+"), or a diamond chain-link fence: galvanized (zinc-spangled wire), rusted (corroded perimeter mesh) or vinyl (polymer-coated wire)")
+	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+"), or a diamond chain-link fence: galvanized (zinc-spangled wire), rusted (corroded perimeter mesh) or vinyl (polymer-coated wire); kiln gen tex metalgrid cuts the holes out of its alpha")
 	size := clikit.SizeVar(fs, tchlkDefaultSize, tchlkMinSize, tchlkMaxSize)
 	fs.IntVar(&repeat, "repeat", tchlkDefaultRepeat, fmt.Sprintf("mesh cell `repeats` per tile (%d..%d; with galvanized, rusted or vinyl %d by default and %d..%d)", tchlkMinRepeat, tchlkMaxRepeat, tchlfDefaultRepeat, tchlfMinRepeat, tchlfMaxRepeat))
 	fs.StringVar(&tint, "tint", tchlkDefaultTint, "wire finish `tint` ("+strings.Join(tchlkTints, ", ")+", or #RRGGBB hex; with galvanized, rusted or vinyl "+strings.Join(tchlfTints, ", ")+", default "+tchlfDefaultTint+")")

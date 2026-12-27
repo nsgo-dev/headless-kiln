@@ -12,7 +12,7 @@ import (
 
 var TexgrassCommand = &clikit.Command{
 	Name:    "texgrass",
-	Summary: "Synthesize seamless tileable procedural meadow grass blades, forest moss, autumn fallen leaves, and mowed turf lawn PBR/height textures",
+	Summary: "Synthesize one seamless tileable colour texture of meadow grass blades, forest moss, autumn fallen leaves or a mowed turf lawn, or its height map with -heightmap",
 	Define:  tgrsDefine,
 }
 

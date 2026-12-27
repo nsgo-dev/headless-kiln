@@ -12,7 +12,7 @@ import (
 
 var TexfurCommand = &clikit.Command{
 	Name:    "texfur",
-	Summary: "Synthesize seamless tileable procedural animal fur strands, wolf/bear pelts, tiger stripes, leopard rosettes, and curly sheep wool PBR/height textures",
+	Summary: "Synthesize one seamless tileable colour texture of animal fur strands, wolf or bear pelts, tiger stripes, leopard rosettes or curly sheep wool, or its height map with -heightmap",
 	Define:  tfurDefine,
 }
 

@@ -44,7 +44,7 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediaexr.DefaultTexChevronWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexChevronHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim)
-	fs.StringVar(&presetStr, "style", string(mediaexr.DefaultTexChevronPreset), "chevron material `style` ("+strings.Join(mediaexr.ListTexChevronPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediaexr.DefaultTexChevronPreset), "chevron material `style` ("+strings.Join(mediaexr.ListTexChevronPresets(), ", ")+"; kiln gen tex parquet has more patterned wood floors)")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChevronMode), "primary output PBR channel `mode` ("+strings.Join(mediaexr.ListTexChevronModes(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediaexr.DefaultTexChevronCols, fmt.Sprintf("number of chevron V-column pairs across U `count` (%d..%d)", mediaexr.MinTexChevronCols, mediaexr.MaxTexChevronCols))
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexChevronRows, fmt.Sprintf("number of chevron strips along V `count` (%d..%d)", mediaexr.MinTexChevronRows, mediaexr.MaxTexChevronRows))

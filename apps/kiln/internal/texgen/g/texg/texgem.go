@@ -12,7 +12,7 @@ import (
 
 var TexgemCommand = &clikit.Command{
 	Name:    "texgem",
-	Summary: "Synthesize seamless tileable procedural faceted crystal gem, geode quartz cluster, iridescent opal, and glowing mana crystal PBR/height textures",
+	Summary: "Synthesize one seamless tileable colour texture of faceted crystal gems, a geode quartz cluster, iridescent opal or glowing mana crystal, or its height map with -heightmap",
 	Define:  tgemDefine,
 }
 

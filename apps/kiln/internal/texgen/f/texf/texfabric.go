@@ -12,7 +12,7 @@ import (
 
 var TexfabricCommand = &clikit.Command{
 	Name:    "texfabric",
-	Summary: "Synthesize seamless procedural woven cloth, denim twill, tartan plaid, quilted gambeson, and chainmail PBR textures",
+	Summary: "Synthesize one seamless tileable colour texture of woven cloth, denim twill, tartan plaid, quilted gambeson or chainmail, or its height map with -heightmap",
 	Define:  tfbrDefine,
 }
 
