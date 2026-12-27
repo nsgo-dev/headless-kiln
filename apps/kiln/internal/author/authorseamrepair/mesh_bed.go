@@ -26,6 +26,11 @@ const (
 	mbedDefaultBlanketColor = "#7c2d2d"
 	mbedDefaultSeed         = int64(1)
 
+	// The scifi style is a painted metal berth with a dark thermal blanket, next to its cyan lights.
+	mbedSciFiFrameColor   = "#8d99a6"
+	mbedSciFiSheetColor   = "#dfe6ea"
+	mbedSciFiBlanketColor = "#1f5f73"
+
 	mbedMinLength  = 0.6
 	mbedMaxLength  = 8.0
 	mbedMinWidth   = 0.4
@@ -36,11 +41,12 @@ const (
 
 // MeshBedOptions configures BuildMeshBed and WriteMeshBedGLB.
 type MeshBedOptions struct {
-	Style        string
-	Length       float64
-	Width        float64
-	Pillows      int
-	Blanket      bool
+	Style   string
+	Length  float64
+	Width   float64
+	Pillows int
+	Blanket bool
+	// FrameColor, SheetColor and BlanketColor are #RRGGBB hex; empty uses the style's own color.
 	FrameColor   string
 	SheetColor   string
 	BlanketColor string
@@ -50,15 +56,12 @@ type MeshBedOptions struct {
 // DefaultMeshBedOptions returns the default procedural bed generator options.
 func DefaultMeshBedOptions() MeshBedOptions {
 	return MeshBedOptions{
-		Style:        mbedDefaultStyle,
-		Length:       mbedDefaultLength,
-		Width:        mbedDefaultWidth,
-		Pillows:      mbedDefaultPillows,
-		Blanket:      true,
-		FrameColor:   mbedDefaultFrameColor,
-		SheetColor:   mbedDefaultSheetColor,
-		BlanketColor: mbedDefaultBlanketColor,
-		Seed:         mbedDefaultSeed,
+		Style:   mbedDefaultStyle,
+		Length:  mbedDefaultLength,
+		Width:   mbedDefaultWidth,
+		Pillows: mbedDefaultPillows,
+		Blanket: true,
+		Seed:    mbedDefaultSeed,
 	}
 }
 
@@ -111,9 +114,13 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: pillows must be in [%d, %d], got %d", mbedMinPillows, mbedMaxPillows, opts.Pillows)
 	}
 
+	defFrame, defSheet, defBlanket := mbedDefaultFrameColor, mbedDefaultSheetColor, mbedDefaultBlanketColor
+	if style == "scifi" {
+		defFrame, defSheet, defBlanket = mbedSciFiFrameColor, mbedSciFiSheetColor, mbedSciFiBlanketColor
+	}
 	frameRaw := strings.TrimSpace(opts.FrameColor)
 	if frameRaw == "" {
-		frameRaw = mbedDefaultFrameColor
+		frameRaw = defFrame
 	}
 	frameCol, err := mbedParseHexRGBLinear(frameRaw)
 	if err != nil {
@@ -122,7 +129,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 
 	sheetRaw := strings.TrimSpace(opts.SheetColor)
 	if sheetRaw == "" {
-		sheetRaw = mbedDefaultSheetColor
+		sheetRaw = defSheet
 	}
 	sheetCol, err := mbedParseHexRGBLinear(sheetRaw)
 	if err != nil {
@@ -131,7 +138,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 
 	blanketRaw := strings.TrimSpace(opts.BlanketColor)
 	if blanketRaw == "" {
-		blanketRaw = mbedDefaultBlanketColor
+		blanketRaw = defBlanket
 	}
 	blanketCol, err := mbedParseHexRGBLinear(blanketRaw)
 	if err != nil {

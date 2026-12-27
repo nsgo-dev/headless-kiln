@@ -26,18 +26,24 @@ const (
 	mdorDefaultFrameColor    = "#4a3525"
 	mdorDefaultHardwareColor = "#c8a858"
 
+	// The scifi style is a painted bulkhead door with cyan status strips.
+	mdorSciFiColor         = "#8d99a6"
+	mdorSciFiFrameColor    = "#4b5560"
+	mdorSciFiHardwareColor = "#22d3ee"
+
 	mdorMinOpenAngle = -120.0
 	mdorMaxOpenAngle = 120.0
 )
 
 // MeshDoorOptions configures BuildMeshDoor and WriteMeshDoorGLB.
 type MeshDoorOptions struct {
-	Style         string
-	Width         float64
-	Height        float64
-	Depth         float64
-	OpenAngle     float64
-	IncludeFrame  bool
+	Style        string
+	Width        float64
+	Height       float64
+	Depth        float64
+	OpenAngle    float64
+	IncludeFrame bool
+	// Color, FrameColor and HardwareColor are #RRGGBB hex; empty uses the style's own color.
 	Color         string
 	FrameColor    string
 	HardwareColor string
@@ -46,15 +52,12 @@ type MeshDoorOptions struct {
 // DefaultMeshDoorOptions returns the default modular doorway and door generator options.
 func DefaultMeshDoorOptions() MeshDoorOptions {
 	return MeshDoorOptions{
-		Style:         mdorDefaultStyle,
-		Width:         mdorDefaultWidth,
-		Height:        mdorDefaultHeight,
-		Depth:         mdorDefaultDepth,
-		OpenAngle:     mdorDefaultOpenAngle,
-		IncludeFrame:  true,
-		Color:         mdorDefaultColor,
-		FrameColor:    mdorDefaultFrameColor,
-		HardwareColor: mdorDefaultHardwareColor,
+		Style:        mdorDefaultStyle,
+		Width:        mdorDefaultWidth,
+		Height:       mdorDefaultHeight,
+		Depth:        mdorDefaultDepth,
+		OpenAngle:    mdorDefaultOpenAngle,
+		IncludeFrame: true,
 	}
 }
 
@@ -110,9 +113,13 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: open-angle must be in [%.0f, %.0f], got %v", mdorMinOpenAngle, mdorMaxOpenAngle, opts.OpenAngle)
 	}
 
+	defColor, defFrame, defHardware := mdorDefaultColor, mdorDefaultFrameColor, mdorDefaultHardwareColor
+	if style == "scifi" {
+		defColor, defFrame, defHardware = mdorSciFiColor, mdorSciFiFrameColor, mdorSciFiHardwareColor
+	}
 	rawColor := strings.TrimSpace(opts.Color)
 	if rawColor == "" {
-		rawColor = mdorDefaultColor
+		rawColor = defColor
 	}
 	colorLin, err := mdorParseHexRGBLinear(rawColor)
 	if err != nil {
@@ -121,7 +128,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 
 	rawFrame := strings.TrimSpace(opts.FrameColor)
 	if rawFrame == "" {
-		rawFrame = mdorDefaultFrameColor
+		rawFrame = defFrame
 	}
 	frameLin, err := mdorParseHexRGBLinear(rawFrame)
 	if err != nil {
@@ -130,7 +137,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 
 	rawHardware := strings.TrimSpace(opts.HardwareColor)
 	if rawHardware == "" {
-		rawHardware = mdorDefaultHardwareColor
+		rawHardware = defHardware
 	}
 	hwLin, err := mdorParseHexRGBLinear(rawHardware)
 	if err != nil {
