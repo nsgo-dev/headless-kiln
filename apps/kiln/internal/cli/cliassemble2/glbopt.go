@@ -18,7 +18,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -174,13 +173,14 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
+		exportOpts := scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: true}
 		var bytesBefore int
 		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			if info, statErr := os.Stat(inPath); statErr == nil {
 				bytesBefore = int(info.Size())
 			}
 		} else {
-			if preBytes, _, preErr := sceneexportglb.ExportGLB(sc.Built, modelAnims); preErr == nil {
+			if preBytes, _, preErr := sceneexportglb.ExportGLBWith(sc.Built, exportOpts); preErr == nil {
 				bytesBefore = len(preBytes)
 			}
 		}
@@ -203,18 +203,18 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			MaxJoints:         maxJoints,
 		}
 
-		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts, scenelod.LODChainDrawables(sc.Built))
+		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts)
 		if err != nil {
 			return err
 		}
 		// Joint palettes split off a chain are chains of their own, under names of their own.
-		for _, c := range chains {
-			if name := c[0].Node.Name; !slices.Contains(lods.Bases, name) {
+		for _, name := range chains {
+			if !slices.Contains(lods.Bases, name) {
 				lods.Bases = append(lods.Bases, name)
 			}
 		}
 
-		outBytes, exportRep, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
+		outBytes, exportRep, err := sceneexportglb.ExportGLBWith(sc.Built, exportOpts)
 		if err != nil {
 			return err
 		}

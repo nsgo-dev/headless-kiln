@@ -3,6 +3,7 @@ package clitests5
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -155,6 +156,12 @@ func lodLevelLines(t *testing.T, path string) []string {
 			}
 			fmt.Fprintf(&s, " lods %v at %v", ids, n.LODScreenCoverage)
 		}
+		if at := (math3d.Vec3{X: n.LocalMatrix[12], Y: n.LocalMatrix[13], Z: n.LocalMatrix[14]}); at != (math3d.Vec3{}) {
+			fmt.Fprintf(&s, ", moved %s", roundVec(at))
+		}
+		if len(n.Extras) > 0 && len(n.LODs) == 0 {
+			fmt.Fprintf(&s, ", extras %s", n.Extras)
+		}
 		m := &g.Meshes[n.Mesh]
 		fmt.Fprintf(&s, ", mesh %s", m.Name)
 		var at math3d.Vec3
@@ -164,6 +171,9 @@ func lodLevelLines(t *testing.T, path string) []string {
 				mat = g.Materials[p.Material].Name
 			}
 			fmt.Fprintf(&s, " %s:%d/%d", mat, len(p.Indices)/3, len(p.Positions))
+			if len(p.VariantMappings) > 0 {
+				fmt.Fprintf(&s, " variants %v", p.VariantMappings)
+			}
 			for _, v := range p.Positions {
 				at = at.Add(v)
 			}
@@ -306,6 +316,94 @@ func TestLODToolsKeepCharacter(t *testing.T) {
 			t.Errorf("mesh_lod0.glb holds %s, want the finest body, %s", got, want)
 		}
 	})
+}
+
+// TestGLBOptKeepsOddLODChains runs kiln glbopt on chains whose level 1 has something a PartLOD has no room for, and checks that UnpackGLBLODs lays only such a chain apart and that every level comes out as it was.
+func TestGLBOptKeepsOddLODChains(t *testing.T) {
+	type object = map[string]any
+	type nodesByName = map[string]map[string]any
+	index := func(doc object, name string) int {
+		return slices.IndexFunc(doc["nodes"].([]any), func(n any) bool { return n.(object)["name"] == name })
+	}
+	mesh := func(n, doc object) object { return doc["meshes"].([]any)[int(n["mesh"].(float64))].(object) }
+	for _, c := range []struct {
+		name  string
+		apart bool
+		edit  func(n nodesByName, doc object)
+	}{
+		{"plain", false, func(nodesByName, object) {}},
+		{"transform", true, func(n nodesByName, _ object) { n["body_LOD1"]["translation"] = []float64{3, 0, 0} }},
+		{"extras", true, func(n nodesByName, _ object) { n["body_LOD1"]["extras"] = object{"tag": 1} }},
+		{"mesh name", true, func(n nodesByName, doc object) { mesh(n["body_LOD1"], doc)["name"] = "Cube.003" }},
+		{"child", true, func(n nodesByName, doc object) {
+			nodes := doc["nodes"].([]any)
+			far := n["body_LOD2"]
+			n["body_LOD1"]["children"] = []int{len(nodes)}
+			doc["nodes"] = append(nodes, object{"name": "hat", "mesh": far["mesh"], "skin": far["skin"]})
+		}},
+		{"animated weights", true, func(n nodesByName, doc object) {
+			clip := doc["animations"].([]any)[0].(object)
+			channels := clip["channels"].([]any)
+			at := slices.IndexFunc(channels, func(ch any) bool { return ch.(object)["target"].(object)["path"] == "weights" })
+			clip["channels"] = append(channels, object{"sampler": channels[at].(object)["sampler"], "target": object{"path": "weights", "node": index(doc, "body_LOD1")}})
+		}},
+		{"variants", true, func(n nodesByName, doc object) {
+			doc["extensions"] = object{"KHR_materials_variants": object{"variants": []any{object{"name": "red"}}}}
+			used, _ := doc["extensionsUsed"].([]any)
+			doc["extensionsUsed"] = append(used, "KHR_materials_variants")
+			for _, p := range mesh(n["body_LOD1"], doc)["primitives"].([]any) {
+				p.(object)["extensions"] = object{"KHR_materials_variants": object{"mappings": []any{object{"material": 2, "variants": []int{0}}}}}
+			}
+		}},
+		{"joint of its own", true, func(n nodesByName, doc object) {
+			nodes := doc["nodes"].([]any)
+			n["hips"]["children"] = append(n["hips"]["children"].([]any), len(nodes))
+			doc["nodes"] = append(nodes, object{"name": "tail"})
+			skins := doc["skins"].([]any)
+			skin := maps.Clone(skins[int(n["body"]["skin"].(float64))].(object))
+			joints := slices.Clone(skin["joints"].([]any))
+			joints[2] = len(nodes)
+			skin["name"], skin["joints"] = "tail rig", joints
+			n["body_LOD1"]["skin"] = len(skins)
+			doc["skins"] = append(skins, skin)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+			writeLODCharacter(t, in, "siblings", 3)
+			editGLB(t, in, c.edit)
+			laid, _, err := scenelod.UnpackGLBLODs(clitest1.MustRead(t, in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if apart := strings.Contains(string(laid), "body_LOD1"+scenelod.LodLevelMark); apart != c.apart {
+				t.Errorf("the chain is laid apart: %v, want %v", apart, c.apart)
+			}
+			clitest1.RunGLBOpt(t, in, "-o", out)
+			if got, want := lodLevelLines(t, out), lodLevelLines(t, in); !slices.Equal(got, want) {
+				t.Errorf("file holds after glbopt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		})
+	}
+}
+
+// TestGLBOptNamesMSFTAlternates checks that kiln glbopt keeps the MSFT_lod chain of a node whose alternates have names of their own, under names that follow the finest node's.
+func TestGLBOptNamesMSFTAlternates(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+	writeLODCharacter(t, in, "msft", 3)
+	want, levels := lodLevelLines(t, in), engineLevels(t, in)
+	editGLB(t, in, func(n map[string]map[string]any, _ map[string]any) {
+		n["body_LOD1"]["name"], n["body_LOD2"]["name"] = "near", "far"
+	})
+	clitest1.RunGLBOpt(t, in, "-o", out)
+	if got := lodLevelLines(t, out); !slices.Equal(got, want) {
+		t.Errorf("file holds after glbopt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got := engineLevels(t, out); !slices.Equal(got, levels) {
+		t.Errorf("NSGo Game loads\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(levels, "\n"))
+	}
 }
 
 // editGLB rewrites the JSON of the .glb at path with edit, which gets its nodes and the whole document.

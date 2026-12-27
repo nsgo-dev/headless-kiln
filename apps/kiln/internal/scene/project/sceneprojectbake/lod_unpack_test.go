@@ -103,8 +103,8 @@ func TestAttachLODLevels(t *testing.T) {
 	}
 }
 
-// TestUnpackPartLODsKeepsLevelMaterialAndMorphs checks that a level UnpackPartLODs lays out draws with the level's own material and morph targets and the drawable's weights, not its finest part's.
-func TestUnpackPartLODsKeepsLevelMaterialAndMorphs(t *testing.T) {
+// TestTakeLODLevelsKeepsLevelMaterialAndMorphs checks that a level TakeLODLevels takes out draws with the level's own material and morph targets and the drawable's weights, not its finest part's.
+func TestTakeLODLevelsKeepsLevelMaterialAndMorphs(t *testing.T) {
 	root := scene3d.NewNode("root")
 	n := scene3d.NewNode("Board")
 	if err := root.AddChild(n); err != nil {
@@ -126,10 +126,8 @@ func TestUnpackPartLODsKeepsLevelMaterialAndMorphs(t *testing.T) {
 	if err := d.SetMorphWeights([]float32{0.5}); err != nil {
 		t.Fatal(err)
 	}
-	if c := scenelod.UnpackPartLODs(b); c.Levels != 2 || len(b.Drawables) != 2 {
-		t.Fatalf("UnpackPartLODs: %+v with %d drawables, want Board with 2 levels", c, len(b.Drawables))
-	}
-	lv := b.Drawables[1]
+	chain := takeChain(t, b, 2)
+	lv := chain[1]
 	if p := lv.Parts[0]; p.MaterialID != 2 || p.Material.Name != "Card" {
 		t.Errorf("level draws material %d %q, want the level's Card", p.MaterialID, p.Material.Name)
 	}
@@ -143,12 +141,33 @@ func TestUnpackPartLODsKeepsLevelMaterialAndMorphs(t *testing.T) {
 	if w := d.MorphWeights(); !slices.Equal(w, []float32{0.5}) {
 		t.Errorf("finest weights %v, want [0.5] kept", w)
 	}
+	if err := scenelod.PutLODLevels(b, chain); err != nil {
+		t.Fatal(err)
+	}
+	lods := d.Parts[0].LODs
+	if len(lods) != 2 || lods[1].Material == nil || lods[1].MaterialID != 2 || lods[1].Material.Name != "Card" || lods[1].Triangles != 2 {
+		t.Fatalf("put back %+v, want the level with its Card", lods)
+	}
+	if targets := d.LODMorphTargets(0, 1); len(targets) != 1 || targets[0].Positions[0].Z != 2 {
+		t.Errorf("put back morph targets %+v, want the level's own lift", targets)
+	}
 }
 
-// levelParts sums up each drawable in b as its node name and the material and triangle count of each part.
-func levelParts(b *scenemodel.Built) []string {
+// takeChain takes the levels of b's one chain, which must have levels of them, out of Part.LODs.
+func takeChain(t *testing.T, b *scenemodel.Built, levels int) []*scenemodel.Drawable {
+	t.Helper()
+	d := b.Drawables[0]
+	chains := scenelod.TakeLODLevels(b)
+	if len(chains) != 1 || len(chains[0]) != levels || chains[0][0] != d || d.Parts[0].LODs != nil || len(b.Drawables) != 1 {
+		t.Fatalf("TakeLODLevels: %d chains, want one of %d levels, its drawable without them", len(chains), levels)
+	}
+	return chains[0]
+}
+
+// levelParts sums up each drawable of chain as its node name and the material and triangle count of each part.
+func levelParts(chain []*scenemodel.Drawable) []string {
 	var out []string
-	for _, d := range b.Drawables {
+	for _, d := range chain {
 		s := d.Node.Name
 		for _, p := range d.Parts {
 			s += fmt.Sprintf(" %d:%d", p.MaterialID, len(p.Mesh.Indices)/3)
@@ -158,8 +177,8 @@ func levelParts(b *scenemodel.Built) []string {
 	return out
 }
 
-// TestUnpackPartLODsSplit unpacks a chain whose coarser levels draw more and fewer parts than its finest drawable, and checks each level's parts, materials and mesh name.
-func TestUnpackPartLODsSplit(t *testing.T) {
+// TestTakeLODLevelsSplit takes out a chain whose coarser levels draw more and fewer parts than its finest drawable, and checks each level's parts, materials and mesh name.
+func TestTakeLODLevelsSplit(t *testing.T) {
 	root := scene3d.NewNode("root")
 	n := scene3d.NewNode("Board")
 	if err := root.AddChild(n); err != nil {
@@ -179,22 +198,44 @@ func TestUnpackPartLODsSplit(t *testing.T) {
 			{},
 		}},
 	}}}}
-	if c := scenelod.UnpackPartLODs(b); c.Levels != 3 || !slices.Equal(c.Bases, []string{"Board"}) {
-		t.Errorf("UnpackPartLODs: %+v, want Board with 3 levels", c)
+	d := b.Drawables[0]
+	before := partLevels(d)
+	chain := takeChain(t, b, 3)
+	if got, want := levelParts(chain), []string{"Board 1:16 2:14", "Board_LOD1 2:8 1:6 1:4", "Board_LOD2 2:2"}; !slices.Equal(got, want) {
+		t.Errorf("took out %q, want %q", got, want)
 	}
-	mark := scenelod.LodLevelMark
-	if got, want := levelParts(b), []string{"Board 1:16 2:14", "Board_LOD1" + mark + " 2:8 1:6 1:4", "Board_LOD2" + mark + " 2:2"}; !slices.Equal(got, want) {
-		t.Errorf("unpacked %q, want %q", got, want)
+	if err := scenelod.PutLODLevels(b, chain); err != nil {
+		t.Fatal(err)
 	}
-	for k, name := range []string{"Plank", "Plank_LOD1", "Plank_LOD2"} {
-		if k < len(b.Drawables) && b.Drawables[k].MeshName != name {
-			t.Errorf("level %d draws mesh %q, want %q", k, b.Drawables[k].MeshName, name)
-		}
+	if got := partLevels(d); !slices.Equal(got, before) {
+		t.Errorf("put back %q, want %q", got, before)
 	}
 }
 
-// TestUnpackPartLODsNarrowsSkins checks that a level limited to some of its drawable's joints (PartLOD.SkinJoints) unpacks with a skin of those joints alone.
-func TestUnpackPartLODsNarrowsSkins(t *testing.T) {
+// partLevels sums up the levels of each part of d as the material and triangle count each draws with, - where it draws nothing, and those of the extra parts of the level.
+func partLevels(d *scenemodel.Drawable) []string {
+	var out []string
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		s := fmt.Sprint(pi)
+		for k, lv := range p.LODs {
+			if len(lv.Mesh.Positions) == 0 {
+				s += " -"
+				continue
+			}
+			_, id := p.LODMaterial(k)
+			s += fmt.Sprintf(" %d:%d", id, len(lv.Mesh.Indices)/3)
+			for _, x := range lv.Extra {
+				s += fmt.Sprintf("+%d:%d", x.MaterialID, len(x.Mesh.Indices)/3)
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// TestTakeLODLevelsNarrowsSkins checks that a level limited to some of its drawable's joints (PartLOD.SkinJoints) comes out with a skin of those joints alone.
+func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 	root := scene3d.NewNode("root")
 	n := scene3d.NewNode("Body")
 	if err := root.AddChild(n); err != nil {
@@ -210,20 +251,24 @@ func TestUnpackPartLODsNarrowsSkins(t *testing.T) {
 		{Mesh: fine, MeshID: 1, Skin: weigh(fine, 1)},
 		{Mesh: coarse, MeshID: 2, Skin: weigh(coarse, 2), SkinJoints: []int{0, 2}},
 	}}}}}}
-	if c := scenelod.UnpackPartLODs(b); c.Levels != 2 || len(b.Drawables) != 2 {
-		t.Fatalf("UnpackPartLODs: %+v with %d drawables, want Body with 2 levels", c, len(b.Drawables))
-	}
-	lv := b.Drawables[1]
+	chain := takeChain(t, b, 2)
+	lv := chain[1]
 	if b.Drawables[0].Skin != skin || !slices.Equal(lv.Skin.Joints, []*scene3d.Node{joints[0], joints[2]}) || lv.Skin.Name != "rig_LOD1" {
 		t.Errorf("the level is skinned to %d joints as %q, want hip and arm as rig_LOD1", len(lv.Skin.Joints), lv.Skin.Name)
 	}
 	if js := lv.Parts[0].Skin.Joints[0]; js[0] != 1 {
 		t.Errorf("the level is weighted to joint %d of its skin, want 1", js[0])
 	}
+	if err := scenelod.PutLODLevels(b, chain); err != nil {
+		t.Fatal(err)
+	}
+	if l := b.Drawables[0].Parts[0].LODs[1]; !slices.Equal(l.SkinJoints, []int{0, 2}) || l.Skin.Joints[0][0] != 2 {
+		t.Errorf("put back joints %v weighted to joint %d, want [0 2] and 2", l.SkinJoints, l.Skin.Joints[0][0])
+	}
 }
 
-// TestUnpackPartLODsKeepsExtraMorphs checks that a part a level draws beyond its drawable's own keeps its morph targets in the level's drawable.
-func TestUnpackPartLODsKeepsExtraMorphs(t *testing.T) {
+// TestTakeLODLevelsKeepsExtraMorphs checks that a part a level draws beyond its drawable's own keeps its morph targets in the level's drawable.
+func TestTakeLODLevelsKeepsExtraMorphs(t *testing.T) {
 	root := scene3d.NewNode("root")
 	n := scene3d.NewNode("Board")
 	if err := root.AddChild(n); err != nil {
@@ -248,13 +293,21 @@ func TestUnpackPartLODsKeepsExtraMorphs(t *testing.T) {
 	d := chain(scenemodel.PartLOD{Mesh: coarse, MeshID: 2}, 2)
 	d.Parts[0].LODs[1].Extra = []scenemodel.PartLOD{chain(scenemodel.PartLOD{Mesh: extra, MeshID: 3, Material: &mat, MaterialID: 1}, 3).Parts[0].LODs[1]}
 	b := &scenemodel.Built{Objects: map[string]*scene3d.Node{"Board": n}, Drawables: []*scenemodel.Drawable{d}}
-	if c := scenelod.UnpackPartLODs(b); c.Levels != 2 || len(b.Drawables) != 2 || len(b.Drawables[1].Parts) != 2 {
-		t.Fatalf("UnpackPartLODs: %+v giving %q, want a level of 2 parts", c, levelParts(b))
+	taken := takeChain(t, b, 2)
+	if len(taken[1].Parts) != 2 {
+		t.Fatalf("took out %q, want a level of 2 parts", levelParts(taken))
 	}
 	for pi, m := range []render3d.Mesh{coarse, extra} {
-		targets := b.Drawables[1].MorphTargets(pi)
+		targets := taken[1].MorphTargets(pi)
 		if len(targets) != 1 || len(targets[0].Positions) != len(m.Positions) || targets[0].Positions[0].Z != float32(pi+2) {
 			t.Errorf("part %d morph targets %+v, want its own lift by %d", pi, targets, pi+2)
 		}
+	}
+	// Taken out again, the extra part still has them.
+	if err := scenelod.PutLODLevels(b, taken); err != nil {
+		t.Fatal(err)
+	}
+	if again := takeChain(t, b, 2)[1]; len(again.Parts) != 2 || len(again.MorphTargets(1)) != 1 || again.MorphTargets(1)[0].Positions[0].Z != 3 {
+		t.Errorf("put back and took out %q, want the extra part with its lift by 3", levelParts([]*scenemodel.Drawable{again}))
 	}
 }

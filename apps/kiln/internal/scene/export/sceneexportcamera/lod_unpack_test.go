@@ -10,14 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
-// TestUnpackGLBLODs puts MSFT_lod alternates, and the face decals WriteGLBMSFTLOD moved under the body's levels, back beside their finest node under names NSGo Game does not pair, and RepackGLBLODs writes the same chains again.
+// TestUnpackGLBLODs puts MSFT_lod alternates, and the face decals WriteGLBMSFTLOD moved under the body's levels, back beside their finest node under names NSGo Game does not pair where a level has something Part.LODs cannot hold, and RepackGLBLODs writes the same chains again. A chain they can hold keeps its alternates.
 func TestUnpackGLBLODs(t *testing.T) {
 	src := toonTestGLB(t, `{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2,3,4,5]}],"nodes":[
 		{"name":"body","mesh":0},
 		{"name":"FaceDecals","mesh":0},
-		{"name":"body_LOD1","mesh":0},
+		{"name":"body_LOD1","mesh":0,"extras":{"tag":1}},
 		{"name":"body_LOD2","mesh":0},
-		{"name":"FaceDecals_LOD1","mesh":0},
+		{"name":"FaceDecals_LOD1","mesh":0,"extras":{"tag":1}},
 		{"name":"FaceDecals_LOD2","mesh":0}],
 		"meshes":[{"primitives":[{"attributes":{}}]}]}`)
 	cov := []float32{0.25, 0.1, 0}
@@ -107,6 +107,19 @@ func TestUnpackGLBLODs(t *testing.T) {
 	}
 	if out, _, err := scenelod.UnpackLODDecals(src); err != nil || string(out) != string(src) {
 		t.Errorf("a file without alternates: changed %v, %v", string(out) != string(src), err)
+	}
+
+	// Without the extras NSGo Game holds both chains, so only the decals move.
+	held, _, err := sceneface.WriteGLBMSFTLOD([]byte(strings.ReplaceAll(string(src), `,"extras":{"tag":1}`, strings.Repeat(" ", len(`,"extras":{"tag":1}`)))), []string{"body", "FaceDecals"}, 3, cov)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decals, _, err := scenelod.UnpackLODDecals(held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, c, err := scenelod.UnpackGLBLODs(held); err != nil || string(out) != string(decals) || !c.MSFT || !slices.Equal(c.Bases, []string{"body", "FaceDecals"}) {
+		t.Errorf("chains Part.LODs hold: laid apart %v, chains %+v, %v", string(out) != string(decals), c, err)
 	}
 
 	// A file without chains comes back as it was.
