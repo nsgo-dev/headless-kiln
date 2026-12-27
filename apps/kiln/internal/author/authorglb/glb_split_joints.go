@@ -29,7 +29,7 @@ func splitGLBSkinsByJoints(b *scenemodel.Built, maxJoints int) (split, palettes 
 	return split, palettes, unbound, err
 }
 
-// splitGLBChainSkinsByJoints is splitGLBSkinsByJoints for a scene holding LOD chains as drawables, each chain its finest drawable and then each coarser level's, nil where a level is missing, as scene.LODChainDrawables returns them. A chain whose finest skin is over maxJoints is split as one (splitChainByJoints): every level into the palettes of its finest level, so palette k of every level shares one skin and the palettes come back as chains of their own, in place of the chain in the chains returned.
+// splitGLBChainSkinsByJoints is splitGLBSkinsByJoints for a scene holding LOD chains as drawables, each chain its finest drawable and then each coarser level's, nil where a level is missing, as scenelod.LODChainDrawables and scenelod.TakeLODLevels return them. A chain whose finest skin is over maxJoints is split as one (splitChainByJoints): every level into the palettes of its finest level, so palette k of every level shares one skin and the palettes come back as chains of their own, in place of the chain in the chains returned.
 func splitGLBChainSkinsByJoints(b *scenemodel.Built, maxJoints int, chains [][]*scenemodel.Drawable) (split, palettes int, unbound []string, out [][]*scenemodel.Drawable, err error) {
 	if maxJoints <= 0 {
 		return 0, 0, nil, chains, nil

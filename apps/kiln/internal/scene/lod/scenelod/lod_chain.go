@@ -219,16 +219,7 @@ func attachLevels(d *scenemodel.Drawable, levels []LODParts, next uint32, opts L
 					q.Mesh = restMesh(&level, pi)
 				}
 			}
-			l := partLevel(q)
-			if q.MaterialID != p.MaterialID {
-				m := q.Material
-				m.Name = q.MaterialExportName()
-				l.Material, l.MaterialID = &m, q.MaterialID
-			}
-			if joints != nil && q.Skin != nil {
-				l.Skin, l.SkinJoints = widenSkin(q.Skin, joints), joints
-			}
-			p.LODs = append(p.LODs, l)
+			p.LODs = append(p.LODs, partLevelOn(q, p, joints))
 			if len(targets) > 0 {
 				if err := d.SetLODMorphTargets(pi, k+1, targets); err != nil {
 					return next, err
@@ -246,6 +237,20 @@ func partLevel(p *scenemodel.Part) scenemodel.PartLOD {
 		tris = len(p.Mesh.Positions) / 3
 	}
 	return scenemodel.PartLOD{Mesh: p.Mesh, MeshID: p.MeshID, VertexColors: p.VertexColors, Skin: p.Skin, Triangles: uint32(tris), Vertices: uint32(len(p.Mesh.Positions))}
+}
+
+// partLevelOn returns q as a coarser level of p, or of none of its drawable's parts when p is nil: drawn with its own material where that is not p's and, when joints is not nil, limited to the drawable's joints numbered joints, which q's influences index.
+func partLevelOn(q, p *scenemodel.Part, joints []int) scenemodel.PartLOD {
+	l := partLevel(q)
+	if p == nil || q.MaterialID != p.MaterialID {
+		m := q.Material
+		m.Name = q.MaterialExportName()
+		l.Material, l.MaterialID = &m, q.MaterialID
+	}
+	if joints != nil && q.Skin != nil {
+		l.Skin, l.SkinJoints = widenSkin(q.Skin, joints), joints
+	}
+	return l
 }
 
 // restMesh returns the mesh of part pi of d with every morph weight at 0, the shape its targets add to: a part built from a glTF mesh with default weights holds its mesh at those.
@@ -297,15 +302,10 @@ func LodName(base string, n int) string {
 	return fmt.Sprintf("%s_LOD%d", base, n)
 }
 
-// uniqueKey returns key, or key with the first ".<n>" suffix m does not hold yet.
-func uniqueKey(m map[string]*scene3d.Node, key string) string {
-	if _, ok := m[key]; !ok {
-		return key
+// lodLevelNodeName is the name the exporter gives level k of a node or mesh named name: a name that ends in _LOD<n> itself, such as a finest node's _LOD0, counts on from there.
+func lodLevelNodeName(name string, k int) string {
+	if base, n, ok := gltf.ParseLODNodeName(name); ok {
+		return LodName(base, n+k)
 	}
-	for i := 1; ; i++ {
-		k := fmt.Sprintf("%s.%d", key, i)
-		if _, ok := m[k]; !ok {
-			return k
-		}
-	}
+	return LodName(name, k)
 }

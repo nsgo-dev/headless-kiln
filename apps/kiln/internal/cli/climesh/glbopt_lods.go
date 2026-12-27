@@ -16,13 +16,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
-// loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps every LOD chain of its input. A .glb's chain, MSFT_lod alternates or <node>_LOD<n> nodes, loads with each coarser level a drawable of its own (scene.UnpackGLBLODs), with every level's material, skin and morph targets; the import sidecar beside the file loads without its lods, which name the levels by the names they load without. Any other input, or a .glb without a chain, loads as loadMeshInput loads it, and the levels NSGo Game loaded as Part.LODs, such as a .gltf's <node>_LOD<n> nodes, become drawables of their own the same way (scene.UnpackPartLODs). author.OptimizeBuiltGLBLevels optimizes the levels and scene.RepackGLBLODs writes them back.
+// loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps every LOD chain of its input. NSGo Game loads the chains, MSFT_lod alternates or <node>_LOD<n> nodes, as Part.LODs; those of a .glb those cannot hold load with each coarser level a drawable of its own (scenelod.UnpackGLBLODs). The import sidecar beside a .glb with a chain loads without its lods, which name the levels by the names they may load without. authorglb.OptimizeBuiltGLBLevels optimizes the levels, ExportOptions.LODs writes them and sceneface.RepackGLBLODs lays them out as they were.
 func LoadGLBOptInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 	plain := func() (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 		var chains scenelod.GLBLODChains
 		sc, ds, err := LoadMeshInputVariants(path)
 		if sc != nil && sc.Built != nil {
-			chains = scenelod.UnpackPartLODs(sc.Built)
+			chains = scenelod.PartLODChains(sc.Built)
 		}
 		return sc, ds, chains, err
 	}
