@@ -416,7 +416,7 @@ kiln gen kit bowling [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro neon alley lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `bowling-lane` | bowling prop preset: bowling-lane, pin-rack, ball-return, scoring-desk, shoe-counter, neon-lane-sign, lounge-sofa, bowling-alley |
+| `-type preset` | `bowling-lane` | bowling prop preset: bowling-lane, pin-rack, ball-return, scoring-desk, shoe-counter, neon-lane-sign, lounge-sofa, bowling-alley; kiln gen mesh bowling makes one lane, rack or pinsetter with its own controls |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit boxing
@@ -436,7 +436,7 @@ kiln gen kit boxing [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched boxing arena lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym |
+| `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym; kiln gen mesh boxing makes one ring, octagon or bag rig with its own controls |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit brewery
@@ -714,7 +714,7 @@ kiln gen kit circus [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
+| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground; kiln gen mesh circus makes one tent with its own controls |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit clinic
@@ -996,7 +996,7 @@ kiln gen kit dock [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the generated asset |
 | `-seed seed` | `1` | deterministic RNG seed for plank and prop variations |
 | `-theme theme` | `wooden` | material theme: wooden, industrial, medieval, coastal |
-| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower |
+| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower; kiln gen mesh pier makes one pier, dock or quay with its own controls |
 | `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
 | `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
 
@@ -1459,7 +1459,7 @@ kiln gen kit jazzclub [flags]
 
 ## kiln gen kit jungle
 
-Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes).
+Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes), and jungle ruin sanctuary props (idol altar, mossy stele, ruined archway, brazier plinth, offering basin, totem pillar, stepped dais and a whole sanctuary).
 
 ```sh
 kiln gen kit jungle [flags]
@@ -1467,15 +1467,15 @@ kiln gen kit jungle [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `mossy-mayan` | atmospheric material finish: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default); for -type idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary: override prop depth in metres (0 uses preset default) |
+| `-finish finish` | `mossy-mayan` | atmospheric material finish: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade; for -type idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary: material and lighting finish: mayan-jade, angkor-moss, obsidian-sun, sunken-coral, default mayan-jade |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default); for -type idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary: override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting; for -type idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary: optional NSGo Game v4 .scene.yaml path with finish-matched jungle ruin lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum; or idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default); for -type idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais or jungle-sanctuary: override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit lab
 
@@ -1966,7 +1966,7 @@ kiln gen kit planetarium [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched observatory lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
+| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit; kiln gen mesh planetarium makes one star projector with its own controls |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit police
@@ -2188,26 +2188,6 @@ kiln gen kit ruins [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-type type` | `broken-pillar` | ruin type: broken-pillar, ruined-arch, obelisk, altar, stone-circle, collapsed-wall, brazier |
 
-## kiln gen kit sanctuary
-
-Generate procedural ancient jungle ruin sanctuary, idol altar and mossy stele prop assets.
-
-```sh
-kiln gen kit sanctuary [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `mayan-jade` | material and lighting finish: mayan-jade, angkor-moss, obsidian-sun, sunken-coral |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched jungle ruin lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `idol-altar` | sanctuary prop preset: idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais, jungle-sanctuary |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln gen kit sawmill
 
 Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
@@ -2402,7 +2382,7 @@ kiln gen kit skatepark [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `half-pipe` | skatepark prop type: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza |
+| `-type type` | `half-pipe` | skatepark prop type: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza; kiln gen mesh skatepark makes one obstacle with its own controls |
 | `-width metres` |  | override prop width in metres (0 uses type default) |
 
 ## kiln gen kit ski
