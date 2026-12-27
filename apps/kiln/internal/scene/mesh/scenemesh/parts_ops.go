@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -48,6 +49,7 @@ func MergeParts(inputs []scenescatter.MergePartInput, opts scenescatter.PartsMer
 		if groupBase == "" {
 			groupBase = fmt.Sprintf("part_%d", idx+1)
 		}
+		groupBase = scenecore8.PartNodeName(groupBase)
 		groupName := scenescatter.UniqueSlug(groupBase, usedGroups)
 		groupNode := scene3d.NewNode(groupName)
 		if idx < len(opts.Offsets) && opts.Offsets[idx] != (math3d.Vec3{}) {

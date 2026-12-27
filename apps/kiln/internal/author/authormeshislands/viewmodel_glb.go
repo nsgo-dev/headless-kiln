@@ -146,7 +146,7 @@ func vmNode(name string, local vmXf) map[string]any {
 	return n
 }
 
-// vmEncode writes the viewmodel: node i is joint i of rig (so animations can target joints by index), then the socket with the sight, the left hand's IK target and the weapon under it, then the skinned arms.
+// vmEncode writes the viewmodel: node i is joint i of rig (so animations can target joints by index), then the socket with the sight and the left hand's IK target under it, the weapon beside it, since NSGo Game draws nothing below a socket, and the skinned arms.
 func vmEncode(rig *vmRig, arms []vmOutPrim, mats []vmMat, socket, sight, ik vmXf, weapon *vmOutPrimSet, fov float64) ([]byte, error) {
 	g := &vmGLB{}
 	nodes := make([]map[string]any, 0, len(rig.names)+5)
@@ -176,9 +176,9 @@ func vmEncode(rig *vmRig, arms []vmOutPrim, mats []vmMat, socket, sight, ik vmXf
 			g.material(m)
 		}
 		meshes = append(meshes, g.Mesh(ViewmodelWeaponNode, weapon.prims, base))
-		w := vmNode(ViewmodelWeaponNode, vmIdentity)
+		w := vmNode(ViewmodelWeaponNode, socket)
 		w["mesh"] = 1
-		kids[socketNode] = append(kids[socketNode], len(nodes))
+		kids[rig.handR] = append(kids[rig.handR], len(nodes))
 		nodes = append(nodes, w)
 	}
 	armsNode := len(nodes)

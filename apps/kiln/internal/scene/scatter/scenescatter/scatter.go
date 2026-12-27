@@ -429,6 +429,9 @@ func cloneNodeSubtree(src *scene3d.Node, nodeMap map[*scene3d.Node]*scene3d.Node
 	dst.Visible = src.Visible
 	dst.Enabled = src.Enabled
 	dst.Layer = src.Layer
+	if extras, ok := src.Attachment(scenemodel.ExtrasAttachmentKey); ok {
+		dst.SetAttachment(scenemodel.ExtrasAttachmentKey, extras)
+	}
 	nodeMap[src] = dst
 	for _, ch := range src.Children() {
 		if ch == nil || !ch.Visible {
