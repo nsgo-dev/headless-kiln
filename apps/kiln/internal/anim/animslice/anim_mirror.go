@@ -3,6 +3,7 @@ package animslice
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // AnimMirrorOptions configures MirrorGLBAnimation, the Blender-style X-flipped
@@ -29,6 +31,11 @@ type AnimMirrorOptions struct {
 	Axis string
 	// KeepOriginal retains the original clip(s) alongside the newly mirrored clip(s).
 	KeepOriginal bool
+	// Replace, with KeepOriginal, puts a mirrored clip in the place of an existing one of its name instead of adding a second.
+	Replace bool
+	// Pairs maps left and right nodes to each other for bones whose names do not pair them, or, with PairsFirst, ahead of the names.
+	Pairs      map[int]int
+	PairsFirst bool
 }
 
 // AnimMirrorClipInfo summarizes one mirrored animation clip produced by MirrorGLBAnimation.
@@ -41,7 +48,11 @@ type AnimMirrorClipInfo struct {
 
 // AnimMirrorReport summarizes the result of MirrorGLBAnimation.
 type AnimMirrorReport struct {
-	Axis                string               `json:"axis"`
+	Axis string `json:"axis"`
+	// FromRest is set when the bones took their counterparts' turns from the rest pose in model space instead of their keys.
+	FromRest bool `json:"fromRest,omitempty"`
+	// RestMismatch names the swapped bones, left or right, whose rest pose is not its counterpart's mirror image, which the counterpart's keys pose wrongly.
+	RestMismatch        []string             `json:"restMismatch,omitempty"`
 	ClipsMirrored       int                  `json:"clipsMirrored"`
 	BonePairsSwapped    int                  `json:"bonePairsSwapped"`
 	CenterBonesMirrored int                  `json:"centerBonesMirrored"`
@@ -94,7 +105,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 
 	bonePairs := map[int]int{}
 	if !opts.KeepSides {
-		bonePairs = amirrBuildBonePairs(doc)
+		bonePairs = amirrMergePairs(amirrBuildBonePairs(doc), opts.Pairs, opts.PairsFirst)
 	}
 	swappedPairs := make(map[amirrPairKey]struct{})
 	centerBones := make(map[int]struct{})
@@ -112,7 +123,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 			continue
 		}
 
-		outName := amirrOutputClipName(srcAnim.Name, ai, explicitName, strings.TrimSpace(opts.Suffix), opts.KeepOriginal)
+		outName := MirrorClipName(srcAnim.Name, ai, explicitName, strings.TrimSpace(opts.Suffix), opts.KeepOriginal)
 		mirrored, chCount := amirrMirrorClip(doc, srcAnim, outName, axisIdx, !opts.KeepSides, bonePairs, swappedPairs, centerBones)
 		totalChannels += chCount
 
@@ -129,6 +140,13 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 			appended = append(appended, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, MirrorEvents: !opts.KeepSides})
 		} else {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, MirrorEvents: !opts.KeepSides})
+		}
+	}
+	if opts.Replace {
+		for _, add := range appended {
+			entries = slices.DeleteFunc(entries, func(e animcore.AsliceAnimEntry) bool {
+				return e.KeepIndex >= 0 && doc.Animations[e.KeepIndex].Name == add.New.Name
+			})
 		}
 	}
 	entries = append(entries, appended...)
@@ -148,8 +166,47 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 		CenterBonesMirrored: len(centerBones),
 		ChannelsMirrored:    totalChannels,
 		Clips:               clipInfos,
+		RestMismatch:        amirrRestMismatch(doc, axisIdx, swappedPairs),
 	}
 	return outGLB, rep, nil
+}
+
+// amirrMergePairs adds to first the pairs of second whose nodes it leaves alone; swap makes second the one that is kept whole.
+func amirrMergePairs(first, second map[int]int, swap bool) map[int]int {
+	if swap {
+		first, second = second, first
+	}
+	out := maps.Clone(first)
+	if out == nil {
+		out = map[int]int{}
+	}
+	for a, b := range second {
+		_, hasA := first[a]
+		_, hasB := first[b]
+		if !hasA && !hasB {
+			out[a] = b
+		}
+	}
+	return out
+}
+
+// amirrRestTurnTol is the angle in degrees two mirrored rest rotations may differ by, past what authoring tools round.
+const amirrRestTurnTol = 2.0
+
+// amirrRestMismatch returns the names of the lower-indexed bone of each swapped pair whose rest rotation is not the other's reflected across the plane.
+func amirrRestMismatch(doc *gltf.Document, axisIdx int, swapped map[amirrPairKey]struct{}) []string {
+	keys := slices.SortedFunc(maps.Keys(swapped), func(a, b amirrPairKey) int { return a.a - b.a })
+	var out []string
+	for _, k := range keys {
+		a, b := doc.Nodes[k.a].Rotation, doc.Nodes[k.b].Rotation
+		r := []float32{b.X, b.Y, b.Z, b.W}
+		amirrMirrorRotation(r, axisIdx)
+		dot := math.Abs(float64(a.Norm().Dot(math3d.Quat{X: r[0], Y: r[1], Z: r[2], W: r[3]})))
+		if 2*math.Acos(min(1, dot))*180/math.Pi > amirrRestTurnTol {
+			out = append(out, doc.Nodes[k.a].Name)
+		}
+	}
+	return out
 }
 
 func amirrParseAxis(raw string) (string, int, error) {
@@ -165,7 +222,8 @@ func amirrParseAxis(raw string) (string, int, error) {
 	}
 }
 
-func amirrOutputClipName(srcName string, index int, explicitName, suffix string, keepOriginal bool) string {
+// MirrorClipName is the name MirrorGLBAnimation gives the mirrored copy of clip index, named srcName: explicitName, else srcName with suffix, else srcName itself, or srcName_mirrored when the original stays.
+func MirrorClipName(srcName string, index int, explicitName, suffix string, keepOriginal bool) string {
 	if explicitName != "" {
 		return explicitName
 	}

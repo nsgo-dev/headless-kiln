@@ -313,7 +313,7 @@ func matanimTrack(c MatAnimCurve, target scenecore2.PointerTarget, fps, end floa
 	tangents := matanimTangents(c.Keys)
 	curve := afcvCurve(func(t float64) []float64 { return matanimEval(c.Keys, segs, dirs, tangents, t) })
 	first, last := c.Keys[0].T, c.Keys[len(c.Keys)-1].T
-	curve, stepped := afcvApplyStack(curve, mods, fps, first, last, false, func(mi int) uint64 {
+	curve, stepped := afcvApplyStack(curve, mods, afcvSpan{fps: fps, first: first, last: last, start: first, end: max(last, end)}, func(mi int) uint64 {
 		return afcvMix(afcvMix(uint64(seed), afcvHashString(target.String())), uint64(mi))
 	})
 	if stepped {

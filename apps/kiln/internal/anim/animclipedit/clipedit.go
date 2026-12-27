@@ -75,6 +75,21 @@ type EditReport struct {
 	Events []animcore.GaitEvent `json:"events,omitempty"`
 }
 
+// editCommand is the kiln command that makes the edit op, for its errors.
+func editCommand(op string) string {
+	switch op {
+	case EditMirror:
+		return "animmirror"
+	case EditLoop:
+		return "animloop"
+	case EditJoin:
+		return "animconcat"
+	case EditResample:
+		return "clip springs"
+	}
+	return "clip " + op
+}
+
 // EditClip returns the named clip of doc mirrored left to right, made to loop or joined to a second clip, or as it is, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
 func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, EditReport, error) {
 	rep := EditReport{Op: o.Op, Source: o.Clip}
@@ -84,23 +99,23 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 	}
 	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
-		return none, rep, diag.Usagef("clip %s: the model has no clip %q (it has %v)", o.Op, o.Clip, animcore.AvailableClipNames(doc))
+		return none, rep, diag.Usagef("%s: the model has no clip %q (it has %v)", editCommand(o.Op), o.Clip, animcore.AvailableClipNames(doc))
 	}
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
-		return none, rep, fmt.Errorf("clip %s: %w", o.Op, err)
+		return none, rep, fmt.Errorf("%s: %w", editCommand(o.Op), err)
 	}
 	player, err := anim3d.NewPlayer(doc)
 	if err == nil {
 		err = player.Play(ai)
 	}
 	if err != nil {
-		return none, rep, fmt.Errorf("clip %s: %w", o.Op, err)
+		return none, rep, fmt.Errorf("%s: %w", editCommand(o.Op), err)
 	}
 	player.SetLoop(false)
 	srcClip, err := anim3d.ClipFromGLTF(doc, ai)
 	if err != nil {
-		return none, rep, fmt.Errorf("clip %s: %w", o.Op, err)
+		return none, rep, fmt.Errorf("%s: %w", editCommand(o.Op), err)
 	}
 	src := player.Duration().Seconds()
 	rep.SourceDuration = animcore.R6(src)
@@ -123,7 +138,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, loop, join or resample)", o.Op)
 	}
 	if dur <= 0 {
-		return none, rep, fmt.Errorf("clip %s: %q has no length", o.Op, o.Clip)
+		return none, rep, fmt.Errorf("%s: %q has no length", editCommand(o.Op), o.Clip)
 	}
 	c := animcore.SampledClip{Times: animcore.FrameTimes(dur, o.FPS)}
 	for _, t := range c.Times {
@@ -148,7 +163,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 			blend = dur / 4
 		}
 		if blend > dur {
-			return none, rep, fmt.Errorf("clip loop: -blend %g is longer than the clip's %.6g s", blend, dur)
+			return none, rep, fmt.Errorf("animloop: a blend of %g s is longer than the clip's %.6g s", blend, dur)
 		}
 		hips := -1
 		m := o.Map
@@ -171,7 +186,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 				rep.Anchor = rp.anchorLoop(c, start, feet, hips, o.Anchor)
 			}
 			if o.Anchor != "auto" && rep.Anchor != o.Anchor {
-				return none, rep, fmt.Errorf("clip loop: -anchor %s needs a travelling clip with a reachable planted foot and a preceding swing", o.Anchor)
+				return none, rep, fmt.Errorf("animloop: -anchor %s needs a travelling clip with a reachable planted foot and a preceding swing", o.Anchor)
 			}
 		}
 	}
@@ -249,7 +264,7 @@ func mirrorPartners(rig *anim3d.Rig, m *anim3d.BoneMap) ([]int, []MirrorPair) {
 	return partner, pairs
 }
 
-// MirrorJointPartners pairs the joints named names across the body as clip mirror pairs a rig's bones, by the humanoid roles anim3d.GuessBoneMap gives them, else by their side markers, for callers that hold only joint names, such as a skin's joint list: partner[j] is j's opposite joint, or j itself when it has none.
+// MirrorJointPartners pairs the joints named names across the body as animmirror pairs a rig's bones, by the humanoid roles anim3d.GuessBoneMap gives them, else by their side markers, for callers that hold only joint names, such as a skin's joint list: partner[j] is j's opposite joint, or j itself when it has none.
 func MirrorJointPartners(names []string) ([]int, []MirrorPair) {
 	bones := make([]anim3d.BoneDesc, len(names))
 	for i, name := range names {
@@ -515,19 +530,19 @@ func (p *RigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outg
 func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scenecore2.GLBClipEvent, error) {
 	idx := animcore.FindClipIndex(doc, o.Next)
 	if idx < 0 || o.Next == "" {
-		return nil, 0, nil, diag.Usagef("clip join: the model has no clip %q", o.Next)
+		return nil, 0, nil, diag.Usagef("animconcat: the model has no clip %q", o.Next)
 	}
 	second, err := anim3d.NewPlayer(doc)
 	if err == nil {
 		err = second.Play(idx)
 	}
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("clip join: %w", err)
+		return nil, 0, nil, fmt.Errorf("animconcat: %w", err)
 	}
 	second.SetLoop(false)
 	next, err := anim3d.ClipFromGLTF(doc, idx)
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("clip join: %w", err)
+		return nil, 0, nil, fmt.Errorf("animconcat: %w", err)
 	}
 	length := second.Duration().Seconds()
 	limit := min(src, length)
@@ -536,10 +551,10 @@ func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		blend = limit * .25
 	}
 	if !(blend > 0 && blend <= limit) {
-		return nil, 0, nil, fmt.Errorf("clip join: overlap must be positive and at most %.6g seconds", limit)
+		return nil, 0, nil, fmt.Errorf("animconcat: overlap must be positive and at most %.6g seconds", limit)
 	}
 	if blend*float64(o.FPS) < 2-1e-6 {
-		return nil, 0, nil, errors.New("clip join: overlap needs at least two frame intervals, increase -blend or -fps")
+		return nil, 0, nil, errors.New("animconcat: overlap needs at least two frame intervals, increase -blend-sec or -fps")
 	}
 	m, err := animcore.BoneMap(doc, p.Rig, o.Map, "rig")
 	if err != nil {
@@ -547,7 +562,7 @@ func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 	}
 	hips, ok := p.Rig.BoneIndex(m.Bones["Hips"])
 	if !ok || m.Bones["Hips"] == "" {
-		return nil, 0, nil, errors.New("clip join: supply a Hips bone with -map to align root motion")
+		return nil, 0, nil, errors.New("animconcat: supply a Hips bone with -map to align root motion")
 	}
 	root := hips
 	for p.Parents[root] >= 0 {
@@ -580,7 +595,7 @@ func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		role := map[string]string{"left": "LeftFoot", "right": "RightFoot"}[o.Anchor]
 		anchor, ok = p.Rig.BoneIndex(m.Bones[role])
 		if !ok || role == "" || !p.Rig.IsDescendant(hips, anchor) {
-			return nil, 0, nil, fmt.Errorf("clip join: -anchor %s needs %s below Hips", o.Anchor, role)
+			return nil, 0, nil, fmt.Errorf("animconcat: -anchor %s needs %s below Hips", o.Anchor, role)
 		}
 		side := "Left"
 		if o.Anchor == "left" {
@@ -588,14 +603,14 @@ func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		}
 		for _, role := range []string{"UpperLeg", "LowerLeg", "Foot"} {
 			if m.Bones[side+role] == "" {
-				return nil, 0, nil, fmt.Errorf("clip join: -anchor %s needs %s%s", o.Anchor, side, role)
+				return nil, 0, nil, fmt.Errorf("animconcat: -anchor %s needs %s%s", o.Anchor, side, role)
 			}
 		}
 		swing.Upper, _ = p.Rig.BoneIndex(m.Bones[side+"UpperLeg"])
 		swing.Lower, _ = p.Rig.BoneIndex(m.Bones[side+"LowerLeg"])
 		swing.Foot, _ = p.Rig.BoneIndex(m.Bones[side+"Foot"])
 		if !p.Rig.IsDescendant(hips, swing.Upper) || !p.Rig.IsDescendant(swing.Upper, swing.Lower) || !p.Rig.IsDescendant(swing.Lower, swing.Foot) {
-			return nil, 0, nil, fmt.Errorf("clip join: invalid %s leg chain", side)
+			return nil, 0, nil, fmt.Errorf("animconcat: invalid %s leg chain", side)
 		}
 		rep.Anchor = o.Anchor
 	}

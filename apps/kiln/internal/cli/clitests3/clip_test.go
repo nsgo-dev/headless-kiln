@@ -12,11 +12,9 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
@@ -174,16 +172,14 @@ func TestClipRunAndIdle(t *testing.T) {
 func TestClipEdits(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120", "-in-place")
-	m := clitest3.ClipRun(t, dir, "mirror", "-clip", "walk", "-name", "walk_m").Edit
-	want := []animclipedit.MirrorPair{{Left: "upperarm_l", Right: "upperarm_r"}, {Left: "thigh_l", Right: "thigh_r"}, {Left: "shin_l", Right: "shin_r"}, {Left: "foot_l", Right: "foot_r"}}
-	if m == nil || !slices.Equal(m.Pairs, want) || m.Frames != 31 {
-		t.Fatalf("mirror report = %+v, want pairs %v over 31 frames", m, want)
+	if m := clitest3.ClipMirror(t, dir, "walk", "walk_m"); m.BonePairsSwapped != 4 || len(m.Clips) != 1 || m.Clips[0].OutputName != "walk_m" {
+		t.Fatalf("mirror report = %+v, want the arms, thighs, shins and feet swapped in walk_m", m)
 	}
 	clitest3.ClipReverse(t, dir, "walk", "walk_r")
 	clitest3.ClipRetime(t, dir, "walk", "walk_t", 2, 0.2, 0.8)
 	clitest3.ClipRetime(t, dir, "walk", "part", 1, 0, 0.7)
-	lp := clitest3.ClipRun(t, dir, "loop", "-clip", "part", "-blend", "0.2", "-name", "part_loop").Edit
-	if lp.SeamTurn < 1 || lp.Travel != 0 {
+	lp := clitest3.ClipLoop(t, dir, "part", "part_loop", "-blend-sec", "0.2")
+	if lp.MaxRotSeamDegBefore < 1 || lp.MaxRotSeamDegAfter > 0.1 || lp.Travel != 0 {
 		t.Errorf("loop report = %+v, want a seam of more than a degree and no travel kept", lp)
 	}
 
@@ -244,19 +240,11 @@ func TestClipEdits(t *testing.T) {
 		{[]string{"run", "-travel-speed", "1", "-stride", "1", rig}, clicore.ExitUsage, "-stride"},
 		{[]string{"idle", "-travel-speed", "1", rig}, clicore.ExitUsage, "does not take -travel-speed"},
 		{[]string{"run", "-travel-speed", "100", rig}, clicore.ExitFailed, "lower -travel-speed"},
-		{[]string{"mirror", rig}, clicore.ExitUsage, "needs -clip"},
-		{[]string{"join", "-clip", "walk", rig}, clicore.ExitUsage, "needs -next"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-match", "NaN", rig}, clicore.ExitUsage, "-match"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-match", "-1", rig}, clicore.ExitUsage, "-match"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-anchor", "bad", rig}, clicore.ExitUsage, "-anchor"},
-		{[]string{"join", "-clip", "walk", "-next", "missing", rig}, clicore.ExitUsage, "no clip"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "1.1", rig}, clicore.ExitFailed, "overlap"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "0.01", rig}, clicore.ExitFailed, "two frame intervals"},
-		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "NaN", rig}, clicore.ExitUsage, "-blend"},
 		{[]string{"walk", "-clip", "walk", rig}, clicore.ExitUsage, "does not take -clip"},
-		{[]string{"loop", "-clip", "walk", "-anchor", "velocity", rig}, clicore.ExitUsage, "-anchor"},
-		{[]string{"loop", "-clip", "walk", "-anchor", "right", rig}, clicore.ExitFailed, "travelling clip"},
-		{[]string{"loop", "-clip", "nope", rig}, clicore.ExitUsage, `no clip "nope"`},
+		{[]string{"mirror", rig}, clicore.ExitUsage, "kiln animmirror"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", rig}, clicore.ExitUsage, "kiln animconcat"},
+		{[]string{"loop", "-clip", "walk", "-anchor", "auto", rig}, clicore.ExitUsage, "kiln animloop"},
+		{[]string{"curve", "-clip", "walk", "-step", "2", rig}, clicore.ExitUsage, "kiln fcurve"},
 		{[]string{"reverse", "-clip", "walk", rig}, clicore.ExitUsage, "run kiln animreverse"},
 		{[]string{"retime", "-clip", "walk", "-trim", "0.5,2", rig}, clicore.ExitUsage, "run kiln animspeed"},
 		{[]string{"retime", "-clip", "walk", "-speed", "2", rig}, clicore.ExitUsage, "run kiln animspeed"},
@@ -265,6 +253,33 @@ func TestClipEdits(t *testing.T) {
 		code, st, stderr := clitest1.RunCapture(t, append([]string{"clip"}, c.args...)...)
 		if code != c.code || !strings.Contains(st+stderr, c.msg) {
 			t.Errorf("clip %v: exit %d\n%s%s\nwant exit %d mentioning %q", c.args, code, st, stderr, c.code, c.msg)
+		}
+	}
+	join := func(args ...string) []string {
+		return append([]string{"animconcat", rig, "-clips", "walk,walk"}, args...)
+	}
+	loop := func(args ...string) []string { return append([]string{"animloop", rig, "-mode", "stride"}, args...) }
+	for _, c := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{join("-match", "0.2"), clicore.ExitUsage, "-match"},
+		{join("-anchor", "hips", "-match", "NaN"), clicore.ExitUsage, "-match"},
+		{join("-anchor", "hips", "-match", "-1"), clicore.ExitUsage, "-match"},
+		{join("-anchor", "bad"), clicore.ExitUsage, "-anchor"},
+		{join("-anchor", "hips", "-blend-sec", "1.1"), clicore.ExitFailed, "overlap"},
+		{join("-anchor", "hips", "-blend-sec", "0.01"), clicore.ExitFailed, "two frame intervals"},
+		{join("-anchor", "hips", "-blend-sec", "0"), clicore.ExitUsage, "-blend-sec"},
+		{[]string{"animconcat", rig, "-clips", "walk,missing", "-anchor", "hips"}, clicore.ExitUsage, "missing"},
+		{loop("-clip", "walk", "-anchor", "velocity"), clicore.ExitUsage, "-anchor"},
+		{loop("-clip", "walk", "-anchor", "right"), clicore.ExitFailed, "travelling clip"},
+		{loop("-clip", "nope"), clicore.ExitUsage, `"nope"`},
+		{[]string{"animloop", rig, "-anchor", "auto"}, clicore.ExitUsage, "-mode stride"},
+	} {
+		code, st, stderr := clitest1.RunCapture(t, append(c.args, "-o", filepath.Join(dir, "refused.glb"))...)
+		if code != c.code || !strings.Contains(st+stderr, c.msg) {
+			t.Errorf("%v: exit %d\n%s%s\nwant exit %d mentioning %q", c.args, code, st, stderr, c.code, c.msg)
 		}
 	}
 }
@@ -436,15 +451,15 @@ func TestRetargetBVH(t *testing.T) {
 func TestClipJoinMatch(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120", "-in-place")
-	clitest3.ClipRun(t, dir, "mirror", "-clip", "walk", "-name", "opposite")
-	out := clitest3.ClipRun(t, dir, "join", "-clip", "walk", "-next", "opposite", "-blend", "0.2", "-match", "0.6")
-	if out.Edit.NextStart != .3 || math.Abs(out.Edit.Duration-1.5) > 1e-5 {
-		t.Fatalf("opposite phase: %+v", out.Edit)
+	clitest3.ClipMirror(t, dir, "walk", "opposite")
+	length, seam := clitest3.ClipJoin(t, dir, "walk", "opposite", "joined", "-blend-sec", "0.2", "-match", "0.6")
+	if seam.From != .3 || math.Abs(length-1.5) > 1e-5 {
+		t.Fatalf("opposite phase: %g s, %+v", length, seam)
 	}
 	g := clitest4.NewGLBPoser(t, filepath.Join(dir, "rig.glb"))
 	for i := range 20 {
 		at := .8 + float64(i)/30
-		got, want := g.Pose(t, out.Clip, at), g.Pose(t, "walk", math.Mod(at, 1))
+		got, want := g.Pose(t, "joined", at), g.Pose(t, "walk", math.Mod(at, 1))
 		for _, joint := range clitest1.ClipJoints {
 			if !got[joint].ApproxEqual(want[joint], .0002) {
 				t.Fatalf("%s at %.3f got %v want %v", joint, at, got[joint], want[joint])
@@ -453,21 +468,20 @@ func TestClipJoinMatch(t *testing.T) {
 	}
 	clitest3.ClipRun(t, dir, "jump")
 	clitest3.ClipRetime(t, dir, "jump", "rise", 1, 0, 0.8)
-	out = clitest3.ClipRun(t, dir, "join", "-clip", "rise", "-next", "jump", "-blend", "0.2", "-match", "1")
-	events := clitest1.ClipEvents(t, dir, out.Clip)
+	clitest3.ClipJoin(t, dir, "rise", "jump", "joined", "-blend-sec", "0.2", "-match", "1")
+	events := clitest1.ClipEvents(t, dir, "joined")
 	if len(events) != 2 || events[0].Name != "takeoff" || events[1].Name != "land" || math.Abs(float64(events[1].Time)-.9) > 1e-5 {
 		t.Fatalf("reconstructed jump events: %+v", events)
 	}
-	limited := clitest3.ClipRun(t, dir, "join", "-clip", "rise", "-next", "jump", "-blend", "0.2", "-match", "0.57", "-name", "limited")
-	if limited.Edit.NextStart > .57 || limited.Edit.Duration < 1.39666 {
-		t.Fatalf("search exceeded window: %+v", limited.Edit)
+	if length, seam := clitest3.ClipJoin(t, dir, "rise", "jump", "limited", "-blend-sec", "0.2", "-match", "0.57"); seam.From > .57 || length < 1.39666 {
+		t.Fatalf("search exceeded window: %g s, %+v", length, seam)
 	}
 	// Each clip contributes a landing at the same instant. The incoming one is exactly on the trim boundary.
 	clitest3.ClipRetime(t, dir, "jump", "descent", 1, 0.3, 1.1)
-	edge := clitest3.ClipRun(t, dir, "join", "-clip", "descent", "-next", "jump", "-blend", "0.2", "-match", "2")
-	events = clitest1.ClipEvents(t, dir, edge.Clip)
-	if edge.Edit.NextStart != .9 || len(events) != 3 || events[1].Name != "land" || events[2].Name != "land" || math.Abs(float64(events[2].Time)-.6) > 1e-5 {
-		t.Fatalf("boundary: %+v, events %+v", edge.Edit, events)
+	_, edge := clitest3.ClipJoin(t, dir, "descent", "jump", "edge", "-blend-sec", "0.2", "-match", "2")
+	events = clitest1.ClipEvents(t, dir, "edge")
+	if edge.From != .9 || len(events) != 3 || events[1].Name != "land" || events[2].Name != "land" || math.Abs(float64(events[2].Time)-.6) > 1e-5 {
+		t.Fatalf("boundary: %+v, events %+v", edge, events)
 	}
 }
 
@@ -475,15 +489,14 @@ func TestClipJoin(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120")
 	clitest3.ClipRun(t, dir, "jump")
-	out := clitest3.ClipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2")
-	if out.Clip != "walk_jump" || len(out.Replaced) != 0 || out.Edit == nil || math.Abs(out.Edit.Duration-2.166667) > 1e-5 || out.Edit.Frames != 66 {
-		t.Fatalf("unexpected join: %+v", out)
+	if length, seam := clitest3.ClipJoin(t, dir, "walk", "jump", "walk_jump", "-blend-sec", "0.2"); math.Abs(length-2.166667) > 1e-5 || seam.Start != .8 || seam.BlendIn != .2 {
+		t.Fatalf("unexpected join: %g s, %+v", length, seam)
 	}
 	g := clitest4.NewGLBPoser(t, filepath.Join(dir, "rig.glb"))
 	offset := g.Pose(t, "walk", .9)["pelvis"].Sub(g.Pose(t, "jump", .1)["pelvis"])
 	offset.Y = 0
 	for _, at := range []float64{0, .6, .8, 1, 1.2, 1.5, 2.1} {
-		got := g.Pose(t, out.Clip, at)
+		got := g.Pose(t, "walk_jump", at)
 		want := g.Pose(t, "walk", min(at, .8))
 		if at >= 1 {
 			want = g.Pose(t, "jump", at-.8)
@@ -498,41 +511,45 @@ func TestClipJoin(t *testing.T) {
 		}
 	}
 	a, b := g.Pose(t, "walk", .9)["pelvis"], g.Pose(t, "jump", .1)["pelvis"].Add(offset)
-	if mid := g.Pose(t, out.Clip, .9)["pelvis"]; !mid.ApproxEqual(a.Lerp(b, .5), 1e-4) {
+	if mid := g.Pose(t, "walk_jump", .9)["pelvis"]; !mid.ApproxEqual(a.Lerp(b, .5), 1e-4) {
 		t.Fatalf("midpoint %v, want half of each pose", mid)
 	}
-	anchored := clitest3.ClipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2", "-anchor", "right", "-name", "planted")
-	clitest3.ClipRun(t, dir, "mirror", "-clip", "walk", "-name", "other_walk")
-	left := clitest3.ClipRun(t, dir, "join", "-clip", "other_walk", "-next", "jump", "-blend", "0.2", "-anchor", "left", "-name", "other_planted")
-	autoRight := clitest3.ClipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2", "-anchor", "auto", "-name", "auto_right")
-	autoLeft := clitest3.ClipRun(t, dir, "join", "-clip", "other_walk", "-next", "jump", "-blend", "0.2", "-anchor", "auto", "-name", "auto_left")
-	if autoRight.Edit.Anchor != "right" || autoLeft.Edit.Anchor != "left" {
-		t.Errorf("selected %s and %s, want right and left", autoRight.Edit.Anchor, autoLeft.Edit.Anchor)
+	anchor := func(clip, next, name, anchor string) string {
+		_, seam := clitest3.ClipJoin(t, dir, clip, next, name, "-blend-sec", "0.2", "-anchor", anchor)
+		return seam.Anchor
+	}
+	clitest3.ClipMirror(t, dir, "walk", "other_walk")
+	anchors := map[string]string{
+		"planted":       anchor("walk", "jump", "planted", "right"),
+		"other_planted": anchor("other_walk", "jump", "other_planted", "left"),
+		"auto_right":    anchor("walk", "jump", "auto_right", "auto"),
+		"auto_left":     anchor("other_walk", "jump", "auto_left", "auto"),
+	}
+	if anchors["auto_right"] != "right" || anchors["auto_left"] != "left" {
+		t.Errorf("selected %s and %s, want right and left", anchors["auto_right"], anchors["auto_left"])
 	}
 	clitest3.ClipRetime(t, dir, "jump", "air", 1, 0.5, 0.8)
 	for _, pair := range [][2]string{{"air", "jump"}, {"walk", "air"}, {"jump", "jump"}} {
-		out := clitest3.ClipRun(t, dir, "join", "-clip", pair[0], "-next", pair[1], "-blend", "0.2", "-anchor", "auto", "-name", "fallback")
-		if out.Edit.Anchor != "hips" {
-			t.Errorf("%v selected %s, want hips", pair, out.Edit.Anchor)
+		if got := anchor(pair[0], pair[1], "fallback", "auto"); got != "hips" {
+			t.Errorf("%v selected %s, want hips", pair, got)
 		}
 	}
-	for _, joined := range []clispatial.ClipResult{anchored, left, autoRight, autoLeft} {
-		cut, sc, c := clitest3.PlayClip(t, dir, joined.Clip, 2167*time.Millisecond)
+	for name, side := range anchors {
+		cut, sc, c := clitest3.PlayClip(t, dir, name, 2167*time.Millisecond)
 		slip, low := clitest1.GroundContact(t, sc, c)
-		t.Logf("%s: slide %.6f m, lowest vertex %.6f m", joined.Edit.Anchor, slip, low)
+		t.Logf("%s: slide %.6f m, lowest vertex %.6f m", side, slip, low)
 		if slip > .005 || low < -.001 {
-			t.Errorf("%s: slide %.6f m, lowest vertex %.6f m", joined.Edit.Anchor, slip, low)
+			t.Errorf("%s: slide %.6f m, lowest vertex %.6f m", side, slip, low)
 		}
 		if codes := clitest3.AnimContactCodes(t, dir, cut); len(codes) > 0 {
-			t.Errorf("%s: %v", joined.Clip, codes)
+			t.Errorf("%s: %v", name, codes)
 		}
 	}
-	auto := clitest3.ClipRun(t, dir, "join", "-clip", "jump", "-next", "walk")
-	if auto.Edit.Overlap != .25 || auto.Edit.Next != "walk" {
-		t.Fatalf("unexpected default overlap: %+v", auto.Edit)
+	if _, seam := clitest3.ClipJoin(t, dir, "jump", "walk", "auto"); seam.BlendIn != .25 {
+		t.Fatalf("unexpected default overlap: %+v", seam)
 	}
-	both := clitest3.ClipRun(t, dir, "join", "-clip", "jump", "-next", "jump", "-blend", "0.3")
-	events := clitest1.ClipEvents(t, dir, both.Clip)
+	clitest3.ClipJoin(t, dir, "jump", "jump", "both", "-blend-sec", "0.3")
+	events := clitest1.ClipEvents(t, dir, "both")
 	if len(events) != 4 {
 		t.Fatalf("lost jump events: %+v", events)
 	}
@@ -835,28 +852,32 @@ tracks:
 		at   float32
 		want [3]float32
 	}{
-		{[]string{"face", "-expressions", curve}, .5, [3]float32{0, 0, .8}},
-		{[]string{"reverse", "-expressions", curve}, .5, [3]float32{1, 0, .8}},
+		{[]string{"face"}, .5, [3]float32{0, 0, .8}},
+		{[]string{"reverse", "face -clip"}, .5, [3]float32{1, 0, .8}},
 		{[]string{"reverse"}, 0, [3]float32{0, .5, 1}},
 		{[]string{"mirror"}, .5, [3]float32{0, 1, .2}},
-		{[]string{"retime", "-speed", "2"}, .25, [3]float32{1, 0, .2}},
+		{[]string{"retime"}, .25, [3]float32{1, 0, .2}},
 		{[]string{"loop"}, 1, [3]float32{}},
-		{[]string{"join", "-next", "walk", "-blend", "0.2"}, .9, [3]float32{.1, .2, .42}},
+		{[]string{"join"}, .9, [3]float32{.1, .2, .42}},
 	} {
-		args := tc.args
-		switch args[0] {
+		switch tc.args[0] {
 		case "face":
+			clitest3.ClipRun(t, dir, "face", "-expressions", curve, "-fps", "60", "-name", "edited")
 		case "reverse":
 			clitest3.ClipReverse(t, dir, "face", "edited")
-			args = append([]string{"curve", "-fix-flips", "-clip", "edited"}, args[1:]...)
+			if len(tc.args) > 1 {
+				clitest3.ClipRun(t, dir, "face", "-clip", "edited", "-expressions", curve, "-fps", "60")
+			}
+		case "mirror":
+			clitest3.ClipMirror(t, dir, "face", "edited")
 		case "retime":
 			clitest3.ClipRetime(t, dir, "face", "edited", 2, 0, 0)
-			args = []string{"curve", "-fix-flips", "-clip", "edited"}
-		default:
-			args = append(args, "-clip", "face")
+		case "loop":
+			clitest3.ClipLoop(t, dir, "face", "edited", "-fps", "60")
+		case "join":
+			clitest3.ClipJoin(t, dir, "face", "walk", "edited", "-blend-sec", "0.2", "-fps", "60")
 		}
-		r := clitest3.ClipRun(t, dir, append(args, "-fps", "60", "-name", "edited")...)
-		_, sc, timeline := clitest3.PlayClip(t, dir, r.Clip, time.Second)
+		_, sc, timeline := clitest3.PlayClip(t, dir, "edited", time.Second)
 		for _, d := range sc.Built.Drawables {
 			if d.Node != sc.Built.Models["hero"].Nodes[node] {
 				continue
@@ -879,7 +900,7 @@ tracks:
 			}
 		}
 		edited := clitest2.LoadGLBDoc(t, path)
-		ai := slices.IndexFunc(edited.Animations, func(a gltf.Animation) bool { return a.Name == r.Clip })
+		ai := slices.IndexFunc(edited.Animations, func(a gltf.Animation) bool { return a.Name == "edited" })
 		if ai < 0 {
 			t.Fatal("missing edited animation")
 		}
@@ -1023,7 +1044,7 @@ func TestClipLoopFootClearance(t *testing.T) {
 		}
 		clitest3.ClipRun(t, dir, args...)
 		clitest3.ClipRetime(t, dir, "walk", "short", 1, 0, 0.8)
-		rep := clitest3.ClipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-name", "cycle").Edit
+		rep := clitest3.ClipLoop(t, dir, "short", "cycle", "-blend-sec", "0.2")
 		if (rep.Travel > 0) != travel {
 			t.Fatalf("unexpected travel %g for travel=%v", rep.Travel, travel)
 		}
@@ -1071,12 +1092,12 @@ func TestClipLoopAnchor(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120")
 	clitest3.ClipRetime(t, dir, "walk", "short", 1, 0, 0.8)
-	plain := clitest3.ClipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-name", "plain").Edit
+	plain := clitest3.ClipLoop(t, dir, "short", "plain", "-blend-sec", "0.2")
 	_, beforeScene, beforeClip := clitest3.PlayClip(t, dir, "plain", 800*time.Millisecond)
 	before, _ := clitest1.GroundContact(t, beforeScene, beforeClip)
 	for _, mode := range []string{"auto", "right"} {
-		rep := clitest3.ClipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-anchor", mode, "-name", "locked").Edit
-		if rep.Anchor != "right" || rep.Travel != plain.Travel || rep.Duration != plain.Duration || !reflect.DeepEqual(rep.Events, plain.Events) {
+		rep := clitest3.ClipLoop(t, dir, "short", "locked", "-blend-sec", "0.2", "-anchor", mode)
+		if rep.Anchor != "right" || rep.Travel != plain.Travel || rep.DurationAfter != plain.DurationAfter || !reflect.DeepEqual(clitest1.ClipEvents(t, dir, "locked"), clitest1.ClipEvents(t, dir, "plain")) {
 			t.Fatalf("anchor, timing or travel changed: %+v", rep)
 		}
 		_, sc, c := clitest3.PlayClip(t, dir, "locked", 800*time.Millisecond)
@@ -1096,15 +1117,40 @@ func TestClipLoopAnchor(t *testing.T) {
 		}
 	}
 
-	clitest3.ClipRun(t, dir, "mirror", "-clip", "short", "-name", "mirrored")
-	left := clitest3.ClipRun(t, dir, "loop", "-clip", "mirrored", "-anchor", "auto", "-blend", "0.2", "-name", "left").Edit
+	clitest3.ClipMirror(t, dir, "short", "mirrored")
+	left := clitest3.ClipLoop(t, dir, "mirrored", "left", "-anchor", "auto", "-blend-sec", "0.2")
 	if left.Anchor != "left" {
 		t.Errorf("mirrored support = %s", left.Anchor)
 	}
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120", "-in-place", "-name", "treadmill")
-	fallback := clitest3.ClipRun(t, dir, "loop", "-clip", "treadmill", "-anchor", "auto", "-name", "stationary").Edit
+	fallback := clitest3.ClipLoop(t, dir, "treadmill", "stationary", "-anchor", "auto")
 	if fallback.Anchor != "hips" || fallback.Travel != 0 {
 		t.Errorf("unexpected in-place anchor: %+v", fallback)
+	}
+}
+
+// TestAnimLoopCyclesKeepTravel repeats a travelling walk with its root motion kept: the second cycle goes on from where the first ended instead of jumping back to the start.
+func TestAnimLoopCyclesKeepTravel(t *testing.T) {
+	dir := clitest3.ClipRig(t)
+	clitest3.ClipRun(t, dir, "walk", "-cadence", "120")
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{{"offset", []string{"-mode", "offset", "-keep-root-translation", "-root-node", "pelvis"}}, {"stride", []string{"-mode", "stride", "-blend-sec", "0.2"}}} {
+		clitest3.ClipLoop(t, dir, "walk", tc.name, append([]string{"-cycles", "2"}, tc.args...)...)
+		g := clitest4.NewGLBPoser(t, filepath.Join(dir, "rig.glb"))
+		travel := g.Pose(t, "walk", 1)["pelvis"].Z - g.Pose(t, "walk", 0)["pelvis"].Z
+		if travel < 0.5 {
+			t.Fatalf("the walk travels %g m", travel)
+		}
+		for _, at := range []float64{0, 0.3, 0.6} {
+			first, second := g.Pose(t, tc.name, at), g.Pose(t, tc.name, 1+at)
+			for _, joint := range clitest1.ClipJoints {
+				if want := first[joint].Add(math3d.Vec3{Z: travel}); !second[joint].ApproxEqual(want, 2e-3) {
+					t.Errorf("%s: %s of the second cycle at %g s is at %v, want %v", tc.name, joint, at, second[joint], want)
+				}
+			}
+		}
 	}
 }
 
@@ -1112,7 +1158,7 @@ func TestClipLoopSupportTransfer(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120")
 	clitest3.ClipRetime(t, dir, "walk", "short", 1, 0, 0.6)
-	clitest3.ClipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-anchor", "auto", "-name", "cycle")
+	clitest3.ClipLoop(t, dir, "short", "cycle", "-blend-sec", "0.2", "-anchor", "auto")
 	_, sc, c := clitest3.PlayClip(t, dir, "cycle", 600*time.Millisecond)
 	if slip, low := clitest1.GroundContact(t, sc, c); slip > .005 || low < 0 {
 		t.Fatalf("transfer slip %g m, lowest point %g m", slip, low)
@@ -1139,18 +1185,18 @@ func TestClipJoinVelocity(t *testing.T) {
 	clitest3.ClipRun(t, dir, "idle", "-duration", "1")
 	clitest3.ClipReverse(t, dir, "walk", "back")
 	for _, pair := range [][3]string{{"walk", "idle", "0.4"}, {"idle", "walk", "0.4"}, {"walk", "back", "0.4"}, {"walk", "idle", "0.37"}} {
-		args := []string{"join", "-clip", pair[0], "-next", pair[1], "-blend", pair[2]}
-		base := clitest3.ClipRun(t, dir, args...)
-		out := clitest3.ClipRun(t, dir, append(args, "-anchor", "velocity", "-name", "smooth")...)
-		if out.Edit.Anchor != "velocity" || out.Edit.Duration != base.Edit.Duration || !reflect.DeepEqual(out.Edit.Events, base.Edit.Events) {
-			t.Fatalf("%v: unexpected join report %+v", pair, out.Edit)
+		const base = "aligned"
+		length, _ := clitest3.ClipJoin(t, dir, pair[0], pair[1], base, "-blend-sec", pair[2])
+		smoothLength, seam := clitest3.ClipJoin(t, dir, pair[0], pair[1], "smooth", "-blend-sec", pair[2], "-anchor", "velocity")
+		if seam.Anchor != "velocity" || smoothLength != length || !reflect.DeepEqual(clitest1.ClipEvents(t, dir, "smooth"), clitest1.ClipEvents(t, dir, base)) {
+			t.Fatalf("%v: unexpected join of %g s, want %g s, %+v", pair, smoothLength, length, seam)
 		}
 		g := clitest4.NewGLBPoser(t, filepath.Join(dir, "rig.glb"))
 		var prev, speed float32
 		for i := 17; i <= 31; i++ {
 			at := float64(i) / 30
 			pos := g.Pose(t, "smooth", at)["pelvis"]
-			ref := g.Pose(t, base.Clip, at)["pelvis"]
+			ref := g.Pose(t, base, at)["pelvis"]
 			if math.Abs(float64(ref.Y-pos.Y)) > 1e-5 || i == 17 && !pos.ApproxEqual(ref, .0001) || i == 31 && math.Abs(float64(pos.Z-ref.Z)) > .0001 {
 				t.Fatalf("%v at %g: got %v, original %v", pair, at, pos, ref)
 			}
@@ -1160,9 +1206,9 @@ func TestClipJoinVelocity(t *testing.T) {
 			}
 			speed, prev = v, pos.Z
 		}
-		offset := g.Pose(t, "smooth", 1)["pelvis"].Sub(g.Pose(t, base.Clip, 1)["pelvis"])
+		offset := g.Pose(t, "smooth", 1)["pelvis"].Sub(g.Pose(t, base, 1)["pelvis"])
 		for _, at := range []float64{.633333, .8, .966667, 1, 1.25, 1.6} {
-			got, want := g.Pose(t, "smooth", at), g.Pose(t, base.Clip, at)
+			got, want := g.Pose(t, "smooth", at), g.Pose(t, base, at)
 			delta := got["pelvis"].Sub(want["pelvis"])
 			if at >= 1 && !delta.ApproxEqual(offset, 1e-5) {
 				t.Fatalf("%v: downstream offset changed at %g", pair, at)
@@ -1181,11 +1227,9 @@ func TestClipJoinPlantedBraking(t *testing.T) {
 	clitest3.ClipRun(t, dir, "walk", "-cadence", "120")
 	clitest3.ClipRun(t, dir, "idle", "-duration", "1")
 	for _, pair := range [][3]string{{"walk", "idle", "right"}, {"idle", "walk", "left"}} {
-		args := []string{"join", "-clip", pair[0], "-next", pair[1], "-blend", "0.4", "-anchor"}
-		clitest3.ClipRun(t, dir, append(args, pair[2], "-name", "original")...)
-		out := clitest3.ClipRun(t, dir, append(args, "auto", "-name", "planted")...)
-		if out.Edit.Anchor != pair[2] {
-			t.Fatalf("anchor = %s", out.Edit.Anchor)
+		clitest3.ClipJoin(t, dir, pair[0], pair[1], "original", "-blend-sec", "0.4", "-anchor", pair[2])
+		if _, seam := clitest3.ClipJoin(t, dir, pair[0], pair[1], "planted", "-blend-sec", "0.4", "-anchor", "auto"); seam.Anchor != pair[2] {
+			t.Fatalf("anchor = %s", seam.Anchor)
 		}
 		g := clitest4.NewGLBPoser(t, filepath.Join(dir, "rig.glb"))
 		_, sc, clip := clitest3.PlayClip(t, dir, "planted", 1600*time.Millisecond)

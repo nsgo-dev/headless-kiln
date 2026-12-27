@@ -11,6 +11,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -53,6 +58,13 @@ type FCurveModifier struct {
 	Coefficients []float64 `json:"coefficients,omitempty"`
 	Additive     bool      `json:"additive,omitempty"`
 	Index        *int      `json:"index,omitempty"`
+	// Smooth: Iterations Gaussian passes over a Window of frames, rounded up to an odd count of at least 3.
+	Iterations int `json:"iterations,omitempty"`
+	Window     int `json:"window,omitempty"`
+	// Limits: min and max of every component, minx to maxz of one; rotations take degrees of intrinsic XYZ Euler angles.
+	Bounds map[string]float64 `json:"bounds,omitempty"`
+	// Envelope: weights over frames, linear between keys, scaling the change from the rest value.
+	Keys []FCurveEnvelopeKey `json:"keys,omitempty"`
 	// Every kind: Influence in [0, 1] (nil is 1) and an optional Start-End frame range ramped over BlendIn and BlendOut frames.
 	Influence *float64 `json:"influence,omitempty"`
 	Start     *float64 `json:"start,omitempty"`
@@ -62,7 +74,7 @@ type FCurveModifier struct {
 }
 
 // ParseFCurveModifier parses "kind[:key=value,...]", e.g. "stepped:step=2", "noise:strength=0.02,scale=4"
-// "cycles:mode=offset" or "generator:c0=0,c1=0.1,additive=true". Omitted parameters take Blender's defaults.
+// "cycles:mode=offset", "generator:c0=0,c1=0.1,additive=true", "smooth:iterations=2", "limits:minx=-20,maxx=20" or "envelope:keys=0:0/10:1". Omitted parameters take Blender's defaults.
 func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 	kind, rest, _ := strings.Cut(strings.TrimSpace(spec), ":")
 	m := FCurveModifier{Kind: strings.ToLower(strings.TrimSpace(kind))}
@@ -73,13 +85,18 @@ func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 		m.Scale, m.Strength, m.Phase = 1, 1, 1
 	case FCurveCycles:
 		m.Before, m.After = "repeat", "repeat"
-	case FCurveGenerator:
+	case FCurveSmooth:
+		m.Iterations, m.Window = 1, 5
+	case FCurveGenerator, FCurveLimits, FCurveEnvelope:
 	default:
-		return m, fmt.Errorf("unknown modifier %q in %q (want stepped, noise, cycles or generator)", kind, spec)
+		return m, fmt.Errorf("unknown modifier %q in %q (want stepped, noise, cycles, generator, smooth, limits or envelope)", kind, spec)
 	}
 	if strings.TrimSpace(rest) == "" {
 		if m.Kind == FCurveGenerator {
 			m.Coefficients = []float64{0, 1}
+		}
+		if err := m.Validate(); err != nil {
+			return m, fmt.Errorf("modifier %q: %w", spec, err)
 		}
 		return m, nil
 	}
@@ -101,6 +118,9 @@ func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 
 func afcvSetParam(m *FCurveModifier, key, val string) error {
 	if ok, err := afcvSetSharedParam(m, key, val); ok {
+		return err
+	}
+	if ok, err := afcvSetShapeParam(m, key, val); ok {
 		return err
 	}
 	num := func(dst *float64) error {
@@ -177,6 +197,10 @@ func (m FCurveModifier) Validate() error {
 			return fmt.Errorf("cycles count must be >= 0, got %d", m.Count)
 		}
 	case FCurveGenerator:
+	case FCurveSmooth, FCurveLimits, FCurveEnvelope:
+		if err := m.validateShape(); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown modifier %q", m.Kind)
 	}
@@ -189,6 +213,12 @@ type FCurveStackOptions struct {
 	Clip string
 	// Node is comma-separated joint globs (animcore.MatchJoint) over node names; empty matches every node.
 	Node string
+	// Mask restricts the modifiers to the bones animcore.ResolveBoneMask finds for it, a preset (upper_body, lower_body, arms, head, spine) or bone names, in place of Node.
+	Mask string
+	// MaskChildren expands the bone names in Mask to their descendants.
+	MaskChildren bool
+	// Map maps humanoid roles to the rig's bones for a mask preset; nil infers it.
+	Map *anim3d.BoneMap
 	// Paths is a comma-separated subset of translation, rotation, scale and weights, or "all" (default).
 	Paths string
 	// FPS is the bake rate; 0 infers it from each clip's closest keys, falling back to 30.
@@ -216,6 +246,7 @@ type FCurveStackReport struct {
 	Input            string           `json:"input"`
 	Output           string           `json:"output"`
 	Modifiers        []FCurveModifier `json:"modifiers"`
+	MaskedBones      []string         `json:"maskedBones,omitempty"`
 	ChannelsModified int              `json:"channelsModified"`
 	KeyframesBefore  int              `json:"keyframesBefore"`
 	KeyframesAfter   int              `json:"keyframesAfter"`
@@ -270,6 +301,24 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 			return rep, diag.Usagef("fcurve: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}
+	if opts.Mask != "" && strings.TrimSpace(opts.Node) != "" {
+		return rep, errors.New("fcurve: a mask and node globs both pick the nodes; give one")
+	}
+	named := func(node int) bool { return animcore.MatchAnyJoint(globs, doc.Nodes[node].Name) }
+	picked := strings.Join(globs, ",")
+	if opts.Mask != "" {
+		rig, err := anim3d.NewRigAllSkins(doc)
+		if err != nil {
+			return rep, fmt.Errorf("fcurve: %w", err)
+		}
+		masked, names, err := animcore.ResolveBoneMask(doc, rig, opts.Map, opts.Mask, opts.MaskChildren)
+		if err != nil {
+			return rep, diag.Usagef("fcurve: %v", err)
+		}
+		rep.MaskedBones = names
+		named = func(node int) bool { return node < len(masked) && masked[node] }
+		picked = opts.Mask
+	}
 	matches := func(ch gltf.AnimationChannel) bool {
 		if !paths[string(ch.Path)] || len(ch.Times) == 0 || ch.Stride <= 0 {
 			return false
@@ -277,7 +326,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 		if ch.TargetNode < 0 || ch.TargetNode >= len(doc.Nodes) {
 			return false
 		}
-		return animcore.MatchAnyJoint(globs, doc.Nodes[ch.TargetNode].Name)
+		return named(ch.TargetNode)
 	}
 
 	rep.Input, rep.Output, rep.Modifiers = inPath, outPath, opts.Modifiers
@@ -296,8 +345,8 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 		if fps == 0 {
 			fps = afcvInferFPS(a)
 		}
-		start, end := afcvClipRange(a)
-		end = math.Max(end, opts.End)
+		start, last := afcvClipRange(a)
+		end := math.Max(last, opts.End)
 		times := afcvBakeTimes(start, end, fps)
 		if len(times) > afcvMaxBakeKeys {
 			return rep, fmt.Errorf("fcurve: clip %q would bake %d keys per channel at %g fps; lower -fps or -end", a.Name, len(times), fps)
@@ -315,7 +364,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 				if err := afcvCheckIndex(ch, opts.Modifiers, doc.Nodes[ch.TargetNode].Name); err != nil {
 					return rep, fmt.Errorf("fcurve: %w", err)
 				}
-				extracted.Channels[ci] = afcvBakeChannel(ch, opts, fps, times)
+				extracted.Channels[ci] = afcvBakeChannel(ch, opts, fps, times, afcvRestValue(doc, ch.TargetNode, ch.Path))
 				clip.Channels++
 				clip.Keys += len(times)
 			}
@@ -324,10 +373,15 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 		}
 		rep.ChannelsModified += clip.Channels
 		rep.Clips = append(rep.Clips, clip)
-		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &extracted})
+		entry := animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &extracted}
+		// The events of a cycled clip fire in every cycle; its pointer channels keep playing once.
+		if entry.Events = afcvCycleEvents(ai, opts.Modifiers, start, last, end); entry.Events != nil {
+			entry.Pointers = []animcore.PointerSpan{{Anim: ai, To: last, Scale: 1}}
+		}
+		entries = append(entries, entry)
 	}
 	if rep.ChannelsModified == 0 {
-		return rep, fmt.Errorf("fcurve: no %s channel of a node matching %q", afcvPathList(paths), strings.Join(globs, ","))
+		return rep, fmt.Errorf("fcurve: no %s channel of a node matching %q", afcvPathList(paths), picked)
 	}
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)
@@ -420,7 +474,7 @@ func afcvBakeTimes(start, end, fps float64) []float32 {
 // afcvCurve evaluates a channel's value at a time in seconds.
 type afcvCurve func(t float64) []float64
 
-func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps float64, times []float32) animcore.AsliceChannel {
+func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps float64, times []float32, rest []float64) animcore.AsliceChannel {
 	p := string(ch.Path)
 	curve := afcvCurve(func(t float64) []float64 {
 		v := animcore.SampleOrigChannelFlat(ch, float32(t))
@@ -435,7 +489,8 @@ func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps floa
 	if ch.Interpolation == gltf.InterpolationStep {
 		interp = "STEP"
 	}
-	curve, stepped := afcvApplyStack(curve, opts.Modifiers, fps, first, last, p == "rotation", func(mi int) uint64 {
+	span := afcvSpan{fps: fps, first: first, last: last, start: float64(times[0]), end: float64(times[len(times)-1]), rotation: p == "rotation", rest: rest}
+	curve, stepped := afcvApplyStack(curve, opts.Modifiers, span, func(mi int) uint64 {
 		return afcvMix(afcvMix(afcvMix(uint64(opts.Seed), uint64(ch.TargetNode)), afcvHashString(p)), uint64(mi))
 	})
 	if stepped {
@@ -454,8 +509,9 @@ func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps floa
 	return animcore.AsliceChannel{Node: ch.TargetNode, Path: p, Interpolation: interp, Times: times, Values: vals, Stride: ch.Stride}
 }
 
-// afcvApplyStack applies mods top to bottom to curve, whose keys span [first, last], seeding the noise of modifier mi with seed(mi); stepped reports an unweighted stepped modifier, whose held values bake as STEP keys.
-func afcvApplyStack(curve afcvCurve, mods []FCurveModifier, fps, first, last float64, rotation bool, seed func(mi int) uint64) (out afcvCurve, stepped bool) {
+// afcvApplyStack applies mods top to bottom to curve, seeding the noise of modifier mi with seed(mi); stepped reports an unweighted stepped modifier, whose held values bake as STEP keys.
+func afcvApplyStack(curve afcvCurve, mods []FCurveModifier, s afcvSpan, seed func(mi int) uint64) (out afcvCurve, stepped bool) {
+	fps, rotation := s.fps, s.rotation
 	for mi, m := range mods {
 		before := curve
 		switch m.Kind {
@@ -466,9 +522,15 @@ func afcvApplyStack(curve afcvCurve, mods []FCurveModifier, fps, first, last flo
 		case FCurveNoise:
 			curve = afcvNoise(curve, m, fps, rotation, seed(mi))
 		case FCurveCycles:
-			curve = afcvCycles(curve, m, first, last, rotation)
+			curve = afcvCycles(curve, m, s.first, s.last, rotation)
 		case FCurveGenerator:
 			curve = afcvGenerator(curve, m, fps, rotation)
+		case FCurveSmooth:
+			curve = afcvSmooth(curve, m, s)
+		case FCurveLimits:
+			curve = afcvLimits(curve, m, rotation)
+		case FCurveEnvelope:
+			curve = afcvEnvelope(curve, m, s)
 		}
 		curve = afcvBlend(before, curve, m, fps, rotation)
 	}

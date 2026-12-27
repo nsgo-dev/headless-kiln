@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// LayerClips composites Overlay onto Base with a Blender NLA blend mode (NLAModes), bone masking, offset, repeat and either ease-in/ease-out envelopes or an animated influence curve.
+// LayerClips composites Overlay onto Base with a Blender NLA blend mode (NLAModes), bone masking, offset, repeats or a loop over the base's length and either ease-in/ease-out envelopes or an animated influence curve.
 func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAnimation, animcore.NLAReport, error) {
 	mode := o.Mode
 	if mode == "" {
@@ -45,6 +45,8 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 		EaseIn:  animcore.R6(o.EaseIn),
 		EaseOut: animcore.R6(o.EaseOut),
 		Repeat:  repeat,
+		Loop:    o.Loop,
+		Hold:    o.Hold,
 	}
 	if animcore.NlaUsesRef(mode) {
 		rep.AddRef = addRef
@@ -60,11 +62,18 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 	if !slices.Contains(animcore.NLAModes, mode) {
 		return none, rep, fmt.Errorf("clip layer: unknown mode %q (want %s)", mode, strings.Join(animcore.NLAModes, ", "))
 	}
-	if addRef != animcore.NLAAddRefFirst && addRef != animcore.NLAAddRefRest {
-		return none, rep, fmt.Errorf("clip layer: unknown add-ref %q (want first or rest)", addRef)
+	if addRef != animcore.NLAAddRefFirst && addRef != animcore.NLAAddRefRest && addRef != animcore.NLAAddRefDelta {
+		return none, rep, fmt.Errorf("clip layer: unknown add-ref %q (want first, rest or delta)", addRef)
 	}
-	if o.Weight < 0 || o.Weight > 1 || math.IsNaN(o.Weight) || math.IsInf(o.Weight, 0) {
-		return none, rep, fmt.Errorf("clip layer: weight must be in [0, 1], got %g", o.Weight)
+	if addRef == animcore.NLAAddRefDelta && mode != animcore.NLAModeAdd {
+		return none, rep, fmt.Errorf("clip layer: a delta overlay is added, so it takes mode add, not %s", mode)
+	}
+	maxWeight := 1.0
+	if mode == animcore.NLAModeAdd {
+		maxWeight = animcore.NLAMaxWeight
+	}
+	if o.Weight < 0 || o.Weight > maxWeight || math.IsNaN(o.Weight) || math.IsInf(o.Weight, 0) {
+		return none, rep, fmt.Errorf("clip layer: weight must be in [0, %g] for mode %s, got %g", maxWeight, mode, o.Weight)
 	}
 	if o.Offset < 0 || math.IsNaN(o.Offset) || math.IsInf(o.Offset, 0) {
 		return none, rep, fmt.Errorf("clip layer: offset must be finite and nonnegative, got %g", o.Offset)
@@ -80,6 +89,9 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 	}
 	if len(o.Influence) > 0 && (o.EaseIn > 0 || o.EaseOut > 0) {
 		return none, rep, errors.New("clip layer: an influence curve replaces ease-in and ease-out")
+	}
+	if o.Hold && (o.Loop || o.EaseOut > 0) {
+		return none, rep, errors.New("clip layer: hold keeps the overlay's last pose, so it takes neither a loop nor an ease-out")
 	}
 	weight := o.Weight
 	if len(o.Influence) > 0 {
@@ -137,7 +149,20 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 
 	baseDur := basePlayer.Duration().Seconds()
 	overDur := overPlayer.Duration().Seconds()
+	if o.Loop {
+		if o.Offset >= baseDur {
+			return none, rep, fmt.Errorf("clip layer: a looped overlay ends with the base clip, so offset %g must be before its end at %g s", o.Offset, baseDur)
+		}
+		repeat = 1
+		if overDur > 0 {
+			repeat = max(1, int(math.Ceil((baseDur-o.Offset)/overDur-1e-6)))
+		}
+		rep.Repeat = repeat
+	}
 	span := overDur * float64(repeat)
+	if o.Loop {
+		span = baseDur - o.Offset
+	}
 	dur := max(baseDur, o.Offset+span)
 	if dur <= 0 {
 		return none, rep, fmt.Errorf("clip layer: clips %q and %q have no length", o.Base, o.Overlay)
@@ -153,7 +178,19 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 	}
 
 	var addRefPose []math3d.Transform
-	if animcore.NlaUsesRef(mode) {
+	// keyed says which of a delta overlay's joints it moves, turns and scales, as the player gives the others their rest pose.
+	var keyed []map[gltf.TargetPath]bool
+	if addRef == animcore.NLAAddRefDelta {
+		keyed = make([]map[gltf.TargetPath]bool, len(doc.Nodes))
+		for _, ch := range doc.Animations[overIdx].Channels {
+			if n := ch.TargetNode; n >= 0 && n < len(keyed) {
+				if keyed[n] == nil {
+					keyed[n] = map[gltf.TargetPath]bool{}
+				}
+				keyed[n][ch.Path] = true
+			}
+		}
+	} else if animcore.NlaUsesRef(mode) {
 		if addRef == animcore.NLAAddRefRest {
 			addRefPose = rp.RestLocal
 		} else {
@@ -167,7 +204,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 			return 0, 0
 		}
 		u := t - o.Offset
-		if u < -1e-9 || u > span+1e-9 {
+		if u < -1e-9 || (u > span+1e-9 && !o.Hold) {
 			return 0, 0
 		}
 		u = min(span, max(0, u))
@@ -184,10 +221,10 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 		}
 		var overT float64
 		if overDur > 0 {
-			if u >= span-1e-9 {
+			overT = math.Mod(u, overDur)
+			// The last frame ends a whole cycle rather than starting one more.
+			if u >= span-1e-9 && (!o.Loop || overT < 1e-9 || overDur-overT < 1e-9) {
 				overT = overDur
-			} else {
-				overT = math.Mod(u, overDur)
 			}
 		}
 		return overT, float32(w * env)
@@ -210,7 +247,9 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 			}
 			b := basePose[j]
 			ov := overPose[j]
-			if mode == animcore.NLAModeAdd {
+			if keyed != nil {
+				out[j] = addDelta(b, ov, keyed[j], w)
+			} else if mode == animcore.NLAModeAdd {
 				ref := addRefPose[j]
 				out[j].Pos = b.Pos.Add(ov.Pos.Sub(ref.Pos).Scale(w))
 				out[j].Scale = b.Scale.Add(ov.Scale.Sub(ref.Scale).Scale(w))
@@ -240,7 +279,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 	}
 
 	an := rp.Animation("", c)
-	animcore.LayerMorphs(&an, doc, baseIdx, overIdx, mode, addRef, c.Times, baseDur, overlayAt)
+	animcore.LayerMorphs(&an, doc, baseIdx, overIdx, mode, addRef, animcore.MaskGlobs(o.Mask), c.Times, baseDur, overlayAt)
 
 	for _, ev := range baseClip.Events {
 		t := float64(ev.Time)
@@ -253,7 +292,7 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 			})
 		}
 	}
-	if weight > 0 {
+	if weight > 0 && !o.BaseEventsOnly {
 		for r := range repeat {
 			shift := o.Offset + float64(r)*overDur
 			for _, ev := range overClip.Events {
@@ -275,4 +314,23 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 	}
 	rep.Duration, rep.Frames = animcore.R6(dur), len(c.Times)
 	return an, rep, nil
+}
+
+// addDelta adds the paths a delta clip keys for a joint, d, to its pose b at weight w: a move, a turn before b's own and a scale factor.
+func addDelta(b, d math3d.Transform, keyed map[gltf.TargetPath]bool, w float32) math3d.Transform {
+	if keyed[gltf.PathTranslation] {
+		b.Pos = b.Pos.Add(d.Pos.Scale(w))
+	}
+	if keyed[gltf.PathScale] {
+		one := math3d.Vec3{X: 1, Y: 1, Z: 1}
+		b.Scale = b.Scale.Mul(one.Add(d.Scale.Sub(one).Scale(w)))
+	}
+	if keyed[gltf.PathRotation] {
+		q := d.Rot.Norm()
+		if q.W < 0 {
+			q = math3d.Quat{X: -q.X, Y: -q.Y, Z: -q.Z, W: -q.W}
+		}
+		b.Rot = math3d.QuatIdentity().Slerp(q, w).Norm().Mul(b.Rot.Norm()).Norm()
+	}
+	return b
 }

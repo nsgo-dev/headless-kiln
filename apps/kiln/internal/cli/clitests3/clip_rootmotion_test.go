@@ -56,16 +56,6 @@ func TestClipSpeedCurve(t *testing.T) {
 		t.Fatalf("unexpected custom speedCurve report: %+v", custRep.SpeedCurve)
 	}
 
-	// 3. -fix-flips works standalone on kiln clip curve.
-	curveRep := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "attack",
-		"-fix-flips",
-		"-name", "attack_clean",
-	)
-	if curveRep.FCurve == nil || !curveRep.FCurve.FixFlips {
-		t.Fatalf("expected fcurve report with fixFlips=true, got %+v", curveRep.FCurve)
-	}
-
 	// Validation errors.
 	rig := filepath.Join(dir, "rig.glb")
 	for _, args := range [][]string{

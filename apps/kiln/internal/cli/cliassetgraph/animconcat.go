@@ -4,19 +4,23 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var animconcatCommand = &cliassemble2.Command{
 	Name:    "animconcat",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Chain multiple animation clips into a single montage with smooth crossfade transitions",
+	Summary: "Join two or more animation clips end to end into one, crossfading each into the next, carrying their events over and a rig's root travel or planted foot across each seam",
 	Define:  acncDefine,
 }
 
@@ -32,6 +36,8 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		blendSec float64
 		fps      float64
 		anchor   string
+		match    float64
+		mapFile  string
 		only     bool
 		replace  bool
 		out      string
@@ -39,9 +45,11 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	)
 	fs.StringVar(&clipsRaw, "clips", "", "comma-separated ordered `names` or 0-based indices of 2 or more clips to concatenate (repeats allowed), required")
 	fs.StringVar(&outName, "name", "montage", "output montage clip `name`")
-	fs.Float64Var(&blendSec, "blend-sec", 0.15, "crossfade overlap duration in `seconds` between consecutive clips (0 for hard cut)")
+	fs.Float64Var(&blendSec, "blend-sec", 0.15, "crossfade overlap duration in `seconds` between consecutive clips (0 for hard cut); with a -anchor of a joint or velocity a quarter of the shorter clip when not set")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform output sample `rate` in frames per second")
-	fs.StringVar(&anchor, "anchor", animslice.ConcatAnchorTravel, "how each clip lines up with the one before it: `travel` starts it where a travelling clip has carried a rig's hips, so a walk joined to a run goes on instead of sliding back, and leaves clips in place and models without a skeleton as they are; none plays every clip where it was authored")
+	fs.StringVar(&anchor, "anchor", animslice.ConcatAnchorTravel, "how each clip lines up with the one before it: `travel` starts it where a travelling clip has carried a rig's hips, so a walk joined to a run goes on instead of sliding back, and leaves clips in place and models without a skeleton as they are; none plays every clip where it was authored; for a humanoid rig, hips lines up its hips at the middle of the overlap, left or right holds that planted foot through it, auto finds the support foot, else takes the hips, and velocity blends the hips' velocities")
+	fs.Float64Var(&match, "match", 0, "with -anchor hips, left, right, auto or velocity: search up to `seconds` into each next clip for the closest pose and motion and start it there, trimming earlier keys and events")
+	fs.StringVar(&mapFile, "map", "auto", "with those anchors, the bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.BoolVar(&only, "only", false, "write only the generated montage clip, dropping the model's other clips")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation clip with the same output name if present")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -71,8 +79,20 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(blendSec) || math.IsInf(blendSec, 0) || blendSec < 0 {
 			return clicore.Usagef("-blend-sec must be finite and >= 0, got %v", blendSec)
 		}
-		if anchor != animslice.ConcatAnchorTravel && anchor != animslice.ConcatAnchorNone {
-			return clicore.Usagef("-anchor must be travel or none, got %q", anchor)
+		joint := slices.Contains(animclipedit.JoinAnchors, anchor)
+		if !joint && anchor != animslice.ConcatAnchorTravel && anchor != animslice.ConcatAnchorNone {
+			return clicore.Usagef("-anchor must be travel, none, %s, got %q", strings.Join(animclipedit.JoinAnchors, ", "), anchor)
+		}
+		if err := clikit.OnlyWith(fs, joint, "-anchor "+strings.Join(animclipedit.JoinAnchors, ", "), "match", "map"); err != nil {
+			return err
+		}
+		if math.IsNaN(match) || math.IsInf(match, 0) || match < 0 {
+			return clicore.Usagef("-match must be finite and nonnegative, got %v", match)
+		}
+		if joint && !clicore.FlagSet(fs, "blend-sec") {
+			blendSec = 0
+		} else if joint && blendSec == 0 {
+			return clicore.Usagef("-anchor %s lines the clips up over their overlap, so it needs a -blend-sec above 0", anchor)
 		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps <= 0 {
 			return clicore.Usagef("-fps must be finite and > 0, got %v", fps)
@@ -85,7 +105,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
-		rep, err := animslice.ConcatAnimGLB(src, out, animslice.AnimConcatOptions{
+		opts := animslice.AnimConcatOptions{
 			Clips:    clips,
 			OutName:  outName,
 			BlendSec: blendSec,
@@ -93,8 +113,29 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Anchor:   anchor,
 			Only:     only,
 			Replace:  replace,
-		})
-		if err != nil {
+		}
+		var rep animslice.AnimConcatReport
+		if joint {
+			var glb []byte
+			bm, d, err := clispatial.LoadBoneMap(mapFile)
+			if d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			if err == nil {
+				glb, err = os.ReadFile(src)
+			}
+			if err != nil {
+				return fail(err)
+			}
+			if glb, rep, err = animclipedit.JoinClipsGLB(glb, opts, bm, match); err != nil {
+				return fail(err)
+			}
+			if err := writeFileMkdir(out, glb); err != nil {
+				return fail(err)
+			}
+			rep.Output = out
+		} else if rep, err = animslice.ConcatAnimGLB(src, out, opts); err != nil {
 			return fail(err)
 		}
 		rep.Input = in
@@ -104,8 +145,18 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			fmt.Fprintf(a.Stdout, "animconcat: out=%q segments=%d duration=%.3fs frames=%d fps=%.2f blend=%.3fs channels=%d total=%d\n",
 				rep.OutName, len(rep.Segments), rep.Duration, rep.Frames, rep.FPS, rep.BlendSec, rep.Channels, rep.TotalAnimations)
 			for _, seg := range rep.Segments {
-				fmt.Fprintf(a.Stdout, "  %s: %.3fs..%.3fs (dur=%.3fs blendIn=%.3fs)\n",
-					seg.Clip, seg.Start, seg.End, seg.Duration, seg.BlendIn)
+				note := ""
+				if seg.Anchor != "" {
+					note = " anchor=" + seg.Anchor
+				}
+				if seg.From > 0 {
+					note += fmt.Sprintf(" from=%.3fs", seg.From)
+				}
+				if o := seg.Offset; len(o) == 3 {
+					note += fmt.Sprintf(" moved=%.3f,%.3f,%.3f", o[0], o[1], o[2])
+				}
+				fmt.Fprintf(a.Stdout, "  %s: %.3fs..%.3fs (dur=%.3fs blendIn=%.3fs%s)\n",
+					seg.Clip, seg.Start, seg.End, seg.Duration, seg.BlendIn, note)
 			}
 			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}

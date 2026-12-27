@@ -24,6 +24,11 @@ const (
 
 	NLAAddRefFirst = "first"
 	NLAAddRefRest  = "rest"
+	// NLAAddRefDelta takes the overlay as a delta already, as kiln animadd extracts one: nothing is subtracted from it, its scales are factors and what it does not key adds nothing.
+	NLAAddRefDelta = "delta"
+
+	// NLAMaxWeight is the highest influence of an additive layer, which may exaggerate its overlay.
+	NLAMaxWeight = 2.0
 )
 
 // NLAOptions configures LayerClips.
@@ -34,11 +39,11 @@ type NLAOptions struct {
 	Overlay string
 	// Mode is one of NLAModes; empty means NLAModeReplace.
 	Mode string
-	// AddRef selects the reference pose the add, subtract and combine modes measure the overlay against: NLAAddRefFirst or NLAAddRefRest. Empty means rest for combine, as Blender measures from the rest pose, and first otherwise.
+	// AddRef selects the reference pose the add, subtract and combine modes measure the overlay against: NLAAddRefFirst, NLAAddRefRest or, for add, NLAAddRefDelta. Empty means rest for combine, as Blender measures from the rest pose, and first otherwise.
 	AddRef string
-	// Mask restricts the layer to a preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone names. Empty masks all bones.
+	// Mask restricts the layer to a preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone names or globs of node names. Empty masks all bones.
 	Mask string
-	// MaskChildren expands explicit bone names in Mask to their hierarchy descendants.
+	// MaskChildren expands explicit bone names in Mask, but no glob, to their hierarchy descendants.
 	MaskChildren bool
 	// Map maps humanoid roles to rig bone names for mask presets; nil infers from VRM metadata or bone names.
 	Map *anim3d.BoneMap
@@ -46,7 +51,7 @@ type NLAOptions struct {
 	FPS int
 	// Offset is the start time of Overlay in seconds.
 	Offset float64
-	// Weight is the layer influence in [0, 1].
+	// Weight is the layer influence in [0, 1], or up to NLAMaxWeight for the add mode.
 	Weight float64
 	// EaseIn and EaseOut are smoothstep ramp durations at the start and end of the overlay span in seconds.
 	EaseIn  float64
@@ -55,6 +60,12 @@ type NLAOptions struct {
 	Influence []NLAInfluenceKey
 	// Repeat is how many times Overlay repeats consecutively (>= 1).
 	Repeat int
+	// Loop repeats Overlay, in place of Repeat, until Base ends, cutting its last cycle there.
+	Loop bool
+	// Hold keeps the overlay's last pose in force from its end to Base's, instead of handing back to Base.
+	Hold bool
+	// BaseEventsOnly leaves the overlay's clip events out of the result.
+	BaseEventsOnly bool
 }
 
 // NLAReport describes what LayerClips produced.
@@ -72,11 +83,18 @@ type NLAReport struct {
 	EaseIn      float64           `json:"easeIn,omitempty"`
 	EaseOut     float64           `json:"easeOut,omitempty"`
 	Repeat      int               `json:"repeat"`
+	Loop        bool              `json:"loop,omitempty"`
+	Hold        bool              `json:"hold,omitempty"`
 	Influence   []NLAInfluenceKey `json:"influence,omitempty"`
 	Events      []GaitEvent       `json:"events,omitempty"`
 }
 
-// ResolveBoneMask parses a mask specification (empty/"all", a humanoid preset, or comma-separated bone names) into a per-joint boolean mask and the sorted list of matched bone names in rig order.
+// MaskGlobs returns the node globs of a mask, its entries with * or ?.
+func MaskGlobs(mask string) []string {
+	return slices.DeleteFunc(SplitJoints(mask), func(p string) bool { return !strings.ContainsAny(p, "*?") })
+}
+
+// ResolveBoneMask parses a mask specification (empty/"all", a humanoid preset, or comma-separated bone names, which includeChildren expands to their descendants, or MatchJoint globs, which take the nodes they match alone) into a per-joint boolean mask and the sorted list of matched bone names in rig order.
 func ResolveBoneMask(doc *gltf.Document, rig *anim3d.Rig, m *anim3d.BoneMap, mask string, includeChildren bool) ([]bool, []string, error) {
 	n := rig.JointCount()
 	out := make([]bool, n)
@@ -122,6 +140,18 @@ func ResolveBoneMask(doc *gltf.Document, rig *anim3d.Rig, m *anim3d.BoneMap, mas
 	for _, raw := range tokens {
 		tok := strings.TrimSpace(raw)
 		if tok == "" {
+			continue
+		}
+		if strings.ContainsAny(tok, "*?") {
+			matched := false
+			for j := range out {
+				if name := rig.BoneName(j); name != "" && MatchJoint(tok, name) {
+					out[j], matched = true, true
+				}
+			}
+			if !matched {
+				return nil, nil, fmt.Errorf("bone mask: no node matches %q (available: %v)", tok, RigBones(rig))
+			}
 			continue
 		}
 		switch strings.ToLower(tok) {
@@ -233,7 +263,7 @@ func FindRigBone(rig *anim3d.Rig, m *anim3d.BoneMap, name string) (int, bool) {
 	return -1, false
 }
 
-func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, overIdx int, mode, addRef string, times []float64, baseDur float64, overlayAt func(float64) (float64, float32)) {
+func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, overIdx int, mode, addRef string, globs []string, times []float64, baseDur float64, overlayAt func(float64) (float64, float32)) {
 	baseAnim := &doc.Animations[baseIdx]
 	overAnim := &doc.Animations[overIdx]
 	var nodes []int
@@ -250,9 +280,13 @@ func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, 
 		if width == 0 {
 			continue
 		}
+		// A mask of globs names mesh nodes too; presets and bone names say nothing of them, so their weights always layer.
+		layered := len(globs) == 0 || MatchAnyJoint(globs, doc.Nodes[node].Name)
 		var ref []float32
 		if NlaUsesRef(mode) {
-			if addRef == NLAAddRefRest {
+			if addRef == NLAAddRefDelta {
+				ref = make([]float32, width)
+			} else if addRef == NLAAddRefRest {
 				ref = slices.Clone(rest)
 			} else {
 				var ok bool
@@ -271,9 +305,11 @@ func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, 
 				a = append(a[:0], rest...)
 			}
 			overT, w := overlayAt(t)
-			if w > 0 {
+			if w > 0 && layered {
 				b, ok = gltf.SampleMorphWeights(*overAnim, node, float32(overT), b)
-				if !ok {
+				if !ok && addRef == NLAAddRefDelta {
+					b = append(b[:0], ref...)
+				} else if !ok {
 					b = append(b[:0], rest...)
 				}
 				for i := range a {

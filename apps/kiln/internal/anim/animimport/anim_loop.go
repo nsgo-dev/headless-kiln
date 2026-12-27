@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -29,7 +30,7 @@ type AnimLoopOptions struct {
 	Clip string
 	// All targets every clip in the GLB; it excludes Clip and works with CloseAnimLoops only.
 	All bool
-	// Mode picks how the seam is closed: "offset" (default) spreads the start/end delta over the tail window with a cosine ease and keeps the motion's shape; "tail" blends the tail window's keys toward the start pose; "symmetric" moves both ends to their midpoint, blending half the window at each end; "snap" sets the last key to the first.
+	// Mode picks how the seam is closed: "offset" (default) spreads the start/end delta over the tail window with a cosine ease and keeps the motion's shape; "tail" blends the tail window's keys toward the start pose; "symmetric" moves both ends to their midpoint, blending half the window at each end; "snap" sets the last key to the first; "stride" samples a rig's whole pose at FPS and eases it into the first with the speeds matched across the seam, keeping a travelling clip's root motion and its feet planted.
 	Mode string
 	// KeepRootTranslation leaves the translation channels of root nodes (or of RootNode) open so root-motion travel is not pulled back.
 	KeepRootTranslation bool
@@ -43,6 +44,10 @@ type AnimLoopOptions struct {
 	// FPS optionally resamples the clip uniformly at the given frame rate (> 0);
 	// 0 preserves original keyframe timestamps while ensuring exact t=0 and t=duration keys.
 	FPS float64
+	// BlendSec is the length of the stride mode's blend in seconds, in place of BlendPct; with both 0 it is a quarter of the clip. Anchor holds a planted foot in place through it: auto, left or right, or hips for none. Map maps the humanoid roles to the rig's bones; nil infers them.
+	BlendSec float64
+	Anchor   string
+	Map      *anim3d.BoneMap
 	// Check audits seam errors only without modifying or repacking the GLB.
 	Check bool
 }
@@ -62,6 +67,9 @@ type AnimLoopReport struct {
 	MaxRotSeamDegAfter  float64 `json:"maxRotSeamDegAfter"`
 	IsSeamlessBefore    bool    `json:"isSeamlessBefore"`
 	IsSeamlessAfter     bool    `json:"isSeamlessAfter"`
+	// Travel is the root motion in metres a stride loop keeps over each cycle, which its seam errors leave out, and Anchor the foot it held, or hips.
+	Travel float64 `json:"travel,omitempty"`
+	Anchor string  `json:"anchor,omitempty"`
 }
 
 type aloopQuat struct {
@@ -98,19 +106,19 @@ func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport,
 	switch mode {
 	case "":
 		mode = aloopModeOffset
-	case aloopModeOffset, "tail", "symmetric", "snap":
+	case aloopModeOffset, "tail", "symmetric", "snap", aloopModeStride:
 	default:
-		return nil, rep, fmt.Errorf("animloop: unknown mode %q (want offset, tail, symmetric or snap)", opts.Mode)
+		return nil, rep, fmt.Errorf("animloop: unknown mode %q (want offset, tail, symmetric, snap or stride)", opts.Mode)
 	}
 	if opts.All && strings.TrimSpace(opts.Clip) != "" {
 		return nil, rep, errors.New("animloop: all and clip are mutually exclusive")
 	}
 
 	blendPct := opts.BlendPct
-	if blendPct == 0 {
+	if blendPct == 0 && mode != aloopModeStride {
 		blendPct = aloopDefaultBlendPct
 	}
-	if math.IsNaN(blendPct) || math.IsInf(blendPct, 0) || blendPct < aloopMinBlendPct || blendPct > aloopMaxBlendPct {
+	if math.IsNaN(blendPct) || math.IsInf(blendPct, 0) || (blendPct != 0 && blendPct < aloopMinBlendPct) || blendPct > aloopMaxBlendPct {
 		return nil, rep, fmt.Errorf("animloop: blend-pct must be between %g and %g, got %v", aloopMinBlendPct, aloopMaxBlendPct, opts.BlendPct)
 	}
 
@@ -186,6 +194,19 @@ func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport,
 			IsSeamlessAfter:     seamlessBefore,
 		}
 		if opts.Check {
+			rep = append(rep, r)
+			continue
+		}
+
+		if mode == aloopModeStride {
+			entry, err := aloopStrideEntry(doc, targetIdx, durBefore, cycles, opts, &r)
+			if err != nil {
+				return nil, rep, err
+			}
+			for k := 0; cycles > 1 && k < cycles; k++ {
+				entry.Pointers = append(entry.Pointers, animcore.PointerSpan{Anim: targetIdx, From: 0, To: durBefore, Scale: 1, At: float64(k) * durBefore})
+			}
+			closedByAnim[targetIdx] = entry
 			rep = append(rep, r)
 			continue
 		}
@@ -315,7 +336,7 @@ func aloopCloseClip(src gltf.Animation, extracted animcore.AsliceClip, duration,
 			vals = fixed.Values
 		}
 		if cycles > 1 {
-			times, vals = aloopRepeatChannel(ch.Path, ch.Stride, times, vals, duration, cycles)
+			times, vals = aloopRepeatChannel(ch.Path, ch.Stride, times, vals, duration, cycles, keep(ch))
 		}
 		if ch.Path == "rotation" {
 			aloopUnwrapQuats(vals)
@@ -488,7 +509,8 @@ func aloopBlendChannelTail(path string, stride int, times, vals []float32, tStar
 	}
 }
 
-func aloopRepeatChannel(path string, stride int, times, vals []float32, duration float64, cycles int) ([]float32, []float32) {
+// aloopRepeatChannel plays the channel's keys cycles times over. With travel each cycle goes on from where the one before it ended, as root motion does; without it each starts over.
+func aloopRepeatChannel(path string, stride int, times, vals []float32, duration float64, cycles int, travel bool) ([]float32, []float32) {
 	m := len(times)
 	if cycles <= 1 || m <= 1 {
 		return times, vals
@@ -508,7 +530,12 @@ func aloopRepeatChannel(path string, stride int, times, vals []float32, duration
 			} else {
 				outTimes = append(outTimes, float32(offset+float64(times[k])))
 			}
-			outVals = append(outVals, vals[k*stride:(k+1)*stride]...)
+			for i, v := range vals[k*stride : (k+1)*stride] {
+				if travel {
+					v += float32(c) * (vals[(m-1)*stride+i] - vals[i])
+				}
+				outVals = append(outVals, v)
+			}
 		}
 	}
 	if path == "rotation" {

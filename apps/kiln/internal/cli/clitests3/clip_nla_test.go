@@ -72,67 +72,7 @@ func TestClipLayer(t *testing.T) {
 	}
 }
 
-func TestClipCurveModifiers(t *testing.T) {
-	dir := clitest3.ClipRig(t)
-	clitest3.ClipRun(t, dir, "walk")
-
-	// Stepped holds.
-	repStep := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "walk",
-		"-step", "3",
-		"-name", "walk_stepped",
-	)
-	if repStep.FCurve == nil || repStep.FCurve.Step != 3 {
-		t.Fatalf("unexpected stepped report: %+v", repStep.FCurve)
-	}
-	if repStep.FCurve.KeysAfter >= repStep.FCurve.KeysBefore {
-		t.Errorf("expected stepped to reduce keys: %d -> %d", repStep.FCurve.KeysBefore, repStep.FCurve.KeysAfter)
-	}
-
-	// Smooth + noise + limit-rot + simplify pipeline.
-	repPipe := clitest3.ClipRun(t, dir, "curve",
-		"-clip", "walk",
-		"-mask", "upper_body",
-		"-smooth", "2",
-		"-smooth-window", "5",
-		"-noise", "2",
-		"-noise-freq", "2.5",
-		"-noise-seed", "7",
-		"-limit-rot", "-25,25,-25,25,-25,25",
-		"-simplify", "0.5",
-		"-name", "walk_clean",
-	)
-	if repPipe.FCurve == nil {
-		t.Fatal("expected FCurve report")
-	}
-	if repPipe.FCurve.KeysAfter >= repPipe.FCurve.KeysBefore {
-		t.Errorf("expected simplify to reduce keys: %d -> %d", repPipe.FCurve.KeysBefore, repPipe.FCurve.KeysAfter)
-	}
-	if repPipe.FCurve.LimitRot == nil {
-		t.Error("expected limitRot in report")
-	}
-
-	// Verify saved GLB has STEP interpolation on walk_stepped.
-	raw, err := os.ReadFile(filepath.Join(dir, "rig.glb"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatalf("reload curve glb: %v", err)
-	}
-	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == "walk_stepped" })
-	if idx < 0 {
-		t.Fatal("walk_stepped missing from glb")
-	}
-	for _, ch := range doc.Animations[idx].Channels {
-		if ch.Interpolation != gltf.InterpolationStep {
-			t.Errorf("walk_stepped node %d path %s expected STEP, got %s", ch.TargetNode, ch.Path, ch.Interpolation)
-		}
-	}
-}
-
-func TestClipLayerAndCurveValidation(t *testing.T) {
+func TestClipLayerValidation(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	rig := filepath.Join(dir, "rig.glb")
 
@@ -140,8 +80,9 @@ func TestClipLayerAndCurveValidation(t *testing.T) {
 		{"clip", "layer", "-clip", "walk", rig}, // missing -overlay
 		{"clip", "layer", "-clip", "walk", "-overlay", "hit", "-mode", "bad", rig},
 		{"clip", "layer", "-clip", "walk", "-overlay", "hit", "-weight", "2", rig},
-		{"clip", "curve", "-clip", "walk", rig}, // no modifiers
-		{"clip", "curve", "-clip", "walk", "-limit-rot", "10,-10,0,0,0,0", rig},
+		{"clip", "layer", "-clip", "walk", "-overlay", "hit", "-mode", "add", "-weight", "2.5", rig},
+		{"clip", "layer", "-clip", "walk", "-overlay", "hit", "-add-ref", "delta", rig},
+		{"clip", "layer", "-clip", "walk", "-overlay", "hit", "-hold", "-repeat", "0", rig},
 	}
 	for _, args := range cases {
 		code, _, _ := clitest1.RunCapture(t, args...)

@@ -9,7 +9,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -183,65 +182,4 @@ func TestSpeedCurvePresets(t *testing.T) {
 	if math.Abs(float64(anCust.Events[0].Time)-0.125) > 1e-4 {
 		t.Errorf("custom event at s=0.25 mapped to %g, want 0.125", anCust.Events[0].Time)
 	}
-}
-
-func TestFixFlips(t *testing.T) {
-	// 1. Direct FixQuatFlips on a GLBNodeAnimation with alternating hemisphere flips.
-	q0 := animcore.RotY(0.1).Norm()
-	q1 := animcore.RotY(0.2).Norm()
-	q1Neg := math3d.Quat{X: -q1.X, Y: -q1.Y, Z: -q1.Z, W: -q1.W}
-	q2 := animcore.RotY(0.3).Norm()
-	q3 := animcore.RotY(0.4).Norm()
-	q3Neg := math3d.Quat{X: -q3.X, Y: -q3.Y, Z: -q3.Z, W: -q3.W}
-
-	an := scenecore4.GLBNodeAnimation{
-		Name:  "flipped",
-		Times: []float32{0, 0.25, 0.5, 0.75},
-		Channels: []scenecore2.GLBNodeChannel{
-			{
-				Node: 0,
-				Path: "rotation",
-				Values: []float32{
-					q0.X, q0.Y, q0.Z, q0.W,
-					q1Neg.X, q1Neg.Y, q1Neg.Z, q1Neg.W,
-					q2.X, q2.Y, q2.Z, q2.W,
-					q3Neg.X, q3Neg.Y, q3Neg.Z, q3Neg.W,
-				},
-			},
-		},
-	}
-	fixed := animrootmotion.FixQuatFlips(&an)
-	if fixed != 2 {
-		t.Fatalf("expected 2 flipped keys fixed, got %d", fixed)
-	}
-	assertHemisphereContinuity(t, an)
-	// Orientation must be preserved (dot product magnitude == 1).
-	for k, want := range []math3d.Quat{q0, q1, q2, q3} {
-		got := animbvh.ReadQuat(an.Channels[0].Values, k)
-		if math.Abs(float64(got.Dot(want))) < 0.99999 {
-			t.Errorf("frame %d orientation changed: got %v want %v", k, got, want)
-		}
-	}
-
-	// 2. ApplyFCurve with only FixFlips on a doc containing raw quaternion hemisphere flips.
-	doc := makeRootMotionTestDoc(t, false)
-	// Inject 2 hemisphere flips into hips rotation channel of source doc.
-	rotCh := &doc.Animations[0].Channels[1]
-	for _, k := range []int{1, 3} {
-		for m := range 4 {
-			rotCh.Values[k*4+m] = -rotCh.Values[k*4+m]
-		}
-	}
-	outAn, rep, err := animrootmotion.ApplyFCurve(doc, animbvh.FCurveOptions{
-		Clip:     "walk_turn",
-		FPS:      20,
-		FixFlips: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !rep.FixFlips || rep.FlipsFixed < 2 {
-		t.Fatalf("expected FixFlips report with >=2 flips fixed, got %+v", rep)
-	}
-	assertHemisphereContinuity(t, outAn)
 }

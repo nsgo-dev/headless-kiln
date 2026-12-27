@@ -22,6 +22,7 @@ type addpTestChannel struct {
 type addpTestClip struct {
 	name     string
 	channels []addpTestChannel
+	extras   map[string]any
 }
 
 func addpBuildTestGLB(t *testing.T, nodes []map[string]any, clips []addpTestClip) []byte {
@@ -100,6 +101,9 @@ func addpBuildTestGLB(t *testing.T, nodes []map[string]any, clips []addpTestClip
 			"samplers": samplers,
 			"channels": channels,
 		})
+		if clip.extras != nil {
+			animations[len(animations)-1]["extras"] = clip.extras
+		}
 	}
 
 	rootNodes := make([]int, len(nodes))

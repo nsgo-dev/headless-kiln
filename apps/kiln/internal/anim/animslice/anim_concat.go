@@ -57,6 +57,9 @@ type AnimConcatSegment struct {
 	BlendIn  float64 `json:"blendIn"`
 	// Offset is how far, in metres along x, y and z, the segment is moved to carry on from the travel before it.
 	Offset []float64 `json:"offset,omitempty"`
+	// From is how many seconds of the source clip a pose match skipped, and Anchor what the segment was lined up by when that is a joint or a velocity.
+	From   float64 `json:"from,omitempty"`
+	Anchor string  `json:"anchor,omitempty"`
 }
 
 // AnimConcatReport summarizes the result of ConcatAnimGLB.

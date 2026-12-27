@@ -209,7 +209,7 @@ func TestFCurveStackRotationsStayUnit(t *testing.T) {
 }
 
 func TestParseFCurveModifierErrors(t *testing.T) {
-	for _, spec := range []string{"limits:min=0", "stepped:step=0", "stepped:step", "noise:depth=9", "noise:scale=-1", "noise:bogus=1", "cycles:mode=pingpong", "cycles:count=-1", "noise:strength=nan"} {
+	for _, spec := range []string{"limits", "limits:min=2,max=1", "stepped:step=0", "stepped:step", "noise:depth=9", "noise:scale=-1", "noise:bogus=1", "cycles:mode=pingpong", "cycles:count=-1", "noise:strength=nan"} {
 		if _, err := ParseFCurveModifier(spec); err == nil {
 			t.Errorf("ParseFCurveModifier(%q) succeeded, want error", spec)
 		}
