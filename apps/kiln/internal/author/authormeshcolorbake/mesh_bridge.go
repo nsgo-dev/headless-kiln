@@ -71,17 +71,19 @@ func DefaultMeshBridgeOptions() MeshBridgeOptions {
 
 // MeshBridgeReport summarizes a BridgeMeshBuilt or BridgeMeshGLB run.
 type MeshBridgeReport struct {
-	Input           string  `json:"input,omitempty"`
-	Output          string  `json:"output,omitempty"`
-	InputTriangles  int     `json:"inputTriangles"`
-	OutputTriangles int     `json:"outputTriangles"`
-	DetectedLoops   int     `json:"detectedLoops"`
-	BridgedPairs    int     `json:"bridgedPairs"`
-	AddedTriangles  int     `json:"addedTriangles"`
-	Segments        int     `json:"segments"`
-	Smooth          float64 `json:"smooth"`
-	Twist           int     `json:"twist"`
-	MergedVertices  int     `json:"mergedVertices,omitempty"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings        []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input           string            `json:"input,omitempty"`
+	Output          string            `json:"output,omitempty"`
+	InputTriangles  int               `json:"inputTriangles"`
+	OutputTriangles int               `json:"outputTriangles"`
+	DetectedLoops   int               `json:"detectedLoops"`
+	BridgedPairs    int               `json:"bridgedPairs"`
+	AddedTriangles  int               `json:"addedTriangles"`
+	Segments        int               `json:"segments"`
+	Smooth          float64           `json:"smooth"`
+	Twist           int               `json:"twist"`
+	MergedVertices  int               `json:"mergedVertices,omitempty"`
 }
 
 func mbrgValidateOptions(o MeshBridgeOptions) error {
@@ -306,6 +308,7 @@ func BridgeMeshGLB(inPath, outPath string, opts MeshBridgeOptions) (MeshBridgeRe
 		return MeshBridgeReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshbridge")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshBridgeReport{}, fmt.Errorf("meshbridge: export glb: %w", err)

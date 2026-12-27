@@ -52,16 +52,18 @@ func DefaultMeshDoubleOptions() MeshDoubleOptions {
 
 // MeshDoubleReport summarizes a DoubleSidedMeshBuilt or DoubleSidedMeshGLB run.
 type MeshDoubleReport struct {
-	Input             string  `json:"input,omitempty"`
-	Output            string  `json:"output,omitempty"`
-	Mode              string  `json:"mode"`
-	InputVertices     int     `json:"inputVertices"`
-	OutputVertices    int     `json:"outputVertices"`
-	InputTriangles    int     `json:"inputTriangles"`
-	OutputTriangles   int     `json:"outputTriangles"`
-	ModifiedSubmeshes int     `json:"modifiedSubmeshes"`
-	Offset            float64 `json:"offset"`
-	FlipBackU         bool    `json:"flipBackU"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings          []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input             string            `json:"input,omitempty"`
+	Output            string            `json:"output,omitempty"`
+	Mode              string            `json:"mode"`
+	InputVertices     int               `json:"inputVertices"`
+	OutputVertices    int               `json:"outputVertices"`
+	InputTriangles    int               `json:"inputTriangles"`
+	OutputTriangles   int               `json:"outputTriangles"`
+	ModifiedSubmeshes int               `json:"modifiedSubmeshes"`
+	Offset            float64           `json:"offset"`
+	FlipBackU         bool              `json:"flipBackU"`
 }
 
 func mdblNormalizeOptions(o *MeshDoubleOptions) error {
@@ -210,6 +212,7 @@ func DoubleSidedMeshGLB(inPath, outPath string, opts MeshDoubleOptions) (MeshDou
 		return MeshDoubleReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshdouble")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshDoubleReport{}, fmt.Errorf("meshdouble: export glb: %w", err)

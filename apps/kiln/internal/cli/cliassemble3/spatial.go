@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
@@ -266,9 +267,11 @@ func modelBudgetFindings(doc *CheckResult, path string, sc *sceneclothedit1.Scen
 	}
 	var glb []byte
 	if fix.on {
-		if doc.Fix, glb, err = fix.apply(sc, budget.Profile); err != nil {
+		var lost scenefbx.Rig
+		if doc.Fix, glb, lost, err = fix.apply(sc, budget.Profile); err != nil {
 			return err
 		}
+		doc.Diagnostics = append(doc.Diagnostics, lost.Dropped(path, "check -fix, which bakes the node transforms into the vertices here,", "apply the scale of the nodes where the model was made, then run -fix again")...)
 	}
 	ds, score, err := modelBudget(path, sc, glb, budget)
 	if err != nil {

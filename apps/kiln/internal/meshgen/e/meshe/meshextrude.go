@@ -112,7 +112,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = model.Path
 
 		doc := mextResult{
-			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude"},
+			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude", Diagnostics: rep.Warnings},
 			MeshExtrudeReport: rep,
 		}
 		if err := model.Save(&doc.Result); err != nil {

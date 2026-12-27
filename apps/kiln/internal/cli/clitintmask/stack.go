@@ -114,6 +114,7 @@ func defineStack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(inScene.Built, modelAnims, inPath, "stack")...)
 			outBytes, _, err = sceneexportglb.ExportGLB(inScene.Built, modelAnims)
 			if err != nil {
 				return err

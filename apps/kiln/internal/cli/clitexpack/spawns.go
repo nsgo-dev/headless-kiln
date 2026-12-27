@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -210,7 +211,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			glb, err = os.ReadFile(inPath)
 		} else {
-			glb, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
+			glb, _, err = sceneexportglb.ExportGLB(sc.Built, scenefbx.ModelAnimations(sc.Built))
 		}
 		if err != nil {
 			return err

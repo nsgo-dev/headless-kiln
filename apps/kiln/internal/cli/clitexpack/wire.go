@@ -129,6 +129,7 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		skins := scenefbx.CountSkins(sc.Built)
 		rep, err := authorsolidify.WireframeBuilt(sc.Built, authorsolidify.WireframeOptions{
 			Thickness:     thickness,
 			Sides:         sides,
@@ -147,6 +148,10 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return err
 		}
 		doc.WireframeReport = rep
+		if rep.Struts > 0 {
+			// The struts have no joint weights, and a mesh is skinned as a whole or not at all.
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Skins: skins}.Dropped(inPath, "wire, whose struts no joint moves,", "make the struts before the model is rigged")...)
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile
@@ -157,6 +162,7 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "wire")...)
 			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err

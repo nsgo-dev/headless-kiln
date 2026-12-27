@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/vehicle3d"
 )
 
@@ -107,6 +108,7 @@ func defineVehiclerig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			}
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
+		rep.Diagnostics = append(rep.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "vehiclerig", "animate the rigged vehicle")...)
 		rig, err := authormeshislands.BuildVehicleRig(sc.Built, opts)
 		if err != nil {
 			return errors.New(strings.TrimPrefix(err.Error(), "vehiclerig: "))

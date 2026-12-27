@@ -90,7 +90,7 @@ func mbrgDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rep.Output = model.Path
 
 		doc := MbrgResult{
-			JSONResult:       clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshbridge"},
+			JSONResult:       clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshbridge", Diagnostics: rep.Warnings},
 			MeshBridgeReport: rep,
 		}
 		if err := model.Save(&doc.JSONResult); err != nil {

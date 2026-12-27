@@ -127,6 +127,7 @@ func defineSolidify(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "solidify")...)
 			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err

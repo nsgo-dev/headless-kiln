@@ -65,7 +65,7 @@ func gfillDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		rep.Output = model.Path
 		doc := GfillResult{
-			JSONResult:     clicore.JSONResult{Version: clicore.JsonVersion, Command: "gridfill"},
+			JSONResult:     clicore.JSONResult{Version: clicore.JsonVersion, Command: "gridfill", Diagnostics: rep.Warnings},
 			GridFillReport: rep,
 		}
 		if err := model.Save(&doc.JSONResult); err != nil {

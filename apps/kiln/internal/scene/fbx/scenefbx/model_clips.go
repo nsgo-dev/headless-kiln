@@ -66,6 +66,16 @@ func ModelClips(b *scenemodel.Built, fps int) ([]ModelClip, []ClipDrop) {
 	return clips, drops
 }
 
+// ModelAnimations is the clips of b's models, as ModelClips samples them, for a command that edits a model and writes it back with its nodes and skins. A command whose edit leaves nothing for the clips to move reports ModelRig(b).Dropped instead.
+func ModelAnimations(b *scenemodel.Built) []scenemodel.GLBAnimation {
+	clips, _ := ModelClips(b, 30)
+	var anims []scenemodel.GLBAnimation
+	for _, c := range clips {
+		anims = append(anims, c.Animation)
+	}
+	return anims
+}
+
 // sampleModelClip samples the translation, rotation, scale and morph weights channels of a on the scene nodes of model m at one shared time base.
 func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string, fps int) (scenemodel.GLBAnimation, []ClipDrop) {
 	type key struct {

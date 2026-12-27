@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
@@ -145,7 +146,7 @@ func ConvertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 	if err != nil || dst == "" {
 		return ds, err
 	}
-	data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+	data, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
 	if err != nil {
 		return ds, err
 	}

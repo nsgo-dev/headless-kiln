@@ -84,7 +84,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = model.Path
 
 		doc := moutResult{
-			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshoutline"},
+			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshoutline", Diagnostics: rep.Warnings},
 			MeshOutlineReport: rep,
 		}
 		if err := model.Save(&doc.Result); err != nil {

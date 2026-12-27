@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -140,7 +141,7 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			outBytes, _, err = sceneexportglb.ExportGLB(lowSc.Built, nil)
+			outBytes, _, err = sceneexportglb.ExportGLB(lowSc.Built, scenefbx.ModelAnimations(lowSc.Built))
 			if err != nil {
 				return err
 			}

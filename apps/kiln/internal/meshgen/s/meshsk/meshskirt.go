@@ -81,7 +81,7 @@ func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = model.Path
 
 		doc := mskrResult{
-			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshskirt"},
+			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshskirt", Diagnostics: rep.Warnings},
 			MeshSkirtReport: rep,
 		}
 		if err := model.Save(&doc.Result); err != nil {

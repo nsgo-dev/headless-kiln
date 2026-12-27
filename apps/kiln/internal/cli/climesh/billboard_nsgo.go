@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -34,7 +35,7 @@ func ImpostorModelGLB(input string, built *scenemodel.Built, filtered bool) ([]b
 	if !filtered && strings.EqualFold(filepath.Ext(input), ".glb") {
 		return os.ReadFile(input)
 	}
-	glb, _, err := sceneexportglb.ExportGLB(built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(built, scenefbx.ModelAnimations(built))
 	if err != nil {
 		return nil, fmt.Errorf("billboard: export %s for the NSGo Game scene: %w", input, err)
 	}

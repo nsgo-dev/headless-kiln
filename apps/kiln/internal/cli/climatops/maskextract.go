@@ -152,6 +152,7 @@ func defineMaskExtract(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "maskextract")...)
 			if outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
 				return fail(err)
 			}

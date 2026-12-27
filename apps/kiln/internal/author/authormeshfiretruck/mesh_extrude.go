@@ -85,18 +85,20 @@ func ParseMeshExtrudeSelect(s string) (string, error) {
 
 // MeshExtrudeReport summarizes an ExtrudeMeshBuilt or ExtrudeMeshGLB run.
 type MeshExtrudeReport struct {
-	Input               string     `json:"input,omitempty"`
-	Output              string     `json:"output,omitempty"`
-	PrimitivesProcessed int        `json:"primitivesProcessed"`
-	TrianglesBefore     int        `json:"trianglesBefore"`
-	TrianglesAfter      int        `json:"trianglesAfter"`
-	FacesExtruded       int        `json:"facesExtruded"`
-	FacesUnchanged      int        `json:"facesUnchanged"`
-	Distance            float64    `json:"distance"`
-	Inset               float64    `json:"inset"`
-	Select              string     `json:"select"`
-	BoundsMin           [3]float64 `json:"boundsMin"`
-	BoundsMax           [3]float64 `json:"boundsMax"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings            []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input               string            `json:"input,omitempty"`
+	Output              string            `json:"output,omitempty"`
+	PrimitivesProcessed int               `json:"primitivesProcessed"`
+	TrianglesBefore     int               `json:"trianglesBefore"`
+	TrianglesAfter      int               `json:"trianglesAfter"`
+	FacesExtruded       int               `json:"facesExtruded"`
+	FacesUnchanged      int               `json:"facesUnchanged"`
+	Distance            float64           `json:"distance"`
+	Inset               float64           `json:"inset"`
+	Select              string            `json:"select"`
+	BoundsMin           [3]float64        `json:"boundsMin"`
+	BoundsMax           [3]float64        `json:"boundsMax"`
 }
 
 func mextNormalizeOptions(o *MeshExtrudeOptions) error {
@@ -303,6 +305,7 @@ func ExtrudeMeshGLB(inPath, outPath string, opts MeshExtrudeOptions) (MeshExtrud
 		return MeshExtrudeReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshextrude")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshExtrudeReport{}, fmt.Errorf("meshextrude: export glb: %w", err)

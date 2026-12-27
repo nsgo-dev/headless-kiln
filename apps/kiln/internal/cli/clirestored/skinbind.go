@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -154,6 +155,7 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			rigBuilt = rigScene.Built
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "skinbind, which bakes the pose into the vertices and binds them to a new skeleton,", "animate the new skeleton, or put a rigged model's clips on it with kiln retarget")...)
 		rep, err := authormeshislands.BindSkin(sc.Built, authormeshislands.SkinBindOptions{
 			Skeleton:       skeleton,
 			Bones:          bones,

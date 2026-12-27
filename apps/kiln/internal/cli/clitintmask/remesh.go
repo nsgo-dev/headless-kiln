@@ -209,6 +209,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return remeshIsotropic(a, asJSON, &doc, srcScene, iso, inputPath, out, format, stem, *fbxSmoothing)
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(srcScene.Built).Dropped(inputPath, "remesh -mode "+mode, "-mode isotropic keeps skins and clips")...)
 		opts := scenemesh.RemeshOptions{
 			Name:            stem,
 			Resolution:      resolution,
@@ -317,6 +318,7 @@ func remeshIsotropic(a *cliassemble2.App, asJSON bool, doc *RemeshResult, src *s
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(src.Built, modelAnims, inputPath, "remesh")...)
 		outBytes, _, err = sceneexportglb.ExportGLB(src.Built, modelAnims)
 		if err != nil {
 			return err

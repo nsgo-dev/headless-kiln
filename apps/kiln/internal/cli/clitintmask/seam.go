@@ -167,6 +167,7 @@ func defineSeam(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "seam")...)
 			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims)
 			if err != nil {
 				return err

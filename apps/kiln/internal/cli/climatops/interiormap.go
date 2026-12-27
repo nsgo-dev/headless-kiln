@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/interiormap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
@@ -195,7 +196,7 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			if len(fr.Windows) == 0 {
 				return fmt.Errorf("%s: no window faces in materials %s at least %g m across", facadeIn, strings.Join(glass, ", "), minWindow)
 			}
-			glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
+			glb, _, err := sceneexportglb.ExportGLB(sc.Built, scenefbx.ModelAnimations(sc.Built))
 			if err != nil {
 				return err
 			}

@@ -17,7 +17,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
-	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // checkFix is kiln check -fix and its -o.
@@ -60,11 +59,11 @@ func (f checkFix) Validate(path string, budget sceneprop.BudgetOptions) error {
 	return nil
 }
 
-// apply repairs sc in place as the game-readiness checks of profile can and writes it to f.out, keeping the model's animations unless its transforms were baked. It returns what it did and the .glb written.
-func (f checkFix) apply(sc *sceneclothedit1.Scene, profile string) (*CheckFixResult, []byte, error) {
+// apply repairs sc in place as the game-readiness checks of profile can and writes it to f.out, keeping the model's animations unless its transforms were baked. It returns what it did, the .glb written and the clips it left out.
+func (f checkFix) apply(sc *sceneclothedit1.Scene, profile string) (*CheckFixResult, []byte, scenefbx.Rig, error) {
 	rep, err := scenepreflight.PreflightFix(sc.Built, scenepreflight.PreflightProfile(profile))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, scenefbx.Rig{}, err
 	}
 	baked := false
 	for _, msg := range rep.AppliedFixes {
@@ -73,24 +72,25 @@ func (f checkFix) apply(sc *sceneclothedit1.Scene, profile string) (*CheckFixRes
 			break
 		}
 	}
-	var anims []scenemodel.GLBAnimation
-	if !baked {
-		clips, _ := scenefbx.ModelClips(sc.Built, 30)
-		for _, mc := range clips {
-			anims = append(anims, mc.Animation)
+	var lost scenefbx.Rig
+	anims := scenefbx.ModelAnimations(sc.Built)
+	if baked {
+		for _, an := range anims {
+			lost.Clips = append(lost.Clips, an.Name)
 		}
+		anims = nil
 	}
 	glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 	if err != nil {
-		return nil, nil, fmt.Errorf("check -fix: export: %w", err)
+		return nil, nil, scenefbx.Rig{}, fmt.Errorf("check -fix: export: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(f.out), 0o755); err != nil {
-		return nil, nil, err
+		return nil, nil, scenefbx.Rig{}, err
 	}
 	if err := mediaexr.WriteFile(f.out, glb); err != nil {
-		return nil, nil, err
+		return nil, nil, scenefbx.Rig{}, err
 	}
-	return &CheckFixResult{File: f.out, Bytes: len(glb), ScoreBefore: rep.Before.Score, FixedChecks: rep.FixedChecks, AppliedFixes: rep.AppliedFixes}, glb, nil
+	return &CheckFixResult{File: f.out, Bytes: len(glb), ScoreBefore: rep.Before.Score, FixedChecks: rep.FixedChecks, AppliedFixes: rep.AppliedFixes}, glb, lost, nil
 }
 
 // modelBudget holds the model at path, measured on sc, to budget: its budget and game-readiness findings, the limits of its .glb (glb, or the file or sc exported when nil) and the score of budget's preset.

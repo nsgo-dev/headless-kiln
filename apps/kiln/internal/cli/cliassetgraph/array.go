@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -285,6 +286,7 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			*c.dst = csc.Built
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "array", "place the animated .glb several times in a scene to repeat it")...)
 		built, rep, err := authornormal.BuildMeshArray(sc.Built, opts)
 		if err != nil {
 			return err

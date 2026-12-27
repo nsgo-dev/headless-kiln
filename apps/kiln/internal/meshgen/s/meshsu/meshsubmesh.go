@@ -80,6 +80,7 @@ func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmesh"},
 			MeshSubmeshReport: rep,
 		}
+		doc.Diagnostics = append(doc.Diagnostics, rep.Lost.Dropped(args[0], "meshsubmesh", "kiln split -by material keeps skins and clips")...)
 		if err := model.Save(&doc.Result); err != nil {
 			return err
 		}

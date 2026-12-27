@@ -46,15 +46,17 @@ type GridFillLoop struct {
 
 // GridFillReport summarizes a GridFillBuilt or GridFillGLB run.
 type GridFillReport struct {
-	Input           string         `json:"input,omitempty"`
-	Output          string         `json:"output,omitempty"`
-	InputTriangles  int            `json:"inputTriangles"`
-	OutputTriangles int            `json:"outputTriangles"`
-	DetectedLoops   int            `json:"detectedLoops"`
-	FilledLoops     int            `json:"filledLoops"`
-	AddedQuads      int            `json:"addedQuads"`
-	AddedTriangles  int            `json:"addedTriangles"`
-	Loops           []GridFillLoop `json:"loops"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings        []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input           string            `json:"input,omitempty"`
+	Output          string            `json:"output,omitempty"`
+	InputTriangles  int               `json:"inputTriangles"`
+	OutputTriangles int               `json:"outputTriangles"`
+	DetectedLoops   int               `json:"detectedLoops"`
+	FilledLoops     int               `json:"filledLoops"`
+	AddedQuads      int               `json:"addedQuads"`
+	AddedTriangles  int               `json:"addedTriangles"`
+	Loops           []GridFillLoop    `json:"loops"`
 }
 
 // GridFillBuilt fills closed open boundary loops on the visible drawable parts of b with quad grids (two triangles per quad) in place. The grid is a Coons patch over the loop split into four sides of Span, rows, Span and rows edges; it gets its own vertices with grid UVs and smooth normals, wound to match the surrounding faces.
@@ -367,6 +369,7 @@ func GridFillGLB(inPath, outPath string, opts GridFillOptions) (GridFillReport, 
 	if err != nil {
 		return GridFillReport{}, err
 	}
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, anims, inPath, "gridfill")
 	glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 	if err != nil {
 		return GridFillReport{}, fmt.Errorf("gridfill: export glb: %w", err)

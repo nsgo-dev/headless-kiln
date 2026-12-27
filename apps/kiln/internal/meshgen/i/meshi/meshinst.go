@@ -123,6 +123,7 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshinst"},
 			MeshInstReport: rep,
 		}
+		doc.Diagnostics = append(doc.Diagnostics, rep.Lost.Dropped(args[0], "meshinst", "place the animated .glb several times in a scene to repeat it")...)
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d instances, %d meshes, %d nodes, %d -> %d bytes, %.1f B/inst, layout=%s)\n",
 				rep.Output, rep.InstanceCount, rep.MeshCount, rep.NodeCount,
