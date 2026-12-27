@@ -4,19 +4,22 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // MergeParts combines two or more scenes into one cleanly named scene, preserving
-// materials, textures, transforms and skins. When opts.JoinSameMaterial is set,
-// identical materials are deduplicated and compatible rigid parts sharing a material
-// are concatenated into fewer draw calls. Input scenes are never mutated.
+// materials, textures, transforms and skins, each input under a node of its own. opts
+// moves the inputs, shares identical materials and joins compatible rigid parts that
+// share one into fewer draw calls. Input scenes are never mutated.
 func MergeParts(inputs []scenescatter.MergePartInput, opts scenescatter.PartsMergeOptions) (*scenemodel.Built, scenescatter.PartsMergeReport, error) {
 	if len(inputs) < 2 {
 		return nil, scenescatter.PartsMergeReport{}, fmt.Errorf("scene: merge requires at least 2 inputs, got %d", len(inputs))
@@ -47,6 +50,9 @@ func MergeParts(inputs []scenescatter.MergePartInput, opts scenescatter.PartsMer
 		}
 		groupName := scenescatter.UniqueSlug(groupBase, usedGroups)
 		groupNode := scene3d.NewNode(groupName)
+		if idx < len(opts.Offsets) && opts.Offsets[idx] != (math3d.Vec3{}) {
+			groupNode.SetPosition(opts.Offsets[idx])
+		}
 		_ = root.AddChild(groupNode)
 
 		partNames, _ := scenelod.ResolveGLTFMaterials(in.Built)
@@ -128,12 +134,12 @@ func MergeParts(inputs []scenescatter.MergePartInput, opts scenescatter.PartsMer
 	merged.Meshes = int(nextMeshID - 1)
 	merged.Materials = matsBefore
 
-	if opts.JoinSameMaterial {
+	if opts.JoinSameMaterial || opts.DedupMaterials {
 		if _, err := scenelod.MergeMaterials(merged, scenelod.MaterialMergeOptions{
 			Tolerance: 1e-4,
-			JoinParts: true,
+			JoinParts: opts.JoinSameMaterial,
 		}); err != nil {
-			return nil, scenescatter.PartsMergeReport{}, fmt.Errorf("join-same-material: %w", err)
+			return nil, scenescatter.PartsMergeReport{}, fmt.Errorf("merge materials: %w", err)
 		}
 	}
 
@@ -162,8 +168,8 @@ func FilterParts(b *scenemodel.Built, opts scenescatter.PartsFilterOptions) (*sc
 	if b == nil {
 		return nil, scenescatter.PartsFilterReport{}, errors.New("scene: nil built scene")
 	}
-	if len(opts.Keep) == 0 && len(opts.Drop) == 0 {
-		return nil, scenescatter.PartsFilterReport{}, errors.New("scene: filter requires at least one -keep or -drop pattern")
+	if len(opts.Keep) == 0 && len(opts.Drop) == 0 && opts.MinTris <= 0 && !opts.All {
+		return nil, scenescatter.PartsFilterReport{}, errors.New("scene: filter requires a -keep or -drop pattern or -min-tris")
 	}
 	for _, pat := range opts.Keep {
 		if _, err := path.Match(pat, ""); err != nil {
@@ -184,6 +190,8 @@ func FilterParts(b *scenemodel.Built, opts scenescatter.PartsFilterOptions) (*sc
 		dropped   []string
 	)
 	partsBefore := 0
+	matched := map[string]bool{}
+	isKept := map[*scenemodel.Part]bool{}
 
 	for _, d := range b.Drawables {
 		if d == nil || (d.Node != nil && !scenecore4.NodeChainVisible(d.Node)) {
@@ -191,14 +199,16 @@ func FilterParts(b *scenemodel.Built, opts scenescatter.PartsFilterOptions) (*sc
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			index := partsBefore
 			partsBefore++
 			nodeName, partLabel := scenescatter.PartDisplayName(d, pi)
 			matName := scenescatter.ResolvedPartMaterialName(p, partNames)
 			available = append(available, partLabel)
 
-			keepOK := len(opts.Keep) == 0 || scenescatter.MatchAnyPartPattern(opts.Keep, nodeName, d.Object, partLabel, matName)
-			dropMatch := len(opts.Drop) > 0 && scenescatter.MatchAnyPartPattern(opts.Drop, nodeName, d.Object, partLabel, matName)
-			if keepOK && !dropMatch {
+			keepOK := len(opts.Keep) == 0 || scenescatter.MatchPartPatterns(opts.Keep, index, nodeName, d.Object, partLabel, matName, matched)
+			dropMatch := scenescatter.MatchPartPatterns(opts.Drop, index, nodeName, d.Object, partLabel, matName, matched)
+			if keepOK && !dropMatch && scenecore2.TriangleCount(p.Mesh) >= opts.MinTris {
+				isKept[p] = true
 				kept = append(kept, partLabel)
 				entries = append(entries, scenescatter.DrawablePartEntry{
 					Drawable: d,
@@ -224,6 +234,12 @@ func FilterParts(b *scenemodel.Built, opts scenescatter.PartsFilterOptions) (*sc
 		Dropped:        dropped,
 		TotalVertices:  totalVerts,
 		TotalTriangles: totalTris,
+		KeptParts:      isKept,
+	}
+	for _, pat := range slices.Concat(opts.Keep, opts.Drop) {
+		if !matched[pat] {
+			rep.Unmatched = append(rep.Unmatched, pat)
+		}
 	}
 	if wb, ok := RestWorldBounds(filtered); ok {
 		rep.WorldBounds = scenescatter.InternalBox(wb)

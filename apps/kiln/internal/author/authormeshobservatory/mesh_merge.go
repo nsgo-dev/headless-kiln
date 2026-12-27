@@ -1,6 +1,7 @@
 package authormeshobservatory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -153,7 +154,9 @@ type mmergeAttrKey struct {
 type mmergePartEntry struct {
 	inputIdx  int
 	origMatID uint32
-	part      scenemodel.Part
+	// matName is the material's own name, if it has one.
+	matName string
+	part    scenemodel.Part
 }
 
 func mmergeNormalizeOptions(o *MeshMergeOptions) error {
@@ -256,6 +259,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 			return nil, MeshMergeReport{}, fmt.Errorf("merge: input %d is nil", i)
 		}
 		seenMats := make(map[uint32]bool)
+		names, _ := scenelod.ResolveGLTFMaterials(b)
 		g := &groups[i]
 		g.bMin = math3d.Vec3{X: float32(math.Inf(1)), Y: float32(math.Inf(1)), Z: float32(math.Inf(1))}
 		g.bMax = math3d.Vec3{X: float32(math.Inf(-1)), Y: float32(math.Inf(-1)), Z: float32(math.Inf(-1))}
@@ -273,6 +277,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 			}
 			for pi := range d.Parts {
 				p := d.Parts[pi]
+				name := cmp.Or(p.Material.Name, names[&d.Parts[pi]])
 				if len(p.Mesh.Positions) == 0 {
 					continue
 				}
@@ -299,6 +304,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 				g.entries = append(g.entries, mmergePartEntry{
 					inputIdx:  i,
 					origMatID: p.MaterialID,
+					matName:   name,
 					part:      baked,
 				})
 			}
@@ -328,20 +334,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 	if opts.Ground || opts.Center {
 		cMin, cMax, ok := mmergeEntriesBounds(allEntries)
 		if ok {
-			var by [3]float64
-			if opts.Ground {
-				by[1] = -float64(cMin.Y)
-			}
-			if opts.Center {
-				by[0] = -(float64(cMin.X) + float64(cMax.X)) * 0.5
-				by[2] = -(float64(cMin.Z) + float64(cMax.Z)) * 0.5
-			}
-			for i := range offsets {
-				for k := range by {
-					offsets[i][k] += by[k]
-				}
-			}
-			if shift := mmergeVec3(by); shift.X != 0 || shift.Y != 0 || shift.Z != 0 {
+			if shift := mmergeVec3(mmergeShiftOffsets(offsets, cMin, cMax, opts)); shift.X != 0 || shift.Y != 0 || shift.Z != 0 {
 				for i := range allEntries {
 					mmergeTranslatePositions(allEntries[i].part.Mesh.Positions, shift)
 				}
@@ -349,17 +342,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 		}
 	}
 
-	rep.Placements = make([]MeshMergePlacement, len(groups))
-	for i := range groups {
-		g, pl := &groups[i], &rep.Placements[i]
-		if !g.hasVert {
-			continue
-		}
-		size := g.size()
-		for k := range 3 {
-			pl.Offset[k], pl.Size[k] = mmergeRound6(offsets[i][k]), mmergeRound6(size[k])
-		}
-	}
+	rep.Placements = mmergePlacements(groups, offsets)
 
 	// Material deduplication or per-input remapping.
 	type canonicalMat struct {
@@ -383,6 +366,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 			})
 			if k < 0 {
 				k = len(distinct)
+				e.part.Material.Name = e.matName
 				distinct = append(distinct, canonicalMat{id: nextMatID, mat: e.part.Material})
 				nextMatID++
 			}
@@ -393,6 +377,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 			k := inputMatKey{inputIdx: e.inputIdx, origMatID: e.origMatID}
 			cm, ok := byInputMat[k]
 			if !ok {
+				e.part.Material.Name = e.matName
 				cm = canonicalMat{id: nextMatID, mat: e.part.Material}
 				nextMatID++
 				byInputMat[k] = cm

@@ -36,7 +36,7 @@ func TestRigKeptOrReported(t *testing.T) {
 		{"split primitive", []string{"split", rig, "-by", "primitive", "-out-dir", "OUT"}, "primitive/*.glb", ""},
 		{"split normals", []string{"split", rig, "-by", "normals", "-angle", "60", "-min-tris", "8", "-out-dir", "OUT"}, "normals/*.glb", ""},
 		{"split recenter", []string{"split", rig, "-recenter", "bottom", "-out-dir", "OUT"}, "recenter/*.glb", ""},
-		{"parts merge", []string{"parts", "merge", rig, rig, "-o", "OUT"}, "parts.glb", "clip"},
+		{"merge parts", []string{"merge", rig, rig, "-keep-parts", "-o", "OUT"}, "parts.glb", "clip"},
 		{"parts filter", []string{"parts", "filter", rig, "-keep", "*", "-o", "OUT"}, "filter.glb", "clip"},
 		{"mesh fbx", []string{"mesh", rig, "-o", "OUT"}, "mesh.fbx", ""},
 		{"mesh dae", []string{"mesh", rig, "-o", "OUT"}, "mesh.dae", ""},

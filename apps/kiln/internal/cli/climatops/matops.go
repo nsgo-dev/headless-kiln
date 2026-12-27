@@ -24,7 +24,7 @@ import (
 var MatopsCommand = &cliassemble2.Command{
 	Name:    "matops",
 	Args:    "merge <model.glb> | assign <model.glb>",
-	Summary: "Merge duplicate GLB material slots, join rigid parts sharing a material to reduce draw calls, or assign parts another material",
+	Summary: "Merge duplicate GLB material slots, or assign parts another material; to reduce draw calls, use kiln glbopt",
 	Define:  defineMatOps,
 }
 

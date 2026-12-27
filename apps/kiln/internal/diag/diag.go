@@ -223,6 +223,7 @@ const (
 	CodeMirrorBonesUnpaired = "mirror-bones-unpaired"
 	// kiln mesh and kiln bakemaps -lods
 	CodeLODSkipped      = "lod-skipped"
+	CodePartsUnmatched  = "parts-unmatched" // a kiln parts filter pattern names no part
 	CodeLODTargetMissed = "lod-target-missed"
 	// -visible-from on kiln mesh, hlod and lodgen
 	CodeVisibleNoneSeen = "visible-none-seen"
