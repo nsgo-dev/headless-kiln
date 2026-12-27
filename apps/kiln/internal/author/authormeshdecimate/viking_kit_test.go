@@ -171,3 +171,30 @@ func TestVikingExportGLBValid(t *testing.T) {
 		t.Fatalf("unexpected GLB export: len=%d meshes=%d", len(glb), rep.Meshes)
 	}
 }
+
+// TestVikingHallPillarRows holds the hall to four rows of pillars, evenly spaced from the dais to the entrance, each under a tie beam.
+func TestVikingHallPillarRows(t *testing.T) {
+	const w, d, h = 14.0, 18.0, 5.8
+	var bs vkngBuilderSet
+	vkngBuildLonghouseHall(&bs, w, d, h, vkngNewRNG(7))
+	end, top := float32(-(w*0.5*0.68 + 0.30)), float32(h*0.68+0.14) // the upper left corners of a tie beam
+	sides := map[float32]bool{}
+	for _, p := range bs.tarredOak.pos {
+		if math.Abs(float64(p.X-end)) < 1e-4 && math.Abs(float64(p.Y-top)) < 1e-4 {
+			sides[p.Z] = true
+		}
+	}
+	if len(sides) != 8 {
+		t.Fatalf("tie beams have %d sides, want the 8 of 4 rows: %v", len(sides), sides)
+	}
+	for i := range 4 {
+		z := d * 0.5 * (-0.62 + 0.40*float64(i))
+		found := false
+		for s := range sides {
+			found = found || math.Abs(float64(s)-(z+0.14)) < 1e-4
+		}
+		if !found {
+			t.Errorf("no tie beam over row %d at z %.2f: %v", i, z, sides)
+		}
+	}
+}

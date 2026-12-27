@@ -1718,10 +1718,7 @@ func vkngBuildLonghouseHall(bs *vkngBuilderSet, w, d, h float64, rng *vkngRNG) {
 	pillarX := hw * 0.68
 	eaveY := h * 0.68
 	for i := range bayCount {
-		pz := -hd*0.62 + float64(i)*(d*0.40)
-		if pz > hd*0.58 {
-			break
-		}
+		pz := -hd*0.62 + float64(i)*(hd*0.40)
 		for _, sx := range []float64{-1, 1} {
 			px := sx * pillarX
 			bs.granite.AddCylinder(px, deckH, pz, 0.30, 0.24, 0.26, 8, true, true)
