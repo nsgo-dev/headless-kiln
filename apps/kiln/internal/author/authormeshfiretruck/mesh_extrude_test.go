@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -288,7 +289,7 @@ func TestMeshExtrudeRandomAndJitterDeterminism(t *testing.T) {
 		t.Fatalf("run 2: %v", err)
 	}
 
-	if r1 != r2 {
+	if !reflect.DeepEqual(r1, r2) {
 		t.Fatalf("determinism violated: r1=%+v r2=%+v", r1, r2)
 	}
 	p1 := b1.Drawables[0].Parts[0].Mesh.Positions

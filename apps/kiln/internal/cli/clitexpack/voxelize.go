@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/nsgo-game/pkg/voxel"
 )
@@ -160,6 +161,7 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
+		rep.Diagnostics = append(rep.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "voxelize", "voxelize the model before it is rigged and animated")...)
 		if keepMat {
 			return voxelizeBlocks(a, sc, &rep, isVox, jsonOut, authormeshweld.MeshVoxelOptions{Resolution: res, VoxelSize: voxelSize, Solid: solid, Bevel: bevel, KeepMaterials: true})
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -152,7 +153,7 @@ func defineOccluder(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			if err != nil {
 				return err
 			}
-			data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
+			data, _, err := sceneexportglb.ExportGLB(sc.Built, scenefbx.ModelAnimations(sc.Built))
 			remove()
 			if err != nil {
 				return err

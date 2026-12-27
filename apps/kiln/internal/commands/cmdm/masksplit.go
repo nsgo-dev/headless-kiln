@@ -118,7 +118,7 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
 				Command:     "masksplit",
-				Diagnostics: []diag.Diagnostic{},
+				Diagnostics: append([]diag.Diagnostic{}, rep.Warnings...),
 			},
 			File:            out,
 			Bytes:           outBytes,

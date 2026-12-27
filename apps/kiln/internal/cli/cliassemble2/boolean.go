@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 var BooleanCommand = &Command{
@@ -147,6 +148,8 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(baseSc.Built).Dropped(basePath, "boolean", "cut the model before it is rigged and animated")...)
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(cutterSc.Built).Dropped(cutterPath, "boolean", "cut with a static model")...)
 		resSc, rep, err := authormeshislands.ApplyMeshBoolean(baseSc, cutterSc, authormeshislands.MeshBooleanOptions{
 			Op:            op,
 			Offset:        offset,

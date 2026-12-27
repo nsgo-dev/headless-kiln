@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 const (
@@ -118,6 +119,8 @@ type MeshInstReport struct {
 	OutputBytes      int     `json:"outputBytes"`
 	BytesPerInstance float64 `json:"bytesPerInstance"`
 	Layout           string  `json:"layout"`
+	// Lost is the clips of the input, which move the nodes the instances replace.
+	Lost scenefbx.Rig `json:"-" yaml:"-" xml:"-"`
 }
 
 type minstChunk struct {
@@ -277,6 +280,19 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 	c.doc["scene"] = rawActiveScene
 
 	// Remove animations targeting old single-instance node indices to keep the glTF graph valid.
+	var anims []struct{ Name string }
+	if raw := c.doc["animations"]; raw != nil {
+		if err := json.Unmarshal(raw, &anims); err != nil {
+			return nil, MeshInstReport{}, fmt.Errorf("meshinst: animations: %w", err)
+		}
+	}
+	var lost scenefbx.Rig
+	for i, an := range anims {
+		if an.Name == "" {
+			an.Name = fmt.Sprintf("animation%d", i)
+		}
+		lost.Clips = append(lost.Clips, an.Name)
+	}
 	delete(c.doc, "animations")
 
 	outGLB, err := minstPackGLB(c)
@@ -293,6 +309,7 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 		OutputBytes:      len(outGLB),
 		BytesPerInstance: bpi,
 		Layout:           layoutName,
+		Lost:             lost,
 	}
 	return outGLB, rep, nil
 }

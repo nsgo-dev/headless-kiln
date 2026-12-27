@@ -300,6 +300,8 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "the mesh repair of lodpack")...)
+
 		// Stage 2: Build and export calibrated multi-LOD chain.
 		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
 			Ratios:              ratios,

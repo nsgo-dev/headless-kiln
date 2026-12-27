@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
@@ -159,6 +160,7 @@ func defineKitbash(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 					return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
 				}
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(ch.File, "kitbash", "rig and animate the assembled model")...)
 				assets[ch.File] = sc
 			}
 		}

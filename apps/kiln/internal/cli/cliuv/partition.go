@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/worldpartition"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 )
 
@@ -127,6 +128,7 @@ func definePartition(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return partitionNSGo(a, &doc, sc, stem, spec, budget, asJSON)
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "partition", "partition the static level and keep the models that move as files of their own")...)
 		chunks, manifest, err := sceneperf.PartitionBuilt(sc.Built, sceneperf.PartitionOptions{
 			ChunkSize: chunkSize,
 			Mode:      mode,

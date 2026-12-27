@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 )
 
@@ -298,7 +299,7 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 
 		if outGLB != "" {
 			authormeshcolorbake.EmbedStampedTextures(inScene.Built, res)
-			glbBytes, _, err := sceneexportglb.ExportGLB(inScene.Built, nil)
+			glbBytes, _, err := sceneexportglb.ExportGLB(inScene.Built, scenefbx.ModelAnimations(inScene.Built))
 			if err != nil {
 				return err
 			}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -90,6 +91,8 @@ type MeshSubmeshReport struct {
 	OutputTriangles  int                `json:"outputTriangles"`
 	Sort             string             `json:"sort"`
 	Submeshes        []MeshSubmeshEntry `json:"submeshes"`
+	// Lost is the rig of the input, which the output, one static mesh, has no nodes for.
+	Lost scenefbx.Rig `json:"-" yaml:"-" xml:"-"`
 }
 
 type msbmGLTFMatInfo struct {
@@ -538,6 +541,7 @@ func FilterMeshSubmeshesGLB(inPath, outPath string, opts MeshSubmeshOptions) (Me
 		return report, errors.New("meshsubmesh: 0 submeshes remaining after filtering")
 	}
 
+	report.Lost = scenefbx.ModelRig(sc.Built)
 	outBuilt := msbmBuildScene(mStem, kept)
 	glbBytes, _, err := sceneexportglb.ExportGLB(outBuilt, nil)
 	if err != nil {

@@ -79,19 +79,21 @@ func DefaultMeshDecimateOptions() MeshDecimateOptions {
 
 // MeshDecimateReport summarizes a DecimateMeshBuilt or DecimateMeshGLB run.
 type MeshDecimateReport struct {
-	Input               string     `json:"input,omitempty"`
-	Output              string     `json:"output,omitempty"`
-	PrimitivesProcessed int        `json:"primitivesProcessed"`
-	VerticesBefore      int        `json:"verticesBefore"`
-	VerticesAfter       int        `json:"verticesAfter"`
-	TrianglesBefore     int        `json:"trianglesBefore"`
-	TrianglesAfter      int        `json:"trianglesAfter"`
-	ReductionRatio      float64    `json:"reductionRatio"`
-	EdgesCollapsed      int        `json:"edgesCollapsed"`
-	MaxCollapseError    float64    `json:"maxCollapseError"`
-	LockedVertices      int        `json:"lockedVertices,omitempty"`
-	BoundsMin           [3]float64 `json:"boundsMin"`
-	BoundsMax           [3]float64 `json:"boundsMax"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings            []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input               string            `json:"input,omitempty"`
+	Output              string            `json:"output,omitempty"`
+	PrimitivesProcessed int               `json:"primitivesProcessed"`
+	VerticesBefore      int               `json:"verticesBefore"`
+	VerticesAfter       int               `json:"verticesAfter"`
+	TrianglesBefore     int               `json:"trianglesBefore"`
+	TrianglesAfter      int               `json:"trianglesAfter"`
+	ReductionRatio      float64           `json:"reductionRatio"`
+	EdgesCollapsed      int               `json:"edgesCollapsed"`
+	MaxCollapseError    float64           `json:"maxCollapseError"`
+	LockedVertices      int               `json:"lockedVertices,omitempty"`
+	BoundsMin           [3]float64        `json:"boundsMin"`
+	BoundsMax           [3]float64        `json:"boundsMax"`
 }
 
 type mdcmPosKey struct {
@@ -472,6 +474,7 @@ func DecimateMeshGLB(inPath, outPath string, opts MeshDecimateOptions) (MeshDeci
 		return MeshDecimateReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshdecimate")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshDecimateReport{}, fmt.Errorf("meshdecimate: export glb: %w", err)

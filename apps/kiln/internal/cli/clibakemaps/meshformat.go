@@ -119,20 +119,11 @@ func MeshDropFix(format string) string {
 
 // EncodeMeshFile is EncodeClipMeshFile with the clips of b's own models, for a command that edits a model and writes it back.
 func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
-	return EncodeClipMeshFile(b, modelAnimations(b), modelClipFPS, format, file, out, opts)
+	return EncodeClipMeshFile(b, scenefbx.ModelAnimations(b), modelClipFPS, format, file, out, opts)
 }
 
 // modelClipFPS is the rate at which a model's STEP and CUBICSPLINE channels are sampled for an output.
 const modelClipFPS = 30
-
-func modelAnimations(b *scenemodel.Built) []scenemodel.GLBAnimation {
-	clips, _ := scenefbx.ModelClips(b, modelClipFPS)
-	var anims []scenemodel.GLBAnimation
-	for _, c := range clips {
-		anims = append(anims, c.Animation)
-	}
-	return anims
-}
 
 // EncodeStillMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae and a .usda, named after out; a .usdz packs its maps. It writes no clips and says nothing of those b has. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func EncodeStillMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
@@ -205,14 +196,17 @@ func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fp
 	var ds []diag.Diagnostic
 	switch {
 	case format == "fbx":
+		ds = scenefbx.ShapesDropped(b, anims, file, "the edit")
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportcamera.EncodeFBX(b, anims, opts)
-		return data, tris, files, nil, err
+		return data, tris, files, ds, err
 	case format == "dae":
+		ds = scenefbx.ShapesDropped(b, anims, file, "the edit")
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportdae.EncodeDAE(b, anims, opts)
-		return data, tris, files, nil, err
+		return data, tris, files, ds, err
 	case IsUSD(format) && len(anims) > 0:
+		ds = scenefbx.ShapesDropped(b, anims[:1], file, "the edit")
 		opts.Animation, opts.FPS = &anims[0], fps
 		var left []string
 		for _, a := range anims[1:] {

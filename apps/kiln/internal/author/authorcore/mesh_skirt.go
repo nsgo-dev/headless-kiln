@@ -65,17 +65,19 @@ func DefaultMeshSkirtOptions() MeshSkirtOptions {
 
 // MeshSkirtReport summarizes a SkirtMeshBuilt or SkirtMeshGLB run.
 type MeshSkirtReport struct {
-	Input               string     `json:"input,omitempty"`
-	Output              string     `json:"output,omitempty"`
-	PrimitivesProcessed int        `json:"primitivesProcessed"`
-	BoundaryEdgesFound  int        `json:"boundaryEdgesFound"`
-	EdgesSkirted        int        `json:"edgesSkirted"`
-	SkirtTrianglesAdded int        `json:"skirtTrianglesAdded"`
-	BottomElevation     float64    `json:"bottomElevation"`
-	TrianglesBefore     int        `json:"trianglesBefore"`
-	TrianglesAfter      int        `json:"trianglesAfter"`
-	BoundsMin           [3]float64 `json:"boundsMin"`
-	BoundsMax           [3]float64 `json:"boundsMax"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings            []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input               string            `json:"input,omitempty"`
+	Output              string            `json:"output,omitempty"`
+	PrimitivesProcessed int               `json:"primitivesProcessed"`
+	BoundaryEdgesFound  int               `json:"boundaryEdgesFound"`
+	EdgesSkirted        int               `json:"edgesSkirted"`
+	SkirtTrianglesAdded int               `json:"skirtTrianglesAdded"`
+	BottomElevation     float64           `json:"bottomElevation"`
+	TrianglesBefore     int               `json:"trianglesBefore"`
+	TrianglesAfter      int               `json:"trianglesAfter"`
+	BoundsMin           [3]float64        `json:"boundsMin"`
+	BoundsMax           [3]float64        `json:"boundsMax"`
 }
 
 func mskrNormalizeOptions(o *MeshSkirtOptions) error {
@@ -301,6 +303,7 @@ func SkirtMeshGLB(inPath, outPath string, opts MeshSkirtOptions) (MeshSkirtRepor
 		return MeshSkirtReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshskirt")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshSkirtReport{}, fmt.Errorf("meshskirt: export glb: %w", err)

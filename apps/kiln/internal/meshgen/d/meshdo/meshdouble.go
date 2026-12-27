@@ -79,7 +79,7 @@ func mdblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = model.Path
 
 		doc := mdblResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshdouble"},
+			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshdouble", Diagnostics: rep.Warnings},
 			MeshDoubleReport: rep,
 		}
 		if err := model.Save(&doc.Result); err != nil {

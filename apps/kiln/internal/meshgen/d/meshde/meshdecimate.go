@@ -122,7 +122,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		rep.Output = model.Path
 
 		doc := mdcmResult{
-			Result:             clikit.Result{Version: clikit.JSONVersion, Command: "meshdecimate"},
+			Result:             clikit.Result{Version: clikit.JSONVersion, Command: "meshdecimate", Diagnostics: rep.Warnings},
 			MeshDecimateReport: rep,
 		}
 		if err := model.Save(&doc.Result); err != nil {

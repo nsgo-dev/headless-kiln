@@ -3,6 +3,7 @@ package authormorph
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"math"
 	"os"
 	"path/filepath"
@@ -92,17 +93,19 @@ func (o *InsetOptions) minsNormalize() error {
 
 // InsetReport summarizes the geometry produced by InsetMesh, InsetBuilt, or InsetGLB.
 type InsetReport struct {
-	Input           string     `json:"input,omitempty"`
-	Output          string     `json:"output,omitempty"`
-	Thickness       float64    `json:"thickness"`
-	Depth           float64    `json:"depth"`
-	OpenInner       bool       `json:"openInner"`
-	VerticesBefore  int        `json:"verticesBefore"`
-	VerticesAfter   int        `json:"verticesAfter"`
-	TrianglesBefore int        `json:"trianglesBefore"`
-	TrianglesAfter  int        `json:"trianglesAfter"`
-	BoundsMin       [3]float64 `json:"boundsMin"`
-	BoundsMax       [3]float64 `json:"boundsMax"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings        []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input           string            `json:"input,omitempty"`
+	Output          string            `json:"output,omitempty"`
+	Thickness       float64           `json:"thickness"`
+	Depth           float64           `json:"depth"`
+	OpenInner       bool              `json:"openInner"`
+	VerticesBefore  int               `json:"verticesBefore"`
+	VerticesAfter   int               `json:"verticesAfter"`
+	TrianglesBefore int               `json:"trianglesBefore"`
+	TrianglesAfter  int               `json:"trianglesAfter"`
+	BoundsMin       [3]float64        `json:"boundsMin"`
+	BoundsMax       [3]float64        `json:"boundsMax"`
 }
 
 type minsPartStats struct {
@@ -178,6 +181,7 @@ func InsetGLB(inPath, outPath string, opts InsetOptions) (InsetReport, error) {
 		return InsetReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "inset")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return InsetReport{}, fmt.Errorf("inset: export glb: %w", err)

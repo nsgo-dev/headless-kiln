@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
@@ -371,6 +372,9 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if diag.HasErrors(ds) {
 				return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
+			}
+			if sc != nil {
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inputPath, "clothsim", "the output is the simulated cloth alone; kiln clothproxy keeps the rigged model")...)
 			}
 			inputScene = sc
 		}

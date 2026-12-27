@@ -65,20 +65,22 @@ func DefaultMeshOutlineOptions() MeshOutlineOptions {
 
 // MeshOutlineReport summarizes an OutlineMeshBuilt or OutlineMeshGLB run.
 type MeshOutlineReport struct {
-	Input              string     `json:"input,omitempty"`
-	Output             string     `json:"output,omitempty"`
-	InputTriangles     int        `json:"inputTriangles"`
-	OutlineTriangles   int        `json:"outlineTriangles"`
-	OutputTriangles    int        `json:"outputTriangles"`
-	Thickness          float64    `json:"thickness"`
-	EffectiveThickness float64    `json:"effectiveThickness"`
-	Color              string     `json:"color"`
-	MaterialName       string     `json:"materialName"`
-	ShellOnly          bool       `json:"shellOnly"`
-	BoundsBeforeMin    [3]float64 `json:"boundsBeforeMin"`
-	BoundsBeforeMax    [3]float64 `json:"boundsBeforeMax"`
-	BoundsAfterMin     [3]float64 `json:"boundsAfterMin"`
-	BoundsAfterMax     [3]float64 `json:"boundsAfterMax"`
+	// Warnings name the clips that lost their shape keys.
+	Warnings           []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	Input              string            `json:"input,omitempty"`
+	Output             string            `json:"output,omitempty"`
+	InputTriangles     int               `json:"inputTriangles"`
+	OutlineTriangles   int               `json:"outlineTriangles"`
+	OutputTriangles    int               `json:"outputTriangles"`
+	Thickness          float64           `json:"thickness"`
+	EffectiveThickness float64           `json:"effectiveThickness"`
+	Color              string            `json:"color"`
+	MaterialName       string            `json:"materialName"`
+	ShellOnly          bool              `json:"shellOnly"`
+	BoundsBeforeMin    [3]float64        `json:"boundsBeforeMin"`
+	BoundsBeforeMax    [3]float64        `json:"boundsBeforeMax"`
+	BoundsAfterMin     [3]float64        `json:"boundsAfterMin"`
+	BoundsAfterMax     [3]float64        `json:"boundsAfterMax"`
 }
 
 type moutPosKey struct {
@@ -482,6 +484,7 @@ func OutlineMeshGLB(inPath, outPath string, opts MeshOutlineOptions) (MeshOutlin
 		return MeshOutlineReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshoutline")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MeshOutlineReport{}, fmt.Errorf("meshoutline: export glb: %w", err)

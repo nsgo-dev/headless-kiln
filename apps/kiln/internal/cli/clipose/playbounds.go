@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -237,7 +238,7 @@ func writePlayboundsGLB(inPath, outPath string, sc *sceneclothedit1.Scene, vols 
 	if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 		glb, err = os.ReadFile(inPath)
 	} else {
-		glb, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
+		glb, _, err = sceneexportglb.ExportGLB(sc.Built, scenefbx.ModelAnimations(sc.Built))
 	}
 	if err != nil {
 		return err

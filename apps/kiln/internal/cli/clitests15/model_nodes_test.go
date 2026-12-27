@@ -2,6 +2,8 @@ package clitests15
 
 import (
 	"bytes"
+	"cmp"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -23,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -33,15 +36,21 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// nodeRun is one run of a command that edits a model: args follow its name, split at spaces, with CRATE or HERO for the input model (modelNodesFixture), DIR for a folder holding box.glb, sound.wav and the like, and -o added.
+// nodeRun is one run of a command that edits a model: args follow its name, split at spaces, with CRATE or HERO for the input model (modelNodesFixture), GLTF for the crate as a .gltf, DIR for a folder holding box.glb, sound.wav and the like, and the output added.
 type nodeRun struct {
 	args string
+	// out is the flag that names the model written, -o when empty.
+	out string
 	// adds matches the paths of the nodes the command adds on purpose, and why says what they are.
 	adds, why string
 	// moves is set when the command moves or scales nodes on purpose, cameras and lights with them.
 	moves bool
-	// still is set when the command writes no clips.
-	still bool
+	// rigid says why the command leaves out the skins, which its output must say too.
+	rigid string
+	// drops says why the command leaves out the clips, which its output must say too.
+	drops string
+	// clips says why the clips it writes are not the input's.
+	clips string
 	// once is set when the command refuses, or makes nothing more of, a model it already wrote.
 	once bool
 }
@@ -72,7 +81,7 @@ var nodeRuns = map[string][]nodeRun{
 	"animsmooth":    {{args: "CRATE"}},
 	"animsnap":      {{args: "CRATE"}},
 	"animspeed":     {{args: "CRATE"}},
-	"animsplit":     {{args: "CRATE -ranges a:0-0.5", once: true}},
+	"animsplit":     {{args: "CRATE -ranges a:0-0.5", once: true, clips: "its clips are the ranges"}},
 	"animstagger":   {{args: "CRATE"}},
 	"animstrip":     {{args: "CRATE"}},
 	"animtrim":      {{args: "CRATE"}},
@@ -86,25 +95,27 @@ var nodeRuns = map[string][]nodeRun{
 	"matanim":       {{args: "CRATE -key material:iron.roughnessFactor=0:0.1;1:0.9"}},
 	"meshbridge":    {{args: "HERO", once: true}},
 	"morph":         {{args: "CRATE -pack damage", once: true}},
-	"occluder":      {{args: "CRATE -min-size 0.1", adds: `occluder`, why: "the occlusion mesh", still: true, once: true}},
+	"occluder":      {{args: "CRATE -min-size 0.1", adds: `occluder`, why: "the occlusion mesh", once: true}},
 	"project":       {{args: "CRATE -view front=DIR/front.png"}},
 	"soundbake":     {{args: "CRATE -sound DIR/sound.wav -target lid/translation.y"}},
-	"texture":       {{args: "CRATE", still: true, once: true}},
+	"texture":       {{args: "CRATE", once: true}, {args: "HERO", once: true}},
 	"trim":          {{args: "map CRATE -sheet DIR/wall.trim.yaml"}},
 	"bakemaps":      {{args: "-low CRATE -size 64 DIR/crate.glb"}},
 	"beautify":      {{args: "CRATE"}},
 	"bend":          {{args: "CRATE"}},
-	"bevel":         {{args: "CRATE"}},
+	"bevel":         {{args: "CRATE"}, {args: "HERO"}},
 	"bisect":        {{args: "CRATE -plane x -offset 0.1"}, {args: "HERO"}},
 	"buildmod":      {{args: "CRATE -attr uv1"}},
+	"cage":          {{args: "CRATE"}, {args: "HERO"}},
 	"cap":           {{args: "CRATE"}},
 	"cast":          {{args: "CRATE"}},
-	"check":         {{args: "CRATE -budget nsgo -fix", moves: true, still: true, once: true}},
+	"check":         {{args: "CRATE -budget nsgo -fix", moves: true, drops: "the lid's scale is baked into its vertices", once: true}},
 	"chip":          {{args: "CRATE"}},
 	"clothmask":     {{args: "HERO -anchor-joints hips"}},
 	"clothproxy":    {{args: "HERO -anchor-joints hips", adds: `_ClothProxy$`, why: "the proxy the garment is simulated with", once: true}},
 	"collision":     {{args: "CRATE -mode box", adds: `boxcolonly$`, why: "the collider"}},
 	"convert":       {{args: "CRATE"}, {args: "HERO"}},
+	"decalstamp":    {{args: "CRATE -texture DIR/front.png -o DIR/stamped.png", out: "-out-glb"}, {args: "HERO -texture DIR/front.png -o DIR/stamped.png", out: "-out-glb"}},
 	"dirtyvc":       {{args: "CRATE"}},
 	"dismember":     {{args: "HERO -cuts spine", adds: `(^|/)spine_(piece|stump|cap)$`, why: "the severed part, its stump and its cap", once: true}},
 	"displace":      {{args: "CRATE"}},
@@ -120,24 +131,25 @@ var nodeRuns = map[string][]nodeRun{
 	"helperbone":    {{args: "HERO -joints spine", adds: `/spine\.helper$`, why: "the helper bone", once: true}},
 	"hidemask":      {{args: "HERO -outfit DIR/crate.glb"}},
 	"hook":          {{args: "CRATE -hook lid"}},
-	"inset":         {{args: "CRATE"}},
+	"inset":         {{args: "CRATE"}, {args: "HERO"}},
 	"interact":      {{args: "CRATE", adds: `^socket_`, why: "the interaction sockets"}},
+	"interiormap":   {{args: "-facade CRATE -glass wood,iron -min-window 0.01", once: true}},
 	"knife":         {{args: "CRATE -axis z -outline -0.2,0.2;0.2,0.2;0.2,0.6;-0.2,0.6"}},
 	"laplacian":     {{args: "CRATE -anchor box:-1,-1,-1,1,0.2,1 -handle box:-1,1,-1,1,3,1 -translate 0,0.1,0"}},
 	"lattice":       {{args: "-top-scale-x 0.8 CRATE"}},
 	"lightmapuv":    {{args: "CRATE"}},
 	"lip":           {{args: "HERO -text hello"}},
 	"loopcut":       {{args: "CRATE -axis y -at 0.5", once: true}},
-	"lowpoly":       {{args: "CRATE"}},
+	"lowpoly":       {{args: "CRATE"}, {args: "HERO"}},
 	"mask":          {{args: "HERO -joints spine"}},
-	"maskextract":   {{args: "CRATE -mask box:-1,-1,-1,1,3,1"}},
-	"masksplit":     {{args: "CRATE"}},
+	"maskextract":   {{args: "CRATE -mask box:-1,-1,-1,1,3,1"}, {args: "HERO -mask box:-1,-1,-1,1,3,1"}},
+	"masksplit":     {{args: "CRATE"}, {args: "HERO"}},
 	"mataudit":      {{args: "CRATE"}},
 	"matops":        {{args: "merge CRATE"}, {args: "assign CRATE -part body -material iron"}},
 	"matswap":       {{args: "CRATE -roughness 0.5"}},
 	"mesh": {
 		{args: "CRATE"}, {args: "HERO"}, {args: "CRATE -weld 0.001 -bend y:30"}, {args: "CRATE -lods 1,0.5", once: true},
-		{args: "CRATE -ground -center", moves: true, still: true}, {args: "CRATE -normalize-size 3", moves: true, still: true}, {args: "HERO -normalize-size 3", moves: true, still: true},
+		{args: "CRATE -ground -center", moves: true, drops: "the nodes are baked into the vertices"}, {args: "CRATE -normalize-size 3", moves: true, drops: "the nodes are baked into the vertices"}, {args: "HERO -normalize-size 3", moves: true, drops: "the nodes are baked into the vertices"},
 		{args: "CRATE -collision box", adds: `boxcolonly$`, why: "the collider", once: true},
 	},
 	"meshboundsfix": {{args: "CRATE"}},
@@ -145,23 +157,23 @@ var nodeRuns = map[string][]nodeRun{
 	"meshdecimate":  {{args: "CRATE"}, {args: "HERO"}},
 	"meshdeform":    {{args: "CRATE -cage DIR/crate.glb -deformed DIR/crate.glb"}},
 	"meshdirtskirt": {{args: "CRATE", adds: `^dirt_skirt(#\d+)?$`, why: "the skirt"}},
-	"meshdouble":    {{args: "CRATE"}},
+	"meshdouble":    {{args: "CRATE"}, {args: "HERO"}},
 	"meshexplode":   {{args: "CRATE"}},
-	"meshextrude":   {{args: "CRATE"}},
+	"meshextrude":   {{args: "CRATE"}, {args: "HERO"}},
 	"meshflatten":   {{args: "CRATE"}},
 	"meshflip":      {{args: "CRATE"}},
 	"meshground":    {{args: "CRATE"}},
 	"meshinflate":   {{args: "CRATE"}},
 	"meshjitter":    {{args: "CRATE"}},
-	"meshoutline":   {{args: "CRATE"}},
+	"meshoutline":   {{args: "CRATE"}, {args: "HERO"}},
 	"meshquantize":  {{args: "CRATE"}},
 	"meshsculpt":    {{args: "CRATE -stroke 0,1,0.5;0.2,1,0.5 -radius 0.3"}},
 	"meshskinfix":   {{args: "CRATE"}, {args: "HERO"}},
-	"meshskirt":     {{args: "CRATE"}},
+	"meshskirt":     {{args: "CRATE"}, {args: "HERO"}},
 	"meshstrip":     {{args: "CRATE -drop-tangents"}},
 	"meshtangent":   {{args: "CRATE"}},
 	"meshtransform": {{args: "CRATE -scale 2", moves: true}},
-	"mirror":        {{args: "CRATE"}},
+	"mirror":        {{args: "CRATE"}, {args: "HERO"}},
 	"morphanim":     {{args: "HERO"}},
 	"multires":      {{args: "CRATE -target DIR/crate.glb"}},
 	"namelint":      {{args: "HERO -engine godot -fix"}},
@@ -169,26 +181,27 @@ var nodeRuns = map[string][]nodeRun{
 	"optimize":      {{args: "CRATE"}},
 	"physprop":      {{args: "CRATE", once: true}},
 	"pivot":         {{args: "CRATE", moves: true}},
-	"planar":        {{args: "CRATE"}},
+	"playbounds":    {{args: "GLTF -agent-radius 0.05 -min-area 0.01", out: "-glb", adds: `^playbounds_`, why: "the blocking volumes", once: true}},
+	"planar":        {{args: "CRATE"}, {args: "HERO"}},
 	"quadify":       {{args: "CRATE"}},
 	"quadremesh":    {{args: "CRATE"}},
 	"ragdoll":       {{args: "HERO", once: true}},
 	"retarget":      {{args: "-from DIR/hero.glb -to HERO"}},
 	"rigidbody":     {{args: "CRATE", once: true}},
 	"rootmotion":    {{args: "CRATE"}},
-	"seam":          {{args: "CRATE -all"}},
+	"seam":          {{args: "CRATE -all"}, {args: "HERO -all"}},
 	"shape":         {{args: "compress HERO"}, {args: "rename HERO -map smile=grin", once: true}, {args: "normalize HERO -scale 2"}},
 	"shrinkwrap":    {{args: "CRATE DIR/crate.glb"}},
 	"smear":         {{args: "CRATE"}},
 	"smooth":        {{args: "CRATE"}},
 	"snow":          {{args: "CRATE", adds: `^snow(#\d+)?$`, why: "the snow cover"}},
 	"socket":        {{args: "CRATE"}},
-	"solidify":      {{args: "CRATE"}},
-	"spawns":        {{args: "CRATE", adds: `^socket_`, why: "the spawn sockets"}},
+	"solidify":      {{args: "CRATE"}, {args: "HERO"}},
+	"spawns":        {{args: "CRATE", adds: `^socket_`, why: "the spawn sockets"}, {args: "GLTF", adds: `^socket_`, why: "the spawn sockets", once: true}},
 	"splineik":      {{args: "HERO -chain spine -clip wave -points 0,0,0;0,1,0.2;0,2,0"}},
 	"split":         {{args: "CRATE"}, {args: "CRATE -by material"}},
 	"spring":        {{args: "HERO -clip wave -joints spine"}},
-	"stack":         {{args: "CRATE -stack DIR/solid.modifiers.yaml"}},
+	"stack":         {{args: "CRATE -stack DIR/solid.modifiers.yaml"}, {args: "HERO -stack DIR/solid.modifiers.yaml"}},
 	"subdiv":        {{args: "CRATE"}, {args: "HERO"}},
 	"surfacedeform": {{args: "CRATE -target DIR/crate.glb -target-deformed DIR/crate.glb"}},
 	"surfacetype":   {{args: "CRATE -auto"}},
@@ -207,51 +220,81 @@ var nodeRuns = map[string][]nodeRun{
 	"warp":          {{args: "CRATE -from 0,1,0 -to 0,1.4,0"}},
 	"wave":          {{args: "CRATE"}},
 	"weld":          {{args: "CRATE"}, {args: "HERO"}},
-	"wire":          {{args: "CRATE"}},
+	"wire":          {{args: "CRATE"}, {args: "HERO", rigid: "the struts have no joint weights"}},
 	"wnormals":      {{args: "CRATE"}},
 	"wrap":          {{args: "CRATE DIR/crate.glb"}},
 }
 
-// otherOutputs are the other commands that read a model and write a .glb, with why its nodes are not the input's or no run of the command on the fixtures is in nodeRuns.
-var otherOutputs = map[string]string{
-	"billboard":   "its output is the cards alone",
-	"boolean":     "its output is the one solid the two models make",
-	"clip":        "it adds a clip to a rig file that must have a whole humanoid or quadruped, and never loads it as a scene",
-	"link":        "its input is a link document",
-	"parts":       "merge writes the parts of several models and filter the kept ones, each under its own parents (TestPartsWriteNoWrapper)",
-	"warpwin":     "its input is a list of windows, which it writes into the extras of the clip",
-	"array":       "its output is one mesh of the copies",
-	"corrective":  "its output is the rest pose with a corrective shape per pose, as one unskinned part per mesh",
-	"dqs":         "its output is the rest pose with a corrective shape per pose, as one unskinned part per mesh",
-	"driver":      "it keys the channels of the input file and never loads it as a scene",
-	"fur":         "its output is the shells alone",
-	"hull":        "its output is the colliders alone",
-	"liquidsim":   "its output is the liquid's frames, one node each",
-	"lodgen":      "each part becomes one node per level, named <part>_LOD<n>",
-	"merge":       "its output is one mesh of all the inputs",
-	"meshcache":   "its input is a cache made for the model",
-	"meshinst":    "each instance is a copy of the model's nodes under its own node",
-	"meshshadow":  "its output is the shadow proxy alone",
-	"meshsubmesh": "its output is one mesh with a primitive per material",
-	"navcollide":  "its output is the collision mesh alone",
-	"pose":        "its bake is one unskinned part per mesh, in the pose; the other operations write a pose file or edit the skeleton on purpose",
-	"realize":     "each instance of its input becomes a node",
-	"remesh":      "its output is one new mesh",
-	"retargetmap": "it renames the bones to the convention",
-	"rig":         "it fits a new skeleton to an unskinned humanoid",
-	"rigik":       "it needs a humanoid with a walk clip, and keys the input file without loading it as a scene",
-	"simbones":    "its output is one skeleton for the motion of every part",
-	"skinbind":    "it adds a skeleton and binds the parts to it",
-	"skinmesh":    "its input is a skin spec",
-	"softbody":    "its output is the simulated parts alone, in world space",
-	"swatch":      "its output is one mesh with a colour swatch",
-	"vehiclerig":  "it splits the wheels off and hangs them from new bones",
-	"viewmodel":   "its output is the arms and the weapon, under the eye",
-	"voxelize":    "its output is the voxels as one mesh",
+// otherOutput is a command that reads a model and writes a .glb without being in nodeRuns.
+type otherOutput struct {
+	// why says why its nodes are not the input's or no run of it on the fixtures is in nodeRuns.
+	why string
+	// runs are the runs whose clips TestOtherOutputsKeepOrNameTheClips checks, and clips says why there are none.
+	runs  []clipRun
+	clips string
 }
 
-// TestEditsKeepTheNodesOfTheModel runs every command of nodeRuns on a model with a named root, children, an empty socket, a collider and no camera, then on one that also has its own camera and light, and compares the nodes, hierarchy, transforms, cameras and lights it writes with the input's: nothing may be added or lost but what the command adds on purpose. A second run on the output adds nothing either.
-func TestEditsKeepTheNodesOfTheModel(t *testing.T) {
+// clipRun is a run of a command as nodeRun has it, with OUT for an empty folder, in which out is the .glb to read; without OUT the output is -o.
+type clipRun struct {
+	args, out string
+	// drops is set when the clips are left out, which the output must say.
+	drops bool
+}
+
+// otherOutputs are the commands that read a model and write a .glb whose nodes are not the input's.
+var otherOutputs = map[string]otherOutput{
+	"acoustics":   {why: "its output is the acoustic mesh alone", clips: "the model is left as it is"},
+	"array":       {why: "its output is one mesh of the copies", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
+	"billboard":   {why: "its output is the cards alone", clips: "the cards are flat"},
+	"boolean":     {why: "its output is the one solid the two models make", runs: []clipRun{{args: "CRATE DIR/box.glb", drops: true}}},
+	"budgetfit":   {why: "it writes a file per platform", runs: []clipRun{{args: "HERO -profile mobile -out-dir OUT", out: "hero.mobile.glb"}}},
+	"clip":        {why: "it adds a clip to a rig file that must have a whole humanoid or quadruped, and never loads it as a scene", clips: "TestClip* of the clip packages check that it adds to the clips there"},
+	"clothsim":    {why: "its output is the simulated cloth alone", runs: []clipRun{{args: "HERO -frames 2", drops: true}}},
+	"corrective":  {why: "its output is the rest pose with a corrective shape per pose, as one unskinned part per mesh", clips: "its input is the one pose or clip its flags name"},
+	"crowd":       {why: "each variant hangs from a node that scales it", runs: []clipRun{{args: "HERO -count 1 -out-dir OUT", out: "variant_000.glb"}}},
+	"damage":      {why: "each stage is a file of its own", runs: []clipRun{{args: "CRATE -out-dir OUT", out: "damaged.glb"}}},
+	"destruct":    {why: "its output is the closed solid as one mesh and in pieces", clips: "it reads the triangles of the solid and nothing else"},
+	"dqs":         {why: "its output is the rest pose with a corrective shape per pose, as one unskinned part per mesh", clips: "its input is the one pose or clip its flags name"},
+	"driver":      {why: "it keys the channels of the input file and never loads it as a scene", clips: "it edits the clip its flags name in the bytes of the file"},
+	"ecosystem":   {why: "its output is a scene of plants and rocks on the terrain", clips: "the terrain model is left as it is"},
+	"fur":         {why: "its output is the shells alone", clips: "the model is left as it is"},
+	"grip":        {why: "it edits the clip its flags name in the bytes of the file", clips: "it edits the clip its flags name in the bytes of the file"},
+	"hull":        {why: "its output is the colliders alone", clips: "the model is left as it is"},
+	"kitbash":     {why: "its output is one mesh of the parts a spec picks", runs: []clipRun{{args: "DIR/clips.kitbash.yaml", drops: true}}},
+	"lightbake":   {why: "the lightmap is embedded in the model, whose nodes the model tests check", runs: []clipRun{{args: "DIR/bare.glb -auto-uv2 -glb OUT/lit.glb", out: "lit.glb"}}},
+	"link":        {why: "its input is a link document", clips: "its input has no clips"},
+	"liquidsim":   {why: "its output is the liquid's frames, one node each", clips: "its clip is the flipbook"},
+	"lodgen":      {why: "each part becomes one node per level, named <part>_LOD<n>", runs: []clipRun{{args: "CRATE"}, {args: "HERO"}}},
+	"lodpack":     {why: "it writes a bundle of levels, a collider and an icon", runs: []clipRun{{args: "HERO -skip-icon -out-dir OUT", out: "mesh_lod0.glb"}}},
+	"merge":       {why: "its output is one mesh of all the inputs", runs: []clipRun{{args: "HERO DIR/crate.glb", drops: true}}},
+	"meshcache":   {why: "its input is a cache made for the model", clips: "its clip is the cache"},
+	"meshinst":    {why: "each instance is a copy of the model's nodes under its own node", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
+	"meshshadow":  {why: "its output is the shadow proxy alone", clips: "the model is left as it is"},
+	"meshsubmesh": {why: "its output is one mesh with a primitive per material", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
+	"navcollide":  {why: "its output is the collision mesh alone", clips: "the model is left as it is"},
+	"partition":   {why: "each file is one mesh of the parts in its cell", runs: []clipRun{{args: "HERO -out-dir OUT", out: "chunk_0_0.glb", drops: true}}},
+	"parts":       {why: "merge writes the parts of several models and filter the kept ones, each under its own parents (TestPartsWriteNoWrapper)", runs: []clipRun{{args: "filter CRATE -keep lid", drops: true}}},
+	"pose":        {why: "its bake is one unskinned part per mesh, in the pose; the other operations write a pose file or edit the skeleton on purpose", clips: "bake writes the one pose its flags name"},
+	"realize":     {why: "each instance of its input becomes a node", clips: "it copies the nodes in the bytes of the file"},
+	"remesh":      {why: "its output is one new mesh", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}, {args: "HERO -mode isotropic"}}},
+	"retargetmap": {why: "it renames the bones to the convention", runs: []clipRun{{args: "HERO -to unreal"}}},
+	"rig":         {why: "it fits a new skeleton to an unskinned humanoid", runs: []clipRun{{args: "HERO -smooth-weights 1"}, {args: "CRATE -transfer-weights DIR/hero.glb", drops: true}}},
+	"rigik":       {why: "it needs a humanoid with a walk clip, and keys the input file without loading it as a scene", clips: "it edits the clip its flags name in the bytes of the file"},
+	"simbones":    {why: "its output is one skeleton for the motion of every part", clips: "its clip is the one its flags name, moved by the new skeleton"},
+	"skinbind":    {why: "it adds a skeleton and binds the parts to it", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
+	"skinmesh":    {why: "its input is a skin spec", clips: "its input has no clips"},
+	"softbody":    {why: "its output is the simulated parts alone, in world space", clips: "its clip is the simulation of the one its flags name"},
+	"swatch":      {why: "its output is one mesh with a colour swatch", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
+	"vat":         {why: "its output is the mesh its textures move", clips: "the textures hold the clips"},
+	"vehiclerig":  {why: "it splits the wheels off and hangs them from new bones", clips: "it needs a vehicle with round wheels; it warns as array does"},
+	"viewmodel":   {why: "its output is the arms and the weapon, under the eye", clips: "it needs a rigged humanoid; its notes name the clips it drops"},
+	"voxelize":    {why: "its output is the voxels as one mesh", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}, {args: "CRATE -keep-materials", drops: true}}},
+	"warpwin":     {why: "its input is a list of windows, which it writes into the extras of the clip", clips: "its input has no clips"},
+}
+
+// editFixtures returns a folder with the models and the other inputs the runs name.
+func editFixtures(t *testing.T) string {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, b []byte) {
 		t.Helper()
@@ -277,7 +320,67 @@ func TestEditsKeepTheNodesOfTheModel(t *testing.T) {
 		}
 		write(sub+"crate.glb", modelNodesFixture(camera, false))
 		write(sub+"hero.glb", modelNodesFixture(camera, true))
+		write(sub+"crate.gltf", asGLTF(t, modelNodesFixture(camera, false)))
 	}
+	write("bare.glb", withoutCollider(t, modelNodesFixture(false, false)))
+	write("clips.kitbash.yaml", []byte("name: clips\nslots:\n  - name: base\n    options: [{file: crate.glb}]\n"))
+	return dir
+}
+
+// withoutCollider is b, a modelNodesFixture without a camera, without its last node, the collider.
+func withoutCollider(t *testing.T, b []byte) []byte {
+	t.Helper()
+	doc, bin, err := scenecore3.UnpackGLB(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes []map[string]any
+	var meshes []any
+	if err := cmp.Or(json.Unmarshal(doc["nodes"], &nodes), json.Unmarshal(doc["meshes"], &meshes)); err != nil {
+		t.Fatal(err)
+	}
+	children := nodes[0]["children"].([]any)
+	nodes[0]["children"] = children[:len(children)-1]
+	for key, v := range map[string]any{"nodes": nodes[:len(nodes)-1], "meshes": meshes[:len(meshes)-1]} {
+		if doc[key], err = json.Marshal(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scenecore1.PackGLB(text, bin)
+}
+
+// asGLTF is the .glb b as a .gltf that holds its buffer.
+func asGLTF(t *testing.T, b []byte) []byte {
+	t.Helper()
+	doc, bin, err := scenecore3.UnpackGLB(b)
+	if err == nil {
+		doc["buffers"], err = json.Marshal([]any{map[string]any{"byteLength": len(bin), "uri": "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(bin)}})
+	}
+	if err == nil {
+		b, err = json.Marshal(doc)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+var (
+	// saysClipsDropped matches the warning of a command that leaves clips out.
+	saysClipsDropped = regexp.MustCompile(`drops .*clip|clip .* drops`)
+	// saysSkinsDropped matches the warning of a command that leaves skins out.
+	saysSkinsDropped = regexp.MustCompile(`drops \d+ skin`)
+	// saysShapesDropped matches the warning of a command whose new vertices have no morph targets, so that its clips keep all they move but the weights of those.
+	saysShapesDropped = regexp.MustCompile(`drops the shape keys, .* clip.* keys`)
+)
+
+// TestEditsKeepTheNodesOfTheModel runs every command of nodeRuns on a model with a named root, children, an empty socket, a collider and no camera, then on one that also has its own camera and light, and compares the nodes, hierarchy, transforms, cameras and lights it writes with the input's: nothing may be added or lost but what the command adds on purpose. A second run on the output adds nothing either.
+func TestEditsKeepTheNodesOfTheModel(t *testing.T) {
+	dir := editFixtures(t)
 	for _, name := range slices.Sorted(maps.Keys(nodeRuns)) {
 		for _, r := range nodeRuns[name] {
 			t.Run(name+" "+r.args, func(t *testing.T) {
@@ -294,29 +397,37 @@ func TestEditsKeepTheNodesOfTheModel(t *testing.T) {
 						in = filepath.Join(dir, sub+"hero.glb")
 					}
 					was := readModelNodes(t, in)
+					model := in
+					if strings.Contains(r.args, "GLTF") {
+						model = strings.TrimSuffix(in, ".glb") + ".gltf"
+					}
 					for i := range 2 {
 						out := filepath.Join(t.TempDir(), "out.glb")
 						args := []string{name}
 						for _, a := range strings.Fields(r.args) {
 							switch a {
-							case "CRATE", "HERO":
-								a = in
+							case "CRATE", "HERO", "GLTF":
+								a = model
 							default:
 								a = strings.ReplaceAll(a, "DIR", dir)
 							}
 							args = append(args, a)
 						}
-						if code, _, stderr := clitest1.RunCapture(t, append(args, "-o", out)...); code != clicore.ExitOK {
+						code, stdout, stderr := clitest1.RunCapture(t, append(args, cmp.Or(r.out, "-o"), out)...)
+						if code != clicore.ExitOK {
 							t.Fatalf("run %d on %s: exit %d: %s", i+1, filepath.Base(in), code, stderr)
 						}
+						if r.drops != "" && len(was.clips) > 0 && !saysClipsDropped.MatchString(stdout+stderr) {
+							t.Errorf("run %d on %s: does not say that it drops the clips: %s", i+1, filepath.Base(in), stdout+stderr)
+						}
 						got := readModelNodes(t, out)
-						for _, d := range was.diff(got, adds, r) {
+						for _, d := range was.diff(got, adds, r, stdout+stderr) {
 							t.Errorf("run %d on %s: %s", i+1, filepath.Base(in), d)
 						}
 						if t.Failed() || r.once {
 							break
 						}
-						in, was = out, got
+						in, model, was = out, out, got
 					}
 				}
 			})
@@ -329,15 +440,18 @@ func TestEveryModelEditIsChecked(t *testing.T) {
 	for _, c := range cliassetgraph.Commands {
 		set := cliassemble2.NewFlagSet(c, io.Discard)
 		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, set)
-		o := set.Lookup("o")
-		writes := o != nil && strings.Contains(strings.ToLower(o.Usage+" "+o.DefValue), "glb") && strings.Contains(c.Args, "glb")
+		writes := false
+		for _, name := range []string{"o", "glb", "out-glb", "out-dir"} {
+			f := set.Lookup(name)
+			writes = writes || f != nil && strings.Contains(strings.ToLower(f.Usage+" "+f.DefValue), "glb") && strings.Contains(c.Args, "glb")
+		}
 		_, edit := nodeRuns[c.Name]
-		why, other := otherOutputs[c.Name]
+		out, other := otherOutputs[c.Name]
 		switch {
 		case edit && other:
 			t.Errorf("%s is in both nodeRuns and otherOutputs", c.Name)
-		case other && why == "":
-			t.Errorf("%s is in otherOutputs with no reason", c.Name)
+		case other && (out.why == "" || (out.clips == "") == (len(out.runs) == 0)):
+			t.Errorf("%s is in otherOutputs with no reason, or without either runs or the reason its clips are not checked", c.Name)
 		case writes && !edit && !other:
 			t.Errorf("%s reads a model and writes a .glb: add it to nodeRuns, or to otherOutputs with the reason its nodes are not the model's", c.Name)
 		}
@@ -352,10 +466,11 @@ type modelNode struct {
 	skin          []string
 }
 
-// modelNodes are the nodes of a .glb by path, the names from its scene's root nodes down, and the names of its clips.
+// modelNodes are the nodes of a .glb by path, the names from its scene's root nodes down, and, by the name of each of its clips, what the clip moves.
 type modelNodes struct {
-	nodes          map[string]modelNode
-	cameras, clips int
+	nodes   map[string]modelNode
+	cameras int
+	clips   map[string][]string
 }
 
 func readModelNodes(t *testing.T, file string) modelNodes {
@@ -384,7 +499,15 @@ func readModelNodes(t *testing.T, file string) modelNodes {
 		}
 		Skins      []struct{ Joints []int }
 		Cameras    []any
-		Animations []any
+		Animations []struct {
+			Name     string
+			Channels []struct {
+				Target struct {
+					Node *int
+					Path string
+				}
+			}
+		}
 		Extensions struct {
 			Lights struct{ Lights []any } `json:"KHR_lights_punctual"`
 		}
@@ -396,7 +519,16 @@ func readModelNodes(t *testing.T, file string) modelNodes {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := modelNodes{nodes: map[string]modelNode{}, cameras: len(g.Cameras), clips: len(g.Animations)}
+	m := modelNodes{nodes: map[string]modelNode{}, cameras: len(g.Cameras), clips: map[string][]string{}}
+	for _, a := range g.Animations {
+		moves := []string{}
+		for _, c := range a.Channels {
+			if c.Target.Node != nil {
+				moves = append(moves, g.Nodes[*c.Target.Node].Name+"."+c.Target.Path)
+			}
+		}
+		m.clips[a.Name] = moves
+	}
 	var visit func(i int, parent string)
 	visit = func(i int, parent string) {
 		n := g.Nodes[i]
@@ -435,7 +567,7 @@ func readModelNodes(t *testing.T, file string) modelNodes {
 }
 
 // diff returns how got, written from the model m, differs from it in a way no edit may: nodes it lost, moved to another parent, or added other than those adds matches, and, unless the run moves them, transforms.
-func (m modelNodes) diff(got modelNodes, adds *regexp.Regexp, r nodeRun) []string {
+func (m modelNodes) diff(got modelNodes, adds *regexp.Regexp, r nodeRun, said string) []string {
 	var out []string
 	for _, at := range slices.Sorted(maps.Keys(m.nodes)) {
 		was := m.nodes[at]
@@ -465,7 +597,7 @@ func (m modelNodes) diff(got modelNodes, adds *regexp.Regexp, r nodeRun) []strin
 			}
 		}
 		for _, j := range was.skin {
-			if !slices.Contains(is.skin, j) {
+			if !slices.Contains(is.skin, j) && !(r.rigid != "" && saysSkinsDropped.MatchString(said)) {
 				out = append(out, fmt.Sprintf("node %s: joints %v, were %v", at, is.skin, was.skin))
 				break
 			}
@@ -479,10 +611,96 @@ func (m modelNodes) diff(got modelNodes, adds *regexp.Regexp, r nodeRun) []strin
 	if got.cameras != m.cameras {
 		out = append(out, fmt.Sprintf("%d cameras, was %d", got.cameras, m.cameras))
 	}
-	if !r.still && m.clips > 0 && got.clips == 0 {
+	switch {
+	case r.drops != "" && len(got.clips) > 0:
+		out = append(out, "kept clips it says it drops")
+	case r.drops == "" && r.clips != "" && len(m.clips) > 0 && len(got.clips) == 0:
 		out = append(out, "lost its clips")
+	case r.drops == "" && r.clips == "":
+		out = append(out, m.lostClips(got, said)...)
 	}
 	return out
+}
+
+// lostClips returns the clips of m that got lacks, and what those it has no longer move, but for the morph targets that said, the output of the command, says are gone.
+func (m modelNodes) lostClips(got modelNodes, said string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(m.clips)) {
+		is, ok := got.clips[name]
+		if !ok {
+			out = append(out, "lost the clip "+name)
+			continue
+		}
+		for _, c := range m.clips[name] {
+			if !slices.Contains(is, c) && !(strings.HasSuffix(c, ".weights") && saysShapesDropped.MatchString(said)) {
+				out = append(out, fmt.Sprintf("the clip %s no longer moves %s", name, c))
+			}
+		}
+	}
+	return out
+}
+
+// TestOtherOutputsKeepOrNameTheClips runs the commands of otherOutputs on an animated or an animated and skinned model: each writes the model's clips or says that it drops them.
+func TestOtherOutputsKeepOrNameTheClips(t *testing.T) {
+	dir := editFixtures(t)
+	for _, name := range slices.Sorted(maps.Keys(otherOutputs)) {
+		for _, r := range otherOutputs[name].runs {
+			t.Run(name+" "+r.args, func(t *testing.T) {
+				outDir := t.TempDir()
+				in, args := filepath.Join(dir, "crate.glb"), []string{name}
+				for _, a := range strings.Fields(r.args) {
+					switch {
+					case a == "HERO":
+						in = filepath.Join(dir, "hero.glb")
+						a = in
+					case a == "CRATE":
+						a = in
+					case strings.HasPrefix(a, "OUT"):
+						a = outDir + a[len("OUT"):]
+					default:
+						a = strings.ReplaceAll(a, "DIR", dir)
+					}
+					args = append(args, a)
+				}
+				out := filepath.Join(outDir, cmp.Or(r.out, "out.glb"))
+				if !strings.Contains(r.args, "OUT") {
+					args = append(args, "-o", out)
+				}
+				code, stdout, stderr := clitest1.RunCapture(t, args...)
+				if code != clicore.ExitOK {
+					t.Fatalf("exit %d: %s", code, stderr)
+				}
+				was, got := readModelNodes(t, in), readModelNodes(t, out)
+				if r.drops {
+					if len(got.clips) > 0 || !saysClipsDropped.MatchString(stdout+stderr) {
+						t.Errorf("wrote %d clips and said: %s", len(got.clips), stdout+stderr)
+					}
+					return
+				}
+				if name == "retargetmap" || name == "lodgen" {
+					// The nodes have new names.
+					for c := range got.clips {
+						got.clips[c] = was.clips[c]
+					}
+				}
+				for _, d := range was.lostClips(got, stdout+stderr) {
+					t.Error(d)
+				}
+			})
+		}
+	}
+}
+
+// TestDownloadedModelKeepsItsClips holds that kiln assets, which packs a downloaded .gltf into a .glb, keeps the clips.
+func TestDownloadedModelKeepsItsClips(t *testing.T) {
+	dir := editFixtures(t)
+	out := filepath.Join(dir, "out.glb")
+	if ds, err := climesh.ConvertToGLB(filepath.Join(dir, "crate.gltf"), out); err != nil || len(ds) > 0 {
+		t.Fatal(ds, err)
+	}
+	for _, d := range readModelNodes(t, filepath.Join(dir, "crate.glb")).lostClips(readModelNodes(t, out), "") {
+		t.Error(d)
+	}
 }
 
 // resized returns was when is is there too: a command that scales a model scales the clip planes of its cameras and the range of its lights.

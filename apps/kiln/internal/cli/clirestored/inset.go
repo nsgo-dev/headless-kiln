@@ -120,7 +120,7 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			JSONResult: clicore.JSONResult{
 				Version:     clicore.JsonVersion,
 				Command:     "inset",
-				Diagnostics: []diag.Diagnostic{},
+				Diagnostics: append([]diag.Diagnostic{}, rep.Warnings...),
 			},
 			File:        out,
 			Bytes:       int(info.Size()),

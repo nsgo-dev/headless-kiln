@@ -33,6 +33,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/garment/scenegarmentref"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
@@ -44,6 +45,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var RigCommand = &cliassemble2.Command{
@@ -464,6 +466,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if len(locked) > 0 && !hasWeightOp {
 			return clicore.Usagef("-lock-weights needs a weight tool: -levels-weights, -smooth-weights, -clean-weights, -limit-weights or -normalize-weights")
 		}
+		// A new skeleton leaves the nodes the model's own clips move with nothing to draw.
+		lost := scenefbx.ModelRig(sc.Built)
 		var weightRep scenelod.SkinWeightReport
 		var rep sceneautorig.AutoRigReport
 		ranAutoRig := false
@@ -560,6 +564,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				}
 				doc.AutoRigReport.Bones = appendBodyBones(doc.AutoRigReport.Bones, sc)
 			}
+		}
+		if transferWeights != "" || ranAutoRig {
+			doc.Diagnostics = append(doc.Diagnostics, lost.Dropped(inPath, "rig, which binds the meshes to a new skeleton,", "animate the new skeleton, or put a rigged model's clips on it with kiln retarget")...)
 		}
 		if len(faceKinds) > 0 {
 			fr, err := sceneface.AddFaceBones(sc.Built, sceneface.FaceBonesOptions{Kinds: faceKinds, MouthLine: mouthY})
@@ -687,8 +694,12 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		} else {
 			doc.Diagnostics = append(doc.Diagnostics, scenecore4.WrappedModelDiagnostics(wrapper, inPath, scenesubway.SkinCheckDiagnostics(sc))...)
+			var anims []scenemodel.GLBAnimation
+			if transferWeights == "" && !ranAutoRig {
+				anims = scenefbx.ModelAnimations(sc.Built)
+			}
 			var err error
-			data, err = sceneexportglb.EncodeGLBFull(sc.Built, nil)
+			data, err = sceneexportglb.EncodeGLBFull(sc.Built, anims)
 			if err != nil {
 				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}

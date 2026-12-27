@@ -3,6 +3,7 @@ package authornormal
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"math"
 	"os"
 	"path/filepath"
@@ -113,6 +114,8 @@ type MaskSplitBucket struct {
 
 // MaskSplitReport summarizes a MaskSplitBuilt or MaskSplitGLB run.
 type MaskSplitReport struct {
+	// Warnings name the clips that lost their shape keys.
+	Warnings       []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 	Input          string            `json:"input,omitempty"`
 	Output         string            `json:"output,omitempty"`
 	Preset         MaskSplitPreset   `json:"preset"`
@@ -268,6 +271,7 @@ func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitRepor
 		return MaskSplitReport{}, err
 	}
 
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "masksplit")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
 		return MaskSplitReport{}, fmt.Errorf("masksplit: export glb: %w", err)

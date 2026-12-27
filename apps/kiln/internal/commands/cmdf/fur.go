@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -541,7 +542,7 @@ func furBaseModel(src *furSource) ([]byte, error) {
 	if strings.EqualFold(filepath.Ext(src.in), ".glb") {
 		return os.ReadFile(src.in)
 	}
-	glb, _, err := sceneexportglb.ExportGLB(src.sc.Built, nil)
+	glb, _, err := sceneexportglb.ExportGLB(src.sc.Built, scenefbx.ModelAnimations(src.sc.Built))
 	if err != nil {
 		return nil, fmt.Errorf("fur: export %s: %w", src.in, err)
 	}
