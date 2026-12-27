@@ -1,0 +1,373 @@
+package clitests8
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshrocket"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
+)
+
+const (
+	// facingGrid is how many samples the longer side of a view of a model has.
+	facingGrid = 72
+)
+
+// facingViews are the directions, as azimuth and elevation in degrees, a model is looked at from: all around it, from a standing viewer's height and from above.
+var facingViews = func() (views [][2]float64) {
+	for az := 20.0; az < 360; az += 60 {
+		views = append(views, [2]float64{az, 12}, [2]float64{az + 30, 45})
+	}
+	return views
+}()
+
+// facingTriangle is a triangle in world space, counter-clockwise seen from its front.
+type facingTriangle struct {
+	p        [3]math3d.Vec3
+	normal   math3d.Vec3 // mean of the vertex normals, zero when the mesh has none
+	material int
+	part     int // node and primitive the triangle is of
+}
+
+// facingMaterial is what of a material decides which faces are seen.
+type facingMaterial struct {
+	name                 string
+	doubleSided, blended bool
+	color                [3]float32
+}
+
+// facingModel is a generated model as a list of triangles.
+type facingModel struct {
+	tris      []facingTriangle
+	materials []facingMaterial
+	parts     []string
+	min, max  math3d.Vec3
+}
+
+// loadFacingModel reads the drawn triangles of a .glb file.
+func loadFacingModel(path string) (*facingModel, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := gltf.LoadWithOptions(b, nil, gltf.LoadOptions{MaxDecodedBytes: 1 << 30})
+	if err != nil {
+		return nil, err
+	}
+	m := &facingModel{min: math3d.Vec3{X: math.MaxFloat32, Y: math.MaxFloat32, Z: math.MaxFloat32}}
+	m.max = m.min.Scale(-1)
+	for _, mat := range doc.Materials {
+		c := mat.BaseColorFactor
+		m.materials = append(m.materials, facingMaterial{name: mat.Name, doubleSided: mat.DoubleSided, blended: mat.AlphaMode == gltf.AlphaBlend || mat.Transmission != nil, color: [3]float32{c.X, c.Y, c.Z}})
+	}
+	m.materials = append(m.materials, facingMaterial{name: "no material", color: [3]float32{0.8, 0.8, 0.8}})
+	for _, ni := range doc.DrawableNodes() {
+		n := &doc.Nodes[ni]
+		world := n.WorldMatrix
+		if n.Skin >= 0 {
+			world = math3d.Mat4Identity() // a skinned mesh in its bind pose stands in model space
+		}
+		mirrored := world.Det() < 0
+		for pi := range doc.Meshes[n.Mesh].Primitives {
+			p := &doc.Meshes[n.Mesh].Primitives[pi]
+			if p.Mode != gltf.ModeTriangles {
+				continue
+			}
+			mat := p.Material
+			if mat < 0 || mat >= len(doc.Materials) {
+				mat = len(doc.Materials)
+			}
+			at := func(i int) (math3d.Vec3, math3d.Vec3) {
+				v := world.TransformPoint(p.Positions[i])
+				if len(p.Normals) == 0 {
+					return v, math3d.Vec3{}
+				}
+				tip := world.TransformPoint(p.Positions[i].Add(p.Normals[i]))
+				return v, tip.Sub(v)
+			}
+			count := len(p.Indices)
+			index := func(i int) int { return int(p.Indices[i]) }
+			if count == 0 {
+				count, index = len(p.Positions), func(i int) int { return i }
+			}
+			for i := 0; i+2 < count; i += 3 {
+				t := facingTriangle{material: mat, part: len(m.parts)}
+				for k := range 3 {
+					v, normal := at(index(i + k))
+					t.p[k], t.normal = v, t.normal.Add(normal)
+					m.min, m.max = m.min.Min(v), m.max.Max(v)
+				}
+				if mirrored {
+					t.p[1], t.p[2] = t.p[2], t.p[1]
+				}
+				m.tris = append(m.tris, t)
+			}
+			m.parts = append(m.parts, n.Name)
+		}
+	}
+	if len(m.tris) == 0 {
+		return nil, fmt.Errorf("no triangles")
+	}
+	return m, nil
+}
+
+// facingImage is what one view of a model shows: for each sample the front face and the back face nearest to the viewer, -1 for none.
+type facingImage struct {
+	w, h        int
+	front, back []int32
+	frontZ      []float32 // depth of front, growing towards the viewer
+	backZ       []float32
+}
+
+// view looks at the model from azimuth and elevation, in parallel projection, at the triangles that keep reports true for.
+func (m *facingModel) view(az, el float64, grid int, keep func(*facingTriangle) bool) *facingImage {
+	sa, ca := math.Sincos(az * math.Pi / 180)
+	se, ce := math.Sincos(el * math.Pi / 180)
+	right := math3d.Vec3{X: float32(ca), Z: float32(-sa)}
+	forward := math3d.Vec3{X: float32(sa * ce), Y: float32(se), Z: float32(ca * ce)} // towards the viewer
+	up := forward.Cross(right)
+	lo, hi := [2]float32{math.MaxFloat32, math.MaxFloat32}, [2]float32{-math.MaxFloat32, -math.MaxFloat32}
+	for i := range 8 {
+		c := m.min
+		if i&1 != 0 {
+			c.X = m.max.X
+		}
+		if i&2 != 0 {
+			c.Y = m.max.Y
+		}
+		if i&4 != 0 {
+			c.Z = m.max.Z
+		}
+		x, y := c.Dot(right), c.Dot(up)
+		lo, hi = [2]float32{min(lo[0], x), min(lo[1], y)}, [2]float32{max(hi[0], x), max(hi[1], y)}
+	}
+	step := max(hi[0]-lo[0], hi[1]-lo[1]) / float32(grid)
+	img := &facingImage{w: int((hi[0]-lo[0])/step) + 1, h: int((hi[1]-lo[1])/step) + 1}
+	n := img.w * img.h
+	img.front, img.back, img.frontZ, img.backZ = make([]int32, n), make([]int32, n), make([]float32, n), make([]float32, n)
+	for i := range n {
+		img.front[i], img.back[i], img.frontZ[i], img.backZ[i] = -1, -1, -math.MaxFloat32, -math.MaxFloat32
+	}
+	for ti := range m.tris {
+		t := &m.tris[ti]
+		if keep != nil && !keep(t) {
+			continue
+		}
+		var x, y, z [3]float32
+		for k, p := range t.p {
+			x[k], y[k], z[k] = (p.Dot(right)-lo[0])/step, (p.Dot(up)-lo[1])/step, p.Dot(forward)
+		}
+		area := (x[1]-x[0])*(y[2]-y[0]) - (x[2]-x[0])*(y[1]-y[0])
+		if area == 0 {
+			continue
+		}
+		ids, depth := img.front, img.frontZ
+		if area < 0 && !m.materials[t.material].doubleSided {
+			ids, depth = img.back, img.backZ
+		}
+		x0, x1 := max(int(math.Ceil(float64(min(x[0], x[1], x[2])-0.5))), 0), min(int(math.Floor(float64(max(x[0], x[1], x[2])-0.5))), img.w-1)
+		y0, y1 := max(int(math.Ceil(float64(min(y[0], y[1], y[2])-0.5))), 0), min(int(math.Floor(float64(max(y[0], y[1], y[2])-0.5))), img.h-1)
+		for py := y0; py <= y1; py++ {
+			for px := x0; px <= x1; px++ {
+				sx, sy := float32(px)+0.5, float32(py)+0.5
+				a := ((x[1]-sx)*(y[2]-sy) - (x[2]-sx)*(y[1]-sy)) / area
+				b := ((x[2]-sx)*(y[0]-sy) - (x[0]-sx)*(y[2]-sy)) / area
+				c := 1 - a - b
+				if a < 0 || b < 0 || c < 0 {
+					continue
+				}
+				if d, i := a*z[0]+b*z[1]+c*z[2], py*img.w+px; d > depth[i] {
+					ids[i], depth[i] = int32(ti), d
+				}
+			}
+		}
+	}
+	return img
+}
+
+// inward returns the back face the viewer looks at in sample i, which a renderer leaves out so that the model has a hole there, or -1. A back face on or barely in front of a front face, as of a sheet made of two, does not count.
+func (img *facingImage) inward(i int, gap float32) int32 {
+	if img.back[i] < 0 || img.front[i] >= 0 && img.backZ[i] < img.frontZ[i]+gap {
+		return -1
+	}
+	return img.back[i]
+}
+
+// size is the diagonal of the model's bounds.
+func (m *facingModel) size() float32 { return m.max.Sub(m.min).Len() }
+
+// facingHoles counts, over all views, the samples of the model and for each material those in which its culled back faces are what the viewer looks at. Glass hides no hole behind it.
+func (m *facingModel) facingHoles(views [][2]float64) (samples int, holes []int) {
+	holes = make([]int, len(m.materials))
+	gap := m.size() * 2e-3
+	blended := slices.ContainsFunc(m.materials, func(f facingMaterial) bool { return f.blended })
+	for _, v := range views {
+		all := m.view(v[0], v[1], facingGrid, nil)
+		solid := all
+		if blended {
+			solid = m.view(v[0], v[1], facingGrid, func(t *facingTriangle) bool { return !m.materials[t.material].blended })
+		}
+		for i := range all.front {
+			if all.front[i] >= 0 || all.back[i] >= 0 {
+				samples++
+			}
+			if t := solid.inward(i, gap); t >= 0 {
+				holes[m.tris[t].material]++
+			} else if t := all.inward(i, gap); t >= 0 && m.materials[m.tris[t].material].blended {
+				holes[m.tris[t].material]++
+			}
+		}
+	}
+	return samples, holes
+}
+
+// facingAgainstNormals returns for each material its surface area and the part of it whose winding is against the vertex normals.
+func (m *facingModel) facingAgainstNormals() (area, against []float64) {
+	area, against = make([]float64, len(m.materials)), make([]float64, len(m.materials))
+	for i := range m.tris {
+		t := &m.tris[i]
+		n := t.p[1].Sub(t.p[0]).Cross(t.p[2].Sub(t.p[0]))
+		a := float64(n.Len()) / 2
+		area[t.material] += a
+		if float64(n.Dot(t.normal)) < -0.05*2*a*float64(t.normal.Len()) {
+			against[t.material] += a
+		}
+	}
+	return area, against
+}
+
+// styledMesh is a mesh generator with one value of the flag that picks what it makes.
+type styledMesh struct {
+	kind  string
+	args  []string
+	maker bool // kind is a command of its own, not one of gen mesh
+}
+
+func (s styledMesh) String() string { return strings.Join(append([]string{s.kind}, s.args...), " ") }
+
+// command is the command line that makes the mesh, without its output.
+func (s styledMesh) command() []string {
+	if s.maker {
+		return append([]string{s.kind}, s.args...)
+	}
+	return append([]string{"gen", "mesh", s.kind}, s.args...)
+}
+
+// facingArgs are the flags of the meshes that cannot be made without any.
+var facingArgs = map[string][]string{
+	"fence":  {"-rect", "8,6"},
+	"text3d": {"-text", "Kiln 8"},
+}
+
+// styledMeshes lists every mesh generator with every value of its -style, -type or -preset, and the sweeps that kiln curve and kiln road build with sides, ends and materials of their own.
+func styledMeshes() (all []styledMesh) {
+	for _, g := range cligen.Catalog {
+		if g.Family != cligen.Mesh {
+			continue
+		}
+		fs := flag.NewFlagSet("", flag.ContinueOnError)
+		g.Command.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		styled := false
+		for _, name := range []string{"style", "type", "preset"} {
+			if f := fs.Lookup(name); f != nil {
+				for _, s := range kindStyles(strings.ReplaceAll(f.Usage, "`", "")) {
+					all = append(all, styledMesh{kind: g.Kind, args: append([]string{"-" + name, s}, facingArgs[g.Kind]...)})
+					styled = true
+				}
+			}
+		}
+		if !styled {
+			all = append(all, styledMesh{kind: g.Kind, args: facingArgs[g.Kind]})
+		}
+	}
+	for _, profile := range scenespline.SplineProfiles() {
+		if profile != scenespline.SplineProfileCustom {
+			all = append(all, styledMesh{kind: "curve", args: []string{"-profile", profile, "-points", "0,0,0;10,1,0;20,0,6;30,0,6"}, maker: true})
+		}
+	}
+	for _, path := range authormeshrocket.MeshRoadPaths {
+		all = append(all, styledMesh{kind: "road", args: []string{"-mode", "slab", "-style", path}, maker: true})
+	}
+	return all
+}
+
+// eachMesh runs every mesh of all and hands fn its model, on all processors at once.
+func eachMesh(t *testing.T, all []styledMesh, fn func(s styledMesh, m *facingModel, err error)) {
+	dir := t.TempDir()
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for w := range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for i := range next {
+				out := filepath.Join(dir, fmt.Sprintf("%d", w), "m.glb")
+				code, _, stderr := clitest1.RunCapture(t, append(all[i].command(), "-o", out)...)
+				if code != clicore.ExitOK {
+					fn(all[i], nil, fmt.Errorf("exit %d: %s", code, stderr))
+					continue
+				}
+				m, err := loadFacingModel(out)
+				fn(all[i], m, err)
+			}
+		})
+	}
+	for i := range all {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+}
+
+// facingRooms are the meshes that are places to stand in: their walls face the viewer inside and leave the view from outside open.
+var facingRooms = map[string]bool{"cave": true, "tunnel": true, "catacombs": true, "dungeon": true}
+
+// TestMeshesFaceOutwards makes every mesh in every style and looks for faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side.
+func TestMeshesFaceOutwards(t *testing.T) {
+	var mu sync.Mutex
+	made := map[string]int{}
+	eachMesh(t, styledMeshes(), func(s styledMesh, m *facingModel, err error) {
+		if err != nil {
+			mu.Lock()
+			made[s.kind] += 0 // help texts also name things that are not styles
+			mu.Unlock()
+			return
+		}
+		area, against := m.facingAgainstNormals()
+		samples, holes := 1, make([]int, len(m.materials))
+		if !facingRooms[s.kind] {
+			samples, holes = m.facingHoles(facingViews)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		made[s.kind]++
+		for i, mat := range m.materials {
+			// Cards of leaves and mist are seen from both sides and borrow the normals of the volume that they stand for; a tight bend folds a few faces of a rope or hose.
+			if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided {
+				t.Errorf("%s: %.1f%% of %s is wound against its normals", s, 100*part, mat.name)
+			}
+			if part := float64(holes[i]) / float64(samples); part > 0.003 {
+				t.Errorf("%s: a viewer looks at back faces of %s in %.1f%% of the model", s, mat.name, 100*part)
+			}
+		}
+	})
+	for kind, n := range made {
+		if n == 0 {
+			t.Errorf("no style of %s could be made", kind)
+		}
+	}
+}
