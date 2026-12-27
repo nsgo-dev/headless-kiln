@@ -33,7 +33,7 @@ func init() {
 		Define: func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			all := fs.Bool("all", false, "list every command, grouped by purpose")
 			var search, s string
-			fs.StringVar(&search, "search", "", "rank the commands by how well they fit a task described in `words`, best first; English works best, and common Chinese terms are read too")
+			fs.StringVar(&search, "search", "", "rank the commands by how well they fit a task described in `words`, English or Chinese and as plain as you like, best first")
 			fs.StringVar(&s, "s", "", "short for -search: rank the commands for a task described in `words`")
 			asJSON := fs.Bool("json", false, "write one JSON document to stdout, also on failure")
 			return func(args []string) error {

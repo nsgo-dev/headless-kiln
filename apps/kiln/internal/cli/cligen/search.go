@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -108,7 +109,21 @@ func stem(w string) string {
 	return w
 }
 
-// Search ranks the generators of family, or of every family and Makers when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind, or two words in a row that are it together, scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more, and so does a command clicore's helpTasks names for the query. The query is read by clicore.ReadSearchQuery, so Chinese terms count as their English. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
+// all returns what Search ranks, and saidIndex the everyday phrases of each.
+func all() []Generator { return slices.Concat(Catalog, Makers) }
+
+var saidIndex = sync.OnceValue(func() *clicore.SaidIndex {
+	var names []string
+	for _, g := range all() {
+		names = append(names, g.Name())
+	}
+	return clicore.NewSaidIndex(names)
+})
+
+// saidScale is what a point of clicore's phrase score counts in Search's, so that two or three of a kind's everyday words outweigh a word its kind starts with, and none its kind itself.
+const saidScale = 5
+
+// Search ranks the generators of family, or of every family and Makers when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind, or two words in a row that are it together, scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more, and so does a command clicore's helpTasks names for the query, and the everyday phrases of clicore's searchsaid.tsv it holds. The query is read by clicore.ReadSearchQuery, so Chinese terms count as their English. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
 func Search(query, family string) []Match {
 	var terms, families []string
 	favour := ""
@@ -134,7 +149,8 @@ func Search(query, family string) []Match {
 	tasks := clicore.HelpTaskNames(read)
 	merged := mergedNames(read)
 	var matches []Match
-	for _, g := range slices.Concat(Catalog, Makers) {
+	said := saidIndex().Scorer(query)
+	for i, g := range all() {
 		if family != "" && g.Family != family {
 			continue
 		}
@@ -148,6 +164,7 @@ func Search(query, family string) []Match {
 		if slices.Contains(merged, g.Name()) {
 			score += 40
 		}
+		score += int(saidScale * said(i))
 		if score == 0 {
 			continue
 		}

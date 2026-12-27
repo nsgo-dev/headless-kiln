@@ -14,11 +14,11 @@ type SearchQuery struct {
 	Words []string
 	// ReadAs is the English a Chinese query was read as, "" for a query without Chinese or with none of the terms of searchChinese.
 	ReadAs string
-	// Note says that search works best in English, for a query in another script of which no term was read; "" for any other.
+	// Note says that search works best in English, for a query in another script of which nothing was read; "" for any other.
 	Note string
 }
 
-// searchEnglishNote is the Note of a query no term of which was read.
+// searchEnglishNote is the Note of a query nothing of which was read.
 const searchEnglishNote = `Search works best in English, such as "reduce the triangle count" or "wooden crate".`
 
 // searchPhrases are the words of several that mean one word of the summaries, which their single words would miss: level of detail is no level and no detail.
@@ -63,7 +63,7 @@ func ReadSearchQuery(query string) SearchQuery {
 	q.Words = replacePhrases(helpWords(english), true)
 	if read {
 		q.ReadAs = strings.Join(strings.Fields(english), " ")
-	} else if strings.ContainsFunc(query, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) }) {
+	} else if !saysChinese(query) && strings.ContainsFunc(query, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) }) {
 		q.Note = searchEnglishNote
 	}
 	return q
