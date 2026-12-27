@@ -285,3 +285,26 @@ func TestMeshGasStationFlagValidation(t *testing.T) {
 		})
 	}
 }
+
+// TestMeshGasStationStaysUnderItsCanopy holds the lights, trusses and pumps of every style inside the canopy's footprint and the little its fascia and signs stand out.
+func TestMeshGasStationStaysUnderItsCanopy(t *testing.T) {
+	const overhang = 0.7
+	for _, style := range []string{mgsstStyleModern, mgsstStyleRetro, mgsstStyleOutpost} {
+		for _, size := range [][2]string{{"9", "6"}, {"18", "10"}, {"40", "24"}} {
+			out := filepath.Join(t.TempDir(), "g.glb")
+			var stdout, stderr bytes.Buffer
+			if code := Run([]string{"gen", "mesh", "gasstation", "-style", style, "-length", size[0], "-width", size[1], "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+				t.Fatalf("%s: exit %d: %s", style, code, stderr.String())
+			}
+			var doc mgsstResult
+			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+				t.Fatal(err)
+			}
+			for axis, half := range map[int]float64{0: doc.Length / 2, 2: doc.Width / 2} {
+				if doc.BoundsMin[axis] < -half-overhang || doc.BoundsMax[axis] > half+overhang {
+					t.Errorf("%s %sx%s: axis %d runs from %.2f to %.2f, past the canopy's %.2f", style, size[0], size[1], axis, doc.BoundsMin[axis], doc.BoundsMax[axis], half)
+				}
+			}
+		}
+	}
+}

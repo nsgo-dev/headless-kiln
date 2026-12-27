@@ -526,8 +526,8 @@ func (m *mtrwlSubmesh) addSphere(center math3d.Vec3, radius float64, stacks, sli
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
 			m.indices = append(m.indices,
-				grid[i][j], grid[i+1][j], grid[i+1][j+1],
-				grid[i][j], grid[i+1][j+1], grid[i][j+1],
+				grid[i][j], grid[i+1][j+1], grid[i+1][j],
+				grid[i][j], grid[i][j+1], grid[i+1][j+1],
 			)
 		}
 	}
@@ -746,11 +746,11 @@ func mtrwlBuildHull(g *mtrwlMeshGroups, hp mtrwlHullParams, opts mtrwlOptions, r
 			xb, yb, zb := hp.hullPoint(0, vb)
 			// Outward normal faces -Z.
 			target.addQuad(
-				mtrwlVec3(-xa, ya, za),
 				mtrwlVec3(xa, ya, za),
-				mtrwlVec3(xb, yb, zb),
+				mtrwlVec3(-xa, ya, za),
 				mtrwlVec3(-xb, yb, zb),
-				0, va*hp.hullDepth, xa*2, vb*hp.hullDepth,
+				mtrwlVec3(xb, yb, zb),
+				xa*2, va*hp.hullDepth, 0, vb*hp.hullDepth,
 			)
 		}
 	}

@@ -1304,7 +1304,7 @@ func mrrlrBuildCompactor(subs *[mrrlrMatCount]mrrlrSubmesh, opts mrrlrOptions, r
 	exX, exZ := 0.46, -1.32
 	dark.addCylinderYX(mrrlrVec3{exX, 2.02, exZ}, 0.095, 0.095, 0.44, 14, true, true, mrrlrXform{})
 	chr.addCylinderYX(mrrlrVec3{exX, 2.66, exZ}, 0.052, 0.052, 0.92, 14, true, true, mrrlrXform{})
-	chr.addCylinderYX(mrrlrVec3{exX, 3.14, exZ - 0.05}, 0.052, 0.048, 0.16, 12, true, true, mrrlrXform{rx: -0.65})
+	chr.addCylinderYX(mrrlrVec3{}, 0.052, 0.048, 0.16, 12, true, true, mrrlrXform{rx: -0.65, offset: mrrlrVec3{exX, 3.14, exZ - 0.03}})
 }
 
 // ============================================================================
@@ -1401,7 +1401,7 @@ func mrrlrBuildTandem(subs *[mrrlrMatCount]mrrlrSubmesh, opts mrrlrOptions, rng 
 	exX, exZ := -0.58, -0.92
 	dark.addCylinderYX(mrrlrVec3{exX, 1.62, exZ}, 0.075, 0.075, 0.36, 12, true, true, mrrlrXform{})
 	chr.addCylinderYX(mrrlrVec3{exX, 2.34, exZ}, 0.044, 0.044, 1.10, 12, true, true, mrrlrXform{})
-	chr.addCylinderYX(mrrlrVec3{exX, 2.91, exZ - 0.04}, 0.044, 0.040, 0.14, 10, true, true, mrrlrXform{rx: -0.60})
+	chr.addCylinderYX(mrrlrVec3{}, 0.044, 0.040, 0.14, 10, true, true, mrrlrXform{rx: -0.60, offset: mrrlrVec3{exX, 2.91, exZ - 0.025}})
 }
 
 // ============================================================================

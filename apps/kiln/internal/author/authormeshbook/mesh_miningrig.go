@@ -1433,7 +1433,7 @@ func mmngBuildStampmill(cfg mmngNormalizedOpts, rng *mmngRNG, m *mmngRigMeshes) 
 	// Access walkway with handrails along bin side.
 	walkY := binBaseY + binH*0.15
 	m.steel.AddBox(-binW*0.62, walkY, binZ, 0.75, 0.16, binD*1.1)
-	mmngAddHandrailRun(m.accent, mmngV(-binW*0.96, walkY+0.08, binZ-binD*0.52), mmngV(-binW*0.96, walkY+0.08, binZ+binD*0.52), 0.95, 4)
+	mmngAddHandrailRun(m.accent, mmngV(-binW*0.62-0.34, walkY+0.08, binZ-binD*0.52), mmngV(-binW*0.62-0.34, walkY+0.08, binZ+binD*0.52), 0.95, 4)
 
 	// Small glazed tally-office window box on side.
 	m.paint.AddBox(-binW*0.35, sillH+1.25, binZ, 1.5, 1.9, 1.5)

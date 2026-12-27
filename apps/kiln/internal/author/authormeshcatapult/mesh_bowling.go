@@ -902,7 +902,7 @@ func mbwlBuildSkittles(cfg mbwlNormalizedOpts, rng *mbwlRNG, b *mbwlBuilderSet) 
 			mbwlAddBox(b.wood, rx, sleeperH+boardH*0.5, 0, boardThick, boardH, L)
 			// Wrought-iron corner brackets along the side rails.
 			for j := 0; j < 4; j++ {
-				bz := -halfL*0.75 + float64(j)*(L*0.5)
+				bz := -halfL*0.75 + float64(j)*(halfL*0.5)
 				mbwlAddBox(b.gutter, side*(halfW+0.005), sleeperH+boardH*0.48, bz, 0.02, boardH*0.75, 0.045)
 			}
 		}
@@ -1523,8 +1523,8 @@ func mbwlAddCylinderX(m *mbwlSubmesh, x0, x1, cy, cz, r float64, segments int) {
 		i10 := m.AddVertex(x1, cy+r*c0, cz+r*s0, 0, c0, s0, length, u0)
 		i01 := m.AddVertex(x0, cy+r*c1, cz+r*s1, 0, c1, s1, 0, u1)
 		i11 := m.AddVertex(x1, cy+r*c1, cz+r*s1, 0, c1, s1, length, u1)
-		m.AddTri(i00, i10, i11)
-		m.AddTri(i00, i11, i01)
+		m.AddTri(i00, i11, i10)
+		m.AddTri(i00, i01, i11)
 	}
 }
 

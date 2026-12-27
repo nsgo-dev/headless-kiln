@@ -599,7 +599,7 @@ func (m *mgsstMesh) addStadium(cx, cz, yBot, yTop, widthX, lenZ float64, arcSegs
 		if mgsstLen(mgsstSub(p1, p0)) < 1e-6 {
 			continue
 		}
-		m.addQuadFlat(p0, p1, p2, p3, [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1})
+		m.addQuadFlat(p0, p3, p2, p1, [2]float64{0, 0}, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{1, 0})
 	}
 
 	// Top cap (fan from center)
@@ -648,8 +648,8 @@ func (m *mgsstMesh) addFlutedColumn(cx, cz, y0, y1, rBot, rTop, fluteDepth float
 		j := (i + 1) % segs
 		u0 := float64(i) / float64(segs)
 		u1 := float64(i+1) / float64(segs)
-		m.addQuadFlat(ptsBot[i], ptsBot[j], ptsTop[j], ptsTop[i],
-			[2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, 1}, [2]float64{u0, 1})
+		m.addQuadFlat(ptsBot[i], ptsTop[i], ptsTop[j], ptsBot[j],
+			[2]float64{u0, 0}, [2]float64{u0, 1}, [2]float64{u1, 1}, [2]float64{u1, 0})
 	}
 }
 
@@ -784,12 +784,12 @@ func mgsstBuildModernCanopy(p *mgsstParts, opts mgsstOptions, rng *mgsstRNG) {
 	colsX := int(mgsstClamp(math.Round(opts.Length/4.2), 2, 10))
 	rowsZ := int(mgsstClamp(math.Round(opts.Width/4.2), 2, 6))
 	for ix := 0; ix < colsX; ix++ {
-		fx := -halfL*0.76 + (opts.Length*0.76*2.0)*float64(ix)/math.Max(1, float64(colsX-1))
+		fx := -halfL*0.76 + (opts.Length*0.76)*float64(ix)/math.Max(1, float64(colsX-1))
 		if colsX == 1 {
 			fx = 0
 		}
 		for iz := 0; iz < rowsZ; iz++ {
-			fz := -halfW*0.66 + (opts.Width*0.66*2.0)*float64(iz)/math.Max(1, float64(rowsZ-1))
+			fz := -halfW*0.66 + (opts.Width*0.66)*float64(iz)/math.Max(1, float64(rowsZ-1))
 			if rowsZ == 1 {
 				fz = 0
 			}
@@ -909,9 +909,9 @@ func mgsstBuildRetroCanopy(p *mgsstParts, opts mgsstOptions, rng *mgsstRNG) {
 	colsX := int(mgsstClamp(math.Round(opts.Length/3.8), 2, 10))
 	rowsZ := int(mgsstClamp(math.Round(opts.Width/4.0), 2, 5))
 	for ix := 0; ix < colsX; ix++ {
-		fx := -halfL*0.76 + (opts.Length*0.76*2.0)*float64(ix)/math.Max(1, float64(colsX-1))
+		fx := -halfL*0.76 + (opts.Length*0.76)*float64(ix)/math.Max(1, float64(colsX-1))
 		for iz := 0; iz < rowsZ; iz++ {
-			fz := -halfW*0.64 + (opts.Width*0.64*2.0)*float64(iz)/math.Max(1, float64(rowsZ-1))
+			fz := -halfW*0.64 + (opts.Width*0.64)*float64(iz)/math.Max(1, float64(rowsZ-1))
 			sy := mgsstCanopySoffitY(opts, fz)
 			p.chrome.addCylinder(mgsstV3{fx, sy - 0.05, fz}, mgsstV3{fx, sy + 0.02, fz}, 0.28, 0.30, 14, true, true)
 			p.ledCeiling.addDome(mgsstV3{fx, sy - 0.05, fz}, 0.23, 12, 5)
@@ -966,13 +966,13 @@ func mgsstBuildOutpostCanopy(p *mgsstParts, opts mgsstOptions, rng *mgsstRNG) {
 	// Exposed under-canopy steel purlins (along X) and trusses (along Z)
 	purlinRows := 4
 	for r := 0; r < purlinRows; r++ {
-		fz := -halfW*0.78 + (opts.Width*0.78*2.0)*float64(r)/float64(purlinRows-1)
+		fz := -halfW*0.78 + (opts.Width*0.78)*float64(r)/float64(purlinRows-1)
 		sy := mgsstCanopySoffitY(opts, fz)
 		p.darkSteel.addBoxMinMax(mgsstV3{-halfL + 0.08, sy - 0.24, fz - 0.07}, mgsstV3{halfL - 0.08, sy, fz + 0.07})
 	}
 	trussCount := int(mgsstClamp(math.Round(opts.Length/3.6), 3, 12))
 	for i := 0; i < trussCount; i++ {
-		tx := -halfL*0.84 + (opts.Length*0.84*2.0)*float64(i)/math.Max(1, float64(trussCount-1))
+		tx := -halfL*0.84 + (opts.Length*0.84)*float64(i)/math.Max(1, float64(trussCount-1))
 		// Lower truss chord
 		p.darkSteel.addSlopedSlab(tx-0.06, tx+0.06, -halfW+0.12, halfW-0.12,
 			yBotBack-0.48, yBotBack-0.36, yBotFront-0.48, yBotFront-0.36)
@@ -1005,9 +1005,9 @@ func mgsstBuildOutpostCanopy(p *mgsstParts, opts mgsstOptions, rng *mgsstRNG) {
 	colsX := int(mgsstClamp(math.Round(opts.Length/4.5), 2, 9))
 	rowsZ := int(mgsstClamp(math.Round(opts.Width/4.6), 2, 5))
 	for ix := 0; ix < colsX; ix++ {
-		fx := -halfL*0.72 + (opts.Length*0.72*2.0)*float64(ix)/math.Max(1, float64(colsX-1))
+		fx := -halfL*0.72 + (opts.Length*0.72)*float64(ix)/math.Max(1, float64(colsX-1))
 		for iz := 0; iz < rowsZ; iz++ {
-			fz := -halfW*0.58 + (opts.Width*0.58*2.0)*float64(iz)/math.Max(1, float64(rowsZ-1))
+			fz := -halfW*0.58 + (opts.Width*0.58)*float64(iz)/math.Max(1, float64(rowsZ-1))
 			sy := mgsstCanopySoffitY(opts, fz) - 0.38
 			// Industrial reflector hood
 			p.darkSteel.addBoxMinMax(mgsstV3{fx - 0.32, sy - 0.10, fz - 0.22}, mgsstV3{fx + 0.32, sy + 0.04, fz + 0.22})

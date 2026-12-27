@@ -787,7 +787,7 @@ func mpgdBuildCastle(b *mpgdBuilder, cfg mpgdNormalizedOpts) {
 	}
 
 	// Twin golden shachihoko finials on the top ridge beam reaching cfg.height.
-	ridgeY := yCur - (stackH/float64(tiers))*0.10 + (stackH/float64(tiers))*0.48
+	ridgeY := yCur + (stackH/float64(tiers))*0.05
 	ridgeLen := lastWX * 0.72
 	shachiH := h - ridgeY
 	if shachiH < finialH*0.6 {

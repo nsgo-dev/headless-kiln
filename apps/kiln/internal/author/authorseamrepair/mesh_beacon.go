@@ -773,7 +773,7 @@ func mbcnBuildSignal(body, trim, glow *mbcnMeshBuilder, cfg mbcnNormalizedOpts, 
 
 	// Crisscross log-cabin timber platform crib.
 	cribLayers := 4
-	logR := r * 0.075
+	logR := math.Max(r*0.075, h*0.034) // thick enough for every layer to rest on the one below
 	cribSpan := r * 0.62
 	for layer := 0; layer < cribLayers; layer++ {
 		y := h*0.36 + float64(layer)*(h*0.065)

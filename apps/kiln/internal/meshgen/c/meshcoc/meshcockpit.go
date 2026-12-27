@@ -505,7 +505,7 @@ func mckpBuildFighter(opts mckpOptions, rng *mckpRNG, mats *mckpMaterials) {
 	mats.hull.addTaperedBox(0, floorY*0.5, 0, w*0.86, w, floorY, d*0.92, d)
 	// Ribbed anti-slip floor deck plates.
 	for i := 0; i < 6; i++ {
-		z := -halfD*0.72 + float64(i)*(d*0.24)
+		z := -halfD*0.72 + float64(i)*(halfD*0.24)
 		mats.trim.addBox(0, floorY+0.008, z, w*0.52, 0.016, 0.08)
 	}
 	// Left & right armored cockpit side walls (slightly flared outward).
@@ -514,7 +514,7 @@ func mckpBuildFighter(opts mckpOptions, rng *mckpRNG, mats *mckpMaterials) {
 		mats.hull.addBox(x, floorY+wallH*0.5, 0.04, wallT, wallH, d*0.90)
 		// External reinforcement ribs.
 		for r := 0; r < 4; r++ {
-			rz := -halfD*0.60 + float64(r)*(d*0.38)
+			rz := -halfD*0.60 + float64(r)*(halfD*0.38)
 			mats.trim.addBox(sign*(halfW+0.015), floorY+wallH*0.5, rz, 0.03, wallH*0.86, 0.05)
 		}
 	}
@@ -657,7 +657,7 @@ func mckpBuildMech(opts mckpOptions, rng *mckpRNG, mats *mckpMaterials) {
 	}
 	// Grated central walkway strips.
 	for i := 0; i < 8; i++ {
-		z := -halfD*0.72 + float64(i)*(d*0.20)
+		z := -halfD*0.72 + float64(i)*(halfD*0.20)
 		mats.trim.addBox(0, floorY+0.015, z, railSpread*1.55, 0.03, 0.09)
 	}
 	// Rear armored reactor/umbilical bulkhead.
