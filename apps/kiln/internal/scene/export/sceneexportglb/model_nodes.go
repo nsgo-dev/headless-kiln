@@ -20,9 +20,8 @@ import (
 type modelExport struct {
 	built *scenemodel.Built
 	opts  scenemodel.ExportOptions
-	// cameras and lights are the model's own, by what stands for them in built.
-	cameras map[*scenemodel.Camera]*gltf.Camera
-	lights  map[*scenemodel.Light]*gltf.Light
+	// lights are the model's own, by what stands for them in built.
+	lights map[*scenemodel.Light]*gltf.Light
 	// restore puts back the transforms of the nodes the wrapper's was folded into.
 	restore func()
 }
@@ -53,7 +52,7 @@ func newModelExport(b *scenemodel.Built, opts scenemodel.ExportOptions) *modelEx
 	}
 	model := b.Models[id]
 	view := *b
-	x := &modelExport{built: &view, opts: opts, cameras: map[*scenemodel.Camera]*gltf.Camera{}, lights: map[*scenemodel.Light]*gltf.Light{}, restore: func() {}}
+	x := &modelExport{built: &view, opts: opts, lights: map[*scenemodel.Light]*gltf.Light{}, restore: func() {}}
 
 	index := map[*scene3d.Node]int{}
 	empty := map[*scene3d.Node]bool{}
@@ -78,14 +77,15 @@ func newModelExport(b *scenemodel.Built, opts scenemodel.ExportOptions) *modelEx
 		if c == nil || c.Node.HasTag(scenecore8.PreviewTag) {
 			continue
 		}
-		view.Cameras = append(view.Cameras, c)
 		if ni, ok := index[c.Node]; ok && c.ModelCamera {
-			x.cameras[c] = &model.Doc.Cameras[model.Doc.Nodes[ni].Camera]
+			c.Extras = string(model.Doc.Cameras[model.Doc.Nodes[ni].Camera].Extras)
 		}
+		view.Cameras = append(view.Cameras, c)
 	}
 
 	x.opts.Lights = true
 	x.opts.NodeExtras = true
+	x.opts.ResourceExtras = true
 	x.opts.NodeVisibility = true
 	x.opts.KeepNodes = func(n *scene3d.Node) bool {
 		return empty[n] || opts.KeepNodes != nil && opts.KeepNodes(n)
@@ -230,45 +230,39 @@ func wrapperRoots(b *scenemodel.Built, id string, wrapper *scene3d.Node, anims [
 	}
 }
 
-// finish writes the model's cameras and lights into glb, which report describes, as the model file had them: the exporter names a camera after its scene object, writes no aspect ratio and turns an infinite far plane into a finite one, and a scene light holds its colour in 8 bits.
+// finish writes the model's lights into glb, which report describes, as the model file had them: a scene light holds its colour in 8 bits and its cone in degrees.
 func (x *modelExport) finish(glb []byte, report *scenemodel.ExportReport) ([]byte, error) {
-	cameras := map[int]any{}
-	for c, i := range report.CameraIndex {
-		if gc := x.cameras[c]; gc != nil {
-			cameras[i] = gltfCamera(gc)
-		}
-	}
-	lights := map[int]any{}
-	for l, i := range report.LightIndex {
-		lights[i] = gltfLight(x.lights[l])
-	}
-	if len(cameras) == 0 && len(lights) == 0 {
+	if len(report.LightIndex) == 0 {
 		return glb, nil
 	}
 	doc, bin, err := scenecore3.UnpackGLB(glb)
 	if err != nil {
 		return nil, fmt.Errorf("scene: %w", err)
 	}
-	if err := setItems(doc, "cameras", cameras); err != nil {
+	var exts, ext map[string]json.RawMessage
+	if err := json.Unmarshal(doc["extensions"], &exts); err != nil {
+		return nil, fmt.Errorf("scene: extensions: %w", err)
+	}
+	if err := json.Unmarshal(exts[extLights], &ext); err != nil {
+		return nil, fmt.Errorf("scene: %s: %w", extLights, err)
+	}
+	var lights []json.RawMessage
+	if err := json.Unmarshal(ext["lights"], &lights); err != nil {
+		return nil, fmt.Errorf("scene: %s: %w", extLights, err)
+	}
+	for l, i := range report.LightIndex {
+		if lights[i], err = json.Marshal(gltfLight(x.lights[l])); err != nil {
+			return nil, err
+		}
+	}
+	if ext["lights"], err = json.Marshal(lights); err != nil {
 		return nil, err
 	}
-	if len(lights) > 0 {
-		var exts, ext map[string]json.RawMessage
-		if err := json.Unmarshal(doc["extensions"], &exts); err != nil {
-			return nil, fmt.Errorf("scene: extensions: %w", err)
-		}
-		if err := json.Unmarshal(exts[extLights], &ext); err != nil {
-			return nil, fmt.Errorf("scene: %s: %w", extLights, err)
-		}
-		if err := setItems(ext, "lights", lights); err != nil {
-			return nil, err
-		}
-		if exts[extLights], err = json.Marshal(ext); err != nil {
-			return nil, err
-		}
-		if doc["extensions"], err = json.Marshal(exts); err != nil {
-			return nil, err
-		}
+	if exts[extLights], err = json.Marshal(ext); err != nil {
+		return nil, err
+	}
+	if doc["extensions"], err = json.Marshal(exts); err != nil {
+		return nil, err
 	}
 	out, err := json.Marshal(doc)
 	if err != nil {
@@ -279,44 +273,6 @@ func (x *modelExport) finish(glb []byte, report *scenemodel.ExportReport) ([]byt
 
 const extLights = "KHR_lights_punctual"
 
-// setItems replaces the items of the JSON array doc[key] at the indices of items.
-func setItems(doc map[string]json.RawMessage, key string, items map[int]any) error {
-	if len(items) == 0 {
-		return nil
-	}
-	var list []json.RawMessage
-	err := json.Unmarshal(doc[key], &list)
-	for i, item := range items {
-		if err == nil {
-			list[i], err = json.Marshal(item)
-		}
-	}
-	if err == nil {
-		doc[key], err = json.Marshal(list)
-	}
-	if err != nil {
-		return fmt.Errorf("scene: %s: %w", key, err)
-	}
-	return nil
-}
-
-// gltfCamera is c as glTF JSON.
-func gltfCamera(c *gltf.Camera) map[string]any {
-	lens := map[string]any{"znear": c.ZNear}
-	if c.ZFar > 0 {
-		lens["zfar"] = c.ZFar
-	}
-	if c.Type == gltf.CameraOrthographic {
-		lens["xmag"], lens["ymag"] = c.XMag, c.YMag
-	} else {
-		lens["yfov"] = c.YFOV
-		if c.AspectRatio > 0 {
-			lens["aspectRatio"] = c.AspectRatio
-		}
-	}
-	return named(c.Name, c.Extras, map[string]any{"type": c.Type, string(c.Type): lens})
-}
-
 // gltfLight is l as KHR_lights_punctual JSON.
 func gltfLight(l *gltf.Light) map[string]any {
 	out := map[string]any{"type": l.Type, "color": l.Color, "intensity": l.Intensity}
@@ -326,16 +282,11 @@ func gltfLight(l *gltf.Light) map[string]any {
 	if l.Type == gltf.LightSpot {
 		out["spot"] = map[string]any{"innerConeAngle": l.InnerCone, "outerConeAngle": l.OuterCone}
 	}
-	return named(l.Name, l.Extras, out)
-}
-
-// named sets the name and extras of the glTF object out, each when it has one, and returns out.
-func named(name string, extras json.RawMessage, out map[string]any) map[string]any {
-	if name != "" {
-		out["name"] = name
+	if l.Name != "" {
+		out["name"] = l.Name
 	}
-	if len(extras) > 0 {
-		out["extras"] = extras
+	if len(l.Extras) > 0 {
+		out["extras"] = l.Extras
 	}
 	return out
 }
