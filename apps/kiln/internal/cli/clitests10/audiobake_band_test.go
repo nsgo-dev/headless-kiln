@@ -36,7 +36,8 @@ func soundbakeTestWAV(t *testing.T, path string) {
 	}
 }
 
-func TestSoundbakeCLI(t *testing.T) {
+// TestAudiobakeBandCLI keys what the removed kiln soundbake keyed, with the flags its message names.
+func TestAudiobakeBandCLI(t *testing.T) {
 	dir := t.TempDir()
 	in, wav := filepath.Join(dir, "face.glb"), filepath.Join(dir, "line.wav")
 	clitest2.ManmTestWriteMorphGLB(t, in)
@@ -48,9 +49,9 @@ func TestSoundbakeCLI(t *testing.T) {
 	var outs [2][]byte
 	for i := range outs {
 		out := filepath.Join(dir, "out.glb")
-		code, stdout, stderr := clitest1.RunCapture(t, "soundbake", in, "-sound", wav, "-maps", maps, "-target", "Head/morph:smile", "-low-freq", "50", "-high-freq", "200", "-o", out, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "audiobake", in, "-signal", "band", "-clip", "sound", "-sound", wav, "-maps", maps, "-target", "Head/morph:smile", "-low-hz", "50", "-high-hz", "200", "-o", out, "-json")
 		if code != clicore.ExitOK {
-			t.Fatalf("soundbake: %d %s", code, stderr)
+			t.Fatalf("audiobake: %d %s", code, stderr)
 		}
 		var doc struct {
 			OK      bool   `json:"ok"`
@@ -60,12 +61,15 @@ func TestSoundbakeCLI(t *testing.T) {
 			Targets []struct {
 				Channel  string
 				Min, Max float64
+				Band     struct {
+					LowHz, HighHz float64
+				}
 			} `json:"targets"`
 		}
 		if err := json.Unmarshal([]byte(stdout), &doc); err != nil || !doc.OK || doc.Clip != "sound" || !doc.Created || doc.Keys != 60 || len(doc.Targets) != 2 {
 			t.Fatalf("json %s (%v)", stdout, err)
 		}
-		if tg := doc.Targets[0]; tg.Channel != "scale.y" || tg.Min != 1 || tg.Max < 1.3 || tg.Max > 1.5 {
+		if tg := doc.Targets[0]; tg.Channel != "scale.y" || tg.Band.LowHz != 50 || tg.Band.HighHz != 200 || tg.Min != 1 || tg.Max < 1.3 || tg.Max > 1.5 {
 			t.Errorf("scale target %+v, want 1 at rest rising toward 1.5", tg)
 		}
 		var err error
@@ -85,7 +89,7 @@ func TestSoundbakeCLI(t *testing.T) {
 	}
 }
 
-func TestSoundbakeCLIErrors(t *testing.T) {
+func TestAudiobakeBandCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	in, wav := filepath.Join(dir, "face.glb"), filepath.Join(dir, "line.wav")
 	clitest2.ManmTestWriteMorphGLB(t, in)
@@ -96,24 +100,27 @@ func TestSoundbakeCLIErrors(t *testing.T) {
 	}
 	out := filepath.Join(dir, "out.glb")
 	for _, args := range [][]string{
-		{"soundbake", in, "-sound", wav, "-target", "Head/scale.y"},
-		{"soundbake", in, "-o", out, "-target", "Head/scale.y"},
-		{"soundbake", in, "-sound", wav, "-o", out},
-		{"soundbake", in, "-sound", bad, "-o", out, "-target", "Head/scale.y"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-low-freq", "500", "-high-freq", "500"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Tail/scale.y"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/morph:frown"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/size.y"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-map", "target=Head/scale.y, gain=2"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-bands", "2"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-fps", "0"},
-		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-start", "5"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-target", "Head/scale.y"},
+		{"audiobake", in, "-signal", "band", "-o", out, "-target", "Head/scale.y"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out},
+		{"audiobake", in, "-signal", "band", "-sound", bad, "-o", out, "-target", "Head/scale.y"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/scale.y", "-low-hz", "500", "-high-hz", "500"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Tail/scale.y"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/morph:frown"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/size.y"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-map", "target=Head/scale.y, gain=2"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/scale.y", "-bands", "2"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/scale.y", "-fps", "0"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/scale.y", "-start", "5"},
+		{"audiobake", in, "-signal", "band", "-sound", wav, "-o", out, "-target", "Head/scale.y", "-gain", "2"},
+		{"audiobake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-bands", "2"},
+		{"audiobake", "-signal", "band", "-sound", wav, "-beats-out", out},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v = %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "soundbake", in, "-sound", filepath.Join(dir, "none.wav"), "-o", out, "-target", "Head/scale.y"); code != clicore.ExitFailed || !strings.Contains(stderr, "-sound: ") {
+	if code, _, stderr := clitest1.RunCapture(t, "audiobake", in, "-signal", "band", "-clip", "sound", "-sound", filepath.Join(dir, "none.wav"), "-o", out, "-target", "Head/scale.y"); code != clicore.ExitFailed || !strings.Contains(stderr, "-sound: ") {
 		t.Errorf("missing -sound file = %d, want ExitFailed; stderr=%s", code, stderr)
 	}
 }

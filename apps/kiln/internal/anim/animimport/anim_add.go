@@ -15,61 +15,18 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// AnimAddMode selects whether ProcessAnimAddGLB extracts an additive delta clip or applies one.
-type AnimAddMode string
-
-const (
-	// AnimAddExtract computes delta(t) = target(t) - refPose relative to a reference clip pose.
-	AnimAddExtract AnimAddMode = "extract"
-	// AnimAddApply layers an additive delta clip onto a base locomotion clip with optional masking.
-	AnimAddApply AnimAddMode = "apply"
-)
-
-const (
-	aaddDefaultWeight = 1.0
-	aaddDefaultFPS    = 30.0
-	aaddMaxWeight     = 2.0
-)
-
-// ListAnimAddModes returns all supported additive animation modes in canonical order.
-func ListAnimAddModes() []AnimAddMode {
-	return []AnimAddMode{
-		AnimAddExtract,
-		AnimAddApply,
-	}
-}
-
-// ParseAnimAddMode parses an additive animation mode name (extract or apply).
-func ParseAnimAddMode(s string) (AnimAddMode, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case string(AnimAddExtract):
-		return AnimAddExtract, nil
-	case string(AnimAddApply):
-		return AnimAddApply, nil
-	default:
-		return "", fmt.Errorf("unknown animadd mode %q (want extract or apply)", s)
-	}
-}
+const aaddDefaultFPS = 30.0
 
 // AnimAddOptions configures ProcessAnimAddGLB.
 type AnimAddOptions struct {
-	// Mode selects extract or apply (empty defaults to extract).
-	Mode AnimAddMode
-	// BaseClip names the target clip in extract mode or the base locomotion clip in apply mode
-	// (empty selects animation 0).
+	// BaseClip names the clip to take the delta of (empty selects animation 0).
 	BaseClip string
-	// RefClip optionally names the reference pose clip in extract mode; empty uses BaseClip at RefTime.
+	// RefClip optionally names the reference pose clip; empty uses BaseClip at RefTime.
 	RefClip string
-	// RefTime is the sample time in seconds within RefClip for extract mode (default 0.0).
+	// RefTime is the sample time in seconds within RefClip (default 0.0).
 	RefTime float64
-	// AddClip names the additive delta clip in apply mode.
-	AddClip string
-	// OutName names the generated clip (empty defaults to "<BaseClip>_additive" or "<BaseClip>_plus_<AddClip>").
+	// OutName names the generated clip (empty defaults to "<BaseClip>_additive").
 	OutName string
-	// Weight is the additive layer strength in 0..2 for apply mode (DefaultAnimAddOptions sets 1.0).
-	Weight float64
-	// MaskPrefixes optionally restricts apply-mode layering to nodes whose name matches one of these joint globs (animcore.MatchJoint); non-matching nodes keep 100% of BaseClip.
-	MaskPrefixes []string
 	// FPS is the uniform sampling rate for the baked output clip (0 defaults to 30.0).
 	FPS float64
 	// Replace replaces an existing clip named OutName in place instead of appending.
@@ -78,23 +35,18 @@ type AnimAddOptions struct {
 
 // DefaultAnimAddOptions returns the default options for ProcessAnimAddGLB.
 func DefaultAnimAddOptions() AnimAddOptions {
-	return AnimAddOptions{
-		Mode:   AnimAddExtract,
-		Weight: aaddDefaultWeight,
-		FPS:    aaddDefaultFPS,
-	}
+	return AnimAddOptions{FPS: aaddDefaultFPS}
 }
 
 // AnimAddReport summarizes the result of ProcessAnimAddGLB.
 type AnimAddReport struct {
-	Input           string      `json:"input"`
-	Output          string      `json:"output"`
-	Mode            AnimAddMode `json:"mode"`
-	OutName         string      `json:"outName"`
-	Duration        float64     `json:"duration"`
-	Channels        int         `json:"channels"`
-	Keyframes       int         `json:"keyframes"`
-	TotalAnimations int         `json:"totalAnimations"`
+	Input           string  `json:"input"`
+	Output          string  `json:"output"`
+	OutName         string  `json:"outName"`
+	Duration        float64 `json:"duration"`
+	Channels        int     `json:"channels"`
+	Keyframes       int     `json:"keyframes"`
+	TotalAnimations int     `json:"totalAnimations"`
 }
 
 type aaddChannelKey struct {
@@ -106,10 +58,7 @@ type aaddQuat struct {
 	X, Y, Z, W float64 `json:"-" yaml:"-" xml:"-"`
 }
 
-// ProcessAnimAddGLB extracts an additive delta clip from a target clip against a reference pose,
-// or layers an additive delta clip onto a base locomotion clip with optional weight and bone-prefix masking,
-// writing the resulting deterministic GLB atomically to outPath while preserving all meshes, skins,
-// materials, node hierarchy, and existing animation clips.
+// ProcessAnimAddGLB extracts an additive delta clip from a clip against a reference pose, as kiln clip layer -mode add -add-ref delta puts one onto another clip, and writes the resulting deterministic GLB atomically to outPath while preserving all meshes, skins, materials, node hierarchy and existing animation clips.
 func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddReport, error) {
 	var rep AnimAddReport
 	if strings.TrimSpace(inPath) == "" {
@@ -119,24 +68,9 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 		return rep, errors.New("animadd: output path is required")
 	}
 
-	mode := opts.Mode
-	if strings.TrimSpace(string(mode)) == "" {
-		mode = AnimAddExtract
-	} else {
-		parsed, err := ParseAnimAddMode(string(mode))
-		if err != nil {
-			return rep, fmt.Errorf("animadd: %w", err)
-		}
-		mode = parsed
-	}
-
 	if math.IsNaN(opts.RefTime) || math.IsInf(opts.RefTime, 0) || opts.RefTime < 0 {
 		return rep, fmt.Errorf("animadd: ref-time must be finite and >= 0, got %v", opts.RefTime)
 	}
-	if math.IsNaN(opts.Weight) || math.IsInf(opts.Weight, 0) || opts.Weight < 0 || opts.Weight > aaddMaxWeight {
-		return rep, fmt.Errorf("animadd: weight must be between 0 and %g, got %v", aaddMaxWeight, opts.Weight)
-	}
-
 	fps := opts.FPS
 	if fps == 0 {
 		fps = aaddDefaultFPS
@@ -167,61 +101,26 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	baseAnim := doc.Animations[idxBase]
 	baseName := aaddClipDisplayName(baseAnim, idxBase)
 
-	var (
-		built    animcore.AsliceClip
-		totalDur float64
-		outName  string
-	)
-
-	if mode == AnimAddExtract {
-		idxRef := idxBase
-		if refClip := strings.TrimSpace(opts.RefClip); refClip != "" {
-			idxRef = animcore.FindClipIndex(doc, refClip)
-			if idxRef < 0 {
-				return rep, diag.Usagef("animadd: ref clip %q not found (available: %v)", opts.RefClip, animcore.AvailableClipNames(doc))
-			}
+	idxRef := idxBase
+	if refClip := strings.TrimSpace(opts.RefClip); refClip != "" {
+		idxRef = animcore.FindClipIndex(doc, refClip)
+		if idxRef < 0 {
+			return rep, diag.Usagef("animadd: ref clip %q not found (available: %v)", opts.RefClip, animcore.AvailableClipNames(doc))
 		}
-		refAnim := doc.Animations[idxRef]
-
-		outName = strings.TrimSpace(opts.OutName)
-		if outName == "" {
-			outName = baseName + "_additive"
-		}
-		built, totalDur = aaddBuildExtractClip(doc, baseAnim, refAnim, opts.RefTime, outName, fps)
-	} else {
-		var idxAdd int
-		if addClip := strings.TrimSpace(opts.AddClip); addClip != "" {
-			idxAdd = animcore.FindClipIndex(doc, addClip)
-			if idxAdd < 0 {
-				return rep, diag.Usagef("animadd: additive clip %q not found (available: %v)", opts.AddClip, animcore.AvailableClipNames(doc))
-			}
-		} else if len(doc.Animations) >= 2 && idxBase != 1 {
-			idxAdd = 1
-		} else {
-			return rep, errors.New("animadd: -add-clip is required in apply mode")
-		}
-		addAnim := doc.Animations[idxAdd]
-		addName := aaddClipDisplayName(addAnim, idxAdd)
-
-		outName = strings.TrimSpace(opts.OutName)
-		if outName == "" {
-			outName = baseName + "_plus_" + addName
-		}
-		masks := aaddCleanPrefixes(opts.MaskPrefixes)
-		built, totalDur = aaddBuildApplyClip(doc, baseAnim, addAnim, opts.Weight, masks, outName, fps)
 	}
-
-	// Applying a layer keeps the base clip's events where they were; an extracted delta plays on top of another clip, so it carries none.
-	var events []animcore.AsliceEventSource
-	if mode == AnimAddApply {
-		events = []animcore.AsliceEventSource{{Anim: idxBase, Map: animcore.CevxWindow(math.Inf(-1), math.Inf(1), 0)}}
+	outName := strings.TrimSpace(opts.OutName)
+	if outName == "" {
+		outName = baseName + "_additive"
 	}
+	// A delta plays on top of another clip, so it carries no events.
+	built, totalDur := aaddBuildExtractClip(doc, baseAnim, doc.Animations[idxRef], opts.RefTime, outName, fps)
+
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations)+1)
 	replaced := false
 	for ai, existing := range doc.Animations {
 		if opts.Replace && !replaced && existing.Name == outName {
 			c := built
-			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
+			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
 			replaced = true
 			continue
 		}
@@ -229,7 +128,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	}
 	if !replaced {
 		c := built
-		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
+		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
 	}
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)
@@ -247,7 +146,6 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	rep = AnimAddReport{
 		Input:           inPath,
 		Output:          outPath,
-		Mode:            mode,
 		OutName:         outName,
 		Duration:        animcore.R6(totalDur),
 		Channels:        len(built.Channels),
@@ -269,7 +167,7 @@ func aaddBuildExtractClip(
 
 	mapTarget := aaddIndexChannels(targetAnim)
 	mapRef := aaddIndexChannels(refAnim)
-	keys := aaddSortedChannelKeys(mapTarget, nil)
+	keys := aaddSortedChannelKeys(mapTarget)
 
 	outChannels := make([]animcore.AsliceChannel, 0, len(keys))
 	for _, key := range keys {
@@ -309,82 +207,6 @@ func aaddBuildExtractClip(
 	}, dur
 }
 
-func aaddBuildApplyClip(
-	doc *gltf.Document,
-	baseAnim, addAnim gltf.Animation,
-	weight float64,
-	masks []string,
-	outName string,
-	fps float64,
-) (animcore.AsliceClip, float64) {
-	durBase := aaddAnimDuration(baseAnim)
-	durAdd := aaddAnimDuration(addAnim)
-	totalDur := math.Max(durBase, durAdd)
-	times := aaddBuildSampleTimes(totalDur, fps)
-
-	mapBase := aaddIndexChannels(baseAnim)
-	mapAdd := aaddIndexChannels(addAnim)
-	keys := aaddSortedChannelKeys(mapBase, mapAdd)
-
-	outChannels := make([]animcore.AsliceChannel, 0, len(keys))
-	for _, key := range keys {
-		chBase, hasBase := mapBase[key]
-		chAdd, hasAdd := mapAdd[key]
-
-		stride := 0
-		if hasBase {
-			stride = chBase.Stride
-		} else {
-			stride = chAdd.Stride
-		}
-		if stride <= 0 {
-			continue
-		}
-
-		nodeWeight := weight
-		if len(masks) > 0 && !aaddNodeMatchesPrefixes(doc, key.node, masks) {
-			nodeWeight = 0.0
-		}
-		if !hasAdd {
-			nodeWeight = 0.0
-		}
-		if !hasBase && nodeWeight == 0 {
-			continue
-		}
-
-		rest := aaddRestValue(doc, key.node, key.path, stride)
-		vals := make([]float32, 0, len(times)*stride)
-		for _, tf32 := range times {
-			vBase := aaddSampleOrRest(chBase, hasBase, tf32, rest)
-			if nodeWeight == 0 {
-				vals = append(vals, aaddCleanSlice(vBase)...)
-				continue
-			}
-			vDelta := animcore.SampleOrigChannelFlat(chAdd, tf32)
-			applied := aaddApplyDelta(key.path, stride, vBase, vDelta, nodeWeight)
-			vals = append(vals, applied...)
-		}
-
-		if key.path == gltf.PathRotation {
-			aaddUnwrapQuats(vals)
-		}
-
-		outChannels = append(outChannels, animcore.AsliceChannel{
-			Node:          key.node,
-			Path:          string(key.path),
-			Interpolation: "LINEAR",
-			Times:         slices.Clone(times),
-			Values:        vals,
-			Stride:        stride,
-		})
-	}
-
-	return animcore.AsliceClip{
-		Name:     outName,
-		Channels: outChannels,
-	}, totalDur
-}
-
 func aaddExtractDelta(path gltf.TargetPath, stride int, vT, vRef []float32) []float32 {
 	switch path {
 	case gltf.PathRotation:
@@ -421,39 +243,6 @@ func aaddExtractDelta(path gltf.TargetPath, stride int, vT, vRef []float32) []fl
 		out := make([]float32, stride)
 		for i := 0; i < stride && i < len(vT) && i < len(vRef); i++ {
 			out[i] = aaddCleanZero(float32(float64(vT[i]) - float64(vRef[i])))
-		}
-		return out
-	}
-}
-
-func aaddApplyDelta(path gltf.TargetPath, stride int, vBase, vDelta []float32, weight float64) []float32 {
-	switch path {
-	case gltf.PathRotation:
-		if len(vBase) >= 4 && len(vDelta) >= 4 {
-			qBase := aaddReadQuat(vBase)
-			dR := aaddReadQuat(vDelta)
-			dRw := aaddQuatScaleFromIdentity(dR, weight)
-			qOut := aaddQuatNorm(aaddQuatMul(dRw, qBase))
-			return []float32{
-				aaddCleanZero(float32(qOut.X)),
-				aaddCleanZero(float32(qOut.Y)),
-				aaddCleanZero(float32(qOut.Z)),
-				aaddCleanZero(float32(qOut.W)),
-			}
-		}
-		return aaddCleanSlice(vBase)
-	case gltf.PathScale:
-		out := make([]float32, stride)
-		for i := 0; i < stride && i < len(vBase) && i < len(vDelta); i++ {
-			factor := 1.0 + weight*(float64(vDelta[i])-1.0)
-			out[i] = aaddCleanZero(float32(float64(vBase[i]) * factor))
-		}
-		return out
-	default:
-		// Translation and morph weights: out = base + weight * delta.
-		out := make([]float32, stride)
-		for i := 0; i < stride && i < len(vBase) && i < len(vDelta); i++ {
-			out[i] = aaddCleanZero(float32(float64(vBase[i]) + weight*float64(vDelta[i])))
 		}
 		return out
 	}
@@ -533,17 +322,10 @@ func aaddPathOrder(p gltf.TargetPath) int {
 	}
 }
 
-func aaddSortedChannelKeys(mapA, mapB map[aaddChannelKey]gltf.AnimationChannel) []aaddChannelKey {
-	seen := make(map[aaddChannelKey]struct{}, len(mapA)+len(mapB))
-	keys := make([]aaddChannelKey, 0, len(mapA)+len(mapB))
-	for k := range mapA {
-		seen[k] = struct{}{}
+func aaddSortedChannelKeys(channels map[aaddChannelKey]gltf.AnimationChannel) []aaddChannelKey {
+	keys := make([]aaddChannelKey, 0, len(channels))
+	for k := range channels {
 		keys = append(keys, k)
-	}
-	for k := range mapB {
-		if _, ok := seen[k]; !ok {
-			keys = append(keys, k)
-		}
 	}
 	slices.SortFunc(keys, func(a, b aaddChannelKey) int {
 		if a.node != b.node {
@@ -562,23 +344,6 @@ func aaddSortedChannelKeys(mapA, mapB map[aaddChannelKey]gltf.AnimationChannel) 
 		return strings.Compare(string(a.path), string(b.path))
 	})
 	return keys
-}
-
-func aaddCleanPrefixes(prefixes []string) []string {
-	out := make([]string, 0, len(prefixes))
-	for _, p := range prefixes {
-		if trimmed := strings.TrimSpace(p); trimmed != "" {
-			out = append(out, strings.ToLower(trimmed))
-		}
-	}
-	return out
-}
-
-func aaddNodeMatchesPrefixes(doc *gltf.Document, nodeIdx int, lowerPrefixes []string) bool {
-	if nodeIdx < 0 || nodeIdx >= len(doc.Nodes) {
-		return false
-	}
-	return animcore.MatchAnyJoint(lowerPrefixes, doc.Nodes[nodeIdx].Name)
 }
 
 func aaddRestValue(doc *gltf.Document, nodeIdx int, path gltf.TargetPath, stride int) []float32 {
@@ -655,33 +420,6 @@ func aaddQuatMul(a, b aaddQuat) aaddQuat {
 	}
 }
 
-// aaddQuatScaleFromIdentity computes slerp(I, dR, weight), supporting extrapolation weights up to 2.0.
-func aaddQuatScaleFromIdentity(dR aaddQuat, weight float64) aaddQuat {
-	q := aaddQuatNorm(dR)
-	if q.W < 0 {
-		q = aaddQuat{-q.X, -q.Y, -q.Z, -q.W}
-	}
-	if q.W > 0.999999 {
-		return aaddQuatNorm(aaddQuat{
-			X: weight * q.X,
-			Y: weight * q.Y,
-			Z: weight * q.Z,
-			W: 1.0 + weight*(q.W-1.0),
-		})
-	}
-	wClamped := math.Min(1.0, math.Max(-1.0, q.W))
-	theta := math.Acos(wClamped)
-	sinTheta := math.Sin(theta)
-	wa := math.Sin((1.0-weight)*theta) / sinTheta
-	wb := math.Sin(weight*theta) / sinTheta
-	return aaddQuatNorm(aaddQuat{
-		X: wb * q.X,
-		Y: wb * q.Y,
-		Z: wb * q.Z,
-		W: wa + wb*q.W,
-	})
-}
-
 func aaddUnwrapQuats(vals []float32) {
 	for i := 4; i+3 < len(vals); i += 4 {
 		dot := vals[i-4]*vals[i] + vals[i-3]*vals[i+1] + vals[i-2]*vals[i+2] + vals[i-1]*vals[i+3]
@@ -692,14 +430,6 @@ func aaddUnwrapQuats(vals []float32) {
 			vals[i+3] = aaddCleanZero(-vals[i+3])
 		}
 	}
-}
-
-func aaddCleanSlice(src []float32) []float32 {
-	out := make([]float32, len(src))
-	for i, v := range src {
-		out[i] = aaddCleanZero(v)
-	}
-	return out
 }
 
 func aaddCleanZero(v float32) float32 {

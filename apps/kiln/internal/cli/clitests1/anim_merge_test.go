@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// animMergeBefore is testdata/anim-merge/before.json: what animclip, animaudit and the removed flags of animstrip made of rig.glb and broken.glb, recorded from the last build that had them.
+// animMergeBefore is testdata/anim-merge/before.json: what animclip, animaudit and animstrip made of rig.glb and broken.glb, recorded from the last build that had them.
 type animMergeBefore struct {
 	Edits map[string]struct {
 		Old   string          `json:"old"`
@@ -48,7 +48,7 @@ func readAnimMergeBefore(t *testing.T) animMergeBefore {
 	return before
 }
 
-// TestMergedAnimEdits runs, for each edit animclip and the removed flags of animstrip made, the commands their messages name, and holds the clips, events and keys to the ones recorded. animclip made rotation keys unit length and the others leave them as they are, so rotations compare as rotations, except where animquatfix is part of the chain.
+// TestMergedAnimEdits runs, for each edit animclip and animstrip made, the commands their messages name, and holds the clips, events and keys to the ones recorded. animclip made rotation keys unit length and the others leave them as they are, so rotations compare as rotations, except where animquatfix is part of the chain.
 func TestMergedAnimEdits(t *testing.T) {
 	before := readAnimMergeBefore(t)
 	chains := map[string][][]string{
@@ -75,8 +75,8 @@ func TestMergedAnimEdits(t *testing.T) {
 		},
 		"keep clips":       {{"animcopy", "-clips", "walk,2"}},
 		"drop clips":       {{"animcopy", "-exclude", "walk"}},
-		"strip defaults":   {{"animquatfix"}, {"animstrip"}},
-		"strip keep scale": {{"animcopy", "-clips", "walk,idle"}, {"animquatfix"}, {"animstrip", "-drop-scale", "-drop-translation"}},
+		"strip defaults":   {{"animquatfix"}, {"animfilter", "-collapse-constant", "-allow-empty"}},
+		"strip keep scale": {{"animcopy", "-clips", "walk,idle"}, {"animquatfix"}, {"animfilter", "-collapse-constant", "-allow-empty", "-channels", "rotation,weights"}},
 	}
 	if len(chains) != len(before.Edits) {
 		t.Errorf("%d chains for %d recorded edits", len(chains), len(before.Edits))
@@ -264,9 +264,15 @@ func TestMergedAnimNames(t *testing.T) {
 	}{
 		{[]string{"animclip", "a.glb", "-list"}, []string{"kiln animtrim", "kiln animspeed -speed", "kiln animreverse", "kiln animsplit -ranges", "kiln animrename -clip-map", "kiln animstat", "chain"}},
 		{[]string{"animaudit", "a.glb"}, []string{"kiln animstat", "-warn-channel-keyframes"}},
-		{[]string{"animstrip", "a.glb", "-keep-clips", "walk", "-o", "b.glb"}, []string{"kiln animcopy <model.glb> -clips"}},
-		{[]string{"animstrip", "a.glb", "-drop-clips", "walk", "-o", "b.glb"}, []string{"kiln animcopy <model.glb> -exclude"}},
-		{[]string{"animstrip", "a.glb", "-normalize-quats=false", "-o", "b.glb"}, []string{"kiln animquatfix"}},
+		{[]string{"animstrip", "a.glb", "-drop-scale", "-o", "b.glb"}, []string{"kiln animfilter", "-collapse-constant -allow-empty", "-channels translation,rotation,weights", "kiln animcopy -clips and -exclude", "kiln animquatfix"}},
+		{[]string{"animblend", "a.glb", "-clip-a", "walk", "-weight", "0.5", "-o", "b.glb"}, []string{"kiln clip layer", "-mask-children=false", "kiln animconcat"}},
+		{[]string{"animadd", "a.glb", "-mode", "apply", "-o", "b.glb"}, []string{"kiln clip layer", "-add-ref delta"}},
+		{[]string{"animadd", "a.glb", "-add-clip", "delta", "-o", "b.glb"}, []string{"kiln clip layer", "-add-ref delta"}},
+		{[]string{"soundbake", "a.glb", "-sound", "a.wav"}, []string{"kiln audiobake", "-signal band", "-low-hz"}},
+		{[]string{"clip", "mirror", "a.glb", "-clip", "walk"}, []string{"kiln animmirror", "-from-rest"}},
+		{[]string{"clip", "loop", "a.glb", "-clip", "walk", "-blend", "0.2"}, []string{"kiln animloop", "-mode stride"}},
+		{[]string{"clip", "join", "a.glb", "-clip", "walk", "-next", "run"}, []string{"kiln animconcat", "-anchor hips"}},
+		{[]string{"clip", "curve", "a.glb", "-clip", "walk", "-step", "2"}, []string{"kiln fcurve", "stepped:step=N"}},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, tc.args...)
 		if code != clicore.ExitUsage {

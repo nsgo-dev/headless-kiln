@@ -90,7 +90,7 @@ func TestClipIndexSelectors(t *testing.T) {
 		{[]string{"animreverse", path, "-clip", "2", "-append"}, []string{"idle", "walk", "drift", "drift_reverse"}},
 		{[]string{"animspeed", path, "-clip", "2", "-speed", "2", "-append"}, []string{"idle", "walk", "drift", "drift_retimed"}},
 		{[]string{"animconcat", path, "-clips", "0,2", "-name", "both"}, []string{"idle", "walk", "drift", "both"}},
-		{[]string{"animblend", path, "-clip-a", "0", "-clip-b", "2", "-weight", "0.5", "-name", "both"}, []string{"idle", "walk", "drift", "both"}},
+		{[]string{"clip", "layer", path, "-clip", "0", "-overlay", "2", "-weight", "0.5", "-name", "both"}, []string{"idle", "walk", "drift", "both"}},
 		{[]string{"animcopy", path, "-clips", "0,drift"}, []string{"idle", "drift"}},
 		{[]string{"animcopy", path, "-exclude", "1"}, []string{"idle", "drift"}},
 		{[]string{"animrename", path, "-clip-map", "2=sway,walk=run"}, []string{"idle", "run", "sway"}},

@@ -77,7 +77,7 @@ func aaudCheckChannel(doc *gltf.Document, clip string, ci int, ch gltf.Animation
 	}
 	if finite && aaudIsConstantChannel(ch, constTol) {
 		constant = true
-		add("warning", "constant_channel", "has %d redundant identical keyframes; kiln animstrip collapses them", nKeys)
+		add("warning", "constant_channel", "has %d redundant identical keyframes; kiln animfilter -collapse-constant collapses them", nKeys)
 	}
 	if nKeys > warnKeys {
 		add("warning", "high_keyframe_count", "has %d keyframes (budget <= %d)", nKeys, warnKeys)

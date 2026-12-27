@@ -160,14 +160,13 @@ func TestAnimAddCLIExtractAndApply(t *testing.T) {
 	aaddWriteTestGLB(t, inPath)
 
 	// Extract with JSON output.
-	code, stdout, stderr := clitest1.RunCapture(t, "animadd", inPath, "-mode", "extract", "-base-clip", "flinch", "-ref-time", "0", "-fps", "20", "-o", extPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animadd", inPath, "-base-clip", "flinch", "-ref-time", "0", "-fps", "20", "-o", extPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("extract exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var resp struct {
 		OK              bool    `json:"ok"`
 		Command         string  `json:"command"`
-		Mode            string  `json:"mode"`
 		OutName         string  `json:"outName"`
 		Duration        float64 `json:"duration"`
 		Channels        int     `json:"channels"`
@@ -177,19 +176,19 @@ func TestAnimAddCLIExtractAndApply(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
 	}
-	if !resp.OK || resp.Command != "animadd" || resp.Mode != "extract" || resp.OutName != "flinch_additive" {
+	if !resp.OK || resp.Command != "animadd" || resp.OutName != "flinch_additive" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 	if math.Abs(resp.Duration-1.0) > 1e-5 || resp.Channels != 4 || resp.TotalAnimations != 3 {
 		t.Fatalf("unexpected metrics: %+v", resp)
 	}
 
-	// Apply with weight, mask-prefix, and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animadd", extPath, "-mode", "apply", "-base-clip", "idle", "-add-clip", "flinch_additive", "-weight", "0.5", "-joints", "Arm*", "-name", "idle_arm_flinch", "-o", appPath)
+	// Layer the delta over another clip with a weight and a mask, as the messages of the removed -mode apply name.
+	code, stdout, stderr = clitest1.RunCapture(t, "clip", "layer", extPath, "-clip", "idle", "-overlay", "flinch_additive", "-mode", "add", "-add-ref", "delta", "-weight", "0.5", "-mask", "Arm*", "-mask-children=false", "-hold", "-overlay-events=false", "-springs", "off", "-name", "idle_arm_flinch", "-o", appPath)
 	if code != clicore.ExitOK {
 		t.Fatalf("apply exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
-	if !strings.Contains(stdout, "idle_arm_flinch") || !strings.Contains(stdout, "wrote") {
+	if !strings.Contains(stdout, "idle_arm_flinch") {
 		t.Fatalf("unexpected stdout: %s", stdout)
 	}
 
@@ -203,6 +202,14 @@ func TestAnimAddCLIExtractAndApply(t *testing.T) {
 	}
 	if len(doc.Animations) != 4 || doc.Animations[3].Name != "idle_arm_flinch" {
 		t.Fatalf("unexpected animations: %d", len(doc.Animations))
+	}
+	// Half of the arm's rise from 1 to 3 at the end of the clip.
+	for _, ch := range doc.Animations[3].Channels {
+		if ch.TargetNode != 1 {
+			t.Errorf("the masked layer moves node %d", ch.TargetNode)
+		} else if ch.Path == gltf.PathTranslation && math.Abs(float64(ch.Values[len(ch.Values)-2])-2) > 1e-4 {
+			t.Errorf("the arm ends at %v, want y 2", ch.Values[len(ch.Values)-3:])
+		}
 	}
 }
 
@@ -218,20 +225,8 @@ func TestAnimAddCLIErrors(t *testing.T) {
 		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
 	}
 
-	// Invalid mode -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animadd", inPath, "-mode", "mix", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-mode") {
-		t.Fatalf("invalid mode: code=%d stderr=%s", code, stderr)
-	}
-
-	// Out-of-range weight -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animadd", inPath, "-mode", "apply", "-weight", "2.5", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-weight") {
-		t.Fatalf("invalid weight: code=%d stderr=%s", code, stderr)
-	}
-
 	// Negative ref-time -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animadd", inPath, "-mode", "extract", "-ref-time", "-1", "-o", outPath)
+	code, _, stderr = clitest1.RunCapture(t, "animadd", inPath, "-ref-time", "-1", "-o", outPath)
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "-ref-time") {
 		t.Fatalf("invalid ref-time: code=%d stderr=%s", code, stderr)
 	}

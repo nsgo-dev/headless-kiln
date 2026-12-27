@@ -50,7 +50,7 @@ var helpGroupPlaces = map[string][]string{
 	"material":  {"decalstamp", "glbtex", "masksplit", "tintmask"},
 	"bake":      {"animimpostor", "dirtyvc"},
 	"rig":       {"clothmask", "clothproxy", "meshskinfix", "morph", "vehiclerig", "vweight"},
-	"animate":   {"audiobake", "buildmod", "camtrack", "matanim", "meshcache", "morphanim", "softbody", "soundbake", "warpwin"},
+	"animate":   {"audiobake", "buildmod", "camtrack", "fcurve", "matanim", "meshcache", "morphanim", "softbody", "warpwin"},
 	"game":      {"bullets", "emitter", "enginenames", "hidemask", "hitbox", "interact", "localize", "physprop", "socket", "spawnwaves", "storeart", "storeshots"},
 	"art2d":     {"abilityicons", "aseprite", "cardface", "cardfit", "cardtable", "colorcycle", "cropset", "fontatlas", "matchset", "mergeset", "parallax", "portrait", "prompts", "rig2d", "rotsprite", "touchkit"},
 	"audio":     {"rumble"},

@@ -49,8 +49,7 @@ func TestWrongClipIsUsage(t *testing.T) {
 	wrongCallInputs(t)
 	refused(t, [][2]string{
 		{"animadd walk.glb -base-clip zz -o out.glb", `clip "zz"`},
-		{"animadd walk.glb -mode apply -add-clip zz -o out.glb", `clip "zz"`},
-		{"animadd walk.glb -add-clip walk -o out.glb", "-add-clip needs -mode apply"},
+		{"animadd walk.glb -ref-clip zz -o out.glb", `clip "zz"`},
 		{"animbake walk.glb -clip zz -o out.glb", `clip "zz"`},
 		{"animfilter walk.glb -clip zz -o out.glb", `clip "zz"`},
 		{"animloop walk.glb -clip zz -o out.glb", `clip "zz"`},

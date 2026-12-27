@@ -69,7 +69,7 @@ func TestFCurveCLIErrors(t *testing.T) {
 	}{
 		{[]string{in, "-mod", "stepped"}, "-o"},
 		{[]string{in, "-o", out}, "-mod"},
-		{[]string{in, "-mod", "limits:max=1", "-o", out}, "-mod"},
+		{[]string{in, "-mod", "limits", "-o", out}, "-mod"},
 		{[]string{in, "-mod", "stepped:step=-2", "-o", out}, "-mod"},
 		{[]string{in, "-mod", "cycles:mode=pingpong", "-o", out}, "-mod"},
 		{[]string{in, "-mod", "noise", "-channels", "color", "-o", out}, "-channels"},

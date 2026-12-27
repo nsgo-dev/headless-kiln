@@ -2,6 +2,7 @@ package animconstraints
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -406,6 +407,62 @@ func TestNLATimingEaseRepeatEvents(t *testing.T) {
 	for i := range wantTimes {
 		if math.Abs(float64(an.Events[i].Time-wantTimes[i])) > 1e-4 || an.Events[i].Name != wantNames[i] {
 			t.Errorf("event %d: got (%g, %q), want (%g, %q)", i, an.Events[i].Time, an.Events[i].Name, wantTimes[i], wantNames[i])
+		}
+	}
+}
+
+// TestNLALoopHoldAndBaseEvents layers a clip half as long as the base: looped it goes on until the base ends, held it keeps its last pose until then, and with BaseEventsOnly its events stay out.
+func TestNLALoopHoldAndBaseEvents(t *testing.T) {
+	doc := makeNLATestDoc(t)
+	layer := func(o animcore.NLAOptions) (func(key int) float64, []string, animcore.NLAReport) {
+		t.Helper()
+		o.Base, o.Overlay, o.Mask, o.MaskChildren, o.FPS, o.Weight = "base", "over", "arms", true, 20, 1
+		an, rep, err := animrootmotion.LayerClips(doc, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Duration != 1 {
+			t.Fatalf("%+v: %g s, want the base's 1 s", o, rep.Duration)
+		}
+		arm, ok := findChannel(an, 5, "rotation")
+		if !ok {
+			t.Fatal("missing LeftUpperArm rotation channel")
+		}
+		var events []string
+		for _, e := range an.Events {
+			events = append(events, fmt.Sprintf("%s %.2f", e.Name, e.Time))
+		}
+		// The overlay turns the arm from 0 to 60 degrees about Z.
+		return func(key int) float64 { return quatAngleDeg(animbvh.ReadQuat(arm.Values, key), math3d.QuatIdentity()) }, events, rep
+	}
+	near := func(what string, got, want float64) {
+		t.Helper()
+		if math.Abs(got-want) > 0.1 {
+			t.Errorf("%s: arm at %g degrees, want %g", what, got, want)
+		}
+	}
+
+	turn, events, rep := layer(animcore.NLAOptions{Offset: 0.2, Loop: true})
+	near("looped, before the second cycle", turn(13), 54)
+	near("looped, in the second cycle", turn(18), 24)
+	near("looped, at the base's end", turn(20), 36)
+	if rep.Repeat != 2 || !slices.Equal(events, []string{"step_l 0.25", "hit 0.40", "hit 0.90"}) {
+		t.Errorf("looped %d times with events %v", rep.Repeat, events)
+	}
+
+	turn, _, _ = layer(animcore.NLAOptions{})
+	near("not held, after the overlay", turn(20), 0)
+	turn, events, _ = layer(animcore.NLAOptions{Hold: true, BaseEventsOnly: true})
+	near("held, in the overlay", turn(5), 30)
+	near("held, at the base's end", turn(20), 60)
+	if !slices.Equal(events, []string{"step_l 0.25"}) {
+		t.Errorf("events %v, want the base's alone", events)
+	}
+
+	for _, o := range []animcore.NLAOptions{{Hold: true, Loop: true}, {Hold: true, EaseOut: 0.1}, {Loop: true, Offset: 1}, {AddRef: animcore.NLAAddRefDelta}} {
+		o.Base, o.Overlay, o.FPS, o.Weight = "base", "over", 20, 1
+		if _, _, err := animrootmotion.LayerClips(doc, o); err == nil {
+			t.Errorf("%+v did not fail", o)
 		}
 	}
 }

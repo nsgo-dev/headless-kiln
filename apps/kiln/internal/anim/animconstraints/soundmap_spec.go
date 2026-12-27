@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
-// SoundMapFormat describes the kiln soundbake -maps file, reflected from the Go type ParseSoundMapYAML decodes, for kiln spec soundmap.
+// SoundMapFormat describes the kiln audiobake -maps file, reflected from the Go type ParseSoundMapYAML decodes, for kiln spec soundmap.
 func SoundMapFormat() (*formspec.Format, error) {
 	root, _, err := formspec.FromStruct(reflect.TypeFor[soundMapEntry](), formspec.StructOptions{
 		Name: func(string) string { return "Map" },
@@ -21,7 +21,7 @@ func SoundMapFormat() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "soundmap",
-		Title: "kiln soundmap: *.soundmap.yaml, channels a sound's envelope keys, each with its own range (Blender's Sound to Samples); bake with kiln soundbake <model> -sound <file.wav> -maps <file> -o out.glb",
+		Title: "kiln soundmap: *.soundmap.yaml, channels a sound's envelope keys, each with its own range (Blender's Sound to Samples); bake with kiln audiobake <model> -sound <file.wav> -signal band -maps <file> -o out.glb",
 		Notes: []string{
 			"Types: s string, n number. ! required, =default. The envelope runs from 0, silent, to 1, full scale, mapped linearly onto min..max.",
 		},

@@ -265,7 +265,7 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "texcolorize", "-sat-scale", "2"); !strings.Contains(stderr, "-sat-scale is now -saturation\n") {
 		t.Errorf("kiln texcolorize -sat-scale: stderr %q lacks the hint", stderr)
 	}
-	for _, args := range [][]string{{"animblend", "-mode", "crossfade"}, {"animspeed", "-reverse"}, {"clip", "retime", "-speed", "2"}, {"rigcheck", "-fix"}, {"rigcheck", "-o", "x.glb"}} {
+	for _, args := range [][]string{{"animadd", "-mode", "apply"}, {"animspeed", "-reverse"}, {"clip", "retime", "-speed", "2"}, {"rigcheck", "-fix"}, {"rigcheck", "-o", "x.glb"}} {
 		code, stdout, stderr := clitest1.RunCapture(t, append(args, "-json")...)
 		old := args[slices.IndexFunc(args, func(s string) bool { return s[0] == '-' })]
 		if want := old + " was removed: " + clikit.RemovedFlags[args[0]][old[1:]]; code != clicore.ExitUsage || !strings.Contains(stderr, want) || !strings.Contains(stdout, old+" was removed: ") {

@@ -158,7 +158,7 @@ root:
 func TestClipGraphLayerFootsteps(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk", "-in-place", "-cadence", "120")
-	clitest3.ClipRun(t, dir, "mirror", "-clip", "walk", "-name", "opposite")
+	clitest3.ClipMirror(t, dir, "walk", "opposite")
 	graph := filepath.Join(dir, "steps.animgraph.yaml")
 	clitest1.WriteTestFile(t, graph, `type: animgraph
 version: 1
