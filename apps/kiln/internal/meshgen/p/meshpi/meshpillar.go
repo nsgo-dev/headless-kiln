@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshpillarCommand = &clikit.Command{
+var MeshpillarCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpillar",
-	Summary: "Generate modular architectural column and pillar GLBs (doric, square, octagon, broken, scifi)",
+	Summary: "Generate modular architectural column and pillar GLBs (doric, square, octagon, broken, scifi), and ruined pillars: a classical column, a dungeon pier and an Egyptian temple column",
 	Define:  mplrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"ruined-classical", "classical"}, {"ruined-dungeon", "dungeon"}, {"ruined-egyptian", "egyptian"}},
+	Command: mrplCommand,
+})
 
 type mplrResult struct {
 	clikit.Result

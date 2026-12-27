@@ -52,7 +52,7 @@ func defineTrap(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&trapType, "type", sceneprop.DefaultTrapType, "trap `type`: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade")
+	fs.StringVar(&trapType, "type", sceneprop.DefaultTrapType, "trap `type`: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade; kiln gen mesh darttrap is the full version of dart-wall, kiln gen mesh spikewall of spike-trap, kiln gen mesh pendulumtrap of pendulum-axe and kiln gen mesh portcullis of portcullis")
 	fs.StringVar(&theme, "theme", sceneprop.DefaultTrapTheme, "material `theme`: dungeon, temple, scifi, or industrial")
 	fs.Float64Var(&armed, "armed", sceneprop.DefaultTrapArmed, "mechanism preview `state` in [0, 1] driving the movable glTF node transform")
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultTrapScale, "uniform scale `factor` applied to the trap")

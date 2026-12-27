@@ -37,7 +37,7 @@ func mstgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "stage `style`: concert, ring, medieval, podium, or dj")
+	fs.StringVar(&style, "style", defaults.Style, "stage `style`: concert, ring, medieval, podium, or dj; kiln gen mesh boxing is the full version of ring and kiln gen mesh podium of podium")
 	fs.Float64Var(&width, "width", defaults.Width, "stage footprint `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "stage footprint `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "truss or canopy `height` in meters (0 uses style default)")

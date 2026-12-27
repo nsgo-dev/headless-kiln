@@ -87,7 +87,7 @@ func mskiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mskiDefaultPreset, "ski prop `style`: alpine, vintage, chairlift, rack, slalom, or jumpramp")
+	fs.StringVar(&preset, "style", mskiDefaultPreset, "ski prop `style`: alpine, vintage, chairlift, rack, slalom, or jumpramp; kiln gen mesh skirack is the full version of rack and kiln gen mesh chairlift of chairlift")
 	fs.Float64Var(&scale, "scale", mskiDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&poles, "poles", mskiDefaultPoles, "include ski poles, twin slalom gate poles, or jump guide flags")
 	fs.IntVar(&pairs, "pairs", mskiDefaultPairs, "number of ski `pairs` in rack style (1..5)")

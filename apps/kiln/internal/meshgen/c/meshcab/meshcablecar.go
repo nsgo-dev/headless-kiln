@@ -81,7 +81,7 @@ func mcbcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcbcrDefaultStyle, "cable car `style`: street, aerial, or funicular")
+	fs.StringVar(&style, "style", mcbcrDefaultStyle, "cable car `style`: street, aerial, or funicular; kiln gen mesh gondolalift is the full version of aerial")
 	fs.Float64Var(&width, "width", 0, "optional overall width in `metres` (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "optional overall depth in `metres` (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "optional overall height in `metres` (0 uses style default: 3.15m street, 6.2m aerial, 3.65m funicular)")

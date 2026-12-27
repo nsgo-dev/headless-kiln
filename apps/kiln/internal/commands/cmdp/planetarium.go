@@ -58,7 +58,7 @@ func plntDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenepreflight.DefaultPlanetariumType,
-		fmt.Sprintf("planetarium prop `preset`: %s", strings.Join(scenepreflight.PlanetariumTypes(), ", ")))
+		fmt.Sprintf("planetarium prop `preset`: %s; kiln gen mesh planetarium makes one star projector with its own controls", strings.Join(scenepreflight.PlanetariumTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenepreflight.DefaultPlanetariumStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenepreflight.PlanetariumStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

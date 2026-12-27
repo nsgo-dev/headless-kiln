@@ -92,7 +92,7 @@ func mplptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mplptDefaultStyle, "pulpit `style`: cathedral, gothic, or rostrum")
+	fs.StringVar(&style, "style", mplptDefaultStyle, "pulpit `style`: cathedral, gothic, or rostrum; kiln gen mesh podium makes lecterns and award podiums")
 	fs.Float64Var(&width, "width", 0, "overall pulpit `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall pulpit `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall pulpit `height` in meters (0 uses style default)")

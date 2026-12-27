@@ -37,7 +37,7 @@ func sktpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&kind, "type", string(authorcore.DefaultSkateparkKind),
-		fmt.Sprintf("skatepark prop `type`: %s", strings.Join(authorcore.SkateparkKinds(), ", ")))
+		fmt.Sprintf("skatepark prop `type`: %s; kiln gen mesh skatepark makes one obstacle with its own controls", strings.Join(authorcore.SkateparkKinds(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses type default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses type default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses type default)")

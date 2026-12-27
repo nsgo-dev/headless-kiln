@@ -13,18 +13,13 @@ var Generators = []*clikit.Command{
 	MeshstagecurtainCommand,
 	MeshstarfighterCommand,
 	MeshstasisCommand,
-	MeshstasisvatCommand,
 	MeshstatueCommand,
 	MeshsteamengineCommand,
 	MeshsteamshipCommand,
-	MeshstocksCommand,
-	MeshstonearchCommand,
 	MeshstonehengeCommand,
-	MeshstreetbenchCommand,
 	MeshstreetcarCommand,
 	MeshstreetlampCommand,
 	MeshstreetsweeperCommand,
-	MeshstreetvendorCommand,
 	MeshstrengthtesterCommand,
 }
 

@@ -9,11 +9,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshkioskCommand = &clikit.Command{
+var MeshkioskCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshkiosk",
-	Summary: "Generate procedural street-vendor kiosks and food stalls (yatai, newsstand, ticket, foodcart, cyberpunk) with awnings, glowing signs/lanterns, and optional customer stools",
+	Summary: "Generate procedural street-vendor kiosks and food stalls (yatai, newsstand, ticket, foodcart, cyberpunk) with awnings, glowing signs/lanterns, and optional customer stools, and detailed street vendor carts: a ramen yatai, a neon noodle bar and a crepe cart",
 	Define:  mkskDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"ramen-yatai", "yatai"}, {"noodle-bar", "cyberpunk"}, {"crepe", "crepe"}},
+	Command: mstvCommand,
+})
 
 type mkskResult struct {
 	clikit.Result
@@ -36,7 +39,7 @@ func mkskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "kiosk `style`: yatai, newsstand, ticket, foodcart, or cyberpunk; kiln gen mesh newsstand is the full version of newsstand")
+	fs.StringVar(&style, "style", defaults.Style, "kiosk `style`: yatai, newsstand, ticket, foodcart, or cyberpunk; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart")
 	fs.Float64Var(&width, "width", defaults.Width, "kiosk `width` in metres (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "kiosk `depth` in metres (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "kiosk `height` in metres (0 uses style default)")

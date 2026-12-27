@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/g/meshga"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -81,7 +81,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mhbcDefaultPreset, "harbor crane `style`: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color")
+	fs.StringVar(&preset, "style", mhbcDefaultPreset, "harbor crane `style`: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color; kiln gen mesh crane makes tower and workshop cranes")
 	fs.Float64Var(&scale, "scale", mhbcDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&container, "container", true, "include suspended cargo container or crate on spreader")
 	fs.Float64Var(&boomAngle, "boom-angle", 0, "jib elevation `degrees` on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the style default (45, 32, 42)")
@@ -114,7 +114,7 @@ func mhbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 					return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 				}
 			}
-			return meshga.RunGantryCrane(a, meshga.GantryCraneArgs{
+			return meshcr.RunGantryCrane(a, meshcr.GantryCraneArgs{
 				Preset: preset, Set: set, Width: port.width, Depth: port.depth, Height: port.height, Trolley: trolley, Hoist: port.hoist, Lit: port.lit, Seed: seed, Out: outPath, JSON: asJSON,
 			})
 		}

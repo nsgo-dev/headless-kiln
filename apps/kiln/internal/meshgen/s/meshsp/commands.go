@@ -12,7 +12,6 @@ var Generators = []*clikit.Command{
 	MeshspeakerstackCommand,
 	MeshspearCommand,
 	MeshspeedboatCommand,
-	MeshspellbookCommand,
 	MeshspellcircleCommand,
 	MeshsphinxCommand,
 	MeshspikewallCommand,

@@ -85,7 +85,7 @@ func mhwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhwgDefaultStyle, "wagon `style`: haywagon, buckboard, or carriage")
+	fs.StringVar(&style, "style", mhwgDefaultStyle, "wagon `style`: haywagon, buckboard, or carriage; kiln gen mesh wagon makes covered wagons and caravans")
 	fs.Float64Var(&width, "width", 0, "wagon body `width` in meters (0 uses style default, otherwise 0.8..3.2)")
 	fs.Float64Var(&depth, "depth", 0, "wagon body `depth` in meters (0 uses style default, otherwise 1.5..6.0)")
 	fs.Float64Var(&height, "height", 0, "overall wagon `height` in meters (0 uses style default, otherwise 1.0..4.0)")

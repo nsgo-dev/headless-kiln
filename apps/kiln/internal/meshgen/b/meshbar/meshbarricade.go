@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbarricadeCommand = &clikit.Command{
+var MeshbarricadeCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbarricade",
-	Summary: "Generate tactical cover and defensive barricade GLBs (sandbag, jersey, spikes, sawhorse, scifi)",
+	Summary: "Generate tactical cover and defensive barricade GLBs (sandbag, jersey, spikes, sawhorse, scifi), and barricade walls: a concrete T-wall, a sandbag post and a row of riot shields",
 	Define:  mbrcDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"t-wall", "concrete"}, {"sandbag-post", "sandbag"}, {"riot-shield", "scifi"}},
+	Command: mbrcwCommand,
+})
 
 type mbrcResult struct {
 	clikit.Result

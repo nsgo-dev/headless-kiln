@@ -78,7 +78,7 @@ func mpcrPopDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mpcrDefaultPreset, "popcorn prop `style`: cart, cinema, tabletop, cottoncandy, fairground, or buckets")
+	fs.StringVar(&preset, "style", mpcrDefaultPreset, "popcorn prop `style`: cart, cinema, tabletop, cottoncandy, fairground, or buckets; kiln gen mesh cottoncandy is the full version of cottoncandy")
 	fs.Float64Var(&scale, "scale", mpcrDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mpcrDefaultLit, "include warm interior heating lamp and backlit marquee glow")
 	fs.IntVar(&buckets, "buckets", mpcrDefaultBuckets, "number of striped popcorn boxes or cones on side tray (0..5)")

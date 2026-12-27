@@ -37,7 +37,7 @@ func mgthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "gatehouse `style`: castle, drawbridge, palisade, eastern, or scifi")
+	fs.StringVar(&style, "style", string(defaults.Style), "gatehouse `style`: castle, drawbridge, palisade, eastern, or scifi; kiln gen mesh drawbridge is the full version of drawbridge")
 	fs.Float64Var(&width, "width", defaults.Width, "overall gatehouse span in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "tower parapet height in `metres` (> 0)")
 	fs.Float64Var(&open, "open", defaults.Open, "gate/portcullis/drawbridge opening `factor` in [0, 1] (0 = sealed shut, 1 = fully open)")

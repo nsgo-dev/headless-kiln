@@ -47,7 +47,7 @@ func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "yacht `style`: superyacht, sport, sailing, runabout, or catamaran")
+	fs.StringVar(&preset, "style", defaults.Preset, "yacht `style`: superyacht, sport, sailing, runabout, or catamaran; kiln gen mesh sailboat is the full version of sailing and kiln gen mesh catamaran of catamaran")
 	fs.Float64Var(&length, "length", 0, "overall yacht `length` in meters (0 uses style default)")
 	fs.Float64Var(&beam, "beam", 0, "hull `beam` width in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "hull and cabin `height` in meters (0 uses style default)")

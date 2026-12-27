@@ -148,7 +148,6 @@ var kitGenerators = []*cliassemble2.Command{
 	cliassemble2.FromKit(cmdr.RangerCommand),
 	cliassemble2.FromKit(cmdr.RecordshopCommand),
 	cliassemble2.FromKit(cmdr.RuinsCommand),
-	cliassemble2.FromKit(cmdsa.SanctuaryCommand),
 	cliassemble2.FromKit(cmdsa.SawmillCommand),
 	cliassemble2.FromKit(cmdsc.ScaffoldCommand),
 	cliassemble2.FromKit(cmdsc.SchoolCommand),

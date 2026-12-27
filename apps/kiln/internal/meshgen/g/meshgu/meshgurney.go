@@ -27,11 +27,14 @@ const (
 	mgnyDefaultSeed    = int64(1)
 )
 
-var MeshgurneyCommand = &clikit.Command{
+var MeshgurneyCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshgurney",
-	Summary: "Generate procedural hospital gurney, ambulance cot, ICU bed, morgue table, abandoned gurney, and sci-fi medbay biobed GLBs",
+	Summary: "Generate procedural hospital gurney, ambulance cot, ICU bed, morgue table, abandoned gurney, and sci-fi medbay biobed GLBs, and beds sized in meters: a diagnostic medbay bed, a hospital ward bed and a field cot",
 	Define:  mgnyDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"biobed", "biobed"}, {"ward", "icu"}, {"field-cot", "field"}},
+	Command: mmdbbCommand,
+})
 
 type mgnyOptions struct {
 	Preset  string
@@ -74,7 +77,7 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mgnyDefaultPreset, "gurney `style`: er, ambulance, icu, morgue, abandoned, or scifi; kiln gen mesh medbaybed is the full version of icu and scifi, with a field cot and its size in meters")
+	fs.StringVar(&preset, "style", mgnyDefaultPreset, "gurney `style`: er, ambulance, icu, morgue, abandoned, or scifi")
 	fs.Float64Var(&scale, "scale", mgnyDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&rails, "rails", mgnyDefaultRails, "raise chrome or molded side safety guardrails")
 	fs.BoolVar(&iv, "iv", mgnyDefaultIV, "include attached corner IV drip pole and hanging saline bag")

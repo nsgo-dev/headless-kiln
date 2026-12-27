@@ -7,9 +7,7 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	MeshconfessionalCommand,
 	MeshconsoleCommand,
-	MeshconsoledeskCommand,
 	MeshcontainerCommand,
 	MeshcontrolpanelCommand,
 	MeshconveyorCommand,
-	MeshconveyorsortCommand,
 }

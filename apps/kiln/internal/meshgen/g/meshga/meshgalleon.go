@@ -31,11 +31,14 @@ const (
 	mgalnMaxDim = 250.0
 )
 
-var MeshgalleonCommand = &clikit.Command{
+var MeshgalleonCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshgalleon",
-	Summary: "Generate procedural Age-of-Sail tall ship galleon GLBs (pirate, royal, treasure)",
+	Summary: "Generate procedural Age-of-Sail tall ship galleon GLBs (pirate, royal, treasure), and pirate ships: a weathered pirate galleon, a two-masted brigantine and a haunted ghost ship",
 	Define:  mgalnDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"pirate-galleon", "galleon"}, {"brigantine", "brigantine"}, {"ghost", "ghost"}},
+	Command: mprshCommand,
+})
 
 type mgalnOptions struct {
 	Style  string
@@ -83,7 +86,7 @@ func mgalnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgalnDefaultStyle, "galleon `style`: pirate, royal, or treasure; kiln gen mesh pirateship makes a weathered galleon, a brigantine and a ghost ship, and kiln gen mesh ship a simple low-poly galleon")
+	fs.StringVar(&style, "style", mgalnDefaultStyle, "galleon `style`: pirate, royal, or treasure; kiln gen mesh ship makes a simple low-poly galleon")
 	fs.Float64Var(&width, "width", 0, "overall ship beam and yardarm width in `metres` (0 = style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall ship length in `metres` (0 = style default)")
 	fs.Float64Var(&height, "height", 0, "overall ship mast height in `metres` (0 = style default)")

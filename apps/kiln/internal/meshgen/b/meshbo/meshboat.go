@@ -40,7 +40,7 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "watercraft style: rowboat, canoe, longboat, raft, skiff, or one of "+strings.Join(mrwbtStyleNames, ", ")+", the clinker harbor dinghy, the flat-bottomed river skiff and the swan-prow fantasy shallop with paired oars, where -beam and -length take "+fmt.Sprintf("%v..%v", mrwbtMinDim, mrwbtMaxDim)+" and default to the style's size")
+	fs.StringVar(&style, "style", defaults.Style, "watercraft style: rowboat, canoe, longboat, raft, skiff, or one of "+strings.Join(mrwbtStyleNames, ", ")+", the clinker harbor dinghy, the flat-bottomed river skiff and the swan-prow fantasy shallop with paired oars, where -beam and -length take "+fmt.Sprintf("%v..%v", mrwbtMinDim, mrwbtMaxDim)+" and default to the style's size; kiln gen mesh canoe is the full version of canoe and kiln gen mesh raft of raft")
 	fs.Float64Var(&length, "length", defaults.Length, "overall boat length along Z in `metres` (> 0)")
 	fs.Float64Var(&beam, "beam", defaults.Beam, "maximum hull width along X in `metres` (> 0)")
 	fs.BoolVar(&oars, "oars", defaults.Oars, "add a pair of resting wooden oars or paddles")

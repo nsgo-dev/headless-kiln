@@ -89,7 +89,7 @@ func mplntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mplntDefaultStyle, "planetarium projector `style`: zeiss, compact, or scifi")
+	fs.StringVar(&style, "style", mplntDefaultStyle, "planetarium projector `style`: zeiss, compact, or scifi; kiln gen kit planetarium makes the dome's seating and exhibits")
 	fs.Float64Var(&width, "width", mplntDefaultWidth, "overall footprint `width` in meters (0.40..20)")
 	fs.Float64Var(&depth, "depth", mplntDefaultDepth, "overall footprint `depth` in meters (0.40..20)")
 	fs.Float64Var(&height, "height", mplntDefaultHeight, "overall projector `height` in meters (0.40..20)")

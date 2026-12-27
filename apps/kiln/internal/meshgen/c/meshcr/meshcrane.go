@@ -10,11 +10,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshcraneCommand = &clikit.Command{
+var MeshcraneCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcrane",
-	Summary: "Generate procedural structural cranes (tower, harbor, gantry, jib, derrick) with multi-material PBR and slewable hoist",
+	Summary: "Generate procedural structural cranes (tower, harbor, gantry, jib, derrick) with multi-material PBR and slewable hoist, construction tower cranes (hammerhead, luffing, portal, skyscraper), a shipyard rail gantry and a factory gantry crane",
 	Define:  mcrnDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"hammerhead", "hammerhead"}, {"luffing", "luffing"}, {"portal-tower", "gantry"}, {"skyscraper", "skyscraper"}, {"rail-gantry", "rail-gantry"}},
+	Command: mcrntwCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"factory-gantry", "factory"}},
+	Command: mgntcCommand,
+})
 
 type mcrnResult struct {
 	clikit.Result
@@ -37,7 +43,7 @@ func mcrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "crane `style`: tower, harbor, gantry, jib, or derrick")
+	fs.StringVar(&style, "style", defaults.Style, "crane `style`: tower, harbor, gantry, jib, or derrick; kiln gen mesh harborcrane is the full version of harbor; kiln gen mesh bridgecrane makes overhead beam cranes")
 	fs.Float64Var(&height, "height", defaults.Height, "mast `height` in metres (0 = style default: 12.0 tower, 5.5 harbor/gantry/derrick, 3.5 jib)")
 	fs.Float64Var(&reach, "reach", defaults.Reach, "boom/jib horizontal `reach` in metres (0 = style default: 10.0 tower, 4.0 harbor, 6.0 gantry, 3.5 jib, 6.5 derrick)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "upper jib/spreader slew rotation `degrees` around +Y")

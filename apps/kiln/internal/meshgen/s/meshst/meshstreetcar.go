@@ -18,11 +18,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshstreetcarCommand = &clikit.Command{
+var MeshstreetcarCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshstreetcar",
-	Summary: "Generate procedural streetcar and urban tram GLBs (vintage, euro, modern, doubledecker, cyber, wrecked)",
+	Summary: "Generate procedural streetcar and urban tram GLBs (vintage, euro, modern, doubledecker, cyber, wrecked), and detailed tramcars: a modern low-floor tram, a Lisbon tram and a double-deck tram with pantographs",
 	Define:  mstrcDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"modern-lowfloor", "modern"}, {"lisbon", "lisbon"}, {"doubledeck-pantograph", "doubledeck"}},
+	Command: mtrmcCommand,
+})
 
 const (
 	mstrcDefaultPreset = "vintage"

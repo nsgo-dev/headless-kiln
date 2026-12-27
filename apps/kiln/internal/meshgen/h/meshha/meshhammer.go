@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshhammerCommand = &clikit.Command{
+var MeshhammerCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshhammer",
-	Summary: "Generate procedural RPG warhammer, dwarven maul, flanged mace, sledge, and sci-fi gravity hammer GLBs",
+	Summary: "Generate procedural RPG warhammer, dwarven maul, flanged mace, sledge, and sci-fi gravity hammer GLBs, and ornate medieval, dwarven, Nordic, colossal, paladin and rack-mounted warhammers",
 	Define:  mhmrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"medieval", "medieval"}, {"dwarven", "dwarven"}, {"nordic", "nordic"}, {"colossal", "colossal"}, {"paladin", "paladin"}, {"stand", "stand"}},
+	Command: mwhmCommand,
+})
 
 type mhmrResult struct {
 	clikit.Result
@@ -37,7 +40,7 @@ func mhmrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "weapon `style`: warhammer, maul, mace, sledge, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "weapon `style`: warhammer, maul, mace, sledge, or scifi; kiln gen mesh mace is the full version of mace")
 	fs.Float64Var(&length, "length", 0.95, "total weapon `length` in meters (> 0; defaults to 1.35 for maul/scifi when unset)")
 	fs.Float64Var(&headSize, "head-size", defaults.HeadSize, "head scale `multiplier` (0.5..2.0)")
 	fs.StringVar(&headColor, "head-color", defaults.HeadColor, "head metal `color` in #RRGGBB hex")

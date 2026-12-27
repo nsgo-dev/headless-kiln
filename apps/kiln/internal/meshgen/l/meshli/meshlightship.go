@@ -92,7 +92,7 @@ func mlshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mlshDefaultStyle, "vessel `style`: lightship, tugboat, or research")
+	fs.StringVar(&style, "style", mlshDefaultStyle, "vessel `style`: lightship, tugboat, or research; kiln gen mesh tugboat is the full version of tugboat")
 	fs.Float64Var(&width, "width", 0, "hull beam `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall vessel length/`depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall vessel `height` in meters (0 uses style default)")

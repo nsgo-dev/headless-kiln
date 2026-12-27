@@ -40,7 +40,7 @@ func mhydDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "hydrant `style`: american, european, industrial, bollard, or vintage")
+	fs.StringVar(&style, "style", defaults.Style, "hydrant `style`: american, european, industrial, bollard, or vintage; kiln gen mesh bollard is the full version of bollard")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
 	fs.BoolVar(&bolts, "bolts", defaults.Bolts, "add hex bolt heads around base and bonnet flanges")

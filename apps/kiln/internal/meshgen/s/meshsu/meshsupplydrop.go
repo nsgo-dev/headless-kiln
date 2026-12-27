@@ -32,11 +32,14 @@ const (
 	mspldMaxHeight = 4.5
 )
 
-var MeshsupplydropCommand = &clikit.Command{
+var MeshsupplydropCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshsupplydrop",
-	Summary: "Generate procedural airdrop and orbital tactical supply crate GLBs (military parachute pallet, battle-royale care package, sci-fi orbital drop pod)",
+	Summary: "Generate procedural airdrop and orbital tactical supply crate GLBs (military parachute pallet, battle-royale care package, sci-fi orbital drop pod), and an orbital drop crate on legs, a strapped airdrop pallet and a medical drop crate",
 	Define:  mspldDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"orbital-crate", "orbital"}, {"airdrop", "airdrop"}, {"medical", "medical"}},
+	Command: mdprcCommand,
+})
 
 type mspldOptions struct {
 	Style    string
@@ -102,7 +105,7 @@ func mspldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "supply drop `style`: military, carepackage, or orbital; kiln gen mesh dropcrate makes a lander crate on legs, a strapped airdrop pallet and a medical crate, with or without harness and beacon")
+	fs.StringVar(&style, "style", defaults.Style, "supply drop `style`: military, carepackage, or orbital")
 	fs.StringVar(&material, "material", defaults.Material, "material `preset`: default, olive, desert, arctic, crimson, cobalt, or titanium")
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 0.6..4.0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "target overall `depth` in meters (0 uses style default; 0.6..4.0)")

@@ -83,7 +83,7 @@ func mprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mprcDefaultStyle, "portcullis `style`: castle, dungeon, or fortress")
+	fs.StringVar(&style, "style", mprcDefaultStyle, "portcullis `style`: castle, dungeon, or fortress; kiln gen mesh gatehouse makes the building around one")
 	fs.Float64Var(&width, "width", mprcDefaultWidth, "overall archway `width` in meters (1.5..16)")
 	fs.Float64Var(&height, "height", mprcDefaultHeight, "overall archway `height` in meters (2.2..16)")
 	fs.Float64Var(&depth, "depth", mprcDefaultDepth, "stone wall `depth` in meters (0.5..6)")

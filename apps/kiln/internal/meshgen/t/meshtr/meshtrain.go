@@ -44,7 +44,7 @@ func mtrnTrainDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&style, "type", MeshtrainTypes[0], "rail vehicle `type`: "+strings.Join(MeshtrainTypes, ", "))
+	fs.StringVar(&style, "type", MeshtrainTypes[0], "rail vehicle `type`: "+strings.Join(MeshtrainTypes, ", ")+"; kiln gen mesh subwaytrain is the full version of metro")
 	fs.Float64Var(&length, "length", defaults.Length, "car `length` in metres (0 uses the type's default, around 11.0m)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate front headlamp and passenger cabin windows")
 	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "primary carbody sRGB `#RRGGBB` color (empty uses the type's default)")

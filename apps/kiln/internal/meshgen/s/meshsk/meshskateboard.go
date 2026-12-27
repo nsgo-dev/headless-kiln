@@ -44,7 +44,7 @@ func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "board `style`: street, longboard, retro, electric, or hoverboard")
+	fs.StringVar(&preset, "style", defaults.Preset, "board `style`: street, longboard, retro, electric, or hoverboard; kiln gen mesh hoverboard is the full version of hoverboard")
 	fs.Float64Var(&length, "length", 0, "deck `length` in meters (0.30..2.50; 0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "deck `width` in meters (0.10..0.60; 0 uses style default)")
 	fs.Float64Var(&thickness, "thickness", 0, "deck `thickness` in meters (0.005..0.08; 0 uses style default)")

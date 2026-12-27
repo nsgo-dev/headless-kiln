@@ -36,7 +36,7 @@ func mcarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "vehicle `style`: sedan, sports, suv, police, or hovercar")
+	fs.StringVar(&style, "style", string(defaults.Style), "vehicle `style`: sedan, sports, suv, police, or hovercar; kiln gen mesh policecar is the full version of police and kiln gen mesh hovercar of hovercar")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle length in `metres` (0 = realistic ~4.4m style default)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate headlights, taillights, and police lightbar or hover thrusters")
 	fs.StringVar(&bodyColor, "body-color", "", "optional painted car body sRGB `#RRGGBB` colour override")

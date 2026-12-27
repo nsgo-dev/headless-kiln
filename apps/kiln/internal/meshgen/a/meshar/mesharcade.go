@@ -42,7 +42,7 @@ func macdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "arcade `style`: upright, candy, cocktail, pinball, racing, one of "+strings.Join(marcbStyleNames, ", ")+", the woodgrain T-molding upright, sit-down candy cab and cyberpunk neon pod sized by -width, -depth and -height, or one of "+strings.Join(marbStyleNames, ", ")+", the classic marquee upright, Astro City candy cabinet with -stool and sit-down racing simulator pod")
+	fs.StringVar(&style, "style", defaults.Style, "arcade `style`: upright, candy, cocktail, pinball, racing, one of "+strings.Join(marcbStyleNames, ", ")+", the woodgrain T-molding upright, sit-down candy cab and cyberpunk neon pod sized by -width, -depth and -height, or one of "+strings.Join(marbStyleNames, ", ")+", the classic marquee upright, Astro City candy cabinet with -stool and sit-down racing simulator pod; kiln gen mesh pinball is the full version of pinball")
 	fs.IntVar(&players, "players", defaults.Players, "control `players` (1 or 2 joystick/button clusters on upright/candy/cocktail; player stations, default 2, with "+strings.Join(marbStyleNames, ", ")+")")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate emissive CRT screen and marquee (false = powered off); not with "+strings.Join(marbStyleNames, ", "))
 	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "cabinet body `color` in #RRGGBB hex (empty = style default)")

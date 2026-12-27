@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshdoghouseCommand = &clikit.Command{
+var MeshdoghouseCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshdoghouse",
-	Summary: "Generate procedural backyard wooden doghouse, cottage kennel, rabbit hutch, and modern pet pavilion GLBs",
+	Summary: "Generate procedural backyard wooden doghouse, cottage kennel, rabbit hutch, and modern pet pavilion GLBs, and a hound kennel, a medieval hunting kennel and a military K9 kennel with a chainlink run",
 	Define:  mdghDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"hound", "doghouse"}, {"medieval-kennel", "medieval"}, {"military-kennel", "military"}},
+	Command: mknlCommand,
+})
 
 type mdghResult struct {
 	clikit.Result

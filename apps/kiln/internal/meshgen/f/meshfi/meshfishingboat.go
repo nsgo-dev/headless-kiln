@@ -30,11 +30,14 @@ const (
 	mfshbMaxHeight = 24.0
 )
 
-var MeshfishingboatCommand = &clikit.Command{
+var MeshfishingboatCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshfishingboat",
-	Summary: "Generate procedural commercial fishing trawler, lobster boat, and wooden rowing dory GLBs",
+	Summary: "Generate procedural commercial fishing trawler, lobster boat, and wooden rowing dory GLBs, and a stern trawler, a shrimp trawler with outriggers and a wooden trawler with their booms out",
 	Define:  mfshbDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"stern-trawler", "stern"}, {"shrimp-trawler", "shrimp"}, {"wooden-trawler", "wooden"}},
+	Command: mtrwlCommand,
+})
 
 type mfshbOptions struct {
 	Style  string

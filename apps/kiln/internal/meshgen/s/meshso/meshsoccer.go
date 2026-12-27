@@ -116,7 +116,7 @@ func mscrSoccerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mscrDefaultPreset, "soccer prop `style`: regulation, futsal, street, training, dugout, or beach")
+	fs.StringVar(&preset, "style", mscrDefaultPreset, "soccer prop `style`: regulation, futsal, street, training, dugout, or beach; kiln gen mesh dugout is the full version of dugout")
 	fs.Float64Var(&width, "width", 0, "goal mouth `width` in meters (0 uses style default)")
 	fs.Float64Var(&goalHeight, "goal-height", 0, "goal crossbar `height` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "rear stanchion and net `depth` in meters (0 uses style default)")

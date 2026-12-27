@@ -33,11 +33,17 @@ const (
 	mcnvBedHeight = 0.85
 )
 
-var MeshconveyorCommand = &clikit.Command{
+var MeshconveyorCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshconveyor",
-	Summary: "Generate procedural industrial conveyor belt GLBs (straight, curve, incline, mining, scanner, scifi)",
+	Summary: "Generate procedural industrial conveyor belt GLBs (straight, curve, incline, mining, scanner, scifi), parcel sorting conveyors (diverter, incline, curve), an airport baggage carousel, a powered roller conveyor and a sci-fi cargo belt",
 	Define:  mcnvDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"diverter", "diverter"}, {"sort-incline", "incline"}, {"sort-curve", "curve"}},
+	Command: mcnvsCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"carousel", "carousel"}, {"powered-roller", "factory"}, {"scifi-cargo", "scifi"}},
+	Command: mbgblCommand,
+})
 
 type mcnvOptions struct {
 	Preset string

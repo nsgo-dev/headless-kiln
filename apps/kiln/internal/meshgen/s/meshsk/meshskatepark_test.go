@@ -201,7 +201,7 @@ func TestMeshSkateparkCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "skatepark"},
 		{"gen", "mesh", "skatepark", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "skatepark", "-style", "halfpipe", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-style", "nosuch", "-o", outPath},
 		{"gen", "mesh", "skatepark", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "skatepark", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "skatepark", "-depth", "0", "-o", outPath},

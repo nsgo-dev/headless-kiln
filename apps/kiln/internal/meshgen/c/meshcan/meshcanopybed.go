@@ -31,11 +31,14 @@ const (
 	mcnpbCylSegs = 16
 )
 
-var MeshcanopybedCommand = &clikit.Command{
+var MeshcanopybedCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcanopybed",
-	Summary: "Generate procedural four-poster canopy bed GLBs (royal, gothic, tropical)",
+	Summary: "Generate procedural four-poster canopy bed GLBs (royal, gothic, tropical), and royal beds: a four-poster, a Baroque, a gothic, an Oriental, a noble bed without a canopy and one on a dais",
 	Define:  mcnpbDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"fourposter", "fourposter"}, {"baroque", "baroque"}, {"gothic-tester", "gothic"}, {"oriental", "oriental"}, {"noble", "noble"}, {"dais", "dais"}},
+	Command: mrybCommand,
+})
 
 type mcnpbOptions struct {
 	Style  string

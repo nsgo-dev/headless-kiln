@@ -87,7 +87,7 @@ func mbdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mbdsDefaultStyle, "bandstand `style`: victorian, shell, or seaside")
+	fs.StringVar(&style, "style", mbdsDefaultStyle, "bandstand `style`: victorian, shell, or seaside; kiln gen mesh gazebo makes plain garden pavilions")
 	fs.Float64Var(&width, "width", mbdsDefaultWidth, "overall bandstand `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mbdsDefaultDepth, "overall bandstand `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mbdsDefaultHeight, "overall bandstand `height` in meters (> 0)")

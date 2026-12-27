@@ -93,7 +93,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mgdbPresetMilitary, "guard booth `style`: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding")
+	fs.StringVar(&preset, "style", mgdbPresetMilitary, "guard booth `style`: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding; kiln gen mesh tollbooth is the full version of toll")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&gate, "gate", true, "include adjacent striped drop-arm barrier gate (defaults false for sentry unless set)")
 	fs.Float64Var(&gateOpen, "gate-open", 0, "barrier arm raise `fraction` in [0, 1]: 1 raises the arm fully and turns the lane signals to open")

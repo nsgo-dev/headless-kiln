@@ -59,7 +59,7 @@ func crcsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&circusType, "type", sceneclinic.DefaultCircusType,
-		fmt.Sprintf("circus `preset`: %s", strings.Join(sceneclinic.CircusTypes(), ", ")))
+		fmt.Sprintf("circus `preset`: %s; kiln gen mesh circus makes one tent with its own controls", strings.Join(sceneclinic.CircusTypes(), ", ")))
 	fs.StringVar(&style, "finish", sceneclinic.DefaultCircusStyle,
 		fmt.Sprintf("visual `finish`: %s", strings.Join(sceneclinic.CircusStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

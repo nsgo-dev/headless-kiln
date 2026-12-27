@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -144,6 +145,82 @@ func TestWithStyles(t *testing.T) {
 		}
 		if want := fmt.Sprintf("{\n  \"style\": %q\n}\n", x.style); err != nil || ran != x.want || out.String() != want {
 			t.Errorf("%v: ran %q, %v, wrote %q; want %q and %q", x.args, ran, err, out.String(), x.want, want)
+		}
+	}
+}
+
+// TestWithStylesOfSeveralKinds holds a generator that several kinds were merged into, and that picks with -type, to each kind's own defaults and values, and to a help that says for each shared flag which kinds differ.
+func TestWithStylesOfSeveralKinds(t *testing.T) {
+	var ran string
+	kind := func(name, types, first, turn string, height float64) *Command {
+		return &Command{Name: name, Define: func(a *IO, fs *flag.FlagSet) func([]string) error {
+			typ := fs.String("type", first, name+" `type`: "+types)
+			h := fs.Float64("height", height, "height in `metres`")
+			angle := fs.Float64(turn, 0, "turn in `degrees`")
+			return func([]string) error {
+				if !strings.Contains(types, *typ) {
+					return Usagef("-type must be %s, got %q", types, *typ)
+				}
+				ran = fmt.Sprintf("%s %s height=%g %s=%g", name, *typ, *h, turn, *angle)
+				_, err := fmt.Fprintf(a.Stdout, "wrote it (type=%s, height=%g)\n", *typ, *h)
+				return err
+			}
+		}}
+	}
+	turret := kind("turret", "sentry (on legs) or dome", "sentry", "yaw", 2)
+	gun := Builder{Command: kind("gun", "sentry or plasma", "sentry", "yaw", 5), Styles: [][2]string{{"tripod", "sentry"}, {"plasma", "plasma"}}}
+	c := WithStyles(turret, gun,
+		Builder{Command: kind("laser", "sentry", "sentry", "aim", 5), Styles: [][2]string{{"laser", "sentry"}}},
+	)
+	fs := flag.NewFlagSet("", flag.ContinueOnError)
+	c.Define(&IO{}, fs)
+	for name, want := range map[string]string{
+		"type":   "turret `type`: sentry (on legs) or dome; or tripod, plasma or laser",
+		"height": "height in `metres`; for -type tripod or plasma: height in metres, default 5; for -type laser: height in metres, default 5",
+		"yaw":    "turn in `degrees`; for -type sentry or dome and -type tripod or plasma",
+		"aim":    "turn in `degrees`; for -type laser",
+	} {
+		if got := fs.Lookup(name).Usage; got != want {
+			t.Errorf("-%s: usage %q, want %q", name, got, want)
+		}
+	}
+	for _, name := range []string{"dome", "plasma"} { // a style of the generator, and one of another kind
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("a second style named %s does not panic", name)
+				}
+			}()
+			WithStyles(turret, gun, Builder{Command: kind("laser", "laser", "laser", "aim", 5), Styles: [][2]string{{name, "laser"}}}).Define(&IO{}, flag.NewFlagSet("", flag.ContinueOnError))
+		}()
+	}
+	for _, x := range []struct {
+		args            []string
+		want, out, fail string
+	}{
+		{want: "turret sentry height=2 yaw=0", out: "wrote it (type=sentry, height=2)\n"},
+		{args: []string{"-type", "tripod", "-yaw", "9"}, want: "gun sentry height=5 yaw=9", out: "wrote it (type=tripod, height=5)\n"},
+		{args: []string{"-type", "laser", "-height", "3", "-aim", "9"}, want: "laser sentry height=3 aim=9", out: "wrote it (type=laser, height=3)\n"},
+		{args: []string{"-type", "laser", "-yaw", "9"}, fail: "-yaw is for -type sentry or dome and -type tripod or plasma, not for -type laser"},
+		{args: []string{"-type", "tank"}, fail: `-type must be sentry (on legs) or dome, got "tank"; or -type tripod, plasma or laser`},
+	} {
+		ran = ""
+		var out bytes.Buffer
+		fs := flag.NewFlagSet("", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		run := c.Define(&IO{Stdout: &out}, fs)
+		if err := fs.Parse(x.args); err != nil {
+			t.Fatal(err)
+		}
+		err := run(fs.Args())
+		if x.fail != "" {
+			if _, ok := errors.AsType[*UsageError](err); !ok || err.Error() != x.fail || ran != "" {
+				t.Errorf("%v: error %v, ran %q; want the usage error %q", x.args, err, ran, x.fail)
+			}
+			continue
+		}
+		if err != nil || ran != x.want || out.String() != x.out {
+			t.Errorf("%v: ran %q, %v, wrote %q; want %q and %q", x.args, ran, err, out.String(), x.want, x.out)
 		}
 	}
 }

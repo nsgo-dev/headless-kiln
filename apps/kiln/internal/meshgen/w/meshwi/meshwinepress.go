@@ -79,7 +79,7 @@ func mwnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mwnpDefaultStyle, "press `style`: basket (vineyard stave basket), beam (monastery lever-beam), or olive (Roman stone basin)")
+	fs.StringVar(&style, "style", mwnpDefaultStyle, "press `style`: basket (vineyard stave basket), beam (monastery lever-beam), or olive (Roman stone basin); kiln gen mesh olivepress is the full version of olive")
 	fs.Float64Var(&width, "width", 0, "target overall `width` along X in meters (0 = style default; 0.4..8.0)")
 	fs.Float64Var(&depth, "depth", 0, "target overall `depth` along Z in meters (0 = style default; 0.4..8.0)")
 	fs.Float64Var(&height, "height", 0, "target overall `height` along Y in meters (0 = style default; 0.4..8.0)")

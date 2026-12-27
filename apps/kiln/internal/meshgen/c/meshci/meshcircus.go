@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshcircusCommand = &clikit.Command{
+var MeshcircusCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcircus",
-	Summary: "Generate procedural circus tent and pavilion GLB landmarks (bigtop, twinpole, royal, haunted, bazaar)",
+	Summary: "Generate procedural circus tent and pavilion GLB landmarks (bigtop, twinpole, royal, haunted, bazaar), and a big top with a lit entrance arch, a tournament pavilion and a sideshow tent",
 	Define:  mcrcDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"bigtop-arch", "bigtop"}, {"pavilion", "pavilion"}, {"sideshow", "sideshow"}},
+	Command: mcctCommand,
+})
 
 type mcrcResult struct {
 	clikit.Result
@@ -43,7 +46,7 @@ func mcrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "tent `style`: bigtop, twinpole, royal, haunted, or bazaar")
+	fs.StringVar(&preset, "style", defaults.Preset, "tent `style`: bigtop, twinpole, royal, haunted, or bazaar; kiln gen kit circus makes the ring, props and ground around one")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "tent base `radius` in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "side wall eave `height` in meters (> 0)")
 	fs.Float64Var(&peakHeight, "peak-height", defaults.PeakHeight, "roof peak `height` in meters (> wall-height)")

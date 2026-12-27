@@ -78,7 +78,7 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mpmpDefaultPreset, "pump `style`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here)")
+	fs.StringVar(&preset, "style", mpmpDefaultPreset, "pump `style`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here); kiln gen mesh fuelpump is the full version of gas")
 	fs.Float64Var(&scale, "scale", mpmpDefaultScale, "uniform mesh `scale` factor (0.05..50)")
 	fs.BoolVar(&hose, "hose", mpmpDefaultHose, "include fuel, suction, or transfer hose and nozzle")
 	fs.BoolVar(&gauges, "gauges", mpmpDefaultGauges, "include pressure or flow dials and readouts")

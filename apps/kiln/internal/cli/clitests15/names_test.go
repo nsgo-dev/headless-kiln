@@ -606,7 +606,7 @@ func TestStaleNamesAreFound(t *testing.T) {
 	}{
 		{clicore.Merged{Name: "animextract", Into: "animfilter", How: "-mask a is -include '*a*'"}, false},
 		{clicore.Merged{Name: "animextract", Into: "animfilter", How: "-mask a is -joints '*a*' and -name keeps its name"}, true},
-		{clicore.Merged{Name: "meshcraneboom", Into: "gen mesh cranetower", How: "-yaw is -slew on cranetruck"}, false},
+		{clicore.Merged{Name: "meshcraneboom", Into: "gen mesh crane", How: "-yaw is -slew on cranetruck"}, false},
 		{clicore.Merged{Name: "posebake", Into: "pose", How: "-frame wins over -time"}, false},
 		{clicore.Merged{Name: "posebake", Into: "pose", How: "-time is -t"}, true},
 	} {

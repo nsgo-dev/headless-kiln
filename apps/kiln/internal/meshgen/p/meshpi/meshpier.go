@@ -10,11 +10,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshpierCommand = &clikit.Command{
+var MeshpierCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpier",
-	Summary: "Generate procedural waterfront pier, boardwalk, wharf, boathouse dock, and stone breakwater GLBs (fishing, boardwalk, wharf, boathouse, stone)",
+	Summary: "Generate procedural waterfront pier, boardwalk, wharf, boathouse dock, and stone breakwater GLBs (fishing, boardwalk, wharf, boathouse, stone), fishing piers with props, and docks: a roped pier, a jetty, a T-dock, a floating pontoon and a stone quay",
 	Define:  mpirDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"coastal", "coastal"}, {"bait-shack", "boardwalk"}, {"lake", "lake"}},
+	Command: mfprCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"roped", "pier"}, {"jetty", "jetty"}, {"tdock", "tdock"}, {"pontoon", "pontoon"}, {"quay", "quay"}},
+	Command: mdckCommand,
+})
 
 type mpirResult struct {
 	clikit.Result
@@ -43,7 +49,7 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "pier `style`: fishing, boardwalk, wharf, boathouse, or stone")
+	fs.StringVar(&preset, "style", defaults.Preset, "pier `style`: fishing, boardwalk, wharf, boathouse, or stone; kiln gen mesh floatingdock makes marina floats, barrel rafts and swim platforms, kiln gen mesh jetty makes breakwaters, and kiln gen kit dock makes a waterfront with a boathouse, a crane and buoys")
 	fs.Float64Var(&length, "length", defaults.Length, "overall pier `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "pier deck `width` in meters (> 0)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "deck surface `height` above waterline Y=0 in meters (> 0)")

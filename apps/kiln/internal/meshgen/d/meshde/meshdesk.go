@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshdeskCommand = &clikit.Command{
+var MeshdeskCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshdesk",
-	Summary: "Generate procedural executive, scholar, school, computer, and sci-fi console desk GLBs",
+	Summary: "Generate procedural executive, scholar, school, computer, and sci-fi console desk GLBs, and office desks: executive, standing with two monitors and noir detective",
 	Define:  mdskDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"executive-office", "executive"}, {"standing", "standing"}, {"detective", "detective"}},
+	Command: mdskoCommand,
+})
 
 type mdskResult struct {
 	clikit.Result
@@ -39,7 +42,7 @@ func mdskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "desk `style`: executive, scholar, school, computer, or console")
+	fs.StringVar(&style, "style", defaults.Style, "desk `style`: executive, scholar, school, computer, or console; kiln gen mesh console is the full version of console")
 	fs.Float64Var(&width, "width", defaults.Width, "overall desk `width` in meters (0.6..4.0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall desk `depth` in meters (0.4..2.0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall desktop `height` in meters (0.45..1.3)")

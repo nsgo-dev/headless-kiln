@@ -84,7 +84,7 @@ func mcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrgtDefaultStyle, "truck `style`: military, boxvan, or scifi")
+	fs.StringVar(&style, "style", mcrgtDefaultStyle, "truck `style`: military, boxvan, or scifi; kiln gen mesh boxtruck is the full version of boxvan")
 	fs.Float64Var(&length, "length", 0, "overall truck `length` along Z in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall truck `width` along X in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall truck `height` along Y in meters (0 uses style default)")

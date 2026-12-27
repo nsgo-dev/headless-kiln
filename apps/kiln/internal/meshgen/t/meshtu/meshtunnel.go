@@ -39,7 +39,7 @@ func mtnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "tunnel `style`: mine, sewer, metro, highway, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "tunnel `style`: mine, sewer, metro, highway, or scifi; kiln gen mesh sewer is the full version of sewer")
 	fs.Float64Var(&length, "length", defaults.Length, "tunnel module `length` along Z in meters (1.0..40.0)")
 	fs.Float64Var(&width, "width", defaults.Width, "tunnel interior `width` along X in meters (1.5..20.0)")
 	fs.Float64Var(&height, "height", defaults.Height, "tunnel interior `height` along Y in meters (1.8..16.0)")

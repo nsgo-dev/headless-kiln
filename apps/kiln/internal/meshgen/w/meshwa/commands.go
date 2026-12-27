@@ -7,11 +7,9 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	MeshwagonCommand,
 	MeshwalkietalkieCommand,
-	MeshwarbannerCommand,
 	MeshwardrobeCommand,
 	MeshwarehouseCommand,
 	MeshwarehousebayCommand,
-	MeshwarhammerCommand,
 	MeshwarhornCommand,
 	MeshwarpcoreCommand,
 	MeshwashingmachineCommand,
@@ -25,5 +23,4 @@ var Generators = []*clikit.Command{
 	MeshwatermillCommand,
 	MeshwatertowerCommand,
 	MeshwaterwheelCommand,
-	MeshwaystoneCommand,
 }

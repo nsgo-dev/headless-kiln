@@ -21,6 +21,12 @@ var MeshturretCommand = &clikit.Command{
 	Define:  mtrtDefine,
 }
 
+// MeshturretBuilders build the types of kiln gen mesh turret that were kinds of their own, turretgun and laserturret, each in one piece.
+var MeshturretBuilders = []clikit.Builder{
+	{Styles: [][2]string{{"tripod-gatling", "sentry"}, {"autocannon", "autocannon"}, {"plasma", "plasma"}}, Command: mtgnCommand},
+	{Styles: [][2]string{{"laser-sentry", "sentry"}, {"laser-ceiling", "ceiling"}, {"laser-orbital", "orbital"}}, Command: mlsrtCommand},
+}
+
 type mtrtResult struct {
 	clikit.Result
 	Type string `json:"type"`

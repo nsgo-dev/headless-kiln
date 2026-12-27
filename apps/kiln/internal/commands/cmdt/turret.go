@@ -17,19 +17,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
-// TurretCommand generates a turret with one of two builders: articulated, with nodes a game turns, or in one piece, aimed as it is built.
-var TurretCommand = &clikit.Command{
+// TurretCommand generates a turret: articulated, with nodes a game turns, or in one piece, aimed as it is built.
+var TurretCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "turret",
-	Summary: "Generate turrets: gun, missile, radar, shield, laser and flak emplacements with yaw, pitch and muzzle nodes a game turns, or sentry, gatling, missile, laser and Tesla coil turrets in one piece",
+	Summary: "Generate turrets: gun, missile, radar, shield, laser and flak emplacements with yaw, pitch and muzzle nodes a game turns, or sentry, gatling, missile, laser and Tesla coil turrets in one piece, and detailed turret guns (a gatling sentry on a tripod, twin autocannons, a plasma cannon) and laser turrets (sentry, ceiling, orbital)",
 	Define:  defineTurret,
-}
+}, meshtu.MeshturretBuilders...)
 
 // turretJointed builds articulated turrets with hierarchical turret_base -> turret_yaw -> turret_pitch -> socket_* glTF nodes.
 var turretJointed = &clikit.Command{Name: "turret", Define: defineTurretJointed}
 
 func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	jointed, fixed := strings.Join(scenewaterbody.TurretTypes(), ", "), strings.Join(meshtu.MeshturretTypes, ", ")
-	typ := fs.String("type", scenewaterbody.DefaultTurretType, "turret `type`: articulated "+jointed+"; in one piece "+fixed)
+	typ := fs.String("type", scenewaterbody.DefaultTurretType, "turret `type`: articulated "+jointed+", or in one piece "+fixed)
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: turretJointed, For: "the articulated types"}, clikit.Builder{Command: meshtu.MeshturretCommand, For: "the one-piece types"})
 	fs.Lookup("yaw").Usage = "aim `degrees` around +Y, on the turret_yaw node of an articulated type (-180..180 for the one-piece types)"
 	fs.Lookup("elev").Usage = "aim `degrees` upward, on the turret_pitch node of an articulated type (-30..60 for the one-piece types, 5 by default)"

@@ -36,7 +36,7 @@ func mrktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "rocket `style`: retro, orbital, booster, lander, or missile")
+	fs.StringVar(&style, "style", string(defaults.Style), "rocket `style`: retro, orbital, booster, lander, or missile; kiln gen mesh missile is the full version of missile and kiln gen mesh lander of lander")
 	fs.Float64Var(&height, "height", defaults.Height, "overall rocket height in `metres` (0 = style default: 12 retro/booster, 24 orbital, 6.5 lander, 8 missile)")
 	fs.IntVar(&fins, "fins", defaults.Fins, "number of radial fins or landing legs (0 = style default: 3 retro, 4 orbital/booster/lander/missile; otherwise 3..6)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "add glowing emissive thruster exhaust and viewport/porthole glow")

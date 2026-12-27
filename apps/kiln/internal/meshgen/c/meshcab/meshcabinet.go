@@ -38,7 +38,7 @@ func mcbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "cabinet `style`: wardrobe, locker, filing, apothecary, or cupboard")
+	fs.StringVar(&style, "style", defaults.Style, "cabinet `style`: wardrobe, locker, filing, apothecary, or cupboard; kiln gen mesh wardrobe is the full version of wardrobe, kiln gen mesh seedcabinet of apothecary and kiln gen mesh filecabinet of filing")
 	fs.Float64Var(&width, "width", defaults.Width, "override overall `width` in meters (0 uses style default, else 0.05..50)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "override overall `depth` in meters (0 uses style default, else 0.05..50)")
 	fs.Float64Var(&height, "height", defaults.Height, "override overall `height` in meters (0 uses style default, else 0.05..50)")

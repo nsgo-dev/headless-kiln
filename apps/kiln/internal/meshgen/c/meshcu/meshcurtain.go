@@ -41,7 +41,7 @@ func mctnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "curtain `style`: drapes, tieback, stage, blinds, or sheer")
+	fs.StringVar(&style, "style", defaults.Style, "curtain `style`: drapes, tieback, stage, blinds, or sheer; kiln gen mesh stagecurtain is the full version of stage")
 	fs.Float64Var(&width, "width", defaults.Width, "window opening `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "curtain drop `height` in meters (> 0)")
 	fs.Float64Var(&openFrac, "open", defaults.Open, "curtain parting or slat tilt `fraction` in [0, 1]")

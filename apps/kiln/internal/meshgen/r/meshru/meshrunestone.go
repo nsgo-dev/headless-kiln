@@ -18,11 +18,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshrunestoneCommand = &clikit.Command{
+var MeshrunestoneCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshrunestone",
-	Summary: "Generate procedural RPG waystone, Nordic runestone, shattered arcane pillar, Celtic druid stone, obsidian stele, and shrine GLBs",
+	Summary: "Generate procedural RPG waystone, Nordic runestone, shattered arcane pillar, Celtic druid stone, obsidian stele, and shrine GLBs, fast-travel waystones and ley-line monoliths, and Celtic, runic and forest menhirs (standing stones)",
 	Define:  mrnsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"waystone-beacon", "waystone"}, {"leyline", "leyline"}, {"celtic-marker", "celtic"}},
+	Command: mwysCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"celtic-menhir", "celtic"}, {"runic-menhir", "runic"}, {"forest", "forest"}},
+	Command: mmnhCommand,
+})
 
 type mrnsOptions struct {
 	Preset    string
@@ -83,7 +89,7 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "runestone `style`: nordic, waystone, shattered, celtic, obsidian, or shrine")
+	fs.StringVar(&preset, "style", defaults.Preset, "runestone `style`: nordic, waystone, shattered, celtic, obsidian, or shrine; kiln gen mesh monolith and kiln gen mesh obelisk make other standing stones")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "include emissive carved rune channels, arcane core, and shrine flames")
 	fs.StringVar(&runeColor, "rune-color", defaults.RuneColor, "emissive rune `color`: cyan, gold, crimson, emerald, or violet")

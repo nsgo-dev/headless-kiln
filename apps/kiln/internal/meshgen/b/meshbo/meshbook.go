@@ -9,11 +9,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbookCommand = &clikit.Command{
+var MeshbookCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbook",
-	Summary: "Generate procedural RPG book and scroll props (tome, open, grimoire, stack, scroll) with multi-material PBR leather, parchment, and brass trim",
+	Summary: "Generate procedural RPG book and scroll props (tome, open, grimoire, stack, scroll) with multi-material PBR leather, parchment, and brass trim, and arcane spellbooks, closed, stacked, chained, floating, on a lectern or on an altar",
 	Define:  mbokDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"spellbook", "closed"}, {"spellbook-stack", "stack"}, {"chained", "chained"}, {"floating", "floating"}, {"lectern", "lectern"}, {"altar", "altar"}},
+	Command: mspbCommand,
+})
 
 type mbokResult struct {
 	clikit.Result

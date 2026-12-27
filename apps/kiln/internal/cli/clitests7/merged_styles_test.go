@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
@@ -22,9 +23,9 @@ import (
 var mergedStyles []byte
 
 type mergedStyle struct {
-	// Old is the removed command's name in clicore.MergedCommands and Was the arguments the model was recorded with.
+	// Old is the removed command's name in clicore.MergedCommands, without the prefix mesh for one of the kits, and Was the arguments the model was recorded with.
 	Old, Was string
-	// Kind and Args are what makes the model now.
+	// Kind and Args are what makes the model now; Args starts with the flag that picks the style, -style or -type, and the style.
 	Kind, Args string
 	modelShape
 }
@@ -46,41 +47,54 @@ func TestMergedStyles(t *testing.T) {
 		}
 		all = append(all, s)
 	}
-	kinds := map[string]bool{}
+	picks := map[string]string{} // the flag that picks the style, by old name
 	for _, s := range all {
-		kinds[s.Old] = true
+		picks[s.Old] = strings.Fields(s.Args)[0]
+		family, was := mergedKind(s.Old)
 		t.Run(s.Kind+" "+s.Args, func(t *testing.T) {
 			t.Parallel()
 			out := filepath.Join(t.TempDir(), "out.glb")
 			args := strings.Fields(s.Args)
-			code, stdout, stderr := clitest1.RunCapture(t, slices.Concat([]string{"gen", "mesh", s.Kind}, args, []string{"-json", "-o", out})...)
+			code, stdout, stderr := clitest1.RunCapture(t, slices.Concat([]string{"gen", family, s.Kind}, args, []string{"-json", "-o", out})...)
 			if code != clicore.ExitOK {
 				t.Fatalf("exit %d, %s%s", code, stdout, stderr)
 			}
-			var report struct{ Style string }
-			if err := json.Unmarshal([]byte(stdout), &report); err != nil || report.Style != args[1] {
-				t.Errorf("the report names style %q, %v; want %q", report.Style, err, args[1])
+			var report map[string]any
+			if err := json.Unmarshal([]byte(stdout), &report); err != nil || report[args[0][1:]] != args[1] {
+				t.Errorf("the report names style %q, %v; want %q", report[args[0][1:]], err, args[1])
 			}
 			got := shapeOf(t, out)
 			near := func(a, b [3]float64) bool {
 				return !slices.ContainsFunc([]int{0, 1, 2}, func(i int) bool { return math.Abs(a[i]-b[i]) > 1e-3 })
 			}
 			if got.Vertices != s.Vertices || got.Triangles != s.Triangles || got.Materials != s.Materials || !near(got.Min, s.Min) || !near(got.Max, s.Max) {
-				t.Errorf("got %+v, want what kiln gen mesh %s %s made: %+v", got, strings.TrimPrefix(s.Old, "mesh"), s.Was, s.modelShape)
+				t.Errorf("got %+v, want what kiln gen %s %s %s made: %+v", got, family, was, s.Was, s.modelShape)
 			}
 		})
 	}
-	for old := range kinds {
+	for old := range picks {
 		m, ok := clicore.MergedInto(old)
 		if !ok {
 			t.Errorf("%s is not in the table of merged commands", old)
 			continue
 		}
-		code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", strings.TrimPrefix(old, "mesh"), "-o", filepath.Join(t.TempDir(), "out.glb"))
-		if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln "+m.Into) || !strings.Contains(stderr, "-style ") {
-			t.Errorf("kiln gen mesh %s: exit %d, %q; want exit 2 and the style of kiln %s to run", strings.TrimPrefix(old, "mesh"), code, stderr, m.Into)
+		family, was := mergedKind(old)
+		code, _, stderr := clitest1.RunCapture(t, "gen", family, was, "-o", filepath.Join(t.TempDir(), "out.glb"))
+		if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln "+m.Into) || !strings.Contains(stderr, "run it with "+picks[old]+" ") {
+			t.Errorf("kiln gen %s %s: exit %d, %q; want exit 2 and the style of kiln %s to run", family, was, code, stderr, m.Into)
+		}
+		if !slices.ContainsFunc(cligen.Search(was, ""), func(found cligen.Match) bool { return found.Name() == m.Into }) {
+			t.Errorf("kiln gen -search %s does not find kiln %s", was, m.Into)
 		}
 	}
+}
+
+// mergedKind returns the family and kind of the generator whose name in clicore.MergedCommands is old.
+func mergedKind(old string) (family, kind string) {
+	if kind, ok := strings.CutPrefix(old, cligen.Mesh); ok {
+		return cligen.Mesh, kind
+	}
+	return cligen.Kit, old
 }
 
 // shapeOf reads the shape of the .glb file at path from its JSON chunk.

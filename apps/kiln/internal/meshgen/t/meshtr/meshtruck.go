@@ -35,7 +35,7 @@ func mthkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "truck `style`: pickup, semi, dump, military, or fire")
+	fs.StringVar(&style, "style", defaults.Style, "truck `style`: pickup, semi, dump, military, or fire; kiln gen mesh dumptruck is the full version of dump; kiln gen mesh cargotruck, kiln gen mesh boxtruck and kiln gen mesh flatbedtruck make other bodies")
 	fs.Float64Var(&length, "length", defaults.Length, "overall truck `length` in metres (0 uses style default: 5.4m pickup, 7.2m semi/dump/military, 8.5m fire)")
 	fs.Float64Var(&bedAngle, "bed-angle", defaults.BedAngle, "dump bed tilt `angle` in degrees in [0, 45] (used by dump style)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate headlights, taillights, and fire-truck emergency lightbar")

@@ -10,11 +10,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshportalCommand = &clikit.Command{
+var MeshportalCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshportal",
-	Summary: "Generate procedural stargate, arcane, obsidian, sci-fi, and telepad portal GLBs",
+	Summary: "Generate procedural stargate, arcane, obsidian, sci-fi, and telepad portal GLBs, portal rings (jumpgate, astrolabe, crystal) and fantasy portal gates (arcane, demonic, waygate)",
 	Define:  mprtDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"jumpgate", "jumpgate"}, {"astrolabe", "astrolabe"}, {"crystal", "crystal"}},
+	Command: mprgCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"arcane-gate", "arcane"}, {"demonic", "demonic"}, {"waygate", "waygate"}},
+	Command: mpgtCommand,
+})
 
 type mprtResult struct {
 	clikit.Result

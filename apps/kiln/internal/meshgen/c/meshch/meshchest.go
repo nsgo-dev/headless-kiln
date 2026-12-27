@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshchestCommand = &clikit.Command{
+var MeshchestCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshchest",
-	Summary: "Generate procedural hinged treasure, pirate, coffer, footlocker, and sci-fi chest GLBs",
+	Summary: "Generate procedural hinged treasure, pirate, coffer, footlocker, and sci-fi chest GLBs, and pirate, royal and boss treasure chests overflowing with gold, chalices and gems",
 	Define:  mchsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"pirate-hoard", "pirate"}, {"royal", "royal"}, {"boss", "boss"}},
+	Command: mtrchCommand,
+})
 
 type mchsResult struct {
 	clikit.Result
@@ -39,7 +42,7 @@ func mchsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "chest `style`: treasure, pirate, coffer, footlocker, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "chest `style`: treasure, pirate, coffer, footlocker, or scifi; kiln gen mesh mimicchest makes chests that are monsters")
 	fs.Float64Var(&width, "width", defaults.Width, "overall chest `width` in meters (0.05..50)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall chest `depth` in meters (0.05..50)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall closed chest `height` in meters (0.05..50)")

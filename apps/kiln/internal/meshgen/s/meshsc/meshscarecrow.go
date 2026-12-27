@@ -37,7 +37,7 @@ func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "prop `style`: farm, pumpkin, dummy, armorstand, or archery")
+	fs.StringVar(&style, "style", defaults.Style, "prop `style`: farm, pumpkin, dummy, armorstand, or archery; kiln gen mesh archery is the full version of archery and kiln gen mesh armorstand of armorstand")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
 	fs.BoolVar(&hat, "hat", true, "add wide-brimmed pointed hat (default true for farm and pumpkin)")
 	fs.BoolVar(&glow, "lit", false, "illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin)")

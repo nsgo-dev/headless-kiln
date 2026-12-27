@@ -94,7 +94,7 @@ func mbsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mbsbDefaultPreset, "baseball prop `style`: backstop, dugout, battingcage, mound, batrack, stadium, or "+mbsbParkPreset+", the galvanized chain-link community park softball dugout with a corrugated roof")
+	fs.StringVar(&preset, "style", mbsbDefaultPreset, "baseball prop `style`: backstop, dugout, battingcage, mound, batrack, stadium, or "+mbsbParkPreset+", the galvanized chain-link community park softball dugout with a corrugated roof; kiln gen mesh dugout is the full version of dugout")
 	fs.Float64Var(&width, "width", mbsbDefaultWidth, "overall prop `width` in meters (> 0; 2.4..18, default 6, with -style "+mbsbParkPreset+")")
 	fs.Float64Var(&fenceHeight, "fence-height", mbsbDefaultFenceHeight, "backstop, cage, dugout, or netting `height` in meters (> 0; overall roof height 1.8..4.5, default 2.5, with -style "+mbsbParkPreset+")")
 	fs.Float64Var(&depth, "depth", mbsbDefaultDepth, "overall prop `depth` in meters (> 0; 1.2..5, default 2.2, with -style "+mbsbParkPreset+")")

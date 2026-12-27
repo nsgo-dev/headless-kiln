@@ -43,7 +43,7 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "camera `style`: slr, cinema, cctv, bellows, or rig")
+	fs.StringVar(&preset, "style", defaults.Preset, "camera `style`: slr, cinema, cctv, bellows, or rig; kiln gen mesh securitycam is the full version of cctv")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&lensLength, "lens-length", defaults.LensLength, "lens barrel `length` multiplier (0.3..3.0)")
 	fs.Float64Var(&lensRadius, "lens-radius", defaults.LensRadius, "lens barrel `radius` multiplier (0.5..2.0)")
