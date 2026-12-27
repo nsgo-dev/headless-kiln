@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -509,20 +510,20 @@ func (s *mdwbSubmesh) addArchVoussoirs(halfSpan, springY, z0, z1, archThick floa
 		setZ := func(p mdwbVec3, z float64) mdwbVec3 { return mdwbVec3{p.x, p.y, z} }
 
 		// Front & back faces
-		s.addQuad(setZ(pIn0, zf), setZ(pOut0, zf), setZ(pOut1, zf), setZ(pIn1, zf), mdwbVec3{0, 0, 1}, archThick, archThick)
-		s.addQuad(setZ(pIn1, zb), setZ(pOut1, zb), setZ(pOut0, zb), setZ(pIn0, zb), mdwbVec3{0, 0, -1}, archThick, archThick)
+		s.addQuad(setZ(pIn0, zf), setZ(pIn1, zf), setZ(pOut1, zf), setZ(pOut0, zf), mdwbVec3{0, 0, 1}, archThick, archThick)
+		s.addQuad(setZ(pIn1, zb), setZ(pIn0, zb), setZ(pOut0, zb), setZ(pOut1, zb), mdwbVec3{0, 0, -1}, archThick, archThick)
 		// Inner intrados
 		midA := 0.5 * (a0 + a1)
 		inNorm := mdwbVec3{math.Cos(midA), -math.Sin(midA), 0}
-		s.addQuad(setZ(pIn0, zb), setZ(pIn0, zf), setZ(pIn1, zf), setZ(pIn1, zb), inNorm, zf-zb, archThick)
+		s.addQuad(setZ(pIn0, zb), setZ(pIn1, zb), setZ(pIn1, zf), setZ(pIn0, zf), inNorm, archThick, zf-zb)
 		// Outer extrados
 		outNorm := mdwbVec3{-math.Cos(midA), math.Sin(midA), 0}
-		s.addQuad(setZ(pOut1, zb), setZ(pOut1, zf), setZ(pOut0, zf), setZ(pOut0, zb), outNorm, zf-zb, archThick)
+		s.addQuad(setZ(pOut1, zb), setZ(pOut0, zb), setZ(pOut0, zf), setZ(pOut1, zf), outNorm, archThick, zf-zb)
 		// Side joints
 		n0 := mdwbVec3{-s0, -c0, 0}
 		n1 := mdwbVec3{s1, c1, 0}
-		s.addQuad(setZ(pIn0, zb), setZ(pOut0, zb), setZ(pOut0, zf), setZ(pIn0, zf), n0, archThick, zf-zb)
-		s.addQuad(setZ(pOut1, zb), setZ(pIn1, zb), setZ(pIn1, zf), setZ(pOut1, zf), n1, archThick, zf-zb)
+		s.addQuad(setZ(pIn0, zb), setZ(pIn0, zf), setZ(pOut0, zf), setZ(pOut0, zb), n0, zf-zb, archThick)
+		s.addQuad(setZ(pOut1, zb), setZ(pOut1, zf), setZ(pIn1, zf), setZ(pIn1, zb), n1, zf-zb, archThick)
 	}
 }
 
@@ -1236,7 +1237,7 @@ func mdwbBuild(opts mdwbOptions) (*scenemodel.Built, mdwbReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

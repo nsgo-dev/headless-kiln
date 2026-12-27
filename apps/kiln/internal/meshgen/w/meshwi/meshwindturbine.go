@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -663,7 +664,7 @@ func mwtbAddAirfoilBlade(
 				kn := (k + 1) % profilePts
 				u0 := float64(k) / float64(profilePts)
 				u1 := float64(k+1) / float64(profilePts)
-				dst.addFlatQuad(r0[k], r0[kn], r1[kn], r1[k], u0, v0, u1, v1)
+				dst.addFlatQuad(r0[kn], r0[k], r1[k], r1[kn], u1, v0, u0, v1)
 			}
 		}
 		if capEnd {
@@ -678,7 +679,7 @@ func mwtbAddAirfoilBlade(
 				kn := (k + 1) % profilePts
 				i0 := dst.addVertex(last[k], spanDir, float64(k)/float64(profilePts), 1.0)
 				i1 := dst.addVertex(last[kn], spanDir, float64(kn)/float64(profilePts), 1.0)
-				dst.addTri(cIdx, i0, i1)
+				dst.addTri(cIdx, i1, i0)
 			}
 		}
 	}
@@ -1410,10 +1411,11 @@ func mwtbBuildModel(rawOpts mwtbOptions) (*scenemodel.Built, mwtbReport, error) 
 		{
 			mesh: g.tip,
 			mat: scenemodel.Material{
-				Name:      "windturbine_tip",
-				BaseColor: math3d.Vec4{X: pal.tipColor[0], Y: pal.tipColor[1], Z: pal.tipColor[2], W: 1},
-				Roughness: pal.tipRough,
-				Metallic:  pal.tipMetal,
+				Name:        "windturbine_tip",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: pal.tipColor[0], Y: pal.tipColor[1], Z: pal.tipColor[2], W: 1},
+				Roughness:   pal.tipRough,
+				Metallic:    pal.tipMetal,
 			},
 		},
 		{
@@ -1458,7 +1460,7 @@ func mwtbBuildModel(rawOpts mwtbOptions) (*scenemodel.Built, mwtbReport, error) 
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

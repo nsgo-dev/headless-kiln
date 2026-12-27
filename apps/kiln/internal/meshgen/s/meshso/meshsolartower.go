@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -314,7 +315,8 @@ func msltwNewBuilder(opts msltwOptions) *msltwBuilder {
 
 	makeBucket := func(name string, col [3]float64, rough, metal float32, emissive bool) *msltwBucket {
 		mat := scenemodel.Material{
-			Name: name,
+			Name:        name,
+			DoubleSided: name == "solartower_mirror" || name == "solartower_steel", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(col[0]),
 				Y: float32(col[1]),
@@ -1316,7 +1318,7 @@ func (b *msltwBuilder) finalize(opts msltwOptions) (*scenemodel.Built, msltwRepo
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
-				Indices:   bk.indices,
+				Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
 			},
 			MeshID:     idx,
 			MaterialID: idx,

@@ -395,10 +395,10 @@ func mglfAddSphere(sub *mglfSubmesh, center mglfVec3, rx, ry, rz float64, rings,
 			c := b + 1
 			d := a + 1
 			if r > 0 {
-				sub.addTri(a, b, d)
+				sub.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				sub.addTri(b, c, d)
+				sub.addTri(b, d, c)
 			}
 		}
 	}

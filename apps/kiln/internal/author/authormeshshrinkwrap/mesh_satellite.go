@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -254,10 +255,11 @@ func BuildMeshSatellite(opts MeshSatelliteOptions) (*scenemodel.Built, MeshSatel
 		{
 			mesh: b.metal,
 			mat: scenemodel.Material{
-				Name:      "satellite_metal",
-				BaseColor: math3d.Vec4{X: float32(cfg.metalColor[0]), Y: float32(cfg.metalColor[1]), Z: float32(cfg.metalColor[2]), W: 1.0},
-				Roughness: metalRough,
-				Metallic:  metalMetal,
+				Name:        "satellite_metal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.metalColor[0]), Y: float32(cfg.metalColor[1]), Z: float32(cfg.metalColor[2]), W: 1.0},
+				Roughness:   metalRough,
+				Metallic:    metalMetal,
 			},
 		},
 		{
@@ -272,19 +274,21 @@ func BuildMeshSatellite(opts MeshSatelliteOptions) (*scenemodel.Built, MeshSatel
 		{
 			mesh: b.thermal,
 			mat: scenemodel.Material{
-				Name:      "satellite_thermal",
-				BaseColor: math3d.Vec4{X: 0.86, Y: 0.88, Z: 0.90, W: 1.0},
-				Roughness: 0.44,
-				Metallic:  0.08,
+				Name:        "satellite_thermal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.86, Y: 0.88, Z: 0.90, W: 1.0},
+				Roughness:   0.44,
+				Metallic:    0.08,
 			},
 		},
 		{
 			mesh: b.carbon,
 			mat: scenemodel.Material{
-				Name:      "satellite_carbon",
-				BaseColor: math3d.Vec4{X: 0.035, Y: 0.040, Z: 0.048, W: 1.0},
-				Roughness: 0.56,
-				Metallic:  0.22,
+				Name:        "satellite_carbon",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.035, Y: 0.040, Z: 0.048, W: 1.0},
+				Roughness:   0.56,
+				Metallic:    0.22,
 			},
 		},
 		{
@@ -314,7 +318,7 @@ func BuildMeshSatellite(opts MeshSatelliteOptions) (*scenemodel.Built, MeshSatel
 				Positions: spec.mesh.positions,
 				Normals:   spec.mesh.normals,
 				UVs:       spec.mesh.uvs,
-				Indices:   spec.mesh.indices,
+				Indices:   authorwinding.FaceOutward(spec.mesh.positions, spec.mesh.normals, spec.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1227,8 +1231,8 @@ func msatAddLathe(sm *msatSubmesh, profile [][2]float64, segs int, offset msatVe
 			i10 := i00 + 1
 			i01 := i00 + stride
 			i11 := i01 + 1
-			sm.AddTri(i00, i01, i11)
-			sm.AddTri(i00, i11, i10)
+			sm.AddTri(i00, i11, i01)
+			sm.AddTri(i00, i10, i11)
 		}
 	}
 }
@@ -1272,10 +1276,10 @@ func msatAddParabolicDish(sm *msatSubmesh, center, dir msatVec3, radius, depth, 
 				i01 := i00 + stride
 				i11 := i01 + 1
 				if !flip {
-					sm.AddTri(i00, i10, i11)
-					sm.AddTri(i00, i11, i01)
-				} else {
 					sm.AddTri(i00, i11, i10)
+					sm.AddTri(i00, i01, i11)
+				} else {
+					sm.AddTri(i00, i10, i11)
 					sm.AddTri(i00, i01, i11)
 				}
 			}

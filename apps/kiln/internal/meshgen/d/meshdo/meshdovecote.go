@@ -1426,10 +1426,10 @@ func mdvcAddEllipsoid(s *mdvcSubmesh, center, u, v, w mdvcVec3, ru, rv, rw float
 			i2 := row1 + uint32(sl)
 			i3 := i2 + 1
 			if st > 0 {
-				s.addTri(i0, i2, i1)
+				s.addTri(i0, i1, i2)
 			}
 			if st < stacks-1 {
-				s.addTri(i1, i2, i3)
+				s.addTri(i1, i3, i2)
 			}
 		}
 	}

@@ -493,10 +493,10 @@ func (s *mgrdrSubmesh) addHollowRing(center mgrdrVec3, innerR, outerR, height fl
 
 		nOut := mgrdrVec3{c0 + c1, 0, s0 + s1}.norm()
 		nIn := nOut.scale(-1)
-		s.addQuad(o00, o10, o11, o01, nOut, t0, 0, t1, height)
-		s.addQuad(i10, i00, i01, i11, nIn, t0, 0, t1, height)
-		s.addQuad(i01, o01, o11, i11, mgrdrVec3{0, 1, 0}, t0, 0, t1, outerR-innerR)
-		s.addQuad(o00, i00, i10, o10, mgrdrVec3{0, -1, 0}, t0, 0, t1, outerR-innerR)
+		s.addQuad(o10, o00, o01, o11, nOut, t1, 0, t0, height)
+		s.addQuad(i00, i10, i11, i01, nIn, t1, 0, t0, height)
+		s.addQuad(o01, i01, i11, o11, mgrdrVec3{0, 1, 0}, t1, 0, t0, outerR-innerR)
+		s.addQuad(i00, o00, o10, i10, mgrdrVec3{0, -1, 0}, t1, 0, t0, outerR-innerR)
 	}
 }
 

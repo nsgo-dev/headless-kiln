@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -728,8 +729,8 @@ func (b *mwdsMeshBuilder) addTorus(cx, cy, cz, majorR, minorR float64, majSegs, 
 			v10 := base + uint32(i+1)*stride + uint32(j)
 			v01 := v00 + 1
 			v11 := v10 + 1
-			b.addTri(v00, v10, v11)
-			b.addTri(v00, v11, v01)
+			b.addTri(v00, v11, v10)
+			b.addTri(v00, v01, v11)
 		}
 	}
 }
@@ -771,8 +772,8 @@ func (b *mwdsMeshBuilder) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs 
 			v10 := base + uint32(i+1)*stride + uint32(j)
 			v01 := v00 + 1
 			v11 := v10 + 1
-			b.addTri(v00, v10, v11)
-			b.addTri(v00, v11, v01)
+			b.addTri(v00, v11, v10)
+			b.addTri(v00, v01, v11)
 		}
 	}
 }
@@ -1402,9 +1403,9 @@ func mwdsBuildNordic(pal *mwdsPalette, rng *mwdsRNG, lit bool) {
 		x1i, z1i := rIn*math.Cos(ang1), -0.02+rIn*math.Sin(ang1)
 		pal.iron.addFlatQuad(
 			math3d.Vec3{X: float32(x0o), Y: 0.485, Z: float32(z0o)},
-			math3d.Vec3{X: float32(x1o), Y: 0.485, Z: float32(z1o)},
-			math3d.Vec3{X: float32(x1o), Y: 1.185, Z: float32(z1o)},
 			math3d.Vec3{X: float32(x0o), Y: 1.185, Z: float32(z0o)},
+			math3d.Vec3{X: float32(x1o), Y: 1.185, Z: float32(z1o)},
+			math3d.Vec3{X: float32(x1o), Y: 0.485, Z: float32(z1o)},
 		)
 		pal.iron.addFlatQuad(
 			math3d.Vec3{X: float32(x1i), Y: 0.485, Z: float32(z1i)},
@@ -1568,7 +1569,7 @@ func mwdsBuild(opts mwdsOptions) (*scenemodel.Built, mwdsReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
@@ -1606,7 +1607,7 @@ func mwdsBuild(opts mwdsOptions) (*scenemodel.Built, mwdsReport, error) {
 				Metallic:    float32(sl.spec.metallic),
 				Emissive:    sl.spec.emissive,
 				AlphaMode:   sl.spec.alphaMode,
-				DoubleSided: sl.spec.doubleSided,
+				DoubleSided: sl.spec.doubleSided || sl.spec.name == "cast_iron",
 			},
 		})
 		matNames = append(matNames, sl.spec.name)

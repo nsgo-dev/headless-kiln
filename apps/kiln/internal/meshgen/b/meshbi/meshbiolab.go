@@ -614,8 +614,8 @@ func (m *mblbSubmesh) addTorus(center, axis mblbVec3, majorR, minorR float64, ma
 	}
 	for i := 0; i < majSegs; i++ {
 		for j := 0; j < minSegs; j++ {
-			m.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
-			m.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
+			m.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
+			m.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }

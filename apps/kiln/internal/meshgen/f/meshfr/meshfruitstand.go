@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -669,7 +670,7 @@ func (m *mfrsMesh) addLatheFruit(center math3d.Vec3, rx, ry, rz float64, latSegs
 			b := base + uint32((i+1)*stride+j)
 			c := base + uint32((i+1)*stride+j+1)
 			d := base + uint32(i*stride+j+1)
-			m.indices = append(m.indices, a, c, b, a, d, c)
+			m.indices = append(m.indices, a, b, c, a, c, d)
 		}
 	}
 }
@@ -1594,7 +1595,7 @@ func mfrsBuild(opts mfrsOptions) (*scenemodel.Built, mfrsReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

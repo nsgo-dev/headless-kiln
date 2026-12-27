@@ -317,10 +317,11 @@ func BuildMeshCathedral(opts MeshCathedralOptions) (*scenemodel.Built, MeshCathe
 		{
 			sub: roof,
 			mat: scenemodel.Material{
-				Name:      "cathedral_roof",
-				BaseColor: math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
-				Roughness: roofRough,
-				Metallic:  roofMetal,
+				Name:        "cathedral_roof",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
+				Roughness:   roofRough,
+				Metallic:    roofMetal,
 			},
 		},
 		{

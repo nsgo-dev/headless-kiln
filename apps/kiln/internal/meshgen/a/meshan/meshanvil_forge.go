@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -512,11 +513,11 @@ func manvfAddRingBand(sm *manvfSubmesh, cx, cz, y0, y1, rIn, rOut float64, segs 
 		u0 := float64(i) / float64(segs)
 		u1 := float64(i+1) / float64(segs)
 		// outer wall
-		sm.addFlatQuad(ob0, ob1, ot1, ot0, u0, 0, u1, y1-y0)
+		sm.addFlatQuad(ob1, ob0, ot0, ot1, u1, 0, u0, y1-y0)
 		// inner wall
 		sm.addFlatQuad(ib1, ib0, it0, it1, u0, 0, u1, y1-y0)
 		// top rim
-		sm.addFlatQuad(ot0, ot1, it1, it0, u0, 0, u1, rOut-rIn)
+		sm.addFlatQuad(ot1, ot0, it0, it1, u1, 0, u0, rOut-rIn)
 		// bottom rim
 		sm.addFlatQuad(ib0, ib1, ob1, ob0, u0, 0, u1, rOut-rIn)
 	}
@@ -621,9 +622,9 @@ func manvfAddFacetedRock(sm *manvfSubmesh, center manvfVec3, rx, ry, rz float64,
 			if i == 0 {
 				sm.addFlatTri(p00, p11, p10, 0, 0, 1, 1, 0, 1)
 			} else if i == latSegs-1 {
-				sm.addFlatTri(p00, p01, p10, 0, 0, 1, 0, 0.5, 1)
+				sm.addFlatTri(p00, p10, p01, 0, 0, 0.5, 1, 1, 0)
 			} else {
-				sm.addFlatQuad(p00, p01, p11, p10, 0, 0, 1, 1)
+				sm.addFlatQuad(p01, p00, p10, p11, 1, 0, 0, 1)
 			}
 		}
 	}
@@ -736,10 +737,11 @@ func manvfBuildMaterials(opts manvfOptions) map[string]scenemodel.Material {
 			Metallic:  0.04,
 		},
 		"gilded_bronze": {
-			Name:      "gilded_bronze",
-			BaseColor: math3d.Vec4{X: 0.78, Y: 0.58, Z: 0.22, W: 1.0},
-			Roughness: 0.28,
-			Metallic:  0.90,
+			Name:        "gilded_bronze",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.78, Y: 0.58, Z: 0.22, W: 1.0},
+			Roughness:   0.28,
+			Metallic:    0.90,
 		},
 		"quench_water": {
 			Name:      "quench_water",
@@ -1077,9 +1079,9 @@ func manvfBuildBlacksmith(ms *manvfMeshSet, opts manvfOptions, rng *manvfRNG) {
 		for s := 0; s < segs; s++ {
 			ns := (s + 1) % segs
 			ms.oakTimber.addFlatQuad(
-				ringPts[r][s], ringPts[r][ns], ringPts[r+1][ns], ringPts[r+1][s],
-				float64(s)/float64(segs), float64(r)/float64(rings),
-				float64(s+1)/float64(segs), float64(r+1)/float64(rings),
+				ringPts[r][ns], ringPts[r][s], ringPts[r+1][s], ringPts[r+1][ns],
+				float64(s+1)/float64(segs), float64(r)/float64(rings),
+				float64(s)/float64(segs), float64(r+1)/float64(rings),
 			)
 		}
 	}
@@ -1423,7 +1425,7 @@ func manvfBuildScene(opts manvfOptions) (*scenemodel.Built, manvfReport, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

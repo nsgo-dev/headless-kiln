@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1209,6 +1210,27 @@ func (b *mastBuilder) addDisc(center, axis, refDir [3]float64, radius, thickness
 	b.addCylinder(p0, p1, radius, radius, segs, true, true)
 }
 
+// addStep adds the level ring between two radii of a lathe, facing up when the profile steps inwards.
+func (b *mastBuilder) addStep(cx, y, cz, r0, r1 float64, segs int) {
+	n := [3]float64{0, 1, 0}
+	if r1 > r0 {
+		n[1] = -1
+	}
+	u := mastOrthoRef([3]float64{0, 1, 0})
+	v := mastVecNorm(mastVecCross([3]float64{0, 1, 0}, u))
+	inner, outer := make([]uint32, segs+1), make([]uint32, segs+1)
+	for i := range inner {
+		f := float64(i) / float64(segs)
+		rad := mastVecAdd(mastVecScale(u, math.Cos(f*2*math.Pi)), mastVecScale(v, math.Sin(f*2*math.Pi)))
+		c := [3]float64{cx, y, cz}
+		inner[i] = b.addVert(mastVecAdd(c, mastVecScale(rad, r0)), n, f, 0)
+		outer[i] = b.addVert(mastVecAdd(c, mastVecScale(rad, r1)), n, f, 1)
+	}
+	for i := range segs {
+		b.addQuad(inner[i], inner[i+1], outer[i+1], outer[i])
+	}
+}
+
 func (b *mastBuilder) addLathe(cx, cz float64, profile [][2]float64, segs int, capBottom, capTop bool) {
 	if len(profile) < 2 || segs < 3 {
 		return
@@ -1216,6 +1238,10 @@ func (b *mastBuilder) addLathe(cx, cz float64, profile [][2]float64, segs int, c
 	for s := 0; s < len(profile)-1; s++ {
 		r0, y0 := profile[s][0], profile[s][1]
 		r1, y1 := profile[s+1][0], profile[s+1][1]
+		if math.Abs(y1-y0) < 1e-9 {
+			b.addStep(cx, y0, cz, r0, r1, segs)
+			continue
+		}
 		b.addCylinder([3]float64{cx, y0, cz}, [3]float64{cx, y1, cz}, r0, r1, segs, s == 0 && capBottom, s == len(profile)-2 && capTop)
 	}
 }
@@ -1328,9 +1354,9 @@ func (b *mastBuilder) addTorusArc(center, axis, refDir [3]float64, majorR, tubeR
 			}
 			for j := 0; j < minorSegs; j++ {
 				if endIdx == 0 {
-					b.addTri(cID, capRing[(j+1)%minorSegs], capRing[j])
-				} else {
 					b.addTri(cID, capRing[j], capRing[(j+1)%minorSegs])
+				} else {
+					b.addTri(cID, capRing[(j+1)%minorSegs], capRing[j])
 				}
 			}
 		}
@@ -1361,7 +1387,7 @@ func (b *mastBuilder) addSphere(center [3]float64, radius float64, slices, stack
 	}
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
-			b.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			b.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }
@@ -1441,7 +1467,7 @@ func (b *mastBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 

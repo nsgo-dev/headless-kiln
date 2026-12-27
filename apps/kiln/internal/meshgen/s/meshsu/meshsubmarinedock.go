@@ -511,9 +511,9 @@ func (m *msbdSubmesh) addRingPolygon(cx, cz, y0, y1, rIn, rOut float64, sides in
 		out1T := msbdVec3{cx + c1*rOut, y1, cz + s1*rOut}
 
 		// Top face (+Y)
-		m.addQuad(in0T, out0T, out1T, in1T, msbdVec3{0, 1, 0}, 0, 0, rOut-rIn, 1)
+		m.addQuad(out0T, in0T, in1T, out1T, msbdVec3{0, 1, 0}, rOut-rIn, 0, 0, 1)
 		// Bottom face (-Y)
-		m.addQuad(in1B, out1B, out0B, in0B, msbdVec3{0, -1, 0}, 0, 0, rOut-rIn, 1)
+		m.addQuad(out1B, in1B, in0B, out0B, msbdVec3{0, -1, 0}, rOut-rIn, 0, 0, 1)
 		// Outer face
 		nOut := msbdUnit(msbdCross(msbdSub(out0T, out0B), msbdSub(out1B, out0B)))
 		m.addQuad(out0B, out0T, out1T, out1B, nOut, 0, 0, 1, h)

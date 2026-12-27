@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -408,12 +409,13 @@ func msktbBuild(opts msktbOptions) (*scenemodel.Built, msktbReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{
-				Name: sl.name,
+				Name:        sl.name,
+				DoubleSided: sl.name == "skatebowl_surface", // seen from both sides
 				BaseColor: math3d.Vec4{
 					X: float32(sl.color[0]),
 					Y: float32(sl.color[1]),
@@ -637,7 +639,7 @@ func msktbBuildHalfpipe(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 				vGrid[r][c] = pt.v
 			}
 		}
-		msktbAddSmoothGrid(b.surface, grid, uGrid, vGrid)
+		msktbAddSmoothGrid(b.surface, grid, uGrid, vGrid, false)
 
 		// Solid timber plywood backing ribs along the transition (left/right exposed sides + interior ribs).
 		ribCount := msktbMaxInt(3, int(math.Round(W/1.35))+1)
@@ -881,7 +883,7 @@ func msktbBuildConcreteBowl(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 			cornerV[r][c] = pt.v
 		}
 	}
-	msktbAddSmoothGrid(b.surface, cornerGrid, cornerU, cornerV)
+	msktbAddSmoothGrid(b.surface, cornerGrid, cornerU, cornerV, true)
 
 	// 3. Straight back quarter-pipe wall along -Z (x from xC to halfW).
 	if halfW-xC > 0.05 {
@@ -902,7 +904,7 @@ func msktbBuildConcreteBowl(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 				vG[r][c] = pt.v
 			}
 		}
-		msktbAddSmoothGrid(b.surface, g, uG, vG)
+		msktbAddSmoothGrid(b.surface, g, uG, vG, true)
 	}
 
 	// 4. Straight left quarter-pipe wall along -X (z from halfD down to zC).
@@ -924,7 +926,7 @@ func msktbBuildConcreteBowl(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 				vG[r][c] = pt.v
 			}
 		}
-		msktbAddSmoothGrid(b.surface, g, uG, vG)
+		msktbAddSmoothGrid(b.surface, g, uG, vG, true)
 	}
 
 	// 5. Ceramic pool-tile band right beneath the steel coping (follows straight walls + 90-deg corner).
@@ -1119,7 +1121,7 @@ func msktbAddConcreteTileBand(
 			vG[r][c] = float64(r) / float64(rows)
 		}
 	}
-	msktbAddSmoothGrid(sm, g, uG, vG)
+	msktbAddSmoothGrid(sm, g, uG, vG, true)
 
 	// Back straight wall tile band.
 	if halfW-xC > 0.05 {
@@ -1134,7 +1136,7 @@ func msktbAddConcreteTileBand(
 			uB[r] = []float64{0, (halfW - xC) * 4.0}
 			vB[r] = []float64{float64(r) / float64(rows), float64(r) / float64(rows)}
 		}
-		msktbAddSmoothGrid(sm, gB, uB, vB)
+		msktbAddSmoothGrid(sm, gB, uB, vB, true)
 	}
 
 	// Left straight wall tile band.
@@ -1150,7 +1152,7 @@ func msktbAddConcreteTileBand(
 			uL[r] = []float64{0, (halfD - zC) * 4.0}
 			vL[r] = []float64{float64(r) / float64(rows), float64(r) / float64(rows)}
 		}
-		msktbAddSmoothGrid(sm, gL, uL, vL)
+		msktbAddSmoothGrid(sm, gL, uL, vL, true)
 	}
 }
 
@@ -1484,7 +1486,7 @@ func msktbAddQuad(sm *msktbSubmesh, p0, p1, p2, p3 math3d.Vec3, u0, v0, u1, v1 f
 }
 
 // msktbAddSmoothGrid appends a rows x cols vertex grid with smooth averaged unit vertex normals.
-func msktbAddSmoothGrid(sm *msktbSubmesh, grid [][]math3d.Vec3, uGrid, vGrid [][]float64) {
+func msktbAddSmoothGrid(sm *msktbSubmesh, grid [][]math3d.Vec3, uGrid, vGrid [][]float64, flip bool) {
 	rows := len(grid)
 	if rows < 2 {
 		return
@@ -1517,6 +1519,9 @@ func msktbAddSmoothGrid(sm *msktbSubmesh, grid [][]math3d.Vec3, uGrid, vGrid [][
 	for r := 0; r < rows; r++ {
 		for c := 0; c < cols; c++ {
 			n, _ := msktbVecNormalize(acc[r][c])
+			if flip {
+				n = n.Scale(-1)
+			}
 			sm.positions = append(sm.positions, grid[r][c])
 			sm.normals = append(sm.normals, n)
 			sm.uvs = append(sm.uvs, math3d.Vec2{X: float32(uGrid[r][c]), Y: float32(vGrid[r][c])})
@@ -1528,6 +1533,9 @@ func msktbAddSmoothGrid(sm *msktbSubmesh, grid [][]math3d.Vec3, uGrid, vGrid [][
 			i10 := base + uint32((r+1)*cols+c)
 			i11 := base + uint32((r+1)*cols+c+1)
 			i01 := base + uint32(r*cols+c+1)
+			if flip {
+				i10, i01 = i01, i10
+			}
 			sm.indices = append(sm.indices, i00, i10, i11, i00, i11, i01)
 		}
 	}
@@ -1652,7 +1660,7 @@ func msktbAddCylinder(sm *msktbSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, segs
 			sm.uvs = append(sm.uvs, math3d.Vec2{X: float32(0.5 + 0.5*math.Cos(ang)), Y: float32(0.5 + 0.5*math.Sin(ang))})
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
+			sm.indices = append(sm.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
 		}
 	}
 
@@ -1669,7 +1677,7 @@ func msktbAddCylinder(sm *msktbSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, segs
 			sm.uvs = append(sm.uvs, math3d.Vec2{X: float32(0.5 + 0.5*math.Cos(ang)), Y: float32(0.5 + 0.5*math.Sin(ang))})
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
+			sm.indices = append(sm.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
 		}
 	}
 }
@@ -1759,7 +1767,7 @@ func msktbAddTorusArcXZ(sm *msktbSubmesh, center math3d.Vec3, rMajor, rMinor, st
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sm.indices = append(sm.indices, a, b, c, a, c, d)
+			sm.indices = append(sm.indices, a, c, b, a, d, c)
 		}
 	}
 }

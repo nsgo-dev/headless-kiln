@@ -647,6 +647,7 @@ func BuildVehicle(spec VehicleSpec) (*sceneclothedit1.Scene, VehicleStats, error
 
 		mat := scenemodel.Material{
 			Name:         sl.name,
+			DoubleSided:  sl.name == "hull", // seen from both sides
 			BaseColor:    sl.color,
 			Roughness:    sl.roughness,
 			Metallic:     sl.metallic,

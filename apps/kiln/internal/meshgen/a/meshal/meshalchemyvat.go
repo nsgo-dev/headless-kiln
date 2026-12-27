@@ -454,7 +454,7 @@ func malcvMaterials(style string, lit bool) [8]scenemodel.Material {
 		{Name: "vat_glass", BaseColor: glassCol, Metallic: 0.05, Roughness: 0.12, AlphaMode: render3d.AlphaBlend, DoubleSided: true},
 		{Name: "vat_liquid", BaseColor: liquidCol, Metallic: 0.02, Roughness: 0.18, Emissive: liquidEm, AlphaMode: render3d.AlphaBlend, DoubleSided: true},
 		{Name: "vat_glow", BaseColor: glowCol, Metallic: 0.04, Roughness: 0.20, Emissive: glowEm},
-		{Name: "vat_core", BaseColor: coreCol, Metallic: coreMet, Roughness: coreRough, Emissive: coreEm},
+		{Name: "vat_core", DoubleSided: true, BaseColor: coreCol, Metallic: coreMet, Roughness: coreRough, Emissive: coreEm},
 		{Name: "vat_dial", BaseColor: dialCol, Metallic: 0.06, Roughness: 0.32, Emissive: dialEm},
 	}
 }
@@ -1277,7 +1277,7 @@ func (b *malcvBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

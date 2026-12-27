@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -407,10 +408,10 @@ func (m *mbsbSubmesh) addSphere(cx, cy, cz, r float64, stacks, slices int) {
 			c := verts[(i+1)*rowLen+j+1]
 			d := verts[i*rowLen+j+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -472,7 +473,7 @@ func (m *mbsbSubmesh) addHomePlate(cx, yBase, cz, scale float64) {
 	}
 	for i := 0; i < len(topPts); i++ {
 		ni := (i + 1) % len(topPts)
-		m.addTri(cTop, topIdx[ni], topIdx[i])
+		m.addTri(cTop, topIdx[i], topIdx[ni])
 	}
 
 	// Bottom face fan
@@ -483,7 +484,7 @@ func (m *mbsbSubmesh) addHomePlate(cx, yBase, cz, scale float64) {
 	}
 	for i := 0; i < len(pts); i++ {
 		ni := (i + 1) % len(pts)
-		m.addTri(cBot, botIdx[i], botIdx[ni])
+		m.addTri(cBot, botIdx[ni], botIdx[i])
 	}
 
 	// Sides
@@ -491,7 +492,7 @@ func (m *mbsbSubmesh) addHomePlate(cx, yBase, cz, scale float64) {
 		ni := (i + 1) % len(pts)
 		edge := mbsbSub(pts[ni], pts[i])
 		n := mbsbNormalize(mbsbCross(mbsbVec3{0, 1, 0}, edge))
-		m.addQuad(pts[i], pts[ni], topPts[ni], topPts[i], n, 0, 0, mbsbLen(edge), h)
+		m.addQuad(pts[ni], pts[i], topPts[i], topPts[ni], n, mbsbLen(edge), 0, 0, h)
 	}
 }
 
@@ -1368,7 +1369,7 @@ func mbsbBuildScene(opts mbsbOptions) (*scenemodel.Built, mbsbReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

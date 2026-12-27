@@ -389,10 +389,11 @@ func mfrtBuildMaterials(cfg mfrtNormalizedOpts) (scenemodel.Material, scenemodel
 	}
 
 	wallMat := scenemodel.Material{
-		Name:      "fortress_wall",
-		BaseColor: math3d.Vec4{X: float32(cfg.wallColor[0]), Y: float32(cfg.wallColor[1]), Z: float32(cfg.wallColor[2]), W: 1},
-		Metallic:  wallMetal,
-		Roughness: wallRough,
+		Name:        "fortress_wall",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: float32(cfg.wallColor[0]), Y: float32(cfg.wallColor[1]), Z: float32(cfg.wallColor[2]), W: 1},
+		Metallic:    wallMetal,
+		Roughness:   wallRough,
 	}
 	trimMat := scenemodel.Material{
 		Name:      "fortress_trim",
@@ -617,7 +618,7 @@ func mfrtAddStarPrism(m *mfrtSubmesh, pts []mfrtVec2, y0, y1, topScale float64, 
 		}
 		for i := 0; i < n; i++ {
 			j := (i + 1) % n
-			m.AddTri(center, vtx[j], vtx[i])
+			m.AddTri(center, vtx[i], vtx[j])
 		}
 	}
 
@@ -631,7 +632,7 @@ func mfrtAddStarPrism(m *mfrtSubmesh, pts []mfrtVec2, y0, y1, topScale float64, 
 		}
 		for i := 0; i < n; i++ {
 			j := (i + 1) % n
-			m.AddTri(center, vtx[i], vtx[j])
+			m.AddTri(center, vtx[j], vtx[i])
 		}
 	}
 }

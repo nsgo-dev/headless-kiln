@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -335,9 +336,9 @@ func (sm *mdhwsSubmesh) addOrientedBox(a, b mdhwsVec3, halfW, halfH float64) {
 	b3 := b.sub(right.mul(halfW)).add(up.mul(halfH))
 
 	sm.addQuadFlat(a0, a1, b1, b0, 0, 0, 1, length)
-	sm.addQuadFlat(a1, a2, b2, b1, 0, 0, 1, length)
-	sm.addQuadFlat(a2, a3, b3, b2, 0, 0, 1, length)
-	sm.addQuadFlat(a3, a0, b0, b3, 0, 0, 1, length)
+	sm.addQuadFlat(a2, a1, b1, b2, 1, 0, 0, length)
+	sm.addQuadFlat(a3, a2, b2, b3, 1, 0, 0, length)
+	sm.addQuadFlat(a0, a3, b3, b0, 1, 0, 0, length)
 	sm.addQuadFlat(a3, a2, a1, a0, 0, 0, 1, 1)
 	sm.addQuadFlat(b0, b1, b2, b3, 0, 0, 1, 1)
 }
@@ -390,7 +391,7 @@ func (sm *mdhwsSubmesh) addTaperedTube(a, b mdhwsVec3, rA, rB float64, sides int
 			capRing[i] = sm.addVertex(p, nCap, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < sides; i++ {
-			sm.addTri(cIdx, capRing[i+1], capRing[i])
+			sm.addTri(cIdx, capRing[i], capRing[i+1])
 		}
 	}
 	if capB && rB > 1e-6 {
@@ -404,7 +405,7 @@ func (sm *mdhwsSubmesh) addTaperedTube(a, b mdhwsVec3, rA, rB float64, sides int
 			capRing[i] = sm.addVertex(p, nCap, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < sides; i++ {
-			sm.addTri(cIdx, capRing[i], capRing[i+1])
+			sm.addTri(cIdx, capRing[i+1], capRing[i])
 		}
 	}
 }
@@ -506,8 +507,8 @@ func (sm *mdhwsSubmesh) addTorus(cx, cy, cz, majorR, minorR float64, majSegs, mi
 	}
 	for i := 0; i < majSegs; i++ {
 		for j := 0; j < minSegs; j++ {
-			sm.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
-			sm.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+			sm.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
+			sm.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 		}
 	}
 }
@@ -820,7 +821,7 @@ func mdhwsBuildHull(ms *mdhwsMeshSet, p mdhwsHullParams) {
 		if 0.5*(p0.y+p1.y) < p.waterlineY {
 			target = ms.hullLime
 		}
-		target.addQuadFlat(m0, p0, p1, m1, 0, float64(iv)/float64(nV), 1, float64(iv+1)/float64(nV))
+		target.addQuadFlat(p0, m0, m1, p1, 1, float64(iv)/float64(nV), 0, float64(iv+1)/float64(nV))
 	}
 
 	// Carved ochre stern transom trim panel.
@@ -1648,10 +1649,11 @@ func mdhwsBuildScene(opts mdhwsOptions) (*scenemodel.Built, mdhwsReport, error) 
 		{
 			sm: ms.teakHull,
 			mat: scenemodel.Material{
-				Name:      "dhow_teak_hull",
-				BaseColor: math3d.Vec4{X: 0.42, Y: 0.25, Z: 0.13, W: 1.0},
-				Roughness: 0.62,
-				Metallic:  0.04,
+				Name:        "dhow_teak_hull",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.42, Y: 0.25, Z: 0.13, W: 1.0},
+				Roughness:   0.62,
+				Metallic:    0.04,
 			},
 		},
 		{
@@ -1759,7 +1761,7 @@ func mdhwsBuildScene(opts mdhwsOptions) (*scenemodel.Built, mdhwsReport, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

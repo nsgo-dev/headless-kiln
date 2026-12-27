@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -385,7 +386,7 @@ func mdgcBuild(opts mdgcOptions) (*scenemodel.Built, mdgcReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1616,7 +1617,7 @@ func (m *mdgcMesh) addChainLinkZY(cx, cy, cz, rz, ry, tubeR float64, majSegs, mi
 	}
 	for i := 0; i < majSegs; i++ {
 		for j := 0; j < minSegs; j++ {
-			m.addQuad(rings[i][j], rings[i+1][j], rings[i+1][j+1], rings[i][j+1])
+			m.addQuad(rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j])
 		}
 	}
 }

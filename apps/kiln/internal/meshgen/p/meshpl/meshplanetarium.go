@@ -1145,7 +1145,7 @@ func mplntAddSphereX(sub *mplntSubmesh, center mplntVec3, radius float64, segs, 
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			sub.indices = append(sub.indices, i0, i2, i1, i1, i2, i3)
+			sub.indices = append(sub.indices, i0, i1, i2, i1, i3, i2)
 		}
 	}
 }
@@ -1253,7 +1253,7 @@ func mplntAddCrystalX(sub *mplntSubmesh, center mplntVec3, radius, halfHeight fl
 		next := (i + 1) % sides
 		u0 := float64(i) / float64(sides)
 		u1 := float64(i+1) / float64(sides)
-		sub.addTri(eq[i], eq[next], top, u0, 0.5, u1, 0.5, (u0+u1)*0.5, 1.0)
-		sub.addTri(eq[next], eq[i], bot, u1, 0.5, u0, 0.5, (u0+u1)*0.5, 0.0)
+		sub.addTri(eq[i], top, eq[next], u0, 0.5, (u0+u1)*0.5, 1.0, u1, 0.5)
+		sub.addTri(eq[next], bot, eq[i], u1, 0.5, (u0+u1)*0.5, 0.0, u0, 0.5)
 	}
 }

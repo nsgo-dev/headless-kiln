@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -702,7 +703,7 @@ func (s *mthsSubmesh) addTubeSegment(p0, p1 mthsVec3, wx, wy float64) {
 	s.addQuad(a0, a1, b1, b0)
 	s.addQuad(a1, a2, b2, b1)
 	s.addQuad(a2, a3, b3, b2)
-	s.addQuad(a3, a0, b0, b3)
+	s.addQuad(a3, b3, b0, a0)
 	s.addQuad(a3, a2, a1, a0)
 	s.addQuad(b0, b1, b2, b3)
 }
@@ -1240,7 +1241,7 @@ func mthsBuildTheaterSeat(opts mthsOptions) (*scenemodel.Built, mthsReport, erro
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1367,10 +1368,11 @@ func mthsMaterialSpecs(style string, mats *mthsMaterials) []mthsMatDef {
 			{
 				sub: mats.brass,
 				mat: scenemodel.Material{
-					Name:      "gilded_brass",
-					BaseColor: mthsVec4(mthsHexLinear("#d9b14a")),
-					Roughness: 0.24,
-					Metallic:  0.94,
+					Name:        "gilded_brass",
+					DoubleSided: true,
+					BaseColor:   mthsVec4(mthsHexLinear("#d9b14a")),
+					Roughness:   0.24,
+					Metallic:    0.94,
 				},
 			},
 			{
@@ -1476,10 +1478,11 @@ func mthsMaterialSpecs(style string, mats *mthsMaterials) []mthsMatDef {
 			{
 				sub: mats.iron,
 				mat: scenemodel.Material{
-					Name:      "cast_iron_standard",
-					BaseColor: mthsVec4(mthsHexLinear("#202226")),
-					Roughness: 0.58,
-					Metallic:  0.82,
+					Name:        "cast_iron_standard",
+					DoubleSided: true,
+					BaseColor:   mthsVec4(mthsHexLinear("#202226")),
+					Roughness:   0.58,
+					Metallic:    0.82,
 				},
 			},
 			{

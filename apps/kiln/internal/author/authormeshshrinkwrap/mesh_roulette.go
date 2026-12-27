@@ -333,7 +333,8 @@ func BuildMeshRoulette(opts MeshRouletteOptions) (*scenemodel.Built, MeshRoulett
 		}
 		matID := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: s.name,
+			Name:        s.name,
+			DoubleSided: s.name == "roulette_wood", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(s.color[0]),
 				Y: float32(s.color[1]),

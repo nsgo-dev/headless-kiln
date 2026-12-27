@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1199,10 +1200,11 @@ func mgsmBuildMaterials(opts mgsmOptions) (face, metal, lens, bezel, harness, ac
 	}
 
 	face = scenemodel.Material{
-		Name:      "gasmask_facepiece",
-		BaseColor: math3d.Vec4{X: faceRGB[0], Y: faceRGB[1], Z: faceRGB[2], W: 1.0},
-		Roughness: faceRough,
-		Metallic:  faceMetal,
+		Name:        "gasmask_facepiece",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: faceRGB[0], Y: faceRGB[1], Z: faceRGB[2], W: 1.0},
+		Roughness:   faceRough,
+		Metallic:    faceMetal,
 	}
 	metal = scenemodel.Material{
 		Name:      "gasmask_metal",
@@ -1237,10 +1239,11 @@ func mgsmBuildMaterials(opts mgsmOptions) (face, metal, lens, bezel, harness, ac
 		Emissive:  accentEmissive,
 	}
 	stand = scenemodel.Material{
-		Name:      "gasmask_stand",
-		BaseColor: math3d.Vec4{X: 0.42, Y: 0.43, Z: 0.45, W: 1.0},
-		Roughness: 0.62,
-		Metallic:  0.08,
+		Name:        "gasmask_stand",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.42, Y: 0.43, Z: 0.45, W: 1.0},
+		Roughness:   0.62,
+		Metallic:    0.08,
 	}
 	return
 }
@@ -1315,7 +1318,7 @@ func mgsmBuild(opts mgsmOptions) (*scenemodel.Built, mgsmReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

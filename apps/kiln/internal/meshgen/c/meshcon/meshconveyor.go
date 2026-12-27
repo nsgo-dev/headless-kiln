@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -555,9 +556,9 @@ func (m *mcnvSubmesh) addRock(cx, cy, cz, rx, ry, rz float64, rng *mcnvRNG) {
 	bot := mcnvVec3{cx, cy - ry*0.85, cz}
 	for s := 0; s < segs; s++ {
 		next := (s + 1) % segs
-		m.addFlatTri(top, verts[1][s], verts[1][next], 0.5, 1, 0, 0.75, 1, 0.75)
+		m.addFlatTri(top, verts[1][next], verts[1][s], 0.5, 1, 1, 0.75, 0, 0.75)
 		for r := 1; r < rings-1; r++ {
-			m.addFlatQuad(verts[r][s], verts[r+1][s], verts[r+1][next], verts[r][next], 0, 0, 1, 1)
+			m.addFlatQuad(verts[r+1][s], verts[r][s], verts[r][next], verts[r+1][next], 1, 0, 0, 1)
 		}
 		m.addFlatTri(verts[rings-1][s], bot, verts[rings-1][next], 0, 0.25, 0.5, 0, 1, 0.25)
 	}
@@ -1509,7 +1510,7 @@ func mcnvBuild(opts mcnvOptions) (*scenemodel.Built, mcnvReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

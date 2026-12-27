@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -317,7 +318,8 @@ func BuildMeshHospital(opts MeshHospitalOptions) (*scenemodel.Built, MeshHospita
 		{
 			mesh: ms.wall,
 			mat: scenemodel.Material{
-				Name: "hospital_wall",
+				Name:        "hospital_wall",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.wallColor[0]),
 					Y: float32(cfg.wallColor[1]),
@@ -364,7 +366,8 @@ func BuildMeshHospital(opts MeshHospitalOptions) (*scenemodel.Built, MeshHospita
 		{
 			mesh: ms.trim,
 			mat: scenemodel.Material{
-				Name: "hospital_trim",
+				Name:        "hospital_trim",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.roofColor[0]),
 					Y: float32(cfg.roofColor[1]),
@@ -407,7 +410,7 @@ func BuildMeshHospital(opts MeshHospitalOptions) (*scenemodel.Built, MeshHospita
 				Positions: entry.mesh.positions,
 				Normals:   entry.mesh.normals,
 				UVs:       entry.mesh.uvs,
-				Indices:   entry.mesh.indices,
+				Indices:   authorwinding.FaceOutward(entry.mesh.positions, entry.mesh.normals, entry.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

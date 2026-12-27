@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -325,7 +326,7 @@ func mcdpBuildModel(opts mcdpOptions) (*scenemodel.Built, mcdpReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1422,10 +1423,10 @@ func (s *mcdpSubmesh) addEllipsoid(center mcdpVec3, rx, ry, rz float64, stacks, 
 			i2 := row1 + uint32(sl)
 			i3 := i2 + 1
 			if st > 0 {
-				s.addTri(i0, i2, i1)
+				s.addTri(i0, i1, i2)
 			}
 			if st < stacks-1 {
-				s.addTri(i1, i2, i3)
+				s.addTri(i1, i3, i2)
 			}
 		}
 	}

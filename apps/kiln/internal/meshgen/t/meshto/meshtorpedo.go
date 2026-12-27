@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -456,7 +457,7 @@ func mtpdAddLatheX(m *mtpdSubmesh, profile [][2]float64, radialSegs int, cy, cz,
 			c := r1 + uint32(s+1)
 			d := r0 + uint32(s+1)
 			// Outward CCW winding when viewed from outside (+r).
-			m.addQuad(a, b, c, d)
+			m.addQuad(a, d, c, b)
 		}
 	}
 }
@@ -508,7 +509,7 @@ func mtpdAddCylinderAxis(m *mtpdSubmesh, x0, y0, z0, x1, y1, z1, r0, r1 float64,
 		i1 := i0 + 1
 		i2 := i0 + 3
 		i3 := i0 + 2
-		m.addQuad(i0, i1, i2, i3)
+		m.addQuad(i0, i3, i2, i1)
 	}
 
 	if cap0 && r0 > 1e-8 {
@@ -564,7 +565,7 @@ func mtpdAddTubeX(m *mtpdSubmesh, x0, x1, rInner, rOuter float64, segs int, cy, 
 	}
 	for s := 0; s < segs; s++ {
 		i0 := outBase + uint32(s*2)
-		m.addQuad(i0, i0+1, i0+3, i0+2)
+		m.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// Inner wall (inward normals)
@@ -592,7 +593,7 @@ func mtpdAddTubeX(m *mtpdSubmesh, x0, x1, rInner, rOuter float64, segs int, cy, 
 	}
 	for s := 0; s < segs; s++ {
 		i0 := backBase + uint32(s*2)
-		m.addQuad(i0, i0+1, i0+3, i0+2)
+		m.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// Front ring cap (+X)
@@ -606,7 +607,7 @@ func mtpdAddTubeX(m *mtpdSubmesh, x0, x1, rInner, rOuter float64, segs int, cy, 
 	}
 	for s := 0; s < segs; s++ {
 		i0 := frontBase + uint32(s*2)
-		m.addQuad(i0, i0+2, i0+3, i0+1)
+		m.addQuad(i0, i0+1, i0+3, i0+2)
 	}
 }
 
@@ -1307,7 +1308,7 @@ func mtpdBuildScene(opts mtpdOptions) (*scenemodel.Built, mtpdReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -385,7 +386,7 @@ func (sm *mychbSubmesh) addCylinder(p0, p1 mychbVec3, r0, r1 float64, segs int, 
 				ni := (i + 1) % segs
 				a := sm.addVertex(ring1[i], dir, 0, 0)
 				b := sm.addVertex(ring1[ni], dir, 1, 0)
-				sm.indices = append(sm.indices, c1, a, b)
+				sm.indices = append(sm.indices, c1, b, a)
 			}
 		}
 	}
@@ -850,11 +851,11 @@ func mychbBuildDeckAndBulwarks(ms *mychbMeshSet, d mychbDims, rng *mychbRNG) {
 			if side > 0 {
 				ms.superstructure.addFlatQuad(o0, ot0, ot1, o1, 0, 0, 1, 1)
 				ms.superstructure.addFlatQuad(i1, it1, it0, i0, 0, 0, 1, 1)
-				ms.superstructure.addFlatQuad(it0, ot0, ot1, it1, 0, 0, 1, 1)
+				ms.superstructure.addFlatQuad(ot0, it0, it1, ot1, 1, 0, 0, 1)
 			} else {
 				ms.superstructure.addFlatQuad(o1, ot1, ot0, o0, 0, 0, 1, 1)
 				ms.superstructure.addFlatQuad(i0, it0, it1, i1, 0, 0, 1, 1)
-				ms.superstructure.addFlatQuad(ot0, it0, it1, ot1, 0, 0, 1, 1)
+				ms.superstructure.addFlatQuad(it0, ot0, ot1, it1, 1, 0, 0, 1)
 			}
 		}
 	}
@@ -1782,7 +1783,7 @@ func mychbBuildScene(opts mychbOptions) (*scenemodel.Built, mychbReport, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

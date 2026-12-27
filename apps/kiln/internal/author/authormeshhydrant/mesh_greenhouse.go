@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -1792,7 +1793,7 @@ func BuildMeshGreenhouse(opts MeshGreenhouseOptions) (*scenemodel.Built, MeshGre
 			Positions: buf.positions,
 			Normals:   buf.normals,
 			UVs:       buf.uvs,
-			Indices:   buf.indices,
+			Indices:   authorwinding.FaceOutward(buf.positions, buf.normals, buf.indices),
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

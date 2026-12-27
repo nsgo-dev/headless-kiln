@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -280,7 +281,8 @@ func mfrgNewBuilder(cfg mfrgNormalizedOpts) *mfrgBuilder {
 		return &mfrgBucket{
 			name: name,
 			material: scenemodel.Material{
-				Name: name,
+				DoubleSided: name == "forge_leather",
+				Name:        name,
 				BaseColor: math3d.Vec4{
 					X: float32(col[0]),
 					Y: float32(col[1]),
@@ -382,7 +384,7 @@ func (b *mfrgBuilder) Finalize(cfg mfrgNormalizedOpts) (*scenemodel.Built, MeshF
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
-				Indices:   bk.indices,
+				Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
 			},
 			MeshID:     idx,
 			MaterialID: idx,

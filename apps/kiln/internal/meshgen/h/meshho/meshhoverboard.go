@@ -1082,7 +1082,7 @@ func (m *mhvbSubmesh) addProfileDeckOffsetX(stations []mhvbDeckStation, offsetX 
 		dz := math.Abs(stations[i+1].z - stations[i].z)
 		for k := 0; k < 8; k++ {
 			kn := (k + 1) % 8
-			m.addFlatQuad(r0[k], r0[kn], r1[kn], r1[k], 0.25, dz)
+			m.addFlatQuad(r0[k], r1[k], r1[kn], r0[kn], dz, 0.25)
 		}
 	}
 

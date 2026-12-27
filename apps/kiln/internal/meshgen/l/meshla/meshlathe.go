@@ -705,7 +705,7 @@ func mlthAddCylX(s *mlthSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
 		}
 	}
 	if r1 > 1e-5 {
@@ -722,7 +722,7 @@ func mlthAddCylX(s *mlthSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
 		}
 	}
 }
@@ -782,7 +782,7 @@ func mlthAddCylY(s *mlthSubmesh, cx, cz, y0, y1, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
 		}
 	}
 	if r1 > 1e-5 {
@@ -799,7 +799,7 @@ func mlthAddCylY(s *mlthSubmesh, cx, cz, y0, y1, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
 		}
 	}
 }
@@ -859,7 +859,7 @@ func mlthAddCylZ(s *mlthSubmesh, cx, cy, z0, z1, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
 		}
 	}
 	if r1 > 1e-5 {
@@ -876,7 +876,7 @@ func mlthAddCylZ(s *mlthSubmesh, cx, cy, z0, z1, r0, r1 float64, segs int) {
 			s.uvs = append(s.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, cIdx+2+uint32(i), cIdx+1+uint32(i))
+			s.indices = append(s.indices, cIdx, cIdx+1+uint32(i), cIdx+2+uint32(i))
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -478,7 +479,7 @@ func mttmBuild(opts mttmOptions) (*scenemodel.Built, mttmReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -708,7 +709,7 @@ func mttmAddCylEllipticY(sub *mttmSubmesh, cx, cz, y0, y1, rx0, rz0, rx1, rz1 fl
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		sub.indices = append(sub.indices, i0, i2, i3, i0, i3, i1)
+		sub.indices = append(sub.indices, i0, i3, i2, i0, i1, i3)
 	}
 
 	// Top cap (+Y).
@@ -770,7 +771,7 @@ func mttmAddFlutedDrumY(sub *mttmSubmesh, cx, cz, y0, y1, r0, r1, fluteAmp float
 	h := y1 - y0
 	for i := 0; i < segs; i++ {
 		ni := (i + 1) % segs
-		mttmAddQuad(sub, bot[i], bot[ni], top[ni], top[i], 1.0/float64(segs), h)
+		mttmAddQuad(sub, bot[i], top[i], top[ni], bot[ni], h, 1.0/float64(segs))
 	}
 	cTop := [3]float64{cx, y1, cz}
 	cBot := [3]float64{cx, y0, cz}
@@ -942,7 +943,7 @@ func mttmAddBeakWedge(sub *mttmSubmesh, cx, yBot, yTop, zBack, zTip, halfWBase, 
 	mttmAddQuad(sub, bR, bL, tL, tR, 1, 1)     // back
 	mttmAddQuad(sub, tL, fTL, fTR, tR, 1, 1)   // top ridge
 	mttmAddQuad(sub, bL, bR, fBR, fBL, 1, 1)   // underside
-	mttmAddQuad(sub, bR, fBR, fTR, tR, 1, 1)   // +X side
+	mttmAddQuad(sub, bR, tR, fTR, fBR, 1, 1)   // +X side
 	mttmAddQuad(sub, fBL, bL, tL, fTL, 1, 1)   // -X side
 }
 

@@ -1480,7 +1480,7 @@ func mgrgAddLatheTube(sub *mgrgSubmesh, pts [][3]float64, radii []float64, sides
 			b := rings[i][j+1]
 			c := rings[i+1][j+1]
 			d := rings[i+1][j]
-			sub.addQuad(a, d, c, b)
+			sub.addQuad(a, b, c, d)
 		}
 	}
 
@@ -1488,14 +1488,14 @@ func mgrgAddLatheTube(sub *mgrgSubmesh, pts [][3]float64, radii []float64, sides
 		t := tangents[0]
 		cIdx := sub.addVertex(pts[0][0], pts[0][1], pts[0][2], -t[0], -t[1], -t[2], 0.5, 0.5)
 		for j := 0; j < sides; j++ {
-			sub.addTri(cIdx, rings[0][j], rings[0][j+1])
+			sub.addTri(cIdx, rings[0][j+1], rings[0][j])
 		}
 	}
 	if capEnd {
 		t := tangents[n-1]
 		cIdx := sub.addVertex(pts[n-1][0], pts[n-1][1], pts[n-1][2], t[0], t[1], t[2], 0.5, 0.5)
 		for j := 0; j < sides; j++ {
-			sub.addTri(cIdx, rings[n-1][j+1], rings[n-1][j])
+			sub.addTri(cIdx, rings[n-1][j], rings[n-1][j+1])
 		}
 	}
 }

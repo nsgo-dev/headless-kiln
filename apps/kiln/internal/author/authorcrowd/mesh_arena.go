@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -1209,7 +1210,7 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 				Positions: bk.builder.positions,
 				Normals:   bk.builder.normals,
 				UVs:       bk.builder.uvs,
-				Indices:   bk.builder.indices,
+				Indices:   authorwinding.FaceOutward(bk.builder.positions, bk.builder.normals, bk.builder.indices),
 			},
 			MeshID: id,
 			Material: scenemodel.Material{

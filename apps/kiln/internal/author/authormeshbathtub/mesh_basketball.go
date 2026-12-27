@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -550,7 +551,7 @@ func BuildMeshBasketball(opts MeshBasketballOptions) (*scenemodel.Built, MeshBas
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1771,7 +1772,7 @@ func mbskAddCylinder(m *mbskSubmesh, p0, p1 mbskVec3, r0, r1 float64, segs int, 
 			ring[i] = m.AddVertex(pt.x, pt.y, pt.z, n.x, n.y, n.z, 0.5+0.5*c, 0.5+0.5*s)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(center, ring[i], ring[(i+1)%segs])
+			m.AddTri(center, ring[(i+1)%segs], ring[i])
 		}
 	}
 	if cap1 && r1 > 1e-7 {
@@ -1785,7 +1786,7 @@ func mbskAddCylinder(m *mbskSubmesh, p0, p1 mbskVec3, r0, r1 float64, segs int, 
 			ring[i] = m.AddVertex(pt.x, pt.y, pt.z, n.x, n.y, n.z, 0.5+0.5*c, 0.5+0.5*s)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(center, ring[(i+1)%segs], ring[i])
+			m.AddTri(center, ring[i], ring[(i+1)%segs])
 		}
 	}
 }
@@ -1888,7 +1889,7 @@ func mbskAddTubePath(m *mbskSubmesh, pts []mbskVec3, radius float64, segs int, c
 			c := rings[i+1][s+1]
 			d := rings[i+1][s]
 			m.AddTri(a, d, c)
-			m.AddTri(a, c, b)
+			m.AddTri(a, b, c)
 		}
 	}
 
@@ -1904,7 +1905,7 @@ func mbskAddTubePath(m *mbskSubmesh, pts []mbskVec3, radius float64, segs int, c
 			capRing[s] = m.AddVertex(pos.x, pos.y, pos.z, norm.x, norm.y, norm.z, 0.5+0.5*c, 0.5+0.5*sn)
 		}
 		for s := 0; s < segs; s++ {
-			m.AddTri(center, capRing[s], capRing[(s+1)%segs])
+			m.AddTri(center, capRing[(s+1)%segs], capRing[s])
 		}
 	}
 	if capEnd {
@@ -1920,7 +1921,7 @@ func mbskAddTubePath(m *mbskSubmesh, pts []mbskVec3, radius float64, segs int, c
 			capRing[s] = m.AddVertex(pos.x, pos.y, pos.z, norm.x, norm.y, norm.z, 0.5+0.5*c, 0.5+0.5*sn)
 		}
 		for s := 0; s < segs; s++ {
-			m.AddTri(center, capRing[(s+1)%segs], capRing[s])
+			m.AddTri(center, capRing[s], capRing[(s+1)%segs])
 		}
 	}
 }

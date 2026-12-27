@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -261,7 +262,8 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 		{
 			buf: &lid,
 			mat: scenemodel.Material{
-				Name: "lid",
+				Name:        "lid",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.lidColor[0]),
 					Y: float32(cfg.lidColor[1]),
@@ -320,7 +322,7 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 				Positions: sp.buf.positions,
 				Normals:   sp.buf.normals,
 				UVs:       sp.buf.uvs,
-				Indices:   sp.buf.indices,
+				Indices:   authorwinding.FaceOutward(sp.buf.positions, sp.buf.normals, sp.buf.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -967,10 +969,10 @@ func (m *mtrsMeshBuf) AddOrientedBox(center, ux, uy, uz [3]float64, sx, sy, sz f
 	p011 := pt(-hx, hy, hz)
 
 	// +Z, -Z, +X, -X, +Y, -Y in local basis.
-	m.AddQuad(p001, p101, p111, p011, 0, 0, 1, 1)
+	m.AddQuad(p101, p001, p011, p111, 1, 0, 0, 1)
 	m.AddQuad(p100, p000, p010, p110, 0, 0, 1, 1)
-	m.AddQuad(p101, p100, p110, p111, 0, 0, 1, 1)
-	m.AddQuad(p000, p001, p011, p010, 0, 0, 1, 1)
+	m.AddQuad(p100, p101, p111, p110, 1, 0, 0, 1)
+	m.AddQuad(p001, p000, p010, p011, 1, 0, 0, 1)
 	m.AddQuad(p011, p111, p110, p010, 0, 0, 1, 1)
 	m.AddQuad(p000, p100, p101, p001, 0, 0, 1, 1)
 }

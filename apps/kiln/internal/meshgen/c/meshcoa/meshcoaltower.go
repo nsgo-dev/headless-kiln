@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -337,7 +338,7 @@ func mcltCoalBuild(opts mcltCoalOptions) (*scenemodel.Built, mcltCoalReport, err
 				Positions: d.sub.positions,
 				Normals:   d.sub.normals,
 				UVs:       d.sub.uvs,
-				Indices:   d.sub.indices,
+				Indices:   authorwinding.FaceOutward(d.sub.positions, d.sub.normals, d.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1106,9 +1107,9 @@ func mcltCoalAddGableRoof(roof, trim *mcltCoalSubmesh, cx, baseY, cz, sx, sz, ri
 		pR := mcltCoalVec3{x, baseY, cz + halfZ - 0.18}
 		pT := mcltCoalVec3{x, baseY + rise, cz}
 		if ex > 0 {
-			mcltCoalAddTriAuto(trim, pL, pR, pT)
+			mcltCoalAddTriAuto(trim, pL, pT, pR)
 		} else {
-			mcltCoalAddTriAuto(trim, pR, pL, pT)
+			mcltCoalAddTriAuto(trim, pL, pR, pT)
 		}
 	}
 }

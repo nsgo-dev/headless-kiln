@@ -474,7 +474,7 @@ func (sm *movnSubmesh) addTorusY(cx, cy, cz, majorR, minorR float64, segs, tubeS
 	}
 	for i := 0; i < segs; i++ {
 		for j := 0; j < tubeSegs; j++ {
-			sm.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			sm.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }

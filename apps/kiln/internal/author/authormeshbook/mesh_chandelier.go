@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1559,7 +1560,7 @@ func BuildMeshChandelier(opts MeshChandelierOptions) (*scenemodel.Built, MeshCha
 			Positions: sl.positions,
 			Normals:   sl.normals,
 			UVs:       sl.uvs,
-			Indices:   sl.indices,
+			Indices:   authorwinding.FaceOutward(sl.positions, sl.normals, sl.indices),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)

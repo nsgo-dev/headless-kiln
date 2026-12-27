@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -561,10 +562,10 @@ func mmhdAddVFinBlade(s *mmhdSubmesh, root, mid, tip mmhdVec3, rootHalfH, midHal
 	// Determine winding based on side (+X vs -X) so outward normals face out.
 	if tip.x >= root.x {
 		// Right blade (+X)
-		s.addQuad(rT, mT, mF, rF)
-		s.addQuad(rF, mF, mB, rB)
+		s.addQuad(rT, rF, mF, mT)
+		s.addQuad(rF, rB, mB, mF)
 		s.addQuad(rB, mB, mK, rK)
-		s.addQuad(rK, mK, mT, rT)
+		s.addQuad(rK, rT, mT, mK)
 
 		s.addTri(mT, tip, mF)
 		s.addTri(mF, tip, mB)
@@ -574,10 +575,10 @@ func mmhdAddVFinBlade(s *mmhdSubmesh, root, mid, tip mmhdVec3, rootHalfH, midHal
 		s.addQuad(rT, rF, rB, rK)
 	} else {
 		// Left blade (-X)
-		s.addQuad(mT, rT, rF, mF)
-		s.addQuad(mF, rF, rB, mB)
-		s.addQuad(mB, rB, rK, mK)
-		s.addQuad(mK, rK, rT, mT)
+		s.addQuad(mT, mF, rF, rT)
+		s.addQuad(mF, mB, rB, rF)
+		s.addQuad(mB, mK, rK, rB)
+		s.addQuad(mK, mT, rT, rK)
 
 		s.addTri(tip, mT, mF)
 		s.addTri(tip, mF, mB)
@@ -1168,7 +1169,7 @@ func mmhdBuild(opts mmhdOptions) (*scenemodel.Built, mmhdReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

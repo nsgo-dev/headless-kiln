@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -485,9 +486,9 @@ func (m *mxrysSubmesh) addDome(cx, cy, cz, rx, ry, rz float64, latSegs, lonSegs 
 			i10 := m.addVertex(p10, n10, u1, v0)
 			i11 := m.addVertex(p11, n11, u1, v1)
 			i01 := m.addVertex(p01, n01, u0, v1)
-			m.addTri(i00, i10, i11)
+			m.addTri(i00, i11, i10)
 			if lat < latSegs-1 {
-				m.addTri(i00, i11, i01)
+				m.addTri(i00, i01, i11)
 			}
 		}
 	}
@@ -1557,7 +1558,7 @@ func mxrysBuildScene(opts mxrysOptions) (*scenemodel.Built, mxrysReport, error) 
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

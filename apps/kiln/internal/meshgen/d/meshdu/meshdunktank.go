@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -548,8 +549,8 @@ func (m *mdktSubmesh) addStarPad(center, u, v, w math3d.Vec3, points int, rInner
 		u1 := float32(float64(i+1) / float64(total))
 		m.addTri(cF, ringF[i], ringF[j], math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u0, Y: 1}, math3d.Vec2{X: u1, Y: 1})
 		m.addTri(cB, ringB[j], ringB[i], math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u1, Y: 1}, math3d.Vec2{X: u0, Y: 1})
-		m.addQuad(ringB[i], ringF[i], ringF[j], ringB[j],
-			math3d.Vec2{X: u0, Y: 0}, math3d.Vec2{X: u0, Y: 1}, math3d.Vec2{X: u1, Y: 1}, math3d.Vec2{X: u1, Y: 0})
+		m.addQuad(ringB[i], ringB[j], ringF[j], ringF[i],
+			math3d.Vec2{X: u0, Y: 0}, math3d.Vec2{X: u1, Y: 0}, math3d.Vec2{X: u1, Y: 1}, math3d.Vec2{X: u0, Y: 1})
 	}
 }
 
@@ -791,7 +792,7 @@ func mdktBuildScene(opts mdktOptions) (*scenemodel.Built, mdktReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

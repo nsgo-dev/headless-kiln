@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -363,7 +364,7 @@ func mhvccBuild(opts mhvccOptions) (*scenemodel.Built, mhvccReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1095,7 +1096,7 @@ func (s *mhvccSubmesh) addCylinderX(x0, x1, cy, cz, r float64, segs int) {
 		r0 := math3d.Vec3{X: float32(x1), Y: float32(cy + r*c0), Z: float32(cz + r*s0)}
 		r1 := math3d.Vec3{X: float32(x1), Y: float32(cy + r*c1), Z: float32(cz + r*s1)}
 
-		s.addQuad(l0, r0, r1, l1)
+		s.addQuad(l0, l1, r1, r0)
 		s.addTri(cLeft, l0, l1)
 		s.addTri(cRight, r1, r0)
 	}

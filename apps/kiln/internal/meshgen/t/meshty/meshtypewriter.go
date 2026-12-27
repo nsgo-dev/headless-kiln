@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -381,7 +382,8 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 	makeMat := func(name, hex string, rough, metal float32) scenemodel.Material {
 		rgb := mtypMustHexLinear(hex)
 		return scenemodel.Material{
-			Name: name,
+			Name:        name,
+			DoubleSided: name == "typewriter_paper", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(rgb[0]),
 				Y: float32(rgb[1]),
@@ -417,7 +419,7 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1231,7 +1233,7 @@ func mtypAddCylinderX(m *mtypSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int) 
 		p1 := math3d.Vec3{X: float32(x1), Y: float32(cy + r1*c1), Z: float32(cz + r1*s1)}
 		u0 := float32(i) / float32(segs)
 		u1 := float32(i+1) / float32(segs)
-		mtypAddQuad(m, l0, p0, p1, l1, u0, 0, u1, 1)
+		mtypAddQuad(m, p0, l0, l1, p1, u1, 0, u0, 1)
 		mtypAddTri(m, rightCenter, p0, p1, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u0, Y: 1}, math3d.Vec2{X: u1, Y: 1})
 		mtypAddTri(m, leftCenter, l1, l0, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u1, Y: 0}, math3d.Vec2{X: u0, Y: 0})
 	}

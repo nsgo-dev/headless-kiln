@@ -546,8 +546,8 @@ func (m *mdnngSubmesh) addTube(pts []mdnngVec3, radii []float64, segs int) {
 			b := rings[j][i+1]
 			c := rings[j+1][i+1]
 			d := rings[j+1][i]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }

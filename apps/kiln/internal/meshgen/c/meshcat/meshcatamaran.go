@@ -236,10 +236,11 @@ func mctmrMaterialDefs(style string, mats *mctmrMaterials) []struct {
 			{
 				sub: mats.sail,
 				mat: scenemodel.Material{
-					Name:      "catamaran_dacron_sail",
-					BaseColor: math3d.Vec4{X: 0.95, Y: 0.94, Z: 0.90, W: 1.0},
-					Roughness: 0.58,
-					Metallic:  0.02,
+					Name:        "catamaran_dacron_sail",
+					DoubleSided: true,
+					BaseColor:   math3d.Vec4{X: 0.95, Y: 0.94, Z: 0.90, W: 1.0},
+					Roughness:   0.58,
+					Metallic:    0.02,
 				},
 			},
 			{
@@ -392,10 +393,11 @@ func mctmrMaterialDefs(style string, mats *mctmrMaterials) []struct {
 			{
 				sub: mats.sail,
 				mat: scenemodel.Material{
-					Name:      "catamaran_dacron_sail",
-					BaseColor: math3d.Vec4{X: 0.96, Y: 0.96, Z: 0.94, W: 1.0},
-					Roughness: 0.56,
-					Metallic:  0.02,
+					Name:        "catamaran_dacron_sail",
+					DoubleSided: true,
+					BaseColor:   math3d.Vec4{X: 0.96, Y: 0.96, Z: 0.94, W: 1.0},
+					Roughness:   0.56,
+					Metallic:    0.02,
 				},
 			},
 			{

@@ -514,8 +514,8 @@ func mstsAddSphere(sub *mstsSubmesh, center mstsVec3, radius float64, latSegs, l
 	}
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			sub.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
-			sub.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
+			sub.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
+			sub.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
 		}
 	}
 }
@@ -588,8 +588,8 @@ func mstsAddTube(sub *mstsSubmesh, pts []mstsVec3, radius float64, radialSegs in
 	}
 	for i := 0; i < len(pts)-1; i++ {
 		for j := 0; j < radialSegs; j++ {
-			sub.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
-			sub.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+			sub.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
+			sub.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 		}
 	}
 }

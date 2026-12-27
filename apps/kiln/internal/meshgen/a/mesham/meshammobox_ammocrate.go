@@ -751,8 +751,8 @@ func (b *mammcMeshBuilder) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs
 			v10 := base + uint32(i+1)*stride + uint32(j)
 			v01 := v00 + 1
 			v11 := v10 + 1
-			b.addTri(v00, v10, v11)
-			b.addTri(v00, v11, v01)
+			b.addTri(v00, v11, v10)
+			b.addTri(v00, v01, v11)
 		}
 	}
 }

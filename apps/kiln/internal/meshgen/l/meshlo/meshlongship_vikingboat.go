@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -629,22 +630,22 @@ func mvkbtBuildHull(s *mvkbtSlots, hp mvkbtHullProfile) {
 				u1 := float64(i+1) / float64(uSegs)
 				if side > 0 {
 					// Starboard (+X) outer face.
-					s.hullOak.addQuadFlat(outerBot[i], outerBot[i+1], outerTop[i+1], outerTop[i], u0, u1)
+					s.hullOak.addQuadFlat(outerBot[i], outerTop[i], outerTop[i+1], outerBot[i+1], u1, u0)
 					// Inner face.
-					s.hullOak.addQuadFlat(innerBot[i+1], innerBot[i], innerTop[i], innerTop[i+1], u0, u1)
+					s.hullOak.addQuadFlat(innerBot[i+1], innerTop[i+1], innerTop[i], innerBot[i], u1, u0)
 					// Bottom lap ledge (facing outward-down).
 					s.hullOak.addQuadFlat(innerBot[i], innerBot[i+1], outerBot[i+1], outerBot[i], u0, u1)
 					// Top edge.
 					s.hullOak.addQuadFlat(outerTop[i], outerTop[i+1], innerTop[i+1], innerTop[i], u0, u1)
 				} else {
 					// Port (-X) outer face (reversed winding for -X outward normal).
-					s.hullOak.addQuadFlat(outerBot[i+1], outerBot[i], outerTop[i], outerTop[i+1], u0, u1)
+					s.hullOak.addQuadFlat(outerBot[i+1], outerTop[i+1], outerTop[i], outerBot[i], u1, u0)
 					// Inner face.
-					s.hullOak.addQuadFlat(innerBot[i], innerBot[i+1], innerTop[i+1], innerTop[i], u0, u1)
+					s.hullOak.addQuadFlat(innerBot[i], innerTop[i], innerTop[i+1], innerBot[i+1], u1, u0)
 					// Bottom lap ledge.
 					s.hullOak.addQuadFlat(outerBot[i], outerBot[i+1], innerBot[i+1], innerBot[i], u0, u1)
 					// Top edge.
-					s.hullOak.addQuadFlat(innerTop[i], innerTop[i+1], outerTop[i+1], outerTop[i], u0, u1)
+					s.hullOak.addQuadFlat(innerTop[i], outerTop[i], outerTop[i+1], innerTop[i+1], u1, u0)
 				}
 			}
 		}
@@ -1248,14 +1249,14 @@ func mvkbtAddVikingShield(s *mvkbtSlots, colA, colB *mvkbtBuilder, center [3]flo
 		vfC := target.addVert(frontC, nOut, 0.5, 0.5)
 		vf0 := target.addVert(f0, nOut, 0.5+0.5*math.Cos(a0), 0.5+0.5*math.Sin(a0))
 		vf1 := target.addVert(f1, nOut, 0.5+0.5*math.Cos(a1), 0.5+0.5*math.Sin(a1))
-		target.addTri(vfC, vf1, vf0)
+		target.addTri(vfC, vf0, vf1)
 
 		// Back wedge triangle (inward normal -nOut).
 		nIn := mvkbtScale3(nOut, -1)
 		vbC := s.deckPine.addVert(backC, nIn, 0.5, 0.5)
 		vb0 := s.deckPine.addVert(b0, nIn, 0.5+0.5*math.Cos(a0), 0.5+0.5*math.Sin(a0))
 		vb1 := s.deckPine.addVert(b1, nIn, 0.5+0.5*math.Cos(a1), 0.5+0.5*math.Sin(a1))
-		s.deckPine.addTri(vbC, vb0, vb1)
+		s.deckPine.addTri(vbC, vb1, vb0)
 
 		// Outer wrought-iron rim band around circumference.
 		s.iron.addQuadFlat(b0, b1, f1, f0, float64(i)/float64(wedges), float64(i+1)/float64(wedges))
@@ -1439,7 +1440,7 @@ func (b *mvkbtBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 
@@ -1503,7 +1504,7 @@ func (b *mvkbtBuilder) addSphere(center [3]float64, radius float64, slices, stac
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1612,7 +1613,7 @@ func (b *mvkbtBuilder) addLathe(profile [][2]float64, sides int, center [3]float
 			c := a + 1
 			d := a + stride + 1
 			e := a + stride
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

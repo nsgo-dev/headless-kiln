@@ -397,7 +397,7 @@ func (m *mpstbSubmesh) addTri(p0, p1, p2, n math3d.Vec3, u0, v0, u1, v1, u2, v2 
 	i0 := m.addVertex(p0, n, u0, v0)
 	i1 := m.addVertex(p1, n, u1, v1)
 	i2 := m.addVertex(p2, n, u2, v2)
-	m.indices = append(m.indices, i0, i1, i2)
+	m.indices = append(m.indices, i0, i2, i1)
 }
 
 func (m *mpstbSubmesh) addQuad(p0, p1, p2, p3, n math3d.Vec3, u0, v0, u1, v1 float32) {

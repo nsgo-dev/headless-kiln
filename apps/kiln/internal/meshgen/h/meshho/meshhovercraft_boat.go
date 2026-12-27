@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -322,10 +323,11 @@ func mhvcrNewMaterials(cfg mhvcrOptions) mhvcrMaterials {
 
 	return mhvcrMaterials{
 		skirt: mhvcrNewSubmesh(scenemodel.Material{
-			Name:      "hovercraftboat_skirt",
-			BaseColor: mhvcrVec4Color(skirtRGB),
-			Roughness: 0.88,
-			Metallic:  0.0,
+			Name:        "hovercraftboat_skirt",
+			DoubleSided: true,
+			BaseColor:   mhvcrVec4Color(skirtRGB),
+			Roughness:   0.88,
+			Metallic:    0.0,
 		}),
 		hull: mhvcrNewSubmesh(scenemodel.Material{
 			Name:      "hovercraftboat_hull",
@@ -507,7 +509,7 @@ func mhvcrBuild(opts mhvcrOptions) (*scenemodel.Built, mhvcrReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1171,7 +1173,7 @@ func mhvcrAddPlanformBand(sm *mhvcrSubmesh, halfW0, halfL0, halfW1, halfL1, y0, 
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sm.indices = append(sm.indices, a, c, d, a, d, b)
+		sm.indices = append(sm.indices, a, d, c, a, b, d)
 	}
 }
 
@@ -1315,7 +1317,7 @@ func mhvcrAddCylinderY(sm *mhvcrSubmesh, cx, baseY, cz, rBottom, rTop, h float64
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sm.indices = append(sm.indices, a, c, d, a, d, b)
+		sm.indices = append(sm.indices, a, d, c, a, b, d)
 	}
 	// Top & bottom caps.
 	if rTop > 1e-4 {
@@ -1384,7 +1386,7 @@ func mhvcrAddCylinderZ(sm *mhvcrSubmesh, cx, cy, cz, rBack, rFront, length float
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sm.indices = append(sm.indices, a, b, d, a, d, c)
+		sm.indices = append(sm.indices, a, d, b, a, c, d)
 	}
 	// Front & back caps.
 	if rFront > 1e-4 {
@@ -1487,7 +1489,7 @@ func mhvcrAddHollowCylinderZ(sm *mhvcrSubmesh, cx, cy, cz, rOuter, rInner, lengt
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sm.indices = append(sm.indices, a, b, d, a, d, c)
+		sm.indices = append(sm.indices, a, d, b, a, c, d)
 	}
 
 	// Inner wall (inward normals).
@@ -1514,7 +1516,7 @@ func mhvcrAddHollowCylinderZ(sm *mhvcrSubmesh, cx, cy, cz, rOuter, rInner, lengt
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sm.indices = append(sm.indices, a, d, b, a, c, d)
+		sm.indices = append(sm.indices, a, b, d, a, d, c)
 	}
 
 	// Front & back annular end rings.
@@ -1644,7 +1646,7 @@ func mhvcrAddTorusX(sm *mhvcrSubmesh, cx, cy, cz, majorR, minorR float64, majorS
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sm.indices = append(sm.indices, a, b, c, a, c, d)
+			sm.indices = append(sm.indices, a, c, b, a, d, c)
 		}
 	}
 }

@@ -389,10 +389,11 @@ func mtrfcBuild(opts mtrfcOptions) (*scenemodel.Built, mtrfcReport, error) {
 		spec := palette[i]
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name:      spec.name,
-			BaseColor: math3d.Vec4{X: float32(spec.color[0]), Y: float32(spec.color[1]), Z: float32(spec.color[2]), W: 1},
-			Roughness: spec.roughness,
-			Metallic:  spec.metallic,
+			Name:        spec.name,
+			DoubleSided: spec.name == "trafficcone_reflective_aviation_white", // seen from both sides
+			BaseColor:   math3d.Vec4{X: float32(spec.color[0]), Y: float32(spec.color[1]), Z: float32(spec.color[2]), W: 1},
+			Roughness:   spec.roughness,
+			Metallic:    spec.metallic,
 			Emissive: math3d.Vec3{
 				X: float32(spec.emissive[0]),
 				Y: float32(spec.emissive[1]),
@@ -1397,8 +1398,8 @@ func (s *mtrfcSubmesh) addArchHandleRotY(cx, yBase, cz, span, height, tubeR floa
 	}
 	for i := 0; i < archSegs; i++ {
 		for j := 0; j < tubeSegs; j++ {
-			s.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
-			s.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
+			s.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
+			s.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }

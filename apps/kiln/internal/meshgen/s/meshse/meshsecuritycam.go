@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1263,12 +1264,13 @@ func msccmBuildMaterials(style, preset string, lit bool) map[string]scenemodel.M
 
 	opaque := func(name string, c [3]float64, metal, rough float32) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
-			Metallic:  metal,
-			Roughness: rough,
-			IOR:       1.5,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        name,
+			DoubleSided: name == "cam_housing",
+			BaseColor:   math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
+			Metallic:    metal,
+			Roughness:   rough,
+			IOR:         1.5,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	}
 
@@ -1432,7 +1434,7 @@ func msccmBuild(opts msccmOptions) (*scenemodel.Built, msccmReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

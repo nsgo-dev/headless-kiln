@@ -514,9 +514,9 @@ func (s *mmdbbSubmesh) addArcTube(center, u, v mmdbbVec3, radius, tubeR, angle0,
 			u0 := float64(k) / float64(tubeSegs)
 			u1 := float64(k+1) / float64(tubeSegs)
 			s.addQuadSmooth(
-				rings[i][k], rings[i][kn], rings[i+1][kn], rings[i+1][k],
-				norms[i][k], norms[i][kn], norms[i+1][kn], norms[i+1][k],
-				u0, v0, u1, v0, u1, v1, u0, v1,
+				rings[i][k], rings[i+1][k], rings[i+1][kn], rings[i][kn],
+				norms[i][k], norms[i+1][k], norms[i+1][kn], norms[i][kn],
+				u0, v0, u0, v1, u1, v1, u1, v0,
 			)
 		}
 	}

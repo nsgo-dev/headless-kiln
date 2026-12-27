@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -413,7 +415,7 @@ func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1162,16 +1164,16 @@ func mbplnBuildWingPanel(
 	if side > 0 {
 		trim.addQuadAuto(
 			[3]float64{bandX0, bandY0, zTrail},
-			[3]float64{bandX1, bandY1, zTrail},
-			[3]float64{bandX1, bandY1, zLead},
 			[3]float64{bandX0, bandY0, zLead},
+			[3]float64{bandX1, bandY1, zLead},
+			[3]float64{bandX1, bandY1, zTrail},
 		)
 	} else {
 		trim.addQuadAuto(
 			[3]float64{bandX1, bandY1, zTrail},
-			[3]float64{bandX0, bandY0, zTrail},
-			[3]float64{bandX0, bandY0, zLead},
 			[3]float64{bandX1, bandY1, zLead},
+			[3]float64{bandX0, bandY0, zLead},
+			[3]float64{bandX0, bandY0, zTrail},
 		)
 	}
 
@@ -1675,6 +1677,34 @@ func (m *mbplnSubmesh) addLoftClosed(rings [][][3]float64, capStart, capEnd bool
 	if nSeg < 3 {
 		return
 	}
+	// Rings run either way round and the loft towards the nose or the tail: turn them so that its sides face away from its axis.
+	outward := 0.0
+	for r := 0; r < len(rings)-1; r++ {
+		r0, r1 := rings[r], rings[r+1]
+		if len(r0) != nSeg || len(r1) != nSeg {
+			continue
+		}
+		var c [3]float64
+		for _, p := range r0 {
+			for k := range c {
+				c[k] += p[k] / float64(nSeg)
+			}
+		}
+		for i, p := range r0 {
+			n := mbplnFaceNormal(p, r0[(i+1)%nSeg], r1[(i+1)%nSeg])
+			for k := range c {
+				outward += n[k] * (p[k] - c[k])
+			}
+		}
+	}
+	if outward < 0 {
+		turned := make([][][3]float64, len(rings))
+		for r, ring := range rings {
+			turned[r] = slices.Clone(ring)
+			slices.Reverse(turned[r])
+		}
+		rings = turned
+	}
 	for r := 0; r < len(rings)-1; r++ {
 		r0, r1 := rings[r], rings[r+1]
 		if len(r0) != nSeg || len(r1) != nSeg {
@@ -1865,8 +1895,8 @@ func (m *mbplnSubmesh) addTorusX(cx, cy, cz, majorR, minorR float64, majSegs, mi
 	}
 	for i := 0; i < majSegs; i++ {
 		for j := 0; j < minSegs; j++ {
-			m.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
-			m.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
+			m.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
+			m.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
 		}
 	}
 }
@@ -1954,8 +1984,8 @@ func (m *mbplnSubmesh) addEllipsoid(cx, cy, cz, rx, ry, rz float64, lonSegs, lat
 	}
 	for lat := 0; lat < latSegs; lat++ {
 		for lon := 0; lon < lonSegs; lon++ {
-			m.addTri(grid[lat][lon], grid[lat][lon+1], grid[lat+1][lon+1])
-			m.addTri(grid[lat][lon], grid[lat+1][lon+1], grid[lat+1][lon])
+			m.addTri(grid[lat][lon], grid[lat+1][lon+1], grid[lat][lon+1])
+			m.addTri(grid[lat][lon], grid[lat+1][lon], grid[lat+1][lon+1])
 		}
 	}
 }

@@ -473,10 +473,10 @@ func (s *mlggcSubmesh) addSphere(center mlggcVec3, r float64, stacks, slices int
 			c := rings[i+1][j+1]
 			d := rings[i][j+1]
 			if i > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if i < stacks-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}
@@ -686,7 +686,7 @@ func (s *mlggcSubmesh) addRoundedSlab(yBot, yTop, halfW, halfL, cornerR float64,
 		outN := mlggcVec3{edge.z, 0, -edge.x}.norm()
 		p0Top := mlggcVec3{p0.x, yTop, p0.z}
 		p1Top := mlggcVec3{p1.x, yTop, p1.z}
-		s.addQuad(p0, p1, p1Top, p0Top, outN, 0, 0, eLen, h)
+		s.addQuad(p1, p0, p0Top, p1Top, outN, eLen, 0, 0, h)
 	}
 
 	// Top cap (+Y)

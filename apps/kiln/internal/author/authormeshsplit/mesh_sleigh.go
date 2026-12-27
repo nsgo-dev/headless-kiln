@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -447,7 +448,8 @@ func mslgNewBuilder(cfg mslgNormalizedOpts) *mslgBuilder {
 		return &mslgBucket{
 			name: name,
 			material: scenemodel.Material{
-				Name: name,
+				Name:        name,
+				DoubleSided: name == "sleigh_body", // seen from both sides
 				BaseColor: math3d.Vec4{
 					X: float32(col[0]),
 					Y: float32(col[1]),
@@ -538,7 +540,7 @@ func (b *mslgBuilder) Finalize(cfg mslgNormalizedOpts) (*scenemodel.Built, MeshS
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
-				Indices:   bk.indices,
+				Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

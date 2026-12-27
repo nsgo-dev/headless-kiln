@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1311,11 +1312,12 @@ func mlncrBuildScene(opts mlncrOptions) (*scenemodel.Built, mlncrReport, error) 
 	pal := mlncrResolvePalette(opts.Style, opts.Material, opts.Lit)
 	makeMat := func(name string, rgb [3]float32, rough, metal float32, emissive math3d.Vec3) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
-			Roughness: rough,
-			Metallic:  metal,
-			Emissive:  emissive,
+			Name:        name,
+			DoubleSided: name == "launchramp_hardware_metal", // seen from both sides
+			BaseColor:   math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
+			Roughness:   rough,
+			Metallic:    metal,
+			Emissive:    emissive,
 		}
 	}
 
@@ -1349,7 +1351,7 @@ func mlncrBuildScene(opts mlncrOptions) (*scenemodel.Built, mlncrReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

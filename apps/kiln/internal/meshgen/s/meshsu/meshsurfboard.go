@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -536,7 +537,8 @@ func msrfBuild(opts msrfOptions) (*scenemodel.Built, msrfReport, error) {
 		{
 			sub: mats.fin,
 			mat: scenemodel.Material{
-				Name: "surfboard_fin",
+				Name:        "surfboard_fin",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(pal.fin[0]),
 					Y: float32(pal.fin[1]),
@@ -606,7 +608,7 @@ func msrfBuild(opts msrfOptions) (*scenemodel.Built, msrfReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -970,7 +972,7 @@ func msrfAddBoardHull(sub *msrfSubmesh, spec msrfBoardSpec, xf msrfTransform) {
 		p0 := rings[0][j]
 		p1 := rings[0][(j+1)%nRing]
 		if !msrfDegenerateTri(tailCenter, p0, p1) {
-			sub.addTri(tailCenterIdx, tailRingStart+uint32(j), tailRingStart+uint32(j+1))
+			sub.addTri(tailCenterIdx, tailRingStart+uint32(j+1), tailRingStart+uint32(j))
 		}
 	}
 
@@ -1386,7 +1388,7 @@ func msrfAddSUPPaddle(mats *msrfMatSet, spec msrfBoardSpec, boardXF msrfTransfor
 	for i := 0; i < bSteps; i++ {
 		for j := 0; j < bRing; j++ {
 			jn := (j + 1) % bRing
-			msrfAddQuadLocal(mats.carbon, pXF, bladeRings[i][j], bladeRings[i][jn], bladeRings[i+1][jn], bladeRings[i+1][j])
+			msrfAddQuadLocal(mats.carbon, pXF, bladeRings[i][j], bladeRings[i+1][j], bladeRings[i+1][jn], bladeRings[i][jn])
 		}
 	}
 	// Cap blade bottom tip.

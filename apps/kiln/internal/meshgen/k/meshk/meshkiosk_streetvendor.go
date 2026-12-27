@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -473,16 +474,17 @@ func mstvBuild(opts mstvOptions) (*scenemodel.Built, mstvReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{
-				Name:      sl.name,
-				BaseColor: math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: sl.color[3]},
-				Roughness: sl.roughness,
-				Metallic:  sl.metallic,
-				Emissive:  math3d.Vec3{X: sl.emissive[0], Y: sl.emissive[1], Z: sl.emissive[2]},
+				Name:        sl.name,
+				DoubleSided: sl.name == "brushed_stainless" || sl.name == "corrugated_shutter", // seen from both sides
+				BaseColor:   math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: sl.color[3]},
+				Roughness:   sl.roughness,
+				Metallic:    sl.metallic,
+				Emissive:    math3d.Vec3{X: sl.emissive[0], Y: sl.emissive[1], Z: sl.emissive[2]},
 			},
 		})
 		matNames = append(matNames, sl.name)
@@ -1656,7 +1658,7 @@ func (m *mstvSubmesh) addCylinderAlong(p0, p1 mstvVec3, r0, r1 float64, segs int
 			capRing[s] = m.addVertex(q.x, q.y, q.z, n.x, n.y, n.z, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for s := 0; s < segs; s++ {
-			m.addTri(cIdx, capRing[s+1], capRing[s])
+			m.addTri(cIdx, capRing[s], capRing[s+1])
 		}
 	}
 }

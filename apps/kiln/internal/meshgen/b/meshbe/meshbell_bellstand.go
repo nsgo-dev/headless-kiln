@@ -475,10 +475,10 @@ func (m *mblstSubmesh) addSphere(center mblstVec3, radius float64, latSegs, lonS
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < latSegs-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

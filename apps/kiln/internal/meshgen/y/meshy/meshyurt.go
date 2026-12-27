@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -508,8 +509,8 @@ func (m *myrtSubmesh) addTubeSegment(p0, p1 myrtVec3, r0, r1 float64, segs int, 
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		m.addTri(i0, i1, i3)
-		m.addTri(i0, i3, i2)
+		m.addTri(i0, i3, i1)
+		m.addTri(i0, i2, i3)
 	}
 
 	if capEnds {
@@ -523,7 +524,7 @@ func (m *myrtSubmesh) addTubeSegment(p0, p1 myrtVec3, r0, r1 float64, segs int, 
 				m.addVertex(p0.add(rad.mul(r0)), dir.mul(-1), 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(c0, rStart+uint32(i), rStart+uint32(i+1))
+				m.addTri(c0, rStart+uint32(i+1), rStart+uint32(i))
 			}
 		}
 		if r1 > 1e-6 {
@@ -536,7 +537,7 @@ func (m *myrtSubmesh) addTubeSegment(p0, p1 myrtVec3, r0, r1 float64, segs int, 
 				m.addVertex(p1.add(rad.mul(r1)), dir, 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(c1, rStart+uint32(i+1), rStart+uint32(i))
+				m.addTri(c1, rStart+uint32(i), rStart+uint32(i+1))
 			}
 		}
 	}
@@ -578,8 +579,8 @@ func (m *myrtSubmesh) addEllipticalRing(cx, cz, y, rx, rz, tubeR float64, majorS
 			b := row1 + uint32(j)
 			c := row1 + uint32(j+1)
 			d := row0 + uint32(j+1)
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -613,10 +614,10 @@ func (m *myrtSubmesh) addUVSphere(center myrtVec3, r float64, stacks, slices int
 			c := r1 + uint32(j+1)
 			d := r0 + uint32(j+1)
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -777,7 +778,7 @@ func myrtBuildSteppe(b *myrtBuilder, opts myrtOptions, rng *myrtRNG) {
 	flapBack1 := myrtVec3{crownRX * 0.85, crownY + 0.05, -crownRZ * 0.55}
 	flapTop1 := myrtVec3{crownRX * 0.55, crownTopY + 0.02, -crownRZ * 0.05}
 	flapTop0 := myrtVec3{-crownRX * 0.55, crownTopY + 0.02, -crownRZ * 0.05}
-	b.felt.addFlatQuad(flapBack0, flapBack1, flapTop1, flapTop0, 0, 0, 1, 1)
+	b.felt.addFlatQuad(flapBack1, flapBack0, flapTop0, flapTop1, 1, 0, 0, 1)
 	b.trim.addTubeSegment(flapTop0, flapTop1, 0.018, 0.018, 5, true)
 
 	// 6. Painted carved timber doorway frame facing +Z.
@@ -1304,10 +1305,11 @@ func myrtBuild(opts myrtOptions) (*scenemodel.Built, myrtReport, error) {
 		{
 			sub: b.timber,
 			mat: scenemodel.Material{
-				Name:      "yurt_timber",
-				BaseColor: math3d.Vec4{X: pal.timberColor[0], Y: pal.timberColor[1], Z: pal.timberColor[2], W: 1},
-				Roughness: pal.timberRough,
-				Metallic:  pal.timberMetal,
+				Name:        "yurt_timber",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: pal.timberColor[0], Y: pal.timberColor[1], Z: pal.timberColor[2], W: 1},
+				Roughness:   pal.timberRough,
+				Metallic:    pal.timberMetal,
 			},
 		},
 		{
@@ -1378,7 +1380,7 @@ func myrtBuild(opts myrtOptions) (*scenemodel.Built, myrtReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

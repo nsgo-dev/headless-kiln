@@ -532,8 +532,8 @@ func (m *mdjbSubmesh) addCylinderAxis(ax, ay, az, bx, by, bz, r0, r1 float64, se
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		m.addTri(i0, i0+1, i0+3)
-		m.addTri(i0, i0+3, i0+2)
+		m.addTri(i0, i0+3, i0+1)
+		m.addTri(i0, i0+2, i0+3)
 	}
 	if capA && r0 > 1e-6 {
 		center := m.addVertex(ax, ay, az, -ux, -uy, -uz, 0.5, 0.5)
@@ -548,7 +548,7 @@ func (m *mdjbSubmesh) addCylinderAxis(ax, ay, az, bx, by, bz, r0, r1 float64, se
 		}
 		for i := 0; i < segs; i++ {
 			next := (i + 1) % segs
-			m.addTri(center, ringStart+uint32(i), ringStart+uint32(next))
+			m.addTri(center, ringStart+uint32(next), ringStart+uint32(i))
 		}
 	}
 	if capB && r1 > 1e-6 {
@@ -564,7 +564,7 @@ func (m *mdjbSubmesh) addCylinderAxis(ax, ay, az, bx, by, bz, r0, r1 float64, se
 		}
 		for i := 0; i < segs; i++ {
 			next := (i + 1) % segs
-			m.addTri(center, ringStart+uint32(next), ringStart+uint32(i))
+			m.addTri(center, ringStart+uint32(i), ringStart+uint32(next))
 		}
 	}
 }

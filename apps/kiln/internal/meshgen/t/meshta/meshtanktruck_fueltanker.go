@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -515,10 +516,11 @@ func mfltkBuild(opts mfltkOptions) (*scenemodel.Built, mfltkReport, error) {
 		{
 			sub: mats.rubber,
 			mat: scenemodel.Material{
-				Name:      "fueltanker_rubber",
-				BaseColor: math3d.Vec4{X: float32(pal.rubber[0]), Y: float32(pal.rubber[1]), Z: float32(pal.rubber[2]), W: 1},
-				Roughness: 0.88,
-				Metallic:  0.02,
+				Name:        "fueltanker_rubber",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.rubber[0]), Y: float32(pal.rubber[1]), Z: float32(pal.rubber[2]), W: 1},
+				Roughness:   0.88,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -576,7 +578,7 @@ func mfltkBuild(opts mfltkOptions) (*scenemodel.Built, mfltkReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1212,7 +1214,7 @@ func mfltkAddWheel(mats *mfltkMatSet, center [3]float64, radius, width, sideSign
 	for pi := 0; pi+1 < len(profile); pi++ {
 		for i := 0; i < segs; i++ {
 			in := (i + 1) % segs
-			mats.rubber.addFlatQuad(rings[pi][i], rings[pi+1][i], rings[pi+1][in], rings[pi][in], 1.5)
+			mats.rubber.addFlatQuad(rings[pi][i], rings[pi][in], rings[pi+1][in], rings[pi+1][i], 1.5)
 		}
 	}
 
@@ -1663,8 +1665,8 @@ func mfltkAddEllipticalTank(sub *mfltkSubmesh, z0, z1, cy, rx, ry, domeDepth flo
 			b := sub.addVertex(rings[si][in], norms[si][in], [2]float64{u1, v0})
 			c := sub.addVertex(rings[si+1][in], norms[si+1][in], [2]float64{u1, v1})
 			d := sub.addVertex(rings[si+1][i], norms[si+1][i], [2]float64{u0, v1})
-			sub.addTri(a, d, c)
-			sub.addTri(a, c, b)
+			sub.addTri(a, c, d)
+			sub.addTri(a, b, c)
 		}
 	}
 
@@ -1675,8 +1677,8 @@ func mfltkAddEllipticalTank(sub *mfltkSubmesh, z0, z1, cy, rx, ry, domeDepth flo
 	lastRing := rings[len(rings)-1]
 	for i := 0; i < radialSegs; i++ {
 		in := (i + 1) % radialSegs
-		sub.addFlatTri(rearPole, firstRing[i], firstRing[in], 1.0)
-		sub.addFlatTri(frontPole, lastRing[in], lastRing[i], 1.0)
+		sub.addFlatTri(rearPole, firstRing[in], firstRing[i], 1.0)
+		sub.addFlatTri(frontPole, lastRing[i], lastRing[in], 1.0)
 	}
 }
 
@@ -1704,11 +1706,11 @@ func mfltkAddEllipticalRing(sub *mfltkSubmesh, zc, cy, rx, ry, width, thickness 
 	for i := 0; i < segs; i++ {
 		in := (i + 1) % segs
 		// Outer rim
-		sub.addFlatQuad(outer0[i], outer1[i], outer1[in], outer0[in], 1.0)
+		sub.addFlatQuad(outer0[i], outer0[in], outer1[in], outer1[i], 1.0)
 		// Rear flange (-Z)
-		sub.addFlatQuad(inner0[i], outer0[i], outer0[in], inner0[in], 1.0)
+		sub.addFlatQuad(inner0[i], inner0[in], outer0[in], outer0[i], 1.0)
 		// Front flange (+Z)
-		sub.addFlatQuad(outer1[i], inner1[i], inner1[in], outer1[in], 1.0)
+		sub.addFlatQuad(outer1[i], outer1[in], inner1[in], inner1[i], 1.0)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1091,12 +1092,13 @@ func mmmcBuildMaterials(style string) map[string]scenemodel.Material {
 
 	opaque := func(name string, c [3]float64, metal, rough float32) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
-			Metallic:  metal,
-			Roughness: rough,
-			IOR:       1.5,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        name,
+			DoubleSided: name == "mimic_wood", // seen from both sides
+			BaseColor:   math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
+			Metallic:    metal,
+			Roughness:   rough,
+			IOR:         1.5,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	}
 
@@ -1462,7 +1464,7 @@ func mmmcBuild(opts mmmcOptions) (*scenemodel.Built, mmmcReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

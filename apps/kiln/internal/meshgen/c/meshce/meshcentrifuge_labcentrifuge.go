@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -560,8 +561,8 @@ func (s *mlbcfSubmesh) addTorus(center mlbcfVec3, majorR, tubeR float64, segsU, 
 	}
 	for i := 0; i < segsU; i++ {
 		for j := 0; j < segsV; j++ {
-			s.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
-			s.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
+			s.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
+			s.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
 		}
 	}
 }
@@ -622,7 +623,7 @@ func (s *mlbcfSubmesh) addRecessedDeckWithHole(cx, cz, yTop, yBot, w, d, holeR f
 	}
 	// Top surface (yTop)
 	for i := 0; i < segs; i++ {
-		s.addQuad(inner[i], outer[i], outer[i+1], inner[i+1])
+		s.addQuad(inner[i], inner[i+1], outer[i+1], outer[i])
 	}
 	// Inner vertical rim down to yBot
 	for i := 0; i < segs; i++ {
@@ -1408,10 +1409,11 @@ func mlbcfBuildScene(opts mlbcfOptions) (*scenemodel.Built, mlbcfReport, error) 
 		{
 			sub: &ms.glass,
 			mat: scenemodel.Material{
-				Name:      "centrifuge_glass",
-				BaseColor: math3d.Vec4{X: 0.74, Y: 0.86, Z: 0.92, W: 1},
-				Roughness: 0.10,
-				Metallic:  0.12,
+				Name:        "centrifuge_glass",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.74, Y: 0.86, Z: 0.92, W: 1},
+				Roughness:   0.10,
+				Metallic:    0.12,
 			},
 		},
 		{
@@ -1494,7 +1496,7 @@ func mlbcfBuildScene(opts mlbcfOptions) (*scenemodel.Built, mlbcfReport, error) 
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

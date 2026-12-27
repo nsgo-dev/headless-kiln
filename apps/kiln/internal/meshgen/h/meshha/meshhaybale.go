@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -336,7 +337,8 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 			return nil, mhybReport{}, err
 		}
 		mat := scenemodel.Material{
-			Name: s.name,
+			Name:        s.name,
+			DoubleSided: s.name == "haybale_straw", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(rgb[0]),
 				Y: float32(rgb[1]),
@@ -1388,7 +1390,7 @@ func (b *mhybBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 

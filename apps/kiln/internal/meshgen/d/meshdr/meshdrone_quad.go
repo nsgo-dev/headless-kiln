@@ -511,7 +511,7 @@ func (m *mdrnqMesh) addEllipsoid(cx, cy, cz, rx, ry, rz float64, segs, rings int
 			rim[s] = m.addVert(mdrnqV3(cx+rx*ct, cy, cz+rz*st), nDown, 0.5+0.5*ct, 0.5+0.5*st)
 		}
 		for s := 0; s < segs; s++ {
-			m.addTri(c, rim[(s+1)%segs], rim[s])
+			m.addTri(c, rim[s], rim[(s+1)%segs])
 		}
 	}
 }

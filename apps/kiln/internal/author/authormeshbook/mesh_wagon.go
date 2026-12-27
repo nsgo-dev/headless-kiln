@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -412,7 +413,8 @@ func BuildMeshWagon(opts MeshWagonOptions) (*scenemodel.Built, MeshWagonReport, 
 		{
 			sub: b.canvas,
 			mat: scenemodel.Material{
-				Name: "wagon_canvas",
+				Name:        "wagon_canvas",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.canvasColor[0]),
 					Y: float32(cfg.canvasColor[1]),
@@ -486,7 +488,7 @@ func BuildMeshWagon(opts MeshWagonOptions) (*scenemodel.Built, MeshWagonReport, 
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1434,7 +1436,7 @@ func mwgnAddCanopyEndFlap(m *mwgnSubmesh, z, halfW, baseY, peakY, zDir float64, 
 
 		zOut := z + zDir*0.008
 		zIn := z - zDir*0.008
-		if zDir > 0 {
+		if zDir < 0 {
 			m.AddFlatQuad(ox0, oy0, zOut, ox1, oy1, zOut, ix1, iy1, zOut, ix0, iy0, zOut)
 			m.AddFlatQuad(ox1, oy1, zIn, ox0, oy0, zIn, ix0, iy0, zIn, ix1, iy1, zIn)
 		} else {
@@ -1571,8 +1573,8 @@ func mwgnAddCylinder(m *mwgnSubmesh, ax, ay, az, bx, by, bz, r0, r1 float64, seg
 		ring1[i] = m.AddVertex(bx+rx*r1, by+ry*r1, bz+rz*r1, nx, ny, nz, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.AddTri(ring0[i], ring1[i], ring1[i+1])
-		m.AddTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.AddTri(ring0[i], ring1[i+1], ring1[i])
+		m.AddTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -1587,7 +1589,7 @@ func mwgnAddCylinder(m *mwgnSubmesh, ax, ay, az, bx, by, bz, r0, r1 float64, seg
 			capRing[i] = m.AddVertex(ax+rx*r0, ay+ry*r0, az+rz*r0, -ux, -uy, -uz, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(cIdx, capRing[i], capRing[i+1])
+			m.AddTri(cIdx, capRing[i+1], capRing[i])
 		}
 	}
 	if cap1 && r1 > 1e-6 {
@@ -1602,7 +1604,7 @@ func mwgnAddCylinder(m *mwgnSubmesh, ax, ay, az, bx, by, bz, r0, r1 float64, seg
 			capRing[i] = m.AddVertex(bx+rx*r1, by+ry*r1, bz+rz*r1, ux, uy, uz, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(cIdx, capRing[i+1], capRing[i])
+			m.AddTri(cIdx, capRing[i], capRing[i+1])
 		}
 	}
 }

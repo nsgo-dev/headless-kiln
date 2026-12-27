@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -349,7 +350,7 @@ func mkyrkBuild(opts mkyrkOptions) (*scenemodel.Built, mkyrkReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1476,9 +1477,9 @@ func mkyrkAddLoft(sub *mkyrkSubmesh, rings [][]mkyrkVec3, capEnds bool) {
 			for j := 0; j < len(ring); j++ {
 				jn := (j + 1) % len(ring)
 				if flip {
-					sub.indices = append(sub.indices, cIdx, vIdx[j], vIdx[jn])
-				} else {
 					sub.indices = append(sub.indices, cIdx, vIdx[jn], vIdx[j])
+				} else {
+					sub.indices = append(sub.indices, cIdx, vIdx[j], vIdx[jn])
 				}
 			}
 		}

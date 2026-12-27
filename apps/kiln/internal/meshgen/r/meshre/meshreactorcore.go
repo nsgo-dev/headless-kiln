@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1671,12 +1672,13 @@ func mrctcBuildScene(opts mrctcOptions) (*scenemodel.Built, mrctcReport, error) 
 	pal := mrctcMaterialPalette(opts.Style, opts.Material, opts.Lit)
 	makeMat := func(name string, rgb [3]float32, alpha, rough, metal float32, emissive math3d.Vec3, alphaMode render3d.AlphaMode) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: alpha},
-			Roughness: rough,
-			Metallic:  metal,
-			Emissive:  emissive,
-			AlphaMode: alphaMode,
+			Name:        name,
+			DoubleSided: name == "reactor_pressure_hull", // seen from both sides
+			BaseColor:   math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: alpha},
+			Roughness:   rough,
+			Metallic:    metal,
+			Emissive:    emissive,
+			AlphaMode:   alphaMode,
 		}
 	}
 
@@ -1712,7 +1714,7 @@ func mrctcBuildScene(opts mrctcOptions) (*scenemodel.Built, mrctcReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

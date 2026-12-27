@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -258,16 +259,18 @@ func mspgMakeMaterials(preset, finish string, rng *mspgRNG) mspgMaterials {
 
 	return mspgMaterials{
 		metal: scenemodel.Material{
-			Name:      "spyglass_metal",
-			BaseColor: math3d.Vec4{X: metalRGB[0], Y: metalRGB[1], Z: metalRGB[2], W: 1},
-			Metallic:  metalMetallic,
-			Roughness: metalRough,
+			Name:        "spyglass_metal",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: metalRGB[0], Y: metalRGB[1], Z: metalRGB[2], W: 1},
+			Metallic:    metalMetallic,
+			Roughness:   metalRough,
 		},
 		accent: scenemodel.Material{
-			Name:      "spyglass_accent",
-			BaseColor: math3d.Vec4{X: accentRGB[0], Y: accentRGB[1], Z: accentRGB[2], W: 1},
-			Metallic:  accentMetallic,
-			Roughness: accentRough,
+			Name:        "spyglass_accent",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: accentRGB[0], Y: accentRGB[1], Z: accentRGB[2], W: 1},
+			Metallic:    accentMetallic,
+			Roughness:   accentRough,
 		},
 		leather: scenemodel.Material{
 			Name:      "spyglass_leather",
@@ -1110,10 +1113,10 @@ func (b *mspgBuilder) addEllipsoid(center [3]float64, rx, ry, rz float64, slices
 			v01 := grid[st+1][sl]
 			v11 := grid[st+1][sl+1]
 			if st > 0 {
-				b.addTri(v00, v01, v10)
+				b.addTri(v00, v10, v01)
 			}
 			if st < stacks-1 {
-				b.addTri(v10, v01, v11)
+				b.addTri(v10, v11, v01)
 			}
 		}
 	}
@@ -1171,7 +1174,7 @@ func (b *mspgBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 

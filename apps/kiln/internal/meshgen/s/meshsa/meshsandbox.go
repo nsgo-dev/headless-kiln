@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -371,19 +372,21 @@ func msdbxBuildScene(opts msdbxOptions) (*scenemodel.Built, msdbxResult, error) 
 		{
 			sub: ms.canvasA,
 			mat: scenemodel.Material{
-				Name:      "sandbox_canvas_cream",
-				BaseColor: math3d.Vec4{X: pal.canvasAColor[0], Y: pal.canvasAColor[1], Z: pal.canvasAColor[2], W: 1},
-				Roughness: 0.86,
-				Metallic:  0.0,
+				Name:        "sandbox_canvas_cream",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: pal.canvasAColor[0], Y: pal.canvasAColor[1], Z: pal.canvasAColor[2], W: 1},
+				Roughness:   0.86,
+				Metallic:    0.0,
 			},
 		},
 		{
 			sub: ms.canvasB,
 			mat: scenemodel.Material{
-				Name:      "sandbox_canvas_stripe",
-				BaseColor: math3d.Vec4{X: pal.canvasBColor[0], Y: pal.canvasBColor[1], Z: pal.canvasBColor[2], W: 1},
-				Roughness: 0.84,
-				Metallic:  0.0,
+				Name:        "sandbox_canvas_stripe",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: pal.canvasBColor[0], Y: pal.canvasBColor[1], Z: pal.canvasBColor[2], W: 1},
+				Roughness:   0.84,
+				Metallic:    0.0,
 			},
 		},
 		{
@@ -435,7 +438,7 @@ func msdbxBuildScene(opts msdbxOptions) (*scenemodel.Built, msdbxResult, error) 
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -437,7 +438,7 @@ func mbxrgBuildScene(opts mbxrgOptions) (*scenemodel.Built, mbxrgReport, error) 
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -543,10 +544,11 @@ func mbxrgMaterials(b *mbxrgBuilder, style string) []mbxrgMatSlot {
 		Roughness: 0.84,
 	}
 	skirtMat := scenemodel.Material{
-		Name:      "skirt",
-		BaseColor: mbxrgRGBA(0.08, 0.13, 0.24, 1.0),
-		Metallic:  0.0,
-		Roughness: 0.86,
+		Name:        "skirt",
+		DoubleSided: true,
+		BaseColor:   mbxrgRGBA(0.08, 0.13, 0.24, 1.0),
+		Metallic:    0.0,
+		Roughness:   0.86,
 	}
 	woodMat := scenemodel.Material{
 		Name:      "wood",
@@ -1666,7 +1668,7 @@ func mbxrgAddFlatRingY(m *mbxrgSubmesh, cx, y, cz, rIn, rOut float64, segs int) 
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		m.indices = append(m.indices, a, b, d, a, d, c)
+		m.indices = append(m.indices, a, d, b, a, c, d)
 	}
 }
 
@@ -1695,7 +1697,7 @@ func mbxrgAddCylinderY(m *mbxrgSubmesh, cx, y0, cz, r, h float64, segs int) {
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		m.indices = append(m.indices, a, c, d, a, d, b)
+		m.indices = append(m.indices, a, d, c, a, b, d)
 	}
 
 	// Top cap (+Y).
@@ -1771,7 +1773,7 @@ func mbxrgAddTube(m *mbxrgSubmesh, p0, p1 math3d.Vec3, radius float64, segs int)
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		m.indices = append(m.indices, a, c, d, a, d, b)
+		m.indices = append(m.indices, a, d, c, a, b, d)
 	}
 }
 
@@ -1811,7 +1813,7 @@ func mbxrgAddSphere(m *mbxrgSubmesh, cx, cy, cz, rx, ry, rz float64, rings, segs
 			b := a + 1
 			c := row1 + uint32(s)
 			d := c + 1
-			m.indices = append(m.indices, a, c, d, a, d, b)
+			m.indices = append(m.indices, a, d, c, a, b, d)
 		}
 	}
 }

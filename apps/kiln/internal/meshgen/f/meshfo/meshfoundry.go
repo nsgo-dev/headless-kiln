@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -669,10 +670,11 @@ func mfndBuildMaterials(finish string) [6]scenemodel.Material {
 
 	return [6]scenemodel.Material{
 		{
-			Name:      "foundry_shell",
-			BaseColor: shellCol,
-			Roughness: shellRough,
-			Metallic:  shellMetal,
+			Name:        "foundry_shell",
+			DoubleSided: true,
+			BaseColor:   shellCol,
+			Roughness:   shellRough,
+			Metallic:    shellMetal,
 		},
 		{
 			Name:      "foundry_brick",
@@ -1126,7 +1128,7 @@ func mfndBuild(opts mfndOptions) (*scenemodel.Built, mfndReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

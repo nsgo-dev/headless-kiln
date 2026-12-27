@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -592,7 +593,7 @@ func mjnksBuildJunkShip(opts mjnksOptions) (*scenemodel.Built, mjnksReport, erro
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -932,9 +933,9 @@ func mjnksCapTransom(sub *mjnksSubmesh, ring [9]mjnksVec3, faceNegZ bool) {
 		ni := (i + 1) % 9
 		p0, p1 := ring[i], ring[ni]
 		if faceNegZ {
-			sub.addTri(c, p0, p1, [2]float64{0.5, 0.5}, [2]float64{0, 0}, [2]float64{1, 0})
-		} else {
 			sub.addTri(c, p1, p0, [2]float64{0.5, 0.5}, [2]float64{1, 0}, [2]float64{0, 0})
+		} else {
+			sub.addTri(c, p0, p1, [2]float64{0.5, 0.5}, [2]float64{0, 0}, [2]float64{1, 0})
 		}
 	}
 }
@@ -1318,7 +1319,7 @@ func mjnksAddCurvedRoof(roofSub, trimSub *mjnksSubmesh, baseCenter mjnksVec3, w,
 			roofSub.addQuad(p00, p01, p11, p10, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
 			// Underside soffit.
 			off := mjnksVec(0, -thick, 0)
-			roofSub.addQuad(p00.add(off), p10.add(off), p11.add(off), p01.add(off), [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
+			roofSub.addQuad(p00.add(off), p01.add(off), p11.add(off), p10.add(off), [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
 		}
 	}
 
@@ -1782,14 +1783,14 @@ func mjnksAddBarrel(wood, metal *mjnksSubmesh, basePos mjnksVec3, radius, height
 			jn := (j + 1) % segs
 			u0 := float64(j) / float64(segs)
 			u1 := float64(j+1) / float64(segs)
-			wood.addQuad(rings[i][j], rings[i][jn], rings[i+1][jn], rings[i+1][j], [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
+			wood.addQuad(rings[i][j], rings[i+1][j], rings[i+1][jn], rings[i][jn], [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
 		}
 	}
 	topC := basePos.add(mjnksVec(0, height, 0))
 	for j := 0; j < segs; j++ {
 		jn := (j + 1) % segs
 		wood.addTri(basePos, rings[0][jn], rings[0][j], [2]float64{0.5, 0.5}, [2]float64{1, 0}, [2]float64{0, 0})
-		wood.addTri(topC, rings[stacks][j], rings[stacks][jn], [2]float64{0.5, 0.5}, [2]float64{0, 1}, [2]float64{1, 1})
+		wood.addTri(topC, rings[stacks][jn], rings[stacks][j], [2]float64{0.5, 0.5}, [2]float64{1, 1}, [2]float64{0, 1})
 	}
 	// Two iron hoops around barrel belly.
 	for _, frac := range []float64{0.22, 0.78} {
@@ -2006,7 +2007,7 @@ func mjnksAddFrustum(sub *mjnksSubmesh, p0, p1 mjnksVec3, r0, r1 float64, sides 
 		jn := (j + 1) % sides
 		u0 := float64(j) / float64(sides)
 		u1 := float64(j+1) / float64(sides)
-		sub.addQuad(bot[j], top[j], top[jn], bot[jn], [2]float64{u0, 0}, [2]float64{u0, 1}, [2]float64{u1, 1}, [2]float64{u1, 0})
+		sub.addQuad(bot[j], bot[jn], top[jn], top[j], [2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, 1}, [2]float64{u0, 1})
 		sub.addTri(bot[jn], bot[j], p0, [2]float64{1, 0}, [2]float64{0, 0}, [2]float64{0.5, 0.5})
 		sub.addTri(top[j], top[jn], p1, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{0.5, 0.5})
 	}
@@ -2115,8 +2116,8 @@ func mjnksAddTubePath(sub *mjnksSubmesh, pts []mjnksVec3, rStart, rEnd float64, 
 			jn := (j + 1) % sides
 			u0 := float64(j) / float64(sides)
 			u1 := float64(j+1) / float64(sides)
-			sub.addQuad(rings[i][j], rings[i+1][j], rings[i+1][jn], rings[i][jn],
-				[2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
+			sub.addQuad(rings[i][j], rings[i][jn], rings[i+1][jn], rings[i+1][j],
+				[2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
 		}
 	}
 	for j := 0; j < sides; j++ {

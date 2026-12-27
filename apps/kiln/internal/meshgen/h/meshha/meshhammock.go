@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -575,14 +576,14 @@ func (m *mhmkMesh) addBeamAlongCurve(pts []mhmkV3, sideAxis mhmkV3, widthZ, thic
 			p1 := rings[i][kn]
 			p2 := rings[i+1][kn]
 			p3 := rings[i+1][k]
-			m.addQuadFlat(p0, p1, p2, p3, [2]float64{0, v0}, [2]float64{1, v0}, [2]float64{1, v1}, [2]float64{0, v1})
+			m.addQuadFlat(p0, p3, p2, p1, [2]float64{0, v0}, [2]float64{0, v1}, [2]float64{1, v1}, [2]float64{1, v0})
 		}
 	}
 	// End caps
 	u00, u10, u11, u01 := [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1}
-	m.addQuadFlat(rings[0][0], rings[0][3], rings[0][2], rings[0][1], u00, u10, u11, u01)
+	m.addQuadFlat(rings[0][0], rings[0][1], rings[0][2], rings[0][3], u00, u01, u11, u10)
 	last := nPts - 1
-	m.addQuadFlat(rings[last][0], rings[last][1], rings[last][2], rings[last][3], u00, u10, u11, u01)
+	m.addQuadFlat(rings[last][0], rings[last][3], rings[last][2], rings[last][1], u00, u01, u11, u10)
 }
 
 func (m *mhmkMesh) addTorus(center, axis mhmkV3, majorR, minorR float64, majorSegs, minorSegs int) {
@@ -1413,7 +1414,7 @@ func mhmkBuild(opts mhmkOptions) (*scenemodel.Built, mhmkReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

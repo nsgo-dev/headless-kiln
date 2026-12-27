@@ -793,7 +793,7 @@ func mbrgaAddStoneArchSpan(mats *mbrgaMatSet, cx, rx, ry, springY, deckY, width 
 		p10 := [3]float64{x1, y1, -halfW}
 		p11 := [3]float64{x1, y1, halfW}
 		p01 := [3]float64{x0, y0, halfW}
-		mats.pier.addFlatQuad(p00, p01, p11, p10, 0.5)
+		mats.pier.addFlatQuad(p00, p10, p11, p01, 0.5)
 
 		// Spandrel wall front (+Z) and back (-Z) faces between arch curve and deckY.
 		// Front (+Z) face: normal +Z.

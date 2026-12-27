@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -204,7 +205,7 @@ func BuildMeshCurtain(opts MeshCurtainOptions) (*scenemodel.Built, MeshCurtainRe
 				Positions: buf.positions,
 				Normals:   buf.normals,
 				UVs:       buf.uvs,
-				Indices:   buf.indices,
+				Indices:   authorwinding.FaceOutward(buf.positions, buf.normals, buf.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1089,8 +1090,8 @@ func mctnAddCylinderX(buf *mctnMeshBuf, center [3]float64, radius, length float6
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		buf.AddTri(a, b, d)
-		buf.AddTri(a, d, c)
+		buf.AddTri(a, d, b)
+		buf.AddTri(a, c, d)
 	}
 
 	// Endcaps.
@@ -1108,8 +1109,8 @@ func mctnAddCylinderX(buf *mctnMeshBuf, center [3]float64, radius, length float6
 	}
 	for i := 0; i < segs; i++ {
 		next := (i + 1) % segs
-		buf.AddTri(cL, ringL[i], ringL[next])
-		buf.AddTri(cR, ringR[next], ringR[i])
+		buf.AddTri(cL, ringL[next], ringL[i])
+		buf.AddTri(cR, ringR[i], ringR[next])
 	}
 }
 
@@ -1182,8 +1183,8 @@ func mctnAddCylinderZ(buf *mctnMeshBuf, center [3]float64, radius, length float6
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		buf.AddTri(a, b, d)
-		buf.AddTri(a, d, c)
+		buf.AddTri(a, d, b)
+		buf.AddTri(a, c, d)
 	}
 
 	cBack := buf.AddVertex([3]float64{center[0], center[1], z0}, [3]float64{0, 0, -1}, [2]float64{0.5, 0.5})
@@ -1230,7 +1231,7 @@ func mctnAddConeFrustumY(buf *mctnMeshBuf, center [3]float64, rBottom, rTop, hei
 		c := a + 2
 		d := a + 3
 		buf.AddTri(a, c, d)
-		buf.AddTri(a, d, b)
+		buf.AddTri(a, b, d)
 	}
 
 	cB := buf.AddVertex([3]float64{center[0], y0, center[2]}, [3]float64{0, -1, 0}, [2]float64{0.5, 0.5})
@@ -1280,8 +1281,8 @@ func mctnAddConeFrustumX(buf *mctnMeshBuf, center [3]float64, rInner, rOuter, le
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		buf.AddTri(a, b, d)
-		buf.AddTri(a, d, c)
+		buf.AddTri(a, d, b)
+		buf.AddTri(a, c, d)
 	}
 
 	cL := buf.AddVertex([3]float64{x0, center[1], center[2]}, [3]float64{-1, 0, 0}, [2]float64{0.5, 0.5})
@@ -1298,8 +1299,8 @@ func mctnAddConeFrustumX(buf *mctnMeshBuf, center [3]float64, rInner, rOuter, le
 	}
 	for i := 0; i < segs; i++ {
 		next := (i + 1) % segs
-		buf.AddTri(cL, ringL[i], ringL[next])
-		buf.AddTri(cR, ringR[next], ringR[i])
+		buf.AddTri(cL, ringL[next], ringL[i])
+		buf.AddTri(cR, ringR[i], ringR[next])
 	}
 }
 

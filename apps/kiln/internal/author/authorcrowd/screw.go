@@ -268,6 +268,8 @@ func GenerateScrew(opts ScrewOptions) (*scenemodel.Built, ScrewReport, error) {
 		BaseColor: math3d.Vec4{X: cfg.colorLin[0], Y: cfg.colorLin[1], Z: cfg.colorLin[2], W: 1},
 		Metallic:  float32(cfg.metallic),
 		Roughness: float32(cfg.roughness),
+		// A thread whose profile is not a loop, or a surface without its caps, shows its inside.
+		DoubleSided: !cfg.capEnds || !cfg.isClosed && math.Abs(cfg.screwPitch) >= 1e-9,
 	}
 
 	root := scene3d.NewNode("main")

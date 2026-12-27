@@ -513,19 +513,19 @@ func mnvgAddKnurledRing(sub *mnvgSubmesh, p0, p1 mnvgVec3, rInner, rOuter float6
 		dirB := mnvgAdd(mnvgScale(u, math.Cos(angB)), mnvgScale(v, math.Sin(angB)))
 		// Back face at p0
 		sub.addQuad(
-			xf.point(mnvgAdd(p0, mnvgScale(dirA, rInner*0.85))),
 			xf.point(mnvgAdd(p0, mnvgScale(dirA, rA))),
-			xf.point(mnvgAdd(p0, mnvgScale(dirB, rB))),
+			xf.point(mnvgAdd(p0, mnvgScale(dirA, rInner*0.85))),
 			xf.point(mnvgAdd(p0, mnvgScale(dirB, rInner*0.85))),
-			n0, 0, 0, 1, 1,
+			xf.point(mnvgAdd(p0, mnvgScale(dirB, rB))),
+			n0, 1, 0, 0, 1,
 		)
 		// Front face at p1
 		sub.addQuad(
-			xf.point(mnvgAdd(p1, mnvgScale(dirA, rInner*0.85))),
 			xf.point(mnvgAdd(p1, mnvgScale(dirB, rInner*0.85))),
-			xf.point(mnvgAdd(p1, mnvgScale(dirB, rB))),
+			xf.point(mnvgAdd(p1, mnvgScale(dirA, rInner*0.85))),
 			xf.point(mnvgAdd(p1, mnvgScale(dirA, rA))),
-			n1, 0, 0, 1, 1,
+			xf.point(mnvgAdd(p1, mnvgScale(dirB, rB))),
+			n1, 1, 0, 0, 1,
 		)
 	}
 }
@@ -965,11 +965,11 @@ func mnvgAddHelmetShell(shellSub, foamSub *mnvgSubmesh, center mnvgVec3, rx, ry,
 	for i := 0; i < latSteps; i++ {
 		for j := 0; j < lonSteps; j++ {
 			// Outer ballistic shell
-			shellSub.addTri(outerGrid[i][j], outerGrid[i+1][j], outerGrid[i+1][j+1])
-			shellSub.addTri(outerGrid[i][j], outerGrid[i+1][j+1], outerGrid[i][j+1])
+			shellSub.addTri(outerGrid[i][j], outerGrid[i+1][j+1], outerGrid[i+1][j])
+			shellSub.addTri(outerGrid[i][j], outerGrid[i][j+1], outerGrid[i+1][j+1])
 			// Inner padded liner (reversed winding)
-			foamSub.addTri(innerGrid[i][j], innerGrid[i+1][j+1], innerGrid[i+1][j])
-			foamSub.addTri(innerGrid[i][j], innerGrid[i][j+1], innerGrid[i+1][j+1])
+			foamSub.addTri(innerGrid[i][j], innerGrid[i+1][j], innerGrid[i+1][j+1])
+			foamSub.addTri(innerGrid[i][j], innerGrid[i+1][j+1], innerGrid[i][j+1])
 		}
 	}
 
@@ -1218,10 +1218,11 @@ func mnvgBuildScene(opts mnvgOptions) (*scenemodel.Built, mnvgReport, error) {
 		{
 			sub: ms.metal,
 			mat: scenemodel.Material{
-				Name:      "nvg_metal",
-				BaseColor: math3d.Vec4{X: float32(pal.metal[0]), Y: float32(pal.metal[1]), Z: float32(pal.metal[2]), W: 1.0},
-				Roughness: 0.30,
-				Metallic:  0.84,
+				Name:        "nvg_metal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.metal[0]), Y: float32(pal.metal[1]), Z: float32(pal.metal[2]), W: 1.0},
+				Roughness:   0.30,
+				Metallic:    0.84,
 			},
 		},
 		{

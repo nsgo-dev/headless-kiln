@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -508,10 +509,10 @@ func mancAddSphere(sub *mancSubmesh, center mancVec3, rx, ry, rz float64, segs, 
 			c := grid[j+1][i+1]
 			d := grid[j][i+1]
 			if j > 0 {
-				sub.addTri(a, b, d)
+				sub.addTri(a, d, b)
 			}
 			if j < rings-1 {
-				sub.addTri(b, c, d)
+				sub.addTri(b, d, c)
 			}
 		}
 	}
@@ -1453,7 +1454,7 @@ func mancBuild(opts mancOptions) (*scenemodel.Built, mancReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

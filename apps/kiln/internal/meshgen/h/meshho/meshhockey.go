@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -377,7 +378,7 @@ func mhckAddOrientedBox(sub *mhckSubmesh, p0, p1 mhckVec3, width, height float64
 
 	sub.addQuad(b0, b1, c1, c0, right, 0, 0, 1, 1)
 	sub.addQuad(a1, a0, d0, d1, mhckScale(right, -1), 0, 0, 1, 1)
-	sub.addQuad(d0, c0, c1, d1, up, 0, 0, 1, 1)
+	sub.addQuad(c0, d0, d1, c1, up, 1, 0, 0, 1)
 	sub.addQuad(a1, b1, b0, a0, mhckScale(up, -1), 0, 0, 1, 1)
 	sub.addQuad(b0, a0, d0, c0, mhckScale(fwd, -1), 0, 0, 1, 1)
 	sub.addQuad(a1, b1, c1, d1, fwd, 0, 0, 1, 1)
@@ -484,10 +485,10 @@ func mhckAddSphere(sub *mhckSubmesh, center mhckVec3, radius float64, latSegs, l
 			c := grid[lat+1][lon+1]
 			d := grid[lat][lon+1]
 			if lat > 0 {
-				sub.addTri(a, b, d)
+				sub.addTri(a, d, b)
 			}
 			if lat < latSegs-1 {
-				sub.addTri(b, c, d)
+				sub.addTri(b, d, c)
 			}
 		}
 	}
@@ -527,20 +528,20 @@ func mhckAddHalfDisc(sub *mhckSubmesh, center mhckVec3, radius, thickness float6
 		angMid := (float64(i) + 0.5) / float64(segs) * math.Pi
 		n := mhckVec3{math.Cos(angMid), 0, math.Sin(angMid)}
 		sub.addQuad(
-			mhckVec3{p0.x, y0, p0.z},
 			mhckVec3{p1.x, y0, p1.z},
-			mhckVec3{p1.x, y1, p1.z},
+			mhckVec3{p0.x, y0, p0.z},
 			mhckVec3{p0.x, y1, p0.z},
-			n, 0, 0, 1, 1,
+			mhckVec3{p1.x, y1, p1.z},
+			n, 1, 0, 0, 1,
 		)
 	}
 	// Back straight edge at z = center.z
 	sub.addQuad(
-		mhckVec3{center.x - radius, y0, center.z},
 		mhckVec3{center.x + radius, y0, center.z},
-		mhckVec3{center.x + radius, y1, center.z},
+		mhckVec3{center.x - radius, y0, center.z},
 		mhckVec3{center.x - radius, y1, center.z},
-		mhckVec3{0, 0, -1}, 0, 0, 1, 1,
+		mhckVec3{center.x + radius, y1, center.z},
+		mhckVec3{0, 0, -1}, 1, 0, 0, 1,
 	)
 }
 
@@ -1231,7 +1232,7 @@ func mhckBuildScene(opts mhckOptions) (*scenemodel.Built, mhckReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

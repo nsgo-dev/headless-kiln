@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -360,12 +361,13 @@ func BuildMeshKayak(opts MeshKayakOptions) (*scenemodel.Built, MeshKayakReport, 
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{
-				Name: sp.name,
+				Name:        sp.name,
+				DoubleSided: sp.name == "kayak_hull" || sp.name == "kayak_paddle" || sp.name == "kayak_trim", // seen from both sides
 				BaseColor: math3d.Vec4{
 					X: float32(sp.color[0]),
 					Y: float32(sp.color[1]),

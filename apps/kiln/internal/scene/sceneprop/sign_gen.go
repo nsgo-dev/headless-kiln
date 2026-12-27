@@ -469,10 +469,11 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 			name:    "wood",
 			builder: &woodB,
 			mat: scenemodel.Material{
-				Name:      "wood",
-				BaseColor: woodColor,
-				Roughness: propWoodRoughness,
-				Metallic:  0,
+				Name:        "wood",
+				DoubleSided: true,
+				BaseColor:   woodColor,
+				Roughness:   propWoodRoughness,
+				Metallic:    0,
 			},
 		},
 		{

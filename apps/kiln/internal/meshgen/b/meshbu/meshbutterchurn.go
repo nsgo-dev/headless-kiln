@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -444,8 +445,8 @@ func (s *mbtcSubmesh) addLathe(cx, cz float64, pts []mbtcLathePt, segs int) {
 	}
 	for j := 0; j < nPts-1; j++ {
 		for i := 0; i < segs; i++ {
-			s.addTri(rings[j][i], rings[j][i+1], rings[j+1][i+1])
-			s.addTri(rings[j][i], rings[j+1][i+1], rings[j+1][i])
+			s.addTri(rings[j][i], rings[j+1][i+1], rings[j][i+1])
+			s.addTri(rings[j][i], rings[j+1][i], rings[j+1][i+1])
 		}
 	}
 }
@@ -507,8 +508,8 @@ func (s *mbtcSubmesh) addEllipsoid(center mbtcVec3, rx, ry, rz float64, slices, 
 	}
 	for j := 0; j < stacks; j++ {
 		for i := 0; i < slices; i++ {
-			s.addTri(rings[j][i], rings[j+1][i], rings[j+1][i+1])
-			s.addTri(rings[j][i], rings[j+1][i+1], rings[j][i+1])
+			s.addTri(rings[j][i], rings[j+1][i+1], rings[j+1][i])
+			s.addTri(rings[j][i], rings[j][i+1], rings[j+1][i+1])
 		}
 	}
 }
@@ -1521,7 +1522,7 @@ func mbtcBuild(opts mbtcOptions) (*scenemodel.Built, mbtcReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

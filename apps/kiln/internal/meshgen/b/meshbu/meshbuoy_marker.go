@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1200,7 +1201,7 @@ func (m *mbuymSubmesh) toMesh() render3d.Mesh {
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
-		Indices:   m.idx,
+		Indices:   authorwinding.FaceOutward(m.pos, m.nrm, m.idx),
 	}
 }
 

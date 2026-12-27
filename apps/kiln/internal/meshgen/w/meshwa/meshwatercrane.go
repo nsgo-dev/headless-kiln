@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -588,7 +589,7 @@ func mwcrAddSphere(s *mwcrSubmesh, center mwcrVec3, rx, ry, rz float64, latSegs,
 	}
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			s.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			s.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }
@@ -1383,7 +1384,7 @@ func mwcrBuildScene(opts mwcrOptions) (*scenemodel.Built, mwcrReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

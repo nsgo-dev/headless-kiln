@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -395,14 +396,14 @@ func mpgtBuild(opts mpgtOptions) (*scenemodel.Built, mpgtReport, error) {
 				Z: float32(e.spec.emissive[2]),
 			},
 			AlphaMode:   e.spec.alphaMode,
-			DoubleSided: e.spec.doubleSided,
+			DoubleSided: e.spec.doubleSided || e.spec.name == "portalgate_obsidian_stone",
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1233,7 +1234,7 @@ func mpgtAddEllipsoid(m *mpgtSubmesh, cx, cy, cz, rx, ry, rz float64, segs, ring
 	}
 	for r := 0; r < rings; r++ {
 		for s := 0; s < segs; s++ {
-			m.addQuad(grid[r][s], grid[r][s+1], grid[r+1][s+1], grid[r+1][s])
+			m.addQuad(grid[r][s], grid[r+1][s], grid[r+1][s+1], grid[r][s+1])
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -404,10 +405,11 @@ func BuildMeshAmbulance(opts MeshAmbulanceOptions) (*scenemodel.Built, MeshAmbul
 			name: "ambulance_paint",
 			mesh: rig.paint,
 			mat: scenemodel.Material{
-				Name:      "ambulance_paint",
-				BaseColor: math3d.Vec4{X: float32(cfg.paintColor[0]), Y: float32(cfg.paintColor[1]), Z: float32(cfg.paintColor[2]), W: 1.0},
-				Roughness: pal.paintRough,
-				Metallic:  pal.paintMetal,
+				Name:        "ambulance_paint",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.paintColor[0]), Y: float32(cfg.paintColor[1]), Z: float32(cfg.paintColor[2]), W: 1.0},
+				Roughness:   pal.paintRough,
+				Metallic:    pal.paintMetal,
 			},
 		},
 		{
@@ -505,7 +507,7 @@ func BuildMeshAmbulance(opts MeshAmbulanceOptions) (*scenemodel.Built, MeshAmbul
 				Positions: slot.mesh.positions,
 				Normals:   slot.mesh.normals,
 				UVs:       slot.mesh.uvs,
-				Indices:   slot.mesh.indices,
+				Indices:   authorwinding.FaceOutward(slot.mesh.positions, slot.mesh.normals, slot.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

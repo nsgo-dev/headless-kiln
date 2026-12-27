@@ -302,7 +302,8 @@ func BuildMeshViaduct(opts MeshViaductOptions) (*scenemodel.Built, MeshViaductRe
 		{
 			sub: mats.stone,
 			mat: scenemodel.Material{
-				Name: "viaduct_structure",
+				Name:        "viaduct_structure",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.stoneColor[0]),
 					Y: float32(cfg.stoneColor[1]),

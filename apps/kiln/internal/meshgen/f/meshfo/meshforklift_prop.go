@@ -1462,7 +1462,7 @@ func mflkpAddCylinder(sub *mflkpSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 		i10 := sub.addVertex(p10, n1, u1, 0)
 		i11 := sub.addVertex(p11, n1, u1, 1)
 		i01 := sub.addVertex(p01, n0, u0, 1)
-		sub.indices = append(sub.indices, i00, i11, i10, i00, i01, i11)
+		sub.indices = append(sub.indices, i00, i10, i11, i00, i11, i01)
 	}
 
 	if !capped {
@@ -1476,7 +1476,7 @@ func mflkpAddCylinder(sub *mflkpSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(a, rA, ang0), negY, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(a, rA, ang1), negY, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v0, v1)
+			sub.indices = append(sub.indices, cIdx, v1, v0)
 		}
 	}
 	if rB > 1e-6 {
@@ -1486,7 +1486,7 @@ func mflkpAddCylinder(sub *mflkpSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(b, rB, ang0), yAxis, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(b, rB, ang1), yAxis, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v1, v0)
+			sub.indices = append(sub.indices, cIdx, v0, v1)
 		}
 	}
 }
@@ -1526,10 +1526,10 @@ func mflkpAddSphere(sub *mflkpSubmesh, center math3d.Vec3, radius float64, segs,
 			i01 := sub.addVertex(p01, n01, u0, v1)
 
 			if r > 0 {
-				sub.indices = append(sub.indices, i00, i11, i10)
+				sub.indices = append(sub.indices, i00, i10, i11)
 			}
 			if r < rings-1 {
-				sub.indices = append(sub.indices, i00, i01, i11)
+				sub.indices = append(sub.indices, i00, i11, i01)
 			}
 		}
 	}
@@ -1570,9 +1570,9 @@ func mflkpAddHemiDome(sub *mflkpSubmesh, center math3d.Vec3, radius float64, seg
 			i01 := sub.addVertex(p01, n01, u0, v1)
 
 			if r > 0 {
-				sub.indices = append(sub.indices, i00, i11, i10)
+				sub.indices = append(sub.indices, i00, i10, i11)
 			}
-			sub.indices = append(sub.indices, i00, i01, i11)
+			sub.indices = append(sub.indices, i00, i11, i01)
 		}
 	}
 }
@@ -1615,7 +1615,7 @@ func mflkpAddTorus(sub *mflkpSubmesh, center, axis math3d.Vec3, majorR, minorR f
 			i10 := sub.addVertex(p10, n10, u1, v0)
 			i11 := sub.addVertex(p11, n11, u1, v1)
 			i01 := sub.addVertex(p01, n01, u0, v1)
-			sub.indices = append(sub.indices, i00, i11, i10, i00, i01, i11)
+			sub.indices = append(sub.indices, i00, i10, i11, i00, i11, i01)
 		}
 	}
 }

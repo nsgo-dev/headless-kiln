@@ -1158,7 +1158,7 @@ func mtgnAddSphereX(sub *mtgnSubmesh, center mtgnVec3, radius float64, segs, rin
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			sub.indices = append(sub.indices, i0, i2, i1, i1, i2, i3)
+			sub.indices = append(sub.indices, i0, i1, i2, i1, i3, i2)
 		}
 	}
 }

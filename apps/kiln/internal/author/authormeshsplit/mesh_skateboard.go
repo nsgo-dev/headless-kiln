@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -451,7 +452,7 @@ func BuildMeshSkateboard(opts MeshSkateboardOptions) (*scenemodel.Built, MeshSka
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1187,8 +1188,8 @@ func mskbAddUrethaneWheel(wheelMesh, accentMesh, metalMesh *mskbSubmesh, cx, cy,
 			b := a + 1
 			c := a + stride + 1
 			d := a + stride
-			wheelMesh.AddTri(a, c, b)
-			wheelMesh.AddTri(a, d, c)
+			wheelMesh.AddTri(a, b, c)
+			wheelMesh.AddTri(a, c, d)
 		}
 	}
 

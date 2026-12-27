@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -942,14 +943,14 @@ func (g *mfprGeometry) addUpturnedRowboat(cx, baseY, cz, length, beam, hullH, ya
 			v0 := float64(j) / float64(crossSegs)
 			v1 := float64(j+1) / float64(crossSegs)
 			// Outward-facing normals on upturned hull.
-			g.trim.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j], u0*3, v0*2, u1*3, v1*2)
+			g.trim.addQuad(grid[i][j+1], grid[i][j], grid[i+1][j], grid[i+1][j+1], u1*3, v0*2, u0*3, v1*2)
 		}
 	}
 
 	// Stern transom flat cap.
 	sternCenter := toWorld(0, hullH*0.28, -length*0.5)
 	for j := 0; j < crossSegs; j++ {
-		g.trim.addTri(sternCenter, grid[0][j+1], grid[0][j], 0.5, 0.5, 1, 0, 0, 0)
+		g.trim.addTri(sternCenter, grid[0][j], grid[0][j+1], 0.5, 0.5, 0, 0, 1, 0)
 	}
 
 	// External keel spine along the top of the upturned boat.
@@ -1352,11 +1353,11 @@ func mfprBuildBoardwalk(g *mfprGeometry, width, depth, height float64, props, li
 				target.addQuad(p0, p1, p2, p3, 0, 0, 1, 1)
 				// Underside slightly offset down.
 				off := mfprV3(0, -0.05, 0)
-				target.addQuad(p3.add(off), p2.add(off), p1.add(off), p0.add(off), 0, 0, 1, 1)
+				target.addQuad(p2.add(off), p3.add(off), p0.add(off), p1.add(off), 1, 0, 0, 1)
 			} else {
 				target.addQuad(p3, p2, p1, p0, 0, 0, 1, 1)
 				off := mfprV3(0, -0.05, 0)
-				target.addQuad(p0.add(off), p1.add(off), p2.add(off), p3.add(off), 0, 0, 1, 1)
+				target.addQuad(p1.add(off), p0.add(off), p3.add(off), p2.add(off), 1, 0, 0, 1)
 			}
 		}
 	}
@@ -1756,7 +1757,7 @@ func mfprBuildScene(opts mfprOptions) (*scenemodel.Built, mfprReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,

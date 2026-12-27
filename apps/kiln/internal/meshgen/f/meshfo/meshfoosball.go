@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -627,7 +628,7 @@ func mfsbBuild(opts mfsbOptions) (*scenemodel.Built, mfsbReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -825,9 +826,9 @@ func mfsbBuildPitchAndMarkings(cfg mfsbConfig, b *mfsbBuilder) {
 			pB := mfsbVec3{cX - sx*bankL, cfg.pitchY, cZ}
 			pC := mfsbVec3{cX, cfg.pitchY, cZ - sz*bankW}
 			if sx*sz > 0 {
-				mfsbAddFlatTri(b.pitch, pA, pB, pC)
-			} else {
 				mfsbAddFlatTri(b.pitch, pA, pC, pB)
+			} else {
+				mfsbAddFlatTri(b.pitch, pA, pB, pC)
 			}
 		}
 	}

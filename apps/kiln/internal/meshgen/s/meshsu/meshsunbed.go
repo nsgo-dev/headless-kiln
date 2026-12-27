@@ -394,7 +394,7 @@ func (sm *msnbtSubmesh) addTorusX(cx, cy, cz, majorR, minorR float64, majorSegs,
 	}
 	for i := 0; i < majorSegs; i++ {
 		for j := 0; j < minorSegs; j++ {
-			sm.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			sm.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -419,7 +419,7 @@ func (sm *msnbtSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs in
 	}
 	for i := 0; i < rings; i++ {
 		for j := 0; j < segs; j++ {
-			sm.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			sm.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }
@@ -462,7 +462,7 @@ func (sm *msnbtSubmesh) addTubeSegment(x0, y0, z0, x1, y1, z1, r float64, segs i
 		v1 := sm.addVertex(x0+r*n1x, y0+r*n1y, z0+r*n1z, n1x, n1y, n1z, u1, 0)
 		v2 := sm.addVertex(x1+r*n1x, y1+r*n1y, z1+r*n1z, n1x, n1y, n1z, u1, 1)
 		v3 := sm.addVertex(x1+r*n0x, y1+r*n0y, z1+r*n0z, n0x, n0y, n0z, u0, 1)
-		sm.addQuad(v0, v3, v2, v1)
+		sm.addQuad(v0, v1, v2, v3)
 	}
 }
 

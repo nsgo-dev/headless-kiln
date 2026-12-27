@@ -1455,7 +1455,7 @@ func mrplAddSandSkirt(sand *mrplSlot, rng *rand.Rand, innerR, outerR, peakH, win
 
 	for i := 0; i < rings; i++ {
 		for j := 0; j < radSegs; j++ {
-			sand.addQuad(vertGrid[i][j], vertGrid[i+1][j], vertGrid[i+1][j+1], vertGrid[i][j+1])
+			sand.addQuad(vertGrid[i][j], vertGrid[i][j+1], vertGrid[i+1][j+1], vertGrid[i+1][j])
 		}
 	}
 }

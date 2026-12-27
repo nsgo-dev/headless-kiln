@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -509,7 +510,7 @@ func (m *mcrlSubmesh) addOvalRingWall(cx, cz, y0, y1, rx, rz, wallT float64, seg
 		u0 := float64(i) / float64(segs)
 		u1 := float64(i+1) / float64(segs)
 		// Outer wall
-		m.addQuad(outB[i], outB[j], outT[j], outT[i], u0, 0, u1, y1-y0)
+		m.addQuad(outB[j], outB[i], outT[i], outT[j], u1, 0, u0, y1-y0)
 		// Inner wall
 		m.addQuad(inB[j], inB[i], inT[i], inT[j], u0, 0, u1, y1-y0)
 		// Top rim
@@ -1420,7 +1421,7 @@ func mcrlBuildScene(opts mcrlOptions) (*scenemodel.Built, mcrlReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -698,14 +698,14 @@ func mvlnBuildAcousticBody(bs *mvlnBuilders, spec mvlnSpec, yBase float64) {
 		rTop1 := topGrid[ti+1][uSteps]
 		rBack0 := backGrid[ti][uSteps]
 		rBack1 := backGrid[ti+1][uSteps]
-		bs.maple.addQuad(rBack0, rTop0, rTop1, rBack1)
+		bs.maple.addQuad(rBack0, rBack1, rTop1, rTop0)
 
 		// Left rib (-X outward)
 		lTop0 := topGrid[ti][0]
 		lTop1 := topGrid[ti+1][0]
 		lBack0 := backGrid[ti][0]
 		lBack1 := backGrid[ti+1][0]
-		bs.maple.addQuad(lTop0, lBack0, lBack1, lTop1)
+		bs.maple.addQuad(lTop0, lTop1, lBack1, lBack0)
 	}
 }
 

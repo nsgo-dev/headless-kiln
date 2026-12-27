@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcan"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -423,7 +424,7 @@ func mrlgBuildModel(opts mrlgOptions) (*scenemodel.Built, mrlgReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1279,7 +1280,7 @@ func (m *mrlgSubmesh) addChamferedOrientedBox(center, right, up, fwd mrlgVec3, h
 	for i := 0; i < 8; i++ {
 		j := (i + 1) % 8
 		// Outward side quad.
-		m.addQuad(backRing[i], frontRing[i], frontRing[j], backRing[j], 1.0)
+		m.addQuad(backRing[i], backRing[j], frontRing[j], frontRing[i], 1.0)
 		// Front cap (+fwd outward) & back cap (-fwd outward).
 		m.addTri(cFront, frontRing[i], frontRing[j], 1.0)
 		m.addTri(cBack, backRing[j], backRing[i], 1.0)

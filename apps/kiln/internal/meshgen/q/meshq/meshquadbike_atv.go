@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1626,10 +1627,11 @@ func matvqMaterials(opts matvqOptions) (bodyMat, accentMat, steelMat, alloyMat, 
 			Metallic:  0.05,
 		}
 		alloyMat = scenemodel.Material{
-			Name:      "atv_brushed_aluminum",
-			BaseColor: math3d.Vec4{X: 0.76, Y: 0.78, Z: 0.81, W: 1.0},
-			Roughness: 0.26,
-			Metallic:  0.92,
+			Name:        "atv_brushed_aluminum",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.76, Y: 0.78, Z: 0.81, W: 1.0},
+			Roughness:   0.26,
+			Metallic:    0.92,
 		}
 		springMat = scenemodel.Material{
 			Name:      "atv_racing_coil_spring",
@@ -1676,10 +1678,11 @@ func matvqMaterials(opts matvqOptions) (bodyMat, accentMat, steelMat, alloyMat, 
 			Metallic:  0.15,
 		}
 		alloyMat = scenemodel.Material{
-			Name:      "atv_brushed_aluminum",
-			BaseColor: math3d.Vec4{X: 0.74, Y: 0.76, Z: 0.79, W: 1.0},
-			Roughness: 0.28,
-			Metallic:  0.90,
+			Name:        "atv_brushed_aluminum",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.74, Y: 0.76, Z: 0.79, W: 1.0},
+			Roughness:   0.28,
+			Metallic:    0.90,
 		}
 		springMat = scenemodel.Material{
 			Name:      "atv_amber_coil_spring",
@@ -1839,7 +1842,7 @@ func matvqBuild(opts matvqOptions) (*scenemodel.Built, matvqReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

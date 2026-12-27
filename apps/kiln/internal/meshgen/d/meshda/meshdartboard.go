@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -416,7 +417,7 @@ func mdrtAddRingSectorXY(m *mdrtSubmesh, cx, cy, zBack, zFront, rInner, rOuter, 
 			bOut0 := mdrtVec3{cx + rOuter*c0, cy + rOuter*s0, zBack}
 			bOut1 := mdrtVec3{cx + rOuter*c1, cy + rOuter*s1, zBack}
 			nOut := mdrtUnit(mdrtVec3{c0 + c1, s0 + s1, 0})
-			m.addQuad(bOut0, pOut0, pOut1, bOut1, nOut, t0, 0, t1, 1)
+			m.addQuad(pOut0, bOut0, bOut1, pOut1, nOut, t1, 0, t0, 1)
 		}
 	}
 }
@@ -1094,10 +1095,11 @@ func mdrtBuildScene(opts mdrtOptions) (*scenemodel.Built, mdrtReport, error) {
 		{
 			sub: mats.wireSteel,
 			mat: scenemodel.Material{
-				Name:      "wire_steel",
-				BaseColor: math3d.Vec4{X: 0.78, Y: 0.80, Z: 0.82, W: 1},
-				Roughness: 0.25,
-				Metallic:  0.92,
+				Name:        "wire_steel",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.78, Y: 0.80, Z: 0.82, W: 1},
+				Roughness:   0.25,
+				Metallic:    0.92,
 			},
 		},
 		{
@@ -1125,10 +1127,11 @@ func mdrtBuildScene(opts mdrtOptions) (*scenemodel.Built, mdrtReport, error) {
 		{
 			sub: mats.foamDark,
 			mat: scenemodel.Material{
-				Name:      "foam_surround",
-				BaseColor: math3d.Vec4{X: 0.10, Y: 0.10, Z: 0.11, W: 1},
-				Roughness: 0.78,
-				Metallic:  0.04,
+				Name:        "foam_surround",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.10, Y: 0.10, Z: 0.11, W: 1},
+				Roughness:   0.78,
+				Metallic:    0.04,
 			},
 		},
 		{
@@ -1195,7 +1198,7 @@ func mdrtBuildScene(opts mdrtOptions) (*scenemodel.Built, mdrtReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -440,10 +441,10 @@ func (s *mtgbtSubmesh) addSphere(center mtgbtVec3, rx, ry, rz float64, latSegs, 
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				s.indices = append(s.indices, a, b, c)
+				s.indices = append(s.indices, a, c, b)
 			}
 			if i < latSegs-1 {
-				s.indices = append(s.indices, a, c, d)
+				s.indices = append(s.indices, a, d, c)
 			}
 		}
 	}
@@ -755,7 +756,7 @@ func mtgbtAddHull(
 		trim.addQuad(si0Top, s0[4], s1[4], si1Top, u0, 0, u1, 1)
 
 		// Main deck surface spanning from starboard inner bulwark to port inner bulwark (+Y).
-		deck.addQuad(si0Bot, pi0Bot, pi1Bot, si1Bot, u0, 0, u1, 1)
+		deck.addQuad(pi0Bot, si0Bot, si1Bot, pi1Bot, u1, 0, u0, 1)
 	}
 
 	// Close stern transom (station 0, outward normal -Z).
@@ -780,11 +781,11 @@ func mtgbtAddHull(
 			0, 0, 1, 1,
 		)
 		trim.addQuad(
-			mtgbtVec3{-st.halfBeam * 0.97, st.bulwarkY, st.z},
 			mtgbtVec3{st.halfBeam * 0.97, st.bulwarkY, st.z},
-			mtgbtVec3{stIn.halfBeam - bwThick, st.bulwarkY, zIn},
+			mtgbtVec3{-st.halfBeam * 0.97, st.bulwarkY, st.z},
 			mtgbtVec3{-stIn.halfBeam + bwThick, st.bulwarkY, zIn},
-			0, 0, 1, 1,
+			mtgbtVec3{stIn.halfBeam - bwThick, st.bulwarkY, zIn},
+			1, 0, 0, 1,
 		)
 	}
 
@@ -809,11 +810,11 @@ func mtgbtAddHull(
 			0, 0, 1, 1,
 		)
 		trim.addQuad(
-			mtgbtVec3{st.halfBeam * 0.97, st.bulwarkY, st.z},
 			mtgbtVec3{-st.halfBeam * 0.97, st.bulwarkY, st.z},
-			mtgbtVec3{-stIn.halfBeam + bwThick, st.bulwarkY, zIn},
+			mtgbtVec3{st.halfBeam * 0.97, st.bulwarkY, st.z},
 			mtgbtVec3{stIn.halfBeam - bwThick, st.bulwarkY, zIn},
-			0, 0, 1, 1,
+			mtgbtVec3{-stIn.halfBeam + bwThick, st.bulwarkY, zIn},
+			1, 0, 0, 1,
 		)
 	}
 
@@ -1863,7 +1864,7 @@ func mtgbtBuild(opts mtgbtOptions) (*scenemodel.Built, mtgbtReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

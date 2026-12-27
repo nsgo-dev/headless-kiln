@@ -519,17 +519,17 @@ func (s *marmstSubmesh) addCurvedPlate(center marmstVec3, rBot, rTop, yBot, yTop
 		// Top rim
 		s.addQuad(
 			ptOuter(rTop, yTop, a0),
-			ptInner(rTop, yTop, a0),
-			ptInner(rTop, yTop, a1),
 			ptOuter(rTop, yTop, a1),
+			ptInner(rTop, yTop, a1),
+			ptInner(rTop, yTop, a0),
 			marmstVec3{0, 1, 0},
 		)
 		// Bottom rim
 		s.addQuad(
 			ptOuter(rBot, yBot, a0),
-			ptOuter(rBot, yBot, a1),
-			ptInner(rBot, yBot, a1),
 			ptInner(rBot, yBot, a0),
+			ptInner(rBot, yBot, a1),
+			ptOuter(rBot, yBot, a1),
 			marmstVec3{0, -1, 0},
 		)
 	}

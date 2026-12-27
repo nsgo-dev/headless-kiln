@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -272,10 +273,11 @@ type mgnpdMatDef struct {
 
 func mgnpdMaterialPalette(ms *mgnpdMatSet, opts mgnpdOptions) []mgnpdMatDef {
 	frameMat := scenemodel.Material{
-		Name:      "genpod_frame_steel",
-		BaseColor: math3d.Vec4{X: 0.14, Y: 0.15, Z: 0.16, W: 1.0},
-		Roughness: 0.42,
-		Metallic:  0.82,
+		Name:        "genpod_frame_steel",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.14, Y: 0.15, Z: 0.16, W: 1.0},
+		Roughness:   0.42,
+		Metallic:    0.82,
 	}
 	bodyMat := scenemodel.Material{
 		Name:      "genpod_body_olive",
@@ -439,7 +441,7 @@ func mgnpdBuildScene(opts mgnpdOptions) (*scenemodel.Built, mgnpdReport, error) 
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1167,7 +1169,7 @@ func mgnpdAddFrustumY(sub *mgnpdSubmesh, cx, y0, cz, rBot, rTop, height float64,
 		b := a + 1
 		c := a + 3
 		d := a + 2
-		sub.addQuad(a, d, c, b)
+		sub.addQuad(a, b, c, d)
 	}
 	if rBot > 0 {
 		center := sub.addVertex(cx, y0, cz, 0, -1, 0, 0.5, 0.5)
@@ -1227,7 +1229,7 @@ func mgnpdAddCylinderX(sub *mgnpdSubmesh, x0, cy, cz, radius, length float64, se
 		b := a + 1
 		c := a + 3
 		d := a + 2
-		sub.addQuad(a, b, c, d)
+		sub.addQuad(a, d, c, b)
 	}
 	// End caps.
 	c0 := sub.addVertex(x0, cy, cz, -1, 0, 0, 0.5, 0.5)
@@ -1284,7 +1286,7 @@ func mgnpdAddCylinderZ(sub *mgnpdSubmesh, cx, cy, z0, radius, length float64, se
 		sub.addVertex(cx+ca*radius, cy+sa*radius, z0, 0, 0, -1, 0.5+0.5*ca, 0.5+0.5*sa)
 	}
 	for i := 0; i < segs; i++ {
-		sub.addTri(c0, r0+uint32(i), r0+uint32(i+1))
+		sub.addTri(c0, r0+uint32(i+1), r0+uint32(i))
 	}
 	c1 := sub.addVertex(cx, cy, z1, 0, 0, 1, 0.5, 0.5)
 	r1 := uint32(len(sub.positions))
@@ -1294,7 +1296,7 @@ func mgnpdAddCylinderZ(sub *mgnpdSubmesh, cx, cy, z0, radius, length float64, se
 		sub.addVertex(cx+ca*radius, cy+sa*radius, z1, 0, 0, 1, 0.5+0.5*ca, 0.5+0.5*sa)
 	}
 	for i := 0; i < segs; i++ {
-		sub.addTri(c1, r1+uint32(i+1), r1+uint32(i))
+		sub.addTri(c1, r1+uint32(i), r1+uint32(i+1))
 	}
 }
 
@@ -1424,7 +1426,7 @@ func mgnpdAddTube(sub *mgnpdSubmesh, pts [][3]float64, radius float64, segs int)
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sub.addQuad(a, b, c, d)
+			sub.addQuad(a, d, c, b)
 		}
 	}
 }

@@ -203,7 +203,8 @@ func BuildMeshLamp(opts MeshLampOptions) (*scenemodel.Built, MeshLampReport, err
 	}
 
 	bodyMat := scenemodel.Material{
-		Name: "lamp_body",
+		Name:        "lamp_body",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.bodyColor[0]),
 			Y: float32(cfg.bodyColor[1]),

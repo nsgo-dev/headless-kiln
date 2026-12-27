@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -260,7 +261,7 @@ func BuildDam(opts MeshDamOptions) (*scenemodel.Built, MeshDamReport, error) {
 				Positions: m.positions,
 				Normals:   m.normals,
 				UVs:       m.uvs,
-				Indices:   m.indices,
+				Indices:   authorwinding.FaceOutward(m.positions, m.normals, m.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -422,7 +423,8 @@ func mdamBuildMaterials(cfg mdamNormalizedOpts) (scenemodel.Material, scenemodel
 		Metallic:  steelMetal,
 	}
 	waterMat := scenemodel.Material{
-		Name: "dam_water",
+		Name:        "dam_water",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.waterColor[0]),
 			Y: float32(cfg.waterColor[1]),

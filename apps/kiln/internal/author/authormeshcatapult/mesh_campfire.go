@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1169,10 +1170,11 @@ func BuildMeshCampfireBuilt(opts MeshCampfireOptions) (*scenemodel.Built, MeshCa
 		{
 			mesh: &buckets.stone,
 			mat: scenemodel.Material{
-				Name:      "stone",
-				BaseColor: cfg.stoneColor,
-				Metallic:  0,
-				Roughness: mcmpStoneRoughness,
+				Name:        "stone",
+				DoubleSided: true,
+				BaseColor:   cfg.stoneColor,
+				Metallic:    0,
+				Roughness:   mcmpStoneRoughness,
 			},
 		},
 		{
@@ -1196,10 +1198,11 @@ func BuildMeshCampfireBuilt(opts MeshCampfireOptions) (*scenemodel.Built, MeshCa
 		{
 			mesh: &buckets.iron,
 			mat: scenemodel.Material{
-				Name:      "iron",
-				BaseColor: ironCol,
-				Metallic:  mcmpIronMetallic,
-				Roughness: mcmpIronRoughness,
+				Name:        "iron",
+				DoubleSided: true,
+				BaseColor:   ironCol,
+				Metallic:    mcmpIronMetallic,
+				Roughness:   mcmpIronRoughness,
 			},
 		},
 		{
@@ -1224,7 +1227,7 @@ func BuildMeshCampfireBuilt(opts MeshCampfireOptions) (*scenemodel.Built, MeshCa
 				Positions: sl.mesh.pos,
 				Normals:   sl.mesh.nrm,
 				UVs:       sl.mesh.uv,
-				Indices:   sl.mesh.idx,
+				Indices:   authorwinding.FaceOutward(sl.mesh.pos, sl.mesh.nrm, sl.mesh.idx),
 			},
 			MeshID:     id,
 			MaterialID: id,

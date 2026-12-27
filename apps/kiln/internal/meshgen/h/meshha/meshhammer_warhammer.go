@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -441,7 +442,7 @@ func mwhmBuild(opts mwhmOptions) (*scenemodel.Built, mwhmReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1170,8 +1171,8 @@ func mwhmAddTrapezoidHead(s *mwhmSubmesh, cx, cy, cz, w, h, d, bevel float64) {
 	cR := math3d.Vec3{X: float32(xs[len(xs)-1]), Y: float32(cy), Z: float32(cz)}
 	for k := 0; k < 8; k++ {
 		kn := (k + 1) % 8
-		s.addTri(cL, rings[0][kn], rings[0][k])
-		s.addTri(cR, rings[len(rings)-1][k], rings[len(rings)-1][kn])
+		s.addTri(cL, rings[0][k], rings[0][kn])
+		s.addTri(cR, rings[len(rings)-1][kn], rings[len(rings)-1][k])
 	}
 }
 
@@ -1388,10 +1389,10 @@ func (s *mwhmSubmesh) addSphere(cx, cy, cz, r float64, latSegs, lonSegs int) {
 			c := pt(lat+1, lon+1)
 			d := pt(lat, lon+1)
 			if lat > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if lat < latSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

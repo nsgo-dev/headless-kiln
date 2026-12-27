@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -569,7 +570,7 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1367,7 +1368,7 @@ func (m *mprscSubmesh) addDome(cx, cy, cz, r float64, segs, rings int) {
 	}
 	for ri := 0; ri < rings; ri++ {
 		for si := 0; si < segs; si++ {
-			m.addQuad(grid[ri][si], grid[ri][si+1], grid[ri+1][si+1], grid[ri+1][si])
+			m.addQuad(grid[ri][si], grid[ri+1][si], grid[ri+1][si+1], grid[ri][si+1])
 		}
 	}
 }

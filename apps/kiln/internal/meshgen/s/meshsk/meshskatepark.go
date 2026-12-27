@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -271,7 +272,7 @@ func mskpqBuildModel(opts mskpqOptions) (*scenemodel.Built, mskpqResult, error) 
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -456,11 +457,11 @@ func mskpqBuildQuarterPipe(ms *mskpqMeshSet, rng *mskpqRNG, width, depth, height
 
 			// Top riding face (facing -Z / +Y).
 			mskpqAddQuad(ms.deck,
-				math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(z0)},
 				math3d.Vec3{X: float32(x1), Y: float32(y0), Z: float32(z0)},
-				math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(z1)},
+				math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(z0)},
 				math3d.Vec3{X: float32(x0), Y: float32(y1), Z: float32(z1)},
-				0, v0, 1, v1,
+				math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(z1)},
+				1, v0, 0, v1,
 			)
 			// Underside face (facing +Z / -Y).
 			mskpqAddQuad(ms.deck,
@@ -636,9 +637,9 @@ func mskpqBuildFunbox(ms *mskpqMeshSet, rng *mskpqRNG, width, depth, height floa
 		p2 := math3d.Vec3{X: float32(xTop), Y: float32(height + ny*panelT), Z: float32(zTop + nz*panelT)}
 		p3 := math3d.Vec3{X: float32(-xTop), Y: float32(height + ny*panelT), Z: float32(zTop + nz*panelT)}
 		if signZ < 0 {
-			mskpqAddQuad(ms.deck, p0, p1, p2, p3, 0, 0, 1, 1)
+			mskpqAddQuad(ms.deck, p1, p0, p3, p2, 1, 0, 0, 1)
 		} else {
-			mskpqAddQuad(ms.deck, p1, p0, p3, p2, 0, 0, 1, 1)
+			mskpqAddQuad(ms.deck, p0, p1, p2, p3, 1, 0, 0, 1)
 		}
 	}
 	addBankPanel(-1)

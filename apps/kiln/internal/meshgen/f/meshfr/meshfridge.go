@@ -458,11 +458,11 @@ func (s *mfrgSubmesh) addRoundedTopBox(x0, y0, z0, x1, y1, z1, radius float64, s
 		u1 := float64(i+1) / float64(nPts)
 		s.addQuad(
 			xf([3]float64{p0.x, p0.y, z1}),
-			xf([3]float64{p1.x, p1.y, z1}),
-			xf([3]float64{p1.x, p1.y, z0}),
 			xf([3]float64{p0.x, p0.y, z0}),
+			xf([3]float64{p1.x, p1.y, z0}),
+			xf([3]float64{p1.x, p1.y, z1}),
 			outN,
-			[2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, 1}, [2]float64{u0, 1},
+			[2]float64{u0, 0}, [2]float64{u0, 1}, [2]float64{u1, 1}, [2]float64{u1, 0},
 		)
 	}
 

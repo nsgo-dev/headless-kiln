@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -471,7 +472,7 @@ func mbkbdBuildScene(opts mbkbdOptions) (*scenemodel.Built, mbkbdReport, error) 
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1450,7 +1451,7 @@ func mbkbdAddCylinderY(m *mbkbdSubmesh, cx, cz, y0, y1, rBottom, rTop float64, s
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		m.indices = append(m.indices, i0, i0+2, i0+3, i0, i0+3, i0+1)
+		m.indices = append(m.indices, i0, i0+3, i0+2, i0, i0+1, i0+3)
 	}
 
 	if capBottom && rBottom > 0 {
@@ -1466,7 +1467,7 @@ func mbkbdAddCylinderY(m *mbkbdSubmesh, cx, cz, y0, y1, rBottom, rTop float64, s
 			m.uvs = append(m.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			m.indices = append(m.indices, cb, cb+1+uint32(i+1), cb+1+uint32(i))
+			m.indices = append(m.indices, cb, cb+1+uint32(i), cb+1+uint32(i+1))
 		}
 	}
 
@@ -1483,7 +1484,7 @@ func mbkbdAddCylinderY(m *mbkbdSubmesh, cx, cz, y0, y1, rBottom, rTop float64, s
 			m.uvs = append(m.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			m.indices = append(m.indices, ct, ct+1+uint32(i), ct+1+uint32(i+1))
+			m.indices = append(m.indices, ct, ct+1+uint32(i+1), ct+1+uint32(i))
 		}
 	}
 }
@@ -1648,7 +1649,7 @@ func mbkbdAddLathe(m *mbkbdSubmesh, cx, yBase, cz float64, profile [][2]float64,
 			b := a + 1
 			c := row1 + uint32(i)
 			d := c + 1
-			m.indices = append(m.indices, a, b, d, a, d, c)
+			m.indices = append(m.indices, a, d, b, a, c, d)
 		}
 	}
 }
@@ -1689,7 +1690,7 @@ func mbkbdAddSphere(m *mbkbdSubmesh, cx, cy, cz, rx, ry, rz float64, rings, segs
 			b := a + 1
 			c := row1 + uint32(s)
 			d := c + 1
-			m.indices = append(m.indices, a, c, d, a, d, b)
+			m.indices = append(m.indices, a, d, c, a, b, d)
 		}
 	}
 }

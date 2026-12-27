@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -344,7 +345,7 @@ func BuildMeshJetty(opts MeshJettyOptions) (*scenemodel.Built, MeshJettyReport, 
 				Positions: mp.sub.positions,
 				Normals:   mp.sub.normals,
 				UVs:       mp.sub.uvs,
-				Indices:   mp.sub.indices,
+				Indices:   authorwinding.FaceOutward(mp.sub.positions, mp.sub.normals, mp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1419,6 +1420,12 @@ func mjtyAddBoulder(m *mjtySubmesh, cx, cy, cz, rx, ry, rz float64, segs int, rn
 			lon := float64(j) / float64(slices) * 2 * math.Pi
 			row[j] = evalPt(lat, lon)
 		}
+		row[slices] = row[0] // the noise does not repeat after a full turn
+		if i == 0 || i == rings {
+			for j := range row {
+				row[j] = row[0] // one point at each pole
+			}
+		}
 		pts[i] = row
 	}
 
@@ -1429,18 +1436,18 @@ func mjtyAddBoulder(m *mjtySubmesh, cx, cy, cz, rx, ry, rz float64, segs int, rn
 			c := pts[i+1][j+1]
 			d := pts[i+1][j]
 			if i > 0 {
-				nx, ny, nz := mjtyTriNormal(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
+				nx, ny, nz := mjtyTriNormal(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z)
 				ia := m.AddVertex(a.x, a.y, a.z, nx, ny, nz, float64(j)/float64(slices), float64(i)/float64(rings))
 				ib := m.AddVertex(b.x, b.y, b.z, nx, ny, nz, float64(j+1)/float64(slices), float64(i)/float64(rings))
 				ic := m.AddVertex(c.x, c.y, c.z, nx, ny, nz, float64(j+1)/float64(slices), float64(i+1)/float64(rings))
-				m.AddTri(ia, ib, ic)
+				m.AddTri(ia, ic, ib)
 			}
 			if i < rings-1 {
-				nx, ny, nz := mjtyTriNormal(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z)
+				nx, ny, nz := mjtyTriNormal(a.x, a.y, a.z, d.x, d.y, d.z, c.x, c.y, c.z)
 				ia := m.AddVertex(a.x, a.y, a.z, nx, ny, nz, float64(j)/float64(slices), float64(i)/float64(rings))
 				ic := m.AddVertex(c.x, c.y, c.z, nx, ny, nz, float64(j+1)/float64(slices), float64(i+1)/float64(rings))
 				id := m.AddVertex(d.x, d.y, d.z, nx, ny, nz, float64(j)/float64(slices), float64(i+1)/float64(rings))
-				m.AddTri(ia, ic, id)
+				m.AddTri(ia, id, ic)
 			}
 		}
 	}

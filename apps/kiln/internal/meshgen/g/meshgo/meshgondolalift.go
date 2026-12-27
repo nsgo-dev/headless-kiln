@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -284,10 +285,11 @@ func mgdlfMaterialsForStyle(style string, lit bool) mgdlfPalette {
 		}
 		return mgdlfPalette{
 			shell: scenemodel.Material{
-				Name:      "gondolalift_swiss_yellow",
-				BaseColor: math3d.Vec4{X: 0.92, Y: 0.70, Z: 0.10, W: 1.0},
-				Roughness: 0.24,
-				Metallic:  0.22,
+				Name:        "gondolalift_swiss_yellow",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.92, Y: 0.70, Z: 0.10, W: 1.0},
+				Roughness:   0.24,
+				Metallic:    0.22,
 			},
 			trim: scenemodel.Material{
 				Name:      "gondolalift_swiss_red_stripe",
@@ -296,10 +298,11 @@ func mgdlfMaterialsForStyle(style string, lit bool) mgdlfPalette {
 				Metallic:  0.24,
 			},
 			glass: scenemodel.Material{
-				Name:      "gondolalift_plexiglass",
-				BaseColor: math3d.Vec4{X: 0.16, Y: 0.24, Z: 0.29, W: 0.56},
-				Roughness: 0.10,
-				Metallic:  0.12,
+				Name:        "gondolalift_plexiglass",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.16, Y: 0.24, Z: 0.29, W: 0.56},
+				Roughness:   0.10,
+				Metallic:    0.12,
 			},
 			rubber: scenemodel.Material{
 				Name:      "gondolalift_rubber_gasket",
@@ -508,7 +511,7 @@ func mgdlfBuildScene(opts mgdlfOptions) (*scenemodel.Built, mgdlfReport, error) 
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1195,7 +1198,7 @@ func (m *mgdlfSubmesh) addOctagonTaper(y0, y1, hx0, hz0, c0, hx1, hz1, c1 float6
 		topIdx[i] = m.addVertex(mgdlfVec3{top[i].x, y1, top[i].z}, mgdlfVec3{0, 1, 0}, u, v)
 	}
 	for i := 0; i < 8; i++ {
-		m.addTri(ct, topIdx[(i+1)%8], topIdx[i])
+		m.addTri(ct, topIdx[i], topIdx[(i+1)%8])
 	}
 }
 
@@ -1655,10 +1658,10 @@ func (m *mgdlfSubmesh) addSphere(center mgdlfVec3, rx, ry, rz float64, stacks, s
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, c)
+				m.addTri(a, c, b)
 			}
 			if i < stacks-1 {
-				m.addTri(a, c, d)
+				m.addTri(a, d, c)
 			}
 		}
 	}

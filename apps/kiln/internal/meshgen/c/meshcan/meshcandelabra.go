@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -347,7 +348,7 @@ func mcndLathe(slot *mcndSlot, profile [][2]float64, cx, cz float64, segs int, c
 			b := base + uint32(i*cols+j+1)
 			c := base + uint32((i+1)*cols+j+1)
 			d := base + uint32((i+1)*cols+j)
-			slot.addQuad(a, b, c, d)
+			slot.addQuad(a, d, c, b)
 		}
 	}
 
@@ -393,7 +394,7 @@ func mcndLathe(slot *mcndSlot, profile [][2]float64, cx, cz float64, segs int, c
 			)
 		}
 		for j := range segs {
-			slot.addTri(center, ringStart+uint32(j), ringStart+uint32(j+1))
+			slot.addTri(center, ringStart+uint32(j+1), ringStart+uint32(j))
 		}
 	}
 }
@@ -725,13 +726,13 @@ func mcndAddWaxPool(wax *mcndSlot, cx, y, cz, rx, rz, height float64, rng *rand.
 			b := base + uint32(i*cols+j+1)
 			c := base + uint32((i+1)*cols+j+1)
 			d := base + uint32((i+1)*cols+j)
-			wax.addQuad(a, d, c, b)
+			wax.addQuad(a, b, c, d)
 		}
 	}
 	// Close center cap.
 	center := wax.addVert(math3d.Vec3{X: float32(cx), Y: float32(y + height), Z: float32(cz)}, math3d.Vec3{Y: 1}, 0.5, 0.5)
 	for j := range segs {
-		wax.addTri(center, base+uint32(j), base+uint32(j+1))
+		wax.addTri(center, base+uint32(j+1), base+uint32(j))
 	}
 }
 
@@ -1243,7 +1244,7 @@ func mcndBuildScene(opts mcndOptions) (*scenemodel.Built, mcndReport, error) {
 			Positions: sl.positions,
 			Normals:   sl.normals,
 			UVs:       sl.uvs,
-			Indices:   sl.indices,
+			Indices:   authorwinding.FaceOutward(sl.positions, sl.normals, sl.indices),
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

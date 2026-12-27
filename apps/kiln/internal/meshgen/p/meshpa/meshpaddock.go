@@ -453,7 +453,7 @@ func (m *mpdkrSubmesh) addCylinderX(x0, x1, cy, cz, r float64, segs int) {
 		c1, s1 := math.Cos(a1), math.Sin(a1)
 		v0 := m.addVertex(x0, cy+r*c0, cz+r*s0, -1, 0, 0, 0.5+0.5*c0, 0.5+0.5*s0)
 		v1 := m.addVertex(x0, cy+r*c1, cz+r*s1, -1, 0, 0, 0.5+0.5*c1, 0.5+0.5*s1)
-		m.addTri(cNeg, v0, v1)
+		m.addTri(cNeg, v1, v0)
 	}
 	// +X cap
 	cPos := m.addVertex(x1, cy, cz, 1, 0, 0, 0.5, 0.5)
@@ -464,7 +464,7 @@ func (m *mpdkrSubmesh) addCylinderX(x0, x1, cy, cz, r float64, segs int) {
 		c1, s1 := math.Cos(a1), math.Sin(a1)
 		v0 := m.addVertex(x1, cy+r*c0, cz+r*s0, 1, 0, 0, 0.5+0.5*c0, 0.5+0.5*s0)
 		v1 := m.addVertex(x1, cy+r*c1, cz+r*s1, 1, 0, 0, 0.5+0.5*c1, 0.5+0.5*s1)
-		m.addTri(cPos, v1, v0)
+		m.addTri(cPos, v0, v1)
 	}
 }
 

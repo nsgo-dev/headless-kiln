@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1282,11 +1283,11 @@ func mthkBuildMilitary(r *mthkRig, _ mthkResolvedOpts) {
 		// Outer roof strip.
 		r.cargo.AddFlatQuad(
 			math3d.Vec3{X: float32(ox0), Y: float32(oy0), Z: float32(zB)},
-			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zB)},
-			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zF)},
 			math3d.Vec3{X: float32(ox0), Y: float32(oy0), Z: float32(zF)},
-			math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: float32(segW), Y: 0},
-			math3d.Vec2{X: float32(segW), Y: 3.72}, math3d.Vec2{X: 0, Y: 3.72},
+			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zF)},
+			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zB)},
+			math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: 0, Y: 3.72},
+			math3d.Vec2{X: float32(segW), Y: 3.72}, math3d.Vec2{X: float32(segW), Y: 0},
 		)
 		// Inner roof strip.
 		r.cargo.AddFlatQuad(
@@ -1300,18 +1301,18 @@ func mthkBuildMilitary(r *mthkRig, _ mthkResolvedOpts) {
 		// Rear rim edge.
 		r.cargo.AddFlatQuad(
 			math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(zB)},
-			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zB)},
-			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zB)},
 			math3d.Vec3{X: float32(ox0), Y: float32(oy0), Z: float32(zB)},
-			math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: float32(segW), Y: 0},
-			math3d.Vec2{X: float32(segW), Y: 0.05}, math3d.Vec2{X: 0, Y: 0.05},
+			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zB)},
+			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zB)},
+			math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: 0, Y: 0.05},
+			math3d.Vec2{X: float32(segW), Y: 0.05}, math3d.Vec2{X: float32(segW), Y: 0},
 		)
 		// Front closure cap triangle to center (0, springY, zF).
 		r.cargo.AddFlatTri(
 			math3d.Vec3{X: 0, Y: float32(springY), Z: float32(zF)},
-			math3d.Vec3{X: float32(ox0), Y: float32(oy0), Z: float32(zF)},
 			math3d.Vec3{X: float32(ox1), Y: float32(oy1), Z: float32(zF)},
-			math3d.Vec2{X: 0.5, Y: 0}, math3d.Vec2{X: float32(ox0), Y: float32(oy0)}, math3d.Vec2{X: float32(ox1), Y: float32(oy1)},
+			math3d.Vec3{X: float32(ox0), Y: float32(oy0), Z: float32(zF)},
+			math3d.Vec2{X: 0.5, Y: 0}, math3d.Vec2{X: float32(ox1), Y: float32(oy1)}, math3d.Vec2{X: float32(ox0), Y: float32(oy0)},
 		)
 	}
 
@@ -1606,7 +1607,7 @@ func BuildMeshTruck(opts MeshTruckOptions) (*scenemodel.Built, MeshTruckReport, 
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)

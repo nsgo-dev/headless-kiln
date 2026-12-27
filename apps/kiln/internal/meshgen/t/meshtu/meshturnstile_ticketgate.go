@@ -581,7 +581,7 @@ func (m *mtckgMesh) addHorizArcTube(cx, y, cz, majorR, tubeR, a0, a1 float64, ar
 			q10 := pt(t1, p0)
 			q11 := pt(t1, p1)
 			q01 := pt(t0, p1)
-			m.addQuad(q00, q10, q11, q01, [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
+			m.addQuad(q00, q01, q11, q10, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
 		}
 	}
 }

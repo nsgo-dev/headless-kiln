@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -293,7 +294,7 @@ func BuildMeshHelipad(opts MeshHelipadOptions) (*scenemodel.Built, MeshHelipadRe
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -649,7 +650,7 @@ func mhlpAddAnnulusArc(m *mhlpSubmesh, y0, y1, rIn, rOut float64, segs int, star
 		out1Bot := mhlpVec3{rOut * c1, y0, rOut * s1}
 
 		// Top face (+Y): CCW viewed from +Y
-		m.AddQuad(in0Top, out0Top, out1Top, in1Top, nUp, u0, 0, u1, 1)
+		m.AddQuad(out0Top, in0Top, in1Top, out1Top, nUp, u1, 0, u0, 1)
 		// Bottom face (-Y)
 		m.AddQuad(in0Bot, in1Bot, out1Bot, out0Bot, nDown, u0, 0, u1, 1)
 
@@ -660,27 +661,27 @@ func mhlpAddAnnulusArc(m *mhlpSubmesh, y0, y1, rIn, rOut float64, segs int, star
 
 		// Inner side (inward radial)
 		nIn := mhlpVec3{-math.Cos(tm), 0, -math.Sin(tm)}
-		m.AddQuad(in1Bot, in0Bot, in0Top, in1Top, nIn, u0, 0, u1, 1)
+		m.AddQuad(in0Bot, in1Bot, in1Top, in0Top, nIn, u1, 0, u0, 1)
 	}
 
 	if capEnds {
 		cs, ss := math.Cos(startAngle), math.Sin(startAngle)
 		ns := mhlpVec3{ss, 0, -cs}
 		m.AddQuad(
-			mhlpVec3{rIn * cs, y0, rIn * ss},
 			mhlpVec3{rOut * cs, y0, rOut * ss},
-			mhlpVec3{rOut * cs, y1, rOut * ss},
+			mhlpVec3{rIn * cs, y0, rIn * ss},
 			mhlpVec3{rIn * cs, y1, rIn * ss},
-			ns, 0, 0, 1, 1,
+			mhlpVec3{rOut * cs, y1, rOut * ss},
+			ns, 1, 0, 0, 1,
 		)
 		ce, se := math.Cos(endAngle), math.Sin(endAngle)
 		ne := mhlpVec3{-se, 0, ce}
 		m.AddQuad(
-			mhlpVec3{rOut * ce, y0, rOut * se},
 			mhlpVec3{rIn * ce, y0, rIn * se},
-			mhlpVec3{rIn * ce, y1, rIn * se},
+			mhlpVec3{rOut * ce, y0, rOut * se},
 			mhlpVec3{rOut * ce, y1, rOut * se},
-			ne, 0, 0, 1, 1,
+			mhlpVec3{rIn * ce, y1, rIn * se},
+			ne, 1, 0, 0, 1,
 		)
 	}
 }

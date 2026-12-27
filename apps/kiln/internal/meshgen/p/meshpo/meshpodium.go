@@ -719,11 +719,11 @@ func (m *mpdmSubmesh) addRing(cx, y0, cz, rInner, rOuter, h float64, segs int) {
 		i1t := [3]float64{cx + c1*rInner, y1, cz + s1*rInner}
 		i0t := [3]float64{cx + c0*rInner, y1, cz + s0*rInner}
 		// Outer wall
-		m.addQuad(o0b, o1b, o1t, o0t, 0.2, h)
+		m.addQuad(o0b, o0t, o1t, o1b, h, 0.2)
 		// Inner wall
 		m.addQuad(i1b, i0b, i0t, i1t, 0.2, h)
 		// Top face
-		m.addQuad(o0t, o1t, i1t, i0t, 0.2, rOuter-rInner)
+		m.addQuad(o0t, i0t, i1t, o1t, rOuter-rInner, 0.2)
 		// Bottom face
 		m.addQuad(i0b, i1b, o1b, o0b, 0.2, rOuter-rInner)
 	}
@@ -1435,8 +1435,9 @@ func mpdmBuildScene(opts mpdmOptions) (*scenemodel.Built, mpdmReport, error) {
 		{
 			sub: mats.emissive,
 			mat: scenemodel.Material{
-				Name:      "podium_emissive",
-				BaseColor: math3d.Vec4{X: float32(pal.emissiveColor[0]), Y: float32(pal.emissiveColor[1]), Z: float32(pal.emissiveColor[2]), W: 1},
+				Name:        "podium_emissive",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.emissiveColor[0]), Y: float32(pal.emissiveColor[1]), Z: float32(pal.emissiveColor[2]), W: 1},
 				Emissive: math3d.Vec3{
 					X: float32(pal.emissiveColor[0] * pal.emissiveGain),
 					Y: float32(pal.emissiveColor[1] * pal.emissiveGain),

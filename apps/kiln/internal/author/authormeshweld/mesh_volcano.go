@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -567,7 +568,7 @@ func BuildMeshVolcano(opts MeshVolcanoOptions) (*scenemodel.Built, MeshVolcanoRe
 				Positions: slots[i].positions,
 				Normals:   slots[i].normals,
 				UVs:       slots[i].uvs,
-				Indices:   slots[i].indices,
+				Indices:   authorwinding.FaceOutward(slots[i].positions, slots[i].normals, slots[i].indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1304,10 +1305,8 @@ func mvlcAddHexColumn(sub *mvlcSubmesh, cx, baseY, cz, rBot, rTop, height, yaw f
 
 		u0 := float64(i) / float64(sides)
 		u1 := float64(i+1) / float64(sides)
-		// Outward winding: as a increases (+theta around Y), (t0-b0) is +Y, (b1-b0) is +theta.
-		// (+Y) x (+theta) = -radial (inward), so (+theta) x (+Y) = +radial (outward)!
-		// Therefore (b0, b1, t1) has (b1-b0)x(t1-b0) = (+theta)x(+Y) = outward!
-		sub.AddFlatQuad(b0, b1, t1, t0, u0, 0, u1, 0, u1, 1, u0, 1)
+		// As a increases from +X to +Z, +Y x (b1-b0) points outward.
+		sub.AddFlatQuad(b0, t0, t1, b1, u0, 0, u0, 1, u1, 1, u1, 0)
 
 		// Top cap triangle: center -> t1 -> t0 has (t1-c)x(t0-c) = -(-Y) = +Y!
 		// Wait: at a0=0 (+X), a1=pi/3 (+X,+Z): (t1-c)x(t0-c) = (cos60,0,sin60)x(1,0,0) = (0, +sin60, 0) = +Y!
@@ -1334,7 +1333,7 @@ func mvlcAddCraggyPrism(sub *mvlcSubmesh, cx, baseY, cz, rBot, rTop, height floa
 		j := (i + 1) % sides
 		u0 := float64(i) / float64(sides)
 		u1 := float64(i+1) / float64(sides)
-		sub.AddFlatQuad(botPts[i], botPts[j], topPts[j], topPts[i], u0, 0, u1, 0, u1, 1, u0, 1)
+		sub.AddFlatQuad(botPts[i], topPts[i], topPts[j], botPts[j], u0, 0, u0, 1, u1, 1, u1, 0)
 		sub.AddFlatTri(cTop, topPts[j], topPts[i], 0.5, 0.5, u1, 1, u0, 1)
 	}
 }

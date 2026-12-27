@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -622,7 +623,7 @@ func (b *mrybMeshBuilder) addMattress(cx, y0, cz, sx, sy, sz float64, segU, segV
 			}
 		}
 	}
-	b.addGridSurface(pts, true)
+	b.addGridSurface(pts, false)
 }
 
 // addQuilt appends a thick draped velvet quilt over the lower half of the mattress,
@@ -1499,7 +1500,7 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		mat := scenemodel.Material{
 			Name:        sl.name,

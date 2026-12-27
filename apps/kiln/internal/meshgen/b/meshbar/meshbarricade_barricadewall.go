@@ -494,10 +494,11 @@ func mbrcwBuild(opts mbrcwOptions) (*scenemodel.Built, mbrcwReport, error) {
 		{
 			sub: mats.primary,
 			mat: scenemodel.Material{
-				Name:      "barricade_primary",
-				BaseColor: pal.primaryColor,
-				Roughness: pal.primaryRough,
-				Metallic:  pal.primaryMetal,
+				Name:        "barricade_primary",
+				DoubleSided: true,
+				BaseColor:   pal.primaryColor,
+				Roughness:   pal.primaryRough,
+				Metallic:    pal.primaryMetal,
 			},
 		},
 		{
@@ -1540,7 +1541,7 @@ func mbrcwAddExtrudedProfile(m *mbrcwSubmesh, x0, x1 float64, prof0, prof1 [][2]
 		p1 := mbrcwV3(x1, prof1[i][0], prof1[i][1])
 		p2 := mbrcwV3(x1, prof1[j][0], prof1[j][1])
 		p3 := mbrcwV3(x0, prof0[j][0], prof0[j][1])
-		m.addQuad(p0, p1, p2, p3, 0, float32(i)/float32(n), 1, float32(i+1)/float32(n))
+		m.addQuad(p1, p0, p3, p2, 1, float32(i)/float32(n), 0, float32(i+1)/float32(n))
 	}
 
 	if capLeft {
@@ -1559,7 +1560,7 @@ func mbrcwAddExtrudedProfile(m *mbrcwSubmesh, x0, x1 float64, prof0, prof1 [][2]
 		}
 		for i := 0; i < n; i++ {
 			j := (i + 1) % n
-			m.indices = append(m.indices, cIdx, ringBase+uint32(i), ringBase+uint32(j))
+			m.indices = append(m.indices, cIdx, ringBase+uint32(j), ringBase+uint32(i))
 		}
 	}
 	if capRight {
@@ -1578,7 +1579,7 @@ func mbrcwAddExtrudedProfile(m *mbrcwSubmesh, x0, x1 float64, prof0, prof1 [][2]
 		}
 		for i := 0; i < n; i++ {
 			j := (i + 1) % n
-			m.indices = append(m.indices, cIdx, ringBase+uint32(j), ringBase+uint32(i))
+			m.indices = append(m.indices, cIdx, ringBase+uint32(i), ringBase+uint32(j))
 		}
 	}
 }

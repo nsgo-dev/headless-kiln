@@ -1557,11 +1557,12 @@ func mzphgBuildScene(opts mzphgOptions) (*scenemodel.Built, mzphgReport, error) 
 	pal := mzphgStylePalette(opts.Style, opts.Lit)
 	makeMat := func(name string, rgb [3]float32, rough, metal float32, emissive math3d.Vec3) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
-			Roughness: rough,
-			Metallic:  metal,
-			Emissive:  emissive,
+			Name:        name,
+			DoubleSided: name == "hangar_clamshell_door", // seen from both sides
+			BaseColor:   math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
+			Roughness:   rough,
+			Metallic:    metal,
+			Emissive:    emissive,
 		}
 	}
 

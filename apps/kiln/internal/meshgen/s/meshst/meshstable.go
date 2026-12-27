@@ -1044,7 +1044,7 @@ func (sm *mstbSubmesh) addHayMound(cx, yBase, cz, rx, ry, rz float64, rng *mstbR
 					math3d.Vec2{X: 0.5, Y: 1.0},
 				)
 			} else {
-				sm.addQuad(p00, p10, p11, p01, 0.5, 0.5)
+				sm.addQuad(p00, p01, p11, p10, 0.5, 0.5)
 			}
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -562,8 +563,8 @@ func (m *mbndsMesh) addHollowCylinder(p0, p1 [3]float64, rOuter, rInner float64,
 	for i := 0; i < segs; i++ {
 		m.addQuad(out0[i], out0[i+1], out1[i+1], out1[i])
 		m.addQuad(in0[i], in1[i], in1[i+1], in0[i+1])
-		m.addQuad(cap0In[i], cap0Out[i], cap0Out[i+1], cap0In[i+1])
-		m.addQuad(cap1Out[i], cap1In[i], cap1In[i+1], cap1Out[i+1])
+		m.addQuad(cap0In[i], cap0In[i+1], cap0Out[i+1], cap0Out[i])
+		m.addQuad(cap1Out[i], cap1Out[i+1], cap1In[i+1], cap1In[i])
 	}
 }
 
@@ -797,7 +798,7 @@ func mbndsAddContinuousBlade(bs *mbndsBuilderSet, cTop, cBot [3]float64, rWheel,
 		iv1 := bs.bladeSteel.addVert(i10, in1, [2]float64{0, segLen})
 		iv2 := bs.bladeSteel.addVert(i11, in1, [2]float64{bladeWidth, segLen})
 		iv3 := bs.bladeSteel.addVert(i01, in0, [2]float64{bladeWidth, 0})
-		bs.bladeSteel.addQuad(iv0, iv1, iv2, iv3)
+		bs.bladeSteel.addQuad(iv0, iv3, iv2, iv1)
 
 		// Front (+Z) edge
 		nzP := [3]float64{0, 0, 1}
@@ -805,7 +806,7 @@ func mbndsAddContinuousBlade(bs *mbndsBuilderSet, cTop, cBot [3]float64, rWheel,
 		f1 := bs.bladeSteel.addVert(i01, nzP, [2]float64{bladeThick, 0})
 		f2 := bs.bladeSteel.addVert(i11, nzP, [2]float64{bladeThick, segLen})
 		f3 := bs.bladeSteel.addVert(o11, nzP, [2]float64{0, segLen})
-		bs.bladeSteel.addQuad(f0, f1, f2, f3)
+		bs.bladeSteel.addQuad(f0, f3, f2, f1)
 
 		// Back (-Z) edge
 		nzN := [3]float64{0, 0, -1}
@@ -813,7 +814,7 @@ func mbndsAddContinuousBlade(bs *mbndsBuilderSet, cTop, cBot [3]float64, rWheel,
 		b1 := bs.bladeSteel.addVert(o00, nzN, [2]float64{bladeThick, 0})
 		b2 := bs.bladeSteel.addVert(o10, nzN, [2]float64{bladeThick, segLen})
 		b3 := bs.bladeSteel.addVert(i10, nzN, [2]float64{0, segLen})
-		bs.bladeSteel.addQuad(b0, b1, b2, b3)
+		bs.bladeSteel.addQuad(b0, b3, b2, b1)
 	}
 
 	// Add visible saw teeth along the right (+X) vertical cutting span facing +Z
@@ -1465,7 +1466,7 @@ func mbndsBuildMetal(bs *mbndsBuilderSet, rng *rand.Rand, openFrac float64, lit 
 		v1 := bs.bladeSteel.addVert(o01, n0, [2]float64{2 * bHW, 0})
 		v2 := bs.bladeSteel.addVert(o11, n1, [2]float64{2 * bHW, segL})
 		v3 := bs.bladeSteel.addVert(o10, n1, [2]float64{0, segL})
-		bs.bladeSteel.addQuad(v0, v1, v2, v3)
+		bs.bladeSteel.addQuad(v0, v3, v2, v1)
 	}
 	// Saw teeth along lower cutting span between guide arms
 	for k := 0; k < 20; k++ {
@@ -1976,7 +1977,7 @@ func mbndsBuildScene(opts mbndsOptions) (*scenemodel.Built, mbndsReport, error) 
 			Positions: sp.builder.pos,
 			Normals:   sp.builder.nrm,
 			UVs:       sp.builder.uv,
-			Indices:   sp.builder.idx,
+			Indices:   authorwinding.FaceOutward(sp.builder.pos, sp.builder.nrm, sp.builder.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

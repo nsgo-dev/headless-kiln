@@ -476,19 +476,21 @@ func mminBuild(opts mminOptions) (*scenemodel.Built, mminReport, error) {
 		{
 			mesh: b.hazard,
 			mat: scenemodel.Material{
-				Name:      "mine_hazard",
-				BaseColor: math3d.Vec4{X: float32(hazardRGB[0]), Y: float32(hazardRGB[1]), Z: float32(hazardRGB[2]), W: 1.0},
-				Roughness: pal.hazardRough,
-				Metallic:  pal.hazardMetal,
+				Name:        "mine_hazard",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(hazardRGB[0]), Y: float32(hazardRGB[1]), Z: float32(hazardRGB[2]), W: 1.0},
+				Roughness:   pal.hazardRough,
+				Metallic:    pal.hazardMetal,
 			},
 		},
 		{
 			mesh: b.emissive,
 			mat: scenemodel.Material{
-				Name:      "mine_emissive",
-				BaseColor: math3d.Vec4{X: float32(emissiveRGB[0]), Y: float32(emissiveRGB[1]), Z: float32(emissiveRGB[2]), W: 1.0},
-				Roughness: 0.18,
-				Metallic:  0.10,
+				Name:        "mine_emissive",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(emissiveRGB[0]), Y: float32(emissiveRGB[1]), Z: float32(emissiveRGB[2]), W: 1.0},
+				Roughness:   0.18,
+				Metallic:    0.10,
 				Emissive: math3d.Vec3{
 					X: float32(emissiveRGB[0]) * pal.emissiveScale,
 					Y: float32(emissiveRGB[1]) * pal.emissiveScale,

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -353,10 +354,11 @@ func BuildMeshPiano(opts MeshPianoOptions) (*scenemodel.Built, MeshPianoReport, 
 		{
 			sub: ms.body,
 			mat: scenemodel.Material{
-				Name:      "piano_body",
-				BaseColor: math3d.Vec4{X: float32(cfg.bodyColor[0]), Y: float32(cfg.bodyColor[1]), Z: float32(cfg.bodyColor[2]), W: 1.0},
-				Roughness: bodyRough,
-				Metallic:  bodyMetal,
+				Name:        "piano_body",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.bodyColor[0]), Y: float32(cfg.bodyColor[1]), Z: float32(cfg.bodyColor[2]), W: 1.0},
+				Roughness:   bodyRough,
+				Metallic:    bodyMetal,
 			},
 		},
 		{
@@ -380,10 +382,11 @@ func BuildMeshPiano(opts MeshPianoOptions) (*scenemodel.Built, MeshPianoReport, 
 		{
 			sub: ms.brass,
 			mat: scenemodel.Material{
-				Name:      "piano_brass",
-				BaseColor: math3d.Vec4{X: float32(cfg.brassColor[0]), Y: float32(cfg.brassColor[1]), Z: float32(cfg.brassColor[2]), W: 1.0},
-				Roughness: brassRough,
-				Metallic:  brassMetal,
+				Name:        "piano_brass",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.brassColor[0]), Y: float32(cfg.brassColor[1]), Z: float32(cfg.brassColor[2]), W: 1.0},
+				Roughness:   brassRough,
+				Metallic:    brassMetal,
 			},
 		},
 		{
@@ -409,7 +412,7 @@ func BuildMeshPiano(opts MeshPianoOptions) (*scenemodel.Built, MeshPianoReport, 
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1774,8 +1777,8 @@ func mpnoBuildElectric(cfg mpnoNormalizedOpts, rng *mpnoRNG, ms *mpnoMeshes) {
 		vb := ms.body.AddVertex(x1, ryA, rzA, 0, ny, nz, 1, u0)
 		vc := ms.body.AddVertex(x1, ryB, rzB, 0, ny, nz, 1, u1)
 		vd := ms.body.AddVertex(x0, ryB, rzB, 0, ny, nz, 0, u1)
-		ms.body.AddTri(va, vb, vc)
-		ms.body.AddTri(va, vc, vd)
+		ms.body.AddTri(va, vc, vb)
+		ms.body.AddTri(va, vd, vc)
 	}
 	// End caps at x0 (-X) and x1 (+X).
 	cyC, czC := xformYZ(lidH*0.35, lidDepth*0.5)
@@ -1786,11 +1789,11 @@ func mpnoBuildElectric(cfg mpnoNormalizedOpts, rng *mpnoRNG, ms *mpnoMeshes) {
 		ryB, rzB := xformYZ(prof[i+1][0], prof[i+1][1])
 		lA := ms.body.AddVertex(x0, ryA, rzA, -1, 0, 0, 0, 0)
 		lB := ms.body.AddVertex(x0, ryB, rzB, -1, 0, 0, 1, 0)
-		ms.body.AddTri(cLeft, lA, lB)
+		ms.body.AddTri(cLeft, lB, lA)
 
 		rA := ms.body.AddVertex(x1, ryA, rzA, 1, 0, 0, 0, 0)
 		rB := ms.body.AddVertex(x1, ryB, rzB, 1, 0, 0, 1, 0)
-		ms.body.AddTri(cRight, rB, rA)
+		ms.body.AddTri(cRight, rA, rB)
 	}
 
 	// 4 splayed chrome telescoping legs grounded at Y = 0 + rear X-brace rods.

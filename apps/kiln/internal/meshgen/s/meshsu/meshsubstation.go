@@ -339,7 +339,7 @@ func (s *msbsSubmesh) addCylinderY(cx, y0, y1, cz, r0, r1 float64, segs int) {
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		s.indices = append(s.indices, i0, i2, i3, i0, i3, i1)
+		s.indices = append(s.indices, i0, i3, i2, i0, i1, i3)
 	}
 
 	// Top cap
@@ -513,7 +513,7 @@ func (s *msbsSubmesh) addTorusY(cx, cy, cz, majorR, minorR float64, majorSegs, m
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			s.indices = append(s.indices, a, b, c, a, c, d)
+			s.indices = append(s.indices, a, c, b, a, d, c)
 		}
 	}
 }
@@ -548,7 +548,7 @@ func (s *msbsSubmesh) addSphere(cx, cy, cz, radius float64, rings, segs int) {
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			s.indices = append(s.indices, a, b, c, a, c, d)
+			s.indices = append(s.indices, a, c, b, a, d, c)
 		}
 	}
 }

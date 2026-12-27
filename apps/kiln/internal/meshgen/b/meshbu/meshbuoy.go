@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -336,8 +337,8 @@ func (m *mbuySubmesh) addCylinder(cx, cz, y0, y1, r0, r1 float64, segs int, capB
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		m.addTri(i0, i2, i3)
-		m.addTri(i0, i3, i1)
+		m.addTri(i0, i3, i2)
+		m.addTri(i0, i1, i3)
 	}
 
 	if capBot && r0 > 1e-6 {
@@ -361,7 +362,7 @@ func (m *mbuySubmesh) addCylinder(cx, cz, y0, y1, r0, r1 float64, segs int, capB
 			m.addVertex(cx+r1*ca, y1, cz+r1*sa, 0, 1, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, ringBase+uint32(i), ringBase+uint32(i+1))
+			m.addTri(cIdx, ringBase+uint32(i+1), ringBase+uint32(i))
 		}
 	}
 }
@@ -477,10 +478,10 @@ func (m *mbuySubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, segs, rings int)
 			c := b + 1
 			d := a + 1
 			if j > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if j < rings-1 {
-				m.addTri(d, b, c)
+				m.addTri(d, c, b)
 			}
 		}
 	}
@@ -549,7 +550,7 @@ func (m *mbuySubmesh) addLathe(cx, cz float64, profile []mbuyProfilePt, segs int
 			m.addVertex(cx+p.r*ca, p.y, cz+p.r*sa, 0, -1, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, rb+uint32(i+1), rb+uint32(i))
+			m.addTri(cIdx, rb+uint32(i), rb+uint32(i+1))
 		}
 	}
 	if capTop && profile[len(profile)-1].r > 1e-6 {
@@ -562,7 +563,7 @@ func (m *mbuySubmesh) addLathe(cx, cz float64, profile []mbuyProfilePt, segs int
 			m.addVertex(cx+p.r*ca, p.y, cz+p.r*sa, 0, 1, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, rb+uint32(i), rb+uint32(i+1))
+			m.addTri(cIdx, rb+uint32(i+1), rb+uint32(i))
 		}
 	}
 }
@@ -1372,7 +1373,7 @@ func mbuyBuildScene(opts mbuyOptions) (*scenemodel.Built, mbuyReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

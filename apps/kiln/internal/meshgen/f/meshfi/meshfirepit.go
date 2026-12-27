@@ -664,7 +664,7 @@ func (s *mfptSubmesh) addRock(cx, cy, cz, rx, ry, rz float64, rng *mfptRNG) {
 			p01 := pts[r*segs+jn]
 			p10 := pts[(r+1)*segs+j]
 			p11 := pts[(r+1)*segs+jn]
-			s.addFlatQuad(p10, p11, p01, p00, 0, 0, 1, 1)
+			s.addFlatQuad(p11, p10, p00, p01, 1, 0, 0, 1)
 		}
 	}
 	// Bottom cap

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -848,9 +849,9 @@ func mprtpBuildAlbion(ms *mprtpMeshSet, opts mprtpOptions, rng *mprtpRNG) {
 	ms.steel.addOrientedBox(mprtpV3(0.22, hY, hZ), mprtpV3(0.22, tEndY, tEndZ), 0.016, 0.016)
 	ms.steel.addOrientedBox(mprtpV3(-0.23, tEndY, tEndZ), mprtpV3(0.23, tEndY, tEndZ), 0.016, 0.016)
 	ms.paper.addQuad(
-		mprtpV3(-0.20, hY+0.004, hZ), mprtpV3(0.20, hY+0.004, hZ),
-		mprtpV3(0.20, tEndY+0.004, tEndZ), mprtpV3(-0.20, tEndY+0.004, tEndZ),
-		0, 0, 1, 1,
+		mprtpV3(0.20, hY+0.004, hZ), mprtpV3(-0.20, hY+0.004, hZ),
+		mprtpV3(-0.20, tEndY+0.004, tEndZ), mprtpV3(0.20, tEndY+0.004, tEndZ),
+		1, 0, 0, 1,
 	)
 
 	// 6. Toggle-joint chill, piston, platen, and long pull-handle
@@ -986,11 +987,11 @@ func mprtpBuildRotary(ms *mprtpMeshSet, opts mprtpOptions, rng *mprtpRNG) {
 	ms.paper.addCylinder(mprtpV3(-sideX+0.08, spoolY, spoolZ), mprtpV3(sideX-0.08, spoolY, spoolZ), 0.24, 0.24, 24)
 	// Paper web ribbon feeding from spool up into impression cylinder
 	ms.paper.addQuad(
-		mprtpV3(-sideX+0.09, spoolY+0.20, spoolZ+0.12),
 		mprtpV3(sideX-0.09, spoolY+0.20, spoolZ+0.12),
-		mprtpV3(sideX-0.09, 0.88, -0.22),
+		mprtpV3(-sideX+0.09, spoolY+0.20, spoolZ+0.12),
 		mprtpV3(-sideX+0.09, 0.88, -0.22),
-		0, 0, 1, 1,
+		mprtpV3(sideX-0.09, 0.88, -0.22),
+		1, 0, 0, 1,
 	)
 	// Upper inclined oak feed table
 	ms.oak.addOrientedBox(mprtpV3(0, 1.18, -0.82), mprtpV3(0, 0.96, -0.28), sideX*1.72, 0.035)
@@ -1145,10 +1146,11 @@ func mprtpBuildScene(opts mprtpOptions) (*scenemodel.Built, mprtpReport, error) 
 		Metallic:  0.05,
 	}
 	paperMat := scenemodel.Material{
-		Name:      "broadsheet_paper",
-		BaseColor: math3d.Vec4{X: 0.93, Y: 0.89, Z: 0.79, W: 1},
-		Roughness: 0.84,
-		Metallic:  0.0,
+		Name:        "broadsheet_paper",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.93, Y: 0.89, Z: 0.79, W: 1},
+		Roughness:   0.84,
+		Metallic:    0.0,
 	}
 	leatherMat := scenemodel.Material{
 		Name:      "dark_leather",
@@ -1184,7 +1186,7 @@ func mprtpBuildScene(opts mprtpOptions) (*scenemodel.Built, mprtpReport, error) 
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

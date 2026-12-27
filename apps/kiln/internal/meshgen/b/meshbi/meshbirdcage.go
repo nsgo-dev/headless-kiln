@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -436,7 +437,7 @@ func (s *mbdcgSubmesh) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, 
 		a, b := ring0[i], ring0[i+1]
 		c, d := ring1[i+1], ring1[i]
 		// Ensure outward CCW winding relative to radial direction.
-		s.indices = append(s.indices, a, d, c, a, c, b)
+		s.indices = append(s.indices, a, c, d, a, b, c)
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -451,7 +452,7 @@ func (s *mbdcgSubmesh) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, 
 			capRing[i] = s.addVert(q, nCap, [2]float64{0.5 + 0.5*ca, 0.5 + 0.5*sa})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, capRing[i], capRing[i+1])
+			s.indices = append(s.indices, cIdx, capRing[i+1], capRing[i])
 		}
 	}
 
@@ -467,7 +468,7 @@ func (s *mbdcgSubmesh) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, 
 			capRing[i] = s.addVert(q, nCap, [2]float64{0.5 + 0.5*ca, 0.5 + 0.5*sa})
 		}
 		for i := 0; i < segs; i++ {
-			s.indices = append(s.indices, cIdx, capRing[i+1], capRing[i])
+			s.indices = append(s.indices, cIdx, capRing[i], capRing[i+1])
 		}
 	}
 }
@@ -566,7 +567,7 @@ func (s *mbdcgSubmesh) addTubePath(pts [][3]float64, radii []float64, segs int, 
 			b := rings[i][j+1]
 			c := rings[i+1][j+1]
 			d := rings[i+1][j]
-			s.indices = append(s.indices, a, d, c, a, c, b)
+			s.indices = append(s.indices, a, c, d, a, b, c)
 		}
 	}
 
@@ -582,7 +583,7 @@ func (s *mbdcgSubmesh) addTubePath(pts [][3]float64, radii []float64, segs int, 
 			capRing[j] = s.addVert(pos, nCap, [2]float64{0.5 + 0.5*ca, 0.5 + 0.5*sa})
 		}
 		for j := 0; j < segs; j++ {
-			s.indices = append(s.indices, cIdx, capRing[j], capRing[j+1])
+			s.indices = append(s.indices, cIdx, capRing[j+1], capRing[j])
 		}
 	}
 
@@ -599,7 +600,7 @@ func (s *mbdcgSubmesh) addTubePath(pts [][3]float64, radii []float64, segs int, 
 			capRing[j] = s.addVert(pos, nCap, [2]float64{0.5 + 0.5*ca, 0.5 + 0.5*sa})
 		}
 		for j := 0; j < segs; j++ {
-			s.indices = append(s.indices, cIdx, capRing[j+1], capRing[j])
+			s.indices = append(s.indices, cIdx, capRing[j], capRing[j+1])
 		}
 	}
 }
@@ -956,9 +957,9 @@ func mbdcgBuildVictorian(b *mbdcgBuilders, opts mbdcgOptions, rng *mbdcgRNG) {
 	// Sand bed inside the tray.
 	sandY := cageBaseY + trayH*0.47
 	sandProf := [][2]float64{
-		{0, sandY + 0.005},
-		{r * 0.55, sandY + 0.003},
 		{r * 0.92, sandY},
+		{r * 0.55, sandY + 0.003},
+		{0, sandY + 0.005},
 	}
 	b.sand.addLathe(0, 0, sandProf, 24, 0)
 	mbdcgAddSandScatter(b, sandY, r*0.86, 10, rng)
@@ -1151,7 +1152,7 @@ func mbdcgBuildBamboo(b *mbdcgBuilders, opts mbdcgOptions, rng *mbdcgRNG) {
 
 	// Recessed sand/mat tray floor.
 	sandY := cageBaseY + baseRingH*0.40
-	b.sand.addLathe(0, 0, [][2]float64{{0, sandY + 0.003}, {r * 0.90, sandY}}, 24, 0)
+	b.sand.addLathe(0, 0, [][2]float64{{r * 0.90, sandY}, {0, sandY + 0.003}}, 24, 0)
 	mbdcgAddSandScatter(b, sandY, r*0.82, 8, rng)
 
 	// Horizontal bamboo binding hoops with ivory pin accents.
@@ -1700,7 +1701,7 @@ func mbdcgBuild(opts mbdcgOptions) (*scenemodel.Built, mbdcgReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -352,7 +353,7 @@ func (m *mplgSubmesh) addChamferedPrismX(x0, x1, cy, cz, hy, hz, bev float64) {
 		p1 := mplgVec3{x1, ring[i][0], ring[i][1]}
 		p2 := mplgVec3{x1, ring[j][0], ring[j][1]}
 		p3 := mplgVec3{x0, ring[j][0], ring[j][1]}
-		m.addFlatQuad(p0, p1, p2, p3)
+		m.addFlatQuad(p0, p3, p2, p1)
 	}
 	// +X cap.
 	cPos := m.addVertex(mplgVec3{x1, cy, cz}, mplgVec3{1, 0, 0}, 0.5, 0.5)
@@ -364,7 +365,7 @@ func (m *mplgSubmesh) addChamferedPrismX(x0, x1, cy, cz, hy, hz, bev float64) {
 	}
 	for i := 0; i < n; i++ {
 		j := (i + 1) % n
-		m.addTri(cPos, capPos[j], capPos[i])
+		m.addTri(cPos, capPos[i], capPos[j])
 	}
 	// -X cap.
 	cNeg := m.addVertex(mplgVec3{x0, cy, cz}, mplgVec3{-1, 0, 0}, 0.5, 0.5)
@@ -376,7 +377,7 @@ func (m *mplgSubmesh) addChamferedPrismX(x0, x1, cy, cz, hy, hz, bev float64) {
 	}
 	for i := 0; i < n; i++ {
 		j := (i + 1) % n
-		m.addTri(cNeg, capNeg[i], capNeg[j])
+		m.addTri(cNeg, capNeg[j], capNeg[i])
 	}
 }
 
@@ -600,7 +601,7 @@ func (m *mplgSubmesh) addExtrudedConvexXY(pts []mplgVec2, z0, z1 float64) {
 		p1 := mplgVec3{ordered[j].x, ordered[j].y, z1}
 		p2 := mplgVec3{ordered[j].x, ordered[j].y, z0}
 		p3 := mplgVec3{ordered[i].x, ordered[i].y, z0}
-		m.addFlatQuad(p0, p1, p2, p3)
+		m.addFlatQuad(p0, p3, p2, p1)
 	}
 
 	// +Z face.
@@ -1426,7 +1427,7 @@ func mplgBuild(opts mplgOptions) (*scenemodel.Built, mplgReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

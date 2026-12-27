@@ -1223,8 +1223,8 @@ func mrvlAddCylinder(m *mrvlSubmesh, p0, p1 mrvlVec3, r0, r1 float64, segs int, 
 		ring1[s] = m.addVertex(p1.x+r1*rx, p1.y+r1*ry, p1.z+r1*rz, nx, ny, nz, uCoord, 1)
 	}
 	for s := 0; s < segs; s++ {
-		m.addTri(ring0[s], ring1[s], ring1[s+1])
-		m.addTri(ring0[s], ring1[s+1], ring0[s+1])
+		m.addTri(ring0[s], ring1[s+1], ring1[s])
+		m.addTri(ring0[s], ring0[s+1], ring1[s+1])
 	}
 
 	if cap0 && r0 > 1e-9 {

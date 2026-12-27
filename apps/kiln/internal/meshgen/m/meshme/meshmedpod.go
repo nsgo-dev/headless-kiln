@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -516,10 +517,10 @@ func mmpdAddSphere(m *mmpdSubmesh, c mmpdVec3, r float64, stacks, slices int) {
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
 			if i > 0 {
-				m.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+				m.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 			}
 			if i < stacks-1 {
-				m.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
+				m.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
 			}
 		}
 	}
@@ -1304,7 +1305,7 @@ func mmpdBuildScene(opts mmpdOptions) (*scenemodel.Built, mmpdReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

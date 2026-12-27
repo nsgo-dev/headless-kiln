@@ -524,8 +524,8 @@ func (sm *madkSubmesh) addSphere(center madkVec3, radius float64, stacks, slices
 	}
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
-			sm.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
-			sm.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
+			sm.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
+			sm.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1323,7 +1324,7 @@ func mvntdBuildSciFi(m *mvntdMats, opts mvntdOptions, rng *mvntdRNG) {
 			p1 := mvntdVec3{outerPts[k][0], outerPts[k][1], z1}
 			p2 := mvntdVec3{outerPts[kn][0], outerPts[kn][1], z1}
 			p3 := mvntdVec3{outerPts[kn][0], outerPts[kn][1], z0}
-			m.sheet.addFlatQuad(p0, p1, p2, p3, secLen, math.Hypot(p3.x-p0.x, p3.y-p0.y))
+			m.sheet.addFlatQuad(p0, p3, p2, p1, math.Hypot(p3.x-p0.x, p3.y-p0.y), secLen)
 		}
 
 		// Inner dark crawl-shaft liner walls (reversed winding for inward normals)
@@ -1333,7 +1334,7 @@ func mvntdBuildSciFi(m *mvntdMats, opts mvntdOptions, rng *mvntdRNG) {
 			p1 := mvntdVec3{innerPts[kn][0], innerPts[kn][1], z0}
 			p2 := mvntdVec3{innerPts[kn][0], innerPts[kn][1], z1}
 			p3 := mvntdVec3{innerPts[k][0], innerPts[k][1], z1}
-			m.interior.addFlatQuad(p0, p1, p2, p3, math.Hypot(p1.x-p0.x, p1.y-p0.y), secLen)
+			m.interior.addFlatQuad(p0, p3, p2, p1, secLen, math.Hypot(p1.x-p0.x, p1.y-p0.y))
 		}
 
 		// Raised armor plating pads on top, bottom, and -X faces
@@ -1361,9 +1362,9 @@ func mvntdBuildSciFi(m *mvntdMats, opts mvntdOptions, rng *mvntdRNG) {
 			i1 := mvntdVec3{innerPts[kn][0], innerPts[kn][1], zEnd}
 			i0 := mvntdVec3{innerPts[k][0], innerPts[k][1], zEnd}
 			if isBack {
-				m.flange.addFlatQuad(o0, o1, i1, i0, 0.2, wallT)
+				m.flange.addFlatQuad(o0, i0, i1, o1, wallT, 0.2)
 			} else {
-				m.flange.addFlatQuad(o1, o0, i0, i1, 0.2, wallT)
+				m.flange.addFlatQuad(o1, i1, i0, o0, wallT, 0.2)
 			}
 		}
 	}
@@ -1389,9 +1390,9 @@ func mvntdBuildSciFi(m *mvntdMats, opts mvntdOptions, rng *mvntdRNG) {
 			o0b := mvntdVec3{outerPts[k][0], outerPts[k][1], z1}
 			o1b := mvntdVec3{outerPts[kn][0], outerPts[kn][1], z1}
 
-			m.flange.addFlatQuad(r0a, r0b, r1b, r1a, ribThick, 0.2)
-			m.flange.addFlatQuad(r0a, r1a, o1a, o0a, 0.2, ribOut)
-			m.flange.addFlatQuad(r1b, r0b, o0b, o1b, 0.2, ribOut)
+			m.flange.addFlatQuad(r0a, r1a, r1b, r0b, 0.2, ribThick)
+			m.flange.addFlatQuad(r0a, o0a, o1a, r1a, ribOut, 0.2)
+			m.flange.addFlatQuad(r1b, o1b, o0b, r0b, ribOut, 0.2)
 		}
 
 		// Industrial hazard accent bands on top & bottom collar flats
@@ -1570,19 +1571,21 @@ func mvntdBuildScene(opts mvntdOptions) (*scenemodel.Built, mvntdReport, error) 
 		{
 			sub: mats.sheet,
 			mat: scenemodel.Material{
-				Name:      "ventduct_sheet",
-				BaseColor: sheetColor,
-				Metallic:  sheetMetal,
-				Roughness: sheetRough,
+				Name:        "ventduct_sheet",
+				DoubleSided: true,
+				BaseColor:   sheetColor,
+				Metallic:    sheetMetal,
+				Roughness:   sheetRough,
 			},
 		},
 		{
 			sub: mats.flange,
 			mat: scenemodel.Material{
-				Name:      "ventduct_flange",
-				BaseColor: flangeColor,
-				Metallic:  0.84,
-				Roughness: 0.42,
+				Name:        "ventduct_flange",
+				DoubleSided: true,
+				BaseColor:   flangeColor,
+				Metallic:    0.84,
+				Roughness:   0.42,
 			},
 		},
 		{
@@ -1673,7 +1676,7 @@ func mvntdBuildScene(opts mvntdOptions) (*scenemodel.Built, mvntdReport, error) 
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.FaceOutward(md.sub.positions, md.sub.normals, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

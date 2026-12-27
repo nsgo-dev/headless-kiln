@@ -627,9 +627,9 @@ func (m *mtlpzSubmesh) addTorusArc(t mtlpzTransform, majorR, minorR, startRad, e
 			for j := 0; j < minorSegs; j++ {
 				next := (j + 1) % minorSegs
 				if flip {
-					m.indices = append(m.indices, center, capRing[j], capRing[next])
-				} else {
 					m.indices = append(m.indices, center, capRing[next], capRing[j])
+				} else {
+					m.indices = append(m.indices, center, capRing[j], capRing[next])
 				}
 			}
 		}

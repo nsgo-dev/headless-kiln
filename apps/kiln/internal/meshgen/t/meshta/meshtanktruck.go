@@ -475,8 +475,8 @@ func (s *mtnktSubmesh) addSphere(center mtnktVec3, radius float64, latSegs, lonS
 			b := grid[i+1][j]
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 }
@@ -627,9 +627,9 @@ func (s *mtnktSubmesh) addEllipticalBand(cx, cy, z0, z1, rxIn, ryIn, rxOut, ryOu
 			pOut1 := mtnktVec3{cx + ct*rxOut, cy + st*ryOut, z1}
 			pIn1 := mtnktVec3{cx + ct*rxIn, cy + st*ryIn, z1}
 			if edge.sign > 0 {
-				s.addQuad(pIn0, pOut0, pOut1, pIn1, tang, 0, 0, 1, 1)
+				s.addQuad(pOut0, pIn0, pIn1, pOut1, tang, 1, 0, 0, 1)
 			} else {
-				s.addQuad(pIn1, pOut1, pOut0, pIn0, tang, 0, 0, 1, 1)
+				s.addQuad(pOut1, pIn1, pIn0, pOut0, tang, 1, 0, 0, 1)
 			}
 		}
 	}

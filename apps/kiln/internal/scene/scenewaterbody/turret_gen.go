@@ -343,6 +343,8 @@ func BuildTurret(spec TurretSpec) (*sceneclothedit1.Scene, TurretStats, error) {
 				BaseColor: accentCol,
 				Roughness: norm.palette.accentRough,
 				Metallic:  norm.palette.accentMetal,
+				// The reflector of a radar dish is an open sheet, seen from the front.
+				DoubleSided: norm.turretType == TurretTypeRadarDish,
 			},
 		},
 		{

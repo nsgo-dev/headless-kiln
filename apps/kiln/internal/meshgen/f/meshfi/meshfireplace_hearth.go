@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -756,7 +757,7 @@ func (m *mhrtMesh) addEmberBed(cx, cy, cz, rx, ry, rz float64, rng *mhrtRNG) {
 	for r := 0; r < rings-1; r++ {
 		for s := 0; s < segs; s++ {
 			sn := (s + 1) % segs
-			m.addQuad(grid[r][s], grid[r][sn], grid[r+1][sn], grid[r+1][s], 1, 1)
+			m.addQuad(grid[r][s], grid[r+1][s], grid[r+1][sn], grid[r][sn], 1, 1)
 		}
 	}
 
@@ -1575,7 +1576,7 @@ func mhrtBuild(opts mhrtOptions) (*scenemodel.Built, mhrtReport, error) {
 			Positions: sl.mesh.positions,
 			Normals:   sl.mesh.normals,
 			UVs:       sl.mesh.uvs,
-			Indices:   sl.mesh.indices,
+			Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 		}
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
@@ -1583,11 +1584,12 @@ func mhrtBuild(opts mhrtOptions) (*scenemodel.Built, mhrtReport, error) {
 			MeshID:     idx,
 			MaterialID: idx,
 			Material: scenemodel.Material{
-				Name:      sl.spec.name,
-				BaseColor: sl.spec.color,
-				Roughness: sl.spec.roughness,
-				Metallic:  sl.spec.metallic,
-				Emissive:  sl.spec.emissive,
+				Name:        sl.spec.name,
+				DoubleSided: sl.spec.name == "hearth_flames", // seen from both sides
+				BaseColor:   sl.spec.color,
+				Roughness:   sl.spec.roughness,
+				Metallic:    sl.spec.metallic,
+				Emissive:    sl.spec.emissive,
 			},
 		})
 		matNames = append(matNames, sl.spec.name)

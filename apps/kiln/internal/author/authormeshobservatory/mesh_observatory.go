@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -369,10 +370,11 @@ func BuildMeshObservatory(opts MeshObservatoryOptions) (*scenemodel.Built, MeshO
 		{
 			mesh: b.dome,
 			mat: scenemodel.Material{
-				Name:      "observatory_dome",
-				BaseColor: math3d.Vec4{X: float32(cfg.domeColor[0]), Y: float32(cfg.domeColor[1]), Z: float32(cfg.domeColor[2]), W: 1},
-				Roughness: pal.domeRough,
-				Metallic:  pal.domeMetal,
+				Name:        "observatory_dome",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.domeColor[0]), Y: float32(cfg.domeColor[1]), Z: float32(cfg.domeColor[2]), W: 1},
+				Roughness:   pal.domeRough,
+				Metallic:    pal.domeMetal,
 			},
 		},
 		{
@@ -426,7 +428,7 @@ func BuildMeshObservatory(opts MeshObservatoryOptions) (*scenemodel.Built, MeshO
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

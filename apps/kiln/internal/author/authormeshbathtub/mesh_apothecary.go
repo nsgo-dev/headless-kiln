@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -333,7 +334,7 @@ func BuildMeshApothecary(opts MeshApothecaryOptions) (*scenemodel.Built, MeshApo
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -343,7 +344,7 @@ func BuildMeshApothecary(opts MeshApothecaryOptions) (*scenemodel.Built, MeshApo
 				Roughness:   sl.roughness,
 				Metallic:    sl.metallic,
 				AlphaMode:   sl.alphaMode,
-				DoubleSided: sl.doubleSided,
+				DoubleSided: sl.doubleSided || sl.name == "apothecary_roof",
 				Emissive:    sl.emissive,
 			},
 		})

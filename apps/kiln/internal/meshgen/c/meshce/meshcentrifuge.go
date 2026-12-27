@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -484,7 +485,7 @@ func mcntfBuildScene(opts mcntfOptions) (*scenemodel.Built, mcntfReport, error) 
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1310,8 +1311,8 @@ func (s *mcntfSubmesh) addTorus(cx, cy, cz, majorR, minorR float64, majorSegs, m
 			b := baseIdx + uint32(i+1)*stride + uint32(j)
 			c := baseIdx + uint32(i+1)*stride + uint32(j+1)
 			d := baseIdx + uint32(i)*stride + uint32(j+1)
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 }

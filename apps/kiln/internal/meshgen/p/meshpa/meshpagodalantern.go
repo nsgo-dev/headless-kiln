@@ -333,10 +333,11 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 		{
 			builder: sb.body,
 			mat: scenemodel.Material{
-				Name:      "lantern_body",
-				BaseColor: math3d.Vec4{X: float32(pal.bodyColor[0]), Y: float32(pal.bodyColor[1]), Z: float32(pal.bodyColor[2]), W: 1},
-				Metallic:  pal.bodyMetallic,
-				Roughness: pal.bodyRoughness,
+				Name:        "lantern_body",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.bodyColor[0]), Y: float32(pal.bodyColor[1]), Z: float32(pal.bodyColor[2]), W: 1},
+				Metallic:    pal.bodyMetallic,
+				Roughness:   pal.bodyRoughness,
 			},
 		},
 		{

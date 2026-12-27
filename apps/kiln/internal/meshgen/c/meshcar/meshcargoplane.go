@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -473,7 +474,7 @@ func mcrgpBuild(opts mcrgpOptions) (*scenemodel.Built, mcrgpReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -662,28 +663,31 @@ func mcrgpMaterialDefs(opts mcrgpOptions, mats *mcrgpMaterials) []mcrgpMatDef {
 		{
 			sub: mats.trim,
 			mat: scenemodel.Material{
-				Name:      "cargoplane_trim",
-				BaseColor: trimCol,
-				Roughness: trimRough,
-				Metallic:  0.18,
+				Name:        "cargoplane_trim",
+				DoubleSided: true,
+				BaseColor:   trimCol,
+				Roughness:   trimRough,
+				Metallic:    0.18,
 			},
 		},
 		{
 			sub: mats.metal,
 			mat: scenemodel.Material{
-				Name:      "cargoplane_metal",
-				BaseColor: math3d.Vec4{X: 0.72, Y: 0.75, Z: 0.78, W: 1.0},
-				Roughness: 0.28,
-				Metallic:  0.86,
+				Name:        "cargoplane_metal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.72, Y: 0.75, Z: 0.78, W: 1.0},
+				Roughness:   0.28,
+				Metallic:    0.86,
 			},
 		},
 		{
 			sub: mats.darkmetal,
 			mat: scenemodel.Material{
-				Name:      "cargoplane_darkmetal",
-				BaseColor: math3d.Vec4{X: 0.17, Y: 0.18, Z: 0.21, W: 1.0},
-				Roughness: 0.42,
-				Metallic:  0.80,
+				Name:        "cargoplane_darkmetal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.17, Y: 0.18, Z: 0.21, W: 1.0},
+				Roughness:   0.42,
+				Metallic:    0.80,
 			},
 		},
 		{

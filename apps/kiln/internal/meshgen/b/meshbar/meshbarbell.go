@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -350,10 +351,11 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 		{
 			sub: mats.iron,
 			mat: scenemodel.Material{
-				Name:      "barbell_iron",
-				BaseColor: math3d.Vec4{X: 0.20, Y: 0.22, Z: 0.25, W: 1.0},
-				Roughness: 0.54,
-				Metallic:  0.78,
+				Name:        "barbell_iron",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.20, Y: 0.22, Z: 0.25, W: 1.0},
+				Roughness:   0.54,
+				Metallic:    0.78,
 			},
 		},
 		{
@@ -368,10 +370,11 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 		{
 			sub: mats.rubber,
 			mat: scenemodel.Material{
-				Name:      "barbell_rubber",
-				BaseColor: math3d.Vec4{X: 0.11, Y: 0.12, Z: 0.14, W: 1.0},
-				Roughness: 0.78,
-				Metallic:  0.02,
+				Name:        "barbell_rubber",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.11, Y: 0.12, Z: 0.14, W: 1.0},
+				Roughness:   0.78,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -438,7 +441,7 @@ func mbrbBuild(opts mbrbOptions) (*scenemodel.Built, mbrbReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1598,10 +1601,10 @@ func mbrbAddSphere(sub *mbrbSubmesh, center mbrbVec3, radius float64, segs, ring
 			c := grid[r+1][s+1]
 			d := grid[r][s+1]
 			if r > 0 {
-				sub.addTri(a, b, c)
+				sub.addTri(a, c, b)
 			}
 			if r < rings-1 {
-				sub.addTri(a, c, d)
+				sub.addTri(a, d, c)
 			}
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -518,8 +519,8 @@ func mhydAddCylinderZ(s *mhydSubmesh, cx, cy, z0, z1, r0, r1 float64, segs int, 
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		s.addTri(i0, i1, i3)
-		s.addTri(i0, i3, i2)
+		s.addTri(i0, i3, i1)
+		s.addTri(i0, i2, i3)
 	}
 
 	if cap1 && r1 > 1e-6 {
@@ -740,8 +741,8 @@ func mhydAddCoilY(s *mhydSubmesh, cx, y0, y1, cz, majorR, wireR float64, turns, 
 		for j := 0; j < tubeSegs; j++ {
 			j0 := uint32(j)
 			j1 := j0 + 1
-			s.addTri(r0+j0, r1+j0, r1+j1)
-			s.addTri(r0+j0, r1+j1, r0+j1)
+			s.addTri(r0+j0, r1+j1, r1+j0)
+			s.addTri(r0+j0, r0+j1, r1+j1)
 		}
 	}
 }
@@ -1465,10 +1466,11 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 		{
 			sub: ms.frame,
 			mat: scenemodel.Material{
-				Name:      "press_frame",
-				BaseColor: frameColor,
-				Roughness: frameRough,
-				Metallic:  frameMetal,
+				Name:        "press_frame",
+				DoubleSided: true,
+				BaseColor:   frameColor,
+				Roughness:   frameRough,
+				Metallic:    frameMetal,
 			},
 		},
 		{sub: ms.chrome, mat: chromeMat},
@@ -1489,7 +1491,7 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

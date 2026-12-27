@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -377,6 +378,7 @@ func mtrpBuildScene(opts mtrpOptions) (*scenemodel.Built, mtrpReport, error) {
 			sub: b.pad,
 			mat: scenemodel.Material{
 				Name:               "trampoline_pad",
+				DoubleSided:        true,
 				BaseColor:          math3d.Vec4{X: float32(padRGB[0]), Y: float32(padRGB[1]), Z: float32(padRGB[2]), W: 1.0},
 				Roughness:          padRough,
 				Metallic:           0.02,
@@ -424,7 +426,7 @@ func mtrpBuildScene(opts mtrpOptions) (*scenemodel.Built, mtrpReport, error) {
 				Positions: spec.sub.positions,
 				Normals:   spec.sub.normals,
 				UVs:       spec.sub.uvs,
-				Indices:   spec.sub.indices,
+				Indices:   authorwinding.FaceOutward(spec.sub.positions, spec.sub.normals, spec.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

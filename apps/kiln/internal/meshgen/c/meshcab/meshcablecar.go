@@ -246,19 +246,21 @@ func mcbcrMaterialsForStyle(style string, lit bool, seed int64, ms *mcbcrMeshSet
 			{
 				mesh: ms.bodyPrimary,
 				mat: scenemodel.Material{
-					Name:      "aerial_alpine_red_aluminum",
-					BaseColor: mcbcrVec4(primaryColor, 1),
-					Roughness: 0.28,
-					Metallic:  0.48,
+					Name:        "aerial_alpine_red_aluminum",
+					DoubleSided: true,
+					BaseColor:   mcbcrVec4(primaryColor, 1),
+					Roughness:   0.28,
+					Metallic:    0.48,
 				},
 			},
 			{
 				mesh: ms.bodyAccent,
 				mat: scenemodel.Material{
-					Name:      "aerial_glacier_white_trim",
-					BaseColor: mcbcrVec4(mcbcrHex(0xee, 0xf2, 0xf6), 1),
-					Roughness: 0.30,
-					Metallic:  0.32,
+					Name:        "aerial_glacier_white_trim",
+					DoubleSided: true,
+					BaseColor:   mcbcrVec4(mcbcrHex(0xee, 0xf2, 0xf6), 1),
+					Roughness:   0.30,
+					Metallic:    0.32,
 				},
 			},
 			{
@@ -1582,7 +1584,7 @@ func mcbcrAddChamferedBand(m *mcbcrSubmesh, cx, y0, y1, hx0, hz0, hx1, hz1, cham
 		d := [3]float64{top[j][0], y1, top[j][1]}
 		u0 := float64(i) / float64(n)
 		u1 := float64(i+1) / float64(n)
-		m.addFlatQuad(a, b, c, d, [2]float64{u1, 0}, [2]float64{u0, 0}, [2]float64{u0, 1}, [2]float64{u1, 1})
+		m.addFlatQuad(a, d, c, b, [2]float64{u1, 0}, [2]float64{u1, 1}, [2]float64{u0, 1}, [2]float64{u0, 0})
 	}
 }
 

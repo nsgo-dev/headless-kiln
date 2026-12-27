@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -423,17 +424,17 @@ func mwmlAddRingX(m *mwmlSubmesh, cx, cy, cz, innerR, outerR, thickness, angleRa
 		nIn := mwmlScaleVec(nOut, -1)
 
 		// +X face
-		m.addQuad(in0R, out0R, out1R, in1R, mwmlVec3(1, 0, 0),
-			mwmlVec2(0, 0), mwmlVec2(1, 0), mwmlVec2(1, 1), mwmlVec2(0, 1))
+		m.addQuad(in0R, in1R, out1R, out0R, mwmlVec3(1, 0, 0),
+			mwmlVec2(0, 0), mwmlVec2(0, 1), mwmlVec2(1, 1), mwmlVec2(1, 0))
 		// -X face
-		m.addQuad(in1L, out1L, out0L, in0L, mwmlVec3(-1, 0, 0),
-			mwmlVec2(0, 0), mwmlVec2(1, 0), mwmlVec2(1, 1), mwmlVec2(0, 1))
+		m.addQuad(in1L, in0L, out0L, out1L, mwmlVec3(-1, 0, 0),
+			mwmlVec2(0, 0), mwmlVec2(0, 1), mwmlVec2(1, 1), mwmlVec2(1, 0))
 		// Outer rim
-		m.addQuad(out0L, out1L, out1R, out0R, nOut,
-			mwmlVec2(0, 0), mwmlVec2(1, 0), mwmlVec2(1, 1), mwmlVec2(0, 1))
+		m.addQuad(out0L, out0R, out1R, out1L, nOut,
+			mwmlVec2(0, 0), mwmlVec2(0, 1), mwmlVec2(1, 1), mwmlVec2(1, 0))
 		// Inner rim
-		m.addQuad(in0R, in1R, in1L, in0L, nIn,
-			mwmlVec2(0, 0), mwmlVec2(1, 0), mwmlVec2(1, 1), mwmlVec2(0, 1))
+		m.addQuad(in0R, in0L, in1L, in1R, nIn,
+			mwmlVec2(0, 0), mwmlVec2(0, 1), mwmlVec2(1, 1), mwmlVec2(1, 0))
 	}
 }
 
@@ -593,10 +594,11 @@ func mwmlBuildPalette(finish string) mwmlPalette {
 			Metallic:  0.0,
 		},
 		roof: scenemodel.Material{
-			Name:      "watermill_roof",
-			BaseColor: mwmlColor(roofHex),
-			Roughness: roofRough,
-			Metallic:  0.04,
+			Name:        "watermill_roof",
+			DoubleSided: true,
+			BaseColor:   mwmlColor(roofHex),
+			Roughness:   roofRough,
+			Metallic:    0.04,
 		},
 		wheel: scenemodel.Material{
 			Name:      "watermill_wheel",
@@ -674,7 +676,7 @@ func mwmlAddGableRoof(g *mwmlGroups, cx, baseY, cz, width, depth, ridgeH, overha
 			g.roof.addQuad(pE0, pE1, pR1, pR0, nBot, mwmlVec2(0, 0), mwmlVec2(depth, 0), mwmlVec2(depth, slopeLen), mwmlVec2(0, slopeLen))
 			// Eave fascia
 			nEave := mwmlNormalize(mwmlVec3(ny, -nx, 0))
-			g.timber.addQuad(pE1, tE1, tE0, pE0, nEave, mwmlVec2(0, 0), mwmlVec2(thickness, 0), mwmlVec2(thickness, depth), mwmlVec2(0, depth))
+			g.timber.addQuad(pE1, pE0, tE0, tE1, nEave, mwmlVec2(0, 0), mwmlVec2(0, depth), mwmlVec2(thickness, depth), mwmlVec2(thickness, 0))
 			// Front (+Z) bargeboard edge
 			g.timber.addQuad(pR1, pE1, tE1, tR1, mwmlVec3(0, 0, 1), mwmlVec2(0, 0), mwmlVec2(slopeLen, 0), mwmlVec2(slopeLen, thickness), mwmlVec2(0, thickness))
 			// Back (-Z) bargeboard edge
@@ -686,7 +688,7 @@ func mwmlAddGableRoof(g *mwmlGroups, cx, baseY, cz, width, depth, ridgeH, overha
 			g.roof.addQuad(pR0, pR1, pE1, pE0, nBot, mwmlVec2(0, 0), mwmlVec2(depth, 0), mwmlVec2(depth, slopeLen), mwmlVec2(0, slopeLen))
 			// Eave fascia
 			nEave := mwmlNormalize(mwmlVec3(-ny, -nx, 0))
-			g.timber.addQuad(pE0, tE0, tE1, pE1, nEave, mwmlVec2(0, 0), mwmlVec2(thickness, 0), mwmlVec2(thickness, depth), mwmlVec2(0, depth))
+			g.timber.addQuad(pE0, pE1, tE1, tE0, nEave, mwmlVec2(0, 0), mwmlVec2(0, depth), mwmlVec2(thickness, depth), mwmlVec2(thickness, 0))
 			// Front (+Z) bargeboard edge
 			g.timber.addQuad(pE1, pR1, tR1, tE1, mwmlVec3(0, 0, 1), mwmlVec2(0, 0), mwmlVec2(slopeLen, 0), mwmlVec2(slopeLen, thickness), mwmlVec2(0, thickness))
 			// Back (-Z) bargeboard edge
@@ -1541,7 +1543,7 @@ func mwmlBuildModel(opts mwmlOptions) (*scenemodel.Built, mwmlReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

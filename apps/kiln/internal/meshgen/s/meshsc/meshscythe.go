@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -369,7 +370,7 @@ func mscyBuild(opts mscyOptions) (*scenemodel.Built, mscyReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -996,9 +997,9 @@ func mscyAddCrescentBlade(bladeSub, collarSub, glowSub *mscySubmesh, spec mscyBl
 			v1 := float64(k+1) / 6.0
 			a, b, c, d := ringPts[i][k], ringPts[i+1][k], ringPts[i+1][kn], ringPts[i][kn]
 			if dirX < 0 {
-				bladeSub.addQuad(a, d, c, b, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
-			} else {
 				bladeSub.addQuad(a, b, c, d, [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
+			} else {
+				bladeSub.addQuad(a, d, c, b, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
 			}
 		}
 	}
@@ -1093,8 +1094,8 @@ func mscyAddUprightWarBlade(bladeSub, collarSub, glowSub *mscySubmesh, origin [3
 			kn := (k + 1) % 6
 			v0 := float64(k) / 6.0
 			v1 := float64(k+1) / 6.0
-			bladeSub.addQuad(ringPts[i][k], ringPts[i+1][k], ringPts[i+1][kn], ringPts[i][kn],
-				[2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
+			bladeSub.addQuad(ringPts[i][kn], ringPts[i+1][kn], ringPts[i+1][k], ringPts[i][k],
+				[2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0}, [2]float64{u0, v0})
 		}
 	}
 

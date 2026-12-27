@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -455,7 +456,7 @@ func mckgAddTube(sub *mckgSubmesh, a, b mckgVec3, rOut, rIn float64, segs int) {
 	}
 	for i := 0; i < segs; i++ {
 		k := capAStart + uint32(i*2)
-		sub.addQuad(k, k+1, k+3, k+2)
+		sub.addQuad(k, k+2, k+3, k+1)
 	}
 
 	// Annular cap at b (+w)
@@ -471,7 +472,7 @@ func mckgAddTube(sub *mckgSubmesh, a, b mckgVec3, rOut, rIn float64, segs int) {
 	}
 	for i := 0; i < segs; i++ {
 		k := capBStart + uint32(i*2)
-		sub.addQuad(k, k+2, k+3, k+1)
+		sub.addQuad(k, k+1, k+3, k+2)
 	}
 }
 
@@ -625,12 +626,12 @@ func mckgAddExtrudedQuadTooth(sub *mckgSubmesh, p0, p1, p2, p3 [2]float64, z0, z
 	addSide := func(aF, bF, bB, aB mckgVec3) {
 		e1 := mckgSub(bF, aF)
 		e2 := mckgSub(aB, aF)
-		n := mckgNorm(mckgCross(e1, e2))
+		n := mckgNorm(mckgCross(e2, e1))
 		k0 := sub.addVertex(aF, n, 0, 0)
 		k1 := sub.addVertex(bF, n, 1, 0)
 		k2 := sub.addVertex(bB, n, 1, 1)
 		k3 := sub.addVertex(aB, n, 0, 1)
-		sub.addQuad(k0, k1, k2, k3)
+		sub.addQuad(k0, k3, k2, k1)
 	}
 
 	// Right flank (p0 -> p1), Tip land (p1 -> p2), Left flank (p2 -> p3)
@@ -1451,7 +1452,7 @@ func mckgBuild(opts mckgOptions) (*scenemodel.Built, mckgReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

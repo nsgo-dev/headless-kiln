@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -568,6 +569,7 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 			mesh: b.hullPrimary,
 			mat: scenemodel.Material{
 				Name:               "sub_hull_primary",
+				DoubleSided:        true,
 				BaseColor:          math3d.Vec4{X: float32(primaryRGB[0]), Y: float32(primaryRGB[1]), Z: float32(primaryRGB[2]), W: 1.0},
 				Metallic:           pal.primaryMetal,
 				Roughness:          pal.primaryRough,
@@ -578,10 +580,11 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 		{
 			mesh: b.hullSecondary,
 			mat: scenemodel.Material{
-				Name:      "sub_hull_secondary",
-				BaseColor: math3d.Vec4{X: float32(secondaryRGB[0]), Y: float32(secondaryRGB[1]), Z: float32(secondaryRGB[2]), W: 1.0},
-				Metallic:  pal.secondaryMetal,
-				Roughness: pal.secondaryRough,
+				Name:        "sub_hull_secondary",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(secondaryRGB[0]), Y: float32(secondaryRGB[1]), Z: float32(secondaryRGB[2]), W: 1.0},
+				Metallic:    pal.secondaryMetal,
+				Roughness:   pal.secondaryRough,
 			},
 		},
 		{
@@ -614,10 +617,11 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 		{
 			mesh: b.bronzeProp,
 			mat: scenemodel.Material{
-				Name:      "sub_bronze_propeller",
-				BaseColor: math3d.Vec4{X: float32(bronzeRGB[0]), Y: float32(bronzeRGB[1]), Z: float32(bronzeRGB[2]), W: 1.0},
-				Metallic:  0.92,
-				Roughness: pal.bronzeRough,
+				Name:        "sub_bronze_propeller",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(bronzeRGB[0]), Y: float32(bronzeRGB[1]), Z: float32(bronzeRGB[2]), W: 1.0},
+				Metallic:    0.92,
+				Roughness:   pal.bronzeRough,
 			},
 		},
 		{
@@ -696,7 +700,7 @@ func msbmhBuildScene(opts msbmhOptions) (*scenemodel.Built, msbmhReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1510,10 +1514,10 @@ func msbmhAddLathe(dst *msbmhSubmesh, rings []msbmhLatheRing, segs int) {
 			i2 := baseIdx + uint32((r+1)*stride+s+1)
 			i3 := baseIdx + uint32((r+1)*stride+s)
 			if rings[r].rx > 1e-6 || rings[r].ry > 1e-6 {
-				dst.addTri(i0, i3, i1)
+				dst.addTri(i0, i1, i3)
 			}
 			if rings[r+1].rx > 1e-6 || rings[r+1].ry > 1e-6 {
-				dst.addTri(i1, i3, i2)
+				dst.addTri(i1, i2, i3)
 			}
 		}
 	}
@@ -1598,9 +1602,9 @@ func msbmhAddHorizontalFin(dst *msbmhSubmesh, rootX, cy, cz, spanX, chord, thick
 		v0 := dst.addVertex(tipPts[i][0], tipPts[i][1], tipPts[i][2], nx, 0, 0, 0, 0)
 		v1 := dst.addVertex(tipPts[j][0], tipPts[j][1], tipPts[j][2], nx, 0, 0, 1, 0)
 		if flip {
-			dst.addTri(tipC, v1, v0)
-		} else {
 			dst.addTri(tipC, v0, v1)
+		} else {
+			dst.addTri(tipC, v1, v0)
 		}
 	}
 }
@@ -1642,8 +1646,8 @@ func msbmhAddTorusY(dst *msbmhSubmesh, cx, cy, cz, majorR, minorR float64, segs,
 			i1 := base + uint32((i+1)*stride+j)
 			i2 := base + uint32((i+1)*stride+j+1)
 			i3 := base + uint32(i*stride+j+1)
-			dst.addTri(i0, i1, i2)
-			dst.addTri(i0, i2, i3)
+			dst.addTri(i0, i2, i1)
+			dst.addTri(i0, i3, i2)
 		}
 	}
 }
@@ -1673,8 +1677,8 @@ func msbmhAddTorusZ(dst *msbmhSubmesh, cx, cy, cz, majorR, minorR float64, segs,
 			i1 := base + uint32((i+1)*stride+j)
 			i2 := base + uint32((i+1)*stride+j+1)
 			i3 := base + uint32(i*stride+j+1)
-			dst.addTri(i0, i2, i1)
-			dst.addTri(i0, i3, i2)
+			dst.addTri(i0, i1, i2)
+			dst.addTri(i0, i2, i3)
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -680,7 +681,7 @@ func (m *mhlpdSubmesh) addAnnularRing(rxIn, rzIn, rxOut, rzOut, yBot, yTop float
 
 		u0, u1 := float32(i)/float32(segs), float32(i+1)/float32(segs)
 		// Top face
-		m.addQuad(in0Top, out0Top, out1Top, in1Top, nTop, u0, 0, u1, 1)
+		m.addQuad(out0Top, in0Top, in1Top, out1Top, nTop, u1, 0, u0, 1)
 		// Bottom face
 		m.addQuad(in0Bot, in1Bot, out1Bot, out0Bot, nBot, u0, 0, u1, 1)
 		// Outer wall
@@ -1601,7 +1602,7 @@ func mhlpdBuildScene(opts mhlpdOptions) (*scenemodel.Built, mhlpdReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

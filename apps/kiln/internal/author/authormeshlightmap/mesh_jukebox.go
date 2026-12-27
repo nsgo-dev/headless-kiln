@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -404,7 +405,8 @@ func BuildMeshJukebox(opts MeshJukeboxOptions) (*scenemodel.Built, MeshJukeboxRe
 		ClearcoatRoughness: 0.12,
 	}
 	chromeMat := scenemodel.Material{
-		Name: "jukebox_chrome",
+		Name:        "jukebox_chrome",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.chromeColor[0]),
 			Y: float32(cfg.chromeColor[1]),
@@ -504,7 +506,7 @@ func BuildMeshJukebox(opts MeshJukeboxOptions) (*scenemodel.Built, MeshJukeboxRe
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1295,7 +1297,7 @@ func (m *mjbkSubmesh) AddCylinderX(x0, x1, cy, cz, r0, r1 float64, segs int, cap
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		m.AddQuad(i0, i0+1, i0+3, i0+2)
+		m.AddQuad(i0, i0+2, i0+3, i0+1)
 	}
 	if cap1 && r1 > 1e-9 {
 		center := m.AddVertex(x1, cy, cz, 1, 0, 0, 0.5, 0.5)
@@ -1306,7 +1308,7 @@ func (m *mjbkSubmesh) AddCylinderX(x0, x1, cy, cz, r0, r1 float64, segs int, cap
 			m.AddVertex(x1, cy+ca*r1, cz+sa*r1, 1, 0, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(center, ring+uint32(i+1), ring+uint32(i))
+			m.AddTri(center, ring+uint32(i), ring+uint32(i+1))
 		}
 	}
 	if cap0 && r0 > 1e-9 {
@@ -1318,7 +1320,7 @@ func (m *mjbkSubmesh) AddCylinderX(x0, x1, cy, cz, r0, r1 float64, segs int, cap
 			m.AddVertex(x0, cy+ca*r0, cz+sa*r0, -1, 0, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.AddTri(center, ring+uint32(i), ring+uint32(i+1))
+			m.AddTri(center, ring+uint32(i+1), ring+uint32(i))
 		}
 	}
 }
@@ -1347,7 +1349,7 @@ func (m *mjbkSubmesh) AddSphere(cx, cy, cz, rx, ry, rz float64, segsU, segsV int
 	for j := 0; j < segsV; j++ {
 		for i := 0; i < segsU; i++ {
 			i0 := base + uint32(j)*stride + uint32(i)
-			m.AddQuad(i0, i0+stride, i0+stride+1, i0+1)
+			m.AddQuad(i0, i0+1, i0+stride+1, i0+stride)
 		}
 	}
 }
@@ -1477,7 +1479,7 @@ func mjbkAddFrontGlassDome(m *mjbkSubmesh, cx, cy, cz, rx, ry, rz float64, segsU
 	for j := 0; j < segsV; j++ {
 		for i := 0; i < segsU; i++ {
 			i0 := base + uint32(j)*stride + uint32(i)
-			m.AddQuad(i0, i0+1, i0+stride+1, i0+stride)
+			m.AddQuad(i0, i0+stride, i0+stride+1, i0+1)
 		}
 	}
 }
@@ -1622,7 +1624,7 @@ func mjbkAddFlaredHorn(m *mjbkSubmesh, x0, y0, z0, dirX, dirY, dirZ, length, rTh
 		m.AddVertex(mouthX+rx*rMouth*0.92, mouthY+ry*rMouth*0.92, mouthZ+rz*rMouth*0.92, dx, dy, dz, 0.5+0.5*ca, 0.5+0.5*sa)
 	}
 	for j := 0; j < segsRad; j++ {
-		m.AddTri(center, ring+uint32(j+1), ring+uint32(j))
+		m.AddTri(center, ring+uint32(j), ring+uint32(j+1))
 	}
 }
 

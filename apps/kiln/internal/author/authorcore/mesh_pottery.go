@@ -265,10 +265,11 @@ func BuildMeshPottery(opts MeshPotteryOptions) (*scenemodel.Built, MeshPotteryRe
 	bodyMatName := "pottery_" + cfg.style + "_body"
 	trimMatName := "pottery_" + cfg.style + "_trim"
 	bodyMat := scenemodel.Material{
-		Name:      bodyMatName,
-		BaseColor: math3d.Vec4{X: cfg.bodyLin[0], Y: cfg.bodyLin[1], Z: cfg.bodyLin[2], W: 1},
-		Metallic:  bodyMetal,
-		Roughness: bodyRough,
+		DoubleSided: true,
+		Name:        bodyMatName,
+		BaseColor:   math3d.Vec4{X: cfg.bodyLin[0], Y: cfg.bodyLin[1], Z: cfg.bodyLin[2], W: 1},
+		Metallic:    bodyMetal,
+		Roughness:   bodyRough,
 	}
 	trimMat := scenemodel.Material{
 		Name:      trimMatName,

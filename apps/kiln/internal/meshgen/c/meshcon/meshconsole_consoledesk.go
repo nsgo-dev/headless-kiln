@@ -517,8 +517,8 @@ func (m *mcnsdSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, latSegs, lonSeg
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			m.addTri(i0, i2, i1)
-			m.addTri(i1, i2, i3)
+			m.addTri(i0, i1, i2)
+			m.addTri(i1, i3, i2)
 		}
 	}
 }

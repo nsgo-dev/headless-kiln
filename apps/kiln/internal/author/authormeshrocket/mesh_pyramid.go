@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -551,9 +552,9 @@ func (b *mpyrMeshBuilder) AddOrientedBeam(p0, p1 [3]float64, halfW, halfT, uvSca
 
 	// 4 longitudinal faces
 	b.AddQuad(a0, a1, b1, b0, uvScale)
-	b.AddQuad(a1, a2, b2, b1, uvScale)
-	b.AddQuad(a2, a3, b3, b2, uvScale)
-	b.AddQuad(a3, a0, b0, b3, uvScale)
+	b.AddQuad(a1, b1, b2, a2, uvScale)
+	b.AddQuad(a2, b2, b3, a3, uvScale)
+	b.AddQuad(a3, b3, b0, a0, uvScale)
 	// Caps
 	b.AddQuad(a3, a2, a1, a0, uvScale)
 	b.AddQuad(b0, b1, b2, b3, uvScale)
@@ -1352,7 +1353,7 @@ func BuildMeshPyramid(opts MeshPyramidOptions) (*scenemodel.Built, MeshPyramidRe
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -417,7 +418,7 @@ func (s *mbnbSubmesh) addCurledNotice(c mbnbVec3, w, h, angleZ, curlZ, thick flo
 			// Front face (+Z)
 			s.addQuad(front[j][i], front[j][i+1], front[j+1][i+1], front[j+1][i], u0, v0, u1, v1)
 			// Back face (-Z)
-			s.addQuad(back[j][i+1], back[j][i], back[j+1][i], back[j+1][i+1], u0, v0, u1, v1)
+			s.addQuad(back[j][i], back[j][i+1], back[j+1][i+1], back[j+1][i], u1, v0, u0, v1)
 		}
 	}
 }
@@ -1338,7 +1339,7 @@ func mbnbBuild(opts mbnbOptions) (*scenemodel.Built, mbnbReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

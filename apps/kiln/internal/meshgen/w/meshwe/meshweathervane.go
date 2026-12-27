@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -374,15 +375,16 @@ func mwvnBuild(opts mwvnOptions) (*scenemodel.Built, mwvnReport, error) {
 				Positions: b.positions,
 				Normals:   b.normals,
 				UVs:       b.uvs,
-				Indices:   b.indices,
+				Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{
-				Name:      spec.name,
-				BaseColor: math3d.Vec4{X: spec.color[0], Y: spec.color[1], Z: spec.color[2], W: 1.0},
-				Roughness: spec.roughness,
-				Metallic:  spec.metallic,
+				Name:        spec.name,
+				DoubleSided: spec.name == "weathervane_copper" || spec.name == "weathervane_iron" || spec.name == "weathervane_moon_brass", // seen from both sides
+				BaseColor:   math3d.Vec4{X: spec.color[0], Y: spec.color[1], Z: spec.color[2], W: 1.0},
+				Roughness:   spec.roughness,
+				Metallic:    spec.metallic,
 			},
 		})
 	}
@@ -872,8 +874,8 @@ func mwvnAddHollowCup(s *mwvnSubmesh, c, openDir mwvnVec3, rOut, thickness float
 		rimIn[ix] = s.addVert(c.add(radial.mul(rIn)), dir, u, 0)
 	}
 	for ix := 0; ix < segs; ix++ {
-		s.addTri(rimOut[ix], rimIn[ix+1], rimOut[ix+1])
-		s.addTri(rimOut[ix], rimIn[ix], rimIn[ix+1])
+		s.addTri(rimOut[ix], rimOut[ix+1], rimIn[ix+1])
+		s.addTri(rimOut[ix], rimIn[ix+1], rimIn[ix])
 	}
 }
 

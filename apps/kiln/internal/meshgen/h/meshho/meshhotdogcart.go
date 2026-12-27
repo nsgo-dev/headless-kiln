@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1304,28 +1305,31 @@ func mhdcBuildScene(opts mhdcOptions) (*scenemodel.Built, mhdcResult, error) {
 		{
 			sub: b.chrome,
 			mat: scenemodel.Material{
-				Name:      "cart_chrome",
-				BaseColor: vec4(pal.chromeColor, 1),
-				Roughness: 0.16,
-				Metallic:  0.95,
+				Name:        "cart_chrome",
+				DoubleSided: true,
+				BaseColor:   vec4(pal.chromeColor, 1),
+				Roughness:   0.16,
+				Metallic:    0.95,
 			},
 		},
 		{
 			sub: b.umbrellaPri,
 			mat: scenemodel.Material{
-				Name:      "umbrella_primary",
-				BaseColor: vec4(pal.umbrellaPri, 1),
-				Roughness: 0.78,
-				Metallic:  0.0,
+				Name:        "umbrella_primary",
+				DoubleSided: true,
+				BaseColor:   vec4(pal.umbrellaPri, 1),
+				Roughness:   0.78,
+				Metallic:    0.0,
 			},
 		},
 		{
 			sub: b.umbrellaSec,
 			mat: scenemodel.Material{
-				Name:      "umbrella_secondary",
-				BaseColor: vec4(pal.umbrellaSec, 1),
-				Roughness: 0.78,
-				Metallic:  0.0,
+				Name:        "umbrella_secondary",
+				DoubleSided: true,
+				BaseColor:   vec4(pal.umbrellaSec, 1),
+				Roughness:   0.78,
+				Metallic:    0.0,
 			},
 		},
 		{
@@ -1387,7 +1391,7 @@ func mhdcBuildScene(opts mhdcOptions) (*scenemodel.Built, mhdcResult, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

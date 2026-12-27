@@ -1652,12 +1652,12 @@ func (m *mahkSubmesh) addArcRing(cx, y0, cz, rIn, rOut, h, a0, a1 float64, segs 
 		po1 := [3]float64{cx + c1*rOut, y1, cz + s1*rOut}
 		pi1 := [3]float64{cx + c1*rIn, y1, cz + s1*rIn}
 		// Top annular face.
-		m.addQuad(pi0, po0, po1, pi1, [3]float64{0, 1, 0})
+		m.addQuad(pi0, pi1, po1, po0, [3]float64{0, 1, 0})
 
 		// Outer vertical skirt.
 		bo0 := [3]float64{cx + c0*rOut, y0, cz + s0*rOut}
 		bo1 := [3]float64{cx + c1*rOut, y0, cz + s1*rOut}
-		m.addQuad(bo0, bo1, po1, po0, mahkNormalize([3]float64{c0 + c1, 0, s0 + s1}))
+		m.addQuad(bo0, po0, po1, bo1, mahkNormalize([3]float64{c0 + c1, 0, s0 + s1}))
 	}
 }
 

@@ -453,7 +453,8 @@ func BuildMeshZeppelin(opts MeshZeppelinOptions) (*scenemodel.Built, MeshZeppeli
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: sp.name,
+			Name:        sp.name,
+			DoubleSided: sp.name == "zeppelin_metal", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(sp.color[0]),
 				Y: float32(sp.color[1]),

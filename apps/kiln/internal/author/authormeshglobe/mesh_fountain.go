@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -1426,11 +1427,12 @@ func BuildMeshFountain(opts MeshFountainOptions) (*scenemodel.Built, MeshFountai
 
 	slots := []mfntMatSlot{
 		{
-			name:      "fountain_stone",
-			builder:   &bs.stone,
-			color:     norm.stoneColor,
-			roughness: 0.82,
-			metallic:  0.02,
+			name:        "fountain_stone",
+			doubleSided: true,
+			builder:     &bs.stone,
+			color:       norm.stoneColor,
+			roughness:   0.82,
+			metallic:    0.02,
 		},
 		{
 			name:      "fountain_accent",
@@ -1472,7 +1474,7 @@ func BuildMeshFountain(opts MeshFountainOptions) (*scenemodel.Built, MeshFountai
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

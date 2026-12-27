@@ -1157,8 +1157,8 @@ func (b *mhrgBuilder) addConeSegment(p0, p1 [3]float64, r0, r1 float64, sides in
 		row1[i] = b.AddVert(q1, n, u, 1)
 	}
 	for i := 0; i < sides; i++ {
-		b.AddTri(row0[i], row1[i], row0[i+1])
-		b.AddTri(row0[i+1], row1[i], row1[i+1])
+		b.AddTri(row0[i], row0[i+1], row1[i])
+		b.AddTri(row0[i+1], row1[i+1], row1[i])
 	}
 }
 
@@ -1193,10 +1193,10 @@ func (b *mhrgBuilder) AddSphere(cx, cy, cz, rx, ry, rz float64, slices, stacks i
 			v01 := grid[st+1][sl]
 			v11 := grid[st+1][sl+1]
 			if st > 0 {
-				b.AddTri(v00, v01, v10)
+				b.AddTri(v00, v10, v01)
 			}
 			if st < stacks-1 {
-				b.AddTri(v10, v01, v11)
+				b.AddTri(v10, v11, v01)
 			}
 		}
 	}

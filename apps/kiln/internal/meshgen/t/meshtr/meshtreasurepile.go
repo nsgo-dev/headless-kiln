@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -392,10 +393,11 @@ func mtspBuild(opts mtspOptions) (*scenemodel.Built, mtspReport, error) {
 		Metallic:  0.84,
 	}
 	relicMat := scenemodel.Material{
-		Name:      "treasure_relic",
-		BaseColor: math3d.Vec4{X: 0.88, Y: 0.62, Z: 0.14, W: 1.0},
-		Roughness: 0.26,
-		Metallic:  0.90,
+		Name:        "treasure_relic",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.88, Y: 0.62, Z: 0.14, W: 1.0},
+		Roughness:   0.26,
+		Metallic:    0.90,
 	}
 	if cfg.preset == "cursed" {
 		relicMat.BaseColor = math3d.Vec4{X: 0.48, Y: 0.36, Z: 0.14, W: 1.0}
@@ -443,7 +445,7 @@ func mtspBuild(opts mtspOptions) (*scenemodel.Built, mtspReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1246,7 +1248,7 @@ func mtspAddCrown(b mtspBuckets, cx, cy, cz, radius, yaw, pitch, roll float64) {
 		inL := mtspTransformPoint(math.Cos(aL)*radius*0.90, bandH*0.92, math.Sin(aL)*radius*0.90, cx, cy, cz, yaw, pitch, roll)
 		inR := mtspTransformPoint(math.Cos(aR)*radius*0.90, bandH*0.92, math.Sin(aR)*radius*0.90, cx, cy, cz, yaw, pitch, roll)
 		mtspAddTri(b.relic, baseL, baseR, tip)
-		mtspAddTri(b.relic, inR, inL, tip)
+		mtspAddTri(b.relic, inR, tip, inL)
 
 		gp := mtspTransformPoint(math.Cos(ang)*radius*1.05, bandH*0.52, math.Sin(ang)*radius*1.05, cx, cy, cz, yaw, pitch, roll)
 		gemBucket := b.ruby

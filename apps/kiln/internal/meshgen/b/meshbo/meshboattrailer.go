@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -339,17 +340,17 @@ func (m *mbtlSubmesh) addOrientedBox(p0, p1 mbtlVec3, w, h float64, upHint mbtlV
 	c101 := mbtlSub(mbtlAdd(p1, rw), uh)
 
 	// +right side
-	m.addQuad(c001, c101, c111, c011, right, 0, 0, length, h)
+	m.addQuad(c101, c001, c011, c111, right, length, 0, 0, h)
 	// -right side
-	m.addQuad(c100, c000, c010, c110, mbtlMul(right, -1), 0, 0, length, h)
+	m.addQuad(c000, c100, c110, c010, mbtlMul(right, -1), length, 0, 0, h)
 	// +up top
-	m.addQuad(c010, c011, c111, c110, trueUp, 0, 0, w, length)
+	m.addQuad(c011, c010, c110, c111, trueUp, w, 0, 0, length)
 	// -up bottom
 	m.addQuad(c001, c000, c100, c101, mbtlMul(trueUp, -1), 0, 0, w, length)
 	// +fwd cap
-	m.addQuad(c101, c100, c110, c111, fwd, 0, 0, w, h)
+	m.addQuad(c100, c101, c111, c110, fwd, w, 0, 0, h)
 	// -fwd cap
-	m.addQuad(c000, c001, c011, c010, mbtlMul(fwd, -1), 0, 0, w, h)
+	m.addQuad(c001, c000, c010, c011, mbtlMul(fwd, -1), w, 0, 0, h)
 }
 
 // addCylinderAlong appends a frustum/cylinder from p0 (radius r0) to p1 (radius r1).
@@ -1214,10 +1215,11 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 		{
 			sub: slots.rubber,
 			mat: scenemodel.Material{
-				Name:      "boattrailer_rubber_tire",
-				BaseColor: math3d.Vec4{X: 0.10, Y: 0.105, Z: 0.11, W: 1},
-				Roughness: 0.88,
-				Metallic:  0.02,
+				Name:        "boattrailer_rubber_tire",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.10, Y: 0.105, Z: 0.11, W: 1},
+				Roughness:   0.88,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -1281,7 +1283,7 @@ func mbtlBuildBoatTrailer(opts mbtlOptions) (*scenemodel.Built, mbtlReport, erro
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

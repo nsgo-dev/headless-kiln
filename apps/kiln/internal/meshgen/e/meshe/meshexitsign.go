@@ -544,10 +544,10 @@ func (s *mextsSubmesh) addSphere(center mextsVec3, radius float64, latSegs, lonS
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if i < latSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -606,8 +607,8 @@ func (b *mkskBuilder) AddCylinderX(x0, x1, cy, cz, r float64, segs int, capEnds 
 		i10 := b.AddVertex(p10, n0, 1, u0)
 		i11 := b.AddVertex(p11, n1, 1, u1)
 		i01 := b.AddVertex(p01, n1, 0, u1)
-		b.AddTri(i00, i10, i11)
-		b.AddTri(i00, i11, i01)
+		b.AddTri(i00, i11, i10)
+		b.AddTri(i00, i01, i11)
 	}
 	if capEnds {
 		nPos := mkskVec3{1, 0, 0}
@@ -706,9 +707,9 @@ func mkskAddWheelX(rimB, hubB *mkskBuilder, cx, cy, cz, radius, tireThick, width
 		i1L := mkskVec3{cx - hw, cy + innerR*c1, cz + innerR*s1}
 
 		// Outer tread
-		rimB.AddQuad(o0L, o0R, o1R, o1L, 0, 0, 1, 1)
+		rimB.AddQuad(o0R, o0L, o1L, o1R, 1, 0, 0, 1)
 		// Inner rim face
-		rimB.AddQuad(i0R, i0L, i1L, i1R, 0, 0, 1, 1)
+		rimB.AddQuad(i0L, i0R, i1R, i1L, 1, 0, 0, 1)
 		// +X side wall
 		rimB.AddQuad(i0R, o0R, o1R, i1R, 0, 0, 1, 1)
 		// -X side wall
@@ -774,8 +775,8 @@ func (b *mkskBuilder) addCatenaryCable(p0, p1 mkskVec3, sag, radius float64, seg
 			i10 := b.AddVertex(p10, n1, u1, v0)
 			i11 := b.AddVertex(p11, n1, u1, v1)
 			i01 := b.AddVertex(p01, n0, u0, v1)
-			b.AddTri(i00, i10, i11)
-			b.AddTri(i00, i11, i01)
+			b.AddTri(i00, i11, i10)
+			b.AddTri(i00, i01, i11)
 		}
 	}
 }
@@ -1624,7 +1625,7 @@ func BuildMeshKiosk(opts MeshKioskOptions) (*scenemodel.Built, MeshKioskReport, 
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, pos := range mesh.Positions {
 			px, py, pz := float64(pos.X), float64(pos.Y), float64(pos.Z)
@@ -1656,11 +1657,12 @@ func BuildMeshKiosk(opts MeshKioskOptions) (*scenemodel.Built, MeshKioskReport, 
 			MeshID:     idx,
 			MaterialID: idx,
 			Material: scenemodel.Material{
-				Name:      sl.name,
-				BaseColor: sl.color,
-				Roughness: float32(sl.roughness),
-				Metallic:  float32(sl.metallic),
-				Emissive:  sl.emissive,
+				Name:        sl.name,
+				DoubleSided: sl.name == "glass", // seen from both sides
+				BaseColor:   sl.color,
+				Roughness:   float32(sl.roughness),
+				Metallic:    float32(sl.metallic),
+				Emissive:    sl.emissive,
 			},
 		})
 		totalVerts += len(mesh.Positions)

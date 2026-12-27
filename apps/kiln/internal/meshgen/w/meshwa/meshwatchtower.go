@@ -368,11 +368,11 @@ func (m *mwtwSubmesh) addBeam(p0, p1 mwtwVec3, w, d float64) {
 	}
 	for i := 0; i < 4; i++ {
 		j := (i + 1) % 4
-		m.addQuad(b0[i], b0[j], b1[j], b1[i], sideNormals[i], 0, 0, w, length)
+		m.addQuad(b0[j], b0[i], b1[i], b1[j], sideNormals[i], w, 0, 0, length)
 	}
 	// End caps.
-	m.addQuad(b0[3], b0[2], b0[1], b0[0], mwtwMul(dir, -1), 0, 0, w, d)
-	m.addQuad(b1[0], b1[1], b1[2], b1[3], dir, 0, 0, w, d)
+	m.addQuad(b0[2], b0[3], b0[0], b0[1], mwtwMul(dir, -1), w, 0, 0, d)
+	m.addQuad(b1[1], b1[0], b1[3], b1[2], dir, w, 0, 0, d)
 }
 
 // addFrustum appends a vertical tapered cylinder/frustum along Y from y0 to y1.
@@ -559,8 +559,8 @@ func (m *mwtwSubmesh) addTorusRing(cx, cy, cz, majorR, minorR float64, majSegs, 
 			i11 := m.addVertex(p11, n11, float64(i+1)/float64(majSegs), float64(j+1)/float64(minSegs))
 			i01 := m.addVertex(p01, n01, float64(i)/float64(majSegs), float64(j+1)/float64(minSegs))
 
-			m.addTri(i00, i10, i11)
-			m.addTri(i00, i11, i01)
+			m.addTri(i00, i11, i10)
+			m.addTri(i00, i01, i11)
 		}
 	}
 }

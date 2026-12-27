@@ -1332,11 +1332,11 @@ func mknlAddCorrugatedCanopy(s *mknlSubmesh, width, zMin, zMax, yRear, yFront fl
 		b10 := mknlV3(x1, yRear+dy1-thick*0.5, zMin)
 		b11 := mknlV3(x1, yFront+dy1-thick*0.5, zMax)
 		b01 := mknlV3(x0, yFront+dy0-thick*0.5, zMax)
-		s.addQuad(b00, b10, b11, b01, u0, 0, u1, 1)
+		s.addQuad(b10, b00, b01, b11, u1, 0, u0, 1)
 
 		// Front and rear thickness caps
-		s.addQuad(b01, t01, t11, b11, u0, 0, u1, 0.1)
-		s.addQuad(b10, t10, t00, b00, u0, 0, u1, 0.1)
+		s.addQuad(t01, b01, b11, t11, u1, 0, u0, 0.1)
+		s.addQuad(t10, b10, b00, t00, u1, 0, u0, 0.1)
 	}
 }
 
@@ -1534,10 +1534,10 @@ func (s *mknlSubmesh) addRoofSlopeZ(p0, p1 math3d.Vec3, widthX, thick float64) {
 
 	s.addQuad(t00, t01, t11, t10, 0, 0, sl, widthX)
 	s.addQuad(b00, b10, b11, b01, 0, 0, widthX, sl)
-	s.addQuad(b01, t01, t11, b11, 0, 0, widthX, thick)
-	s.addQuad(b10, t10, t00, b00, 0, 0, widthX, thick)
-	s.addQuad(b11, t11, t10, b10, 0, 0, sl, thick)
-	s.addQuad(b00, t00, t01, b01, 0, 0, sl, thick)
+	s.addQuad(t01, b01, b11, t11, widthX, 0, 0, thick)
+	s.addQuad(t10, b10, b00, t00, widthX, 0, 0, thick)
+	s.addQuad(t11, b11, b10, t10, sl, 0, 0, thick)
+	s.addQuad(t00, b00, b01, t01, sl, 0, 0, thick)
 }
 
 func (s *mknlSubmesh) addGableWall(cz, baseY, peakY, halfW, thick float64) {
@@ -1600,7 +1600,7 @@ func (s *mknlSubmesh) addCylinderX(cx, cy, cz, radius, length float64, segs int)
 		y1, z1 := cy+math.Cos(a1)*radius, cz+math.Sin(a1)*radius
 		u0 := float64(i) / float64(segs)
 		u1 := float64(i+1) / float64(segs)
-		s.addQuad(mknlV3(x0, y0, z0), mknlV3(x1, y0, z0), mknlV3(x1, y1, z1), mknlV3(x0, y1, z1), 0, u0, length, u1)
+		s.addQuad(mknlV3(x1, y0, z0), mknlV3(x0, y0, z0), mknlV3(x0, y1, z1), mknlV3(x1, y1, z1), length, u0, 0, u1)
 		s.addTri(mknlV3(x1, cy, cz), mknlV3(x1, y0, z0), mknlV3(x1, y1, z1),
 			math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: 1, Y: 0.5}, math3d.Vec2{X: 0.5, Y: 1})
 		s.addTri(mknlV3(x0, cy, cz), mknlV3(x0, y1, z1), mknlV3(x0, y0, z0),

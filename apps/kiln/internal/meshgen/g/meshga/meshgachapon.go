@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -492,7 +493,7 @@ func mgchBuildScene(opts mgchOptions) (*scenemodel.Built, mgchReport, error) {
 			Positions: sl.sub.positions,
 			Normals:   sl.sub.normals,
 			UVs:       sl.sub.uvs,
-			Indices:   sl.sub.indices,
+			Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 		}
 		for _, v := range mesh.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
@@ -1289,7 +1290,7 @@ func mgchAddCylinderAxisZ(sub *mgchSubmesh, cx, cy, z0, z1, r0, r1 float64, segs
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		sub.addQuad(i0, i0+1, i0+3, i0+2)
+		sub.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// Front (+Z) cap.
@@ -1339,7 +1340,7 @@ func mgchAddCylinderAxisX(sub *mgchSubmesh, x0, x1, cy, cz, r0, r1 float64, segs
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		sub.addQuad(i0, i0+1, i0+3, i0+2)
+		sub.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// +X cap.
@@ -1437,7 +1438,7 @@ func mgchAddHemisphere(sub *mgchSubmesh, cx, cy, cz, r, rx, ry, rz float64, segs
 			b := a + 1
 			c := a + stride + 1
 			d := a + stride
-			sub.addQuad(a, d, c, b)
+			sub.addQuad(a, b, c, d)
 		}
 	}
 }
@@ -1475,7 +1476,7 @@ func mgchAddTorusZ(sub *mgchSubmesh, cx, cy, cz, majorR, minorR float64, majSegs
 			b := a + 1
 			c := a + stride + 1
 			d := a + stride
-			sub.addQuad(a, b, c, d)
+			sub.addQuad(a, d, c, b)
 		}
 	}
 }

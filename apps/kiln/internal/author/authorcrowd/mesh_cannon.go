@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -590,7 +591,7 @@ func (b *mcnnMeshBuf) AddCylinder(p0, p1 math3d.Vec3, r0, r1 float64, segs int, 
 	}
 	for i := range segs {
 		// Verify CCW: radial(i) -> radial(i+1) moves along +dir x radial, so (ring0[i], ring1[i], ring1[i+1], ring0[i+1]) faces outward.
-		b.AddQuad(ring0[i], ring1[i], ring1[i+1], ring0[i+1])
+		b.AddQuad(ring0[i], ring0[i+1], ring1[i+1], ring1[i])
 	}
 
 	if cap0 && r0 > 1e-7 {
@@ -619,7 +620,7 @@ func (b *mcnnMeshBuf) AddCylinder(p0, p1 math3d.Vec3, r0, r1 float64, segs int, 
 			capRing[i] = b.AddVertex(q, dir, math3d.Vec2{X: 0.5 + 0.5*ca, Y: 0.5 + 0.5*sa})
 		}
 		for i := range segs {
-			b.AddTri(cIdx, capRing[i+1], capRing[i])
+			b.AddTri(cIdx, capRing[i], capRing[i+1])
 		}
 	}
 }
@@ -681,9 +682,9 @@ func (b *mcnnMeshBuf) AddLatheZ(profile [][2]float64, segs int, pivot math3d.Vec
 
 		for i := range segs {
 			if r0 <= 1e-7 && r1 > 1e-7 {
-				b.AddTri(ring0[i], ring1[i], ring1[i+1])
+				b.AddTri(ring0[i], ring1[i+1], ring1[i])
 			} else if r1 <= 1e-7 && r0 > 1e-7 {
-				b.AddTri(ring0[i], ring1[i], ring0[i+1])
+				b.AddTri(ring0[i], ring0[i+1], ring1[i])
 			} else {
 				// Winding check: for +Z tangent (dr=0, dz>0), outward normal is +radial.
 				// Cross(wp1[i]-wp0[i], wp0[i+1]-wp0[i]) = +Z x (-sin, cos, 0) = (-cos, -sin, 0) = -radial.
@@ -725,7 +726,7 @@ func (b *mcnnMeshBuf) AddTorus(center, axis math3d.Vec3, majorR, minorR float64,
 	}
 	for i := range majorSegs {
 		for j := range minorSegs {
-			b.AddQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			b.AddQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -1414,7 +1415,7 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 			Positions: bk.positions,
 			Normals:   bk.normals,
 			UVs:       bk.uvs,
-			Indices:   bk.indices,
+			Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

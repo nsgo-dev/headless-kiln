@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -525,8 +526,8 @@ func mwldcAddDome(m *mwldcMesh, center [3]float64, rx, ry, rz float64, segs, rin
 			b := grid[r][s+1]
 			c := grid[r+1][s+1]
 			d := grid[r+1][s]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -1728,7 +1729,7 @@ func mwldcBuildScene(opts mwldcOptions) (*scenemodel.Built, mwldcReport, error) 
 			Positions: sp.builder.pos,
 			Normals:   sp.builder.nrm,
 			UVs:       sp.builder.uv,
-			Indices:   sp.builder.idx,
+			Indices:   authorwinding.FaceOutward(sp.builder.pos, sp.builder.nrm, sp.builder.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

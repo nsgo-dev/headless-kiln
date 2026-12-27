@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1507,10 +1508,11 @@ func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmp
 			name: "composter_steel",
 			mesh: &geom.steel,
 			mat: scenemodel.Material{
-				Name:      "composter_steel",
-				BaseColor: math3d.Vec4{X: 0.64, Y: 0.67, Z: 0.70, W: 1.0},
-				Roughness: 0.36,
-				Metallic:  0.82,
+				Name:        "composter_steel",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.64, Y: 0.67, Z: 0.70, W: 1.0},
+				Roughness:   0.36,
+				Metallic:    0.82,
 			},
 		},
 		{
@@ -1552,7 +1554,7 @@ func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmp
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,

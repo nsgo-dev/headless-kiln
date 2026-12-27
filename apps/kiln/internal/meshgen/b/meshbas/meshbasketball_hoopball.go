@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1276,7 +1277,7 @@ func (m *mhpblMesh) toMesh() render3d.Mesh {
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
-		Indices:   m.idx,
+		Indices:   authorwinding.FaceOutward(m.pos, m.nrm, m.idx),
 	}
 }
 
@@ -1453,7 +1454,7 @@ func (m *mhpblMesh) addTorus(center [3]float64, majorR, minorR float64, majorSeg
 	}
 	for i := 0; i < majorSegs; i++ {
 		for j := 0; j < minorSegs; j++ {
-			m.addQuad(rings[i][j], rings[i+1][j], rings[i+1][j+1], rings[i][j+1])
+			m.addQuad(rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j])
 		}
 	}
 }
@@ -1566,7 +1567,7 @@ func (m *mhpblMesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int) 
 	}
 	for j := 0; j < vSegs; j++ {
 		for i := 0; i < uSegs; i++ {
-			m.addQuad(rows[j][i], rows[j+1][i], rows[j+1][i+1], rows[j][i+1])
+			m.addQuad(rows[j][i], rows[j][i+1], rows[j+1][i+1], rows[j+1][i])
 		}
 	}
 }

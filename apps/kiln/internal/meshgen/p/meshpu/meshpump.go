@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/o/mesho"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -465,7 +466,7 @@ func mpmpBuild(opts mpmpOptions) (*scenemodel.Built, mpmpReport, error) {
 				Positions: def.mesh.positions,
 				Normals:   def.mesh.normals,
 				UVs:       def.mesh.uvs,
-				Indices:   def.mesh.indices,
+				Indices:   authorwinding.FaceOutward(def.mesh.positions, def.mesh.normals, def.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1429,7 +1430,7 @@ func (m *mpmpSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, latSegs, lonSegs
 	}
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			m.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			m.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }

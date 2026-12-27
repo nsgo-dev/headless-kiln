@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -542,8 +543,8 @@ func mbkpAddRoundedBox(m *mbkpSubmesh, cx, yBottom, yTop, cz, sx, sz, cornerR, t
 			b := ringIdx[r][ni]
 			c := ringIdx[r+1][ni]
 			d := ringIdx[r+1][i]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 
@@ -566,7 +567,7 @@ func mbkpAddRoundedBox(m *mbkpSubmesh, cx, yBottom, yTop, cz, sx, sz, cornerR, t
 	}
 	for i := 0; i < nProf; i++ {
 		ni := (i + 1) % nProf
-		m.addTri(tCenter, tRing[i], tRing[ni])
+		m.addTri(tCenter, tRing[ni], tRing[i])
 	}
 }
 
@@ -1351,7 +1352,7 @@ func mbkpBuildScene(opts mbkpOptions) (*scenemodel.Built, mbkpReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

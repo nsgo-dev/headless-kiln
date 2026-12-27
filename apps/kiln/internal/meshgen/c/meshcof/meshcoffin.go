@@ -392,10 +392,10 @@ func (s *mcffnSubmesh) addSphere(center mcffnVec3, rx, ry, rz float64, rings, se
 			c := grid[r+1][k+1]
 			d := grid[r][k+1]
 			if r > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

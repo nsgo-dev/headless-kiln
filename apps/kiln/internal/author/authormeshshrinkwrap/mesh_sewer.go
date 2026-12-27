@@ -1422,11 +1422,11 @@ func mswrAddChamberDome(m *mswrSubmesh, halfW, halfL, thick, springY, domeH, man
 
 			// Inner dome surface (pointing downward/inward).
 			m.AddQuad(
-				[3]float64{p00[0], y0, p00[1]},
 				[3]float64{p10[0], y0, p10[1]},
-				[3]float64{p11[0], y1, p11[1]},
+				[3]float64{p00[0], y0, p00[1]},
 				[3]float64{p01[0], y1, p01[1]},
-				float64(i)/float64(segs)*4, t0*2, float64(i+1)/float64(segs)*4, t1*2,
+				[3]float64{p11[0], y1, p11[1]},
+				float64(i+1)/float64(segs)*4, t0*2, float64(i)/float64(segs)*4, t1*2,
 			)
 			// Outer dome shell (pointing upward/outward).
 			q00 := mswrSquirclePt(a0, rx0+thick, rz0+thick, 1-t0)

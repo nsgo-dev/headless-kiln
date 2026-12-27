@@ -608,8 +608,8 @@ func (b *mbrgcBuilder) addDome(mat string, cx, cy, cz, radius float64, rings, se
 	for r := 0; r < rings; r++ {
 		for i := 0; i < segs; i++ {
 			s.indices = append(s.indices,
-				grid[r][i], grid[r+1][i+1], grid[r+1][i],
-				grid[r][i], grid[r][i+1], grid[r+1][i+1],
+				grid[r][i], grid[r+1][i], grid[r+1][i+1],
+				grid[r][i], grid[r+1][i+1], grid[r][i+1],
 			)
 		}
 	}

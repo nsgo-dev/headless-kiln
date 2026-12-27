@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -321,10 +322,11 @@ func mwtchNewMaterials(cfg mwtchOptions) mwtchMaterials {
 			Metallic:  0.86,
 		}),
 		scrap: mwtchNewSubmesh(scenemodel.Material{
-			Name:      "watchpost_scrap",
-			BaseColor: mwtchVec4Color(scrapRGB),
-			Roughness: 0.72,
-			Metallic:  0.55,
+			Name:        "watchpost_scrap",
+			DoubleSided: true,
+			BaseColor:   mwtchVec4Color(scrapRGB),
+			Roughness:   0.72,
+			Metallic:    0.55,
 		}),
 		accent: mwtchNewSubmesh(scenemodel.Material{
 			Name:      "watchpost_accent",
@@ -473,7 +475,7 @@ func mwtchBuild(opts mwtchOptions) (*scenemodel.Built, mwtchReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1411,7 +1413,7 @@ func mwtchAddTorus(sm *mwtchSubmesh, cx, cy, cz, majorR, minorR float64, majorSe
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sm.indices = append(sm.indices, a, b, c, a, c, d)
+			sm.indices = append(sm.indices, a, c, b, a, d, c)
 		}
 	}
 }

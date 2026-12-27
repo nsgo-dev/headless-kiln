@@ -432,8 +432,8 @@ func (m *mbrcnSubmesh) addTubeSegment(p0, p1 mbrcnVec3, r0, r1 float64, segs int
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		m.addTri(i0, i1, i3)
-		m.addTri(i0, i3, i2)
+		m.addTri(i0, i3, i1)
+		m.addTri(i0, i2, i3)
 	}
 
 	if capEnds && r0 > 1e-6 {
@@ -447,7 +447,7 @@ func (m *mbrcnSubmesh) addTubeSegment(p0, p1 mbrcnVec3, r0, r1 float64, segs int
 			m.addVertex(p0.add(rad.mul(r0)), nBot, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, ring+uint32(i), ring+uint32(i+1))
+			m.addTri(cIdx, ring+uint32(i+1), ring+uint32(i))
 		}
 	}
 	if capEnds && r1 > 1e-6 {
@@ -460,7 +460,7 @@ func (m *mbrcnSubmesh) addTubeSegment(p0, p1 mbrcnVec3, r0, r1 float64, segs int
 			m.addVertex(p1.add(rad.mul(r1)), dir, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, ring+uint32(i+1), ring+uint32(i))
+			m.addTri(cIdx, ring+uint32(i), ring+uint32(i+1))
 		}
 	}
 }
@@ -578,8 +578,8 @@ func (m *mbrcnSubmesh) addTorus(cx, cy, cz, majorR, minorR float64, majSegs, min
 			i1 := i0 + stride
 			i2 := i0 + 1
 			i3 := i1 + 1
-			m.addTri(i0, i1, i3)
-			m.addTri(i0, i3, i2)
+			m.addTri(i0, i3, i1)
+			m.addTri(i0, i2, i3)
 		}
 	}
 }

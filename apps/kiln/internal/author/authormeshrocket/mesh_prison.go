@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -262,7 +263,7 @@ func BuildMeshPrison(opts MeshPrisonOptions) (*scenemodel.Built, MeshPrisonRepor
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -375,7 +376,8 @@ func mprsBuildMaterials(cfg mprsNormalizedOpts) [5]scenemodel.Material {
 		Metallic:  wallMetal,
 	}
 	steelMat := scenemodel.Material{
-		Name: "prison_steel",
+		Name:        "prison_steel",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.steelColor[0]),
 			Y: float32(cfg.steelColor[1]),

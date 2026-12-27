@@ -376,7 +376,8 @@ func BuildMeshSnowmobile(opts MeshSnowmobileOptions) (*scenemodel.Built, MeshSno
 		{
 			mesh: ms.paint,
 			mat: scenemodel.Material{
-				Name: "snowmobile_paint",
+				Name:        "snowmobile_paint",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.paintColor[0]),
 					Y: float32(cfg.paintColor[1]),
@@ -1033,9 +1034,9 @@ func msnmAddTrackAssembly(ms msnmMeshSet, zRear, zFront, trackH, trackW float64,
 		// Inner belt face.
 		ms.track.AddQuad(i0R, i0L, i1L, i1R, 0, u0, 1, u1)
 		// Right side edge (+X).
-		ms.track.AddQuad(i0R, o0R, o1R, i1R, 0, u0, 1, u1)
+		ms.track.AddQuad(o0R, i0R, i1R, o1R, 1, u0, 0, u1)
 		// Left side edge (-X).
-		ms.track.AddQuad(o0L, i0L, i1L, o1L, 0, u0, 1, u1)
+		ms.track.AddQuad(i0L, o0L, o1L, i1L, 1, u0, 0, u1)
 	}
 
 	// Traction lugs/cleats along bottom and top straight runs (bottom lugs grounded at Y = 0).

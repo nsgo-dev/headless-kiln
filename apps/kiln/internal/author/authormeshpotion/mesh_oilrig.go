@@ -1760,10 +1760,10 @@ func moilAddSphere(m *moilSubmesh, cx, cy, cz, rx, ry, rz float64, uSegs, vSegs 
 			vd := m.AddVertex(p01.x, p01.y, p01.z, n01.x, n01.y, n01.z, u0, v1)
 
 			if j > 0 {
-				m.AddTri(va, vc, vb)
+				m.AddTri(va, vb, vc)
 			}
 			if j < vSegs-1 {
-				m.AddTri(va, vd, vc)
+				m.AddTri(va, vc, vd)
 			}
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -311,7 +312,7 @@ func (b *mtkbBuilder) addCylinder(slot mtkbSlot, cx, cz, y0, y1, r0, r1 float64,
 		n1 := math3d.Vec3{X: float32(ca1 * nr), Y: float32(ny), Z: float32(sa1 * nr)}
 		if segs <= 8 {
 			// Flat normals for faceted prisms (hexagonal / octagonal booths).
-			nf := mtkbNormalize(mtkbCross(mtkbSub(p10, p00), mtkbSub(p01, p00)))
+			nf := mtkbNormalize(mtkbCross(mtkbSub(p01, p00), mtkbSub(p10, p00)))
 			n0, n1 = nf, nf
 		}
 
@@ -1273,11 +1274,12 @@ func mtkbBuildScene(opts mtkbOptions) (*scenemodel.Built, mtkbReport, error) {
 			AlphaMode: render3d.AlphaOpaque,
 		},
 		mtkbSlotCreamStripe: {
-			Name:      pal.creamStripeName,
-			BaseColor: math3d.Vec4{X: pal.creamStripe[0], Y: pal.creamStripe[1], Z: pal.creamStripe[2], W: 1},
-			Roughness: pal.creamStripeR,
-			Metallic:  0.02,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        pal.creamStripeName,
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: pal.creamStripe[0], Y: pal.creamStripe[1], Z: pal.creamStripe[2], W: 1},
+			Roughness:   pal.creamStripeR,
+			Metallic:    0.02,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 		mtkbSlotBrassTrim: {
 			Name:      pal.brassName,
@@ -1301,11 +1303,12 @@ func mtkbBuildScene(opts mtkbOptions) (*scenemodel.Built, mtkbReport, error) {
 			AlphaMode: render3d.AlphaBlend,
 		},
 		mtkbSlotCanopy: {
-			Name:      pal.canopyName,
-			BaseColor: math3d.Vec4{X: pal.canopy[0], Y: pal.canopy[1], Z: pal.canopy[2], W: 1},
-			Roughness: pal.canopyR,
-			Metallic:  pal.canopyM,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        pal.canopyName,
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: pal.canopy[0], Y: pal.canopy[1], Z: pal.canopy[2], W: 1},
+			Roughness:   pal.canopyR,
+			Metallic:    pal.canopyM,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 		mtkbSlotInterior: {
 			Name:      pal.interiorName,
@@ -1338,7 +1341,7 @@ func mtkbBuildScene(opts mtkbOptions) (*scenemodel.Built, mtkbReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

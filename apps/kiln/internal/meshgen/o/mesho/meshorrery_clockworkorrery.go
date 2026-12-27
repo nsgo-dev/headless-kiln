@@ -1526,7 +1526,7 @@ func mcorrAddTube(sub *mcorrSubmesh, pts [][3]float64, radius float64, segs int)
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sub.addQuad(a, b, c, d)
+			sub.addQuad(a, d, c, b)
 		}
 	}
 }

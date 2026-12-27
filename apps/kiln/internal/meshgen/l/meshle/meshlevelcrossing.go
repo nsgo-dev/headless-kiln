@@ -1239,8 +1239,8 @@ func (b *mlvxBuilder) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, c
 		ring1[i] = b.addVert(mlvxVecAdd(p1, mlvxVecScale(rad, r1)), n, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		b.addTri(ring0[i], ring1[i], ring1[i+1])
-		b.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		b.addTri(ring0[i], ring1[i+1], ring1[i])
+		b.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -1313,9 +1313,9 @@ func (b *mlvxBuilder) addDome(center, axis [3]float64, radius, height float64, s
 			v10 := grid[r][s+1]
 			v01 := grid[r+1][s]
 			v11 := grid[r+1][s+1]
-			b.addTri(v00, v01, v10)
+			b.addTri(v00, v10, v01)
 			if r < rings-1 {
-				b.addTri(v10, v01, v11)
+				b.addTri(v10, v11, v01)
 			}
 		}
 	}

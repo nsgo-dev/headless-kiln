@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -234,7 +235,8 @@ func BuildMeshUFO(opts MeshUFOOptions) (*scenemodel.Built, MeshUFOReport, error)
 	}
 
 	hullMat := scenemodel.Material{
-		Name: "ufo_hull",
+		Name:        "ufo_hull",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.hullColor[0]),
 			Y: float32(cfg.hullColor[1]),
@@ -325,7 +327,7 @@ func BuildMeshUFO(opts MeshUFOOptions) (*scenemodel.Built, MeshUFOReport, error)
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

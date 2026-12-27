@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -305,7 +306,7 @@ func mwbnBuild(opts mwbnOptions) (*scenemodel.Built, mwbnReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1079,7 +1080,7 @@ func mwbnAddClothSheet(s *mwbnSubmesh, segsU, segsV int, thickness float64, fn f
 	// Right edge (c = segsU).
 	for r := 0; r < segsV; r++ {
 		a, b := r*cols+segsU, (r+1)*cols+segsU
-		s.addQuadFlat(frontPos[a], backPos[a], backPos[b], frontPos[b])
+		s.addQuadFlat(frontPos[a], frontPos[b], backPos[b], backPos[a])
 	}
 }
 
@@ -1291,10 +1292,10 @@ func (s *mwbnSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int
 			c := ringVerts[j+1][i+1]
 			d := ringVerts[j][i+1]
 			if j > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if j < vSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

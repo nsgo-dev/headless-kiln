@@ -552,8 +552,8 @@ func msgnAddTube(sub *msgnSubmesh, pts []msgnVec3, radius float64, segs int) {
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			sub.addTri(a, c, d)
-			sub.addTri(a, d, b)
+			sub.addTri(a, d, c)
+			sub.addTri(a, b, d)
 		}
 	}
 }
@@ -596,11 +596,11 @@ func msgnAddDish(sub *msgnSubmesh, center msgnVec3, radius, depth, thickness flo
 				c := a + stride
 				d := c + 1
 				if flip {
-					sub.addTri(a, b, c)
-					sub.addTri(b, d, c)
-				} else {
 					sub.addTri(a, c, b)
 					sub.addTri(b, c, d)
+				} else {
+					sub.addTri(a, b, c)
+					sub.addTri(b, d, c)
 				}
 			}
 		}
@@ -626,8 +626,8 @@ func msgnAddDish(sub *msgnSubmesh, center msgnVec3, radius, depth, thickness flo
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sub.addTri(a, c, d)
-		sub.addTri(a, d, b)
+		sub.addTri(a, d, c)
+		sub.addTri(a, b, d)
 	}
 }
 

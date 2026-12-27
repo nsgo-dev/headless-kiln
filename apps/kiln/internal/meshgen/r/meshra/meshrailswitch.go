@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -372,7 +373,7 @@ func mrswBuild(opts mrswOptions) (*scenemodel.Built, mrswReport, error) {
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
-				Indices:   md.sm.indices,
+				Indices:   authorwinding.FaceOutward(md.sm.positions, md.sm.normals, md.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1072,15 +1073,15 @@ func mrswAddDiamondVane(sm *mrswSubmesh, center, normalDir, upDir, sideDir mrswV
 		back[i] = pts[i].sub(n.scale(ht))
 	}
 	// Front face (+n)
-	sm.addQuad(front[0], front[3], front[2], front[1], n)
+	sm.addQuad(front[0], front[1], front[2], front[3], n)
 	// Back face (-n)
-	sm.addQuad(back[0], back[1], back[2], back[3], n.scale(-1))
+	sm.addQuad(back[0], back[3], back[2], back[1], n.scale(-1))
 	// 4 perimeter edges
 	for i := 0; i < 4; i++ {
 		j := (i + 1) % 4
 		edge := pts[j].sub(pts[i])
 		en := edge.cross(n).norm()
-		sm.addQuad(front[i], front[j], back[j], back[i], en)
+		sm.addQuad(front[i], back[i], back[j], front[j], en)
 	}
 }
 

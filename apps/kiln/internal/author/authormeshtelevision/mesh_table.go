@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -520,11 +521,11 @@ func mtblAddOrientedBox(b *mtblMeshBuilder, p0, p1 [3]float64, w, h float64) {
 	// Bottom (-up): a0, a1, b1, b0 -> cross(right, dir) = -up? Wait: right x up = dir => dir x right = up => right x dir = -up.
 	b.AddQuad(a0, a1, b1, b0, [2]float64{0, 0}, [2]float64{w, 0}, [2]float64{w, length}, [2]float64{0, length})
 	// Right (+right): a1, a2, b2, b1 -> cross(up, dir) = +right.
-	b.AddQuad(a1, a2, b2, b1, [2]float64{0, 0}, [2]float64{h, 0}, [2]float64{h, length}, [2]float64{0, length})
+	b.AddQuad(a1, b1, b2, a2, [2]float64{0, 0}, [2]float64{0, length}, [2]float64{h, length}, [2]float64{h, 0})
 	// Top (+up): a2, a3, b3, b2 -> cross(-right, dir) = +up.
-	b.AddQuad(a2, a3, b3, b2, [2]float64{0, 0}, [2]float64{w, 0}, [2]float64{w, length}, [2]float64{0, length})
+	b.AddQuad(a2, b2, b3, a3, [2]float64{0, 0}, [2]float64{0, length}, [2]float64{w, length}, [2]float64{w, 0})
 	// Left (-right): a3, a0, b0, b3 -> cross(-up, dir) = -right.
-	b.AddQuad(a3, a0, b0, b3, [2]float64{0, 0}, [2]float64{h, 0}, [2]float64{h, length}, [2]float64{0, length})
+	b.AddQuad(a3, b3, b0, a0, [2]float64{0, 0}, [2]float64{0, length}, [2]float64{h, length}, [2]float64{h, 0})
 }
 
 // mtblAddCylinder appends a tapered cylinder from p0 (radius r0) to p1 (radius r1).
@@ -1560,7 +1561,7 @@ func BuildMeshTableBuilt(opts MeshTableOptions) (*scenemodel.Built, MeshTableRep
 				Positions: bk.builder.positions,
 				Normals:   bk.builder.normals,
 				UVs:       bk.builder.uvs,
-				Indices:   bk.builder.indices,
+				Indices:   authorwinding.FaceOutward(bk.builder.positions, bk.builder.normals, bk.builder.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

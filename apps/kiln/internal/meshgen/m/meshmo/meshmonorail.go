@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -498,7 +499,7 @@ func mmnrlBuildScene(opts mmnrlOptions) (*scenemodel.Built, mmnrlReport, error) 
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1865,10 +1866,10 @@ func (m *mmnrlSubmesh) addSphere(center mmnrlVec3, rx, ry, rz float64, stacks, s
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, c)
+				m.addTri(a, c, b)
 			}
 			if i < stacks-1 {
-				m.addTri(a, c, d)
+				m.addTri(a, d, c)
 			}
 		}
 	}

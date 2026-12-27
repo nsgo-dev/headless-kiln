@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -528,9 +529,9 @@ func (b *mctcMeshBuf) addLathe(cx, cy, cz float64, profile [][2]float64, segs in
 				b.addTri(p00, p10, p11,
 					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u1, Y: v0}, math3d.Vec2{X: u1, Y: v1})
 			} else if r0 >= 1e-5 && r1 >= 1e-5 {
-				b.addQuad(p00, p10, p11, p01,
-					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u1, Y: v0},
-					math3d.Vec2{X: u1, Y: v1}, math3d.Vec2{X: u0, Y: v1})
+				b.addQuad(p00, p01, p11, p10,
+					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u0, Y: v1},
+					math3d.Vec2{X: u1, Y: v1}, math3d.Vec2{X: u1, Y: v0})
 			}
 		}
 	}
@@ -569,9 +570,9 @@ func (b *mctcMeshBuf) addEllipsoid(cx, cy, cz, rx, ry, rz float64, rings, segs i
 				b.addTri(p00, p01, p10,
 					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u0, Y: v1}, math3d.Vec2{X: u1, Y: v0})
 			} else {
-				b.addQuad(p00, p01, p11, p10,
-					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u0, Y: v1},
-					math3d.Vec2{X: u1, Y: v1}, math3d.Vec2{X: u1, Y: v0})
+				b.addQuad(p00, p10, p11, p01,
+					math3d.Vec2{X: u0, Y: v0}, math3d.Vec2{X: u1, Y: v0},
+					math3d.Vec2{X: u1, Y: v1}, math3d.Vec2{X: u0, Y: v1})
 			}
 		}
 	}
@@ -1547,7 +1548,7 @@ func mctcBuild(opts mctcOptions) (*scenemodel.Built, mctcReport, error) {
 				Positions: sl.buf.positions,
 				Normals:   sl.buf.normals,
 				UVs:       sl.buf.uvs,
-				Indices:   sl.buf.indices,
+				Indices:   authorwinding.FaceOutward(sl.buf.positions, sl.buf.normals, sl.buf.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

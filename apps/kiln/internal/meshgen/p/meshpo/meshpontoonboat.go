@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1442,7 +1443,7 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 			Positions: sm.positions,
 			Normals:   sm.normals,
 			UVs:       sm.uvs,
-			Indices:   sm.indices,
+			Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 		}
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{

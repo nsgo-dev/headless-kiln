@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -480,22 +481,25 @@ func mflkMaterials(preset, finish string, rng *mflkRNG) mflkMaterialSet {
 			Roughness: stockRough,
 		},
 		barrel: scenemodel.Material{
-			Name:      "barrel_steel",
-			BaseColor: mflkVec4(barrelRGB),
-			Metallic:  barrelMetal,
-			Roughness: barrelRough,
+			Name:        "barrel_steel",
+			DoubleSided: true,
+			BaseColor:   mflkVec4(barrelRGB),
+			Metallic:    barrelMetal,
+			Roughness:   barrelRough,
 		},
 		fittings: scenemodel.Material{
-			Name:      "fittings_" + finish,
-			BaseColor: mflkVec4(fitRGB),
-			Metallic:  fitMetal,
-			Roughness: fitRough,
+			Name:        "fittings_" + finish,
+			DoubleSided: true,
+			BaseColor:   mflkVec4(fitRGB),
+			Metallic:    fitMetal,
+			Roughness:   fitRough,
 		},
 		flint: scenemodel.Material{
-			Name:      "flint_stone",
-			BaseColor: math3d.Vec4{X: 0.11, Y: 0.12, Z: 0.13, W: 1.0},
-			Metallic:  0.06,
-			Roughness: 0.74,
+			Name:        "flint_stone",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.11, Y: 0.12, Z: 0.13, W: 1.0},
+			Metallic:    0.06,
+			Roughness:   0.74,
 		},
 		ramrod: scenemodel.Material{
 			Name:      "ramrod_wood",
@@ -510,11 +514,12 @@ func mflkMaterials(preset, finish string, rng *mflkRNG) mflkMaterialSet {
 			Roughness: 0.92,
 		},
 		aether: scenemodel.Material{
-			Name:      "aether_glow",
-			BaseColor: math3d.Vec4{X: 0.14, Y: 0.76, Z: 0.92, W: 1.0},
-			Metallic:  0.08,
-			Roughness: 0.14,
-			Emissive:  math3d.Vec3{X: 0.18, Y: 0.85, Z: 1.0},
+			Name:        "aether_glow",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.14, Y: 0.76, Z: 0.92, W: 1.0},
+			Metallic:    0.08,
+			Roughness:   0.14,
+			Emissive:    math3d.Vec3{X: 0.18, Y: 0.85, Z: 1.0},
 		},
 	}
 }
@@ -1278,7 +1283,7 @@ func (b *mflkBuilder) toMesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 	}
 }
 
@@ -1410,7 +1415,7 @@ func (b *mflkBuilder) addRevolvedProfile(p0, dir [3]float64, profile [][2]float6
 			q11 := ringPt(t1, r1, sNext)
 			q01 := ringPt(t1, r1, s)
 			// Outward normal: (q10 - q00) x (q01 - q00) points radially outward when u x v = axis.
-			b.addQuad(q00, q01, q11, q10, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
+			b.addQuad(q00, q10, q11, q01, [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
 		}
 	}
 

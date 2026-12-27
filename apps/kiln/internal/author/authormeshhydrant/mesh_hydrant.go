@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -171,7 +172,8 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 	}
 
 	bodyMat := scenemodel.Material{
-		Name: "hydrant_body",
+		Name:        "hydrant_body",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.bodyColor[0]),
 			Y: float32(cfg.bodyColor[1]),
@@ -200,7 +202,7 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 				Positions: body.positions,
 				Normals:   body.normals,
 				UVs:       body.uvs,
-				Indices:   body.indices,
+				Indices:   authorwinding.FaceOutward(body.positions, body.normals, body.indices),
 			},
 			MeshID:     0,
 			MaterialID: 0,
@@ -214,7 +216,7 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 				Positions: caps.positions,
 				Normals:   caps.normals,
 				UVs:       caps.uvs,
-				Indices:   caps.indices,
+				Indices:   authorwinding.FaceOutward(caps.positions, caps.normals, caps.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

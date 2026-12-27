@@ -1133,8 +1133,8 @@ func mfblAddFootball(ms *mfblMatSet, cx, cy, cz, rx, ry, yaw, tilt float64) {
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			ms.leather.addTri(a, b, c)
-			ms.leather.addTri(a, c, d)
+			ms.leather.addTri(a, c, b)
+			ms.leather.addTri(a, d, c)
 		}
 	}
 
@@ -1161,7 +1161,7 @@ func mfblAddFootball(ms *mfblMatSet, cx, cy, cz, rx, ry, yaw, tilt float64) {
 			b := a + 1
 			c := a + 3
 			d := a + 2
-			ms.white.addQuad(a, b, c, d)
+			ms.white.addQuad(a, d, c, b)
 		}
 	}
 
@@ -1336,7 +1336,7 @@ func mfblAddCylinderY(sub *mfblSubmesh, cx, y0, cz, radius, height float64, segs
 		b := a + 1
 		c := a + 3
 		d := a + 2
-		sub.addQuad(a, d, c, b)
+		sub.addQuad(a, b, c, d)
 	}
 	// Bottom cap (-Y) and top cap (+Y).
 	botCenter := sub.addVertex(cx, y0, cz, 0, -1, 0, 0.5, 0.5)
@@ -1375,7 +1375,7 @@ func mfblAddCylinderX(sub *mfblSubmesh, x0, cy, cz, radius, length float64, segs
 		b := a + 1
 		c := a + 3
 		d := a + 2
-		sub.addQuad(a, b, c, d)
+		sub.addQuad(a, d, c, b)
 	}
 	leftC := sub.addVertex(x0, cy, cz, -1, 0, 0, 0.5, 0.5)
 	rightC := sub.addVertex(x1, cy, cz, 1, 0, 0, 0.5, 0.5)
@@ -1516,7 +1516,7 @@ func mfblAddTube(sub *mfblSubmesh, pts [][3]float64, radius float64, segs int) {
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sub.addQuad(a, b, c, d)
+			sub.addQuad(a, d, c, b)
 		}
 	}
 }

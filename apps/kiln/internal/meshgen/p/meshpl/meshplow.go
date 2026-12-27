@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -223,10 +224,11 @@ func mplowBuildPalette(style string, rng *rand.Rand) mplowPalette {
 			Metallic:  0.02,
 		},
 		ironForged: scenemodel.Material{
-			Name:      "plow_iron_forged",
-			BaseColor: math3d.Vec4{X: 0.16, Y: 0.17, Z: 0.19, W: 1},
-			Roughness: 0.56,
-			Metallic:  0.84,
+			Name:        "plow_iron_forged",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.16, Y: 0.17, Z: 0.19, W: 1},
+			Roughness:   0.56,
+			Metallic:    0.84,
 		},
 		steelScoured: scenemodel.Material{
 			Name:      "plow_steel_scoured",
@@ -376,7 +378,7 @@ func mplowBuild(opts mplowOptions) (*scenemodel.Built, mplowReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

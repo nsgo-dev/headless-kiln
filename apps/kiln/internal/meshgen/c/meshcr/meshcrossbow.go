@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -503,7 +504,7 @@ func (b *mxcbBuf) addLoft(secs []mxcbLoftSection) {
 			nk := (k + 1) % 8
 			u0 := float64(k) / 8.0
 			u1 := float64(k+1) / 8.0
-			b.addQuad(rings[i][k], rings[i][nk], rings[i+1][nk], rings[i+1][k], u0, v0, u1, v1)
+			b.addQuad(rings[i][nk], rings[i][k], rings[i+1][k], rings[i+1][nk], u1, v0, u0, v1)
 		}
 	}
 
@@ -1507,7 +1508,7 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 			Positions: sl.buf.pos,
 			Normals:   sl.buf.nrm,
 			UVs:       sl.buf.uv,
-			Indices:   sl.buf.idx,
+			Indices:   authorwinding.FaceOutward(sl.buf.pos, sl.buf.nrm, sl.buf.idx),
 		}
 		for _, p := range mesh.Positions {
 			minB[0] = min(minB[0], float64(p.X))

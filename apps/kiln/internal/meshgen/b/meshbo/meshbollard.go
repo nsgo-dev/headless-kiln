@@ -1330,7 +1330,7 @@ func (s *mblxSubmesh) mblxAddChainLink(center, dir math3d.Vec3, length, width, w
 	}
 	for i := 0; i < majorSegs; i++ {
 		for j := 0; j < minorSegs; j++ {
-			s.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			s.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -1447,7 +1447,7 @@ func (s *mblxSubmesh) mblxAddTube(pts []math3d.Vec3, radius float64, radialSegs 
 	}
 	for i := 0; i < nPts-1; i++ {
 		for j := 0; j < radialSegs; j++ {
-			s.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			s.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 

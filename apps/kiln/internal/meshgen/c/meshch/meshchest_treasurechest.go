@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -529,7 +530,7 @@ func mtrchBuild(opts mtrchOptions) (*scenemodel.Built, mtrchReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1338,7 +1339,7 @@ func mtrchBuildLid(mats *mtrchMats, style string, w, d, bodyTopY, lidH, wallT fl
 		p1 := mtrchV(halfW, outerPts[i][1], outerPts[i][0])
 		p2 := mtrchV(halfW, outerPts[i+1][1], outerPts[i+1][0])
 		p3 := mtrchV(-halfW, outerPts[i+1][1], outerPts[i+1][0])
-		sub.addFlatQuad(p0, p1, p2, p3)
+		sub.addFlatQuad(p0, p3, p2, p1)
 	}
 
 	// Inner vaulted cavity ceiling (lining).
@@ -1347,7 +1348,7 @@ func mtrchBuildLid(mats *mtrchMats, style string, w, d, bodyTopY, lidH, wallT fl
 		p1 := mtrchV(-inHalfW, innerPts[i][1], innerPts[i][0])
 		p2 := mtrchV(-inHalfW, innerPts[i+1][1], innerPts[i+1][0])
 		p3 := mtrchV(inHalfW, innerPts[i+1][1], innerPts[i+1][0])
-		mats.lining.addFlatQuad(p0, p1, p2, p3)
+		mats.lining.addFlatQuad(p0, p3, p2, p1)
 	}
 
 	// Left (-X) and right (+X) arched end-caps (outer & inner).
@@ -1718,7 +1719,7 @@ func mtrchAddGoblet(sub *mtrchSubmesh, center mtrchVec3, h, rx, ry, rz float64) 
 	}
 	for rIdx := 0; rIdx < len(profile)-1; rIdx++ {
 		for s := 0; s < segs; s++ {
-			sub.addQuad(rings[rIdx][s], rings[rIdx][s+1], rings[rIdx+1][s+1], rings[rIdx+1][s])
+			sub.addQuad(rings[rIdx][s], rings[rIdx+1][s], rings[rIdx+1][s+1], rings[rIdx][s+1])
 		}
 	}
 }
@@ -1745,15 +1746,15 @@ func mtrchAddCrown(mats *mtrchMats, center mtrchVec3, radius, rx, ry, rz float64
 		o10 := xform(mtrchV(c1*rOut, 0, s1*rOut))
 		o11 := xform(mtrchV(c1*rOut, bandH, s1*rOut))
 		o01 := xform(mtrchV(c0*rOut, bandH, s0*rOut))
-		mats.gold.addFlatQuad(o00, o10, o11, o01)
+		mats.gold.addFlatQuad(o00, o01, o11, o10)
 
 		i00 := xform(mtrchV(c0*rIn, 0, s0*rIn))
 		i10 := xform(mtrchV(c1*rIn, 0, s1*rIn))
 		i11 := xform(mtrchV(c1*rIn, bandH, s1*rIn))
 		i01 := xform(mtrchV(c0*rIn, bandH, s0*rIn))
-		mats.gold.addFlatQuad(i10, i00, i01, i11)
+		mats.gold.addFlatQuad(i10, i11, i01, i00)
 
-		mats.gold.addFlatQuad(o01, o11, i11, i01)
+		mats.gold.addFlatQuad(o01, i01, i11, o11)
 		mats.gold.addFlatQuad(i00, i10, o10, o00)
 	}
 
@@ -1788,8 +1789,8 @@ func mtrchAddGem(sub *mtrchSubmesh, center mtrchVec3, radius, height, rx, ry, rz
 	}
 	for i := 0; i < facets; i++ {
 		j := (i + 1) % facets
-		sub.addFlatTri(ring[i], ring[j], topP)
-		sub.addFlatTri(ring[j], ring[i], botP)
+		sub.addFlatTri(ring[i], topP, ring[j])
+		sub.addFlatTri(ring[j], botP, ring[i])
 	}
 }
 
@@ -1811,8 +1812,8 @@ func mtrchAddCrystalSpire(sub *mtrchSubmesh, base mtrchVec3, radius, height, rx,
 	tip := xform(mtrchV(0, height, 0))
 	for i := 0; i < sides; i++ {
 		j := (i + 1) % sides
-		sub.addFlatQuad(botRing[i], botRing[j], topRing[j], topRing[i])
-		sub.addFlatTri(topRing[i], topRing[j], tip)
+		sub.addFlatQuad(botRing[i], topRing[i], topRing[j], botRing[j])
+		sub.addFlatTri(topRing[i], tip, topRing[j])
 	}
 }
 

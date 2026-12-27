@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -353,7 +354,7 @@ func BuildMeshSupercomputer(opts MeshSupercomputerOptions) (*scenemodel.Built, M
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1264,8 +1265,8 @@ func (m *mspcSubmesh) addDiskOriented(cx, cy, cz, nx, nz, r, thickness float64, 
 		capB[i] = m.AddVertex(cx-nx*half+rx, cy+ry, cz-nz*half+rz, -nx, 0, -nz, 0.5+0.5*ca, 0.5+0.5*sa)
 	}
 	for i := 0; i < segs; i++ {
-		m.AddTri(cF, capF[i], capF[i+1])
-		m.AddTri(cB, capB[i+1], capB[i])
+		m.AddTri(cF, capF[i+1], capF[i])
+		m.AddTri(cB, capB[i], capB[i+1])
 	}
 }
 

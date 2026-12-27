@@ -513,10 +513,10 @@ func (b *mlshBuf) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs int) {
 			i2 := grid[r+1][s+1]
 			i3 := grid[r][s+1]
 			if r > 0 {
-				b.indices = append(b.indices, i0, i1, i3)
+				b.indices = append(b.indices, i0, i3, i1)
 			}
 			if r < rings-1 {
-				b.indices = append(b.indices, i1, i2, i3)
+				b.indices = append(b.indices, i1, i3, i2)
 			}
 		}
 	}
@@ -674,20 +674,20 @@ func mlshBuildLoftedHull(g *mlshGeom, p mlshHullParams) {
 		r1 := rings[i+1]
 
 		// Starboard (+X) lower anti-fouling hull (keel -> bilge -> waterline).
-		g.hullLower.addQuad(r0.keel, r1.keel, r1.bilgeR, r0.bilgeR)
-		g.hullLower.addQuad(r0.bilgeR, r1.bilgeR, r1.wlR, r0.wlR)
+		g.hullLower.addQuad(r0.keel, r0.bilgeR, r1.bilgeR, r1.keel)
+		g.hullLower.addQuad(r0.bilgeR, r0.wlR, r1.wlR, r1.bilgeR)
 
 		// Port (-X) lower anti-fouling hull.
-		g.hullLower.addQuad(r1.keel, r0.keel, r0.bilgeL, r1.bilgeL)
-		g.hullLower.addQuad(r1.bilgeL, r0.bilgeL, r0.wlL, r1.wlL)
+		g.hullLower.addQuad(r1.keel, r1.bilgeL, r0.bilgeL, r0.keel)
+		g.hullLower.addQuad(r1.bilgeL, r1.wlL, r0.wlL, r0.bilgeL)
 
 		// Starboard (+X) upper marine enamel hull (waterline -> deck -> bulwark).
-		g.hullPrimary.addQuad(r0.wlR, r1.wlR, r1.deckR, r0.deckR)
-		g.hullPrimary.addQuad(r0.deckR, r1.deckR, r1.bulwarkR, r0.bulwarkR)
+		g.hullPrimary.addQuad(r0.wlR, r0.deckR, r1.deckR, r1.wlR)
+		g.hullPrimary.addQuad(r0.deckR, r0.bulwarkR, r1.bulwarkR, r1.deckR)
 
 		// Port (-X) upper marine enamel hull.
-		g.hullPrimary.addQuad(r1.wlL, r0.wlL, r0.deckL, r1.deckL)
-		g.hullPrimary.addQuad(r1.deckL, r0.deckL, r0.bulwarkL, r1.bulwarkL)
+		g.hullPrimary.addQuad(r1.wlL, r1.deckL, r0.deckL, r0.wlL)
+		g.hullPrimary.addQuad(r1.deckL, r1.bulwarkL, r0.bulwarkL, r0.deckL)
 
 		// Bulwark cap rail and inner wall.
 		inR0 := mlshV(math.Max(0, r0.bulwarkR.x-bulThick), r0.bulwarkR.y, r0.z)
@@ -701,15 +701,15 @@ func mlshBuildLoftedHull(g *mlshGeom, p mlshHullParams) {
 		inDL1 := mlshV(-math.Max(0, -r1.deckL.x-bulThick), r1.deckL.y, r1.z)
 
 		// Top cap rail on bulwark.
-		g.accent.addQuad(r0.bulwarkR, r1.bulwarkR, inR1, inR0)
-		g.accent.addQuad(inL0, inL1, r1.bulwarkL, r0.bulwarkL)
+		g.accent.addQuad(r0.bulwarkR, inR0, inR1, r1.bulwarkR)
+		g.accent.addQuad(inL0, r0.bulwarkL, r1.bulwarkL, inL1)
 
 		// Inner bulwark walls.
-		g.superstructure.addQuad(inR0, inR1, inDR1, inDR0)
-		g.superstructure.addQuad(inDL0, inDL1, inL1, inL0)
+		g.superstructure.addQuad(inR0, inDR0, inDR1, inR1)
+		g.superstructure.addQuad(inDL0, inL0, inL1, inDL1)
 
 		// Main weather deck surface.
-		g.deck.addQuad(inDL0, inDR0, inDR1, inDL1)
+		g.deck.addQuad(inDL0, inDL1, inDR1, inDR0)
 	}
 
 	// Stern transom closure (u = 0, facing -Z).

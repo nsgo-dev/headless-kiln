@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -1658,7 +1659,7 @@ func mbldzBuildScene(opts mbldzOptions) (*scenemodel.Built, mbldzReport, error) 
 			Positions: sp.mesh.pos,
 			Normals:   sp.mesh.nrm,
 			UVs:       sp.mesh.uv,
-			Indices:   sp.mesh.idx,
+			Indices:   authorwinding.FaceOutward(sp.mesh.pos, sp.mesh.nrm, sp.mesh.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1402,12 +1403,12 @@ func mclbAddBeam(sub *mclbSubmesh, a, b mclbVec3, w, t float64, xf mclbXform) {
 	b2 := c(b, hu, hv)
 	b3 := c(b, mclbMul(hu, -1), hv)
 
-	sub.addQuad(a0, a1, b1, b0)
-	sub.addQuad(a1, a2, b2, b1)
-	sub.addQuad(a2, a3, b3, b2)
+	sub.addQuad(a0, b0, b1, a1)
+	sub.addQuad(a1, b1, b2, a2)
+	sub.addQuad(a2, b2, b3, a3)
 	sub.addQuad(a3, a0, b0, b3)
 	sub.addQuad(a3, a2, a1, a0)
-	sub.addQuad(b0, b1, b2, b3)
+	sub.addQuad(b0, b3, b2, b1)
 }
 
 func mclbGroundSubmeshes(subs []*mclbSubmesh) {
@@ -1676,7 +1677,7 @@ func mclbBuildParts(mats *mclbMats, cfg mclbConfig) ([]scenemodel.Part, []string
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

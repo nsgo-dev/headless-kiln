@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -409,10 +410,10 @@ func (m *msldsMesh) addOrientedBox(p0, p1 math3d.Vec3, width, thickness float32,
 	t01 := c(p1, -hw, ht)
 
 	// Side faces (outward normals)
-	m.addQuad(b01, b11, t11, t01, 0, 0, width, length) // +U
-	m.addQuad(b10, b00, t00, t10, 0, 0, width, length) // -U
-	m.addQuad(b11, b10, t10, t11, 0, 0, thickness, length)
-	m.addQuad(b00, b01, t01, t00, 0, 0, thickness, length)
+	m.addQuad(b11, b01, t01, t11, width, 0, 0, length) // +U
+	m.addQuad(b00, b10, t10, t00, width, 0, 0, length) // -U
+	m.addQuad(b10, b11, t11, t10, thickness, 0, 0, length)
+	m.addQuad(b01, b00, t00, t01, thickness, 0, 0, length)
 	// End caps
 	m.addQuad(b00, b10, b11, b01, 0, 0, width, thickness)
 	m.addQuad(t10, t00, t01, t11, 0, 0, width, thickness)
@@ -1705,7 +1706,7 @@ func msldsBuild(opts msldsOptions) (*scenemodel.Built, msldsReport, error) {
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

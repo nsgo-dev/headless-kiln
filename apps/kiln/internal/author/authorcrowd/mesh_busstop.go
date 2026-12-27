@@ -1183,8 +1183,8 @@ func (b *mbstBuilder) addDiscZ(cx, cy, cz, radius, thickness float64, segs int) 
 		vf1 := b.AddVert([3]float64{cx + radius*c1, cy + radius*s1, zFront}, n1, t1, 1)
 		vb1 := b.AddVert([3]float64{cx + radius*c1, cy + radius*s1, zBack}, n1, t1, 0)
 		vb0 := b.AddVert([3]float64{cx + radius*c0, cy + radius*s0, zBack}, n0, t0, 0)
-		b.AddTri(vb0, vf0, vf1)
-		b.AddTri(vb0, vf1, vb1)
+		b.AddTri(vb0, vf1, vf0)
+		b.AddTri(vb0, vb1, vf1)
 	}
 }
 

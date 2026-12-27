@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -736,10 +737,11 @@ func mbdsBuildMaterials(opts mbdsOptions) [7]scenemodel.Material {
 			Metallic:  ironM,
 		},
 		{
-			Name:      "bandstand_copper",
-			BaseColor: math3d.Vec4{X: copperCol[0], Y: copperCol[1], Z: copperCol[2], W: 1},
-			Roughness: copperR,
-			Metallic:  copperM,
+			Name:        "bandstand_copper",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: copperCol[0], Y: copperCol[1], Z: copperCol[2], W: 1},
+			Roughness:   copperR,
+			Metallic:    copperM,
 		},
 		{
 			Name:      "bandstand_deck",
@@ -1446,7 +1448,7 @@ func mbdsBuild(opts mbdsOptions) (*scenemodel.Built, mbdsReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

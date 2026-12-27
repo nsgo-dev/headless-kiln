@@ -1071,10 +1071,11 @@ func marmcxBuildScene(opts marmcxOptions) (*scenemodel.Built, marmcxReport, erro
 		{
 			sub: b.upholstery,
 			mat: scenemodel.Material{
-				Name:      pal.upholsteryName,
-				BaseColor: marmcxVec4(pal.upholsteryColor, 1),
-				Roughness: float32(pal.upholsteryRough),
-				Metallic:  float32(pal.upholsteryMetal),
+				Name:        pal.upholsteryName,
+				DoubleSided: pal.upholsteryName == "leather_black_aniline",
+				BaseColor:   marmcxVec4(pal.upholsteryColor, 1),
+				Roughness:   float32(pal.upholsteryRough),
+				Metallic:    float32(pal.upholsteryMetal),
 			},
 		},
 		{

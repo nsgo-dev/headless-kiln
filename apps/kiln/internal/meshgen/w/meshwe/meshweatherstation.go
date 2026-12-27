@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -402,7 +403,7 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -857,7 +858,7 @@ func mwstAddSphere(s *mwstSubmesh, center mwstVec3, r float64, rings, segs int) 
 			b := a + stride
 			c := a + 1
 			d := b + 1
-			s.indices = append(s.indices, a, b, d, a, d, c)
+			s.indices = append(s.indices, a, d, b, a, c, d)
 		}
 	}
 }
@@ -952,7 +953,7 @@ func mwstAddCup(s *mwstSubmesh, center, dir mwstVec3, radius float64, rings, seg
 				if flip {
 					s.indices = append(s.indices, a, d, b, a, c, d)
 				} else {
-					s.indices = append(s.indices, a, b, d, a, d, c)
+					s.indices = append(s.indices, a, d, b, a, c, d)
 				}
 			}
 		}

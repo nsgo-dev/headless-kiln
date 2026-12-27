@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -429,7 +430,8 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 		col := mgngParseHexLinear(sp.hex)
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: sp.name,
+			Name:        sp.name,
+			DoubleSided: sp.name == "gong_disc", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(col[0]),
 				Y: float32(col[1]),
@@ -444,7 +446,7 @@ func mgngBuild(opts mgngOptions) (*scenemodel.Built, mgngReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1142,7 +1144,7 @@ func mgngAddOpenLipBand(sub *mgngSubmesh, center math3d.Vec3, rFront, rBack, zFr
 		b := a + 1
 		c := a + 2
 		d := a + 3
-		sub.indices = append(sub.indices, a, c, b, b, c, d)
+		sub.indices = append(sub.indices, a, b, c, b, d, c)
 	}
 }
 
@@ -1388,7 +1390,7 @@ func mgngAddSphere(sub *mgngSubmesh, center math3d.Vec3, rx, ry, rz float64, rin
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			sub.indices = append(sub.indices, a, c, b, b, c, d)
+			sub.indices = append(sub.indices, a, b, c, b, d, c)
 		}
 	}
 }

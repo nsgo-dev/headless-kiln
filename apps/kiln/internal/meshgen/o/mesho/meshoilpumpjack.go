@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -604,10 +605,10 @@ func mojpkAddSphere(m *mojpkSubmesh, xf mojpkTransform, rx, ry, rz float64, ring
 			c := grid[r+1][s+1]
 			d := grid[r][s+1]
 			if r > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -1744,7 +1745,7 @@ func mojpkBuildScene(opts mojpkOptions) (*scenemodel.Built, mojpkReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

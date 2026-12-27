@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -499,7 +500,7 @@ func mltbBuild(opts mltbOptions) (*scenemodel.Built, mltbReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1437,11 +1438,11 @@ func (s *mltbSubmesh) addPrismRing(cx, cy, cz, rOuter, rInner, h float64, segs i
 	for i := 0; i < segs; i++ {
 		ni := (i + 1) % segs
 		// Outer wall.
-		s.addQuadFlat(outBot[i], outBot[ni], outTop[ni], outTop[i])
+		s.addQuadFlat(outBot[i], outTop[i], outTop[ni], outBot[ni])
 		// Inner wall.
 		s.addQuadFlat(inBot[ni], inBot[i], inTop[i], inTop[ni])
 		// Top ring.
-		s.addQuadFlat(outTop[i], outTop[ni], inTop[ni], inTop[i])
+		s.addQuadFlat(outTop[i], inTop[i], inTop[ni], outTop[ni])
 		// Bottom ring.
 		s.addQuadFlat(inBot[i], inBot[ni], outBot[ni], outBot[i])
 	}
@@ -1496,10 +1497,10 @@ func (s *mltbSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int
 			c := grid[iv+1][iu+1]
 			d := grid[iv][iu+1]
 			if iv > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if iv < vSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

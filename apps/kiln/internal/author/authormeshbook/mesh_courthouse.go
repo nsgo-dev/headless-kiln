@@ -1744,8 +1744,8 @@ func (m *mchseSubmesh) AddCylinderZ(cx, cy, z0, z1, r0, r1 float64, segs int, ca
 		ring1[i] = m.AddVertex(cx+ca*r1, cy+sa*r1, z1, nx, ny, nz, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.AddTri(ring0[i], ring1[i], ring1[i+1])
-		m.AddTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.AddTri(ring0[i], ring1[i+1], ring1[i])
+		m.AddTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 	if cap1 && r1 > 1e-6 {
 		c := m.AddVertex(cx, cy, z1, 0, 0, 1, 0.5, 0.5)
@@ -1795,8 +1795,8 @@ func (m *mchseSubmesh) AddCylinderX(x0, x1, cy, cz, r0, r1 float64, segs int, ca
 		ring1[i] = m.AddVertex(x1, cy+sa*r1, cz+ca*r1, nx, ny, nz, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.AddTri(ring0[i], ring0[i+1], ring1[i+1])
-		m.AddTri(ring0[i], ring1[i+1], ring1[i])
+		m.AddTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.AddTri(ring0[i], ring1[i], ring1[i+1])
 	}
 	if cap1 && r1 > 1e-6 {
 		c := m.AddVertex(x1, cy, cz, 1, 0, 0, 0.5, 0.5)

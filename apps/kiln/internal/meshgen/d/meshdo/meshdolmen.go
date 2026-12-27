@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -357,7 +358,7 @@ func mdlmBuild(opts mdlmOptions) (*scenemodel.Built, mdlmReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1103,7 +1104,7 @@ func mdlmAddSpiralPetroglyph(groove, inlay *mdlmSubmesh, origin, normal, right, 
 		g1 := mdlmAdd3(mdlmAdd3(p0, gOff), mdlmScale3(perp, halfW*1.35))
 		g2 := mdlmAdd3(mdlmAdd3(p1, gOff), mdlmScale3(perp, halfW*1.35))
 		g3 := mdlmAdd3(mdlmAdd3(p1, gOff), mdlmScale3(perp, -halfW*1.35))
-		mdlmAddQuad(groove, g0, g1, g2, g3, 4.0)
+		mdlmAddQuad(groove, g0, g3, g2, g1, 4.0)
 
 		// Inner bronze/ochre ritual inlay line.
 		iOff := mdlmScale3(n, 0.015)

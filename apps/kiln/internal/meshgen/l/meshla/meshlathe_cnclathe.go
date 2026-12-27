@@ -369,7 +369,7 @@ func (s *mcnclSubmesh) addFrustum(p0, p1 math3d.Vec3, r0, r1 float64, segs int) 
 		ring1[i] = s.addVertex(mcnclAdd3(p1, mcnclScale3(radial, r1)), nrm, math3d.Vec2{X: float32(u), Y: 1})
 	}
 	for i := 0; i < segs; i++ {
-		s.indices = append(s.indices, ring0[i], ring1[i], ring1[i+1], ring0[i], ring1[i+1], ring0[i+1])
+		s.indices = append(s.indices, ring0[i], ring1[i+1], ring1[i], ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if r0 > 1e-6 {
@@ -469,10 +469,10 @@ func (s *mcnclSubmesh) addSphere(center math3d.Vec3, r float64, stacks, slices i
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				s.indices = append(s.indices, a, b, d)
+				s.indices = append(s.indices, a, d, b)
 			}
 			if i < stacks-1 {
-				s.indices = append(s.indices, b, c, d)
+				s.indices = append(s.indices, b, d, c)
 			}
 		}
 	}

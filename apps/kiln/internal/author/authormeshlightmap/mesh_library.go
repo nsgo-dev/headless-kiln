@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -334,7 +335,7 @@ func BuildMeshLibrary(opts MeshLibraryOptions) (*scenemodel.Built, MeshLibraryRe
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -527,10 +528,11 @@ func mlibBuildMaterials(cfg mlibNormalizedOpts) mlibMaterialSet {
 			Metallic:  0.0,
 		},
 		roof: scenemodel.Material{
-			Name:      "library_roof",
-			BaseColor: mlibVec4(cfg.roofColor, 1.0),
-			Roughness: roofRough,
-			Metallic:  roofMetal,
+			Name:        "library_roof",
+			DoubleSided: true,
+			BaseColor:   mlibVec4(cfg.roofColor, 1.0),
+			Roughness:   roofRough,
+			Metallic:    roofMetal,
 		},
 		wood: scenemodel.Material{
 			Name:      "library_wood",

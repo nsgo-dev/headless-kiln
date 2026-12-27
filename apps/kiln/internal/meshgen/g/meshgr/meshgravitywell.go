@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -425,10 +426,11 @@ func mgrwBuild(opts mgrwOptions) (*scenemodel.Built, mgrwReport, error) {
 		{
 			mesh: b.gunmetal,
 			mat: scenemodel.Material{
-				Name:      "gravitywell_gunmetal",
-				BaseColor: math3d.Vec4{X: float32(gunmetalRGB[0]), Y: float32(gunmetalRGB[1]), Z: float32(gunmetalRGB[2]), W: 1.0},
-				Metallic:  0.84,
-				Roughness: 0.42,
+				Name:        "gravitywell_gunmetal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(gunmetalRGB[0]), Y: float32(gunmetalRGB[1]), Z: float32(gunmetalRGB[2]), W: 1.0},
+				Metallic:    0.84,
+				Roughness:   0.42,
 			},
 		},
 		{
@@ -512,7 +514,7 @@ func mgrwBuild(opts mgrwOptions) (*scenemodel.Built, mgrwReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

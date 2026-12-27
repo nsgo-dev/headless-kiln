@@ -731,13 +731,13 @@ func mcarAddWheelArch(archBuilder, linerBuilder *mcarPartBuilder, sideSign, body
 		outR1 := mcarVec3{xOut, cy + rOut*s1, cz + rOut*c1}
 
 		// Outer lip
-		archBuilder.addQuadDefaultUV(outL0, outL1, outR1, outR0)
+		archBuilder.addQuadDefaultUV(outL0, outR0, outR1, outL1)
 		// Inner arch lip
-		archBuilder.addQuadDefaultUV(inR0, inR1, inL1, inL0)
+		archBuilder.addQuadDefaultUV(inR0, inL0, inL1, inR1)
 		// +X face
-		archBuilder.addQuadDefaultUV(inR0, outR0, outR1, inR1)
+		archBuilder.addQuadDefaultUV(inR0, inR1, outR1, outR0)
 		// -X face
-		archBuilder.addQuadDefaultUV(outL0, inL0, inL1, outL1)
+		archBuilder.addQuadDefaultUV(outL0, outL1, inL1, inL0)
 	}
 
 	// Dark inner wheel-well backing box

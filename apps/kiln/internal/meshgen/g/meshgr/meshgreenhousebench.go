@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1332,10 +1333,11 @@ func mghbnBuildScene(opts mghbnOptions) (*scenemodel.Built, mghbnResult, error) 
 		Metallic:  0.0,
 	}
 	foliageMat := scenemodel.Material{
-		Name:      "ghb_foliage",
-		BaseColor: math3d.Vec4{X: 0.22, Y: 0.56, Z: 0.20, W: 1.0},
-		Roughness: 0.58,
-		Metallic:  0.0,
+		Name:        "ghb_foliage",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.22, Y: 0.56, Z: 0.20, W: 1.0},
+		Roughness:   0.58,
+		Metallic:    0.0,
 	}
 	steelMat := scenemodel.Material{
 		Name:      "ghb_steel",
@@ -1395,7 +1397,7 @@ func mghbnBuildScene(opts mghbnOptions) (*scenemodel.Built, mghbnResult, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

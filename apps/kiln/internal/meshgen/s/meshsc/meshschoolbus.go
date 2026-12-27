@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -243,10 +244,11 @@ func mschbBuildPalette(style string, lit bool) mschbPalette {
 			Metallic:  0.12,
 		},
 		roofWhite: scenemodel.Material{
-			Name:      "schoolbus_roof_white",
-			BaseColor: math3d.Vec4{X: 0.92, Y: 0.93, Z: 0.92, W: 1},
-			Roughness: 0.36,
-			Metallic:  0.06,
+			Name:        "schoolbus_roof_white",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.92, Y: 0.93, Z: 0.92, W: 1},
+			Roughness:   0.36,
+			Metallic:    0.06,
 		},
 		trimBlack: scenemodel.Material{
 			Name:      "schoolbus_trim_black",
@@ -411,7 +413,7 @@ func mschbBuild(opts mschbOptions) (*scenemodel.Built, mschbReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

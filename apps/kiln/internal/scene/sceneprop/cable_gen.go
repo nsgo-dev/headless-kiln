@@ -1041,6 +1041,8 @@ func BuildCable(spec CableSpec) (*sceneclothedit1.Scene, CableStats, error) {
 			BaseColor: sl.color,
 			Roughness: sl.roughness,
 			Metallic:  sl.metallic,
+			// A pennant is two sheets with nothing between their edges.
+			DoubleSided: strings.HasPrefix(sl.name, "flag_"),
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:         mesh,

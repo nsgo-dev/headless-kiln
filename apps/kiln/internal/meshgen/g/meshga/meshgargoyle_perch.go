@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -299,7 +300,8 @@ func mgrgpBuild(opts mgrgpOptions) (*scenemodel.Built, mgrgpReport, error) {
 	makeMat := func(name, hex string, rough, metal float32) scenemodel.Material {
 		col := mgrgpMustHexLinear(hex)
 		return scenemodel.Material{
-			Name: name,
+			Name:        name,
+			DoubleSided: name == "gargoyle_recess_basalt",
 			BaseColor: math3d.Vec4{
 				X: float32(col[0]),
 				Y: float32(col[1]),
@@ -393,7 +395,7 @@ func mgrgpBuild(opts mgrgpOptions) (*scenemodel.Built, mgrgpReport, error) {
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
-				Indices:   md.sm.indices,
+				Indices:   authorwinding.FaceOutward(md.sm.positions, md.sm.normals, md.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
