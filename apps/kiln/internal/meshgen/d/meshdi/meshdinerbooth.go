@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -370,7 +371,7 @@ func mdnbAddCylinder(sm *mdnbSubmesh, cx, cz, y0, y1, r0, r1 float64, segs int, 
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		sm.addQuad(i0, i2, i3, i1)
+		sm.addQuad(i0, i1, i3, i2)
 	}
 
 	if capTop && r1 > 1e-7 {
@@ -418,7 +419,7 @@ func mdnbAddCylinderX(sm *mdnbSubmesh, x0, x1, cy, cz, r float64, segs int) {
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		sm.addQuad(i0, i0+1, i0+3, i0+2)
+		sm.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 	// End caps.
 	c0 := sm.addVertex(x0, cy, cz, -1, 0, 0, 0.5, 0.5)
@@ -429,7 +430,7 @@ func mdnbAddCylinderX(sm *mdnbSubmesh, x0, x1, cy, cz, r float64, segs int) {
 		sm.addVertex(x0, cy+r*co, cz+r*si, -1, 0, 0, 0.5+0.5*co, 0.5+0.5*si)
 	}
 	for i := 0; i < segs; i++ {
-		sm.addTri(c0, r0+uint32(i), r0+uint32(i+1))
+		sm.addTri(c0, r0+uint32(i+1), r0+uint32(i))
 	}
 	c1 := sm.addVertex(x1, cy, cz, 1, 0, 0, 0.5, 0.5)
 	r1 := uint32(len(sm.positions))
@@ -439,7 +440,7 @@ func mdnbAddCylinderX(sm *mdnbSubmesh, x0, x1, cy, cz, r float64, segs int) {
 		sm.addVertex(x1, cy+r*co, cz+r*si, 1, 0, 0, 0.5+0.5*co, 0.5+0.5*si)
 	}
 	for i := 0; i < segs; i++ {
-		sm.addTri(c1, r1+uint32(i+1), r1+uint32(i))
+		sm.addTri(c1, r1+uint32(i), r1+uint32(i+1))
 	}
 }
 
@@ -472,10 +473,10 @@ func mdnbAddSphere(sm *mdnbSubmesh, cx, cy, cz, rx, ry, rz float64, rings, segs 
 			i2 := i0 + stride
 			i3 := i2 + 1
 			if r > 0 {
-				sm.addTri(i0, i2, i1)
+				sm.addTri(i0, i1, i2)
 			}
 			if r < rings-1 {
-				sm.addTri(i1, i2, i3)
+				sm.addTri(i1, i3, i2)
 			}
 		}
 	}
@@ -511,7 +512,7 @@ func mdnbAddArcWall(sm *mdnbSubmesh, cx, cz, rIn, rOut, y0, y1, a0, a1 float64, 
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		sm.addQuad(i0, i0+1, i0+3, i0+2)
+		sm.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// Top cap.
@@ -525,7 +526,7 @@ func mdnbAddArcWall(sm *mdnbSubmesh, cx, cz, rIn, rOut, y0, y1, a0, a1 float64, 
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		sm.addQuad(i0, i0+1, i0+3, i0+2)
+		sm.addQuad(i0, i0+2, i0+3, i0+1)
 	}
 
 	// Bottom cap.
@@ -549,7 +550,7 @@ func mdnbAddArcWall(sm *mdnbSubmesh, cx, cz, rIn, rOut, y0, y1, a0, a1 float64, 
 	v1 := sm.addVertex(cx+rOut*co0, y0, cz+rOut*si0, nx0, 0, nz0, 1, 0)
 	v2 := sm.addVertex(cx+rOut*co0, y1, cz+rOut*si0, nx0, 0, nz0, 1, 1)
 	v3 := sm.addVertex(cx+rIn*co0, y1, cz+rIn*si0, nx0, 0, nz0, 0, 1)
-	sm.addQuad(v0, v1, v2, v3)
+	sm.addQuad(v0, v3, v2, v1)
 
 	// End cap (at a1).
 	co1, si1 := math.Cos(a1), math.Sin(a1)
@@ -558,7 +559,7 @@ func mdnbAddArcWall(sm *mdnbSubmesh, cx, cz, rIn, rOut, y0, y1, a0, a1 float64, 
 	e1 := sm.addVertex(cx+rIn*co1, y0, cz+rIn*si1, nx1, 0, nz1, 1, 0)
 	e2 := sm.addVertex(cx+rIn*co1, y1, cz+rIn*si1, nx1, 0, nz1, 1, 1)
 	e3 := sm.addVertex(cx+rOut*co1, y1, cz+rOut*si1, nx1, 0, nz1, 0, 1)
-	sm.addQuad(e0, e1, e2, e3)
+	sm.addQuad(e0, e3, e2, e1)
 }
 
 // mdnbBuildStraightBench builds one facing diner bench centered along X, facing inward toward Z=0.
@@ -1262,7 +1263,7 @@ func mdnbBuild(opts mdnbOptions) (*scenemodel.Built, mdnbReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

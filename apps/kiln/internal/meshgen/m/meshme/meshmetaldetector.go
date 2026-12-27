@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -529,7 +530,7 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 				Positions: md.mesh.positions,
 				Normals:   md.mesh.normals,
 				UVs:       md.mesh.uvs,
-				Indices:   md.mesh.indices,
+				Indices:   authorwinding.FaceOutward(md.mesh.positions, md.mesh.normals, md.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1496,15 +1497,15 @@ func mmtdAddArcWall(m *mmtdSubmesh, cx, cz, y0, y1, rInner, rOuter, angle0, angl
 		// Inner face.
 		m.addQuad(in1Bot, in0Bot, in0Top, in1Top, mmtdVec3{-cm, 0, -sm})
 		// Top & bottom caps.
-		m.addQuad(in0Top, out0Top, out1Top, in1Top, mmtdVec3{0, 1, 0})
-		m.addQuad(out0Bot, in0Bot, in1Bot, out1Bot, mmtdVec3{0, -1, 0})
+		m.addQuad(in0Top, in1Top, out1Top, out0Top, mmtdVec3{0, 1, 0})
+		m.addQuad(out0Bot, out1Bot, in1Bot, in0Bot, mmtdVec3{0, -1, 0})
 
 		// End caps at i == 0 and i == segs-1.
 		if i == 0 {
-			m.addQuad(in0Bot, out0Bot, out0Top, in0Top, mmtdVec3{s0, 0, -c0})
+			m.addQuad(in0Bot, in0Top, out0Top, out0Bot, mmtdVec3{s0, 0, -c0})
 		}
 		if i == segs-1 {
-			m.addQuad(out1Bot, in1Bot, in1Top, out1Top, mmtdVec3{-s1, 0, c1})
+			m.addQuad(out1Bot, out1Top, in1Top, in1Bot, mmtdVec3{-s1, 0, c1})
 		}
 	}
 }

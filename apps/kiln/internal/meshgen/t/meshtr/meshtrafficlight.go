@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -304,7 +305,7 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1085,11 +1086,11 @@ func mtrlAddVisor(sm *mtrlSubmesh, cx, cy, cz, radius, length, faceZ float64) {
 
 		if faceZ >= 0 {
 			// Outer surface
-			sm.addQuad(oB0, oF0, oF1, oB1, [2]float64{t0, 0}, [2]float64{t0, 1}, [2]float64{t1, 1}, [2]float64{t1, 0})
+			sm.addQuad(oB0, oB1, oF1, oF0, [2]float64{t0, 0}, [2]float64{t1, 0}, [2]float64{t1, 1}, [2]float64{t0, 1})
 			// Inner surface
-			sm.addQuad(iB0, iB1, iF1, iF0, [2]float64{t0, 0}, [2]float64{t1, 0}, [2]float64{t1, 1}, [2]float64{t0, 1})
+			sm.addQuad(iB0, iF0, iF1, iB1, [2]float64{t0, 0}, [2]float64{t0, 1}, [2]float64{t1, 1}, [2]float64{t1, 0})
 			// Front rim
-			sm.addQuad(iF0, iF1, oF1, oF0, [2]float64{t0, 0}, [2]float64{t1, 0}, [2]float64{t1, 1}, [2]float64{t0, 1})
+			sm.addQuad(iF0, oF0, oF1, iF1, [2]float64{t0, 0}, [2]float64{t0, 1}, [2]float64{t1, 1}, [2]float64{t1, 0})
 		} else {
 			sm.addQuad(oB0, oB1, oF1, oF0, [2]float64{t0, 0}, [2]float64{t1, 0}, [2]float64{t1, 1}, [2]float64{t0, 1})
 			sm.addQuad(iB0, iF0, iF1, iB1, [2]float64{t0, 0}, [2]float64{t0, 1}, [2]float64{t1, 1}, [2]float64{t1, 0})

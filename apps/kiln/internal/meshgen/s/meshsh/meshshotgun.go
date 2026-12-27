@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -437,8 +438,8 @@ func mshgAddCylinderAxis(sub *mshgSubmesh, p0, p1 mshgVec3, r0, r1 float64, segs
 	}
 
 	for i := 0; i < segs; i++ {
-		sub.addTri(ring0[i], ring1[i], ring1[i+1])
-		sub.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		sub.addTri(ring0[i], ring1[i+1], ring1[i])
+		sub.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-7 {
@@ -469,7 +470,7 @@ func mshgAddCylinderAxis(sub *mshgSubmesh, p0, p1 mshgVec3, r0, r1 float64, segs
 			capVerts[i] = sub.addVertex(q, n1, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			sub.addTri(cIdx, capVerts[(i+1)%segs], capVerts[i])
+			sub.addTri(cIdx, capVerts[i], capVerts[(i+1)%segs])
 		}
 	}
 }
@@ -1272,7 +1273,7 @@ func mshgBuild(opts mshgOptions) (*scenemodel.Built, mshgReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

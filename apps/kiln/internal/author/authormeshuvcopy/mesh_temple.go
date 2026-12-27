@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -426,7 +427,7 @@ func BuildMeshTemple(opts MeshTempleOptions) (*scenemodel.Built, MeshTempleRepor
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

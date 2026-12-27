@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -376,10 +377,10 @@ func (b *mhablMeshBuf) addEllipsoid(cx, cy, cz, rx, ry, rz float64, rings, segs 
 			i11 := grid[r+1][s+1]
 			i01 := grid[r][s+1]
 			if r > 0 {
-				b.addTri(i00, i10, i01)
+				b.addTri(i00, i01, i10)
 			}
 			if r < rings-1 {
-				b.addTri(i10, i11, i01)
+				b.addTri(i10, i01, i11)
 			}
 		}
 	}
@@ -436,7 +437,7 @@ func (b *mhablMeshBuf) mesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 	}
 }
 

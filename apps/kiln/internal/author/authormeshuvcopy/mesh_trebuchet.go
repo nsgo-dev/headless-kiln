@@ -1463,14 +1463,14 @@ func mtrebAddHollowCylinderX(m *mtrebSubmesh, center mtrebVec3, rIn, rOut, width
 		p1 := mtrebVec3{center.x + hx, center.y + s0*rOut, center.z + c0*rOut}
 		p2 := mtrebVec3{center.x + hx, center.y + s1*rOut, center.z + c1*rOut}
 		p3 := mtrebVec3{center.x + hx, center.y + s1*rIn, center.z + c1*rIn}
-		m.AddFlatQuad(p0, p1, p2, p3, 1, 1)
+		m.AddFlatQuad(p0, p3, p2, p1, 1, 1)
 
 		// -X face.
 		q0 := mtrebVec3{center.x - hx, center.y + s0*rIn, center.z + c0*rIn}
 		q1 := mtrebVec3{center.x - hx, center.y + s1*rIn, center.z + c1*rIn}
 		q2 := mtrebVec3{center.x - hx, center.y + s1*rOut, center.z + c1*rOut}
 		q3 := mtrebVec3{center.x - hx, center.y + s0*rOut, center.z + c0*rOut}
-		m.AddFlatQuad(q0, q1, q2, q3, 1, 1)
+		m.AddFlatQuad(q0, q3, q2, q1, 1, 1)
 	}
 }
 

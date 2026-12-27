@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -385,10 +386,10 @@ func (b *mtrlsMeshBuf) addOrientedBox(center, ux, uy, uz math3d.Vec3, sx, sy, sz
 	u00 := math3d.Vec2{X: 0, Y: 0}
 	fx, fy, fz := float32(sx), float32(sy), float32(sz)
 
-	b.addQuad(p001, p101, p111, p011, u00, math3d.Vec2{X: fx, Y: 0}, math3d.Vec2{X: fx, Y: fy}, math3d.Vec2{X: 0, Y: fy})
-	b.addQuad(p100, p000, p010, p110, u00, math3d.Vec2{X: fx, Y: 0}, math3d.Vec2{X: fx, Y: fy}, math3d.Vec2{X: 0, Y: fy})
-	b.addQuad(p101, p100, p110, p111, u00, math3d.Vec2{X: fz, Y: 0}, math3d.Vec2{X: fz, Y: fy}, math3d.Vec2{X: 0, Y: fy})
-	b.addQuad(p000, p001, p011, p010, u00, math3d.Vec2{X: fz, Y: 0}, math3d.Vec2{X: fz, Y: fy}, math3d.Vec2{X: 0, Y: fy})
+	b.addQuad(p001, p011, p111, p101, u00, math3d.Vec2{X: 0, Y: fy}, math3d.Vec2{X: fx, Y: fy}, math3d.Vec2{X: fx, Y: 0})
+	b.addQuad(p100, p110, p010, p000, u00, math3d.Vec2{X: 0, Y: fy}, math3d.Vec2{X: fx, Y: fy}, math3d.Vec2{X: fx, Y: 0})
+	b.addQuad(p101, p111, p110, p100, u00, math3d.Vec2{X: 0, Y: fy}, math3d.Vec2{X: fz, Y: fy}, math3d.Vec2{X: fz, Y: 0})
+	b.addQuad(p000, p010, p011, p001, u00, math3d.Vec2{X: 0, Y: fy}, math3d.Vec2{X: fz, Y: fy}, math3d.Vec2{X: fz, Y: 0})
 	b.addQuad(p011, p111, p110, p010, u00, math3d.Vec2{X: fx, Y: 0}, math3d.Vec2{X: fx, Y: fz}, math3d.Vec2{X: 0, Y: fz})
 	b.addQuad(p000, p100, p101, p001, u00, math3d.Vec2{X: fx, Y: 0}, math3d.Vec2{X: fx, Y: fz}, math3d.Vec2{X: 0, Y: fz})
 }
@@ -587,10 +588,10 @@ func (b *mtrlsMeshBuf) addEllipsoid(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs
 			d := c + 1
 			e := a + 1
 			if iv > 0 {
-				b.indices = append(b.indices, a, c, e)
+				b.indices = append(b.indices, a, e, c)
 			}
 			if iv < vSegs-1 {
-				b.indices = append(b.indices, e, c, d)
+				b.indices = append(b.indices, e, d, c)
 			}
 		}
 	}
@@ -632,16 +633,16 @@ func (b *mtrlsMeshBuf) addLeafCluster(cx, cy, cz, scale float64, rng *mtrlsRNG) 
 		uvTip := math3d.Vec2{X: 0.5, Y: 1}
 
 		// Upper faceted leaf surface
-		b.addTri(stem, rgt, topC, uvBase, uvR, uvMid)
-		b.addTri(stem, topC, left, uvBase, uvMid, uvL)
-		b.addTri(topC, rgt, tip, uvMid, uvR, uvTip)
-		b.addTri(left, topC, tip, uvL, uvMid, uvTip)
+		b.addTri(stem, topC, rgt, uvBase, uvMid, uvR)
+		b.addTri(stem, left, topC, uvBase, uvL, uvMid)
+		b.addTri(topC, tip, rgt, uvMid, uvTip, uvR)
+		b.addTri(left, tip, topC, uvL, uvTip, uvMid)
 
 		// Lower faceted leaf surface so it is solid from below
-		b.addTri(stem, botC, rgt, uvBase, uvMid, uvR)
-		b.addTri(stem, left, botC, uvBase, uvL, uvMid)
-		b.addTri(botC, tip, rgt, uvMid, uvTip, uvR)
-		b.addTri(left, tip, botC, uvL, uvTip, uvMid)
+		b.addTri(stem, rgt, botC, uvBase, uvR, uvMid)
+		b.addTri(stem, botC, left, uvBase, uvMid, uvL)
+		b.addTri(botC, rgt, tip, uvMid, uvR, uvTip)
+		b.addTri(left, botC, tip, uvL, uvMid, uvTip)
 	}
 }
 
@@ -1441,7 +1442,7 @@ func mtrlsBuild(opts mtrlsOptions) (*scenemodel.Built, mtrlsReport, error) {
 				Positions: sl.buf.positions,
 				Normals:   sl.buf.normals,
 				UVs:       sl.buf.uvs,
-				Indices:   sl.buf.indices,
+				Indices:   authorwinding.FaceOutward(sl.buf.positions, sl.buf.normals, sl.buf.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

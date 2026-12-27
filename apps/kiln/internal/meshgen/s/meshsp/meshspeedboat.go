@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -277,7 +278,7 @@ func mspbtBuild(opts mspbtOptions) (*scenemodel.Built, mspbtReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -365,10 +366,11 @@ type mspbtMatDef struct {
 func mspbtMaterialDefs(style string, lit bool, mats *mspbtMaterials) []mspbtMatDef {
 	// Default: classic Italian mahogany runabout.
 	hullMat := scenemodel.Material{
-		Name:      "speedboat_hull",
-		BaseColor: math3d.Vec4{X: 0.38, Y: 0.14, Z: 0.06, W: 1.0}, // High-gloss varnished mahogany
-		Roughness: 0.16,
-		Metallic:  0.04,
+		Name:        "speedboat_hull",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.38, Y: 0.14, Z: 0.06, W: 1.0}, // High-gloss varnished mahogany
+		Roughness:   0.16,
+		Metallic:    0.04,
 	}
 	deckMat := scenemodel.Material{
 		Name:      "speedboat_deck",

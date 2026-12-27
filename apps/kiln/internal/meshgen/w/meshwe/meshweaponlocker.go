@@ -603,7 +603,7 @@ func mwplkAddHelmetDome(sm *mwplkSubmesh, cx, cy, cz, rx, ry, rz float64, segs, 
 	}
 	for r := 0; r < rings; r++ {
 		for s := 0; s < segs; s++ {
-			sm.addQuad(grid[r][s], grid[r][s+1], grid[r+1][s+1], grid[r+1][s])
+			sm.addQuad(grid[r][s], grid[r+1][s], grid[r+1][s+1], grid[r][s+1])
 		}
 	}
 	// Bottom cap.
@@ -621,7 +621,7 @@ func mwplkAddHelmetDome(sm *mwplkSubmesh, cx, cy, cz, rx, ry, rz float64, segs, 
 	}
 	for s := 0; s < segs; s++ {
 		next := (s + 1) % segs
-		sm.addTri(cIdx, rim[next], rim[s])
+		sm.addTri(cIdx, rim[s], rim[next])
 	}
 }
 

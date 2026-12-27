@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -1496,14 +1497,15 @@ func BuildMeshPlane(opts MeshPlaneOptions) (*scenemodel.Built, MeshPlaneReport, 
 			Positions: sl.sub.positions,
 			Normals:   sl.sub.normals,
 			UVs:       sl.sub.uvs,
-			Indices:   sl.sub.indices,
+			Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 		}
 		mat := scenemodel.Material{
-			Name:      sl.name,
-			BaseColor: math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: 1},
-			Roughness: sl.roughness,
-			Metallic:  sl.metallic,
-			Emissive:  sl.emissive,
+			Name:        sl.name,
+			DoubleSided: sl.name == "plane_hull", // seen from both sides
+			BaseColor:   math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: 1},
+			Roughness:   sl.roughness,
+			Metallic:    sl.metallic,
+			Emissive:    sl.emissive,
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

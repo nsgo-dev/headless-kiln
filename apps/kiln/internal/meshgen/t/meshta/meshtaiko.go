@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -563,8 +564,8 @@ func (m *mtkoSubmesh) addSphere(xf mtkoXform, center mtkoVec3, r float64, lonSeg
 	}
 	for j := 0; j < latSegs; j++ {
 		for i := 0; i < lonSegs; i++ {
-			m.addTri(rings[j][i], rings[j+1][i], rings[j+1][i+1])
-			m.addTri(rings[j][i], rings[j+1][i+1], rings[j][i+1])
+			m.addTri(rings[j][i], rings[j+1][i+1], rings[j+1][i])
+			m.addTri(rings[j][i], rings[j][i+1], rings[j+1][i+1])
 		}
 	}
 }
@@ -1345,7 +1346,8 @@ func mtkoBuild(opts mtkoOptions) (*scenemodel.Built, mtkoReport, error) {
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: sp.name,
+			Name:        sp.name,
+			DoubleSided: sp.name == "taiko_head", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(sp.color[0]),
 				Y: float32(sp.color[1]),
@@ -1361,7 +1363,7 @@ func mtkoBuild(opts mtkoOptions) (*scenemodel.Built, mtkoReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

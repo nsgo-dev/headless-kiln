@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -547,7 +548,7 @@ func (sm *mdaisSubmesh) addRampWedge(x0, z0, x1, z1, yBase, yTop, width float64)
 	el1 := mdaisVec3{x1 - rx, yTop, z1 - rz}
 
 	// Sloped top deck (normal points up and slightly back toward start)
-	sm.addQuad(sl0, sr0, er1, el1, 1, 1)
+	sm.addQuad(sl0, el1, er1, sr0, 1, 1)
 	// Vertical back wall at high end
 	sm.addQuad(er0, el0, el1, er1, 1, 1)
 	// Bottom face
@@ -1425,7 +1426,7 @@ func mdaisBuild(opts mdaisOptions) (*scenemodel.Built, mdaisReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

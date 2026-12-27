@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -395,8 +396,8 @@ func (m *mrsbMesh) addCylinder(p0, p1 mrsbV3, r0, r1 float64, segs int, cap0, ca
 	}
 
 	for i := 0; i < segs; i++ {
-		m.addTriIdx(ring0[i], ring0[i+1], ring1[i+1])
-		m.addTriIdx(ring0[i], ring1[i+1], ring1[i])
+		m.addTriIdx(ring0[i], ring1[i+1], ring0[i+1])
+		m.addTriIdx(ring0[i], ring1[i], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-5 {
@@ -412,7 +413,7 @@ func (m *mrsbMesh) addCylinder(p0, p1 mrsbV3, r0, r1 float64, segs int, cap0, ca
 		}
 		for i := 0; i < segs; i++ {
 			next := (i + 1) % segs
-			m.addTriIdx(centerIdx, capVerts[next], capVerts[i])
+			m.addTriIdx(centerIdx, capVerts[i], capVerts[next])
 		}
 	}
 
@@ -429,7 +430,7 @@ func (m *mrsbMesh) addCylinder(p0, p1 mrsbV3, r0, r1 float64, segs int, cap0, ca
 		}
 		for i := 0; i < segs; i++ {
 			next := (i + 1) % segs
-			m.addTriIdx(centerIdx, capVerts[i], capVerts[next])
+			m.addTriIdx(centerIdx, capVerts[next], capVerts[i])
 		}
 	}
 }
@@ -466,8 +467,8 @@ func (m *mrsbMesh) addEllipsoid(cx, cy, cz, rx, ry, rz float64, latSegs, lonSegs
 			i1 := i0 + 1
 			i2 := i0 + uint32(stride)
 			i3 := i2 + 1
-			m.addTriIdx(i0, i2, i1)
-			m.addTriIdx(i1, i2, i3)
+			m.addTriIdx(i0, i1, i2)
+			m.addTriIdx(i1, i3, i2)
 		}
 	}
 }
@@ -1304,7 +1305,7 @@ func mrsbBuildCorrugated(p *mrsbParts, opts mrsbOptions, rng *mrsbRNG) {
 	}
 	for s := 0; s < ringSegs; s++ {
 		next := (s + 1) % ringSegs
-		p.soil.addTriIdx(centerIdx, ringVerts[0][next], ringVerts[0][s])
+		p.soil.addTriIdx(centerIdx, ringVerts[0][s], ringVerts[0][next])
 	}
 	for r := 0; r < rings-1; r++ {
 		for s := 0; s < ringSegs; s++ {
@@ -1313,8 +1314,8 @@ func mrsbBuildCorrugated(p *mrsbParts, opts mrsbOptions, rng *mrsbRNG) {
 			b := ringVerts[r][next]
 			c := ringVerts[r+1][next]
 			dIdx := ringVerts[r+1][s]
-			p.soil.addTriIdx(a, b, c)
-			p.soil.addTriIdx(a, c, dIdx)
+			p.soil.addTriIdx(a, c, b)
+			p.soil.addTriIdx(a, dIdx, c)
 		}
 	}
 
@@ -1732,7 +1733,7 @@ func mrsbBuild(opts mrsbOptions) (*scenemodel.Built, mrsbReport, error) {
 				Positions: d.mesh.positions,
 				Normals:   d.mesh.normals,
 				UVs:       d.mesh.uvs,
-				Indices:   d.mesh.indices,
+				Indices:   authorwinding.FaceOutward(d.mesh.positions, d.mesh.normals, d.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

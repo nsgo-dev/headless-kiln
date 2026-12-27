@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -422,7 +423,7 @@ func mprshMaterials(style string, lit bool) [8]scenemodel.Material {
 		{Name: "pirateship_deck", BaseColor: deckCol, Metallic: 0.02, Roughness: deckRough},
 		{Name: "pirateship_trim", BaseColor: trimCol, Metallic: trimMetal, Roughness: trimRough},
 		{Name: "pirateship_iron", BaseColor: ironCol, Metallic: 0.85, Roughness: 0.42},
-		{Name: "pirateship_sail", BaseColor: sailCol, Metallic: 0.0, Roughness: 0.84},
+		{Name: "pirateship_sail", DoubleSided: true, BaseColor: sailCol, Metallic: 0.0, Roughness: 0.84},
 		{Name: "pirateship_flag", BaseColor: flagCol, Metallic: 0.0, Roughness: 0.78},
 		{Name: "pirateship_rigging", BaseColor: rigCol, Metallic: 0.0, Roughness: 0.88},
 		{Name: "pirateship_lantern", BaseColor: lanternCol, Metallic: 0.06, Roughness: 0.20, Emissive: lanternEm},
@@ -863,11 +864,11 @@ func mprshBuildHullAndDecks(s *mprshSlots, spec mprshHullSpec, rng *rand.Rand) {
 		w0 := mprshHalfBeam(spec, t0) * 0.87
 		w1 := mprshHalfBeam(spec, t1) * 0.87
 		s.deck.addFlatQuad(
-			[3]float64{-w0, y0, z0},
 			[3]float64{w0, y0, z0},
-			[3]float64{w1, y1, z1},
+			[3]float64{-w0, y0, z0},
 			[3]float64{-w1, y1, z1},
-			0, t0*8.0, 2.0, t1*8.0,
+			[3]float64{w1, y1, z1},
+			2.0, t0*8.0, 0, t1*8.0,
 		)
 	}
 
@@ -1705,7 +1706,7 @@ func (b *mprshBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.norm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.norm, b.idx),
 	}
 }
 
@@ -1836,7 +1837,7 @@ func (b *mprshBuilder) addSphere(center [3]float64, radius float64, segs, rings 
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1873,7 +1874,7 @@ func (b *mprshBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

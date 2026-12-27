@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -320,7 +321,8 @@ func mphtPaletteFor(color string, lit bool) mphtPalette {
 
 func mphtMakeMaterial(name string, s mphtMatSpec) scenemodel.Material {
 	return scenemodel.Material{
-		Name: name,
+		Name:        name,
+		DoubleSided: name == "photobooth_curtain", // seen from both sides
 		BaseColor: math3d.Vec4{
 			X: s.rgb[0],
 			Y: s.rgb[1],
@@ -1509,7 +1511,7 @@ func mphtBuildScene(opts mphtOptions) (*scenemodel.Built, mphtReport, error) {
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

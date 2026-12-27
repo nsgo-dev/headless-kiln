@@ -663,6 +663,8 @@ func BuildCreature(spec CreatureSpec) (*sceneclothedit1.Scene, CreatureStats, er
 			Transmission: sl.mat.transmission,
 			IOR:          sl.mat.ior,
 			Emissive:     sl.mat.emissive,
+			// The wing membranes of a wyvern are two sheets with nothing between their edges.
+			DoubleSided: sl.name == "accent" && norm.creatureType == CreatureTypeWyvern,
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

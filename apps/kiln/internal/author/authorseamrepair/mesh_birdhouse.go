@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -419,7 +420,8 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 		}
 
 		mat := scenemodel.Material{
-			Name: sl.name,
+			Name:        sl.name,
+			DoubleSided: sl.name == "birdbath_pedestal",
 			BaseColor: math3d.Vec4{
 				X: float32(sl.color[0]),
 				Y: float32(sl.color[1]),
@@ -433,7 +435,7 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 			Positions: sl.builder.positions,
 			Normals:   sl.builder.normals,
 			UVs:       sl.builder.uvs,
-			Indices:   sl.builder.indices,
+			Indices:   authorwinding.FaceOutward(sl.builder.positions, sl.builder.normals, sl.builder.indices),
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

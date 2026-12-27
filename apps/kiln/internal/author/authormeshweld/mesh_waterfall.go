@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -244,7 +245,7 @@ func BuildMeshWaterfall(opts MeshWaterfallOptions) (*scenemodel.Built, MeshWater
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -352,7 +353,8 @@ func WriteMeshWaterfallGLB(outPath string, opts MeshWaterfallOptions) (MeshWater
 
 func mwflMaterialsForPreset(cfg mwflNormalizedOpts) (scenemodel.Material, scenemodel.Material, scenemodel.Material, scenemodel.Material) {
 	rockMat := scenemodel.Material{
-		Name: "waterfall_rock",
+		Name:        "waterfall_rock",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.rockColor[0]),
 			Y: float32(cfg.rockColor[1]),
@@ -1252,7 +1254,7 @@ func mwflAddPoolBasin(m *mwflSubmesh, cx, cz, yBottom, yRim, rx, rz float64, seg
 		// Outer basin wall.
 		m.AddFlatQuad(ob1, ob0, ot0, ot1, u1, 0, u0, 0, u0, 1, u1, 1)
 		// Rim top ledge (+Y).
-		m.AddFlatQuad(it0, ot0, ot1, it1, u0, 0, u0, 1, u1, 1, u1, 0)
+		m.AddFlatQuad(it0, it1, ot1, ot0, u0, 0, u1, 0, u1, 1, u0, 1)
 		// Inner basin wall.
 		m.AddFlatQuad(ib0, ib1, it1, it0, u0, 0, u1, 0, u1, 1, u0, 1)
 	}
@@ -1385,7 +1387,7 @@ func mwflAddMossCap(m *mwflSubmesh, center mwflVec3, rx, ry, rz float64, segs in
 			u01, v01 := 0.5+0.5*r0*math.Cos(a1), 0.5+0.5*r0*math.Sin(a1)
 			u11, v11 := 0.5+0.5*r1*math.Cos(a1), 0.5+0.5*r1*math.Sin(a1)
 			u10, v10 := 0.5+0.5*r1*math.Cos(a0), 0.5+0.5*r1*math.Sin(a0)
-			m.AddFlatQuad(grid[r][s], grid[r+1][s], grid[r+1][s+1], grid[r][s+1], u00, v00, u10, v10, u11, v11, u01, v01)
+			m.AddFlatQuad(grid[r][s], grid[r][s+1], grid[r+1][s+1], grid[r+1][s], u00, v00, u01, v01, u11, v11, u10, v10)
 		}
 	}
 }

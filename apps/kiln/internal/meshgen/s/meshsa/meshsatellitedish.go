@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -541,7 +542,7 @@ func msdsBuild(opts msdsOptions) (*scenemodel.Built, msdsReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1208,8 +1209,8 @@ func msdsAddParabolicDish(
 		v1 := truss.addVertex(pf1, n1, u1, 0)
 		v2 := truss.addVertex(pb1, n1, u1, 1)
 		v3 := truss.addVertex(pb0, n0, u0, 1)
-		truss.addTri(v0, v2, v1)
-		truss.addTri(v0, v3, v2)
+		truss.addTri(v0, v1, v2)
+		truss.addTri(v0, v2, v3)
 	}
 
 	// Radial backing truss ribs.
@@ -1693,10 +1694,10 @@ func msdsAddSphere(m *msdsSubmesh, center msdsVec3, r float64, uSegs, vSegs int)
 			vc := m.addVertex(p11, n11, u1, v1)
 			vd := m.addVertex(p01, n01, u0, v1)
 			if j > 0 {
-				m.addTri(va, vc, vb)
+				m.addTri(va, vb, vc)
 			}
 			if j < vSegs-1 {
-				m.addTri(va, vd, vc)
+				m.addTri(va, vc, vd)
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -508,7 +509,7 @@ func BuildTelevision(opts MeshTelevisionOptions) (*scenemodel.Built, MeshTelevis
 			Positions: sl.sub.positions,
 			Normals:   sl.sub.normals,
 			UVs:       sl.sub.uvs,
-			Indices:   sl.sub.indices,
+			Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 		}
 		for _, v := range mesh.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
@@ -540,11 +541,12 @@ func BuildTelevision(opts MeshTelevisionOptions) (*scenemodel.Built, MeshTelevis
 			MeshID:     idx,
 			MaterialID: idx,
 			Material: scenemodel.Material{
-				Name:      sl.name,
-				BaseColor: sl.baseColor,
-				Roughness: sl.roughness,
-				Metallic:  sl.metallic,
-				Emissive:  sl.emissive,
+				Name:        sl.name,
+				DoubleSided: sl.name == "tv_screen", // seen from both sides
+				BaseColor:   sl.baseColor,
+				Roughness:   sl.roughness,
+				Metallic:    sl.metallic,
+				Emissive:    sl.emissive,
 			},
 		})
 		matNames = append(matNames, sl.name)
@@ -1202,7 +1204,7 @@ func (m *mtlvSubmesh) AddVertex(px, py, pz, nx, ny, nz, u, v float64) uint32 {
 }
 
 func (m *mtlvSubmesh) AddTri(a, b, c uint32) {
-	m.indices = append(m.indices, a, b, c)
+	m.indices = append(m.indices, a, c, b)
 }
 
 func (m *mtlvSubmesh) AddQuad(a, b, c, d uint32) {
@@ -1409,7 +1411,7 @@ func (m *mtlvSubmesh) addRotatedEllipsoid(cx, cy, cz, sx, sy, sz float64, segsU,
 			b := base + uint32(j*cols+i+1)
 			c := base + uint32((j+1)*cols+i+1)
 			d := base + uint32((j+1)*cols+i)
-			m.AddQuad(a, d, c, b)
+			m.AddQuad(a, b, c, d)
 		}
 	}
 }

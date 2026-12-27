@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -489,8 +490,8 @@ func (m *mgotbSubmesh) addLathe(cx, cz float64, profile []mgotbProfilePt, segs i
 				m.addTri(a, c, b)
 				m.addTri(a, d, c)
 			} else {
-				m.addTri(a, b, c)
-				m.addTri(a, c, d)
+				m.addTri(a, c, b)
+				m.addTri(a, d, c)
 			}
 		}
 	}
@@ -563,8 +564,8 @@ func (m *mgotbSubmesh) addTubeSegment(p0, p1 mgotbVec3, r0, r1 float64, segs int
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		m.addTri(i0, i1, i3)
-		m.addTri(i0, i3, i2)
+		m.addTri(i0, i3, i1)
+		m.addTri(i0, i2, i3)
 	}
 
 	if capEnds {
@@ -578,7 +579,7 @@ func (m *mgotbSubmesh) addTubeSegment(p0, p1 mgotbVec3, r0, r1 float64, segs int
 				m.addVertex(p0.add(rad.mul(r0)), dir.mul(-1), 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(c0, rStart+uint32(i), rStart+uint32(i+1))
+				m.addTri(c0, rStart+uint32(i+1), rStart+uint32(i))
 			}
 		}
 		if r1 > 1e-6 {
@@ -591,7 +592,7 @@ func (m *mgotbSubmesh) addTubeSegment(p0, p1 mgotbVec3, r0, r1 float64, segs int
 				m.addVertex(p1.add(rad.mul(r1)), dir, 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(c1, rStart+uint32(i+1), rStart+uint32(i))
+				m.addTri(c1, rStart+uint32(i), rStart+uint32(i+1))
 			}
 		}
 	}
@@ -1377,7 +1378,7 @@ func mgotbBuild(opts mgotbOptions) (*scenemodel.Built, mgotbReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

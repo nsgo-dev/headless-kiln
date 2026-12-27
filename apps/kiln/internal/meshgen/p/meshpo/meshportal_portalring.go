@@ -467,9 +467,9 @@ func (m *mprgSubmesh) addTorusArc(center, axisU, axisV mprgVec3, majorR, minorR,
 			for j := 0; j < minorSegs; j++ {
 				nj := (j + 1) % minorSegs
 				if flip {
-					m.addTri(cIdx, rim[nj], rim[j])
-				} else {
 					m.addTri(cIdx, rim[j], rim[nj])
+				} else {
+					m.addTri(cIdx, rim[nj], rim[j])
 				}
 			}
 		}
@@ -587,9 +587,9 @@ func (m *mprgSubmesh) addProfileRing(center, axisU, axisV mprgVec3, radius float
 				nj := (j + 1) % nProf
 				flip := (atStart && sign > 0) || (!atStart && sign < 0)
 				if flip {
-					m.addTri(cIdx, rim[nj], rim[j])
-				} else {
 					m.addTri(cIdx, rim[j], rim[nj])
+				} else {
+					m.addTri(cIdx, rim[nj], rim[j])
 				}
 			}
 		}

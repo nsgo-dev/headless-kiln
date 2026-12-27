@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -571,7 +572,7 @@ func miglAddSnowdriftSkirt(sub *miglSubmesh, domeR, tunnelLen, tunnelHalfW, skir
 			ni := (i + 1) % segs
 			u0 := float64(i) / float64(segs)
 			u1 := float64(i+1) / float64(segs)
-			sub.addQuad(ringPts[ri][i], ringPts[ri][ni], ringPts[ri+1][ni], ringPts[ri+1][i], u0, v0, u1, v1)
+			sub.addQuad(ringPts[ri][ni], ringPts[ri][i], ringPts[ri+1][i], ringPts[ri+1][ni], u1, v0, u0, v1)
 		}
 	}
 
@@ -1229,11 +1230,12 @@ func miglBuild(opts miglOptions) (*scenemodel.Built, miglReport, error) {
 		{
 			sub: b.snow,
 			mat: scenemodel.Material{
-				Name:      "igloo_snow",
-				BaseColor: math3d.Vec4{X: 0.93, Y: 0.96, Z: 0.99, W: 1},
-				Roughness: 0.88,
-				Metallic:  0.0,
-				AlphaMode: render3d.AlphaOpaque,
+				Name:        "igloo_snow",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.93, Y: 0.96, Z: 0.99, W: 1},
+				Roughness:   0.88,
+				Metallic:    0.0,
+				AlphaMode:   render3d.AlphaOpaque,
 			},
 		},
 		{
@@ -1333,7 +1335,7 @@ func miglBuild(opts miglOptions) (*scenemodel.Built, miglReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

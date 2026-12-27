@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -510,7 +511,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1189,7 +1190,7 @@ func mpylsAddEllipticPrism(m *mpylsSubmesh, cx, cz, y0, y1, rxBot, rzBot, rxTop,
 			i1 := i0 + 1
 			i2 := i0 + 2
 			i3 := i0 + 3
-			m.indices = append(m.indices, i0, i2, i3, i0, i3, i1)
+			m.indices = append(m.indices, i0, i3, i2, i0, i1, i3)
 		}
 	} else {
 		for i := 0; i < sides; i++ {
@@ -1286,7 +1287,7 @@ func mpylsAddTorus(m *mpylsSubmesh, cx, cy, cz, majorR, minorR float64, majSegs,
 			i1 := base + uint32((i+1)*stride+j)
 			i2 := base + uint32((i+1)*stride+j+1)
 			i3 := base + uint32(i*stride+j+1)
-			m.indices = append(m.indices, i0, i1, i2, i0, i2, i3)
+			m.indices = append(m.indices, i0, i2, i1, i0, i3, i2)
 		}
 	}
 }

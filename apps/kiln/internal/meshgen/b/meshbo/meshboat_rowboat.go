@@ -453,7 +453,7 @@ func (m *mrwbtMeshBuf) addTube(pts []mrwbtVec3, radii []float64, radialSegs int,
 			b := rings[i+1][j]
 			c := rings[i+1][j+1]
 			d := rings[i][j+1]
-			m.indices = append(m.indices, a, b, c, a, c, d)
+			m.indices = append(m.indices, a, c, b, a, d, c)
 		}
 	}
 
@@ -549,18 +549,18 @@ func (m *mrwbtMeshBuf) addThickPlankStrip(outerLo, outerHi, innerLo, innerHi []m
 
 		if !flipWinding {
 			// Outer face
-			m.addFlatQuad(o00, o10, o11, o01, u0, 0, u1, 1)
+			m.addFlatQuad(o10, o00, o01, o11, u1, 0, u0, 1)
 			// Inner face
-			m.addFlatQuad(i10, i00, i01, i11, u0, 0, u1, 1)
+			m.addFlatQuad(i00, i10, i11, i01, u1, 0, u0, 1)
 			// Top edge
-			m.addFlatQuad(o01, o11, i11, i01, u0, 0, u1, 0.2)
+			m.addFlatQuad(o11, o01, i01, i11, u1, 0, u0, 0.2)
 			// Bottom edge
 			m.addFlatQuad(i00, i10, o10, o00, u0, 0, u1, 0.2)
 		} else {
 			// Mirrored side keeps outward normals
-			m.addFlatQuad(o10, o00, o01, o11, u0, 0, u1, 1)
-			m.addFlatQuad(i00, i10, i11, i01, u0, 0, u1, 1)
-			m.addFlatQuad(o11, o01, i01, i11, u0, 0, u1, 0.2)
+			m.addFlatQuad(o00, o10, o11, o01, u1, 0, u0, 1)
+			m.addFlatQuad(i10, i00, i01, i11, u1, 0, u0, 1)
+			m.addFlatQuad(o01, o11, i11, i01, u1, 0, u0, 0.2)
 			m.addFlatQuad(i10, i00, o00, o10, u0, 0, u1, 0.2)
 		}
 	}

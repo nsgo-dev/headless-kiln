@@ -1336,9 +1336,9 @@ func mseswAddTorusCap(s *mseswSubmesh, center, ax, u, v [3]float64, majorR, mino
 	for j := 0; j < minorSegs; j++ {
 		next := (j + 1) % minorSegs
 		if isStart {
-			s.addTri(cIdx, verts[next], verts[j])
-		} else {
 			s.addTri(cIdx, verts[j], verts[next])
+		} else {
+			s.addTri(cIdx, verts[next], verts[j])
 		}
 	}
 }
@@ -1396,7 +1396,7 @@ func (s *mseswSubmesh) addHelixCoil(cx, baseY, cz, coilR, wireR, height, turns f
 
 	for i := 0; i < totalSteps; i++ {
 		for j := 0; j < tubeSegs; j++ {
-			s.addQuad(rings[i][j], rings[i+1][j], rings[i+1][j+1], rings[i][j+1])
+			s.addQuad(rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j])
 		}
 	}
 }

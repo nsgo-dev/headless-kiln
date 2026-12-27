@@ -528,7 +528,7 @@ func (m *mcrgtSubmesh) addPrismX(x0, x1 float64, profile [][2]float64) {
 		b := mcrgtVec3{x1, pts[i][0], pts[i][1]}
 		c := mcrgtVec3{x1, pts[j][0], pts[j][1]}
 		d := mcrgtVec3{x0, pts[j][0], pts[j][1]}
-		m.addQuadFlat(a, b, c, d, 0, 0, x1-x0, math.Hypot(pts[j][0]-pts[i][0], pts[j][1]-pts[i][1]))
+		m.addQuadFlat(b, a, d, c, x1-x0, 0, 0, math.Hypot(pts[j][0]-pts[i][0], pts[j][1]-pts[i][1]))
 	}
 	// +X cap (fan from pts[0])
 	p0R := mcrgtVec3{x1, pts[0][0], pts[0][1]}
@@ -1673,7 +1673,7 @@ func mcrgtBuildMilitaryCargo(ms *mcrgtMatSet, lay mcrgtLayout, cfg mcrgtConfig, 
 	for si := 0; si < archSegs; si++ {
 		p0 := bowPt(float64(si)/float64(archSegs), z1-0.02, 0)
 		p1 := bowPt(float64(si+1)/float64(archSegs), z1-0.02, 0)
-		ms.cargo.addTriFlat(frontCenter, p0, p1, 0.5, 0.5, 0, 1, 1, 1)
+		ms.cargo.addTriFlat(frontCenter, p1, p0, 0.5, 0.5, 1, 1, 0, 1)
 	}
 
 	// Rolled rear canvas header flap at top of rear arch

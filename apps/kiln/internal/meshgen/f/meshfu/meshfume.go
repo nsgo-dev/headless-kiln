@@ -1452,11 +1452,12 @@ func mfumBuildScene(opts mfumOptions) (*scenemodel.Built, mfumReport, error) {
 			AlphaMode: render3d.AlphaOpaque,
 		},
 		mfumSlotRubber: {
-			Name:      "fume_rubber_seal",
-			BaseColor: math3d.Vec4{X: pal.rubber[0], Y: pal.rubber[1], Z: pal.rubber[2], W: 1},
-			Roughness: pal.rubberR,
-			Metallic:  0.02,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "fume_rubber_seal",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: pal.rubber[0], Y: pal.rubber[1], Z: pal.rubber[2], W: 1},
+			Roughness:   pal.rubberR,
+			Metallic:    0.02,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 		mfumSlotEmissive: {
 			Name:      "fume_task_lamp",

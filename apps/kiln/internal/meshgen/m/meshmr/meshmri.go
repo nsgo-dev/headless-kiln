@@ -1102,7 +1102,7 @@ func mmriAddCylinderX(sm *mmriSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int)
 		i1 := sm.addVert(p10, n0, u0, 1)
 		i2 := sm.addVert(p11, n1, u1, 1)
 		i3 := sm.addVert(p01, n1, u1, 0)
-		sm.indices = append(sm.indices, i0, i1, i2, i0, i2, i3)
+		sm.indices = append(sm.indices, i0, i2, i1, i0, i3, i2)
 	}
 	if r1 > 1e-6 {
 		rc := sm.addVert(mmriVec3{x1, cy, cz}, mmriVec3{1, 0, 0}, 0.5, 0.5)
@@ -1113,7 +1113,7 @@ func mmriAddCylinderX(sm *mmriSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int)
 			sm.addVert(mmriVec3{x1, cy + r1*c, cz + r1*s}, mmriVec3{1, 0, 0}, 0.5+0.5*c, 0.5+0.5*s)
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, rc, rs+uint32(i+1), rs+uint32(i))
+			sm.indices = append(sm.indices, rc, rs+uint32(i), rs+uint32(i+1))
 		}
 	}
 	if r0 > 1e-6 {
@@ -1125,7 +1125,7 @@ func mmriAddCylinderX(sm *mmriSubmesh, x0, x1, cy, cz, r0, r1 float64, segs int)
 			sm.addVert(mmriVec3{x0, cy + r0*c, cz + r0*s}, mmriVec3{-1, 0, 0}, 0.5+0.5*c, 0.5+0.5*s)
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, lc, rs+uint32(i), rs+uint32(i+1))
+			sm.indices = append(sm.indices, lc, rs+uint32(i+1), rs+uint32(i))
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1184,10 +1185,11 @@ func mcmbnMaterialPalette(style string, lit bool) [8]scenemodel.Material {
 			Roughness: 0.44,
 		},
 		{
-			Name:      "combine_rubber",
-			BaseColor: math3d.Vec4{X: 0.09, Y: 0.095, Z: 0.10, W: 1.0},
-			Metallic:  0.04,
-			Roughness: 0.86,
+			Name:        "combine_rubber",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.09, Y: 0.095, Z: 0.10, W: 1.0},
+			Metallic:    0.04,
+			Roughness:   0.86,
 		},
 		{
 			Name:      "combine_glass",
@@ -1310,7 +1312,7 @@ func mcmbnBuildScene(opts mcmbnOptions) (*scenemodel.Built, mcmbnReport, error) 
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

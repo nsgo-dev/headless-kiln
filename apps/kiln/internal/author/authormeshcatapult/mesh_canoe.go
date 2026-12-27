@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -359,7 +360,7 @@ func BuildMeshCanoe(opts MeshCanoeOptions) (*scenemodel.Built, MeshCanoeReport, 
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
-				Indices:   md.sm.indices,
+				Indices:   authorwinding.FaceOutward(md.sm.positions, md.sm.normals, md.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -955,16 +956,16 @@ func mcnoAddDeckPlates(m *mcnoSubmesh, spec mcnoHullSpec, startU float64, tank b
 			if tank {
 				// Top deck face of buoyant aluminum end tank.
 				if endSign > 0 {
-					mcnoAddQuadFlat(m, l0, r0, r1, l1)
+					mcnoAddQuadFlat(m, l0, l1, r1, r0)
 				} else {
-					mcnoAddQuadFlat(m, l1, r1, r0, l0)
+					mcnoAddQuadFlat(m, l1, l0, r0, r1)
 				}
 			} else {
 				// Solid thin deck plate (top + bottom).
 				if endSign > 0 {
-					mcnoAddQuadFlat(m, l0, r0, r1, l1)
+					mcnoAddQuadFlat(m, l0, l1, r1, r0)
 				} else {
-					mcnoAddQuadFlat(m, l1, r1, r0, l0)
+					mcnoAddQuadFlat(m, l1, l0, r0, r1)
 				}
 				bl0 := mcnoVec3{l0.x, l0.y - thick, l0.z}
 				br0 := mcnoVec3{r0.x, r0.y - thick, r0.z}
@@ -986,9 +987,9 @@ func mcnoAddDeckPlates(m *mcnoSubmesh, spec mcnoHullSpec, startU float64, tank b
 			lBot := spec.innerPoint(uB, 0.20, -1)
 			rBot := spec.innerPoint(uB, 0.20, 1)
 			if endSign > 0 {
-				mcnoAddQuadFlat(m, lBot, rBot, rTop, lTop)
+				mcnoAddQuadFlat(m, lBot, lTop, rTop, rBot)
 			} else {
-				mcnoAddQuadFlat(m, rBot, lBot, lTop, rTop)
+				mcnoAddQuadFlat(m, rBot, rTop, lTop, lBot)
 			}
 		} else {
 			thick := 0.016

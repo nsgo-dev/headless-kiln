@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -349,7 +350,8 @@ func BuildMeshRaft(opts MeshRaftOptions) (*scenemodel.Built, MeshRaftReport, err
 			Metallic:  pal.hullMetal,
 		},
 		{
-			Name: "raft_rope",
+			Name:        "raft_rope",
+			DoubleSided: true,
 			BaseColor: math3d.Vec4{
 				X: float32(cfg.ropeColor[0]),
 				Y: float32(cfg.ropeColor[1]),
@@ -360,7 +362,8 @@ func BuildMeshRaft(opts MeshRaftOptions) (*scenemodel.Built, MeshRaftReport, err
 			Metallic:  pal.ropeMetal,
 		},
 		{
-			Name: "raft_sail",
+			Name:        "raft_sail",
+			DoubleSided: true,
 			BaseColor: math3d.Vec4{
 				X: float32(cfg.sailColor[0]),
 				Y: float32(cfg.sailColor[1]),
@@ -410,7 +413,7 @@ func BuildMeshRaft(opts MeshRaftOptions) (*scenemodel.Built, MeshRaftReport, err
 				Positions: b.positions,
 				Normals:   b.normals,
 				UVs:       b.uvs,
-				Indices:   b.indices,
+				Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -871,10 +874,10 @@ func mrftAddEllipsoid(m *mrftSubmesh, center mrftVec3, rx, ry, rz float64, uSegs
 			vc := m.AddVertex(p11.x, p11.y, p11.z, n11.x, n11.y, n11.z, u1, v1)
 			vd := m.AddVertex(p01.x, p01.y, p01.z, n01.x, n01.y, n01.z, u0, v1)
 			if iv > 0 {
-				m.AddTri(va, vc, vb)
+				m.AddTri(va, vb, vc)
 			}
 			if iv < vSegs-1 {
-				m.AddTri(va, vd, vc)
+				m.AddTri(va, vc, vd)
 			}
 		}
 	}

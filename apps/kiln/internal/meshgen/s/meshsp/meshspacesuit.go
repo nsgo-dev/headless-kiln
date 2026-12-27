@@ -1182,8 +1182,8 @@ func (m *msspSubmesh) addTorusY(cx, cy, cz, majorR, minorR float64, majorSegs, m
 			b := base + uint32((i+1)*stride+j)
 			c := base + uint32((i+1)*stride+j+1)
 			d := base + uint32(i*stride+j+1)
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }

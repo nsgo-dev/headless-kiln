@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -456,7 +457,7 @@ func (m *maltsSubmesh) addCylinder(cx, y0, y1, cz, rBottom, rTop float64, segs i
 		ringT[i] = m.addVertex(cx+rTop*ca, y1, cz+rTop*sa, nx, ny, nz, u, h)
 	}
 	for i := 0; i < segs; i++ {
-		m.addQuad(ringB[i], ringB[i+1], ringT[i+1], ringT[i])
+		m.addQuad(ringB[i], ringT[i], ringT[i+1], ringB[i+1])
 	}
 	if capBottom && rBottom > 1e-6 {
 		center := m.addVertex(cx, y0, cz, 0, -1, 0, 0.5, 0.5)
@@ -531,7 +532,7 @@ func (m *maltsSubmesh) addCylinderBetween(ax, ay, az, bx, by, bz, rA, rB float64
 				pts[i] = m.addVertex(ax+rA*rx, ay+rA*ry, az+rA*rz, -ux, -uy, -uz, 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(cA, pts[i], pts[i+1])
+				m.addTri(cA, pts[i+1], pts[i])
 			}
 		}
 		if rB > 1e-6 {
@@ -546,7 +547,7 @@ func (m *maltsSubmesh) addCylinderBetween(ax, ay, az, bx, by, bz, rA, rB float64
 				pts[i] = m.addVertex(bx+rB*rx, by+rB*ry, bz+rB*rz, ux, uy, uz, 0.5+0.5*ca, 0.5+0.5*sa)
 			}
 			for i := 0; i < segs; i++ {
-				m.addTri(cB, pts[i+1], pts[i])
+				m.addTri(cB, pts[i], pts[i+1])
 			}
 		}
 	}
@@ -588,7 +589,7 @@ func (m *maltsSubmesh) addLathe(cx, yBase, cz float64, profile [][2]float64, seg
 	}
 	for j := 0; j < len(profile)-1; j++ {
 		for i := 0; i < segs; i++ {
-			m.addQuad(rings[j][i], rings[j][i+1], rings[j+1][i+1], rings[j+1][i])
+			m.addQuad(rings[j][i], rings[j+1][i], rings[j+1][i+1], rings[j][i+1])
 		}
 	}
 	if capBottom && profile[0][0] > 1e-4 {
@@ -1280,11 +1281,12 @@ func maltsMaterials(style string, lit bool) [maltsSlotCount]scenemodel.Material 
 			AlphaMode: render3d.AlphaOpaque,
 		}
 		mats[maltsSlotDetail] = scenemodel.Material{
-			Name:      "altar_crimson_antependium",
-			BaseColor: math3d.Vec4{X: 0.48, Y: 0.05, Z: 0.08, W: 1},
-			Roughness: 0.84,
-			Metallic:  0.0,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "altar_crimson_antependium",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.48, Y: 0.05, Z: 0.08, W: 1},
+			Roughness:   0.84,
+			Metallic:    0.0,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 		mats[maltsSlotMetal] = scenemodel.Material{
 			Name:      "altar_gilded_gold",
@@ -1598,7 +1600,7 @@ func maltsBuildScene(opts maltsOptions) (*scenemodel.Built, maltsReport, error) 
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

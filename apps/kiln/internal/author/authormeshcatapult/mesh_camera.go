@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -414,7 +415,8 @@ func BuildCamera(opts MeshCameraOptions) (*scenemodel.Built, MeshCameraReport, e
 			name: "camera_body",
 			sm:   out.body,
 			mat: scenemodel.Material{
-				Name: "camera_body",
+				Name:        "camera_body",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.bodyColor[0]),
 					Y: float32(cfg.bodyColor[1]),
@@ -505,7 +507,7 @@ func BuildCamera(opts MeshCameraOptions) (*scenemodel.Built, MeshCameraReport, e
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
-				Indices:   md.sm.indices,
+				Indices:   authorwinding.FaceOutward(md.sm.positions, md.sm.normals, md.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

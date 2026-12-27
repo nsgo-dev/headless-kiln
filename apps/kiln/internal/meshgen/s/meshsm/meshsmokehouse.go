@@ -1625,10 +1625,10 @@ func (sm *msmkSubmesh) addEllipsoid(center math3d.Vec3, rx, ry, rz float64, segs
 			c := a + stride
 			d := c + 1
 			if iv > 0 {
-				sm.indices = append(sm.indices, a, c, b)
+				sm.indices = append(sm.indices, a, b, c)
 			}
 			if iv < segsV-1 {
-				sm.indices = append(sm.indices, b, c, d)
+				sm.indices = append(sm.indices, b, d, c)
 			}
 		}
 	}

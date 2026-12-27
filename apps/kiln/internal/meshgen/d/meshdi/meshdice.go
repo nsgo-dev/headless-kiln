@@ -1414,7 +1414,7 @@ func mdicAddTorusRing(s *mdicSubmesh, center math3d.Vec3, majorR, minorR float64
 		for j := 0; j < tubeSegs; j++ {
 			a := base + uint32(i)*stride + uint32(j)
 			b := a + stride
-			s.indices = append(s.indices, a, b, b+1, a, b+1, a+1)
+			s.indices = append(s.indices, a, b+1, b, a, a+1, b+1)
 		}
 	}
 }

@@ -982,20 +982,20 @@ func (b *mchsBuilder) addArchedLid(cx, y0, cz, sx, sz, archH float64, segs int, 
 		// +X cap (outward normal +X)
 		b.AddTri(
 			[3]float64{x1, y0, cz},
-			[3]float64{x1, outerY[i], outerZ[i]},
 			[3]float64{x1, outerY[i+1], outerZ[i+1]},
+			[3]float64{x1, outerY[i], outerZ[i]},
 			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i)/float64(segs)), math.Sin(math.Pi * float64(i) / float64(segs))},
 			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i+1)/float64(segs)), math.Sin(math.Pi * float64(i+1) / float64(segs))},
+			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i)/float64(segs)), math.Sin(math.Pi * float64(i) / float64(segs))},
 		)
 		// -X cap (outward normal -X)
 		b.AddTri(
 			[3]float64{x0, y0, cz},
-			[3]float64{x0, outerY[i+1], outerZ[i+1]},
 			[3]float64{x0, outerY[i], outerZ[i]},
+			[3]float64{x0, outerY[i+1], outerZ[i+1]},
 			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i+1)/float64(segs)), math.Sin(math.Pi * float64(i+1) / float64(segs))},
 			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i)/float64(segs)), math.Sin(math.Pi * float64(i) / float64(segs))},
+			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i+1)/float64(segs)), math.Sin(math.Pi * float64(i+1) / float64(segs))},
 		)
 	}
 
@@ -1073,18 +1073,18 @@ func (b *mchsBuilder) addArchBand(cx, y0, cz, bandW, sz, archH, thick float64, s
 		// +X side wall.
 		b.AddQuad(
 			[3]float64{x1, inY[i], inZ[i]},
-			[3]float64{x1, outY[i], outZ[i]},
-			[3]float64{x1, outY[i+1], outZ[i+1]},
 			[3]float64{x1, inY[i+1], inZ[i+1]},
-			uv00, uv10, uv11, uv01,
+			[3]float64{x1, outY[i+1], outZ[i+1]},
+			[3]float64{x1, outY[i], outZ[i]},
+			uv00, uv01, uv11, uv10,
 		)
 		// -X side wall.
 		b.AddQuad(
 			[3]float64{x0, outY[i], outZ[i]},
-			[3]float64{x0, inY[i], inZ[i]},
-			[3]float64{x0, inY[i+1], inZ[i+1]},
 			[3]float64{x0, outY[i+1], outZ[i+1]},
-			uv00, uv10, uv11, uv01,
+			[3]float64{x0, inY[i+1], inZ[i+1]},
+			[3]float64{x0, inY[i], inZ[i]},
+			uv00, uv01, uv11, uv10,
 		)
 	}
 }
@@ -1125,11 +1125,11 @@ func (b *mchsBuilder) addPyramidalLid(cx, y0, cz, sx, sz, lidH, topInset float64
 	b.AddQuad([3]float64{bx1, y0, bz0}, [3]float64{bx1, y0, bz1}, [3]float64{ix1, y0, iz1}, [3]float64{ix1, y0, iz0}, uv00, uv10, uv11, uv01)
 	b.AddQuad([3]float64{bx0, y0, bz1}, [3]float64{bx0, y0, bz0}, [3]float64{ix0, y0, iz0}, [3]float64{ix0, y0, iz1}, uv00, uv10, uv11, uv01)
 	// Inner recess walls & ceiling (-Y).
-	b.AddQuad([3]float64{ix1, y0, iz1}, [3]float64{ix0, y0, iz1}, [3]float64{ix0, iy1, iz1}, [3]float64{ix1, iy1, iz1}, uv00, uv10, uv11, uv01)
-	b.AddQuad([3]float64{ix0, y0, iz0}, [3]float64{ix1, y0, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix0, iy1, iz0}, uv00, uv10, uv11, uv01)
-	b.AddQuad([3]float64{ix1, y0, iz0}, [3]float64{ix1, y0, iz1}, [3]float64{ix1, iy1, iz1}, [3]float64{ix1, iy1, iz0}, uv00, uv10, uv11, uv01)
-	b.AddQuad([3]float64{ix0, y0, iz1}, [3]float64{ix0, y0, iz0}, [3]float64{ix0, iy1, iz0}, [3]float64{ix0, iy1, iz1}, uv00, uv10, uv11, uv01)
-	b.AddQuad([3]float64{ix0, iy1, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix1, iy1, iz1}, [3]float64{ix0, iy1, iz1}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{ix1, y0, iz1}, [3]float64{ix1, iy1, iz1}, [3]float64{ix0, iy1, iz1}, [3]float64{ix0, y0, iz1}, uv00, uv01, uv11, uv10)
+	b.AddQuad([3]float64{ix0, y0, iz0}, [3]float64{ix0, iy1, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix1, y0, iz0}, uv00, uv01, uv11, uv10)
+	b.AddQuad([3]float64{ix1, y0, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix1, iy1, iz1}, [3]float64{ix1, y0, iz1}, uv00, uv01, uv11, uv10)
+	b.AddQuad([3]float64{ix0, y0, iz1}, [3]float64{ix0, iy1, iz1}, [3]float64{ix0, iy1, iz0}, [3]float64{ix0, y0, iz0}, uv00, uv01, uv11, uv10)
+	b.AddQuad([3]float64{ix0, iy1, iz0}, [3]float64{ix0, iy1, iz1}, [3]float64{ix1, iy1, iz1}, [3]float64{ix1, iy1, iz0}, uv00, uv01, uv11, uv10)
 }
 
 func (b *mchsBuilder) addFlatLid(cx, y0, cz, sx, sz, lidH float64, hollow bool, wallT float64) {
@@ -1174,9 +1174,9 @@ func (b *mchsBuilder) AddCylinderX(cx, cy, cz, length, radius float64, segs int)
 			uv00, uv10, uv11, uv01,
 		)
 		// +X cap.
-		b.AddTri([3]float64{x1, cy, cz}, [3]float64{x1, y0, z0}, [3]float64{x1, y1, z1}, uv00, uv10, uv11)
+		b.AddTri([3]float64{x1, cy, cz}, [3]float64{x1, y1, z1}, [3]float64{x1, y0, z0}, uv00, uv11, uv10)
 		// -X cap.
-		b.AddTri([3]float64{x0, cy, cz}, [3]float64{x0, y1, z1}, [3]float64{x0, y0, z0}, uv00, uv10, uv11)
+		b.AddTri([3]float64{x0, cy, cz}, [3]float64{x0, y0, z0}, [3]float64{x0, y1, z1}, uv00, uv11, uv10)
 	}
 }
 

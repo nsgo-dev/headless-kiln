@@ -554,8 +554,8 @@ func mktsAddTube(m *mktsSubmesh, pts []mktsVec3, radius float64, segs int) {
 			b := rings[i][s+1]
 			c := rings[i+1][s+1]
 			d := rings[i+1][s]
-			m.addTri(a, c, b)
-			m.addTri(a, d, c)
+			m.addTri(a, b, c)
+			m.addTri(a, c, d)
 		}
 	}
 }
@@ -1212,7 +1212,7 @@ func mktsBuildDrapedRectFuton(m *mktsSubmesh, halfW, halfD, baseY, topY float64,
 		}
 	}
 
-	mktsAddSmoothGrid(m, pts, uvs, true)
+	mktsAddSmoothGrid(m, pts, uvs, false)
 }
 
 // mktsBuildRoundKotatsu builds a circular kotatsu with radial pleated futon and round beveled tabletop.
@@ -1281,7 +1281,7 @@ func mktsBuildRoundKotatsu(mats *mktsMats, radius, h, topThick, baseY float64, r
 			uvs[r][i] = [2]float64{float64(i) / float64(segsTheta) * 4.0, t * 2.5}
 		}
 	}
-	mktsAddSmoothGrid(mats.futon, pts, uvs, true)
+	mktsAddSmoothGrid(mats.futon, pts, uvs, false)
 
 	// Beveled circular wooden tabletop via lathe profile.
 	yBot := baseY + h - topThick

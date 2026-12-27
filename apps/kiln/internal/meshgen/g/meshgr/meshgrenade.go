@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -422,10 +423,11 @@ func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 		{
 			sub: mats.band,
 			mat: scenemodel.Material{
-				Name:      "grenade_band",
-				BaseColor: math3d.Vec4{X: float32(pal.bandColor[0]), Y: float32(pal.bandColor[1]), Z: float32(pal.bandColor[2]), W: 1},
-				Roughness: 0.45,
-				Metallic:  0.08,
+				Name:        "grenade_band",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.bandColor[0]), Y: float32(pal.bandColor[1]), Z: float32(pal.bandColor[2]), W: 1},
+				Roughness:   0.45,
+				Metallic:    0.08,
 			},
 		},
 		{
@@ -487,7 +489,7 @@ func mgrnBuild(opts mgrnOptions) (*scenemodel.Built, mgrnReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

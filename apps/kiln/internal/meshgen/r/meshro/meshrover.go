@@ -467,11 +467,11 @@ func mrvrAddDish(s *mrvrSubmesh, base, dir mrvrVec3, radius, depth float64, segs
 				cIdx := grid[r+1][i+1]
 				d := grid[r+1][i]
 				if side == 0 {
-					s.addTri(a, b, cIdx)
-					s.addTri(a, cIdx, d)
-				} else {
 					s.addTri(a, cIdx, b)
 					s.addTri(a, d, cIdx)
+				} else {
+					s.addTri(a, b, cIdx)
+					s.addTri(a, cIdx, d)
 				}
 			}
 		}

@@ -264,10 +264,11 @@ func mcybkBuildPalette(style, neon string, lit bool) mcybkPalette {
 			Metallic:  0.34,
 		},
 		chrome: scenemodel.Material{
-			Name:      "cyberbike_chrome",
-			BaseColor: math3d.Vec4{X: 0.76, Y: 0.80, Z: 0.84, W: 1},
-			Roughness: 0.20,
-			Metallic:  0.94,
+			Name:        "cyberbike_chrome",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.76, Y: 0.80, Z: 0.84, W: 1},
+			Roughness:   0.20,
+			Metallic:    0.94,
 		},
 		rubber: scenemodel.Material{
 			Name:      "cyberbike_rubber",
@@ -1403,7 +1404,7 @@ func (s *mcybkSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 		curr := ring(float64(i) / float64(segs))
 		for j := 0; j < 4; j++ {
 			jn := (j + 1) % 4
-			s.addQuad(prev[j], prev[jn], curr[jn], curr[j])
+			s.addQuad(prev[j], curr[j], curr[jn], prev[jn])
 		}
 		prev = curr
 	}
@@ -1436,11 +1437,11 @@ func (s *mcybkSubmesh) addDiscY(cx, cy, cz, innerR, outerR, height float64, segs
 	for i := 0; i < segs; i++ {
 		in := (i + 1) % segs
 		// Outer wall.
-		s.addQuad(pt(i, outerR, -hy), pt(in, outerR, -hy), pt(in, outerR, hy), pt(i, outerR, hy))
+		s.addQuad(pt(i, outerR, -hy), pt(i, outerR, hy), pt(in, outerR, hy), pt(in, outerR, -hy))
 		// Inner wall.
 		s.addQuad(pt(in, innerR, -hy), pt(i, innerR, -hy), pt(i, innerR, hy), pt(in, innerR, hy))
 		// Top ring.
-		s.addQuad(pt(i, outerR, hy), pt(in, outerR, hy), pt(in, innerR, hy), pt(i, innerR, hy))
+		s.addQuad(pt(i, outerR, hy), pt(i, innerR, hy), pt(in, innerR, hy), pt(in, outerR, hy))
 		// Bottom ring.
 		s.addQuad(pt(in, outerR, -hy), pt(i, outerR, -hy), pt(i, innerR, -hy), pt(in, innerR, -hy))
 	}
@@ -1462,7 +1463,7 @@ func (s *mcybkSubmesh) addLoft(rings [][]math3d.Vec3, capStart, capEnd bool) {
 		}
 		for i := 0; i < n; i++ {
 			in := (i + 1) % n
-			s.addQuad(r0[i], r0[in], r1[in], r1[i])
+			s.addQuad(r0[i], r1[i], r1[in], r0[in])
 		}
 	}
 	if capStart {

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -490,7 +491,7 @@ func mhlgtBuild(opts mhlgtOptions) (*scenemodel.Built, mhlgtReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1385,10 +1386,10 @@ func (s *mhlgtSubmesh) addOrientedBeam(p0, p1 math3d.Vec3, width, thickness floa
 	b2 := pt(p1, 1, 1)
 	b3 := pt(p1, -1, 1)
 
-	s.addQuad(a0, a1, b1, b0)
-	s.addQuad(a1, a2, b2, b1)
+	s.addQuad(a0, b0, b1, a1)
+	s.addQuad(a1, b1, b2, a2)
 	s.addQuad(a2, a3, b3, b2)
-	s.addQuad(a3, a0, b0, b3)
+	s.addQuad(a3, b3, b0, a0)
 	s.addQuad(a3, a2, a1, a0)
 	s.addQuad(b0, b1, b2, b3)
 }
@@ -1416,7 +1417,7 @@ func (s *mhlgtSubmesh) addFrustumOffset(cx, cz, y0, y1, r0, r1 float64, sides in
 	c1 := math3d.Vec3{X: float32(cx), Y: float32(y1), Z: float32(cz)}
 	for i := 0; i < sides; i++ {
 		in := (i + 1) % sides
-		s.addQuad(ring0[i], ring0[in], ring1[in], ring1[i])
+		s.addQuad(ring0[i], ring1[i], ring1[in], ring0[in])
 		if r0 > 1e-6 {
 			s.addTri(c0, ring0[in], ring0[i])
 		}

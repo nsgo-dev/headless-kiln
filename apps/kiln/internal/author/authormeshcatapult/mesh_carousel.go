@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -368,7 +369,8 @@ func BuildMeshCarousel(opts MeshCarouselOptions) (*scenemodel.Built, MeshCarouse
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: sl.name,
+			Name:        sl.name,
+			DoubleSided: sl.name == "carousel_canopy_a" || sl.name == "carousel_canopy_b", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(sl.color[0]),
 				Y: float32(sl.color[1]),
@@ -384,7 +386,7 @@ func BuildMeshCarousel(opts MeshCarouselOptions) (*scenemodel.Built, MeshCarouse
 				Positions: sl.buf.positions,
 				Normals:   sl.buf.normals,
 				UVs:       sl.buf.uvs,
-				Indices:   sl.buf.indices,
+				Indices:   authorwinding.FaceOutward(sl.buf.positions, sl.buf.normals, sl.buf.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

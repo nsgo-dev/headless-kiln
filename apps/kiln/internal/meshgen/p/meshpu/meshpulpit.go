@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -679,8 +680,8 @@ func (b *mplptMeshBuilder) addTorus(cx, cy, cz, majorR, minorR float64, majSegs,
 	}
 	for i := range majSegs {
 		for j := range minSegs {
-			b.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
-			b.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+			b.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
+			b.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 		}
 	}
 }
@@ -742,8 +743,8 @@ func (b *mplptMeshBuilder) addTubePath(pts []math3d.Vec3, radius float64, segs i
 
 	for i := 0; i < nPts-1; i++ {
 		for j := range segs {
-			b.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
-			b.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+			b.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
+			b.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 		}
 	}
 
@@ -1650,7 +1651,7 @@ func mplptBuild(opts mplptOptions) (*scenemodel.Built, mplptReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
@@ -1688,7 +1689,7 @@ func mplptBuild(opts mplptOptions) (*scenemodel.Built, mplptReport, error) {
 				Metallic:    float32(sl.spec.metallic),
 				Emissive:    sl.spec.emissive,
 				AlphaMode:   sl.spec.alphaMode,
-				DoubleSided: sl.spec.doubleSided,
+				DoubleSided: sl.spec.doubleSided || sl.spec.name == "gilded_brass",
 			},
 		})
 		matNames = append(matNames, sl.spec.name)

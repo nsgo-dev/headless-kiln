@@ -214,7 +214,7 @@ func (s *mflsSubmesh) addVertex(pos, nrm math3d.Vec3, uv math3d.Vec2) uint32 {
 }
 
 func (s *mflsSubmesh) addTri(a, b, c uint32) {
-	s.indices = append(s.indices, a, b, c)
+	s.indices = append(s.indices, a, c, b)
 }
 
 func (s *mflsSubmesh) addQuad(a, b, c, d uint32) {
@@ -1560,7 +1560,7 @@ func mflsAddLatheAlongAxis(s *mflsSubmesh, origin, axis math3d.Vec3, profile [][
 			i10 := s.addVertex(p10, n1, math3d.Vec2{X: u1, Y: v0})
 			i11 := s.addVertex(p11, n1, math3d.Vec2{X: u1, Y: v1})
 			i01 := s.addVertex(p01, n0, math3d.Vec2{X: u0, Y: v1})
-			s.addQuad(i00, i01, i11, i10)
+			s.addQuad(i00, i10, i11, i01)
 		}
 	}
 }

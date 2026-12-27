@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -494,7 +495,7 @@ func mtnktxBuild(opts mtnktxOptions) (*scenemodel.Built, mtnktxReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1568,7 +1569,7 @@ func mtnktxAddLoftedPolygon(m *mtnktxSubmesh, rings [][][2]float64, ys []float64
 			p1 := [3]float64{rings[r][next][0], y0, rings[r][next][1]}
 			p2 := [3]float64{rings[r+1][next][0], y1, rings[r+1][next][1]}
 			p3 := [3]float64{rings[r+1][i][0], y1, rings[r+1][i][1]}
-			m.addQuad(p0, p3, p2, p1)
+			m.addQuad(p0, p1, p2, p3)
 		}
 	}
 	if capBottom {
@@ -1646,8 +1647,8 @@ func (m *mtnktxSubmesh) addCylinderX(x0, x1, cy, cz, radius float64, segs int, c
 		r1[i] = m.addVertex(x1, cy+sa*radius, cz+ca*radius, 0, sa, ca, 1, u)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(r0[i], r0[i+1], r1[i+1])
-		m.addTri(r0[i], r1[i+1], r1[i])
+		m.addTri(r0[i], r1[i+1], r0[i+1])
+		m.addTri(r0[i], r1[i], r1[i+1])
 	}
 	if capEnds {
 		m.addDiscX(x0, cy, cz, radius, -1, segs)
@@ -1676,8 +1677,8 @@ func (m *mtnktxSubmesh) addTaperedCylinderZ(cx, cy, z0, z1, r0, r1 float64, segs
 		ring1[i] = m.addVertex(cx+ca*r1, cy+sa*r1, z1, ca, sa, slope, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(ring0[i], ring1[i], ring1[i+1])
-		m.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.addTri(ring0[i], ring1[i+1], ring1[i])
+		m.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 	if capEnds {
 		m.addDiscZ(cx, cy, z0, r0, -1, segs)
@@ -1708,8 +1709,8 @@ func mtnktxAddOrientedCylinder(m *mtnktxSubmesh, x0, y0, z0, x1, y1, z1, r0, r1 
 		ring1[i] = m.addVertex(x1+nx*r1, y1+ny*r1, z1+nz*r1, nx, ny, nz, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(ring0[i], ring1[i], ring1[i+1])
-		m.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.addTri(ring0[i], ring1[i+1], ring1[i])
+		m.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 	// Cap ends.
 	c0 := m.addVertex(x0, y0, z0, -ax, -ay, -az, 0.5, 0.5)

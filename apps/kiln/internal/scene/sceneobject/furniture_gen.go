@@ -439,11 +439,12 @@ func BuildFurniture(spec FurnitureSpec) (*sceneclothedit1.Scene, FurnitureStats,
 		}
 
 		mat := scenemodel.Material{
-			Name:      sl.name,
-			BaseColor: sl.mat.Color,
-			Roughness: sl.mat.Roughness,
-			Metallic:  sl.mat.Metallic,
-			Emissive:  sl.mat.Emissive,
+			Name:        sl.name,
+			DoubleSided: sl.name == "metal", // seen from both sides
+			BaseColor:   sl.mat.Color,
+			Roughness:   sl.mat.Roughness,
+			Metallic:    sl.mat.Metallic,
+			Emissive:    sl.mat.Emissive,
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

@@ -489,10 +489,10 @@ func (s *msplSubmesh) addSphere(c msplVec3, r float64, rings, segs int) {
 	for i := 0; i < rings; i++ {
 		for j := 0; j < segs; j++ {
 			if i > 0 {
-				s.addTri(grid[i][j], grid[i+1][j], grid[i][j+1])
+				s.addTri(grid[i][j], grid[i][j+1], grid[i+1][j])
 			}
 			if i < rings-1 {
-				s.addTri(grid[i][j+1], grid[i+1][j], grid[i+1][j+1])
+				s.addTri(grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 			}
 		}
 	}

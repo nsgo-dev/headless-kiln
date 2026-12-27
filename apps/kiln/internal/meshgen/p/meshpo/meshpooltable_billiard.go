@@ -1257,12 +1257,12 @@ func mbldrAddStrut(s *mbldrSubmesh, p0, p1 math3d.Vec3, width, height float64) {
 	negRight := math3d.Vec3{X: -right.X, Y: -right.Y, Z: -right.Z}
 	negFwd := math3d.Vec3{X: -fwd.X, Y: -fwd.Y, Z: -fwd.Z}
 
-	s.addQuad(a01, b01, b11, a11, up, u0, u1, u2, u3)
-	s.addQuad(a10, b10, b00, a00, negUp, u0, u1, u2, u3)
-	s.addQuad(a10, a11, b11, b10, right, u0, u1, u2, u3)
-	s.addQuad(b00, b01, a01, a00, negRight, u0, u1, u2, u3)
-	s.addQuad(a00, a01, a11, a10, negFwd, u0, u1, u2, u3)
-	s.addQuad(b10, b11, b01, b00, fwd, u0, u1, u2, u3)
+	s.addQuad(a01, a11, b11, b01, up, u0, u3, u2, u1)
+	s.addQuad(a10, a00, b00, b10, negUp, u0, u3, u2, u1)
+	s.addQuad(a10, b10, b11, a11, right, u0, u3, u2, u1)
+	s.addQuad(b00, a00, a01, b01, negRight, u0, u3, u2, u1)
+	s.addQuad(a00, a10, a11, a01, negFwd, u0, u3, u2, u1)
+	s.addQuad(b10, b00, b01, b11, fwd, u0, u3, u2, u1)
 }
 
 func mbldrAddTaperedRod(s *mbldrSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, segs int) {
@@ -1306,7 +1306,7 @@ func mbldrAddTaperedRod(s *mbldrSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, seg
 	}
 	for i := 0; i < segs; i++ {
 		i0 := base + uint32(i*2)
-		s.indices = append(s.indices, i0, i0+2, i0+3, i0, i0+3, i0+1)
+		s.indices = append(s.indices, i0, i0+3, i0+2, i0, i0+1, i0+3)
 	}
 
 	// End caps.
@@ -1328,7 +1328,7 @@ func mbldrAddTaperedRod(s *mbldrSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, seg
 		s.uvs = append(s.uvs, math3d.Vec2{X: 0.5 + 0.5*ca, Y: 0.5 + 0.5*sa})
 	}
 	for i := 0; i < segs; i++ {
-		s.indices = append(s.indices, c0, c0+1+uint32(i+1), c0+1+uint32(i))
+		s.indices = append(s.indices, c0, c0+1+uint32(i), c0+1+uint32(i+1))
 	}
 
 	c1 := uint32(len(s.positions))
@@ -1348,7 +1348,7 @@ func mbldrAddTaperedRod(s *mbldrSubmesh, p0, p1 math3d.Vec3, r0, r1 float64, seg
 		s.uvs = append(s.uvs, math3d.Vec2{X: 0.5 + 0.5*ca, Y: 0.5 + 0.5*sa})
 	}
 	for i := 0; i < segs; i++ {
-		s.indices = append(s.indices, c1, c1+1+uint32(i), c1+1+uint32(i+1))
+		s.indices = append(s.indices, c1, c1+1+uint32(i+1), c1+1+uint32(i))
 	}
 }
 
@@ -1465,7 +1465,7 @@ func mbldrAddUVSphere(s *mbldrSubmesh, cx, cy, cz, r float64, segs, rings int) {
 		for i := 0; i < segs; i++ {
 			a := base + uint32(j)*stride + uint32(i)
 			b := a + stride
-			s.indices = append(s.indices, a, b, a+1, a+1, b, b+1)
+			s.indices = append(s.indices, a, a+1, b, a+1, b+1, b)
 		}
 	}
 }

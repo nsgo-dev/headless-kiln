@@ -352,10 +352,11 @@ func BuildMeshFactory(opts MeshFactoryOptions) (*scenemodel.Built, MeshFactoryRe
 			Metallic:  cfg.palette.wallMetal,
 		},
 		mfctSlotRoof: {
-			Name:      "factory_roof",
-			BaseColor: math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
-			Roughness: cfg.palette.roofRough,
-			Metallic:  cfg.palette.roofMetal,
+			Name:        "factory_roof",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
+			Roughness:   cfg.palette.roofRough,
+			Metallic:    cfg.palette.roofMetal,
 		},
 		mfctSlotMetal: {
 			Name:      "factory_metal",

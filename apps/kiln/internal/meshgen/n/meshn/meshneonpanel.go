@@ -407,10 +407,10 @@ func (m *mnnpSubmesh) addSphere(center mnnpVec3, radius float64, slices, stacks 
 			c := rings[st+1][sl+1]
 			d := rings[st][sl+1]
 			if st != 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if st != stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -358,7 +359,8 @@ func mctaBuild(opts mctaOptions) (*scenemodel.Built, mctaReport, error) {
 	pal := mctaPaletteForStone(cfg.stone)
 
 	stoneMat := scenemodel.Material{
-		Name: "gothic_" + cfg.stone,
+		Name:        "gothic_" + cfg.stone,
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(pal.primaryRGB[0]),
 			Y: float32(pal.primaryRGB[1]),
@@ -482,7 +484,7 @@ func mctaBuild(opts mctaOptions) (*scenemodel.Built, mctaReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1448,7 +1450,7 @@ func mctaAddHangingLantern(m *mctaSceneMeshes, cx, topY, cz, chainLen, scale flo
 		v1 := m.gold.addVertex(px1, cageBotY+scale*0.04, pz1, nx, 0, nz, 1, 0)
 		v2 := m.gold.addVertex(px1, bodyTopY-roofH-scale*0.04, pz1, nx, 0, nz, 1, 1)
 		v3 := m.gold.addVertex(px0, bodyTopY-roofH-scale*0.04, pz0, nx, 0, nz, 0, 1)
-		m.gold.addQuad(v0, v1, v2, v3)
+		m.gold.addQuad(v0, v3, v2, v1)
 	}
 
 	// Interior wax candle stub and warm glowing emissive candle flame.
@@ -1851,7 +1853,7 @@ func mctaAddSphere(m *mctaSubmesh, cx, cy, cz, rx, ry, rz float64, stacks, slice
 	}
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
-			m.addQuad(rings[i][j], rings[i+1][j], rings[i+1][j+1], rings[i][j+1])
+			m.addQuad(rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j])
 		}
 	}
 }
@@ -1911,7 +1913,7 @@ func mctaAddTube(m *mctaSubmesh, pts [][3]float64, radii []float64, radialSegs i
 
 	for i := 0; i < n-1; i++ {
 		for s := 0; s < radialSegs; s++ {
-			m.addQuad(rings[i][s], rings[i+1][s], rings[i+1][s+1], rings[i][s+1])
+			m.addQuad(rings[i][s], rings[i][s+1], rings[i+1][s+1], rings[i+1][s])
 		}
 	}
 	if capStart && radii[0] > 1e-6 {

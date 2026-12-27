@@ -1859,7 +1859,7 @@ func mblcAddCylinderX(s *mblcSubmesh, x0, x1, cy, cz, radius float64, segs int) 
 		nL := math3d.Vec3{X: -1, Y: 0, Z: 0}
 		s.normals = append(s.normals, nL, nL, nL)
 		s.uvs = append(s.uvs, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: float32(0.5 + 0.5*c1), Y: float32(0.5 + 0.5*s1)}, math3d.Vec2{X: float32(0.5 + 0.5*c0), Y: float32(0.5 + 0.5*s0)})
-		s.indices = append(s.indices, base, base+1, base+2)
+		s.indices = append(s.indices, base, base+2, base+1)
 
 		base = uint32(len(s.positions))
 		s.positions = append(s.positions,
@@ -1870,6 +1870,6 @@ func mblcAddCylinderX(s *mblcSubmesh, x0, x1, cy, cz, radius float64, segs int) 
 		nR := math3d.Vec3{X: 1, Y: 0, Z: 0}
 		s.normals = append(s.normals, nR, nR, nR)
 		s.uvs = append(s.uvs, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: float32(0.5 + 0.5*c0), Y: float32(0.5 + 0.5*s0)}, math3d.Vec2{X: float32(0.5 + 0.5*c1), Y: float32(0.5 + 0.5*s1)})
-		s.indices = append(s.indices, base, base+1, base+2)
+		s.indices = append(s.indices, base, base+2, base+1)
 	}
 }

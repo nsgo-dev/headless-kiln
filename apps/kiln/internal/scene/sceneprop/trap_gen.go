@@ -1378,9 +1378,9 @@ func buildTrapSpinningBlade(base, hazard *trapPartSet, s, pivotY float64, rng *P
 		tip := [3]float64{math.Cos(aTip) * (outerR + toothJitter), math.Sin(aTip) * (outerR + toothJitter), 0}
 
 		// Front face, back face, leading edge, trailing edge (CCW outward normals).
-		hazard.blade.addFacetedTri(p0F, p1F, tip)
-		hazard.blade.addFacetedTri(p1B, p0B, tip)
-		hazard.blade.addFacetedTri(p1F, p1B, tip)
-		hazard.blade.addFacetedTri(p0B, p0F, tip)
+		hazard.blade.addFacetedTri(p1F, p0F, tip)
+		hazard.blade.addFacetedTri(p0B, p1B, tip)
+		hazard.blade.addFacetedTri(p1B, p1F, tip)
+		hazard.blade.addFacetedTri(p0F, p0B, tip)
 	}
 }

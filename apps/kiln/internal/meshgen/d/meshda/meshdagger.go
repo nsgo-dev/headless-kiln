@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1319,10 +1320,11 @@ func mdgrMaterialPalette(finish, preset string) [5]scenemodel.Material {
 
 	return [5]scenemodel.Material{
 		{
-			Name:      "dagger_blade",
-			BaseColor: math3d.Vec4{X: sp.bladeColor[0], Y: sp.bladeColor[1], Z: sp.bladeColor[2], W: 1.0},
-			Metallic:  sp.bladeMetal,
-			Roughness: sp.bladeRough,
+			Name:        "dagger_blade",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: sp.bladeColor[0], Y: sp.bladeColor[1], Z: sp.bladeColor[2], W: 1.0},
+			Metallic:    sp.bladeMetal,
+			Roughness:   sp.bladeRough,
 		},
 		{
 			Name:      "dagger_metal",
@@ -1331,10 +1333,11 @@ func mdgrMaterialPalette(finish, preset string) [5]scenemodel.Material {
 			Roughness: sp.metalRough,
 		},
 		{
-			Name:      "dagger_grip",
-			BaseColor: math3d.Vec4{X: sp.gripColor[0], Y: sp.gripColor[1], Z: sp.gripColor[2], W: 1.0},
-			Metallic:  0.0,
-			Roughness: sp.gripRough,
+			Name:        "dagger_grip",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: sp.gripColor[0], Y: sp.gripColor[1], Z: sp.gripColor[2], W: 1.0},
+			Metallic:    0.0,
+			Roughness:   sp.gripRough,
 		},
 		{
 			Name:      "dagger_scabbard",
@@ -1448,7 +1451,7 @@ func mdgrBuildScene(opts mdgrOptions) (*scenemodel.Built, mdgrReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

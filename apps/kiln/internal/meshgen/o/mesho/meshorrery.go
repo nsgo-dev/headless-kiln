@@ -1007,8 +1007,8 @@ func morrAddArchRib(b *morrBuilder, center [3]float64, radius, tubeR, angleY flo
 			v10 := grid[i+1][j]
 			v01 := grid[i][j+1]
 			v11 := grid[i+1][j+1]
-			b.addTri(v00, v01, v10)
-			b.addTri(v10, v01, v11)
+			b.addTri(v00, v10, v01)
+			b.addTri(v10, v11, v01)
 		}
 	}
 }
@@ -1238,7 +1238,7 @@ func (b *morrBuilder) addLathe(profile [][2]float64, sides int, yOffset float64)
 	}
 	for i := 0; i < nPts-1; i++ {
 		for j := 0; j < sides; j++ {
-			b.addQuad(rings[i][j], rings[i][j+1], rings[i+1][j+1], rings[i+1][j])
+			b.addQuad(rings[i][j], rings[i+1][j], rings[i+1][j+1], rings[i][j+1])
 		}
 	}
 
@@ -1253,7 +1253,7 @@ func (b *morrBuilder) addLathe(profile [][2]float64, sides int, yOffset float64)
 			capV[j] = b.addVert([3]float64{ca * rBot, yBot, sa * rBot}, [3]float64{0, -1, 0}, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for j := 0; j < sides; j++ {
-			b.addTri(cID, capV[j+1], capV[j])
+			b.addTri(cID, capV[j], capV[j+1])
 		}
 	}
 	if rTop := profile[nPts-1][0]; rTop > 1e-6 {
@@ -1266,7 +1266,7 @@ func (b *morrBuilder) addLathe(profile [][2]float64, sides int, yOffset float64)
 			capV[j] = b.addVert([3]float64{ca * rTop, yTop, sa * rTop}, [3]float64{0, 1, 0}, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for j := 0; j < sides; j++ {
-			b.addTri(cID, capV[j], capV[j+1])
+			b.addTri(cID, capV[j+1], capV[j])
 		}
 	}
 }
@@ -1302,7 +1302,7 @@ func (b *morrBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltZ f
 	}
 	for i := 0; i < segs; i++ {
 		for j := 0; j < tubeSegs; j++ {
-			b.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			b.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }
@@ -1331,7 +1331,7 @@ func (b *morrBuilder) addBandRing(center [3]float64, innerR, outerR, height, til
 			rowB[i] = b.addVert(pB, n, u, 1)
 		}
 		for i := 0; i < segs; i++ {
-			b.addQuad(rowA[i], rowA[i+1], rowB[i+1], rowB[i])
+			b.addQuad(rowA[i], rowB[i], rowB[i+1], rowA[i+1])
 		}
 	}
 

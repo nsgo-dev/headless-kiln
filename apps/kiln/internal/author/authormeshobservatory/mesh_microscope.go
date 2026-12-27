@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -427,12 +428,13 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 		AlphaMode: render3d.AlphaOpaque,
 	}
 	stageMat := scenemodel.Material{
-		Name:      "microscope_stage",
-		BaseColor: math3d.Vec4{X: cfg.stageLin[0], Y: cfg.stageLin[1], Z: cfg.stageLin[2], W: 1},
-		Metallic:  cfg.spec.stageMetal,
-		Roughness: cfg.spec.stageRough,
-		IOR:       1.5,
-		AlphaMode: render3d.AlphaOpaque,
+		Name:        "microscope_stage",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: cfg.stageLin[0], Y: cfg.stageLin[1], Z: cfg.stageLin[2], W: 1},
+		Metallic:    cfg.spec.stageMetal,
+		Roughness:   cfg.spec.stageRough,
+		IOR:         1.5,
+		AlphaMode:   render3d.AlphaOpaque,
 	}
 	glassAlpha := float32(0.36)
 	if cfg.preset == MeshMicroscopeSciFi {
@@ -491,7 +493,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 				Positions: bk.sm.positions,
 				Normals:   bk.sm.normals,
 				UVs:       bk.sm.uvs,
-				Indices:   bk.sm.indices,
+				Indices:   authorwinding.FaceOutward(bk.sm.positions, bk.sm.normals, bk.sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1068,7 +1070,7 @@ func mmcrAddRectSweep(m *mmcrSubmesh, pts []mmcrVec3, widths, depths []float64, 
 			fn := (f + 1) % 4
 			u0 := float64(f) / 4.0
 			u1 := float64(f+1) / 4.0
-			m.AddFlatQuad(r0[f], r0[fn], r1[fn], r1[f], u0, v0, u1, v1)
+			m.AddFlatQuad(r0[fn], r0[f], r1[f], r1[fn], u1, v0, u0, v1)
 		}
 	}
 	if capStart {

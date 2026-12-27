@@ -475,7 +475,7 @@ func (b *msttMeshBuilder) AddTubeBetween(p0, p1 [3]float64, r0, r1 float64, segs
 	}
 	for i := range segs {
 		j := (i + 1) % segs
-		b.AddQuad(ring0[j], ring0[i], ring1[i], ring1[j], 1.0)
+		b.AddQuad(ring0[j], ring1[j], ring1[i], ring0[i], 1.0)
 		if capped {
 			b.AddTri(p0, ring0[i], ring0[j], 1.0)
 			b.AddTri(p1, ring1[j], ring1[i], 1.0)
@@ -1152,11 +1152,12 @@ func BuildMeshStatue(opts MeshStatueOptions) (*scenemodel.Built, MeshStatueRepor
 		}
 
 		mat := scenemodel.Material{
-			Name:      sl.name,
-			BaseColor: sl.color,
-			Roughness: sl.roughness,
-			Metallic:  sl.metallic,
-			Emissive:  sl.emissive,
+			Name:        sl.name,
+			DoubleSided: sl.name == "statue_accent", // seen from both sides
+			BaseColor:   sl.color,
+			Roughness:   sl.roughness,
+			Metallic:    sl.metallic,
+			Emissive:    sl.emissive,
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

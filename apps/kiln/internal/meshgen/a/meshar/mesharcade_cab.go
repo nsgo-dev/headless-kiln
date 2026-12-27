@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -480,10 +481,11 @@ func marbMaterials(style string, rng *marbRNG) marbMaterialSet {
 
 	return marbMaterialSet{
 		cabinet: scenemodel.Material{
-			Name:      "cabinet_lacquer",
-			BaseColor: marbVec4(cabRGB),
-			Metallic:  cabMetal,
-			Roughness: cabRough,
+			Name:        "cabinet_lacquer",
+			DoubleSided: true,
+			BaseColor:   marbVec4(cabRGB),
+			Metallic:    cabMetal,
+			Roughness:   cabRough,
 		},
 		accent: scenemodel.Material{
 			Name:      "trim_accent",
@@ -1275,7 +1277,7 @@ func (b *marbBuilder) toMesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 	}
 }
 

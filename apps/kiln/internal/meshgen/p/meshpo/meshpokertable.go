@@ -463,7 +463,7 @@ func mpkrtMaterials(style string, lit bool) [10]scenemodel.Material {
 		{Name: "poker_felt", BaseColor: feltCol, Metallic: 0.0, Roughness: 0.92},
 		{Name: "poker_rail", BaseColor: railCol, Metallic: 0.03, Roughness: railRough},
 		{Name: "poker_wood", BaseColor: woodCol, Metallic: 0.04, Roughness: woodRough},
-		{Name: "poker_metal", BaseColor: metalCol, Metallic: 0.90, Roughness: metalRough},
+		{Name: "poker_metal", DoubleSided: true, BaseColor: metalCol, Metallic: 0.90, Roughness: metalRough},
 		{Name: "poker_trim", BaseColor: trimCol, Metallic: trimMetallic, Roughness: trimRough},
 		{Name: "poker_ivory", BaseColor: ivoryCol, Metallic: 0.02, Roughness: 0.56},
 		{Name: "poker_chip_red", BaseColor: chipRedCol, Metallic: 0.03, Roughness: 0.52},
@@ -1556,7 +1556,7 @@ func (b *mpkrtBuilder) addSphere(center [3]float64, radius float64, slices, stac
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1668,7 +1668,7 @@ func (b *mpkrtBuilder) addLathe(profile [][2]float64, sides int, center [3]float
 			c := a + 1
 			d := a + stride + 1
 			e := a + stride
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1705,7 +1705,7 @@ func (b *mpkrtBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -244,7 +245,7 @@ func mdrlrBuild(opts mdrlrOptions) (*scenemodel.Built, mdrlrReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -469,10 +470,11 @@ func mdrlrMaterialDefs(preset string, lit bool, mats *mdrlrMaterials) []mdrlrMat
 		{
 			sub: mats.steel,
 			mat: scenemodel.Material{
-				Name:      "drillrig_steel",
-				BaseColor: steelColor,
-				Roughness: steelRough,
-				Metallic:  steelMetal,
+				Name:        "drillrig_steel",
+				DoubleSided: true,
+				BaseColor:   steelColor,
+				Roughness:   steelRough,
+				Metallic:    steelMetal,
 			},
 		},
 		{
@@ -506,11 +508,12 @@ func mdrlrMaterialDefs(preset string, lit bool, mats *mdrlrMaterials) []mdrlrMat
 		{
 			sub: mats.energy,
 			mat: scenemodel.Material{
-				Name:      "drillrig_energy",
-				BaseColor: energyBase,
-				Roughness: 0.18,
-				Metallic:  0.12,
-				Emissive:  energyEmissive,
+				Name:        "drillrig_energy",
+				DoubleSided: true,
+				BaseColor:   energyBase,
+				Roughness:   0.18,
+				Metallic:    0.12,
+				Emissive:    energyEmissive,
 			},
 		},
 	}
@@ -1156,7 +1159,7 @@ func mdrlrAddHelicalAuger(sub *mdrlrSubmesh, base math3d.Vec3, height, innerR, o
 		o0 := mdrlrV3(bx+c0*outerR, y0+thick*0.5, bz+s0*outerR)
 		o1 := mdrlrV3(bx+c1*outerR, y1+thick*0.5, bz+s1*outerR)
 		i1 := mdrlrV3(bx+c1*innerR, y1+thick*0.5, bz+s1*innerR)
-		mdrlrAddQuad(sub, i0, o0, o1, i1, t0, t1)
+		mdrlrAddQuad(sub, i0, i1, o1, o0, t1, t0)
 
 		// Bottom ribbon quad (reversed winding).
 		bi0 := mdrlrV3(bx+c0*innerR, y0-thick*0.5, bz+s0*innerR)
@@ -1418,7 +1421,7 @@ func mdrlrAddCylBetween(sub *mdrlrSubmesh, a, b math3d.Vec3, rA, rB float64, seg
 		i1 := sub.addVertex(p1, n1, u1, 0)
 		i2 := sub.addVertex(p2, n1, u1, 1)
 		i3 := sub.addVertex(p3, n0, u0, 1)
-		sub.indices = append(sub.indices, i0, i2, i1, i0, i3, i2)
+		sub.indices = append(sub.indices, i0, i1, i2, i0, i2, i3)
 	}
 
 	if rA > 1e-6 {
@@ -1429,7 +1432,7 @@ func mdrlrAddCylBetween(sub *mdrlrSubmesh, a, b math3d.Vec3, rA, rB float64, seg
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(a, rA, ang0), negY, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(a, rA, ang1), negY, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v0, v1)
+			sub.indices = append(sub.indices, cIdx, v1, v0)
 		}
 	}
 
@@ -1440,7 +1443,7 @@ func mdrlrAddCylBetween(sub *mdrlrSubmesh, a, b math3d.Vec3, rA, rB float64, seg
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(b, rB, ang0), yAxis, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(b, rB, ang1), yAxis, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v1, v0)
+			sub.indices = append(sub.indices, cIdx, v0, v1)
 		}
 	}
 }
@@ -1488,13 +1491,13 @@ func mdrlrAddHollowRing(sub *mdrlrSubmesh, center, axis math3d.Vec3, rOut, rIn, 
 		o1 := sub.addVertex(ob1, n1, u1, 0)
 		o2 := sub.addVertex(of1, n1, u1, 1)
 		o3 := sub.addVertex(of0, n0, u0, 1)
-		sub.indices = append(sub.indices, o0, o2, o1, o0, o3, o2)
+		sub.indices = append(sub.indices, o0, o1, o2, o0, o2, o3)
 
 		nI0 := sub.addVertex(ib0, in0, u0, 0)
 		nI1 := sub.addVertex(ib1, in1, u1, 0)
 		nI2 := sub.addVertex(if1, in1, u1, 1)
 		nI3 := sub.addVertex(if0, in0, u0, 1)
-		sub.indices = append(sub.indices, nI0, nI1, nI2, nI0, nI2, nI3)
+		sub.indices = append(sub.indices, nI0, nI2, nI1, nI0, nI3, nI2)
 
 		f0 := sub.addVertex(if0, a, u0, 0)
 		f1 := sub.addVertex(if1, a, u1, 0)
@@ -1648,7 +1651,7 @@ func mdrlrAddTorus(sub *mdrlrSubmesh, center, axis math3d.Vec3, majorR, minorR f
 			i10 := sub.addVertex(p10, n10, u1, v0)
 			i11 := sub.addVertex(p11, n11, u1, v1)
 			i01 := sub.addVertex(p01, n01, u0, v1)
-			sub.indices = append(sub.indices, i00, i11, i10, i00, i01, i11)
+			sub.indices = append(sub.indices, i00, i10, i11, i00, i11, i01)
 		}
 	}
 }

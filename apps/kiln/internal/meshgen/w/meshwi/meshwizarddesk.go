@@ -1323,7 +1323,7 @@ func (b *mwzdBuilder) addSphere(center [3]float64, radius float64, slices, stack
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1464,7 +1464,7 @@ func (b *mwzdBuilder) addLathe(profile [][2]float64, sides int, center [3]float6
 			c := a + 1
 			d := a + stride + 1
 			e := a + stride
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1501,7 +1501,7 @@ func (b *mwzdBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY, 
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

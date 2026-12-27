@@ -462,10 +462,10 @@ func mnshAddSphere(m *mnshSubmesh, cx, cy, cz, rx, ry, rz float64, rings, segs i
 			i2 := i0 + stride
 			i3 := i2 + 1
 			if r > 0 {
-				m.indices = append(m.indices, i0, i2, i1)
+				m.indices = append(m.indices, i0, i1, i2)
 			}
 			if r < rings-1 {
-				m.indices = append(m.indices, i1, i2, i3)
+				m.indices = append(m.indices, i1, i3, i2)
 			}
 		}
 	}
@@ -505,7 +505,7 @@ func mnshAddTorusY(m *mnshSubmesh, cx, cy, cz, majorR, minorR float64, majorSegs
 			i1 := i0 + stride
 			i2 := i1 + 1
 			i3 := i0 + 1
-			m.indices = append(m.indices, i0, i1, i2, i0, i2, i3)
+			m.indices = append(m.indices, i0, i2, i1, i0, i3, i2)
 		}
 	}
 }

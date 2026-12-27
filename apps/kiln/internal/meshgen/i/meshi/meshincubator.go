@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -782,7 +783,7 @@ func mincAddPuddle(m *mincMesh, cx, y, cz, rx, rz, height float64, segs int, rng
 	}
 	for i := 0; i < segs; i++ {
 		i0 := rimBase + uint32(i*2)
-		m.addQuad(i0, i0+2, i0+3, i0+1)
+		m.addQuad(i0, i0+1, i0+3, i0+2)
 	}
 }
 
@@ -1651,7 +1652,7 @@ func mincBuild(opts mincOptions) (*scenemodel.Built, mincReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

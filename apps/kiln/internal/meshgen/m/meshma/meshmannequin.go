@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -431,22 +432,24 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 			name: "mannequin_secondary",
 			mesh: &bs.secondary,
 			mat: scenemodel.Material{
-				Name:      "mannequin_secondary",
-				BaseColor: math3d.Vec4{X: secLin[0], Y: secLin[1], Z: secLin[2], W: 1.0},
-				Roughness: cfg.spec.secondaryR,
-				Metallic:  cfg.spec.secondaryM,
-				AlphaMode: render3d.AlphaOpaque,
+				Name:        "mannequin_secondary",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: secLin[0], Y: secLin[1], Z: secLin[2], W: 1.0},
+				Roughness:   cfg.spec.secondaryR,
+				Metallic:    cfg.spec.secondaryM,
+				AlphaMode:   render3d.AlphaOpaque,
 			},
 		},
 		{
 			name: "mannequin_metal",
 			mesh: &bs.metal,
 			mat: scenemodel.Material{
-				Name:      "mannequin_metal",
-				BaseColor: math3d.Vec4{X: metalLin[0], Y: metalLin[1], Z: metalLin[2], W: 1.0},
-				Roughness: cfg.spec.metalR,
-				Metallic:  cfg.spec.metalM,
-				AlphaMode: render3d.AlphaOpaque,
+				Name:        "mannequin_metal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: metalLin[0], Y: metalLin[1], Z: metalLin[2], W: 1.0},
+				Roughness:   cfg.spec.metalR,
+				Metallic:    cfg.spec.metalM,
+				AlphaMode:   render3d.AlphaOpaque,
 			},
 		},
 		{
@@ -469,10 +472,11 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 			name: "mannequin_emissive",
 			mesh: &bs.emissive,
 			mat: scenemodel.Material{
-				Name:      "mannequin_emissive",
-				BaseColor: math3d.Vec4{X: emissiveLin[0], Y: emissiveLin[1], Z: emissiveLin[2], W: 1.0},
-				Roughness: 0.14,
-				Metallic:  0.05,
+				Name:        "mannequin_emissive",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: emissiveLin[0], Y: emissiveLin[1], Z: emissiveLin[2], W: 1.0},
+				Roughness:   0.14,
+				Metallic:    0.05,
 				Emissive: math3d.Vec3{
 					X: emissiveLin[0] * cfg.spec.emissiveGain,
 					Y: emissiveLin[1] * cfg.spec.emissiveGain,
@@ -500,7 +504,7 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 			Positions: sl.mesh.positions,
 			Normals:   sl.mesh.normals,
 			UVs:       sl.mesh.uvs,
-			Indices:   sl.mesh.indices,
+			Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 		}
 		for _, v := range m.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
@@ -1563,7 +1567,7 @@ func mmnqAddLoftRings(m *mmnqSubmesh, rings []mmnqRing, segs int, capBot, capTop
 
 	for ri := 0; ri < len(rings)-1; ri++ {
 		for si := 0; si < segs; si++ {
-			m.addQuad(rows[ri][si], rows[ri][si+1], rows[ri+1][si+1], rows[ri+1][si])
+			m.addQuad(rows[ri][si], rows[ri+1][si], rows[ri+1][si+1], rows[ri][si+1])
 		}
 	}
 
@@ -1577,7 +1581,7 @@ func mmnqAddLoftRings(m *mmnqSubmesh, rings []mmnqRing, segs int, capBot, capTop
 			ringV[si] = m.addVertex(pts[0][si], nDown, 0.5+0.5*math.Cos(ang), 0.5+0.5*math.Sin(ang))
 		}
 		for si := 0; si < segs; si++ {
-			m.addTri(cIdx, ringV[si+1], ringV[si])
+			m.addTri(cIdx, ringV[si], ringV[si+1])
 		}
 	}
 	if capTop {
@@ -1590,7 +1594,7 @@ func mmnqAddLoftRings(m *mmnqSubmesh, rings []mmnqRing, segs int, capBot, capTop
 			ringV[si] = m.addVertex(pts[len(rings)-1][si], nUp, 0.5+0.5*math.Cos(ang), 0.5+0.5*math.Sin(ang))
 		}
 		for si := 0; si < segs; si++ {
-			m.addTri(cIdx, ringV[si], ringV[si+1])
+			m.addTri(cIdx, ringV[si+1], ringV[si])
 		}
 	}
 }

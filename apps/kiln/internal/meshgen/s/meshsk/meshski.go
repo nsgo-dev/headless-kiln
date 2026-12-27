@@ -291,10 +291,11 @@ func mskiBuildMaterials(theme, preset string) [mskiMatCount]scenemodel.Material 
 			Roughness: 0.62,
 		},
 		mskiMatFabric: {
-			Name:      "gate_fabric",
-			BaseColor: math3d.Vec4{X: p.fabric[0], Y: p.fabric[1], Z: p.fabric[2], W: 1},
-			Metallic:  0.02,
-			Roughness: 0.78,
+			Name:        "gate_fabric",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: p.fabric[0], Y: p.fabric[1], Z: p.fabric[2], W: 1},
+			Metallic:    0.02,
+			Roughness:   0.78,
 		},
 		mskiMatTimber: {
 			Name:      "timber_rack",

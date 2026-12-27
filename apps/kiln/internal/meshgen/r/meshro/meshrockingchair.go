@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -765,7 +766,7 @@ func (b *mrckcMeshBuilder) addSweptTube(pts []math3d.Vec3, upHint math3d.Vec3, r
 			b.addVertex(pos, negT0, 0.5+0.5*sx, 0.5+0.5*sy)
 		}
 		for s := uint32(0); s < uint32(sides); s++ {
-			b.addTri(c0, base0+s, base0+s+1)
+			b.addTri(c0, base0+s+1, base0+s)
 		}
 
 		// End cap
@@ -781,7 +782,7 @@ func (b *mrckcMeshBuilder) addSweptTube(pts []math3d.Vec3, upHint math3d.Vec3, r
 			b.addVertex(pos, tEnd, 0.5+0.5*sx, 0.5+0.5*sy)
 		}
 		for s := uint32(0); s < uint32(sides); s++ {
-			b.addTri(c1, base1+s+1, base1+s)
+			b.addTri(c1, base1+s, base1+s+1)
 		}
 	}
 }
@@ -2269,7 +2270,7 @@ func mrckcBuild(opts mrckcOptions) (*scenemodel.Built, mrckcReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)

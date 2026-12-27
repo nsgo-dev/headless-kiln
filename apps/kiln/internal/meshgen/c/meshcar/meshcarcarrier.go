@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -305,7 +306,7 @@ func (s *mccrrSubmesh) addTube(p0, p1 math3d.Vec3, radius float64, segs int) {
 		ring1[i] = s.addVertex(mccrrAdd3(p1, off), radial, math3d.Vec2{X: float32(u), Y: 1})
 	}
 	for i := 0; i < segs; i++ {
-		s.indices = append(s.indices, ring0[i], ring1[i], ring1[i+1], ring0[i], ring1[i+1], ring0[i+1])
+		s.indices = append(s.indices, ring0[i], ring1[i+1], ring1[i], ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	// Start cap (-dir)
@@ -521,7 +522,7 @@ func mccrrBuildModel(opts mccrrOptions) (*scenemodel.Built, mccrrReport, error) 
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -377,7 +378,8 @@ func mmgmBuild(opts mmgmOptions) (*scenemodel.Built, mmgmReport, error) {
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: s.spec.name,
+			Name:        s.spec.name,
+			DoubleSided: s.spec.name == "mirror_obsidian_glass", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(s.spec.color[0]),
 				Y: float32(s.spec.color[1]),
@@ -397,7 +399,7 @@ func mmgmBuild(opts mmgmOptions) (*scenemodel.Built, mmgmReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1280,8 +1282,8 @@ func mmgmAddSphere(m *mmgmSubmesh, cx, cy, cz, rx, ry, rz float64, segs, rings i
 		for i := 0; i < segs; i++ {
 			a, b := grid[j][i], grid[j][i+1]
 			c, d := grid[j+1][i+1], grid[j+1][i]
-			m.addTri(a, c, b)
-			m.addTri(a, d, c)
+			m.addTri(a, b, c)
+			m.addTri(a, c, d)
 		}
 	}
 }
@@ -1484,11 +1486,11 @@ func mmgmAddOvalDisk(m *mmgmSubmesh, cx, cy, cz, rx, ry, domeZ float64, segs, ri
 			a, b := ringGrid[r][i], ringGrid[r][i+1]
 			c, d := ringGrid[r+1][i+1], ringGrid[r+1][i]
 			if faceNegZ {
-				m.addTri(a, c, b)
-				m.addTri(a, d, c)
-			} else {
 				m.addTri(a, b, c)
 				m.addTri(a, c, d)
+			} else {
+				m.addTri(a, c, b)
+				m.addTri(a, d, c)
 			}
 		}
 	}

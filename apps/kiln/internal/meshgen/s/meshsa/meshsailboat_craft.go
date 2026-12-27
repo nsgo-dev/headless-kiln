@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -353,7 +354,7 @@ func (b *mslbcMeshBuilder) addTubeSegment(p0, p1 math3d.Vec3, r0, r1 float64, se
 		}
 		for i := range segs {
 			j := (i + 1) % segs
-			b.idx = append(b.idx, c0, cap0[j], cap0[i])
+			b.idx = append(b.idx, c0, cap0[i], cap0[j])
 		}
 	}
 	if r1 > 1e-6 {
@@ -367,7 +368,7 @@ func (b *mslbcMeshBuilder) addTubeSegment(p0, p1 math3d.Vec3, r0, r1 float64, se
 		}
 		for i := range segs {
 			j := (i + 1) % segs
-			b.idx = append(b.idx, c1, cap1[i], cap1[j])
+			b.idx = append(b.idx, c1, cap1[j], cap1[i])
 		}
 	}
 }
@@ -801,7 +802,7 @@ func mslbcBuild(opts mslbcOptions) (*scenemodel.Built, mslbcReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
@@ -831,11 +832,12 @@ func mslbcBuild(opts mslbcOptions) (*scenemodel.Built, mslbcReport, error) {
 			MeshID:     idx,
 			MaterialID: idx,
 			Material: scenemodel.Material{
-				Name:      sl.spec.name,
-				BaseColor: sl.spec.color,
-				Roughness: float32(sl.spec.roughness),
-				Metallic:  float32(sl.spec.metallic),
-				Emissive:  sl.spec.emissive,
+				Name:        sl.spec.name,
+				DoubleSided: sl.spec.name == "dacron_sail" || sl.spec.name == "fiberglass_hull" || sl.spec.name == "tanbark_canvas", // seen from both sides
+				BaseColor:   sl.spec.color,
+				Roughness:   float32(sl.spec.roughness),
+				Metallic:    float32(sl.spec.metallic),
+				Emissive:    sl.spec.emissive,
 			},
 		})
 		matNames = append(matNames, sl.spec.name)

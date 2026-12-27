@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -276,7 +277,7 @@ func msxtBuild(opts msxtOptions) (*scenemodel.Built, msxtReport, error) {
 				Positions: entry.mesh.positions,
 				Normals:   entry.mesh.normals,
 				UVs:       entry.mesh.uvs,
-				Indices:   entry.mesh.indices,
+				Indices:   authorwinding.FaceOutward(entry.mesh.positions, entry.mesh.normals, entry.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

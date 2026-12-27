@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -349,7 +350,7 @@ func (b *mobdmMeshBuf) addAnnulus(cx, cz, y0, y1, rInner, rOuter float64, sides 
 		j := (i + 1) % sides
 		b.addQuad(bo[j], bo[i], to[i], to[j]) // outer wall
 		b.addQuad(bi[i], bi[j], ti[j], ti[i]) // inner wall
-		b.addQuad(ti[j], ti[i], to[i], to[j]) // top face
+		b.addQuad(ti[j], to[j], to[i], ti[i]) // top face
 		b.addQuad(bo[j], bo[i], bi[i], bi[j]) // bottom face
 	}
 }
@@ -584,7 +585,7 @@ func (b *mobdmMeshBuf) mesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 	}
 }
 
@@ -1332,10 +1333,11 @@ func mobdmBuild(opts mobdmOptions) (*scenemodel.Built, mobdmReport, error) {
 		Roughness: pal.towerRough,
 	}
 	domeMat := scenemodel.Material{
-		Name:      "observatory_dome",
-		BaseColor: mobdmSRGBToLinear(pal.domeRGB, 1.0),
-		Metallic:  pal.domeMetal,
-		Roughness: pal.domeRough,
+		Name:        "observatory_dome",
+		DoubleSided: true,
+		BaseColor:   mobdmSRGBToLinear(pal.domeRGB, 1.0),
+		Metallic:    pal.domeMetal,
+		Roughness:   pal.domeRough,
 	}
 	trimMat := scenemodel.Material{
 		Name:      "observatory_trim",
@@ -1350,10 +1352,11 @@ func mobdmBuild(opts mobdmOptions) (*scenemodel.Built, mobdmReport, error) {
 		Roughness: pal.shutterRough,
 	}
 	scopeMat := scenemodel.Material{
-		Name:      "observatory_telescope",
-		BaseColor: mobdmSRGBToLinear(pal.scopeRGB, 1.0),
-		Metallic:  pal.scopeMetal,
-		Roughness: pal.scopeRough,
+		Name:        "observatory_telescope",
+		DoubleSided: true,
+		BaseColor:   mobdmSRGBToLinear(pal.scopeRGB, 1.0),
+		Metallic:    pal.scopeMetal,
+		Roughness:   pal.scopeRough,
 	}
 	mountMat := scenemodel.Material{
 		Name:      "observatory_mount",

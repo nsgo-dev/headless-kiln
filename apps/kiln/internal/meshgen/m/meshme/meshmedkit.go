@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -623,8 +624,8 @@ func (m *mmdkSubmesh) addTube(pts []mmdkVec3, radius float64, radialSegs int) {
 			b := m.addVertex(rings[i][kn], norms[i][kn], u1, v0)
 			c := m.addVertex(rings[i+1][kn], norms[i+1][kn], u1, v1)
 			d := m.addVertex(rings[i+1][k], norms[i+1][k], u0, v1)
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -1418,7 +1419,7 @@ func mmdkBuildScene(opts mmdkOptions) (*scenemodel.Built, mmdkReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

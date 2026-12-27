@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -452,9 +453,9 @@ func (m *mswlSubmesh) addExtrudedProfileX(x0, x1 float64, prof [][2]float64) {
 		p1 := mswlV(x0, y1, z1)
 		p2 := mswlV(x1, y1, z1)
 		p3 := mswlV(x1, y0, z0)
-		m.addQuad(p0, p1, p2, p3,
-			mswlUV(0, vDist), mswlUV(0, vDist+segLen),
-			mswlUV(dx, vDist+segLen), mswlUV(dx, vDist))
+		m.addQuad(p0, p3, p2, p1,
+			mswlUV(0, vDist), mswlUV(dx, vDist),
+			mswlUV(dx, vDist+segLen), mswlUV(0, vDist+segLen))
 		vDist += segLen
 	}
 
@@ -474,11 +475,11 @@ func (m *mswlSubmesh) addExtrudedProfileX(x0, x1 float64, prof [][2]float64) {
 		z0, y0 := prof[i][0], prof[i][1]
 		z1, y1 := prof[j][0], prof[j][1]
 		// -X end cap (normal -X)
-		m.addTri(c0, mswlV(x0, y1, z1), mswlV(x0, y0, z0),
-			mswlUV(cz, cy), mswlUV(z1, y1), mswlUV(z0, y0))
-		// +X end cap (normal +X)
-		m.addTri(c1, mswlV(x1, y0, z0), mswlV(x1, y1, z1),
+		m.addTri(c0, mswlV(x0, y0, z0), mswlV(x0, y1, z1),
 			mswlUV(cz, cy), mswlUV(z0, y0), mswlUV(z1, y1))
+		// +X end cap (normal +X)
+		m.addTri(c1, mswlV(x1, y1, z1), mswlV(x1, y0, z0),
+			mswlUV(cz, cy), mswlUV(z1, y1), mswlUV(z0, y0))
 	}
 }
 
@@ -529,11 +530,11 @@ func (m *mswlSubmesh) addRock(center mswlVec, rx, ry, rz float64, rng *mswlRNG) 
 			p01 := grid[i][jn]
 			u0, u1 := float64(j)/float64(slices), float64(j+1)/float64(slices)
 			v0, v1 := float64(i)/float64(rings), float64(i+1)/float64(rings)
-			if i > 0 {
-				m.addTri(p00, p10, p11, mswlUV(u0, v0), mswlUV(u0, v1), mswlUV(u1, v1))
-			}
 			if i < rings-1 {
-				m.addTri(p00, p11, p01, mswlUV(u0, v0), mswlUV(u1, v1), mswlUV(u1, v0))
+				m.addTri(p00, p11, p10, mswlUV(u0, v0), mswlUV(u1, v1), mswlUV(u0, v1))
+			}
+			if i > 0 {
+				m.addTri(p00, p01, p11, mswlUV(u0, v0), mswlUV(u1, v0), mswlUV(u1, v1))
 			}
 		}
 	}
@@ -1257,7 +1258,7 @@ func mswlBuildModel(opts mswlOptions) (*scenemodel.Built, mswlReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

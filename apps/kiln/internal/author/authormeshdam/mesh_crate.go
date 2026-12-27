@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -287,7 +288,7 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 				Positions: sp.buf.positions,
 				Normals:   sp.buf.normals,
 				UVs:       sp.buf.uvs,
-				Indices:   sp.buf.indices,
+				Indices:   authorwinding.FaceOutward(sp.buf.positions, sp.buf.normals, sp.buf.indices),
 			},
 			MeshID:     uint32(i),
 			MaterialID: uint32(i),
@@ -1092,19 +1093,19 @@ func mcrtAddVaultedArch(buf *mcrtMeshBuf, x0, x1, baseY, archH, halfD float64, s
 
 		// +X cap (normal +1, 0, 0).
 		buf.AddTri(
-			centerRight, [3]float64{x1, y0, z0}, [3]float64{x1, y1, z1},
+			centerRight, [3]float64{x1, y1, z1}, [3]float64{x1, y0, z0},
 			[3]float64{1, 0, 0},
 			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(a0), math.Sin(a0)},
 			[2]float64{0.5 + 0.5*math.Cos(a1), math.Sin(a1)},
+			[2]float64{0.5 + 0.5*math.Cos(a0), math.Sin(a0)},
 		)
 		// -X cap (normal -1, 0, 0).
 		buf.AddTri(
-			centerLeft, [3]float64{x0, y1, z1}, [3]float64{x0, y0, z0},
+			centerLeft, [3]float64{x0, y0, z0}, [3]float64{x0, y1, z1},
 			[3]float64{-1, 0, 0},
 			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(a1), math.Sin(a1)},
 			[2]float64{0.5 + 0.5*math.Cos(a0), math.Sin(a0)},
+			[2]float64{0.5 + 0.5*math.Cos(a1), math.Sin(a1)},
 		)
 	}
 }
@@ -1132,15 +1133,15 @@ func mcrtAddVaultedStrap(buf *mcrtMeshBuf, x0, x1, baseY, innerH, innerHalfD, th
 
 		// +X side rim.
 		buf.AddQuad(
-			[3]float64{x1, iy0, iz0}, [3]float64{x1, oy0, oz0}, [3]float64{x1, oy1, oz1}, [3]float64{x1, iy1, iz1},
+			[3]float64{x1, iy0, iz0}, [3]float64{x1, iy1, iz1}, [3]float64{x1, oy1, oz1}, [3]float64{x1, oy0, oz0},
 			[3]float64{1, 0, 0},
-			[2]float64{0, t0}, [2]float64{thickness, t0}, [2]float64{thickness, t1}, [2]float64{0, t1},
+			[2]float64{0, t0}, [2]float64{0, t1}, [2]float64{thickness, t1}, [2]float64{thickness, t0},
 		)
 		// -X side rim.
 		buf.AddQuad(
-			[3]float64{x0, oy0, oz0}, [3]float64{x0, iy0, iz0}, [3]float64{x0, iy1, iz1}, [3]float64{x0, oy1, oz1},
+			[3]float64{x0, oy0, oz0}, [3]float64{x0, oy1, oz1}, [3]float64{x0, iy1, iz1}, [3]float64{x0, iy0, iz0},
 			[3]float64{-1, 0, 0},
-			[2]float64{0, t0}, [2]float64{thickness, t0}, [2]float64{thickness, t1}, [2]float64{0, t1},
+			[2]float64{0, t0}, [2]float64{0, t1}, [2]float64{thickness, t1}, [2]float64{thickness, t0},
 		)
 	}
 }

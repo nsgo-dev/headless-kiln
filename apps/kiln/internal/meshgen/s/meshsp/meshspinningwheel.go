@@ -1490,7 +1490,7 @@ func mspwAddWheelRim(m *mspwSubmesh, center, axis mspwVec3, radius, width, depth
 			r1[i] = m.addVertex(p1, n, tu, 1)
 		}
 		for i := 0; i < segs; i++ {
-			m.addQuad(r0[i], r1[i], r1[i+1], r0[i+1])
+			m.addQuad(r0[i], r0[i+1], r1[i+1], r1[i])
 		}
 	}
 }
@@ -1538,7 +1538,7 @@ func mspwAddEllipsoid(m *mspwSubmesh, center mspwVec3, rx, ry, rz float64, uSegs
 	}
 	for j := 0; j < vSegs; j++ {
 		for i := 0; i < uSegs; i++ {
-			m.addQuad(rings[j][i], rings[j+1][i], rings[j+1][i+1], rings[j][i+1])
+			m.addQuad(rings[j][i], rings[j][i+1], rings[j+1][i+1], rings[j+1][i])
 		}
 	}
 }

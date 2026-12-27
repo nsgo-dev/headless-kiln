@@ -1014,7 +1014,7 @@ func mlwmAddDome(sub *mlwmSubmesh, cx, cy, cz, rx, ry, rz float64, segs, rings i
 	}
 	for r := 0; r < rings; r++ {
 		for s := 0; s < segs; s++ {
-			sub.addQuad(grid[r][s], grid[r][s+1], grid[r+1][s+1], grid[r+1][s])
+			sub.addQuad(grid[r][s], grid[r+1][s], grid[r+1][s+1], grid[r][s+1])
 		}
 	}
 	// Bottom cap.

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -401,7 +402,7 @@ func mhprBuild(opts mhprOptions) (*scenemodel.Built, mhprReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1341,7 +1342,7 @@ func mhprAddCylinderZ(sm *mhprSubmesh, cx, cy, cz, radius, length float64, segs 
 	cF := mhprVec3{cx, cy, z1}
 	for i := 0; i < segs; i++ {
 		j := (i + 1) % segs
-		mhprAddQuad(sm, back[j], back[i], front[i], front[j])
+		mhprAddQuad(sm, back[j], front[j], front[i], back[i])
 		mhprAddTri(sm, cF, front[i], front[j])
 		mhprAddTri(sm, cB, back[j], back[i])
 	}

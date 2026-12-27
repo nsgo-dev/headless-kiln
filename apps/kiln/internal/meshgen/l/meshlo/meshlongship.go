@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -384,10 +385,11 @@ func mlngsBuild(opts mlngsOptions) (*scenemodel.Built, mlngsReport, error) {
 
 	makeMat := func(name string, rgb [3]float64, rough, metal float32) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: float32(rgb[0]), Y: float32(rgb[1]), Z: float32(rgb[2]), W: 1},
-			Roughness: rough,
-			Metallic:  metal,
+			Name:        name,
+			DoubleSided: name == "longship_iron" || name == "longship_oak_deck" || name == "longship_oak_hull" || name == "longship_sail_primary", // seen from both sides
+			BaseColor:   math3d.Vec4{X: float32(rgb[0]), Y: float32(rgb[1]), Z: float32(rgb[2]), W: 1},
+			Roughness:   rough,
+			Metallic:    metal,
 		}
 	}
 
@@ -419,7 +421,7 @@ func mlngsBuild(opts mlngsOptions) (*scenemodel.Built, mlngsReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -693,7 +695,7 @@ func mlngsBuildDeckAndFrames(b *mlngsBuilders, s mlngsHullSpec, opts mlngsOption
 			bB := [3]float64{b0[0], b0[1] - deckThick, b0[2]}
 			cB := [3]float64{c0[0], c0[1] - deckThick, c0[2]}
 			dB := [3]float64{d0[0], d0[1] - deckThick, d0[2]}
-			b.oakDeck.addQuadFlat(aB, bB, cB, dB)
+			b.oakDeck.addQuadFlat(aB, dB, cB, bB)
 		}
 	}
 

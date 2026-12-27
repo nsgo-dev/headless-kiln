@@ -314,7 +314,8 @@ func BuildMeshLighthouse(opts MeshLighthouseOptions) (*scenemodel.Built, MeshLig
 		}
 		matID := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: s.name,
+			Name:        s.name,
+			DoubleSided: s.name == "lighthouse_roof", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(s.color[0]),
 				Y: float32(s.color[1]),

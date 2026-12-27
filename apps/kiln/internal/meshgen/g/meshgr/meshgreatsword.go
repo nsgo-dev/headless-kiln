@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -569,7 +570,7 @@ func mgswBuild(opts mgswOptions) (*scenemodel.Built, mgswReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1216,7 +1217,7 @@ func mgswAddBlade(blade, fullerSub *mgswSubmesh, spec mgswBladeSpec, rng *mgswRN
 		})
 	}
 
-	// Each ring has 8 points around the cross-section (CCW when viewed from +Y):
+	// Each ring has 8 points around the cross-section (clockwise when viewed from +Y):
 	// 0: +X sharp edge
 	// 1: +X fuller shoulder on +Z face
 	// 2: center spine/fuller trough on +Z face
@@ -1335,8 +1336,8 @@ func mgswAddBlade(blade, fullerSub *mgswSubmesh, spec mgswBladeSpec, rng *mgswRN
 			}
 			u0 := float64(k) / 8.0
 			u1 := float64(k+1) / 8.0
-			// Outward normal: (p[k+1]-p[k]) x (pUp[k]-p[k]) points outward for CCW ring around +Y.
-			target.addQuad(ringPts[i][k], ringPts[i][kn], ringPts[i+1][kn], ringPts[i+1][k], u0, v0, u1, v1)
+			// The ring turns from +X to +Z, clockwise seen from +Y, so its faces start at kn to face outwards.
+			target.addQuad(ringPts[i][kn], ringPts[i][k], ringPts[i+1][k], ringPts[i+1][kn], u1, v0, u0, v1)
 		}
 	}
 
@@ -1344,7 +1345,7 @@ func mgswAddBlade(blade, fullerSub *mgswSubmesh, spec mgswBladeSpec, rng *mgswRN
 	baseCenter := mgswV(0, spec.baseY, 0)
 	for k := 0; k < 8; k++ {
 		kn := (k + 1) % 8
-		blade.addTri(baseCenter, ringPts[0][kn], ringPts[0][k], 0.5, 0.5, 1, 0, 0, 0)
+		blade.addTri(baseCenter, ringPts[0][k], ringPts[0][kn], 0.5, 0.5, 0, 0, 1, 0)
 	}
 
 	// Sharp apex tip at y = baseY + length.
@@ -1352,7 +1353,7 @@ func mgswAddBlade(blade, fullerSub *mgswSubmesh, spec mgswBladeSpec, rng *mgswRN
 	last := ringPts[rings-1]
 	for k := 0; k < 8; k++ {
 		kn := (k + 1) % 8
-		blade.addTri(last[k], last[kn], tip, float64(k)/8.0, 0.95, float64(k+1)/8.0, 0.95, 0.5, 1.0)
+		blade.addTri(last[kn], last[k], tip, float64(k+1)/8.0, 0.95, float64(k)/8.0, 0.95, 0.5, 1.0)
 	}
 }
 

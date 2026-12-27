@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -376,12 +377,12 @@ func (m *mgndbSubmesh) addOrientedBox(p0, p1 mgndbVec3, w, h float64, upHint mgn
 	c111 := mgndbAdd(mgndbAdd(p1, rw), uh)
 	c101 := mgndbSub(mgndbAdd(p1, rw), uh)
 
-	m.addQuad(c001, c101, c111, c011, right, 0, 0, length, h)
-	m.addQuad(c100, c000, c010, c110, mgndbMul(right, -1), 0, 0, length, h)
-	m.addQuad(c010, c011, c111, c110, trueUp, 0, 0, w, length)
+	m.addQuad(c101, c001, c011, c111, right, length, 0, 0, h)
+	m.addQuad(c000, c100, c110, c010, mgndbMul(right, -1), length, 0, 0, h)
+	m.addQuad(c011, c010, c110, c111, trueUp, w, 0, 0, length)
 	m.addQuad(c001, c000, c100, c101, mgndbMul(trueUp, -1), 0, 0, w, length)
-	m.addQuad(c101, c100, c110, c111, fwd, 0, 0, w, h)
-	m.addQuad(c000, c001, c011, c010, mgndbMul(fwd, -1), 0, 0, w, h)
+	m.addQuad(c100, c101, c111, c110, fwd, w, 0, 0, h)
+	m.addQuad(c001, c000, c010, c011, mgndbMul(fwd, -1), w, 0, 0, h)
 }
 
 func (m *mgndbSubmesh) addCylinderAlong(p0, p1 mgndbVec3, r0, r1 float64, segs int, cap0, cap1 bool) {
@@ -469,10 +470,10 @@ func (m *mgndbSubmesh) addSphere(center mgndbVec3, rx, ry, rz float64, stacks, s
 			a, b := grid[i][j], grid[i+1][j]
 			c, d := grid[i+1][j+1], grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -782,11 +783,11 @@ func mgndbBuildDeckSection(slots *mgndbSlots, hm mgndbHullMetrics, tStart, tEnd 
 		// Underside thickness
 		thick := 0.025
 		target.addQuadAuto(
-			mgndbV3(-w0, y0-thick, z0),
 			mgndbV3(w0, y0-thick, z0),
-			mgndbV3(w1, y1-thick, z1),
+			mgndbV3(-w0, y0-thick, z0),
 			mgndbV3(-w1, y1-thick, z1),
-			f0, 0, f1, 1,
+			mgndbV3(w1, y1-thick, z1),
+			f1, 0, f0, 1,
 		)
 	}
 }
@@ -1230,11 +1231,11 @@ func mgndbBuildFelzeCabin(slots *mgndbSlots, hm mgndbHullMetrics) {
 
 			// Outer arched drape surface
 			slots.drape.addQuadAuto(
-				mgndbV3(x0Out, y0Out, za),
 				mgndbV3(x0Out, y0Out, zb),
-				mgndbV3(x1Out, y1Out, zb),
+				mgndbV3(x0Out, y0Out, za),
 				mgndbV3(x1Out, y1Out, za),
-				f0, float64(j)/float64(archSegs), f1, float64(j+1)/float64(archSegs),
+				mgndbV3(x1Out, y1Out, zb),
+				f1, float64(j)/float64(archSegs), f0, float64(j+1)/float64(archSegs),
 			)
 			// Inner arched surface
 			slots.walnut.addQuadAuto(
@@ -1337,11 +1338,11 @@ func mgndbBuildFestivalCanopy(slots *mgndbSlots, hm mgndbHullMetrics, rng *mgndb
 
 			// Gold-brocade top canopy surface
 			slots.brocade.addQuadAuto(
-				mgndbV3(x0, y0a, za),
 				mgndbV3(x1, y1a, za),
-				mgndbV3(x1, y1b, zb),
+				mgndbV3(x0, y0a, za),
 				mgndbV3(x0, y0b, zb),
-				f0, float64(j)/float64(roofSegs), f1, float64(j+1)/float64(roofSegs),
+				mgndbV3(x1, y1b, zb),
+				f1, float64(j)/float64(roofSegs), f0, float64(j+1)/float64(roofSegs),
 			)
 			// Crimson velvet lining underneath
 			slots.velvet.addQuadAuto(
@@ -1503,10 +1504,11 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 		{
 			sub: slots.walnut,
 			mat: scenemodel.Material{
-				Name:      "gondolaboat_walnut_wood",
-				BaseColor: math3d.Vec4{X: 0.28, Y: 0.16, Z: 0.09, W: 1},
-				Roughness: 0.56,
-				Metallic:  0.02,
+				Name:        "gondolaboat_walnut_wood",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.28, Y: 0.16, Z: 0.09, W: 1},
+				Roughness:   0.56,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -1539,10 +1541,11 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 		{
 			sub: slots.drape,
 			mat: scenemodel.Material{
-				Name:      "gondolaboat_dark_drape",
-				BaseColor: math3d.Vec4{X: 0.08, Y: 0.075, Z: 0.09, W: 1},
-				Roughness: 0.86,
-				Metallic:  0.02,
+				Name:        "gondolaboat_dark_drape",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.08, Y: 0.075, Z: 0.09, W: 1},
+				Roughness:   0.86,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -1572,7 +1575,7 @@ func mgndbBuildGondolaBoat(opts mgndbOptions) (*scenemodel.Built, mgndbReport, e
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

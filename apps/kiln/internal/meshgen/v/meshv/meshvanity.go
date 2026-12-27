@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -744,8 +745,8 @@ func (sm *mvntySubmesh) addTubePath(pts [][3]float64, radii []float64, segs int)
 			v01 := rings[i][s+1]
 			v10 := rings[i+1][s]
 			v11 := rings[i+1][s+1]
-			sm.addTri(v00, v10, v11)
-			sm.addTri(v00, v11, v01)
+			sm.addTri(v00, v11, v10)
+			sm.addTri(v00, v01, v11)
 		}
 	}
 }
@@ -950,6 +951,7 @@ func mvntyMaterialsForStyle(style string, lit bool) map[string]scenemodel.Materi
 
 	mirrorMat := scenemodel.Material{
 		Name:               "mirror",
+		DoubleSided:        true,
 		BaseColor:          math3d.Vec4{X: 0.86, Y: 0.90, Z: 0.93, W: 1.0},
 		Roughness:          0.04,
 		Metallic:           0.96,
@@ -1718,7 +1720,7 @@ func mvntyBuildScene(opts mvntyOptions) (*scenemodel.Built, mvntyResult, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1439,27 +1440,30 @@ func mlomPropMaterial(preset string) scenemodel.Material {
 	switch preset {
 	case "viking":
 		return scenemodel.Material{
-			Name:      "loom_clay_weights",
-			BaseColor: math3d.Vec4{X: 0.60, Y: 0.34, Z: 0.22, W: 1},
-			Roughness: 0.86,
-			Metallic:  0.00,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "loom_clay_weights",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.60, Y: 0.34, Z: 0.22, W: 1},
+			Roughness:   0.86,
+			Metallic:    0.00,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	case "industrial":
 		return scenemodel.Material{
-			Name:      "loom_belt_cards",
-			BaseColor: math3d.Vec4{X: 0.42, Y: 0.28, Z: 0.16, W: 1},
-			Roughness: 0.74,
-			Metallic:  0.04,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "loom_belt_cards",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.42, Y: 0.28, Z: 0.16, W: 1},
+			Roughness:   0.74,
+			Metallic:    0.04,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	default:
 		return scenemodel.Material{
-			Name:      "loom_wicker_basket",
-			BaseColor: math3d.Vec4{X: 0.64, Y: 0.49, Z: 0.28, W: 1},
-			Roughness: 0.82,
-			Metallic:  0.00,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "loom_wicker_basket",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.64, Y: 0.49, Z: 0.28, W: 1},
+			Roughness:   0.82,
+			Metallic:    0.00,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	}
 }
@@ -1585,7 +1589,7 @@ func mlomBuild(opts mlomOptions) (*scenemodel.Built, mlomReport, error) {
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -406,28 +407,31 @@ func mtrbjMaterialDefs(style, matPreset string, lit bool, mats *mtrbjMaterials) 
 		{
 			sub: mats.nacelle,
 			mat: scenemodel.Material{
-				Name:      "turbine_nacelle",
-				BaseColor: pal.nacelleColor,
-				Roughness: pal.nacelleRough,
-				Metallic:  pal.nacelleMetal,
+				Name:        "turbine_nacelle",
+				DoubleSided: true,
+				BaseColor:   pal.nacelleColor,
+				Roughness:   pal.nacelleRough,
+				Metallic:    pal.nacelleMetal,
 			},
 		},
 		{
 			sub: mats.intakeLip,
 			mat: scenemodel.Material{
-				Name:      "turbine_intake_lip",
-				BaseColor: pal.lipColor,
-				Roughness: pal.lipRough,
-				Metallic:  pal.lipMetal,
+				Name:        "turbine_intake_lip",
+				DoubleSided: true,
+				BaseColor:   pal.lipColor,
+				Roughness:   pal.lipRough,
+				Metallic:    pal.lipMetal,
 			},
 		},
 		{
 			sub: mats.darkMetal,
 			mat: scenemodel.Material{
-				Name:      "turbine_core_casing",
-				BaseColor: pal.darkColor,
-				Roughness: pal.darkRough,
-				Metallic:  pal.darkMetal,
+				Name:        "turbine_core_casing",
+				DoubleSided: true,
+				BaseColor:   pal.darkColor,
+				Roughness:   pal.darkRough,
+				Metallic:    pal.darkMetal,
 			},
 		},
 		{
@@ -451,10 +455,11 @@ func mtrbjMaterialDefs(style, matPreset string, lit bool, mats *mtrbjMaterials) 
 		{
 			sub: mats.accent,
 			mat: scenemodel.Material{
-				Name:      "turbine_accent_trim",
-				BaseColor: pal.accentColor,
-				Roughness: pal.accentRough,
-				Metallic:  pal.accentMetal,
+				Name:        "turbine_accent_trim",
+				DoubleSided: true,
+				BaseColor:   pal.accentColor,
+				Roughness:   pal.accentRough,
+				Metallic:    pal.accentMetal,
 			},
 		},
 		{
@@ -575,7 +580,7 @@ func mtrbjBuild(opts mtrbjOptions) (*scenemodel.Built, mtrbjReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

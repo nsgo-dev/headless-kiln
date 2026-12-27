@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -455,10 +456,10 @@ func (s *mbgblSubmesh) addSphere(center mbgblVec3, radius float64, latSegs, lonS
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if i < latSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}
@@ -569,9 +570,9 @@ func (s *mbgblSubmesh) addStadiumCap(halfStraight, radius, y float64, arcSegs, s
 	}
 	for i := 0; i < len(pts)-1; i++ {
 		if topFace {
-			s.addTri(cIdx, ring[i+1], ring[i])
-		} else {
 			s.addTri(cIdx, ring[i], ring[i+1])
+		} else {
+			s.addTri(cIdx, ring[i+1], ring[i])
 		}
 	}
 }
@@ -1462,10 +1463,11 @@ func mbgblBuildScene(opts mbgblOptions) (*scenemodel.Built, mbgblReport, error) 
 		{
 			sub: mats.rubber,
 			mat: scenemodel.Material{
-				Name:      "baggagebelt_rubber",
-				BaseColor: math3d.Vec4{X: 0.08, Y: 0.08, Z: 0.09, W: 1.0},
-				Metallic:  0.02,
-				Roughness: 0.88,
+				Name:        "baggagebelt_rubber",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.08, Y: 0.08, Z: 0.09, W: 1.0},
+				Metallic:    0.02,
+				Roughness:   0.88,
 			},
 		},
 		{
@@ -1520,7 +1522,7 @@ func mbgblBuildScene(opts mbgblOptions) (*scenemodel.Built, mbgblReport, error) 
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.FaceOutward(md.sub.positions, md.sub.normals, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

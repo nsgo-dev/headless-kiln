@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -424,7 +425,7 @@ func moutpBuild(opts moutpOptions) (*scenemodel.Built, moutpReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1584,7 +1585,7 @@ func moutpAddCorrugatedQuonset(sm *moutpSubmesh, baseY, halfW, archH, z0, z1 flo
 			o10 := outerPt(s1, t0)
 			o11 := outerPt(s1, t1)
 			o01 := outerPt(s0, t1)
-			moutpAddQuad(sm, o00, o01, o11, o10, 0.25, 0.25)
+			moutpAddQuad(sm, o00, o10, o11, o01, 0.25, 0.25)
 
 			in00 := innerPt(s0, t0)
 			in10 := innerPt(s1, t0)
@@ -1598,8 +1599,8 @@ func moutpAddCorrugatedQuonset(sm *moutpSubmesh, baseY, halfW, archH, z0, z1 flo
 	for ia := 0; ia < archSegs; ia++ {
 		s0 := float64(ia) / float64(archSegs)
 		s1 := float64(ia+1) / float64(archSegs)
-		moutpAddQuad(sm, outerPt(s0, 1), innerPt(s0, 1), innerPt(s1, 1), outerPt(s1, 1), 0.2, thick)
-		moutpAddQuad(sm, innerPt(s0, 0), outerPt(s0, 0), outerPt(s1, 0), innerPt(s1, 0), 0.2, thick)
+		moutpAddQuad(sm, outerPt(s0, 1), outerPt(s1, 1), innerPt(s1, 1), innerPt(s0, 1), thick, 0.2)
+		moutpAddQuad(sm, innerPt(s0, 0), innerPt(s1, 0), outerPt(s1, 0), outerPt(s0, 0), thick, 0.2)
 	}
 }
 
@@ -1619,9 +1620,9 @@ func moutpAddQuonsetArchRib(sm *moutpSubmesh, baseY, halfW, archH, zCenter, ribD
 		in0b := moutpVec3{in0.x, in0.y, z1}
 		in1b := moutpVec3{in1.x, in1.y, z1}
 
-		moutpAddQuad(sm, o0, o0b, o1b, o1, ribDepth, 0.2)
-		moutpAddQuad(sm, in0, o0, o1, in1, 0.2, ribThick)
-		moutpAddQuad(sm, o0b, in0b, in1b, o1b, 0.2, ribThick)
+		moutpAddQuad(sm, o0, o1, o1b, o0b, 0.2, ribDepth)
+		moutpAddQuad(sm, in0, in1, o1, o0, ribThick, 0.2)
+		moutpAddQuad(sm, o0b, o1b, in1b, in0b, ribThick, 0.2)
 	}
 }
 

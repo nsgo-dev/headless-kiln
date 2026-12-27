@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -306,7 +307,8 @@ func BuildMeshConsole(opts MeshConsoleOptions) (*scenemodel.Built, MeshConsoleRe
 	}
 
 	chassisMat := scenemodel.Material{
-		Name: "console_chassis",
+		Name:        "console_chassis",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.chassisColor[0]),
 			Y: float32(cfg.chassisColor[1]),
@@ -406,7 +408,7 @@ func BuildMeshConsole(opts MeshConsoleOptions) (*scenemodel.Built, MeshConsoleRe
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

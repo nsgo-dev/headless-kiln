@@ -759,7 +759,7 @@ func (m *msprhSubmesh) addTubePath(t msprhTransform, pts [][3]float64, radii []f
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			m.addQuad(i0, i2, i3, i1)
+			m.addQuad(i0, i1, i3, i2)
 		}
 	}
 
@@ -777,7 +777,7 @@ func (m *msprhSubmesh) addTubePath(t msprhTransform, pts [][3]float64, radii []f
 			m.addVertex(t.point(px, py, pz), nStart, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for j := 0; j < segs; j++ {
-			m.addTri(center, ring+uint32(j), ring+uint32(j+1))
+			m.addTri(center, ring+uint32(j+1), ring+uint32(j))
 		}
 	}
 
@@ -795,7 +795,7 @@ func (m *msprhSubmesh) addTubePath(t msprhTransform, pts [][3]float64, radii []f
 			m.addVertex(t.point(px, py, pz), nEnd, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for j := 0; j < segs; j++ {
-			m.addTri(center, ring+uint32(j+1), ring+uint32(j))
+			m.addTri(center, ring+uint32(j), ring+uint32(j+1))
 		}
 	}
 }

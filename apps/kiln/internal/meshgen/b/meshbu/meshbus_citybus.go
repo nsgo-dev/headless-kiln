@@ -1529,7 +1529,7 @@ func (s *mctbsSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 		curr := ring(float64(i) / float64(segs))
 		for j := 0; j < 4; j++ {
 			jn := (j + 1) % 4
-			s.addQuad(prev[j], prev[jn], curr[jn], curr[j])
+			s.addQuad(prev[j], curr[j], curr[jn], prev[jn])
 		}
 		prev = curr
 	}
@@ -1561,7 +1561,7 @@ func (s *mctbsSubmesh) addDiscY(cx, cy, cz, innerR, outerR, height float64, segs
 		in := (i + 1) % segs
 		s.addQuad(pt(i, outerR, -hy), pt(in, outerR, -hy), pt(in, outerR, hy), pt(i, outerR, hy))
 		s.addQuad(pt(in, innerR, -hy), pt(i, innerR, -hy), pt(i, innerR, hy), pt(in, innerR, hy))
-		s.addQuad(pt(i, outerR, hy), pt(in, outerR, hy), pt(in, innerR, hy), pt(i, innerR, hy))
+		s.addQuad(pt(i, outerR, hy), pt(i, innerR, hy), pt(in, innerR, hy), pt(in, outerR, hy))
 		s.addQuad(pt(in, outerR, -hy), pt(i, outerR, -hy), pt(i, innerR, -hy), pt(in, innerR, -hy))
 	}
 }
@@ -1588,7 +1588,7 @@ func (s *mctbsSubmesh) addLoft(rings [][]math3d.Vec3, capStart, capEnd bool) {
 		c := mctbsRingCenter(rings[0])
 		for i := 0; i < n; i++ {
 			in := (i + 1) % n
-			s.addTri(c, rings[0][i], rings[0][in])
+			s.addTri(c, rings[0][in], rings[0][i])
 		}
 	}
 	if capEnd {
@@ -1596,7 +1596,7 @@ func (s *mctbsSubmesh) addLoft(rings [][]math3d.Vec3, capStart, capEnd bool) {
 		c := mctbsRingCenter(last)
 		for i := 0; i < n; i++ {
 			in := (i + 1) % n
-			s.addTri(c, last[in], last[i])
+			s.addTri(c, last[i], last[in])
 		}
 	}
 }

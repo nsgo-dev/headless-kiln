@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -466,7 +467,7 @@ func mfldtBuild(opts mfldtOptions) (*scenemodel.Built, mfldtReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1219,8 +1220,8 @@ func mfldtBuildPavilion(mats *mfldtMaterials, open bool, rng *mfldtRNG) {
 			mfldtV3(bx, cy+0.5*taperH, waveZ-0.008),
 		}
 	}
-	mats.emblem.addLoftedGrid(frontGrid, false)
-	mats.emblem.addLoftedGrid(backGrid, true)
+	mats.emblem.addLoftedGrid(frontGrid, true)
+	mats.emblem.addLoftedGrid(backGrid, false)
 }
 
 func mfldtAddPavilionEntrance(mats *mfldtMaterials, x0, z0, x1, z1, eaveY, thick float64, open bool) {
@@ -1428,9 +1429,9 @@ func (m *mfldtSubmesh) addLoftedGrid(grid [][]math3d.Vec3, flip bool) {
 			p11 := grid[i+1][j+1]
 			p01 := grid[i][j+1]
 			if flip {
-				m.addQuad(p00, p01, p11, p10, u0, v0, u1, v1)
-			} else {
 				m.addQuad(p00, p10, p11, p01, u0, v0, u1, v1)
+			} else {
+				m.addQuad(p10, p00, p01, p11, u1, v0, u0, v1)
 			}
 		}
 	}

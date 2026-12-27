@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -408,7 +409,7 @@ func mprglBuild(opts mprglOptions) (*scenemodel.Built, mprglReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1122,7 +1123,7 @@ func mprglAddChamferedPillar(sm *mprglSubmesh, cx, baseY, cz, width, height, cha
 		p1 := mprglVec3{cx + ring[j][0], y0, cz + ring[j][1]}
 		p2 := mprglVec3{cx + ring[j][0], y1, cz + ring[j][1]}
 		p3 := mprglVec3{cx + ring[i][0], y1, cz + ring[i][1]}
-		mprglAddQuad(sm, p0, p1, p2, p3)
+		mprglAddQuad(sm, p0, p3, p2, p1)
 	}
 	// Top and bottom caps.
 	topCenter := mprglVec3{cx, y1, cz}
@@ -1430,7 +1431,7 @@ func mprglAddTubePath(sm *mprglSubmesh, pts []mprglVec3, rStart, rEnd float64, s
 		r1 := rings[i+1]
 		for s := 0; s < segs; s++ {
 			sn := (s + 1) % segs
-			mprglAddQuad(sm, r0[s], r0[sn], r1[sn], r1[s])
+			mprglAddQuad(sm, r0[s], r1[s], r1[sn], r0[sn])
 		}
 	}
 }

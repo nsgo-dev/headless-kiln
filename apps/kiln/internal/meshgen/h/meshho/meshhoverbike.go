@@ -1465,7 +1465,7 @@ func mhvrbAddCylinder(sub *mhvrbSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 		i1 := sub.addVertex(p1, n1, u1, 0)
 		i2 := sub.addVertex(p2, n1, u1, 1)
 		i3 := sub.addVertex(p3, n0, u0, 1)
-		sub.indices = append(sub.indices, i0, i2, i1, i0, i3, i2)
+		sub.indices = append(sub.indices, i0, i1, i2, i0, i2, i3)
 	}
 
 	if capA && rA > 1e-6 {
@@ -1476,7 +1476,7 @@ func mhvrbAddCylinder(sub *mhvrbSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(a, rA, ang0), n, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(a, rA, ang1), n, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v0, v1)
+			sub.indices = append(sub.indices, cIdx, v1, v0)
 		}
 	}
 	if capB && rB > 1e-6 {
@@ -1486,7 +1486,7 @@ func mhvrbAddCylinder(sub *mhvrbSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(b, rB, ang0), yAxis, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(b, rB, ang1), yAxis, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v1, v0)
+			sub.indices = append(sub.indices, cIdx, v0, v1)
 		}
 	}
 }
@@ -1533,13 +1533,13 @@ func mhvrbAddHollowRing(sub *mhvrbSubmesh, center, axis math3d.Vec3, rOut, rIn, 
 		o1 := sub.addVertex(ob1, n1, u1, 0)
 		o2 := sub.addVertex(of1, n1, u1, 1)
 		o3 := sub.addVertex(of0, n0, u0, 1)
-		sub.indices = append(sub.indices, o0, o2, o1, o0, o3, o2)
+		sub.indices = append(sub.indices, o0, o1, o2, o0, o2, o3)
 
 		nI0 := sub.addVertex(ib0, in0, u0, 0)
 		nI1 := sub.addVertex(ib1, in1, u1, 0)
 		nI2 := sub.addVertex(if1, in1, u1, 1)
 		nI3 := sub.addVertex(if0, in0, u0, 1)
-		sub.indices = append(sub.indices, nI0, nI1, nI2, nI0, nI2, nI3)
+		sub.indices = append(sub.indices, nI0, nI2, nI1, nI0, nI3, nI2)
 
 		f0 := sub.addVertex(if0, a, u0, 0)
 		f1 := sub.addVertex(if1, a, u1, 0)
@@ -1641,7 +1641,7 @@ func mhvrbAddTorus(sub *mhvrbSubmesh, center, axis math3d.Vec3, majorR, minorR f
 			i10 := sub.addVertex(p10, n10, u1, v0)
 			i11 := sub.addVertex(p11, n11, u1, v1)
 			i01 := sub.addVertex(p01, n01, u0, v1)
-			sub.indices = append(sub.indices, i00, i11, i10, i00, i01, i11)
+			sub.indices = append(sub.indices, i00, i10, i11, i00, i11, i01)
 		}
 	}
 }
@@ -1677,7 +1677,7 @@ func mhvrbAddZLoft(sub *mhvrbSubmesh, stations []mhvrbZStation, segs int, capSta
 			i10 := sub.addVertex(p10, n1, u1, v0)
 			i11 := sub.addVertex(p11, n1, u1, v1)
 			i01 := sub.addVertex(p01, n0, u0, v1)
-			sub.indices = append(sub.indices, i00, i11, i10, i00, i01, i11)
+			sub.indices = append(sub.indices, i00, i10, i11, i00, i11, i01)
 		}
 	}
 

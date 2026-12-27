@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -249,7 +250,7 @@ func (s *mvrmSubmesh) addSmoothQuad(a, b, c, d, na, nb, nc, nd mvrmVec3, u0, v0,
 	ib := s.addVertex(b, mvrmNorm(nb), u1, v0)
 	ic := s.addVertex(c, mvrmNorm(nc), u1, v1)
 	id := s.addVertex(d, mvrmNorm(nd), u0, v1)
-	s.indices = append(s.indices, ia, ib, ic, ia, ic, id)
+	s.indices = append(s.indices, ia, ic, ib, ia, id, ic)
 }
 
 func (s *mvrmSubmesh) transform(fn func(p, n mvrmVec3) (mvrmVec3, mvrmVec3)) {
@@ -567,7 +568,7 @@ func mvrmBuild(opts mvrmOptions) (*scenemodel.Built, mvrmReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1304,9 +1305,9 @@ func mvrmAddLathe(s *mvrmSubmesh, profile [][2]float64, segs int) {
 			if r0 <= 1e-9 {
 				s.addTri(rings[i][k], rings[i+1][kn], rings[i+1][k], u0, v0, u1, v1, u0, v1)
 			} else if r1 <= 1e-9 {
-				s.addTri(rings[i][k], rings[i][kn], rings[i+1][k], u0, v0, u1, v0, u0, v1)
+				s.addTri(rings[i][k], rings[i+1][k], rings[i][kn], u0, v0, u0, v1, u1, v0)
 			} else {
-				s.addQuad(rings[i][k], rings[i][kn], rings[i+1][kn], rings[i+1][k], u0, v0, u1, v1)
+				s.addQuad(rings[i][kn], rings[i][k], rings[i+1][k], rings[i+1][kn], u1, v0, u0, v1)
 			}
 		}
 	}
@@ -1496,19 +1497,19 @@ func mvrmAddCurvedHood(outer, inner *mvrmSubmesh, spine []mvrmVec3, radii, halfA
 			u0 := float64(k) / float64(crossSteps)
 			u1 := float64(k+1) / float64(crossSteps)
 			// Outer skin.
-			outer.addQuad(outerGrid[i][k], outerGrid[i][k+1], outerGrid[i+1][k+1], outerGrid[i+1][k], u0, v0, u1, v1)
+			outer.addQuad(outerGrid[i][k+1], outerGrid[i][k], outerGrid[i+1][k], outerGrid[i+1][k+1], u1, v0, u0, v1)
 			// Inner lining (reversed winding).
-			inner.addQuad(innerGrid[i][k+1], innerGrid[i][k], innerGrid[i+1][k], innerGrid[i+1][k+1], u0, v0, u1, v1)
+			inner.addQuad(innerGrid[i][k], innerGrid[i][k+1], innerGrid[i+1][k+1], innerGrid[i+1][k], u1, v0, u0, v1)
 		}
 		// Left & right side rim caps.
-		outer.addQuad(innerGrid[i][0], outerGrid[i][0], outerGrid[i+1][0], innerGrid[i+1][0], 0, v0, 1, v1)
-		outer.addQuad(outerGrid[i][crossSteps], innerGrid[i][crossSteps], innerGrid[i+1][crossSteps], outerGrid[i+1][crossSteps], 0, v0, 1, v1)
+		outer.addQuad(outerGrid[i][0], innerGrid[i][0], innerGrid[i+1][0], outerGrid[i+1][0], 1, v0, 0, v1)
+		outer.addQuad(innerGrid[i][crossSteps], outerGrid[i][crossSteps], outerGrid[i+1][crossSteps], innerGrid[i+1][crossSteps], 1, v0, 0, v1)
 	}
 	// Front/bottom and top/crown end caps.
 	for k := 0; k < crossSteps; k++ {
 		u0 := float64(k) / float64(crossSteps)
 		u1 := float64(k+1) / float64(crossSteps)
-		outer.addQuad(outerGrid[0][k], innerGrid[0][k], innerGrid[0][k+1], outerGrid[0][k+1], u0, 0, u1, 1)
+		outer.addQuad(innerGrid[0][k], outerGrid[0][k], outerGrid[0][k+1], innerGrid[0][k+1], u1, 0, u0, 1)
 		outer.addQuad(innerGrid[n-1][k], outerGrid[n-1][k], outerGrid[n-1][k+1], innerGrid[n-1][k+1], u0, 0, u1, 1)
 	}
 }

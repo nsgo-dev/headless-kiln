@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -492,7 +493,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1786,7 +1787,7 @@ func mrtwAddSphere(sub *mrtwSubmesh, cx, cy, cz, r float64, segs, rings int) {
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			sub.indices = append(sub.indices, a, c, b, b, c, d)
+			sub.indices = append(sub.indices, a, b, c, b, d, c)
 		}
 	}
 }

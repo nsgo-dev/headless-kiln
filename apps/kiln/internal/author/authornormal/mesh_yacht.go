@@ -420,19 +420,21 @@ func BuildMeshYacht(opts MeshYachtOptions) (*scenemodel.Built, MeshYachtReport, 
 		{
 			mesh: rig.trim,
 			mat: scenemodel.Material{
-				Name:      "yacht_trim",
-				BaseColor: math3d.Vec4{X: float32(cfg.trimColor[0]), Y: float32(cfg.trimColor[1]), Z: float32(cfg.trimColor[2]), W: 1.0},
-				Roughness: 0.16,
-				Metallic:  0.92,
+				Name:        "yacht_trim",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.trimColor[0]), Y: float32(cfg.trimColor[1]), Z: float32(cfg.trimColor[2]), W: 1.0},
+				Roughness:   0.16,
+				Metallic:    0.92,
 			},
 		},
 		{
 			mesh: rig.accent,
 			mat: scenemodel.Material{
-				Name:      "yacht_accent",
-				BaseColor: math3d.Vec4{X: float32(cfg.accentColor[0]), Y: float32(cfg.accentColor[1]), Z: float32(cfg.accentColor[2]), W: 1.0},
-				Roughness: 0.18,
-				Metallic:  0.12,
+				Name:        "yacht_accent",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.accentColor[0]), Y: float32(cfg.accentColor[1]), Z: float32(cfg.accentColor[2]), W: 1.0},
+				Roughness:   0.18,
+				Metallic:    0.12,
 				Emissive: math3d.Vec3{
 					X: float32(cfg.accentColor[0]) * emissiveScale,
 					Y: float32(cfg.accentColor[1]) * emissiveScale,
@@ -443,10 +445,11 @@ func BuildMeshYacht(opts MeshYachtOptions) (*scenemodel.Built, MeshYachtReport, 
 		{
 			mesh: rig.sail,
 			mat: scenemodel.Material{
-				Name:      "yacht_sail",
-				BaseColor: math3d.Vec4{X: float32(cfg.sailColor[0]), Y: float32(cfg.sailColor[1]), Z: float32(cfg.sailColor[2]), W: 1.0},
-				Roughness: 0.72,
-				Metallic:  0.02,
+				Name:        "yacht_sail",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.sailColor[0]), Y: float32(cfg.sailColor[1]), Z: float32(cfg.sailColor[2]), W: 1.0},
+				Roughness:   0.72,
+				Metallic:    0.02,
 			},
 		},
 	}
@@ -1762,8 +1765,8 @@ func (m *mychSubmesh) AddSphere(cx, cy, cz, rx, ry, rz float64, segs int) {
 	}
 	for r := 0; r < rings; r++ {
 		for s := 0; s < segs; s++ {
-			m.AddTri(grid[r][s], grid[r+1][s], grid[r+1][s+1])
-			m.AddTri(grid[r][s], grid[r+1][s+1], grid[r][s+1])
+			m.AddTri(grid[r][s], grid[r+1][s+1], grid[r+1][s])
+			m.AddTri(grid[r][s], grid[r][s+1], grid[r+1][s+1])
 		}
 	}
 }

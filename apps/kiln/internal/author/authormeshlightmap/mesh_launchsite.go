@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -251,7 +252,8 @@ func BuildMeshLaunchsite(opts MeshLaunchsiteOptions) (*scenemodel.Built, MeshLau
 		{
 			mesh: b.steel,
 			mat: scenemodel.Material{
-				Name: "launchsite_steel",
+				Name:        "launchsite_steel",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.steelColor[0]),
 					Y: float32(cfg.steelColor[1]),
@@ -322,7 +324,7 @@ func BuildMeshLaunchsite(opts MeshLaunchsiteOptions) (*scenemodel.Built, MeshLau
 				Positions: entry.mesh.positions,
 				Normals:   entry.mesh.normals,
 				UVs:       entry.mesh.uvs,
-				Indices:   entry.mesh.indices,
+				Indices:   authorwinding.FaceOutward(entry.mesh.positions, entry.mesh.normals, entry.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

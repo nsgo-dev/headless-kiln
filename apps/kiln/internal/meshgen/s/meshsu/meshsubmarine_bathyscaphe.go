@@ -551,8 +551,8 @@ func (b *mbthBuilder) mbthAddRing(center, axis math3d.Vec3, rInner, rOuter, leng
 		f1Out[i] = b.addVert(mbthAdd(p1, mbthMul(rad, float32(rOuter))), w, float32(t), 1)
 	}
 	for i := 0; i < segs; i++ {
-		b.addQuad(f0In[i], f0Out[i], f0Out[i+1], f0In[i+1])
-		b.addQuad(f1In[i], f1In[i+1], f1Out[i+1], f1Out[i])
+		b.addQuad(f0In[i], f0In[i+1], f0Out[i+1], f0Out[i])
+		b.addQuad(f1In[i], f1Out[i], f1Out[i+1], f1In[i+1])
 	}
 }
 

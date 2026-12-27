@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -367,7 +368,7 @@ func mgrsBuild(opts mgrsOptions) (*scenemodel.Built, mgrsReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1190,11 +1191,11 @@ func mgrsAddGrindWheel(sub *mgrsSubmesh, center, axis [3]float64, radius, width,
 			c := ringPos(p1.h, p1.r, s+1)
 			d := ringPos(p1.h, p1.r, s)
 			if p0.r == 0 {
-				sub.addTri(a, d, c, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1})
+				sub.addTri(a, c, d, [2]float64{u0, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
 			} else if p1.r == 0 {
-				sub.addTri(a, d, b, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v0})
+				sub.addTri(a, b, d, [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u0, v1})
 			} else {
-				sub.addQuad(a, d, c, b, [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0})
+				sub.addQuad(a, b, c, d, [2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1})
 			}
 		}
 	}

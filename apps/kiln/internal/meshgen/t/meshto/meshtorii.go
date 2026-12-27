@@ -416,7 +416,7 @@ func (m *mtorSubmesh) addSweptProfile(rings [][]mtorVec3) {
 	}
 	for j := 0; j < profN; j++ {
 		jn := (j + 1) % profN
-		m.addTri(cSIdx, sIdx[jn], sIdx[j])
+		m.addTri(cSIdx, sIdx[j], sIdx[jn])
 	}
 
 	// Cap end ring (facing outward +X).
@@ -437,7 +437,7 @@ func (m *mtorSubmesh) addSweptProfile(rings [][]mtorVec3) {
 	}
 	for j := 0; j < profN; j++ {
 		jn := (j + 1) % profN
-		m.addTri(cEIdx, eIdx[j], eIdx[jn])
+		m.addTri(cEIdx, eIdx[jn], eIdx[j])
 	}
 }
 
@@ -1174,8 +1174,8 @@ func mtorBuildShimenawa(ms *mtorMeshes, spec mtorGateSpec, rng *mtorRNG, leftP, 
 	}
 	for i := 0; i < ropeSegs; i++ {
 		for j := 0; j < ringSegs; j++ {
-			ms.rope.addTri(vertRings[i][j], vertRings[i+1][j], vertRings[i+1][j+1])
-			ms.rope.addTri(vertRings[i][j], vertRings[i+1][j+1], vertRings[i][j+1])
+			ms.rope.addTri(vertRings[i][j], vertRings[i+1][j+1], vertRings[i+1][j])
+			ms.rope.addTri(vertRings[i][j], vertRings[i][j+1], vertRings[i+1][j+1])
 		}
 	}
 

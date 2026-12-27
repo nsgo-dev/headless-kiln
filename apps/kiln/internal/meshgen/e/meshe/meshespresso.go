@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -440,16 +441,17 @@ func mespBuild(opts mespOptions) (*scenemodel.Built, mespReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{
-				Name:      sl.name,
-				BaseColor: math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: sl.color[3]},
-				Roughness: sl.roughness,
-				Metallic:  sl.metallic,
-				Emissive:  math3d.Vec3{X: sl.emissive[0], Y: sl.emissive[1], Z: sl.emissive[2]},
+				Name:        sl.name,
+				DoubleSided: sl.name == "porcelain_cup", // seen from both sides
+				BaseColor:   math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: sl.color[3]},
+				Roughness:   sl.roughness,
+				Metallic:    sl.metallic,
+				Emissive:    math3d.Vec3{X: sl.emissive[0], Y: sl.emissive[1], Z: sl.emissive[2]},
 			},
 		})
 		matNames = append(matNames, sl.name)
@@ -1655,8 +1657,8 @@ func (m *mespSubmesh) addTube(pts []mespVec3, radii []float64, segs int, capStar
 		for s := 0; s < segs; s++ {
 			a, b := rings[i][s], rings[i][s+1]
 			c, d := rings[i+1][s+1], rings[i+1][s]
-			m.addTri(a, d, c)
-			m.addTri(a, c, b)
+			m.addTri(a, c, d)
+			m.addTri(a, b, c)
 		}
 	}
 
@@ -1668,7 +1670,7 @@ func (m *mespSubmesh) addTube(pts []mespVec3, radii []float64, segs int, capStar
 			p1 := m.positions[rings[0][s+1]]
 			i0 := m.addVertex(float64(p0.X), float64(p0.Y), float64(p0.Z), n.x, n.y, n.z, 0, 0)
 			i1 := m.addVertex(float64(p1.X), float64(p1.Y), float64(p1.Z), n.x, n.y, n.z, 1, 0)
-			m.addTri(cIdx, i0, i1)
+			m.addTri(cIdx, i1, i0)
 		}
 	}
 	if capEnd && radii[nPts-1] > 1e-6 {
@@ -1680,7 +1682,7 @@ func (m *mespSubmesh) addTube(pts []mespVec3, radii []float64, segs int, capStar
 			p1 := m.positions[rings[nPts-1][s+1]]
 			i0 := m.addVertex(float64(p0.X), float64(p0.Y), float64(p0.Z), n.x, n.y, n.z, 0, 0)
 			i1 := m.addVertex(float64(p1.X), float64(p1.Y), float64(p1.Z), n.x, n.y, n.z, 1, 0)
-			m.addTri(cIdx, i1, i0)
+			m.addTri(cIdx, i0, i1)
 		}
 	}
 }

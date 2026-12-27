@@ -1170,7 +1170,7 @@ func (m *mlckrMeshBuf) addCylinderX(x0, cy, cz, r, length float64, segs int) {
 		p1 := math3d.Vec3{X: float32(x1), Y: float32(cy + r*c0), Z: float32(cz + r*s0)}
 		p2 := math3d.Vec3{X: float32(x1), Y: float32(cy + r*c1), Z: float32(cz + r*s1)}
 		p3 := math3d.Vec3{X: float32(x0), Y: float32(cy + r*c1), Z: float32(cz + r*s1)}
-		m.addQuad(p0, p1, p2, p3, n)
+		m.addQuad(p0, p3, p2, p1, n)
 	}
 }
 
@@ -1201,7 +1201,7 @@ func (m *mlckrMeshBuf) addHemisphere(cx, cy, cz, r float64, segs int) {
 				Y: float32(math.Sin(pm)),
 				Z: float32(math.Cos(pm) * math.Sin(tm)),
 			}
-			m.addQuad(p0, p1, p2, p3, n)
+			m.addQuad(p0, p3, p2, p1, n)
 		}
 	}
 }

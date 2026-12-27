@@ -305,12 +305,12 @@ func mtrcwAddBeam(s *mtrcwSubmesh, p0, p1 mtrcwVec3, w, h float64) {
 	a0, a1, a2, a3 := mtrcwAdd3(p0, c00), mtrcwAdd3(p0, c10), mtrcwAdd3(p0, c11), mtrcwAdd3(p0, c01)
 	b0, b1, b2, b3 := mtrcwAdd3(p1, c00), mtrcwAdd3(p1, c10), mtrcwAdd3(p1, c11), mtrcwAdd3(p1, c01)
 
-	s.addQuad(a0, b0, b1, a1, mtrcwMul3(v, -1), length, w)
-	s.addQuad(a1, b1, b2, a2, u, length, h)
-	s.addQuad(a2, b2, b3, a3, v, length, w)
-	s.addQuad(a3, b3, b0, a0, mtrcwMul3(u, -1), length, h)
-	s.addQuad(a3, a0, a1, a2, mtrcwMul3(dir, -1), w, h)
-	s.addQuad(b0, b3, b2, b1, dir, w, h)
+	s.addQuad(a0, a1, b1, b0, mtrcwMul3(v, -1), w, length)
+	s.addQuad(a1, a2, b2, b1, u, h, length)
+	s.addQuad(a2, a3, b3, b2, v, w, length)
+	s.addQuad(a3, a0, b0, b3, mtrcwMul3(u, -1), h, length)
+	s.addQuad(a3, a2, a1, a0, mtrcwMul3(dir, -1), h, w)
+	s.addQuad(b0, b1, b2, b3, dir, h, w)
 }
 
 func mtrcwAddCylinder(s *mtrcwSubmesh, p0, p1 mtrcwVec3, r0, r1 float64, segs int, cap0, cap1 bool) {
@@ -340,8 +340,8 @@ func mtrcwAddCylinder(s *mtrcwSubmesh, p0, p1 mtrcwVec3, r0, r1 float64, segs in
 		ring1[i] = s.addVertex(q1, n, t*2.0*math.Pi*math.Max(r0, r1), length)
 	}
 	for i := 0; i < segs; i++ {
-		s.addTri(ring0[i], ring1[i], ring1[i+1])
-		s.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		s.addTri(ring0[i], ring1[i+1], ring1[i])
+		s.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -355,7 +355,7 @@ func mtrcwAddCylinder(s *mtrcwSubmesh, p0, p1 mtrcwVec3, r0, r1 float64, segs in
 			capVerts[i] = s.addVertex(mtrcwAdd3(p0, mtrcwMul3(rad, r0)), n0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(center, capVerts[i], capVerts[(i+1)%segs])
+			s.addTri(center, capVerts[(i+1)%segs], capVerts[i])
 		}
 	}
 	if cap1 && r1 > 1e-6 {
@@ -368,7 +368,7 @@ func mtrcwAddCylinder(s *mtrcwSubmesh, p0, p1 mtrcwVec3, r0, r1 float64, segs in
 			capVerts[i] = s.addVertex(mtrcwAdd3(p1, mtrcwMul3(rad, r1)), dir, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(center, capVerts[(i+1)%segs], capVerts[i])
+			s.addTri(center, capVerts[i], capVerts[(i+1)%segs])
 		}
 	}
 }
@@ -594,8 +594,8 @@ func mtrcwAddTube(s *mtrcwSubmesh, pts []mtrcwVec3, radii []float64, segs int, c
 			b := rings[k+1][j]
 			c := rings[k+1][j+1]
 			d := rings[k][j+1]
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 
@@ -611,7 +611,7 @@ func mtrcwAddTube(s *mtrcwSubmesh, pts []mtrcwVec3, radii []float64, segs int, c
 				vs[j] = s.addVertex(mtrcwAdd3(pts[0], mtrcwMul3(rad, radii[0])), t0, 0.5+0.5*math.Cos(ang), 0.5+0.5*math.Sin(ang))
 			}
 			for j := 0; j < segs; j++ {
-				s.addTri(c0, vs[j], vs[(j+1)%segs])
+				s.addTri(c0, vs[(j+1)%segs], vs[j])
 			}
 		}
 		if radii[nPts-1] > 1e-6 {
@@ -625,7 +625,7 @@ func mtrcwAddTube(s *mtrcwSubmesh, pts []mtrcwVec3, radii []float64, segs int, c
 				vs[j] = s.addVertex(mtrcwAdd3(pts[nPts-1], mtrcwMul3(rad, radii[nPts-1])), t1, 0.5+0.5*math.Cos(ang), 0.5+0.5*math.Sin(ang))
 			}
 			for j := 0; j < segs; j++ {
-				s.addTri(c1, vs[(j+1)%segs], vs[j])
+				s.addTri(c1, vs[j], vs[(j+1)%segs])
 			}
 		}
 	}
@@ -792,8 +792,8 @@ func mtrcwAddFlameTongue(s *mtrcwSubmesh, base mtrcwVec3, height, maxR, leanX, l
 			b := grid[iy+1][ix]
 			c := grid[iy+1][ix+1]
 			d := grid[iy][ix+1]
-			s.addTri(a, c, b)
-			s.addTri(a, d, c)
+			s.addTri(a, b, c)
+			s.addTri(a, c, d)
 		}
 	}
 }
@@ -1551,7 +1551,8 @@ func mtrcwBuild(opts mtrcwOptions) (*scenemodel.Built, mtrcwReport, error) {
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{
-				Name: sl.name,
+				Name:        sl.name,
+				DoubleSided: sl.name == "torch_char", // seen from both sides
 				BaseColor: math3d.Vec4{
 					X: float32(sl.color[0]),
 					Y: float32(sl.color[1]),

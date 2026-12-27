@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -392,7 +393,7 @@ func mrspBuild(opts mrspOptions) (*scenemodel.Built, mrspReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
@@ -424,11 +425,12 @@ func mrspBuild(opts mrspOptions) (*scenemodel.Built, mrspReport, error) {
 			MeshID:     idx,
 			MaterialID: idx,
 			Material: scenemodel.Material{
-				Name:      sl.spec.name,
-				BaseColor: sl.spec.color,
-				Roughness: float32(sl.spec.roughness),
-				Metallic:  float32(sl.spec.metallic),
-				Emissive:  sl.spec.emissive,
+				Name:        sl.spec.name,
+				DoubleSided: sl.spec.name == "forged_iron", // seen from both sides
+				BaseColor:   sl.spec.color,
+				Roughness:   float32(sl.spec.roughness),
+				Metallic:    float32(sl.spec.metallic),
+				Emissive:    sl.spec.emissive,
 			},
 		})
 		matNames = append(matNames, sl.spec.name)
@@ -1154,7 +1156,7 @@ func (b *mrspBuilder) addEllipsoid(center math3d.Vec3, rx, ry, rz float64, latSe
 
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			b.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			b.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -1247,7 +1249,7 @@ func (b *mrspBuilder) addLathe(center math3d.Vec3, profile [][2]float64, segs in
 	}
 	for r := 0; r < rows-1; r++ {
 		for s := 0; s < segs; s++ {
-			b.addQuad(grid[r][s], grid[r][s+1], grid[r+1][s+1], grid[r+1][s])
+			b.addQuad(grid[r][s], grid[r+1][s], grid[r+1][s+1], grid[r][s+1])
 		}
 	}
 }
@@ -1285,7 +1287,7 @@ func (b *mrspBuilder) addFlameTongue(base math3d.Vec3, height, width, leanX, lea
 	}
 	for l := 0; l < levels; l++ {
 		for s := 0; s < segs; s++ {
-			b.addQuad(grid[l][s], grid[l][s+1], grid[l+1][s+1], grid[l+1][s])
+			b.addQuad(grid[l][s], grid[l+1][s], grid[l+1][s+1], grid[l][s+1])
 		}
 	}
 }

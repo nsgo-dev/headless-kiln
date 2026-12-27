@@ -1396,10 +1396,10 @@ func (m *mgrpSubmesh) addSphere(center mgrpVec3, rx, ry, rz float64, stacks, sli
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, c)
+				m.addTri(a, c, b)
 			}
 			if i < stacks-1 {
-				m.addTri(a, c, d)
+				m.addTri(a, d, c)
 			}
 		}
 	}

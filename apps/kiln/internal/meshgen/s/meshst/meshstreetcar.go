@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -538,7 +539,7 @@ func mstrcBuildBuilt(opts mstrcOptions) (*scenemodel.Built, mstrcReport, error) 
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1508,13 +1509,13 @@ func mstrcAddArchedRoof(sm *mstrcSubmesh, zCenter, baseY, width, length, archH f
 		// Rear cap (-Z, normal -Z)
 		mstrcAddTri(sm,
 			[3]float64{0, baseY, z0},
-			[3]float64{ptsX[i+1], ptsY[i+1], z0},
-			[3]float64{ptsX[i], ptsY[i], z0})
+			[3]float64{ptsX[i], ptsY[i], z0},
+			[3]float64{ptsX[i+1], ptsY[i+1], z0})
 		// Front cap (+Z, normal +Z)
 		mstrcAddTri(sm,
 			[3]float64{0, baseY, z1},
-			[3]float64{ptsX[i], ptsY[i], z1},
-			[3]float64{ptsX[i+1], ptsY[i+1], z1})
+			[3]float64{ptsX[i+1], ptsY[i+1], z1},
+			[3]float64{ptsX[i], ptsY[i], z1})
 	}
 }
 

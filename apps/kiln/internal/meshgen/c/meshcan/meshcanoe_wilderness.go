@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -608,7 +609,7 @@ func mcncrBuild(opts mcncrOptions) (*scenemodel.Built, mcncrReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -710,10 +711,10 @@ func mcncrBuildHull(prof mcncrHullProfile, mats mcncrMaterials) {
 	}
 
 	// Emit smooth lofted outer shell (outward-facing normals).
-	mcncrAddSmoothGrid(mats.hullOuter, outerGrid, false, prof.halfLen*2.0, prof.halfBeam*2.0)
+	mcncrAddSmoothGrid(mats.hullOuter, outerGrid, true, prof.halfLen*2.0, prof.halfBeam*2.0)
 
 	// Emit smooth lofted inner shell (inward-facing normals).
-	mcncrAddSmoothGrid(mats.hullInner, innerGrid, true, prof.halfLen*2.0, prof.halfBeam*2.0)
+	mcncrAddSmoothGrid(mats.hullInner, innerGrid, false, prof.halfLen*2.0, prof.halfBeam*2.0)
 
 	// Close the top rim strip between outer and inner shells along port (iv=0) and starboard (iv=vSegs).
 	for iu := 0; iu < uSegs; iu++ {
@@ -901,19 +902,19 @@ func mcncrBuildDecks(prof mcncrHullProfile, mats mcncrMaterials) {
 			dB := mcncrVec3{pL1.x, botY1, pL1.z}
 
 			if dir > 0 {
-				mcncrAddQuad(mats.gunwale, aT, bT, cT, dT)
+				mcncrAddQuad(mats.gunwale, aT, dT, cT, bT)
 				mcncrAddQuad(mats.gunwale, dB, cB, bB, aB)
 			} else {
-				mcncrAddQuad(mats.gunwale, dT, cT, bT, aT)
+				mcncrAddQuad(mats.gunwale, dT, aT, bT, cT)
 				mcncrAddQuad(mats.gunwale, aB, bB, cB, dB)
 			}
 
 			// Front coaming edge at uStart.
 			if i == 0 {
 				if dir > 0 {
-					mcncrAddQuad(mats.hullAccent, aB, bB, bT, aT)
+					mcncrAddQuad(mats.hullAccent, aB, aT, bT, bB)
 				} else {
-					mcncrAddQuad(mats.hullAccent, bB, aB, aT, bT)
+					mcncrAddQuad(mats.hullAccent, bB, bT, aT, aB)
 				}
 			}
 		}

@@ -446,7 +446,7 @@ func mptnrMaterials(style string, lit bool) [10]scenemodel.Material {
 	}
 
 	return [10]scenemodel.Material{
-		{Name: "rack_wood", BaseColor: woodCol, Metallic: 0.04, Roughness: woodRough},
+		{Name: "rack_wood", DoubleSided: true, BaseColor: woodCol, Metallic: 0.04, Roughness: woodRough},
 		{Name: "rack_metal", BaseColor: metalCol, Metallic: 0.88, Roughness: metalRough},
 		{Name: "potion_glass", BaseColor: glassCol, Metallic: 0.06, Roughness: 0.08},
 		{Name: "bottle_cork", BaseColor: corkCol, Metallic: 0.0, Roughness: 0.84},
@@ -1372,7 +1372,7 @@ func (b *mptnrBuilder) addSphere(center [3]float64, radius float64, slices, stac
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1513,7 +1513,7 @@ func (b *mptnrBuilder) addLathe(profile [][2]float64, sides int, center [3]float
 			c := a + 1
 			d := a + stride + 1
 			e := a + stride
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1550,7 +1550,7 @@ func (b *mptnrBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

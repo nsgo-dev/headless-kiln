@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -490,16 +491,16 @@ func (s *mcrsSubmesh) addFlaredHopper(cx, yBot, cz, wBot, dBot, wTop, dTop, heig
 		iT0 := t0.add(inOff)
 
 		// Outer face
-		s.addQuadFlat(oB0, oB1, oT1, oT0)
+		s.addQuadFlat(oB0, oT0, oT1, oB1)
 		// Inner face
-		s.addQuadFlat(iB1, iB0, iT0, iT1)
+		s.addQuadFlat(iB1, iT1, iT0, iB0)
 		// Top rim
-		s.addQuadFlat(oT0, oT1, iT1, iT0)
+		s.addQuadFlat(oT0, iT0, iT1, oT1)
 		// Bottom rim
 		s.addQuadFlat(iB0, iB1, oB1, oB0)
 		// Left & right edges
-		s.addQuadFlat(iB0, oB0, oT0, iT0)
-		s.addQuadFlat(oB1, iB1, iT1, oT1)
+		s.addQuadFlat(iB0, iT0, oT0, oB0)
+		s.addQuadFlat(oB1, oT1, iT1, iB1)
 	}
 
 	hbX, hbZ := wBot*0.5, dBot*0.5
@@ -1543,7 +1544,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

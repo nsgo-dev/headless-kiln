@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -476,10 +477,10 @@ func (s *mwhbSubmesh) addSphere(c mwhbVec3, rx, ry, rz float64, lonSegs, latSegs
 			cIdx := grid[j+1][i+1]
 			d := grid[j+1][i]
 			if j > 0 {
-				s.indices = append(s.indices, a, b, cIdx)
+				s.indices = append(s.indices, a, cIdx, b)
 			}
 			if j < latSegs-1 {
-				s.indices = append(s.indices, a, cIdx, d)
+				s.indices = append(s.indices, a, d, cIdx)
 			}
 		}
 	}
@@ -520,10 +521,10 @@ func (s *mwhbSubmesh) addRock(c mwhbVec3, rx, ry, rz float64, rng *mwhbRNG) {
 			cPt := pts[j+1][i+1]
 			d := pts[j+1][i]
 			if j > 0 {
-				s.addTri(a, b, cPt, 0, 0, 1, 0, 1, 1)
+				s.addTri(a, cPt, b, 0, 0, 1, 1, 1, 0)
 			}
 			if j < latSegs-1 {
-				s.addTri(a, cPt, d, 0, 0, 1, 1, 0, 1)
+				s.addTri(a, d, cPt, 0, 0, 0, 1, 1, 1)
 			}
 		}
 	}
@@ -956,9 +957,9 @@ func mwhbBuildLoad(mats *mwhbMaterials, cfg mwhbConfig, d mwhbTrayDims, rng *mwh
 				b := pts[j][i+1]
 				cPt := pts[j+1][i+1]
 				dPt := pts[j+1][i]
-				mats.load.addTri(a, b, cPt, 0, 0, 1, 0, 1, 1)
+				mats.load.addTri(a, cPt, b, 0, 0, 1, 1, 1, 0)
 				if j < latSegs-1 {
-					mats.load.addTri(a, cPt, dPt, 0, 0, 1, 1, 0, 1)
+					mats.load.addTri(a, dPt, cPt, 0, 0, 0, 1, 1, 1)
 				}
 			}
 		}
@@ -1087,7 +1088,7 @@ func mwhbBuildLoad(mats *mwhbMaterials, cfg mwhbConfig, d mwhbTrayDims, rng *mwh
 		}
 		for iz := 0; iz < nz; iz++ {
 			for ix := 0; ix < nx; ix++ {
-				mats.load.addQuad(grid[iz][ix], grid[iz][ix+1], grid[iz+1][ix+1], grid[iz+1][ix])
+				mats.load.addQuad(grid[iz][ix], grid[iz+1][ix], grid[iz+1][ix+1], grid[iz][ix+1])
 			}
 		}
 	}
@@ -1172,9 +1173,9 @@ func mwhbBuildSpilledMound(mats *mwhbMaterials, rng *mwhbRNG) {
 			b := pts[j][i+1]
 			cPt := pts[j+1][i+1]
 			dPt := pts[j+1][i]
-			mats.load.addTri(a, b, cPt, 0, 0, 1, 0, 1, 1)
+			mats.load.addTri(a, cPt, b, 0, 0, 1, 1, 1, 0)
 			if j < latSegs-1 {
-				mats.load.addTri(a, cPt, dPt, 0, 0, 1, 1, 0, 1)
+				mats.load.addTri(a, dPt, cPt, 0, 0, 0, 1, 1, 1)
 			}
 		}
 	}
@@ -1386,10 +1387,11 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 		{
 			sub: mats.load,
 			mat: scenemodel.Material{
-				Name:      "wheelbarrow_load_" + cfg.load,
-				BaseColor: mwhbVec4(loadRGB),
-				Roughness: loadRough,
-				Metallic:  loadMetal,
+				Name:        "wheelbarrow_load_" + cfg.load,
+				DoubleSided: true,
+				BaseColor:   mwhbVec4(loadRGB),
+				Roughness:   loadRough,
+				Metallic:    loadMetal,
 			},
 		},
 		{
@@ -1424,7 +1426,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

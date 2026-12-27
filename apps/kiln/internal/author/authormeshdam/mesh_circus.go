@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -313,19 +314,21 @@ func BuildMeshCircus(opts MeshCircusOptions) (*scenemodel.Built, MeshCircusRepor
 		{
 			sub: mats.canvasA,
 			mat: scenemodel.Material{
-				Name:      "circus_canvas_a",
-				BaseColor: math3d.Vec4{X: float32(cfg.stripeA[0]), Y: float32(cfg.stripeA[1]), Z: float32(cfg.stripeA[2]), W: 1.0},
-				Roughness: pal.canvasARou,
-				Metallic:  pal.canvasAMet,
+				Name:        "circus_canvas_a",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.stripeA[0]), Y: float32(cfg.stripeA[1]), Z: float32(cfg.stripeA[2]), W: 1.0},
+				Roughness:   pal.canvasARou,
+				Metallic:    pal.canvasAMet,
 			},
 		},
 		{
 			sub: mats.canvasB,
 			mat: scenemodel.Material{
-				Name:      "circus_canvas_b",
-				BaseColor: math3d.Vec4{X: float32(cfg.stripeB[0]), Y: float32(cfg.stripeB[1]), Z: float32(cfg.stripeB[2]), W: 1.0},
-				Roughness: pal.canvasBRou,
-				Metallic:  pal.canvasBMet,
+				Name:        "circus_canvas_b",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.stripeB[0]), Y: float32(cfg.stripeB[1]), Z: float32(cfg.stripeB[2]), W: 1.0},
+				Roughness:   pal.canvasBRou,
+				Metallic:    pal.canvasBMet,
 			},
 		},
 		{
@@ -373,7 +376,7 @@ func BuildMeshCircus(opts MeshCircusOptions) (*scenemodel.Built, MeshCircusRepor
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.FaceOutward(md.sub.positions, md.sub.normals, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1652,8 +1655,8 @@ func (m *mcrcSubmesh) AddTorusRing(center mcrcVec3, majorR, minorR float64, majo
 		for j := 0; j < minorSegs; j++ {
 			a, b := grid[i][j], grid[i+1][j]
 			c, d := grid[i+1][j+1], grid[i][j+1]
-			m.AddTri(a, b, c)
-			m.AddTri(a, c, d)
+			m.AddTri(a, c, b)
+			m.AddTri(a, d, c)
 		}
 	}
 }

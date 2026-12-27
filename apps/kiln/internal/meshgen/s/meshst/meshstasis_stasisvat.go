@@ -1452,7 +1452,7 @@ func (s *mstsvSubmesh) addHollowCylinder(cx, y0, y1, outerR, innerR float64, seg
 	}
 	for i := 0; i < segs; i++ {
 		i0 := inStart + uint32(i*2)
-		s.indices = append(s.indices, i0, i0+1, i0+3, i0, i0+3, i0+2)
+		s.indices = append(s.indices, i0, i0+3, i0+1, i0, i0+2, i0+3)
 	}
 
 	// Top and bottom annular caps.
@@ -1472,9 +1472,9 @@ func (s *mstsvSubmesh) addHollowCylinder(cx, y0, y1, outerR, innerR float64, seg
 		for i := 0; i < segs; i++ {
 			i0 := start + uint32(i*2)
 			if capInfo.ny > 0 {
-				s.indices = append(s.indices, i0, i0+1, i0+3, i0, i0+3, i0+2)
-			} else {
 				s.indices = append(s.indices, i0, i0+3, i0+1, i0, i0+2, i0+3)
+			} else {
+				s.indices = append(s.indices, i0, i0+1, i0+3, i0, i0+3, i0+2)
 			}
 		}
 	}
@@ -1504,7 +1504,7 @@ func (s *mstsvSubmesh) addTubeRing(cx, cy, cz, majorR, minorR float64, majorSegs
 		for j := 0; j < minorSegs; j++ {
 			a := baseIdx + uint32(i)*stride + uint32(j)
 			b := baseIdx + uint32(i+1)*stride + uint32(j)
-			s.indices = append(s.indices, a, b, b+1, a, b+1, a+1)
+			s.indices = append(s.indices, a, b+1, b, a, a+1, b+1)
 		}
 	}
 }
@@ -1536,7 +1536,7 @@ func (s *mstsvSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, latSegs, lonSeg
 		for j := 0; j < lonSegs; j++ {
 			a := baseIdx + uint32(i)*stride + uint32(j)
 			b := baseIdx + uint32(i+1)*stride + uint32(j)
-			s.indices = append(s.indices, a, b, b+1, a, b+1, a+1)
+			s.indices = append(s.indices, a, b+1, b, a, a+1, b+1)
 		}
 	}
 }
@@ -1591,7 +1591,7 @@ func (s *mstsvSubmesh) addCurveTube(pts [][3]float64, radius float64, radialSegs
 		for j := 0; j < radialSegs; j++ {
 			a := baseIdx + uint32(i)*stride + uint32(j)
 			b := baseIdx + uint32(i+1)*stride + uint32(j)
-			s.indices = append(s.indices, a, b, b+1, a, b+1, a+1)
+			s.indices = append(s.indices, a, b+1, b, a, a+1, b+1)
 		}
 	}
 }

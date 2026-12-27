@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -294,16 +295,17 @@ func mcnbBuildScene(opts mcnbOptions) (*scenemodel.Built, mcnbReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{
-				Name:      sp.name,
-				BaseColor: sp.color,
-				Roughness: sp.rough,
-				Metallic:  sp.metal,
-				Emissive:  sp.emissive,
+				Name:        sp.name,
+				DoubleSided: sp.name == "shot_garland_oak", // seen from both sides
+				BaseColor:   sp.color,
+				Roughness:   sp.rough,
+				Metallic:    sp.metal,
+				Emissive:    sp.emissive,
 			},
 		})
 		matNames = append(matNames, sp.name)
@@ -1171,7 +1173,7 @@ func mcnbAddHemisphere(sub *mcnbSubmesh, center [3]float64, radius float64, axis
 		for ix := 0; ix < lonSegs; ix++ {
 			a := base + uint32(iy)*stride + uint32(ix)
 			b := a + stride
-			sub.indices = append(sub.indices, a, a+1, b, a+1, b+1, b)
+			sub.indices = append(sub.indices, a, b, a+1, a+1, b, b+1)
 		}
 	}
 
@@ -1351,7 +1353,7 @@ func mcnbAddBarrel(sub *mcnbSubmesh, center [3]float64, radius, bulge, height fl
 		for is := 0; is < segs; is++ {
 			a := base + uint32(ir)*stride + uint32(is)
 			b := a + stride
-			sub.indices = append(sub.indices, a, a+1, b, a+1, b+1, b)
+			sub.indices = append(sub.indices, a, b, a+1, a+1, b, b+1)
 		}
 	}
 
@@ -1395,7 +1397,7 @@ func mcnbAddPrism(sub *mcnbSubmesh, center [3]float64, radius, height float64, s
 
 		midA := 0.5 * (a0 + a1)
 		sideN := [3]float64{math.Cos(midA), 0, math.Sin(midA)}
-		sub.addQuad(b0, b1, t1, t0, sideN)
+		sub.addQuad(b0, t0, t1, b1, sideN)
 		sub.addTri(topC, t1, t0, [3]float64{0, 1, 0}, [3]float64{0, 1, 0}, [3]float64{0, 1, 0}, [2]float64{0.5, 0.5}, [2]float64{1, 0.5}, [2]float64{0.5, 1})
 		sub.addTri(botC, b0, b1, [3]float64{0, -1, 0}, [3]float64{0, -1, 0}, [3]float64{0, -1, 0}, [2]float64{0.5, 0.5}, [2]float64{1, 0.5}, [2]float64{0.5, 1})
 	}

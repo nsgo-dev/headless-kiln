@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1069,8 +1070,8 @@ func mcmpBuildSundial(rig *mcmpRig, opts mcmpOptions, rng *mcmpRNG) {
 	// Inner pierced web triangles (left and right faces).
 	offL := mcmpVec3{-gThick * 0.45, 0, 0}
 	offR := mcmpVec3{gThick * 0.45, 0, 0}
-	gnomonAccent.addTri(mcmpAdd(pA, offL), mcmpAdd(pB, offL), mcmpAdd(pC, offL))
-	gnomonAccent.addTri(mcmpAdd(pA, offR), mcmpAdd(pC, offR), mcmpAdd(pB, offR))
+	gnomonAccent.addTri(mcmpAdd(pA, offL), mcmpAdd(pC, offL), mcmpAdd(pB, offL))
+	gnomonAccent.addTri(mcmpAdd(pA, offR), mcmpAdd(pB, offR), mcmpAdd(pC, offR))
 
 	if !opts.Open {
 		// Fold gnomon flat (+88 deg around Z/X so it lies across the dial).
@@ -1221,12 +1222,13 @@ func mcmpBuildMaterials(finish string) map[string]scenemodel.Material {
 
 	opaque := func(name string, c [3]float64, metal, rough float32) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
-			Metallic:  metal,
-			Roughness: rough,
-			IOR:       1.5,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        name,
+			DoubleSided: name == "compass_housing" || name == "compass_needle_north" || name == "compass_needle_south", // seen from both sides
+			BaseColor:   math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1.0},
+			Metallic:    metal,
+			Roughness:   rough,
+			IOR:         1.5,
+			AlphaMode:   render3d.AlphaOpaque,
 		}
 	}
 
@@ -1248,13 +1250,14 @@ func mcmpBuildMaterials(finish string) map[string]scenemodel.Material {
 		"compass_wood":      opaque("compass_wood", woodCol, 0.0, 0.42),
 		"compass_parchment": opaque("compass_parchment", parchCol, 0.0, 0.86),
 		"compass_glow": {
-			Name:      "compass_glow",
-			BaseColor: math3d.Vec4{X: float32(glowCol[0]), Y: float32(glowCol[1]), Z: float32(glowCol[2]), W: 1.0},
-			Emissive:  math3d.Vec3{X: float32(glowCol[0] * 2.0), Y: float32(glowCol[1] * 2.0), Z: float32(glowCol[2] * 2.0)},
-			Metallic:  0.1,
-			Roughness: 0.22,
-			IOR:       1.5,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        "compass_glow",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: float32(glowCol[0]), Y: float32(glowCol[1]), Z: float32(glowCol[2]), W: 1.0},
+			Emissive:    math3d.Vec3{X: float32(glowCol[0] * 2.0), Y: float32(glowCol[1] * 2.0), Z: float32(glowCol[2] * 2.0)},
+			Metallic:    0.1,
+			Roughness:   0.22,
+			IOR:         1.5,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 	}
 }
@@ -1342,7 +1345,7 @@ func mcmpBuild(opts mcmpOptions) (*scenemodel.Built, mcmpReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

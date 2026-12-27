@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -627,7 +628,7 @@ func (m *mslhtSubmesh) addSphere(center [3]float64, r float64, segs, rings int) 
 	}
 	for j := 0; j < rings; j++ {
 		for i := 0; i < segs; i++ {
-			m.addQuad(grid[j][i], grid[j][i+1], grid[j+1][i+1], grid[j+1][i])
+			m.addQuad(grid[j][i], grid[j+1][i], grid[j+1][i+1], grid[j][i+1])
 		}
 	}
 }
@@ -1488,10 +1489,11 @@ func mslhtBuildScene(opts mslhtOptions) (*scenemodel.Built, mslhtReport, error) 
 	pal := mslhtMaterialPalette(opts.Material)
 	makeMat := func(name string, rgb [3]float32, rough, metal float32) scenemodel.Material {
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
-			Roughness: rough,
-			Metallic:  metal,
+			Name:        name,
+			DoubleSided: name == "solar_galvanized_frame", // seen from both sides
+			BaseColor:   math3d.Vec4{X: rgb[0], Y: rgb[1], Z: rgb[2], W: 1.0},
+			Roughness:   rough,
+			Metallic:    metal,
 		}
 	}
 
@@ -1524,7 +1526,7 @@ func mslhtBuildScene(opts mslhtOptions) (*scenemodel.Built, mslhtReport, error) 
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

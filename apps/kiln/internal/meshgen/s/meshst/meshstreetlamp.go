@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshla"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -471,7 +472,7 @@ func mstlAddLathe(sm *mstlSubmesh, cx, cz float64, profile []mstlLathePoint, seg
 	}
 	for j := 0; j < len(profile)-1; j++ {
 		for i := 0; i < segs; i++ {
-			sm.addQuad(rings[j][i], rings[j][i+1], rings[j+1][i+1], rings[j+1][i])
+			sm.addQuad(rings[j][i], rings[j+1][i], rings[j+1][i+1], rings[j][i+1])
 		}
 	}
 	if capBottom && profile[0].r > 1e-6 {
@@ -486,7 +487,7 @@ func mstlAddLathe(sm *mstlSubmesh, cx, cz float64, profile []mstlLathePoint, seg
 			ring[i] = sm.addVertex(mstlV3(cx+ct*r0, y0, cz+st*r0), n, 0.5+0.5*ct, 0.5+0.5*st)
 		}
 		for i := 0; i < segs; i++ {
-			sm.addTri(cIdx, ring[i+1], ring[i])
+			sm.addTri(cIdx, ring[i], ring[i+1])
 		}
 	}
 	if capTop && profile[len(profile)-1].r > 1e-6 {
@@ -500,7 +501,7 @@ func mstlAddLathe(sm *mstlSubmesh, cx, cz float64, profile []mstlLathePoint, seg
 			ring[i] = sm.addVertex(mstlV3(cx+ct*last.r, last.y, cz+st*last.r), n, 0.5+0.5*ct, 0.5+0.5*st)
 		}
 		for i := 0; i < segs; i++ {
-			sm.addTri(cIdx, ring[i], ring[i+1])
+			sm.addTri(cIdx, ring[i+1], ring[i])
 		}
 	}
 }
@@ -1422,7 +1423,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

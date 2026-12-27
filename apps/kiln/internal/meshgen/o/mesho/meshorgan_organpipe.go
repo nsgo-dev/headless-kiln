@@ -611,10 +611,10 @@ func (m *morgpMesh) addSphere(cx, cy, cz, rx, ry, rz float64, latSegs, lonSegs i
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i != 0 {
-				m.indices = append(m.indices, a, b, d)
+				m.indices = append(m.indices, a, d, b)
 			}
 			if i != latSegs-1 {
-				m.indices = append(m.indices, b, c, d)
+				m.indices = append(m.indices, b, d, c)
 			}
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -517,14 +518,14 @@ func (s *mwysSubmesh) addTube(points []mwysVec3, radii []float64, sides int) {
 			jN := (j + 1) % sides
 			u0 := float64(j) / float64(sides)
 			u1 := float64(j+1) / float64(sides)
-			s.addQuad(rings[i][j], rings[i][jN], rings[i+1][jN], rings[i+1][j], u0, v0, u1, v1)
+			s.addQuad(rings[i][jN], rings[i][j], rings[i+1][j], rings[i+1][jN], u1, v0, u0, v1)
 		}
 	}
 	// End caps
 	last := len(points) - 1
 	for j := 0; j < sides; j++ {
 		jN := (j + 1) % sides
-		s.addTri(points[0], rings[0][jN], rings[0][j], [2]float64{0.5, 0}, [2]float64{0, 0}, [2]float64{1, 0})
+		s.addTri(points[0], rings[0][j], rings[0][jN], [2]float64{0.5, 0}, [2]float64{1, 0}, [2]float64{0, 0})
 		s.addTri(points[last], rings[last][j], rings[last][jN], [2]float64{0.5, 1}, [2]float64{0, 1}, [2]float64{1, 1})
 	}
 }
@@ -1050,7 +1051,7 @@ func mwysBuildScene(opts mwysOptions) (*scenemodel.Built, mwysReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

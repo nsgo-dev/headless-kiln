@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -340,7 +341,7 @@ func (m *mftbSubmesh) addCylinder(cx, y0, y1, cz, rBottom, rTop float64, segs in
 		ringT[i] = m.addVertex(cx+rTop*ca, y1, cz+rTop*sa, nx, ny, nz, u, h)
 	}
 	for i := 0; i < segs; i++ {
-		m.addQuad(ringB[i], ringB[i+1], ringT[i+1], ringT[i])
+		m.addQuad(ringB[i], ringT[i], ringT[i+1], ringB[i+1])
 	}
 	if capBottom && rBottom > 1e-6 {
 		center := m.addVertex(cx, y0, cz, 0, -1, 0, 0.5, 0.5)
@@ -464,10 +465,10 @@ func (m *mftbSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs int)
 			c := grid[r+1][s+1]
 			d := grid[r][s+1]
 			if r > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -1403,7 +1404,7 @@ func mftbBuildScene(opts mftbOptions) (*scenemodel.Built, mftbReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

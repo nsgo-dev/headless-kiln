@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -442,7 +443,7 @@ func BuildMeshQuadbike(opts MeshQuadbikeOptions) (*scenemodel.Built, MeshQuadbik
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1035,8 +1036,8 @@ func (b *mqdbBuilder) addWheelLatheRing(toWorld func(lx, ly, lz float64) mqdbVec
 		p0, p1 := prof[i], prof[i+1]
 		dx := p1.x - p0.x
 		dr := p1.r - p0.r
-		// Outward normal in (x, r) profile plane.
-		nx2, nr2 := dr, -dx
+		// Outward normal in (x, r) profile plane; profiles run towards +x.
+		nx2, nr2 := -dr, dx
 		if nlen := math.Hypot(nx2, nr2); nlen > 1e-9 {
 			nx2 /= nlen
 			nr2 /= nlen
@@ -1086,12 +1087,12 @@ func (b *mqdbBuilder) addTreadLug(toWorld func(lx, ly, lz float64) mqdbVec3, xCe
 	t01 := pt(xCenter-halfW*0.86, rOut, theta+halfT*0.78)
 
 	// Top face (outward).
-	b.tire.AddFlatQuad(t00, t01, t11, t10, 0, 0, 1, 1)
+	b.tire.AddFlatQuad(t01, t00, t10, t11, 1, 0, 0, 1)
 	// Four side faces.
-	b.tire.AddFlatQuad(b00, t00, t10, b10, 0, 0, 1, 1)
-	b.tire.AddFlatQuad(b11, t11, t01, b01, 0, 0, 1, 1)
-	b.tire.AddFlatQuad(b01, t01, t00, b00, 0, 0, 1, 1)
-	b.tire.AddFlatQuad(b10, t10, t11, b11, 0, 0, 1, 1)
+	b.tire.AddFlatQuad(t00, b00, b10, t10, 1, 0, 0, 1)
+	b.tire.AddFlatQuad(t11, b11, b01, t01, 1, 0, 0, 1)
+	b.tire.AddFlatQuad(t01, b01, b00, t00, 1, 0, 0, 1)
+	b.tire.AddFlatQuad(t10, b10, b11, t11, 1, 0, 0, 1)
 }
 
 // --- Bodywork builders ---
@@ -1759,8 +1760,8 @@ func mqdbAddTube(m *mqdbSubmesh, a, b mqdbVec3, rA, rB float64, segs int, capA, 
 		ringB[s] = m.AddVertex(pB.x, pB.y, pB.z, n.x, n.y, n.z, uf, 1)
 	}
 	for s := 0; s < segs; s++ {
-		m.AddTri(ringA[s], ringB[s], ringB[s+1])
-		m.AddTri(ringA[s], ringB[s+1], ringA[s+1])
+		m.AddTri(ringA[s], ringB[s+1], ringB[s])
+		m.AddTri(ringA[s], ringA[s+1], ringB[s+1])
 	}
 
 	if capA && rA > 1e-8 {
@@ -1774,7 +1775,7 @@ func mqdbAddTube(m *mqdbSubmesh, a, b mqdbVec3, rA, rB float64, segs int, capA, 
 			capRing[s] = m.AddVertex(p.x, p.y, p.z, n.x, n.y, n.z, 0.5+0.5*ct, 0.5+0.5*st)
 		}
 		for s := 0; s < segs; s++ {
-			m.AddTri(cIdx, capRing[s], capRing[s+1])
+			m.AddTri(cIdx, capRing[s+1], capRing[s])
 		}
 	}
 	if capB && rB > 1e-8 {
@@ -1788,7 +1789,7 @@ func mqdbAddTube(m *mqdbSubmesh, a, b mqdbVec3, rA, rB float64, segs int, capA, 
 			capRing[s] = m.AddVertex(p.x, p.y, p.z, n.x, n.y, n.z, 0.5+0.5*ct, 0.5+0.5*st)
 		}
 		for s := 0; s < segs; s++ {
-			m.AddTri(cIdx, capRing[s+1], capRing[s])
+			m.AddTri(cIdx, capRing[s], capRing[s+1])
 		}
 	}
 }

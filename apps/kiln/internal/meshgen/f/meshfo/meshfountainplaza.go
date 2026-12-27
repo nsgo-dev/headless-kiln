@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -536,7 +537,7 @@ func mfplBuild(opts mfplOptions) (*scenemodel.Built, mfplReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1305,8 +1306,8 @@ func mfplAddCylinder(sub *mfplSubmesh, p0, p1 mfplVec3, r0, r1 float64, segs int
 		ring1[i] = sub.addVertex(v1, nrm, t, length)
 	}
 	for i := 0; i < segs; i++ {
-		sub.addTri(ring0[i], ring0[i+1], ring1[i+1])
-		sub.addTri(ring0[i], ring1[i+1], ring1[i])
+		sub.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		sub.addTri(ring0[i], ring1[i], ring1[i+1])
 	}
 
 	if capBot && r0 > 1e-6 {
@@ -1333,7 +1334,7 @@ func mfplAddCylinder(sub *mfplSubmesh, p0, p1 mfplVec3, r0, r1 float64, segs int
 			capRing[i] = sub.addVertex(mfplAdd(p1, mfplMul(radDir, r1)), up, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			sub.addTri(cIdx, capRing[i], capRing[i+1])
+			sub.addTri(cIdx, capRing[i+1], capRing[i])
 		}
 	}
 }
@@ -1434,8 +1435,8 @@ func mfplAddLathe(sub *mfplSubmesh, profile [][2]float64, segs int) {
 	}
 	for j := 0; j < len(profile)-1; j++ {
 		for i := 0; i < segs; i++ {
-			sub.addTri(rings[j][i], rings[j][i+1], rings[j+1][i+1])
-			sub.addTri(rings[j][i], rings[j+1][i+1], rings[j+1][i])
+			sub.addTri(rings[j][i], rings[j+1][i+1], rings[j][i+1])
+			sub.addTri(rings[j][i], rings[j+1][i], rings[j+1][i+1])
 		}
 	}
 }
@@ -1460,8 +1461,8 @@ func mfplAddTorus(sub *mfplSubmesh, center mfplVec3, majorR, minorR float64, maj
 	}
 	for i := 0; i < majorSegs; i++ {
 		for j := 0; j < minorSegs; j++ {
-			sub.addTri(rings[i][j], rings[i+1][j], rings[i+1][j+1])
-			sub.addTri(rings[i][j], rings[i+1][j+1], rings[i][j+1])
+			sub.addTri(rings[i][j], rings[i+1][j+1], rings[i+1][j])
+			sub.addTri(rings[i][j], rings[i][j+1], rings[i+1][j+1])
 		}
 	}
 }
@@ -1485,8 +1486,8 @@ func mfplAddSphere(sub *mfplSubmesh, cx, cy, cz, rx, ry, rz float64, slices, sta
 	}
 	for j := 0; j < stacks; j++ {
 		for i := 0; i < slices; i++ {
-			sub.addTri(rings[j][i], rings[j][i+1], rings[j+1][i+1])
-			sub.addTri(rings[j][i], rings[j+1][i+1], rings[j+1][i])
+			sub.addTri(rings[j][i], rings[j+1][i+1], rings[j][i+1])
+			sub.addTri(rings[j][i], rings[j+1][i], rings[j+1][i+1])
 		}
 	}
 }

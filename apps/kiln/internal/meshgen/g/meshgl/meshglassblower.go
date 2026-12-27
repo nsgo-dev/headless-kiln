@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1225,7 +1226,8 @@ func mgblwBuild(opts mgblwOptions) (*scenemodel.Built, mgblwReport, error) {
 		}
 		id := uint32(len(outParts))
 		mat := scenemodel.Material{
-			Name: sl.name,
+			Name:        sl.name,
+			DoubleSided: sl.name == "blown_glass_amber" || sl.name == "furnace_steel", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: sl.spec.color[0],
 				Y: sl.spec.color[1],
@@ -1245,7 +1247,7 @@ func mgblwBuild(opts mgblwOptions) (*scenemodel.Built, mgblwReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

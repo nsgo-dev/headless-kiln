@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -281,7 +282,7 @@ func mptrbBuild(opts mptrbOptions) (*scenemodel.Built, mptrbReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -739,9 +740,9 @@ func mptrbBuildHullShell(mats *mptrbMaterials, stations []mptrbStation, addBulwa
 		for k := 0; k < 6; k++ {
 			p0, p1 := a.pts[k], a.pts[k+1]
 			p2, p3 := b.pts[k+1], b.pts[k]
-			// Outward normal: (p3-p0) x (p1-p0) points outward on port/bottom/starboard.
-			n := mptrbFaceNormal(p0, p3, p1)
-			mats.hull.addQuad(p0, p3, p2, p1, n)
+			// Outward normal: (p1-p0) x (p3-p0) points outward on port/bottom/starboard.
+			n := mptrbFaceNormal(p0, p1, p3)
+			mats.hull.addQuad(p0, p1, p2, p3, n)
 		}
 	}
 
@@ -766,11 +767,11 @@ func mptrbBuildHullShell(mats *mptrbMaterials, stations []mptrbStation, addBulwa
 			b0[0] += off
 			b1[0] += off
 			if side < 0 {
-				n := mptrbFaceNormal(a1, b1, a0)
-				mats.accent.addQuad(a1, b1, b0, a0, n)
+				n := mptrbFaceNormal(a1, a0, b1)
+				mats.accent.addQuad(a1, a0, b0, b1, n)
 			} else {
-				n := mptrbFaceNormal(a0, b0, a1)
-				mats.accent.addQuad(a0, b0, b1, a1, n)
+				n := mptrbFaceNormal(a0, a1, b0)
+				mats.accent.addQuad(a0, a1, b1, b0, n)
 			}
 		}
 	}
@@ -781,11 +782,11 @@ func mptrbBuildHullShell(mats *mptrbMaterials, stations []mptrbStation, addBulwa
 		aCenter := [3]float64{0, a.crownY, a.z}
 		bCenter := [3]float64{0, b.crownY, b.z}
 		// Port half deck.
-		nPort := mptrbFaceNormal(a.pts[0], aCenter, bCenter)
-		mats.deck.addQuad(a.pts[0], aCenter, bCenter, b.pts[0], nPort)
+		nPort := mptrbFaceNormal(a.pts[0], bCenter, aCenter)
+		mats.deck.addQuad(a.pts[0], b.pts[0], bCenter, aCenter, nPort)
 		// Starboard half deck.
-		nStbd := mptrbFaceNormal(aCenter, a.pts[6], b.pts[6])
-		mats.deck.addQuad(aCenter, a.pts[6], b.pts[6], bCenter, nStbd)
+		nStbd := mptrbFaceNormal(aCenter, b.pts[6], a.pts[6])
+		mats.deck.addQuad(aCenter, bCenter, b.pts[6], a.pts[6], nStbd)
 	}
 
 	// Transom bulkhead cap (facing +Z).

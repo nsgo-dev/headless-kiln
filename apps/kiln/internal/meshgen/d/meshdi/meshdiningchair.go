@@ -655,7 +655,7 @@ func (s *mdnchSubmesh) addSphere(cx, cy, cz, radius float64, rings, segs int) {
 			b := r1 + uint32(j)
 			c := r1 + uint32(j+1)
 			d := r0 + uint32(j+1)
-			s.indices = append(s.indices, a, b, c, a, c, d)
+			s.indices = append(s.indices, a, c, b, a, d, c)
 		}
 	}
 }

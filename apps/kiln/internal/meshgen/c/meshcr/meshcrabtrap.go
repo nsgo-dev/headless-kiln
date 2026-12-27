@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -430,7 +431,7 @@ func mcrptBuild(opts mcrptOptions) (*scenemodel.Built, mcrptReport, error) {
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1415,7 +1416,7 @@ func mcrptAddBallastStone(sm *mcrptSubmesh, center math3d.Vec3, rx, ry, rz float
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			sm.indices = append(sm.indices, a, c, b, b, c, d)
+			sm.indices = append(sm.indices, a, b, c, b, d, c)
 		}
 	}
 }

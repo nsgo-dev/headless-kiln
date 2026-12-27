@@ -1528,7 +1528,7 @@ func (b *mwrhnBuilder) addSphere(center [3]float64, radius float64, slices, stac
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1637,7 +1637,7 @@ func (b *mwrhnBuilder) addLathe(profile [][2]float64, sides int, center [3]float
 			c := a + 1
 			d := a + stride + 1
 			e := a + stride
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

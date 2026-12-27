@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -328,7 +329,7 @@ func mlndBuild(opts mlndOptions) (*scenemodel.Built, mlndReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1094,7 +1095,7 @@ func mlndAddParabolicDish(dishSub, frameSub *mlndSubmesh, hub, aimDir math3d.Vec
 			if r == 0 {
 				dishSub.addTri(f00, f11, f10, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: 1, Y: 0}, math3d.Vec2{X: 0, Y: 0})
 			} else {
-				dishSub.addQuad(f00, f01, f11, f10, 0, 0, 1, 1)
+				dishSub.addQuad(f01, f00, f10, f11, 1, 0, 0, 1)
 			}
 
 			// Convex back shell.
@@ -1105,7 +1106,7 @@ func mlndAddParabolicDish(dishSub, frameSub *mlndSubmesh, hub, aimDir math3d.Vec
 			if r == 0 {
 				dishSub.addTri(b00, b10, b11, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: 1, Y: 0})
 			} else {
-				dishSub.addQuad(b00, b10, b11, b01, 0, 0, 1, 1)
+				dishSub.addQuad(b10, b00, b01, b11, 1, 0, 0, 1)
 			}
 		}
 	}
@@ -1116,7 +1117,7 @@ func mlndAddParabolicDish(dishSub, frameSub *mlndSubmesh, hub, aimDir math3d.Vec
 		f1 := pointAt(rings, sn, 0)
 		b1 := pointAt(rings, sn, thick)
 		b0 := pointAt(rings, s, thick)
-		dishSub.addQuad(f0, f1, b1, b0, 0, 0, 1, 1)
+		dishSub.addQuad(f1, f0, b0, b1, 1, 0, 0, 1)
 	}
 
 	// Feed horn stalk & tripod struts.

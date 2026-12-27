@@ -607,10 +607,10 @@ func mabgAddSphere(m *mabgMesh, center mabgVec3, r float64, rings, segs int) {
 			c := grid[i+1][s+1]
 			d := grid[i][s+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < rings-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -516,7 +517,7 @@ func (m *mdblSubmesh) addLathe(center mdblVec3, profile [][2]float64, segs int) 
 			b := a + 1
 			c := a + stride + 1
 			d := a + stride
-			m.addQuad(a, b, c, d)
+			m.addQuad(a, d, c, b)
 		}
 	}
 }
@@ -1244,38 +1245,43 @@ func mdblMaterialsFor(opts mdblOptions) (
 	switch opts.finish {
 	case "yellow":
 		hull = scenemodel.Material{
-			Name:      "bell_hull",
-			BaseColor: math3d.Vec4{X: 0.89, Y: 0.66, Z: 0.12, W: 1},
-			Metallic:  0.22,
-			Roughness: 0.36,
+			Name:        "bell_hull",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.89, Y: 0.66, Z: 0.12, W: 1},
+			Metallic:    0.22,
+			Roughness:   0.36,
 		}
 	case "copper":
 		hull = scenemodel.Material{
-			Name:      "bell_hull",
-			BaseColor: math3d.Vec4{X: 0.72, Y: 0.42, Z: 0.23, W: 1},
-			Metallic:  0.86,
-			Roughness: 0.32,
+			Name:        "bell_hull",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.72, Y: 0.42, Z: 0.23, W: 1},
+			Metallic:    0.86,
+			Roughness:   0.32,
 		}
 	case "artdeco":
 		hull = scenemodel.Material{
-			Name:      "bell_hull",
-			BaseColor: math3d.Vec4{X: 0.17, Y: 0.21, Z: 0.24, W: 1},
-			Metallic:  0.72,
-			Roughness: 0.34,
+			Name:        "bell_hull",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.17, Y: 0.21, Z: 0.24, W: 1},
+			Metallic:    0.72,
+			Roughness:   0.34,
 		}
 	case "rusted":
 		hull = scenemodel.Material{
-			Name:      "bell_hull",
-			BaseColor: math3d.Vec4{X: 0.36, Y: 0.23, Z: 0.16, W: 1},
-			Metallic:  0.38,
-			Roughness: 0.84,
+			Name:        "bell_hull",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.36, Y: 0.23, Z: 0.16, W: 1},
+			Metallic:    0.38,
+			Roughness:   0.84,
 		}
 	default: // iron
 		hull = scenemodel.Material{
-			Name:      "bell_hull",
-			BaseColor: math3d.Vec4{X: 0.22, Y: 0.26, Z: 0.29, W: 1},
-			Metallic:  0.78,
-			Roughness: 0.46,
+			Name:        "bell_hull",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.22, Y: 0.26, Z: 0.29, W: 1},
+			Metallic:    0.78,
+			Roughness:   0.46,
 		}
 	}
 
@@ -1287,10 +1293,11 @@ func mdblMaterialsFor(opts mdblOptions) (
 			Roughness: 0.68,
 		}
 		frame = scenemodel.Material{
-			Name:      "bell_frame",
-			BaseColor: math3d.Vec4{X: 0.24, Y: 0.18, Z: 0.15, W: 1},
-			Metallic:  0.42,
-			Roughness: 0.80,
+			Name:        "bell_frame",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.24, Y: 0.18, Z: 0.15, W: 1},
+			Metallic:    0.42,
+			Roughness:   0.80,
 		}
 		tanks = scenemodel.Material{
 			Name:      "bell_tanks",
@@ -1306,10 +1313,11 @@ func mdblMaterialsFor(opts mdblOptions) (
 			Roughness: 0.28,
 		}
 		frame = scenemodel.Material{
-			Name:      "bell_frame",
-			BaseColor: math3d.Vec4{X: 0.15, Y: 0.17, Z: 0.20, W: 1},
-			Metallic:  0.75,
-			Roughness: 0.52,
+			Name:        "bell_frame",
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: 0.15, Y: 0.17, Z: 0.20, W: 1},
+			Metallic:    0.75,
+			Roughness:   0.52,
 		}
 		tanks = scenemodel.Material{
 			Name:      "bell_tanks",
@@ -1432,7 +1440,7 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 				Positions: sd.sub.positions,
 				Normals:   sd.sub.normals,
 				UVs:       sd.sub.uvs,
-				Indices:   sd.sub.indices,
+				Indices:   authorwinding.FaceOutward(sd.sub.positions, sd.sub.normals, sd.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

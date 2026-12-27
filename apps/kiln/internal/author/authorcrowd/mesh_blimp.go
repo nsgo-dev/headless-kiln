@@ -861,7 +861,7 @@ func mblpAddEllipsoid(m *mblpSubmesh, center mblpVec3, rx, ry, rz float64, latSe
 				va := m.AddVertex(a.x, a.y, a.z, na.x, na.y, na.z, u0, v0)
 				vb := m.AddVertex(b.x, b.y, b.z, nb.x, nb.y, nb.z, u1, v0)
 				vp := m.AddVertex(center.x, center.y-ry, center.z, 0, -1, 0, 0.5*(u0+u1), 1)
-				m.AddTri(va, vp, vb)
+				m.AddTri(va, vb, vp)
 				continue
 			}
 
@@ -869,8 +869,8 @@ func mblpAddEllipsoid(m *mblpSubmesh, center mblpVec3, rx, ry, rz float64, latSe
 			vb := m.AddVertex(b.x, b.y, b.z, nb.x, nb.y, nb.z, u1, v0)
 			vc := m.AddVertex(c.x, c.y, c.z, nc.x, nc.y, nc.z, u1, v1)
 			vd := m.AddVertex(d.x, d.y, d.z, nd.x, nd.y, nd.z, u0, v1)
-			m.AddTri(va, vd, vc)
-			m.AddTri(va, vc, vb)
+			m.AddTri(va, vc, vd)
+			m.AddTri(va, vb, vc)
 		}
 	}
 }
@@ -1719,7 +1719,7 @@ func mblpAddOrientedEllipsoid(m *mblpSubmesh, center, xAxis, yAxis, zAxis mblpVe
 				va := m.AddVertex(a.x, a.y, a.z, na.x, na.y, na.z, u0, v0)
 				vb := m.AddVertex(b.x, b.y, b.z, nb.x, nb.y, nb.z, u1, v0)
 				vp := m.AddVertex(botP.x, botP.y, botP.z, -uy.x, -uy.y, -uy.z, 0.5*(u0+u1), 1)
-				m.AddTri(va, vp, vb)
+				m.AddTri(va, vb, vp)
 				continue
 			}
 
@@ -1727,8 +1727,8 @@ func mblpAddOrientedEllipsoid(m *mblpSubmesh, center, xAxis, yAxis, zAxis mblpVe
 			vb := m.AddVertex(b.x, b.y, b.z, nb.x, nb.y, nb.z, u1, v0)
 			vc := m.AddVertex(c.x, c.y, c.z, nc.x, nc.y, nc.z, u1, v1)
 			vd := m.AddVertex(d.x, d.y, d.z, nd.x, nd.y, nd.z, u0, v1)
-			m.AddTri(va, vd, vc)
-			m.AddTri(va, vc, vb)
+			m.AddTri(va, vc, vd)
+			m.AddTri(va, vb, vc)
 		}
 	}
 }

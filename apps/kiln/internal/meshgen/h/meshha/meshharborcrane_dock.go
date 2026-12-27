@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -349,12 +350,12 @@ func mdkcAddBeam(s *mdkcSubmesh, p0, p1 mdkcVec3, w, h float64) {
 
 	// 4 longitudinal sides
 	s.addQuad(a0, b0, b1, a1, mdkcMul3(v, -1), length, w)
-	s.addQuad(a1, b1, b2, a2, u, length, h)
+	s.addQuad(a1, a2, b2, b1, u, h, length)
 	s.addQuad(a2, b2, b3, a3, v, length, w)
 	s.addQuad(a3, b3, b0, a0, mdkcMul3(u, -1), length, h)
 	// End caps
-	s.addQuad(a3, a0, a1, a2, mdkcMul3(dir, -1), w, h)
-	s.addQuad(b0, b3, b2, b1, dir, w, h)
+	s.addQuad(a3, a2, a1, a0, mdkcMul3(dir, -1), h, w)
+	s.addQuad(b0, b1, b2, b3, dir, h, w)
 }
 
 func mdkcAddCylinder(s *mdkcSubmesh, p0, p1 mdkcVec3, r0, r1 float64, segs int, cap0, cap1 bool) {
@@ -399,7 +400,7 @@ func mdkcAddCylinder(s *mdkcSubmesh, p0, p1 mdkcVec3, r0, r1 float64, segs int, 
 			capVerts[i] = s.addVertex(mdkcAdd3(p0, mdkcMul3(rad, r0)), n0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(center, capVerts[i], capVerts[(i+1)%segs])
+			s.addTri(center, capVerts[(i+1)%segs], capVerts[i])
 		}
 	}
 	if cap1 && r1 > 1e-6 {
@@ -1689,7 +1690,7 @@ func mdkcBuild(opts mdkcOptions) (*scenemodel.Built, mdkcReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

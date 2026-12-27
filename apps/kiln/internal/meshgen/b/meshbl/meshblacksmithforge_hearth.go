@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -685,7 +686,7 @@ func (m *mfghtMesh) addPolyPrism(cx, cy, cz float64, pts [][2]float64, thickness
 	for i := 0; i < n; i++ {
 		j := (i + 1) % n
 		// pts are CCW in XZ from +Y (i.e. x = cos, z = -sin), so outward side quad is (bot[i], bot[j], top[j], top[i])
-		m.addQuad(bot[i], bot[j], top[j], top[i])
+		m.addQuad(bot[i], top[i], top[j], bot[j])
 	}
 	// Top and bottom fans around centroid
 	var avgX, avgZ float64
@@ -699,7 +700,7 @@ func (m *mfghtMesh) addPolyPrism(cx, cy, cz float64, pts [][2]float64, thickness
 	botC := mfghtAdd(center, mfghtRotEuler(mfghtVec3{avgX, -hy, avgZ}, rx, ry, rz))
 	for i := 0; i < n; i++ {
 		j := (i + 1) % n
-		m.addTri(topC, top[i], top[j])
+		m.addTri(topC, top[j], top[i])
 		m.addTri(botC, bot[j], bot[i])
 	}
 }
@@ -1594,10 +1595,11 @@ func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, e
 			name: "forge_wood",
 			sm:   &col.wood,
 			mat: scenemodel.Material{
-				Name:      "forge_wood",
-				BaseColor: math3d.Vec4{X: float32(pal.woodColor[0]), Y: float32(pal.woodColor[1]), Z: float32(pal.woodColor[2]), W: 1},
-				Roughness: 0.74,
-				Metallic:  0.02,
+				Name:        "forge_wood",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.woodColor[0]), Y: float32(pal.woodColor[1]), Z: float32(pal.woodColor[2]), W: 1},
+				Roughness:   0.74,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -1675,7 +1677,7 @@ func mfghtBuildForgeHearth(opts mfghtOptions) (*scenemodel.Built, mfghtReport, e
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
-				Indices:   md.sm.indices,
+				Indices:   authorwinding.FaceOutward(md.sm.positions, md.sm.normals, md.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

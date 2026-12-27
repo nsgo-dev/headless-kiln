@@ -662,18 +662,18 @@ func mshwsBuildReceptorPan(b *mshwsBuckets, width, depth float64, pal mshwsPalet
 	// Back slope
 	b.pan.addQuad(
 		mshwsVec3(ix0, edgeY, iz0),
-		mshwsVec3(ix1, edgeY, iz0),
-		mshwsVec3(drainHalf, drainY, -drainHalf),
 		mshwsVec3(-drainHalf, drainY, -drainHalf),
-		mshwsVec2(0, 0), mshwsVec2(1, 0), mshwsVec2(0.6, 0.4), mshwsVec2(0.4, 0.4),
+		mshwsVec3(drainHalf, drainY, -drainHalf),
+		mshwsVec3(ix1, edgeY, iz0),
+		mshwsVec2(0, 0), mshwsVec2(0.4, 0.4), mshwsVec2(0.6, 0.4), mshwsVec2(1, 0),
 	)
 	// Front slope
 	b.pan.addQuad(
 		mshwsVec3(-drainHalf, drainY, drainHalf),
-		mshwsVec3(drainHalf, drainY, drainHalf),
-		mshwsVec3(ix1, edgeY, iz1),
 		mshwsVec3(ix0, edgeY, iz1),
-		mshwsVec2(0.4, 0.6), mshwsVec2(0.6, 0.6), mshwsVec2(1, 1), mshwsVec2(0, 1),
+		mshwsVec3(ix1, edgeY, iz1),
+		mshwsVec3(drainHalf, drainY, drainHalf),
+		mshwsVec2(0.4, 0.6), mshwsVec2(0, 1), mshwsVec2(1, 1), mshwsVec2(0.6, 0.6),
 	)
 	// Left slope
 	b.pan.addQuad(

@@ -1063,7 +1063,7 @@ func BuildSplineExtrude(spec SplineExtrudeSpec) (*sceneclothedit1.Scene, SplineE
 			BaseColor:   col,
 			Roughness:   b.mat.roughness,
 			Metallic:    b.mat.metallic,
-			DoubleSided: b.mat.doubleSided,
+			DoubleSided: b.mat.doubleSided || !norm.cap && !norm.closed, // open ends show the inside
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

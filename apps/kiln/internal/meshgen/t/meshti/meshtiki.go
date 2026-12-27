@@ -394,8 +394,8 @@ func (s *mtkiSubmesh) addSphere(center mtkiVec3, rx, ry, rz float64, rings, segs
 	}
 	for r := 0; r < rings; r++ {
 		for i := 0; i < segs; i++ {
-			s.addTri(grid[r][i], grid[r+1][i], grid[r+1][i+1])
-			s.addTri(grid[r][i], grid[r+1][i+1], grid[r][i+1])
+			s.addTri(grid[r][i], grid[r+1][i+1], grid[r+1][i])
+			s.addTri(grid[r][i], grid[r][i+1], grid[r+1][i+1])
 		}
 	}
 }
@@ -476,8 +476,8 @@ func (s *mtkiSubmesh) addLathe(center mtkiVec3, pts []mtkiProfilePt, scaleX, sca
 	}
 	for j := 0; j < len(pts)-1; j++ {
 		for i := 0; i < segs; i++ {
-			s.addTri(rows[j][i], rows[j][i+1], rows[j+1][i+1])
-			s.addTri(rows[j][i], rows[j+1][i+1], rows[j+1][i])
+			s.addTri(rows[j][i], rows[j+1][i+1], rows[j][i+1])
+			s.addTri(rows[j][i], rows[j+1][i], rows[j+1][i+1])
 		}
 	}
 	if capBottom && pts[0].r > 1e-6 {
@@ -490,7 +490,7 @@ func (s *mtkiSubmesh) addLathe(center mtkiVec3, pts []mtkiProfilePt, scaleX, sca
 			ring[i] = s.addVert(mtkiVec3{c.x + ca*pts[0].r*scaleX, c.y, c.z + sa*pts[0].r*scaleZ}, mtkiVec3{0, -1, 0}, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(cIdx, ring[i+1], ring[i])
+			s.addTri(cIdx, ring[i], ring[i+1])
 		}
 	}
 	if capTop && pts[len(pts)-1].r > 1e-6 {
@@ -504,7 +504,7 @@ func (s *mtkiSubmesh) addLathe(center mtkiVec3, pts []mtkiProfilePt, scaleX, sca
 			ring[i] = s.addVert(mtkiVec3{c.x + ca*top.r*scaleX, c.y, c.z + sa*top.r*scaleZ}, mtkiVec3{0, 1, 0}, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(cIdx, ring[i], ring[i+1])
+			s.addTri(cIdx, ring[i+1], ring[i])
 		}
 	}
 }

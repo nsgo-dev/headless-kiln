@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -335,9 +336,9 @@ func (m *mctpMesh) AddBeam(p0, p1 mctpVec, width, thickness float64) {
 
 	// Side faces (u x v = dir, so check outward winding)
 	m.AddQuad(a0, a1, b1, b0, length, width)     // -v face
-	m.AddQuad(b0, b1, c1, c0, length, thickness) // +u face
+	m.AddQuad(b0, c0, c1, b1, thickness, length) // +u face
 	m.AddQuad(c0, c1, d1, d0, length, width)     // +v face
-	m.AddQuad(d0, d1, a1, a0, length, thickness) // -u face
+	m.AddQuad(d0, a0, a1, d1, thickness, length) // -u face
 	// End caps
 	m.AddQuad(a0, b0, c0, d0, width, thickness) // -dir cap
 	m.AddQuad(b1, a1, d1, c1, width, thickness) // +dir cap
@@ -1159,17 +1160,18 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 		id := nextID
 		nextID++
 		mat := scenemodel.Material{
-			Name:      b.name,
-			BaseColor: math3d.Vec4{X: b.color[0], Y: b.color[1], Z: b.color[2], W: 1},
-			Metallic:  b.metallic,
-			Roughness: b.roughness,
+			Name:        b.name,
+			DoubleSided: b.name == "metal", // seen from both sides
+			BaseColor:   math3d.Vec4{X: b.color[0], Y: b.color[1], Z: b.color[2], W: 1},
+			Metallic:    b.metallic,
+			Roughness:   b.roughness,
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
 				Positions: b.mesh.positions,
 				Normals:   b.mesh.normals,
 				UVs:       b.mesh.uvs,
-				Indices:   b.mesh.indices,
+				Indices:   authorwinding.FaceOutward(b.mesh.positions, b.mesh.normals, b.mesh.indices),
 			},
 			MeshID:     id,
 			Material:   mat,

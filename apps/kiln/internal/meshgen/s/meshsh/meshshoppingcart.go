@@ -1125,7 +1125,7 @@ func mshcAddTube(sm *mshcSubmesh, p0, p1 [3]float64, radius float64, segs int, c
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		sm.indices = append(sm.indices, i0, i2, i3, i0, i3, i1)
+		sm.indices = append(sm.indices, i0, i3, i2, i0, i1, i3)
 	}
 
 	if capped {
@@ -1150,7 +1150,7 @@ func mshcAddTube(sm *mshcSubmesh, p0, p1 [3]float64, radius float64, segs int, c
 			sm.uvs = append(sm.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, c0, c0+1+uint32(i+1), c0+1+uint32(i))
+			sm.indices = append(sm.indices, c0, c0+1+uint32(i), c0+1+uint32(i+1))
 		}
 
 		// End cap (+u)
@@ -1174,7 +1174,7 @@ func mshcAddTube(sm *mshcSubmesh, p0, p1 [3]float64, radius float64, segs int, c
 			sm.uvs = append(sm.uvs, math3d.Vec2{X: float32(0.5 + 0.5*ca), Y: float32(0.5 + 0.5*sa)})
 		}
 		for i := 0; i < segs; i++ {
-			sm.indices = append(sm.indices, c1, c1+1+uint32(i), c1+1+uint32(i+1))
+			sm.indices = append(sm.indices, c1, c1+1+uint32(i+1), c1+1+uint32(i))
 		}
 	}
 }

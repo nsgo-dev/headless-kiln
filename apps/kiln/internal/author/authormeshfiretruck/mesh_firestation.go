@@ -1864,10 +1864,10 @@ func mfstAddSphere(m *mfstSubmesh, cx, cy, cz, r float64, segs int) {
 			vd := m.AddVertex(cx+r*n01.x, cy+r*n01.y, cz+r*n01.z, n01.x, n01.y, n01.z, u0, v1)
 
 			if i > 0 {
-				m.AddTri(va, vc, vb)
+				m.AddTri(va, vb, vc)
 			}
 			if i < rings-1 {
-				m.AddTri(va, vd, vc)
+				m.AddTri(va, vc, vd)
 			}
 		}
 	}

@@ -1406,8 +1406,8 @@ func mbtrAddTubeSweep(s *mbtrSubmesh, pts [][3]float64, rads []float64, segs int
 			b := rings[i+1][j]
 			c := rings[i+1][j+1]
 			d := rings[i][j+1]
-			s.addTri(a, c, b)
-			s.addTri(a, d, c)
+			s.addTri(a, b, c)
+			s.addTri(a, c, d)
 		}
 	}
 	// Cap tip
@@ -1415,7 +1415,7 @@ func mbtrAddTubeSweep(s *mbtrSubmesh, pts [][3]float64, rads []float64, segs int
 	tx, ty, tz := mbtrNormalize3(pts[n-1][0]-pts[n-2][0], pts[n-1][1]-pts[n-2][1], pts[n-1][2]-pts[n-2][2])
 	tipIdx := s.addVertex(tip[0], tip[1], tip[2], tx, ty, tz, 0.5, 1.0)
 	for j := 0; j < segs; j++ {
-		s.addTri(rings[n-1][j], rings[n-1][j+1], tipIdx)
+		s.addTri(rings[n-1][j], tipIdx, rings[n-1][j+1])
 	}
 }
 
@@ -1561,7 +1561,7 @@ func (s *mbtrSubmesh) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, c
 			capRing[i] = s.addVertex(p0[0]+(ux*ca+vx*sa)*r0, p0[1]+(uy*ca+vy*sa)*r0, p0[2]+(uz*ca+vz*sa)*r0, -ax, -ay, -az, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(cIdx, capRing[i+1], capRing[i])
+			s.addTri(cIdx, capRing[i], capRing[i+1])
 		}
 	}
 	if cap1 && r1 > 1e-6 {
@@ -1573,7 +1573,7 @@ func (s *mbtrSubmesh) addCylinder(p0, p1 [3]float64, r0, r1 float64, segs int, c
 			capRing[i] = s.addVertex(p1[0]+(ux*ca+vx*sa)*r1, p1[1]+(uy*ca+vy*sa)*r1, p1[2]+(uz*ca+vz*sa)*r1, ax, ay, az, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			s.addTri(cIdx, capRing[i], capRing[i+1])
+			s.addTri(cIdx, capRing[i+1], capRing[i])
 		}
 	}
 }
@@ -1615,10 +1615,10 @@ func (s *mbtrSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int
 			c := grid[iv+1][iu+1]
 			d := grid[iv][iu+1]
 			if iv > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if iv < vSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -463,7 +464,7 @@ func BuildMeshPolicestation(opts MeshPolicestationOptions) (*scenemodel.Built, M
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1485,7 +1486,7 @@ func (m *mpolSubmesh) AddCylinder(x0, y0, z0, x1, y1, z1, r0, r1 float64, segs i
 			c1, s1 := math.Cos(a1), math.Sin(a1)
 			v0 := m.AddVertex(x1+r1*(c0*tx+s0*bx), y1+r1*(c0*ty+s0*by), z1+r1*(c0*tz+s0*bz), ux, uy, uz, 0.5+0.5*c0, 0.5+0.5*s0)
 			v1 := m.AddVertex(x1+r1*(c1*tx+s1*bx), y1+r1*(c1*ty+s1*by), z1+r1*(c1*tz+s1*bz), ux, uy, uz, 0.5+0.5*c1, 0.5+0.5*s1)
-			m.AddTri(center, v1, v0)
+			m.AddTri(center, v0, v1)
 		}
 	}
 }

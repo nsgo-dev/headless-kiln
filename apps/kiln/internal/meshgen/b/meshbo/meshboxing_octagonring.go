@@ -1577,7 +1577,7 @@ func moctgAddSphere(sub *moctgSubmesh, center moctgVec3, rx, ry, rz float64, rin
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sub.indices = append(sub.indices, a, b, d, d, b, c)
+			sub.indices = append(sub.indices, a, d, b, d, c, b)
 		}
 	}
 }

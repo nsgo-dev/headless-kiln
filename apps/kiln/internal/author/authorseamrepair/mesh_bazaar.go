@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -333,19 +334,21 @@ func BuildMeshBazaar(opts MeshBazaarOptions) (*scenemodel.Built, MeshBazaarRepor
 		{
 			mesh: ms.awningA,
 			mat: scenemodel.Material{
-				Name:      "bazaar_awning_a",
-				BaseColor: math3d.Vec4{X: float32(cfg.awningA[0]), Y: float32(cfg.awningA[1]), Z: float32(cfg.awningA[2]), W: 1.0},
-				Roughness: awningRough,
-				Metallic:  awningMetal,
+				Name:        "bazaar_awning_a",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.awningA[0]), Y: float32(cfg.awningA[1]), Z: float32(cfg.awningA[2]), W: 1.0},
+				Roughness:   awningRough,
+				Metallic:    awningMetal,
 			},
 		},
 		{
 			mesh: ms.awningB,
 			mat: scenemodel.Material{
-				Name:      "bazaar_awning_b",
-				BaseColor: math3d.Vec4{X: float32(cfg.awningB[0]), Y: float32(cfg.awningB[1]), Z: float32(cfg.awningB[2]), W: 1.0},
-				Roughness: awningRough,
-				Metallic:  awningMetal,
+				Name:        "bazaar_awning_b",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.awningB[0]), Y: float32(cfg.awningB[1]), Z: float32(cfg.awningB[2]), W: 1.0},
+				Roughness:   awningRough,
+				Metallic:    awningMetal,
 			},
 		},
 		{
@@ -384,7 +387,7 @@ func BuildMeshBazaar(opts MeshBazaarOptions) (*scenemodel.Built, MeshBazaarRepor
 				Positions: def.mesh.positions,
 				Normals:   def.mesh.normals,
 				UVs:       def.mesh.uvs,
-				Indices:   def.mesh.indices,
+				Indices:   authorwinding.FaceOutward(def.mesh.positions, def.mesh.normals, def.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -712,35 +715,35 @@ func mbzrAddArchRib(m *mbzrSubmesh, halfSpan, springY, crownY, thick, z0, z1 flo
 
 		// Intrados (inner face looking down into alley).
 		m.AddFlatQuad(
-			mbzrVec3{ix0, iy0, z0},
 			mbzrVec3{ix0, iy0, z1},
-			mbzrVec3{ix1, iy1, z1},
+			mbzrVec3{ix0, iy0, z0},
 			mbzrVec3{ix1, iy1, z0},
-			u0, 0, u1, 1,
+			mbzrVec3{ix1, iy1, z1},
+			u1, 0, u0, 1,
 		)
 		// Extrados (outer top face).
 		m.AddFlatQuad(
-			mbzrVec3{ox0, oy0, z1},
 			mbzrVec3{ox0, oy0, z0},
-			mbzrVec3{ox1, oy1, z0},
+			mbzrVec3{ox0, oy0, z1},
 			mbzrVec3{ox1, oy1, z1},
-			u0, 0, u1, 1,
+			mbzrVec3{ox1, oy1, z0},
+			u1, 0, u0, 1,
 		)
 		// Front face (+Z).
 		m.AddFlatQuad(
-			mbzrVec3{ix0, iy0, z1},
 			mbzrVec3{ox0, oy0, z1},
-			mbzrVec3{ox1, oy1, z1},
+			mbzrVec3{ix0, iy0, z1},
 			mbzrVec3{ix1, iy1, z1},
-			u0, 0, u1, 1,
+			mbzrVec3{ox1, oy1, z1},
+			u1, 0, u0, 1,
 		)
 		// Back face (-Z).
 		m.AddFlatQuad(
-			mbzrVec3{ox0, oy0, z0},
 			mbzrVec3{ix0, iy0, z0},
-			mbzrVec3{ix1, iy1, z0},
+			mbzrVec3{ox0, oy0, z0},
 			mbzrVec3{ox1, oy1, z0},
-			u0, 0, u1, 1,
+			mbzrVec3{ix1, iy1, z0},
+			u1, 0, u0, 1,
 		)
 	}
 }
@@ -880,11 +883,11 @@ func mbzrAddDrapedCanopy(m *mbzrSubmesh, x0, x1, z0, z1, yEdge, sag, thick float
 			)
 			// Bottom surface.
 			m.AddFlatQuad(
-				mbzrVec3{p00.x, p00.y - halfT, p00.z},
 				mbzrVec3{p10.x, p10.y - halfT, p10.z},
-				mbzrVec3{p11.x, p11.y - halfT, p11.z},
+				mbzrVec3{p00.x, p00.y - halfT, p00.z},
 				mbzrVec3{p01.x, p01.y - halfT, p01.z},
-				u0, v0, u1, v1,
+				mbzrVec3{p11.x, p11.y - halfT, p11.z},
+				u1, v0, u0, v1,
 			)
 		}
 	}
@@ -928,11 +931,11 @@ func mbzrAddPitchedAwning(matA, matB *mbzrSubmesh, xBack, xFront, z0, z1, yHigh,
 		)
 		// Bottom sloped face.
 		target.AddFlatQuad(
-			mbzrVec3{xMin, yAtMin - halfT, sz0},
 			mbzrVec3{xMax, yAtMax - halfT, sz0},
-			mbzrVec3{xMax, yAtMax - halfT, sz1},
+			mbzrVec3{xMin, yAtMin - halfT, sz0},
 			mbzrVec3{xMin, yAtMin - halfT, sz1},
-			0, 0, 1, 1,
+			mbzrVec3{xMax, yAtMax - halfT, sz1},
+			1, 0, 0, 1,
 		)
 		// Front valance flap hanging at xFront.
 		mbzrAddBox(target, xFront, yLow-valanceH*0.5, 0.5*(sz0+sz1), thick*1.2, valanceH, dz*0.96)

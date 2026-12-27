@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -432,7 +433,7 @@ func (m *mpcrSubmesh) addDomeRange(cx, cy, cz, rx, ry, rz float64, rings, segs i
 	}
 	for i := 0; i < rings; i++ {
 		for j := 0; j < segs; j++ {
-			m.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			m.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -548,7 +549,7 @@ func (ms *mpcrMeshSet) addPopcornBucket(cx, yBase, cz, rBot, rTop, height, yaw f
 		v1 := sub.addVertex(cx+rBot*c1, yBase, cz+rBot*s1, nx, 0.1, nz, 1, 0)
 		v2 := sub.addVertex(cx+rTop*c1, yBase+height, cz+rTop*s1, nx, 0.1, nz, 1, 1)
 		v3 := sub.addVertex(cx+rTop*c0, yBase+height, cz+rTop*s0, nx, 0.1, nz, 0, 1)
-		sub.addQuad(v0, v1, v2, v3)
+		sub.addQuad(v0, v3, v2, v1)
 	}
 	// Bottom disc and white rim lip.
 	ms.stripeWhite.addCylinder(cx, yBase, cz, cx, yBase+0.008, cz, rBot, rBot, 12, true, true)
@@ -1085,10 +1086,11 @@ func mpcrBuildScene(opts mpcrOptions) (*scenemodel.Built, mpcrReport, error) {
 		AlphaMode: render3d.AlphaBlend,
 	}
 	steelMat := scenemodel.Material{
-		Name:      "steel",
-		BaseColor: math3d.Vec4{X: 0.78, Y: 0.81, Z: 0.84, W: 1},
-		Roughness: 0.22,
-		Metallic:  0.86,
+		Name:        "steel",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.78, Y: 0.81, Z: 0.84, W: 1},
+		Roughness:   0.22,
+		Metallic:    0.86,
 	}
 
 	popcornRGB := [3]float64{0.96, 0.88, 0.62}
@@ -1164,7 +1166,7 @@ func mpcrBuildScene(opts mpcrOptions) (*scenemodel.Built, mpcrReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

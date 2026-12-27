@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -328,10 +329,11 @@ func marmBuildMaterials(preset, finish string) (frame, steel, leather, shield, b
 		}
 	default:
 		steel = scenemodel.Material{
-			Name:      "armory_forged_steel",
-			BaseColor: marmSRGB(0.76, 0.78, 0.81),
-			Roughness: 0.24,
-			Metallic:  0.90,
+			Name:        "armory_forged_steel",
+			DoubleSided: true,
+			BaseColor:   marmSRGB(0.76, 0.78, 0.81),
+			Roughness:   0.24,
+			Metallic:    0.90,
 		}
 	}
 
@@ -394,10 +396,11 @@ func marmBuildMaterials(preset, finish string) (frame, steel, leather, shield, b
 
 	// Brass / gold trim, guards, pommels, rivets, crests.
 	brass = scenemodel.Material{
-		Name:      "armory_brass_trim",
-		BaseColor: marmSRGB(0.80, 0.62, 0.25),
-		Roughness: 0.28,
-		Metallic:  0.88,
+		Name:        "armory_brass_trim",
+		DoubleSided: true,
+		BaseColor:   marmSRGB(0.80, 0.62, 0.25),
+		Roughness:   0.28,
+		Metallic:    0.88,
 	}
 
 	// Emissive energy core / status strip for sci-fi armory.
@@ -504,7 +507,7 @@ func marmBuildModel(opts marmOptions) (*scenemodel.Built, marmReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -781,10 +784,10 @@ func marmAddSphere(sm *marmSubmesh, center marmVec3, rx, ry, rz float64, rings, 
 			c := grid[r+1][s+1]
 			d := grid[r][s+1]
 			if r > 0 {
-				sm.addTri(a, b, d)
+				sm.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				sm.addTri(b, c, d)
+				sm.addTri(b, d, c)
 			}
 		}
 	}

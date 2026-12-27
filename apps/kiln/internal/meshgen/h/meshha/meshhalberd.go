@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -514,7 +515,7 @@ func (s *mhlbSubmesh) addSweptTube(pts []mhlbVec3, radii []float64, sides int, c
 			u0 := float64(k) / float64(sides)
 			u1 := float64(k+1) / float64(sides)
 			if radii[i] > 1e-6 && radii[i+1] > 1e-6 {
-				s.addQuadFlat(rings[i][k], rings[i][nk], rings[i+1][nk], rings[i+1][k], u0, v0, u1, v1)
+				s.addQuadFlat(rings[i][nk], rings[i][k], rings[i+1][k], rings[i+1][nk], u1, v0, u0, v1)
 			} else if radii[i] > 1e-6 {
 				s.addTriFlat(rings[i][k], rings[i][nk], pts[i+1], u0, v0, u1, v0, (u0+u1)*0.5, v1)
 			} else if radii[i+1] > 1e-6 {
@@ -684,7 +685,7 @@ func mhlbBuildHalberd(opts mhlbOptions) (*scenemodel.Built, mhlbReport, error) {
 				Positions: item.sm.positions,
 				Normals:   item.sm.normals,
 				UVs:       item.sm.uvs,
-				Indices:   item.sm.indices,
+				Indices:   authorwinding.FaceOutward(item.sm.positions, item.sm.normals, item.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

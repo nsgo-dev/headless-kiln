@@ -584,7 +584,7 @@ func (m *mcrprSubmesh) addTorusRing(t mcrprTransform, majorR, minorR float64, ma
 			i1 := i0 + 1
 			i2 := baseIdx + uint32((i+1)*stride+j)
 			i3 := i2 + 1
-			m.indices = append(m.indices, i0, i2, i3, i0, i3, i1)
+			m.indices = append(m.indices, i0, i3, i2, i0, i1, i3)
 		}
 	}
 }

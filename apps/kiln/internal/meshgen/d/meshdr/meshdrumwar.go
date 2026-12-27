@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -457,8 +458,8 @@ func (b *mdrmwBuilder) addSphere(slot mdrmwSlot, center math3d.Vec3, rx, ry, rz 
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
 			sub.indices = append(sub.indices,
-				grid[i][j], grid[i][j+1], grid[i+1][j+1],
-				grid[i][j], grid[i+1][j+1], grid[i+1][j],
+				grid[i][j], grid[i+1][j+1], grid[i][j+1],
+				grid[i][j], grid[i+1][j], grid[i+1][j+1],
 			)
 		}
 	}
@@ -1221,11 +1222,12 @@ func mdrmwBuildScene(opts mdrmwOptions) (*scenemodel.Built, mdrmwReport, error) 
 			AlphaMode: render3d.AlphaOpaque,
 		},
 		mdrmwSlotHead: {
-			Name:      pal.headName,
-			BaseColor: math3d.Vec4{X: pal.head[0], Y: pal.head[1], Z: pal.head[2], W: 1},
-			Roughness: pal.headR,
-			Metallic:  0.01,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        pal.headName,
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: pal.head[0], Y: pal.head[1], Z: pal.head[2], W: 1},
+			Roughness:   pal.headR,
+			Metallic:    0.01,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 		mdrmwSlotStand: {
 			Name:      pal.standName,
@@ -1242,11 +1244,12 @@ func mdrmwBuildScene(opts mdrmwOptions) (*scenemodel.Built, mdrmwReport, error) 
 			AlphaMode: render3d.AlphaOpaque,
 		},
 		mdrmwSlotAccent: {
-			Name:      pal.accentName,
-			BaseColor: math3d.Vec4{X: pal.accent[0], Y: pal.accent[1], Z: pal.accent[2], W: 1},
-			Roughness: pal.accentR,
-			Metallic:  pal.accentM,
-			AlphaMode: render3d.AlphaOpaque,
+			Name:        pal.accentName,
+			DoubleSided: true,
+			BaseColor:   math3d.Vec4{X: pal.accent[0], Y: pal.accent[1], Z: pal.accent[2], W: 1},
+			Roughness:   pal.accentR,
+			Metallic:    pal.accentM,
+			AlphaMode:   render3d.AlphaOpaque,
 		},
 		mdrmwSlotCord: {
 			Name:      pal.cordName,
@@ -1278,7 +1281,7 @@ func mdrmwBuildScene(opts mdrmwOptions) (*scenemodel.Built, mdrmwReport, error) 
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

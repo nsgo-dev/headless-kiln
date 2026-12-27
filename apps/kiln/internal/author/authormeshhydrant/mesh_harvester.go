@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -429,10 +430,11 @@ func BuildMeshHarvester(opts MeshHarvesterOptions) (*scenemodel.Built, MeshHarve
 			name: "harvester_tire",
 			mesh: mats.tire,
 			mat: scenemodel.Material{
-				Name:      "harvester_tire",
-				BaseColor: math3d.Vec4{X: float32(cfg.tireColor[0]), Y: float32(cfg.tireColor[1]), Z: float32(cfg.tireColor[2]), W: 1.0},
-				Roughness: cfg.palette.tireRough,
-				Metallic:  cfg.palette.tireMetal,
+				Name:        "harvester_tire",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(cfg.tireColor[0]), Y: float32(cfg.tireColor[1]), Z: float32(cfg.tireColor[2]), W: 1.0},
+				Roughness:   cfg.palette.tireRough,
+				Metallic:    cfg.palette.tireMetal,
 			},
 		},
 		{
@@ -474,7 +476,7 @@ func BuildMeshHarvester(opts MeshHarvesterOptions) (*scenemodel.Built, MeshHarve
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -720,9 +722,9 @@ func (m *mhrvSubmesh) addPrism8(b0, b1, b2, b3, t0, t1, t2, t3 mhrvVec3) {
 	m.AddFlatQuad(t0, t1, t2, t3, 1, 1)
 	// Four sides
 	m.AddFlatQuad(b0, b1, t1, t0, 1, 1)
-	m.AddFlatQuad(b1, b2, t2, t1, 1, 1)
+	m.AddFlatQuad(b1, t1, t2, b2, 1, 1)
 	m.AddFlatQuad(b2, b3, t3, t2, 1, 1)
-	m.AddFlatQuad(b3, b0, t0, t3, 1, 1)
+	m.AddFlatQuad(b3, t3, t0, b0, 1, 1)
 }
 
 // addCylinder appends a tapered cylinder between p0 and p1 with optional end caps.

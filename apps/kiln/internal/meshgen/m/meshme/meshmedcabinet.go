@@ -574,8 +574,8 @@ func (sm *mmdcbSubmesh) addHingedCylinderZ(pivotX, pivotZ, angleY, lx, ly, lz0, 
 		i2 := sm.addVert(p2, n1, u1, float32(length))
 		i3 := sm.addVert(p3, n0, u0, float32(length))
 
-		sm.addTri(i0, i3, i2)
-		sm.addTri(i0, i2, i1)
+		sm.addTri(i0, i2, i3)
+		sm.addTri(i0, i1, i2)
 	}
 
 	if cap1 && r1 > 0 {

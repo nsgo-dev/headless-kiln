@@ -445,13 +445,13 @@ func (m *mprgtSubmesh) addSphere(center mprgtVec3, radius float64, latSegs, lonS
 				ia := m.addVertex(q00, n00, u0, v0)
 				ib := m.addVertex(q10, n10, u0, v1)
 				ic := m.addVertex(q01, n01, u1, v0)
-				m.indices = append(m.indices, ia, ib, ic)
+				m.indices = append(m.indices, ia, ic, ib)
 			}
 			if i < latSegs-1 {
 				ia := m.addVertex(q01, n01, u1, v0)
 				ib := m.addVertex(q10, n10, u0, v1)
 				ic := m.addVertex(q11, n11, u1, v1)
-				m.indices = append(m.indices, ia, ib, ic)
+				m.indices = append(m.indices, ia, ic, ib)
 			}
 		}
 	}

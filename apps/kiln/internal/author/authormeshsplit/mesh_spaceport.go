@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -367,7 +368,8 @@ func BuildMeshSpaceport(opts MeshSpaceportOptions) (*scenemodel.Built, MeshSpace
 		{
 			mesh: b.trim,
 			mat: scenemodel.Material{
-				Name: "spaceport_trim",
+				Name:        "spaceport_trim",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.trimColor[0]),
 					Y: float32(cfg.trimColor[1]),
@@ -424,7 +426,7 @@ func BuildMeshSpaceport(opts MeshSpaceportOptions) (*scenemodel.Built, MeshSpace
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1275,7 +1277,7 @@ func msptAddHollowCylinder(m *msptSubmesh, cx, y0, cz, rIn, rOut, h float64, seg
 		// Inner face.
 		m.AddFlatQuad(i10, i11, i01, i00, 1, h)
 		// Top ring face.
-		m.AddFlatQuad(i01, o01, o11, i11, 1, rOut-rIn)
+		m.AddFlatQuad(i01, i11, o11, o01, rOut-rIn, 1)
 		// Bottom ring face.
 		m.AddFlatQuad(o00, i00, i10, o10, 1, rOut-rIn)
 	}

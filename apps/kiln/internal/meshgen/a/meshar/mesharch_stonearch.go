@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -423,7 +424,7 @@ func (b *msarMeshBuilder) addTubeSegment(p0, p1 math3d.Vec3, r0, r1 float64, seg
 	for i := range segs {
 		a0, a1 := ring0[i], ring0[i+1]
 		b0, b1 := ring1[i], ring1[i+1]
-		b.idx = append(b.idx, a0, a1, b1, a0, b1, b0)
+		b.idx = append(b.idx, a0, b1, a1, a0, b0, b1)
 	}
 }
 
@@ -577,7 +578,7 @@ func msarBuild(opts msarOptions) (*scenemodel.Built, msarReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)

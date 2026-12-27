@@ -463,10 +463,10 @@ func (m *mhsbtSubmesh) addSphere(center mhsbtVec, rx, ry, rz float64, rings, sli
 			u0, u1 := float64(j)/float64(slices), float64(j+1)/float64(slices)
 			v0, v1 := float64(i)/float64(rings), float64(i+1)/float64(rings)
 			if i > 0 {
-				m.addTriSmooth(p00, p11, p01, n00, n11, n01, mhsbtUV(u0, v0), mhsbtUV(u1, v1), mhsbtUV(u1, v0))
+				m.addTriSmooth(p00, p01, p11, n00, n01, n11, mhsbtUV(u0, v0), mhsbtUV(u1, v0), mhsbtUV(u1, v1))
 			}
 			if i < rings-1 {
-				m.addTriSmooth(p00, p10, p11, n00, n10, n11, mhsbtUV(u0, v0), mhsbtUV(u0, v1), mhsbtUV(u1, v1))
+				m.addTriSmooth(p00, p11, p10, n00, n11, n10, mhsbtUV(u0, v0), mhsbtUV(u1, v1), mhsbtUV(u0, v1))
 			}
 		}
 	}
@@ -496,9 +496,9 @@ func (m *mhsbtSubmesh) addHullLoft(stations []struct {
 			p2 := mhsbtV(st1.pts[j][0], st1.pts[j][1], st1.z)
 			p3 := mhsbtV(st1.pts[i][0], st1.pts[i][1], st1.z)
 			seg := p1.sub(p0).length()
-			m.addQuad(p0, p3, p2, p1,
-				mhsbtUV(0, vDist), mhsbtUV(dz, vDist),
-				mhsbtUV(dz, vDist+seg), mhsbtUV(0, vDist+seg))
+			m.addQuad(p0, p1, p2, p3,
+				mhsbtUV(0, vDist), mhsbtUV(0, vDist+seg),
+				mhsbtUV(dz, vDist+seg), mhsbtUV(dz, vDist))
 			vDist += seg
 		}
 	}
@@ -1435,14 +1435,14 @@ func mhsbtAddCorrugatedSlope(m *mhsbtSubmesh, xTop, yTop, xBot, yBot, z0, z1 flo
 			m.addQuad(aTop, mTop, mBot, aBot, mhsbtUV(za, 0), mhsbtUV(zm, 0), mhsbtUV(zm, slopeLen), mhsbtUV(za, slopeLen))
 			m.addQuad(mTop, bTop, bBot, mBot, mhsbtUV(zm, 0), mhsbtUV(zb, 0), mhsbtUV(zb, slopeLen), mhsbtUV(zm, slopeLen))
 			// Underside.
-			m.addQuad(aBot.sub(thick), mBot.sub(thick), mTop.sub(thick), aTop.sub(thick), mhsbtUV(za, slopeLen), mhsbtUV(zm, slopeLen), mhsbtUV(zm, 0), mhsbtUV(za, 0))
-			m.addQuad(mBot.sub(thick), bBot.sub(thick), bTop.sub(thick), mTop.sub(thick), mhsbtUV(zm, slopeLen), mhsbtUV(zb, slopeLen), mhsbtUV(zb, 0), mhsbtUV(zm, 0))
+			m.addQuad(aBot.sub(thick), aTop.sub(thick), mTop.sub(thick), mBot.sub(thick), mhsbtUV(za, slopeLen), mhsbtUV(za, 0), mhsbtUV(zm, 0), mhsbtUV(zm, slopeLen))
+			m.addQuad(mBot.sub(thick), mTop.sub(thick), bTop.sub(thick), bBot.sub(thick), mhsbtUV(zm, slopeLen), mhsbtUV(zm, 0), mhsbtUV(zb, 0), mhsbtUV(zb, slopeLen))
 		} else {
 			m.addQuad(aTop, aBot, mBot, mTop, mhsbtUV(za, 0), mhsbtUV(za, slopeLen), mhsbtUV(zm, slopeLen), mhsbtUV(zm, 0))
 			m.addQuad(mTop, mBot, bBot, bTop, mhsbtUV(zm, 0), mhsbtUV(zm, slopeLen), mhsbtUV(zb, slopeLen), mhsbtUV(zb, 0))
 			// Underside.
-			m.addQuad(aTop.sub(thick), mTop.sub(thick), mBot.sub(thick), aBot.sub(thick), mhsbtUV(za, 0), mhsbtUV(zm, 0), mhsbtUV(zm, slopeLen), mhsbtUV(za, slopeLen))
-			m.addQuad(mTop.sub(thick), bTop.sub(thick), bBot.sub(thick), mBot.sub(thick), mhsbtUV(zm, 0), mhsbtUV(zb, 0), mhsbtUV(zb, slopeLen), mhsbtUV(zm, slopeLen))
+			m.addQuad(aTop.sub(thick), aBot.sub(thick), mBot.sub(thick), mTop.sub(thick), mhsbtUV(za, 0), mhsbtUV(za, slopeLen), mhsbtUV(zm, slopeLen), mhsbtUV(zm, 0))
+			m.addQuad(mTop.sub(thick), mBot.sub(thick), bBot.sub(thick), bTop.sub(thick), mhsbtUV(zm, 0), mhsbtUV(zm, slopeLen), mhsbtUV(zb, slopeLen), mhsbtUV(zb, 0))
 		}
 	}
 }
@@ -1469,8 +1469,8 @@ func mhsbtAddCorrugatedPorch(m *mhsbtSubmesh, x0, x1, yBack, yFront, zBack, zFro
 		m.addQuad(pM0, pM1, pB1, pB0, mhsbtUV(xm, 0), mhsbtUV(xm, slopeLen), mhsbtUV(xb, slopeLen), mhsbtUV(xb, 0))
 		// Underside.
 		off := mhsbtV(0, -0.03, 0)
-		m.addQuad(pA0.add(off), pM0.add(off), pM1.add(off), pA1.add(off), mhsbtUV(xa, 0), mhsbtUV(xm, 0), mhsbtUV(xm, slopeLen), mhsbtUV(xa, slopeLen))
-		m.addQuad(pM0.add(off), pB0.add(off), pB1.add(off), pM1.add(off), mhsbtUV(xm, 0), mhsbtUV(xb, 0), mhsbtUV(xb, slopeLen), mhsbtUV(xm, slopeLen))
+		m.addQuad(pA0.add(off), pA1.add(off), pM1.add(off), pM0.add(off), mhsbtUV(xa, 0), mhsbtUV(xa, slopeLen), mhsbtUV(xm, slopeLen), mhsbtUV(xm, 0))
+		m.addQuad(pM0.add(off), pM1.add(off), pB1.add(off), pB0.add(off), mhsbtUV(xm, 0), mhsbtUV(xm, slopeLen), mhsbtUV(xb, slopeLen), mhsbtUV(xb, 0))
 	}
 }
 

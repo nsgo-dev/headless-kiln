@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -355,7 +356,7 @@ func BuildMeshReactor(opts MeshReactorOptions) (*scenemodel.Built, MeshReactorRe
 				Positions: g.sub.positions,
 				Normals:   g.sub.normals,
 				UVs:       g.sub.uvs,
-				Indices:   g.sub.indices,
+				Indices:   authorwinding.FaceOutward(g.sub.positions, g.sub.normals, g.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -365,7 +366,7 @@ func mmslBuild(opts mmslOptions) (*scenemodel.Built, mmslReport, error) {
 				Positions: d.sub.positions,
 				Normals:   d.sub.normals,
 				UVs:       d.sub.uvs,
-				Indices:   d.sub.indices,
+				Indices:   authorwinding.FaceOutward(d.sub.positions, d.sub.normals, d.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1403,8 +1404,8 @@ func (m *mmslSubmesh) addSweptFinZ(zRootStart, zRootEnd, zTipStart, zTipEnd, rRo
 	m.addFlatQuad(rLEPos, rTEPos, tTEPos, tLEPos)
 	m.addFlatQuad(rTENeg, rLENeg, tLENeg, tTENeg)
 	// Leading edge, trailing edge, tip edge, and root cap.
-	m.addFlatQuad(rLENeg, rLEPos, tLEPos, tLENeg)
-	m.addFlatQuad(rTEPos, rTENeg, tTENeg, tTEPos)
+	m.addFlatQuad(rLENeg, tLENeg, tLEPos, rLEPos)
+	m.addFlatQuad(rTEPos, tTEPos, tTENeg, rTENeg)
 	m.addFlatQuad(tLEPos, tTEPos, tTENeg, tLENeg)
 	m.addFlatQuad(rLENeg, rTENeg, rTEPos, rLEPos)
 }

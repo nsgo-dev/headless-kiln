@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -647,7 +648,7 @@ func mlhbAddEllipsoid(sm *mlhbSubmesh, cx, cy, cz, rx, ry, rz float64, rings, se
 		for s := 0; s < segs; s++ {
 			a := base + uint32(r)*stride + uint32(s)
 			b := base + uint32(r+1)*stride + uint32(s)
-			sm.addQuad(a, b, b+1, a+1)
+			sm.addQuad(a, a+1, b+1, b)
 		}
 	}
 }
@@ -679,7 +680,7 @@ func mlhbAddDome(sm *mlhbSubmesh, cx, yBase, cz, r, h float64, rings, segs int) 
 		for s := 0; s < segs; s++ {
 			a := base + uint32(ri)*stride + uint32(s)
 			b := base + uint32(ri+1)*stride + uint32(s)
-			sm.addQuad(a, b, b+1, a+1)
+			sm.addQuad(a, a+1, b+1, b)
 		}
 	}
 }
@@ -721,11 +722,11 @@ func mlhbAddRock(sm *mlhbSubmesh, cx, cy, cz, rx, ry, rz float64, rng *mlhbRNG) 
 			p11 := pts[r+1][s+1]
 			p01 := pts[r][s+1]
 			if r == 0 {
-				sm.addFlatTri(p00, p10, p11, 0.5, 0, 0, 1, 1, 1)
+				sm.addFlatTri(p00, p11, p10, 0.5, 0, 1, 1, 0, 1)
 			} else if r == rings-1 {
 				sm.addFlatTri(p00, p10, p01, 0, 0, 0.5, 1, 1, 0)
 			} else {
-				sm.addFlatQuad(p00, p10, p11, p01, 0, 0, 1, 1)
+				sm.addFlatQuad(p10, p00, p01, p11, 1, 0, 0, 1)
 			}
 		}
 	}
@@ -1556,7 +1557,7 @@ func mlhbBuildScene(opts mlhbOptions) (*scenemodel.Built, mlhbReport, error) {
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

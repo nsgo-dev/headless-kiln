@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -263,14 +265,20 @@ func mgalnHexLinear(hex string) [3]float32 {
 	return mgalnSRGBToLinear(float64(rv)/255.0, float64(gv)/255.0, float64(bv)/255.0)
 }
 
+// mgalnTwoSided are the materials of sails and of trim that is open at its ends.
+var mgalnTwoSided = []string{
+	"galleon_pirate_charcoal_sail", "galleon_pirate_crimson_trim", "galleon_royal_cream_sail", "galleon_royal_ochre_stripe", "galleon_treasure_crimson_lacquer", "galleon_treasure_ivory_sail",
+}
+
 func mgalnMaterialsForStyle(style string) [9]scenemodel.Material {
 	makeMat := func(name, hex string, rough, metal float32) scenemodel.Material {
 		c := mgalnHexLinear(hex)
 		return scenemodel.Material{
-			Name:      name,
-			BaseColor: math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: 1},
-			Roughness: rough,
-			Metallic:  metal,
+			Name:        name,
+			DoubleSided: slices.Contains(mgalnTwoSided, name),
+			BaseColor:   math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: 1},
+			Roughness:   rough,
+			Metallic:    metal,
 		}
 	}
 	makeEmissive := func(name, hex string, gain float32) scenemodel.Material {
@@ -406,7 +414,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

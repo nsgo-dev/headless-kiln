@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -582,14 +583,14 @@ func mivsBuild(opts mivsOptions) (*scenemodel.Built, mivsReport, error) {
 			Metallic:    sl.metallic,
 			Emissive:    sl.emissive,
 			AlphaMode:   sl.alphaMode,
-			DoubleSided: sl.doubleSided,
+			DoubleSided: sl.doubleSided || sl.name == "ivstand_housing",
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1732,7 +1733,7 @@ func mivsAddSphere(s *mivsSubmesh, center mivsVec3, rx, ry, rz float64, segs, ri
 	}
 	for r := 0; r < rings; r++ {
 		for c := 0; c < segs; c++ {
-			s.addQuad(grid[r][c], grid[r+1][c], grid[r+1][c+1], grid[r][c+1])
+			s.addQuad(grid[r][c], grid[r][c+1], grid[r+1][c+1], grid[r+1][c])
 		}
 	}
 }
@@ -1895,7 +1896,7 @@ func mivsAddPillowedPouch(s *mivsSubmesh, botCenter mivsVec3, halfW, halfD, heig
 	// Close top and bottom seams.
 	bCenter := s.addVertex(botCenter, mivsVec3{0, -1, 0}, 0.5, 0.5)
 	for c := 0; c < segs; c++ {
-		s.addTri(bCenter, grid[0][c+1], grid[0][c])
+		s.addTri(bCenter, grid[0][c], grid[0][c+1])
 	}
 	tCenter := s.addVertex(mivsVec3{botCenter.x, botCenter.y + height, botCenter.z}, mivsVec3{0, 1, 0}, 0.5, 0.5)
 	for c := 0; c < segs; c++ {

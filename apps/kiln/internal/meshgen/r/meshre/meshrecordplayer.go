@@ -1373,8 +1373,8 @@ func (m *mrcpSubmesh) addCylinderAxis(p0, p1 [3]float64, r0, r1 float64, segs in
 	}
 	for i := 0; i < segs; i++ {
 		m.indices = append(m.indices,
-			ring0[i], ring1[i], ring1[i+1],
-			ring0[i], ring1[i+1], ring0[i+1],
+			ring0[i], ring1[i+1], ring1[i],
+			ring0[i], ring0[i+1], ring1[i+1],
 		)
 	}
 
@@ -1393,7 +1393,7 @@ func (m *mrcpSubmesh) addCylinderAxis(p0, p1 [3]float64, r0, r1 float64, segs in
 			cr[i] = m.addVertex(v, n0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.indices = append(m.indices, c0, cr[i], cr[i+1])
+			m.indices = append(m.indices, c0, cr[i+1], cr[i])
 		}
 	}
 
@@ -1411,7 +1411,7 @@ func (m *mrcpSubmesh) addCylinderAxis(p0, p1 [3]float64, r0, r1 float64, segs in
 			cr[i] = m.addVertex(v, fwd, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.indices = append(m.indices, c1, cr[i+1], cr[i])
+			m.indices = append(m.indices, c1, cr[i], cr[i+1])
 		}
 	}
 }

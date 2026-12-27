@@ -1237,7 +1237,7 @@ func (m *mptwMesh) addTorus(cx, cy, cz, majorR, minorR float64, majorSegs, minor
 		row0 := baseIdx + uint32(i)*stride
 		row1 := row0 + stride
 		for j := 0; j < minorSegs; j++ {
-			m.addQuad(row0+uint32(j), row1+uint32(j), row1+uint32(j+1), row0+uint32(j+1))
+			m.addQuad(row0+uint32(j), row0+uint32(j+1), row1+uint32(j+1), row1+uint32(j))
 		}
 	}
 }

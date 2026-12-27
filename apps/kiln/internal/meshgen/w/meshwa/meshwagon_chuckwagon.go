@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -645,8 +646,8 @@ func (s *mcwgSubmesh) addCanopyShell(z0, z1, halfW, baseY, archH, thickness floa
 			b := outerBase + uint32((iz+1)*stride+ia)
 			c := outerBase + uint32((iz+1)*stride+ia+1)
 			d := outerBase + uint32(iz*stride+ia+1)
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 
@@ -664,8 +665,8 @@ func (s *mcwgSubmesh) addCanopyShell(z0, z1, halfW, baseY, archH, thickness floa
 			b := innerBase + uint32((iz+1)*stride+ia)
 			c := innerBase + uint32((iz+1)*stride+ia+1)
 			d := innerBase + uint32(iz*stride+ia+1)
-			s.addTri(a, c, b)
-			s.addTri(a, d, c)
+			s.addTri(a, b, c)
+			s.addTri(a, c, d)
 		}
 	}
 
@@ -1484,7 +1485,7 @@ func mcwgBuild(opts mcwgOptions) (*scenemodel.Built, mcwgReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

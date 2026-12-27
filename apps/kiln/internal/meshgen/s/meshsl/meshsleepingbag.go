@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -317,8 +318,8 @@ func (m *mslbSubmesh) addCylinder(p0, p1 mslbVec3, r0, r1 float64, segs int, cap
 		ring1[i] = m.addVertex(v1.x, v1.y, v1.z, n.x, n.y, n.z, t, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(ring0[i], ring1[i], ring1[i+1])
-		m.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.addTri(ring0[i], ring1[i+1], ring1[i])
+		m.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -333,7 +334,7 @@ func (m *mslbSubmesh) addCylinder(p0, p1 mslbVec3, r0, r1 float64, segs int, cap
 			capVerts[i] = m.addVertex(v.x, v.y, v.z, n0.x, n0.y, n0.z, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, capVerts[i], capVerts[i+1])
+			m.addTri(cIdx, capVerts[i+1], capVerts[i])
 		}
 	}
 
@@ -349,7 +350,7 @@ func (m *mslbSubmesh) addCylinder(p0, p1 mslbVec3, r0, r1 float64, segs int, cap
 			capVerts[i] = m.addVertex(v.x, v.y, v.z, n1.x, n1.y, n1.z, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			m.addTri(cIdx, capVerts[i+1], capVerts[i])
+			m.addTri(cIdx, capVerts[i], capVerts[i+1])
 		}
 	}
 }
@@ -425,8 +426,8 @@ func (m *mslbSubmesh) addRoundedPillow(cx, cy, cz, sx, sy, sz float64, segU, seg
 			b := grid[iv][iu+1]
 			c := grid[iv+1][iu+1]
 			d := grid[iv+1][iu]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -700,19 +701,19 @@ func (b *mslbBuilder) addFoamPad(baseY, width, length, thickness float64, rng *m
 			u0, u1 := float64(ix)/float64(nX), float64(ix+1)/float64(nX)
 			v0, v1 := float64(iz)/float64(nZ), float64(iz+1)/float64(nZ)
 			// Top face
-			b.pad.addFlatQuad(topGrid[iz][ix], topGrid[iz][ix+1], topGrid[iz+1][ix+1], topGrid[iz+1][ix], u0, v0, u1, v1)
+			b.pad.addFlatQuad(topGrid[iz][ix+1], topGrid[iz][ix], topGrid[iz+1][ix], topGrid[iz+1][ix+1], u1, v0, u0, v1)
 			// Bottom face
 			b.pad.addFlatQuad(botGrid[iz][ix+1], botGrid[iz][ix], botGrid[iz+1][ix], botGrid[iz+1][ix+1], u0, v0, u1, v1)
 		}
 	}
 	// Perimeter skirt
 	for ix := 0; ix < nX; ix++ {
-		b.pad.addFlatQuad(botGrid[0][ix], botGrid[0][ix+1], topGrid[0][ix+1], topGrid[0][ix], 0, 0, 1, 1)
-		b.pad.addFlatQuad(botGrid[nZ][ix+1], botGrid[nZ][ix], topGrid[nZ][ix], topGrid[nZ][ix+1], 0, 0, 1, 1)
+		b.pad.addFlatQuad(botGrid[0][ix+1], botGrid[0][ix], topGrid[0][ix], topGrid[0][ix+1], 1, 0, 0, 1)
+		b.pad.addFlatQuad(botGrid[nZ][ix], botGrid[nZ][ix+1], topGrid[nZ][ix+1], topGrid[nZ][ix], 1, 0, 0, 1)
 	}
 	for iz := 0; iz < nZ; iz++ {
-		b.pad.addFlatQuad(botGrid[iz+1][0], botGrid[iz][0], topGrid[iz][0], topGrid[iz+1][0], 0, 0, 1, 1)
-		b.pad.addFlatQuad(botGrid[iz][nX], botGrid[iz+1][nX], topGrid[iz+1][nX], topGrid[iz][nX], 0, 0, 1, 1)
+		b.pad.addFlatQuad(botGrid[iz][0], botGrid[iz+1][0], topGrid[iz+1][0], topGrid[iz][0], 1, 0, 0, 1)
+		b.pad.addFlatQuad(botGrid[iz+1][nX], botGrid[iz][nX], topGrid[iz][nX], topGrid[iz+1][nX], 1, 0, 0, 1)
 	}
 }
 
@@ -854,7 +855,7 @@ func (b *mslbBuilder) addBagBody(baseY, length, shoulderW, footW, maxH float64, 
 		thick := mslbVec3{0, 0.022, 0}
 
 		// Upper surface of folded-back flap shows inner lining.
-		b.lining.addFlatQuad(mslbAdd(pBL, thick), mslbAdd(pBR, thick), mslbAdd(pFR, thick), mslbAdd(pFL, thick), 0, 0, 1, 1)
+		b.lining.addFlatQuad(mslbAdd(pBR, thick), mslbAdd(pBL, thick), mslbAdd(pFL, thick), mslbAdd(pFR, thick), 1, 0, 0, 1)
 		// Underside and edge thickness.
 		b.shell.addFlatQuad(pFL, pFR, pBR, pBL, 0, 0, 1, 1)
 		b.lining.addFlatQuad(pFL, pFR, mslbAdd(pFR, thick), mslbAdd(pFL, thick), 0, 0, 1, 1)
@@ -1064,7 +1065,7 @@ func (b *mslbBuilder) buildCot(opts mslbOptions, rng *mslbRNG) {
 		for ix := 0; ix < nX; ix++ {
 			u0, u1 := float64(ix)/float64(nX), float64(ix+1)/float64(nX)
 			v0, v1 := float64(iz)/float64(nZ), float64(iz+1)/float64(nZ)
-			b.pad.addFlatQuad(deckTop[iz][ix], deckTop[iz][ix+1], deckTop[iz+1][ix+1], deckTop[iz+1][ix], u0, v0, u1, v1)
+			b.pad.addFlatQuad(deckTop[iz][ix+1], deckTop[iz][ix], deckTop[iz+1][ix], deckTop[iz+1][ix+1], u1, v0, u0, v1)
 			b.pad.addFlatQuad(deckBot[iz][ix+1], deckBot[iz][ix], deckBot[iz+1][ix], deckBot[iz+1][ix+1], u0, v0, u1, v1)
 		}
 	}
@@ -1123,7 +1124,7 @@ func (b *mslbBuilder) buildFrontier(opts mslbOptions, rng *mslbRNG) {
 		for ix := 0; ix < nPeltX; ix++ {
 			u0, u1 := float64(ix)/float64(nPeltX), float64(ix+1)/float64(nPeltX)
 			v0, v1 := float64(iz)/float64(nPeltZ), float64(iz+1)/float64(nPeltZ)
-			b.accent.addFlatQuad(peltTop[iz][ix], peltTop[iz][ix+1], peltTop[iz+1][ix+1], peltTop[iz+1][ix], u0, v0, u1, v1)
+			b.accent.addFlatQuad(peltTop[iz][ix+1], peltTop[iz][ix], peltTop[iz+1][ix], peltTop[iz+1][ix+1], u1, v0, u0, v1)
 			b.accent.addFlatQuad(peltBot[iz][ix+1], peltBot[iz][ix], peltBot[iz+1][ix], peltBot[iz+1][ix+1], u0, v0, u1, v1)
 		}
 	}
@@ -1169,7 +1170,7 @@ func (b *mslbBuilder) buildShelter(opts mslbOptions, rng *mslbRNG) {
 			for ix := 0; ix < nX; ix++ {
 				u0, u1 := float64(ix)/float64(nX), float64(ix+1)/float64(nX)
 				v0, v1 := float64(iz)/float64(nZ), float64(iz+1)/float64(nZ)
-				b.pad.addFlatQuad(topG[iz][ix], topG[iz][ix+1], topG[iz+1][ix+1], topG[iz+1][ix], u0, v0, u1, v1)
+				b.pad.addFlatQuad(topG[iz][ix+1], topG[iz][ix], topG[iz+1][ix], topG[iz+1][ix+1], u1, v0, u0, v1)
 				b.pad.addFlatQuad(botG[iz][ix+1], botG[iz][ix], botG[iz+1][ix], botG[iz+1][ix+1], u0, v0, u1, v1)
 			}
 		}
@@ -1412,7 +1413,7 @@ func mslbBuild(opts mslbOptions) (*scenemodel.Built, mslbReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

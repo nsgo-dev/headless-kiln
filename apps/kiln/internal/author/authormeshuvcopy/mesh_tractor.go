@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -408,7 +409,8 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 			name: "tractor_tire",
 			mesh: tire,
 			mat: scenemodel.Material{
-				Name: "tractor_tire",
+				Name:        "tractor_tire",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.tireColor[0]),
 					Y: float32(cfg.tireColor[1]),
@@ -517,7 +519,7 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,

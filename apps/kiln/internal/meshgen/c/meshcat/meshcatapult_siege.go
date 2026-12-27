@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -687,7 +688,7 @@ func (m *mctpsSubmesh) addTubePath(pts []mctpsVec3, radius float64, radialSegs i
 			b := baseIdx + uint32((i+1)*stride+j)
 			c := baseIdx + uint32((i+1)*stride+j+1)
 			d := baseIdx + uint32(i*stride+j+1)
-			m.indices = append(m.indices, a, b, c, a, c, d)
+			m.indices = append(m.indices, a, c, b, a, d, c)
 		}
 	}
 }
@@ -1552,7 +1553,7 @@ func mctpsBuildScene(opts mctpsOptions) (*scenemodel.Built, mctpsReport, error) 
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,

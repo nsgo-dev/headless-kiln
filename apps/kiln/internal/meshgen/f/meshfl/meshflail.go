@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -527,10 +528,10 @@ func mflxAddSphere(s *mflxSubmesh, center mflxVec3, radius float64, latSegs, lon
 			c := rings[lat+1][lon+1]
 			d := rings[lat+1][lon]
 			if lat > 0 {
-				s.addTri(a, b, c)
+				s.addTri(a, c, b)
 			}
 			if lat < latSegs-1 {
-				s.addTri(a, c, d)
+				s.addTri(a, d, c)
 			}
 		}
 	}
@@ -1384,7 +1385,7 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

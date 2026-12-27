@@ -1016,8 +1016,8 @@ func mmnhAddStandingStone(sub *mmnhSubmesh, basePos mmnhVec3, h, rxBot, rzBot, r
 			u0 := float64(j) / float64(radialSegs)
 			u1 := float64(j+1) / float64(radialSegs)
 			sub.addQuad(
-				rings[i][j], rings[i][jn], rings[i+1][jn], rings[i+1][j],
-				[2]float64{u0, v0t}, [2]float64{u1, v0t}, [2]float64{u1, v1t}, [2]float64{u0, v1t},
+				rings[i][j], rings[i+1][j], rings[i+1][jn], rings[i][jn],
+				[2]float64{u0, v0t}, [2]float64{u0, v1t}, [2]float64{u1, v1t}, [2]float64{u1, v0t},
 			)
 		}
 	}
@@ -1033,7 +1033,7 @@ func mmnhAddStandingStone(sub *mmnhSubmesh, basePos mmnhVec3, h, rxBot, rzBot, r
 		jn := (j + 1) % radialSegs
 		u0 := float64(j) / float64(radialSegs)
 		u1 := float64(j+1) / float64(radialSegs)
-		sub.addTri(topRing[j], topRing[jn], apex, [2]float64{u0, 0.9}, [2]float64{u1, 0.9}, [2]float64{0.5, 1.0})
+		sub.addTri(topRing[j], apex, topRing[jn], [2]float64{u0, 0.9}, [2]float64{0.5, 1.0}, [2]float64{u1, 0.9})
 	}
 
 	// Bottom cap.
@@ -1233,8 +1233,8 @@ func mmnhAddTubePath(sub *mmnhSubmesh, pts []mmnhVec3, rStart, rEnd float64, sid
 			u0 := float64(j) / float64(sides)
 			u1 := float64(j+1) / float64(sides)
 			sub.addQuad(
-				rings[i][j], rings[i+1][j], rings[i+1][jn], rings[i][jn],
-				[2]float64{u0, v0t}, [2]float64{u0, v1t}, [2]float64{u1, v1t}, [2]float64{u1, v0t},
+				rings[i][j], rings[i][jn], rings[i+1][jn], rings[i+1][j],
+				[2]float64{u0, v0t}, [2]float64{u1, v0t}, [2]float64{u1, v1t}, [2]float64{u0, v1t},
 			)
 		}
 	}

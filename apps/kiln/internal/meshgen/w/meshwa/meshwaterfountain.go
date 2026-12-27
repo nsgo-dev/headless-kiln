@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1488,7 +1489,7 @@ func mwfnBuildScene(opts mwfnOptions) (*scenemodel.Built, mwfnReport, error) {
 			Positions: sp.mesh.pos,
 			Normals:   sp.mesh.nrm,
 			UVs:       sp.mesh.uv,
-			Indices:   sp.mesh.idx,
+			Indices:   authorwinding.FaceOutward(sp.mesh.pos, sp.mesh.nrm, sp.mesh.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1506,7 +1507,7 @@ func mwfnBuildScene(opts mwfnOptions) (*scenemodel.Built, mwfnReport, error) {
 			Clearcoat:   sp.clearcoat,
 			IOR:         sp.ior,
 			AlphaMode:   sp.alphaMode,
-			DoubleSided: sp.doubleSided,
+			DoubleSided: sp.doubleSided || sp.name == "cast_iron_green",
 		}
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

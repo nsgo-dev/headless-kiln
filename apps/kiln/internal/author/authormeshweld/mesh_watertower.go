@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -353,7 +354,7 @@ func BuildMeshWatertower(opts MeshWatertowerOptions) (*scenemodel.Built, MeshWat
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -495,10 +496,11 @@ func mwtrBuildMaterials(cfg mwtrNormalizedOpts) (tank, steel, pipe, roof, beacon
 	}
 
 	tank = scenemodel.Material{
-		Name:      "watertower_tank",
-		BaseColor: math3d.Vec4{X: float32(cfg.tankColor[0]), Y: float32(cfg.tankColor[1]), Z: float32(cfg.tankColor[2]), W: 1},
-		Roughness: tankRough,
-		Metallic:  tankMetal,
+		Name:        "watertower_tank",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: float32(cfg.tankColor[0]), Y: float32(cfg.tankColor[1]), Z: float32(cfg.tankColor[2]), W: 1},
+		Roughness:   tankRough,
+		Metallic:    tankMetal,
 	}
 	steel = scenemodel.Material{
 		Name:      "watertower_structure",
@@ -513,10 +515,11 @@ func mwtrBuildMaterials(cfg mwtrNormalizedOpts) (tank, steel, pipe, roof, beacon
 		Metallic:  pipeMetal,
 	}
 	roof = scenemodel.Material{
-		Name:      "watertower_roof",
-		BaseColor: math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
-		Roughness: roofRough,
-		Metallic:  roofMetal,
+		Name:        "watertower_roof",
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: float32(cfg.roofColor[0]), Y: float32(cfg.roofColor[1]), Z: float32(cfg.roofColor[2]), W: 1},
+		Roughness:   roofRough,
+		Metallic:    roofMetal,
 	}
 	beacon = scenemodel.Material{
 		Name:      "watertower_beacon",

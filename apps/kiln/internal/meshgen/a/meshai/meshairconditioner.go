@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -474,7 +475,7 @@ func maircMaterials(preset string) [8]scenemodel.Material {
 	}
 
 	return [8]scenemodel.Material{
-		{Name: "ac_cabinet", BaseColor: cabCol, Metallic: cabMetal, Roughness: cabRough},
+		{Name: "ac_cabinet", DoubleSided: true, BaseColor: cabCol, Metallic: cabMetal, Roughness: cabRough},
 		{Name: "ac_grille", BaseColor: grilleCol, Metallic: grilleMetal, Roughness: grilleRough},
 		{Name: "ac_fan", BaseColor: math3d.Vec4{X: 0.14, Y: 0.15, Z: 0.17, W: 1}, Metallic: 0.12, Roughness: 0.45},
 		{Name: "ac_coil", BaseColor: math3d.Vec4{X: 0.68, Y: 0.70, Z: 0.73, W: 1}, Metallic: 0.86, Roughness: 0.32},
@@ -1325,7 +1326,7 @@ func (b *maircBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.norm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.norm, b.idx),
 	}
 }
 
@@ -1462,7 +1463,7 @@ func (b *maircBuilder) addSphere(center [3]float64, radius float64, segs, rings 
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1502,7 +1503,7 @@ func (b *maircBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

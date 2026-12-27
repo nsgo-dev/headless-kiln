@@ -495,7 +495,7 @@ func (m *mcstStoveMesh) addLathe(cx, cz float64, profile [][2]float64, segs int,
 
 	for j := 0; j < nProf-1; j++ {
 		for i := 0; i < segs; i++ {
-			m.addQuad(rings[j][i], rings[j][i+1], rings[j+1][i+1], rings[j+1][i])
+			m.addQuad(rings[j][i], rings[j+1][i], rings[j+1][i+1], rings[j][i+1])
 		}
 	}
 

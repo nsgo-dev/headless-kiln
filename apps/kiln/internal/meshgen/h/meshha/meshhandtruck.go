@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -994,7 +995,7 @@ func mhndtAddPneumaticWheel(b *mhndtBuilder, cx, cy, cz, outerR, width, sideSign
 			nj := (j + 1) % profSegs
 			v0 := float64(j) / float64(profSegs)
 			v1 := float64(j+1) / float64(profSegs)
-			tireSub.addQuad(rings[i][j], rings[ni][j], rings[ni][nj], rings[i][nj], u0, v0, u1, v1)
+			tireSub.addQuad(rings[ni][j], rings[i][j], rings[i][nj], rings[ni][nj], u1, v0, u0, v1)
 		}
 	}
 
@@ -1572,7 +1573,7 @@ func mhndtFinalize(b *mhndtBuilder, opts mhndtOptions) (*scenemodel.Built, mhndt
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

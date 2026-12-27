@@ -1000,8 +1000,8 @@ func mswmAddLog(p0, p1 mswmVec3, radius float64, segs int, barkSub, endSub *mswm
 		for j := 0; j < segs; j++ {
 			a, b := grid[i][j], grid[i+1][j]
 			c, d := grid[i+1][j+1], grid[i][j+1]
-			barkSub.addTri(a, b, c)
-			barkSub.addTri(a, c, d)
+			barkSub.addTri(a, c, b)
+			barkSub.addTri(a, d, c)
 		}
 	}
 
@@ -1353,8 +1353,8 @@ func (m *mswmSubmesh) addCylinderAxis(p0, p1 mswmVec3, r0, r1 float64, segs int,
 		ring1[j] = m.addVertex(q1.x, q1.y, q1.z, n.x, n.y, n.z, u, 1)
 	}
 	for j := 0; j < segs; j++ {
-		m.addTri(ring0[j], ring1[j], ring1[j+1])
-		m.addTri(ring0[j], ring1[j+1], ring0[j+1])
+		m.addTri(ring0[j], ring1[j+1], ring1[j])
+		m.addTri(ring0[j], ring0[j+1], ring1[j+1])
 	}
 
 	if capEnds {

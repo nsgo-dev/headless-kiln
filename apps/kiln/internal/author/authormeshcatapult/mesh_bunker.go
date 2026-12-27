@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -339,7 +340,8 @@ func mbnkBuildMaterials(cfg mbnkNormalizedOpts) (scenemodel.Material, scenemodel
 	}
 
 	wallMat := scenemodel.Material{
-		Name: "bunker_wall",
+		Name:        "bunker_wall",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.wallColor[0]),
 			Y: float32(cfg.wallColor[1]),
@@ -386,7 +388,8 @@ func mbnkBuildMaterials(cfg mbnkNormalizedOpts) (scenemodel.Material, scenemodel
 	}
 
 	accentMat := scenemodel.Material{
-		Name: "bunker_accent",
+		Name:        "bunker_accent",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.accentColor[0]),
 			Y: float32(cfg.accentColor[1]),
@@ -1040,8 +1043,8 @@ func (b *mbnkBuilder) addHorizontalCylinder(cx, cy, cz, length, r float64, axis 
 			b.AddTri(v00, v10, v11)
 			b.AddTri(v00, v11, v01)
 		} else {
-			b.AddTri(v00, v01, v11)
-			b.AddTri(v00, v11, v10)
+			b.AddTri(v00, v11, v01)
+			b.AddTri(v00, v10, v11)
 		}
 	}
 	if caps {
@@ -1099,7 +1102,7 @@ func (b *mbnkBuilder) ToMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 
@@ -1284,9 +1287,9 @@ func mbnkAddArchVault(b *mbnkBuilder, cx, y0, cz, halfW, archH, depth, thick flo
 		// Outer arch surface (outward normal).
 		b.AddQuad(
 			[3]float64{ox0, oy0, zFront},
-			[3]float64{ox1, oy1, zFront},
-			[3]float64{ox1, oy1, zBack},
 			[3]float64{ox0, oy0, zBack},
+			[3]float64{ox1, oy1, zBack},
+			[3]float64{ox1, oy1, zFront},
 		)
 		// Inner arch surface (inward-facing vault ceiling).
 		b.AddQuad(

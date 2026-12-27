@@ -278,10 +278,11 @@ func mcpchBuild(opts mcpchOptions) (*scenemodel.Built, mcpchReport, error) {
 		{
 			sub: mats.fabric,
 			mat: scenemodel.Material{
-				Name:      "campchair_fabric",
-				BaseColor: fabricColor,
-				Roughness: fabricRough,
-				Metallic:  0.02,
+				Name:        "campchair_fabric",
+				DoubleSided: true,
+				BaseColor:   fabricColor,
+				Roughness:   fabricRough,
+				Metallic:    0.02,
 			},
 		},
 		{

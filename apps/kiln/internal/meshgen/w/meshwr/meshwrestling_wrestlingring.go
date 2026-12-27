@@ -1594,7 +1594,7 @@ func (m *mwstrMesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int) 
 	}
 	for j := 0; j < vSegs; j++ {
 		for i := 0; i < uSegs; i++ {
-			m.addQuad(rows[j][i], rows[j+1][i], rows[j+1][i+1], rows[j][i+1])
+			m.addQuad(rows[j][i], rows[j][i+1], rows[j+1][i+1], rows[j+1][i])
 		}
 	}
 }

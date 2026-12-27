@@ -542,7 +542,7 @@ func (m *mpypbSubmesh) addTube(points [][3]float64, radius float64, segs int) {
 		r0, r1 := rings[i], rings[i+1]
 		for s := 0; s < segs; s++ {
 			sn := (s + 1) % segs
-			m.indices = append(m.indices, r0[s], r1[s], r1[sn], r0[s], r1[sn], r0[sn])
+			m.indices = append(m.indices, r0[s], r1[sn], r1[s], r0[s], r0[sn], r1[sn])
 		}
 	}
 }

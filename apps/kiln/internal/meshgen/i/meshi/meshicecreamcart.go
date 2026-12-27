@@ -1757,10 +1757,10 @@ func (s *miccSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, latSegs, lonSegs
 			c := baseIdx + uint32(i+1)*stride + uint32(j+1)
 			d := baseIdx + uint32(i)*stride + uint32(j+1)
 			if i > 0 {
-				s.addTriIdx(a, b, d)
+				s.addTriIdx(a, d, b)
 			}
 			if i < latSegs-1 {
-				s.addTriIdx(b, c, d)
+				s.addTriIdx(b, d, c)
 			}
 		}
 	}
@@ -1802,9 +1802,9 @@ func (s *miccSubmesh) addSwirlMound(cx, cy, cz, rx, ry, rz float64, latSegs, lon
 			c := baseIdx + uint32(i+1)*stride + uint32(j+1)
 			d := baseIdx + uint32(i)*stride + uint32(j+1)
 			if i > 0 {
-				s.addTriIdx(a, b, d)
+				s.addTriIdx(a, d, b)
 			}
-			s.addTriIdx(b, c, d)
+			s.addTriIdx(b, d, c)
 		}
 	}
 }

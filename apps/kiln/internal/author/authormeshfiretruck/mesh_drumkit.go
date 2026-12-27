@@ -419,7 +419,8 @@ func BuildMeshDrumkit(opts MeshDrumkitOptions) (*scenemodel.Built, MeshDrumkitRe
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{
-				Name: md.name,
+				Name:        md.name,
+				DoubleSided: md.name == "drumkit_shell", // seen from both sides
 				BaseColor: math3d.Vec4{
 					X: float32(md.color[0]),
 					Y: float32(md.color[1]),

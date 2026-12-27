@@ -636,7 +636,7 @@ func (b *mhltMeshBuf) addTubePath(pts []mhltVec3, radius float64, segs int) {
 	for s := range segs {
 		ns := (s + 1) % segs
 		b.addTri(startCenter, rings[0][ns], rings[0][s])
-		b.addTri(endCenter, rings[len(rings)-1][s], rings[len(rings)-1][ns])
+		b.addTri(endCenter, rings[len(rings)-1][ns], rings[len(rings)-1][s])
 	}
 }
 

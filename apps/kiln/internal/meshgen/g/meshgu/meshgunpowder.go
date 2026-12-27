@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -475,7 +476,7 @@ func mgpwAddSphere(m *mgpwSubmesh, center mgpwVec3, rx, ry, rz float64, rings, s
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			m.addQuad(a, c, d, b)
+			m.addQuad(a, b, d, c)
 		}
 	}
 }
@@ -558,7 +559,7 @@ func mgpwAddTube(m *mgpwSubmesh, pts []mgpwVec3, radii []float64, segs int, brai
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			m.addQuad(a, c, d, b)
+			m.addQuad(a, b, d, c)
 		}
 	}
 
@@ -641,7 +642,7 @@ func mgpwAddKeg(ms *mgpwMeshSet, xf mgpwXform, height, rEnd, rBelly float64, hoo
 			b := a + 1
 			c := a + stride
 			d := c + 1
-			ms.stave.addQuad(a, b, d, c)
+			ms.stave.addQuad(a, c, d, b)
 		}
 	}
 
@@ -720,9 +721,9 @@ func mgpwAddBarrelRim(m *mgpwSubmesh, xf mgpwXform, y, rOut, rIn float64, faceUp
 		i2 := i0 + 2
 		i3 := i0 + 3
 		if faceUp {
-			m.addQuad(i0, i1, i3, i2)
-		} else {
 			m.addQuad(i0, i2, i3, i1)
+		} else {
+			m.addQuad(i0, i1, i3, i2)
 		}
 	}
 }
@@ -742,7 +743,7 @@ func mgpwAddBarrelInnerWall(m *mgpwSubmesh, xf mgpwXform, y0, y1, r float64, seg
 		i1 := i0 + 1
 		i2 := i0 + 2
 		i3 := i0 + 3
-		m.addQuad(i0, i1, i3, i2)
+		m.addQuad(i0, i2, i3, i1)
 	}
 }
 
@@ -782,7 +783,7 @@ func mgpwAddHoopBand(m *mgpwSubmesh, xf mgpwXform, y0, y1, r0, r1, thick float64
 	}
 	for i := 0; i < segs; i++ {
 		i0 := baseIdx + uint32(i*2)
-		m.addQuad(i0, i0+2, i0+3, i0+1)
+		m.addQuad(i0, i0+1, i0+3, i0+2)
 	}
 	// Top and bottom band rims so hoops have clean thickness.
 	mgpwAddBarrelRim(m, xf, y1, ro1, r1, true, segs)
@@ -1443,7 +1444,7 @@ func mgpwBuild(opts mgpwOptions) (*scenemodel.Built, mgpwReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,

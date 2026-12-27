@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1170,10 +1171,11 @@ func mktnMaterials(opts mktnOptions) [mktnMatCount]scenemodel.Material {
 		},
 		mktnMatHamon: hamonMat,
 		mktnMatFittings: {
-			Name:      "fittings_brass",
-			BaseColor: fittingsColor,
-			Metallic:  0.90,
-			Roughness: fittingsRough,
+			Name:        "fittings_brass",
+			DoubleSided: true,
+			BaseColor:   fittingsColor,
+			Metallic:    0.90,
+			Roughness:   fittingsRough,
 		},
 		mktnMatTsuba: {
 			Name:      "tsuba_guard",
@@ -1337,6 +1339,28 @@ func (b *mktnMeshBuilder) addQuad(p0, p1, p2, p3 [3]float64, uv0, uv1, uv2, uv3 
 	b.addTri(p0, p2, p3, uv0, uv2, uv3)
 }
 
+// mktnRingCenter returns the mean of the ring's points.
+func mktnRingCenter(ring [][3]float64) (c [3]float64) {
+	for _, p := range ring {
+		c[0] += p[0] / float64(len(ring))
+		c[1] += p[1] / float64(len(ring))
+		c[2] += p[2] / float64(len(ring))
+	}
+	return c
+}
+
+// mktnRunsAlong reports whether ring turns counter-clockwise seen from the end of a loft that runs from it to the point end. The hilts are lofted towards -X and the blades towards +X from the same rings, so the loft's faces have to follow.
+func mktnRunsAlong(ring [][3]float64, end [3]float64) bool {
+	c := mktnRingCenter(ring)
+	var n [3]float64
+	for i, p := range ring {
+		m := mktnCross(mktnSub(p, c), mktnSub(ring[(i+1)%len(ring)], c))
+		n[0], n[1], n[2] = n[0]+m[0], n[1]+m[1], n[2]+m[2]
+	}
+	d := mktnSub(end, c)
+	return n[0]*d[0]+n[1]*d[1]+n[2]*d[2] > 0
+}
+
 func (b *mktnMeshBuilder) addLoft(rings [][][3]float64, capStart, capEnd bool) {
 	if len(rings) < 2 {
 		return
@@ -1345,6 +1369,8 @@ func (b *mktnMeshBuilder) addLoft(rings [][][3]float64, capStart, capEnd bool) {
 	if nSeg < 3 {
 		return
 	}
+	last := rings[len(rings)-1]
+	along := mktnRunsAlong(rings[0], mktnRingCenter(last))
 	for r := 0; r < len(rings)-1; r++ {
 		v0 := float64(r) / float64(len(rings)-1)
 		v1 := float64(r+1) / float64(len(rings)-1)
@@ -1352,6 +1378,13 @@ func (b *mktnMeshBuilder) addLoft(rings [][][3]float64, capStart, capEnd bool) {
 			next := (i + 1) % nSeg
 			u0 := float64(i) / float64(nSeg)
 			u1 := float64(i+1) / float64(nSeg)
+			if along {
+				b.addQuad(
+					rings[r][i], rings[r][next], rings[r+1][next], rings[r+1][i],
+					[2]float64{u0, v0}, [2]float64{u1, v0}, [2]float64{u1, v1}, [2]float64{u0, v1},
+				)
+				continue
+			}
 			b.addQuad(
 				rings[r][i], rings[r+1][i], rings[r+1][next], rings[r][next],
 				[2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1}, [2]float64{u1, v0},
@@ -1359,10 +1392,10 @@ func (b *mktnMeshBuilder) addLoft(rings [][][3]float64, capStart, capEnd bool) {
 		}
 	}
 	if capStart {
-		b.addCap(rings[0], true)
+		b.addCap(rings[0], !along)
 	}
 	if capEnd {
-		b.addCap(rings[len(rings)-1], false)
+		b.addCap(last, along)
 	}
 }
 
@@ -1370,10 +1403,11 @@ func (b *mktnMeshBuilder) addLoftToApex(rings [][][3]float64, apex [3]float64, c
 	if len(rings) == 0 || len(rings[0]) < 3 {
 		return
 	}
+	along := mktnRunsAlong(rings[0], apex)
 	if len(rings) >= 2 {
 		b.addLoft(rings, capStart, false)
 	} else if capStart {
-		b.addCap(rings[0], true)
+		b.addCap(rings[0], !along)
 	}
 	last := rings[len(rings)-1]
 	nSeg := len(last)
@@ -1381,6 +1415,13 @@ func (b *mktnMeshBuilder) addLoftToApex(rings [][][3]float64, apex [3]float64, c
 		next := (i + 1) % nSeg
 		u0 := float64(i) / float64(nSeg)
 		u1 := float64(i+1) / float64(nSeg)
+		if along {
+			b.addTri(
+				last[i], last[next], apex,
+				[2]float64{u0, 0.95}, [2]float64{u1, 0.95}, [2]float64{(u0 + u1) * 0.5, 1.0},
+			)
+			continue
+		}
 		b.addTri(
 			last[i], apex, last[next],
 			[2]float64{u0, 0.95}, [2]float64{(u0 + u1) * 0.5, 1.0}, [2]float64{u1, 0.95},
@@ -1447,7 +1488,7 @@ func (b *mktnMeshBuilder) toMesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
 	}
 }
 

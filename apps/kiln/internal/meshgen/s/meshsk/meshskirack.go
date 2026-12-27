@@ -622,8 +622,8 @@ func (b *mskrkMeshBuilder) addEllipsoid(c math3d.Vec3, rx, ry, rz float64, stack
 			bIdx := rings[i+1][j]
 			cIdx := rings[i+1][j+1]
 			d := rings[i][j+1]
-			b.addTri(a, bIdx, cIdx)
-			b.addTri(a, cIdx, d)
+			b.addTri(a, cIdx, bIdx)
+			b.addTri(a, d, cIdx)
 		}
 	}
 }

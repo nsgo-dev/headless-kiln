@@ -1484,10 +1484,10 @@ func emitBerrySphere(b *bushMeshBuilder, center [3]float64, radius, sway, flutte
 			i2 := i0 + stride
 			i3 := i2 + 1
 			if lat > 0 {
-				b.AddTri(i0, i2, i1)
+				b.AddTri(i0, i1, i2)
 			}
 			if lat < latSegs-1 {
-				b.AddTri(i1, i2, i3)
+				b.AddTri(i1, i3, i2)
 			}
 		}
 	}

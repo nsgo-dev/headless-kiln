@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -829,7 +830,7 @@ func (s *mshpaSubmesh) toMesh() render3d.Mesh {
 		Positions: s.pos,
 		Normals:   s.norm,
 		UVs:       s.uv,
-		Indices:   s.idx,
+		Indices:   authorwinding.FaceOutward(s.pos, s.norm, s.idx),
 	}
 }
 
@@ -1059,7 +1060,7 @@ func (s *mshpaSubmesh) addTube(pts []mshpaVec3, radii []float64, radialSegs int,
 			i1 := i0 + stride
 			i2 := i1 + 1
 			i3 := i0 + 1
-			s.idx = append(s.idx, i0, i1, i2, i0, i2, i3)
+			s.idx = append(s.idx, i0, i2, i1, i0, i3, i2)
 		}
 	}
 
@@ -1114,22 +1115,22 @@ func (s *mshpaSubmesh) addFlukePalm(t mshpaTransform, length, width, thickness f
 	spineMidB := t.point(mshpaVec3{0, length * 0.42, -ht * 0.70})
 
 	// Front (+Z) faceted palm faces.
-	s.addTriFlat(baseL, spineBaseF, shldL, [2]float64{0, 0}, [2]float64{0.5, 0}, [2]float64{0, 0.4})
-	s.addTriFlat(shldL, spineBaseF, spineMidF, [2]float64{0, 0.4}, [2]float64{0.5, 0}, [2]float64{0.5, 0.5})
-	s.addTriFlat(shldL, spineMidF, tip, [2]float64{0, 0.4}, [2]float64{0.5, 0.5}, [2]float64{0.5, 1})
+	s.addTriFlat(baseL, shldL, spineBaseF, [2]float64{0, 0}, [2]float64{0, 0.4}, [2]float64{0.5, 0})
+	s.addTriFlat(shldL, spineMidF, spineBaseF, [2]float64{0, 0.4}, [2]float64{0.5, 0.5}, [2]float64{0.5, 0})
+	s.addTriFlat(shldL, tip, spineMidF, [2]float64{0, 0.4}, [2]float64{0.5, 1}, [2]float64{0.5, 0.5})
 
-	s.addTriFlat(spineBaseF, baseR, shldR, [2]float64{0.5, 0}, [2]float64{1, 0}, [2]float64{1, 0.4})
-	s.addTriFlat(spineBaseF, shldR, spineMidF, [2]float64{0.5, 0}, [2]float64{1, 0.4}, [2]float64{0.5, 0.5})
-	s.addTriFlat(spineMidF, shldR, tip, [2]float64{0.5, 0.5}, [2]float64{1, 0.4}, [2]float64{0.5, 1})
+	s.addTriFlat(spineBaseF, shldR, baseR, [2]float64{0.5, 0}, [2]float64{1, 0.4}, [2]float64{1, 0})
+	s.addTriFlat(spineBaseF, spineMidF, shldR, [2]float64{0.5, 0}, [2]float64{0.5, 0.5}, [2]float64{1, 0.4})
+	s.addTriFlat(spineMidF, tip, shldR, [2]float64{0.5, 0.5}, [2]float64{0.5, 1}, [2]float64{1, 0.4})
 
 	// Back (-Z) faceted palm faces.
-	s.addTriFlat(spineBaseB, baseL, shldL, [2]float64{0.5, 0}, [2]float64{0, 0}, [2]float64{0, 0.4})
-	s.addTriFlat(spineBaseB, shldL, spineMidB, [2]float64{0.5, 0}, [2]float64{0, 0.4}, [2]float64{0.5, 0.5})
-	s.addTriFlat(spineMidB, shldL, tip, [2]float64{0.5, 0.5}, [2]float64{0, 0.4}, [2]float64{0.5, 1})
+	s.addTriFlat(spineBaseB, shldL, baseL, [2]float64{0.5, 0}, [2]float64{0, 0.4}, [2]float64{0, 0})
+	s.addTriFlat(spineBaseB, spineMidB, shldL, [2]float64{0.5, 0}, [2]float64{0.5, 0.5}, [2]float64{0, 0.4})
+	s.addTriFlat(spineMidB, tip, shldL, [2]float64{0.5, 0.5}, [2]float64{0.5, 1}, [2]float64{0, 0.4})
 
-	s.addTriFlat(baseR, spineBaseB, shldR, [2]float64{1, 0}, [2]float64{0.5, 0}, [2]float64{1, 0.4})
-	s.addTriFlat(shldR, spineBaseB, spineMidB, [2]float64{1, 0.4}, [2]float64{0.5, 0}, [2]float64{0.5, 0.5})
-	s.addTriFlat(shldR, spineMidB, tip, [2]float64{1, 0.4}, [2]float64{0.5, 0.5}, [2]float64{0.5, 1})
+	s.addTriFlat(baseR, shldR, spineBaseB, [2]float64{1, 0}, [2]float64{1, 0.4}, [2]float64{0.5, 0})
+	s.addTriFlat(shldR, spineMidB, spineBaseB, [2]float64{1, 0.4}, [2]float64{0.5, 0.5}, [2]float64{0.5, 0})
+	s.addTriFlat(shldR, tip, spineMidB, [2]float64{1, 0.4}, [2]float64{0.5, 1}, [2]float64{0.5, 0.5})
 
 	// Base closure cap.
 	s.addTriFlat(baseL, spineBaseB, spineBaseF, [2]float64{0, 0}, [2]float64{0.5, 0}, [2]float64{0.5, 1})

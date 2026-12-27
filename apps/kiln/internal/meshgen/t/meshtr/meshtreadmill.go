@@ -1362,10 +1362,10 @@ func mtrdAddJointSphere(m *mtrdSubmesh, center mtrdVec3, r float64, lonSegs, lat
 			c := ringVerts[lat+1][lon+1]
 			d := ringVerts[lat][lon+1]
 			if lat > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if lat < latSegs-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -1402,8 +1402,8 @@ func mtrdAddTorusRing(m *mtrdSubmesh, center mtrdVec3, majorR, minorR float64, m
 			b := grid[i+1][j]
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -1459,6 +1459,6 @@ func mtrdAddConcaveDish(m *mtrdSubmesh, pivot mtrdVec3, outerR, thickness, depth
 	for s := 0; s < radialSegs; s++ {
 		sn := (s + 1) % radialSegs
 		u0, u1 := float64(s)/float64(radialSegs), float64(s+1)/float64(radialSegs)
-		m.addFlatQuad(botRings[rings][s], botRings[rings][sn], topRings[rings][sn], topRings[rings][s], u0, 0, u1, 1)
+		m.addFlatQuad(botRings[rings][sn], botRings[rings][s], topRings[rings][s], topRings[rings][sn], u1, 0, u0, 1)
 	}
 }

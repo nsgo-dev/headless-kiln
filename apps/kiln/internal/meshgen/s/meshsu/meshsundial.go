@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -953,21 +954,21 @@ func msndAddHemicycliumBowl(stone, liner *msndSubmesh, center msndVec3, innerR, 
 			o10 := ptAt(outerR, phi1, th0)
 			o11 := ptAt(outerR, phi1, th1)
 			o01 := ptAt(outerR, phi0, th1)
-			stone.addQuadFlat(o00, o01, o11, o10, 0.1, 0.1)
+			stone.addQuadFlat(o00, o10, o11, o01, 0.1, 0.1)
 
 			// Inner concave dial surface
 			i00 := ptAt(innerR, phi0, th0)
 			i10 := ptAt(innerR, phi1, th0)
 			i11 := ptAt(innerR, phi1, th1)
 			i01 := ptAt(innerR, phi0, th1)
-			liner.addQuadFlat(i00, i10, i11, i01, 0.1, 0.1)
+			liner.addQuadFlat(i00, i01, i11, i10, 0.1, 0.1)
 		}
 		// Top rim cap connecting outer and inner at theta=0
 		o0 := ptAt(outerR, phi0, 0)
 		o1 := ptAt(outerR, phi1, 0)
 		i1 := ptAt(innerR, phi1, 0)
 		i0 := ptAt(innerR, phi0, 0)
-		stone.addQuadFlat(o0, o1, i1, i0, 0.1, outerR-innerR)
+		stone.addQuadFlat(o0, i0, i1, o1, outerR-innerR, 0.1)
 	}
 	// Flat rear backing wall at z = center.z (phi = +-pi/2)
 	for iv := 0; iv < vSegs; iv++ {
@@ -980,9 +981,9 @@ func msndAddHemicycliumBowl(stone, liner *msndSubmesh, center msndVec3, innerR, 
 			i1 := ptAt(innerR, sidePhi, th1)
 			i0 := ptAt(innerR, sidePhi, th0)
 			if sidePhi > 0 {
-				stone.addQuadFlat(o0, o1, i1, i0, outerR-innerR, 0.1)
+				stone.addQuadFlat(o0, i0, i1, o1, 0.1, outerR-innerR)
 			} else {
-				stone.addQuadFlat(o1, o0, i0, i1, outerR-innerR, 0.1)
+				stone.addQuadFlat(o1, i1, i0, o0, 0.1, outerR-innerR)
 			}
 		}
 	}
@@ -1374,7 +1375,7 @@ func msndBuildSundial(opts msndOptions) (*scenemodel.Built, msndReport, error) {
 				Positions: entry.sub.positions,
 				Normals:   entry.sub.normals,
 				UVs:       entry.sub.uvs,
-				Indices:   entry.sub.indices,
+				Indices:   authorwinding.FaceOutward(entry.sub.positions, entry.sub.normals, entry.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -732,8 +733,8 @@ func mslbtAddHull(p *mslbtParts, h mslbtHullSpec) {
 			inP1 := [3]float64{pt1[0] * cockpitHalfW, pt1[1] + camber1*0.5, pt1[2]}
 
 			// Starboard & port side decks (+Y normal).
-			p.teak.addQuad(inS0, s0, s1, inS1, [2]float64{0.7, t0}, [2]float64{1, t0}, [2]float64{1, t1}, [2]float64{0.7, t1})
-			p.teak.addQuad(pt0, inP0, inP1, pt1, [2]float64{0, t0}, [2]float64{0.3, t0}, [2]float64{0.3, t1}, [2]float64{0, t1})
+			p.teak.addQuad(inS0, inS1, s1, s0, [2]float64{0.7, t0}, [2]float64{0.7, t1}, [2]float64{1, t1}, [2]float64{1, t0})
+			p.teak.addQuad(pt0, pt1, inP1, inP0, [2]float64{0, t0}, [2]float64{0, t1}, [2]float64{0.3, t1}, [2]float64{0.3, t0})
 
 			// Recessed cockpit sole and inner vertical walls.
 			soleS0 := [3]float64{inS0[0] * 0.88, inS0[1] - h.cockpitDepth, inS0[2]}
@@ -741,15 +742,15 @@ func mslbtAddHull(p *mslbtParts, h mslbtHullSpec) {
 			soleP0 := [3]float64{inP0[0] * 0.88, inP0[1] - h.cockpitDepth, inP0[2]}
 			soleP1 := [3]float64{inP1[0] * 0.88, inP1[1] - h.cockpitDepth, inP1[2]}
 
-			p.teak.addQuad(soleP0, soleS0, soleS1, soleP1, [2]float64{0, t0}, [2]float64{1, t0}, [2]float64{1, t1}, [2]float64{0, t1})
+			p.teak.addQuad(soleP0, soleP1, soleS1, soleS0, [2]float64{0, t0}, [2]float64{0, t1}, [2]float64{1, t1}, [2]float64{1, t0})
 			// Starboard inner wall facing -X.
-			p.coachroof.addQuad(soleS0, inS0, inS1, soleS1, [2]float64{0, t0}, [2]float64{1, t0}, [2]float64{1, t1}, [2]float64{0, t1})
+			p.coachroof.addQuad(soleS0, soleS1, inS1, inS0, [2]float64{0, t0}, [2]float64{0, t1}, [2]float64{1, t1}, [2]float64{1, t0})
 			// Port inner wall facing +X.
-			p.coachroof.addQuad(inP0, soleP0, soleP1, inP1, [2]float64{0, t0}, [2]float64{1, t0}, [2]float64{1, t1}, [2]float64{0, t1})
+			p.coachroof.addQuad(inP0, inP1, soleP1, soleP0, [2]float64{0, t0}, [2]float64{0, t1}, [2]float64{1, t1}, [2]float64{1, t0})
 		} else {
 			// Full flush deck (+Y normal).
-			p.teak.addQuad(c0, s0, s1, c1, [2]float64{0.5, t0}, [2]float64{1, t0}, [2]float64{1, t1}, [2]float64{0.5, t1})
-			p.teak.addQuad(pt0, c0, c1, pt1, [2]float64{0, t0}, [2]float64{0.5, t0}, [2]float64{0.5, t1}, [2]float64{0, t1})
+			p.teak.addQuad(c0, c1, s1, s0, [2]float64{0.5, t0}, [2]float64{0.5, t1}, [2]float64{1, t1}, [2]float64{1, t0})
+			p.teak.addQuad(pt0, pt1, c1, c0, [2]float64{0, t0}, [2]float64{0, t1}, [2]float64{0.5, t1}, [2]float64{0.5, t0})
 		}
 
 		// Rubrail molding along sheerline.
@@ -773,7 +774,7 @@ func mslbtAddHull(p *mslbtParts, h mslbtHullSpec) {
 		botS := [3]float64{topS[0] * 0.88, topS[1] - h.cockpitDepth, topS[2]}
 		botP := [3]float64{topP[0] * 0.88, topP[1] - h.cockpitDepth, topP[2]}
 		if endSpec.invert {
-			p.coachroof.addQuad(topS, topP, botP, botS, [2]float64{1, 1}, [2]float64{0, 1}, [2]float64{0, 0}, [2]float64{1, 0})
+			p.coachroof.addQuad(topS, botS, botP, topP, [2]float64{1, 1}, [2]float64{1, 0}, [2]float64{0, 0}, [2]float64{0, 1})
 		} else {
 			p.coachroof.addQuad(topP, topS, botS, botP, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{1, 0}, [2]float64{0, 0})
 		}
@@ -995,8 +996,8 @@ func mslbtAddCabin(p *mslbtParts, h mslbtHullSpec, style string) {
 		)
 		// Crowned roof (+Y)
 		p.coachroof.addQuad(
-			[3]float64{-waTop, ya, za}, [3]float64{waTop, ya, za}, [3]float64{wbTop, yb, zb}, [3]float64{-wbTop, yb, zb},
-			[2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1},
+			[3]float64{-waTop, ya, za}, [3]float64{-wbTop, yb, zb}, [3]float64{wbTop, yb, zb}, [3]float64{waTop, ya, za},
+			[2]float64{0, 0}, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{1, 0},
 		)
 	}
 	// Aft & fore faces.
@@ -1747,7 +1748,8 @@ func mslbtBuild(opts mslbtOptions) (*scenemodel.Built, mslbtReport, error) {
 		spec := specs[i]
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: spec.name,
+			Name:        spec.name,
+			DoubleSided: spec.name == "coachroof" || spec.name == "sail_cloth", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: spec.color[0],
 				Y: spec.color[1],
@@ -1767,7 +1769,7 @@ func mslbtBuild(opts mslbtOptions) (*scenemodel.Built, mslbtReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

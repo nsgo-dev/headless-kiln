@@ -1384,8 +1384,8 @@ func (m *mrstkSubmesh) addTireTorusX(center mrstkVec3, outerR, rimR, width float
 	}
 	for i := 0; i < nProf-1; i++ {
 		for j := 0; j < segs; j++ {
-			m.addTri(grid[i][j], grid[i+1][j+1], grid[i][j+1])
-			m.addTri(grid[i][j], grid[i+1][j], grid[i+1][j+1])
+			m.addTri(grid[i][j], grid[i][j+1], grid[i+1][j+1])
+			m.addTri(grid[i][j], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }
@@ -1419,10 +1419,10 @@ func (m *mrstkSubmesh) addSphere(center mrstkVec3, radius float64, slices, stack
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, c)
+				m.addTri(a, c, b)
 			}
 			if i < stacks-1 {
-				m.addTri(a, c, d)
+				m.addTri(a, d, c)
 			}
 		}
 	}

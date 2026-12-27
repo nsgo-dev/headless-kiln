@@ -535,7 +535,7 @@ func (s *mjkxpSubmesh) addSphere(center [3]float64, r float64, rings, segs int) 
 			b := a + stride
 			c := a + 1
 			d := b + 1
-			s.indices = append(s.indices, a, b, d, a, d, c)
+			s.indices = append(s.indices, a, d, b, a, c, d)
 		}
 	}
 }
@@ -667,13 +667,13 @@ func (s *mjkxpSubmesh) addArchBand(yBase, rIn, rOut, zBack, zFront float64, segs
 
 		// Outer rim
 		nOut := mjkxpNorm3([3]float64{(c0 + c1) * 0.5, (s0 + s1) * 0.5, 0})
-		s.addQuad(out0B, out0F, out1F, out1B, nOut,
-			[2]float64{u0, 0}, [2]float64{u0, depth}, [2]float64{u1, depth}, [2]float64{u1, 0})
+		s.addQuad(out0B, out1B, out1F, out0F, nOut,
+			[2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, depth}, [2]float64{u0, depth})
 
 		// Inner rim
 		nIn := mjkxpScale3(nOut, -1)
-		s.addQuad(in0F, in0B, in1B, in1F, nIn,
-			[2]float64{u0, depth}, [2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, depth})
+		s.addQuad(in0F, in1F, in1B, in0B, nIn,
+			[2]float64{u0, depth}, [2]float64{u1, depth}, [2]float64{u1, 0}, [2]float64{u0, 0})
 	}
 	// End caps at yBase (right +X and left -X)
 	s.addQuad(
@@ -717,8 +717,8 @@ func (s *mjkxpSubmesh) addArchDisk(yBase, r, zBack, zFront float64, segs int) {
 		nOut := mjkxpNorm3([3]float64{(c0 + c1) * 0.5, (s0 + s1) * 0.5, 0})
 		u0 := float64(i) / float64(segs)
 		u1 := float64(i+1) / float64(segs)
-		s.addQuad(p0B, p0F, p1F, p1B, nOut,
-			[2]float64{u0, 0}, [2]float64{u0, depth}, [2]float64{u1, depth}, [2]float64{u1, 0})
+		s.addQuad(p0B, p1B, p1F, p0F, nOut,
+			[2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, depth}, [2]float64{u0, depth})
 	}
 	s.addQuad(
 		[3]float64{-r, yBase, zFront}, [3]float64{-r, yBase, zBack},

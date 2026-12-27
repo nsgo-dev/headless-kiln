@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -414,30 +415,33 @@ func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 			name: "banquet_wood",
 			mesh: b.wood,
 			mat: scenemodel.Material{
-				Name:      "banquet_wood",
-				BaseColor: math3d.Vec4{X: float32(pal.wood[0]), Y: float32(pal.wood[1]), Z: float32(pal.wood[2]), W: 1.0},
-				Roughness: pal.woodRough,
-				Metallic:  0.02,
+				Name:        "banquet_wood",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.wood[0]), Y: float32(pal.wood[1]), Z: float32(pal.wood[2]), W: 1.0},
+				Roughness:   pal.woodRough,
+				Metallic:    0.02,
 			},
 		},
 		{
 			name: "banquet_cloth",
 			mesh: b.cloth,
 			mat: scenemodel.Material{
-				Name:      "banquet_cloth",
-				BaseColor: math3d.Vec4{X: float32(pal.cloth[0]), Y: float32(pal.cloth[1]), Z: float32(pal.cloth[2]), W: 1.0},
-				Roughness: pal.clothRough,
-				Metallic:  0.0,
+				Name:        "banquet_cloth",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.cloth[0]), Y: float32(pal.cloth[1]), Z: float32(pal.cloth[2]), W: 1.0},
+				Roughness:   pal.clothRough,
+				Metallic:    0.0,
 			},
 		},
 		{
 			name: "banquet_metal",
 			mesh: b.metal,
 			mat: scenemodel.Material{
-				Name:      "banquet_metal",
-				BaseColor: math3d.Vec4{X: float32(pal.metal[0]), Y: float32(pal.metal[1]), Z: float32(pal.metal[2]), W: 1.0},
-				Roughness: pal.metalRough,
-				Metallic:  pal.metalSpec,
+				Name:        "banquet_metal",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.metal[0]), Y: float32(pal.metal[1]), Z: float32(pal.metal[2]), W: 1.0},
+				Roughness:   pal.metalRough,
+				Metallic:    pal.metalSpec,
 			},
 		},
 		{
@@ -491,7 +495,7 @@ func mbnqBuild(opts mbnqOptions) (*scenemodel.Built, mbnqReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1774,20 +1778,20 @@ func mbnqAddStrut(m *mbnqSubmesh, x0, y0, z0, x1, y1, z1, wx, wz float64) {
 		v1 := m.addVertex(c0[j][0], c0[j][1], c0[j][2], n[0], n[1], n[2], 1, 0)
 		v2 := m.addVertex(c1[j][0], c1[j][1], c1[j][2], n[0], n[1], n[2], 1, 1)
 		v3 := m.addVertex(c1[i][0], c1[i][1], c1[i][2], n[0], n[1], n[2], 0, 1)
-		m.addQuad(v0, v1, v2, v3)
+		m.addQuad(v0, v3, v2, v1)
 	}
 	// End caps.
 	d0 := m.addVertex(c0[0][0], c0[0][1], c0[0][2], -ux, -uy, -uz, 0, 0)
 	d1 := m.addVertex(c0[3][0], c0[3][1], c0[3][2], -ux, -uy, -uz, 1, 0)
 	d2 := m.addVertex(c0[2][0], c0[2][1], c0[2][2], -ux, -uy, -uz, 1, 1)
 	d3 := m.addVertex(c0[1][0], c0[1][1], c0[1][2], -ux, -uy, -uz, 0, 1)
-	m.addQuad(d0, d1, d2, d3)
+	m.addQuad(d0, d3, d2, d1)
 
 	e0 := m.addVertex(c1[0][0], c1[0][1], c1[0][2], ux, uy, uz, 0, 0)
 	e1 := m.addVertex(c1[1][0], c1[1][1], c1[1][2], ux, uy, uz, 1, 0)
 	e2 := m.addVertex(c1[2][0], c1[2][1], c1[2][2], ux, uy, uz, 1, 1)
 	e3 := m.addVertex(c1[3][0], c1[3][1], c1[3][2], ux, uy, uz, 0, 1)
-	m.addQuad(e0, e1, e2, e3)
+	m.addQuad(e0, e3, e2, e1)
 }
 
 func mbnqAddCylinder(m *mbnqSubmesh, cx, y0, cz, r0, r1, h float64, segs int, capBot, capTop bool) {
@@ -1871,7 +1875,7 @@ func mbnqAddLathe(m *mbnqSubmesh, cx, y0, cz float64, profile []mbnqProfPt, segs
 			b := grid[r*cols+(c+1)]
 			d := grid[(r+1)*cols+(c+1)]
 			e := grid[(r+1)*cols+c]
-			m.addQuad(a, b, d, e)
+			m.addQuad(a, e, d, b)
 		}
 	}
 	if capBot && profile[0].r > 1e-6 {

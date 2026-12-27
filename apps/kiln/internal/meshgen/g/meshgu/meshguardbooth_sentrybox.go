@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1458,7 +1459,8 @@ func msnbBuild(opts msnbOptions) (*scenemodel.Built, msnbReport, error) {
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: e.name,
+			Name:        e.name,
+			DoubleSided: e.name == "enamel_red" || e.name == "enamel_white", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: e.spec.color[0],
 				Y: e.spec.color[1],
@@ -1478,7 +1480,7 @@ func msnbBuild(opts msnbOptions) (*scenemodel.Built, msnbReport, error) {
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
-				Indices:   e.sub.indices,
+				Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

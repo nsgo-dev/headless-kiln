@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -491,7 +492,7 @@ func marbtBuildScene(opts marbtOptions) (*scenemodel.Built, marbtReport, error) 
 				Positions: spec.sub.positions,
 				Normals:   spec.sub.normals,
 				UVs:       spec.sub.uvs,
-				Indices:   spec.sub.indices,
+				Indices:   authorwinding.FaceOutward(spec.sub.positions, spec.sub.normals, spec.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1336,9 +1337,9 @@ func marbtBuildTourExtras(cfg marbtOptions, L marbtLayout, b *marbtBuilder) {
 		)
 		b.accentTrim.addQuadVec(
 			marbtVec3{x0, y0, z0},
-			marbtVec3{x1, y1, z0},
-			marbtVec3{x1, y1, z1},
 			marbtVec3{x0, y0, z1},
+			marbtVec3{x1, y1, z1},
+			marbtVec3{x1, y1, z0},
 		)
 	}
 	for _, pz := range postZs {
@@ -1796,9 +1797,9 @@ func (m *marbtSubmesh) addSphere(cx, cy, cz, r float64, lonSegs, latSegs int) {
 			p01, n01 := pt(phi1, th0)
 			m.addQuad(
 				m.addVertex(p00, n00, u0, v0),
-				m.addVertex(p01, n01, u0, v1),
-				m.addVertex(p11, n11, u1, v1),
 				m.addVertex(p10, n10, u1, v0),
+				m.addVertex(p11, n11, u1, v1),
+				m.addVertex(p01, n01, u0, v1),
 			)
 		}
 	}

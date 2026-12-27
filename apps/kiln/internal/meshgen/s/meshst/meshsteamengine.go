@@ -1173,8 +1173,8 @@ func mstmAddCylinder(m *mstmSubmesh, p0, p1 mstmVec3, r0, r1 float64, segs int, 
 		ring1[i] = m.addVertex(mstmAdd(p1, mstmScale(radial, r1)), n, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(ring0[i], ring1[i], ring1[i+1])
-		m.addTri(ring0[i], ring1[i+1], ring0[i+1])
+		m.addTri(ring0[i], ring1[i+1], ring1[i])
+		m.addTri(ring0[i], ring0[i+1], ring1[i+1])
 	}
 
 	if cap0 && r0 > 1e-6 {
@@ -1254,11 +1254,11 @@ func mstmAddHollowRing(m *mstmSubmesh, center, axis mstmVec3, outerR, innerR, wi
 	}
 	for i := 0; i < segs; i++ {
 		// Outer wall (outward).
-		m.addTri(out0[i], out1[i], out1[i+1])
-		m.addTri(out0[i], out1[i+1], out0[i+1])
+		m.addTri(out0[i], out1[i+1], out1[i])
+		m.addTri(out0[i], out0[i+1], out1[i+1])
 		// Inner wall (inward).
-		m.addTri(in0[i], in1[i+1], in1[i])
-		m.addTri(in0[i], in0[i+1], in1[i+1])
+		m.addTri(in0[i], in1[i], in1[i+1])
+		m.addTri(in0[i], in1[i+1], in0[i+1])
 		// Front face (+ax).
 		m.addTri(fIn[i], fOut[i], fOut[i+1])
 		m.addTri(fIn[i], fOut[i+1], fIn[i+1])
@@ -1354,10 +1354,10 @@ func mstmAddSphere(m *mstmSubmesh, center mstmVec3, r float64, uSegs, vSegs int)
 			vc := m.addVertex(p11, n11, u1, v1)
 			vd := m.addVertex(p01, n01, u0, v1)
 			if j > 0 {
-				m.addTri(va, vc, vb)
+				m.addTri(va, vb, vc)
 			}
 			if j < vSegs-1 {
-				m.addTri(va, vd, vc)
+				m.addTri(va, vc, vd)
 			}
 		}
 	}

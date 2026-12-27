@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -461,10 +462,11 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 		{
 			sub: ms.hull,
 			mat: scenemodel.Material{
-				Name:      "teleporter_hull",
-				BaseColor: fp.hullColor,
-				Roughness: fp.hullRoughness,
-				Metallic:  fp.hullMetallic,
+				Name:        "teleporter_hull",
+				DoubleSided: true,
+				BaseColor:   fp.hullColor,
+				Roughness:   fp.hullRoughness,
+				Metallic:    fp.hullMetallic,
 			},
 		},
 		{
@@ -479,10 +481,11 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 		{
 			sub: ms.coil,
 			mat: scenemodel.Material{
-				Name:      "teleporter_coil",
-				BaseColor: fp.coilColor,
-				Roughness: fp.coilRoughness,
-				Metallic:  fp.coilMetallic,
+				Name:        "teleporter_coil",
+				DoubleSided: true,
+				BaseColor:   fp.coilColor,
+				Roughness:   fp.coilRoughness,
+				Metallic:    fp.coilMetallic,
 			},
 		},
 		{
@@ -554,7 +557,7 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1597,7 +1600,7 @@ func mtlpAddTube(sub *mtlpSubmesh, pts [][3]float64, radius float64, segs int) {
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			sub.addQuad(a, b, c, d)
+			sub.addQuad(a, d, c, b)
 		}
 	}
 }

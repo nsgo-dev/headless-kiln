@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -304,7 +305,7 @@ func mslraBuild(opts mslraOptions) (*scenemodel.Built, mslraReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1251,7 +1252,7 @@ func mslraAddCylinder(sub *mslraSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 		i1 := sub.addVertex(p1, n1, u1, 0)
 		i2 := sub.addVertex(p2, n1, u1, 1)
 		i3 := sub.addVertex(p3, n0, u0, 1)
-		sub.indices = append(sub.indices, i0, i2, i1, i0, i3, i2)
+		sub.indices = append(sub.indices, i0, i1, i2, i0, i2, i3)
 	}
 
 	if rA > 1e-6 {
@@ -1273,7 +1274,7 @@ func mslraAddCylinder(sub *mslraSubmesh, a, b math3d.Vec3, rA, rB float64, segs 
 			ang1 := float64(i+1) * 2.0 * math.Pi / float64(segs)
 			v0 := sub.addVertex(ringPos(b, rB, ang0), yAxis, 0.5+0.5*math.Cos(ang0), 0.5+0.5*math.Sin(ang0))
 			v1 := sub.addVertex(ringPos(b, rB, ang1), yAxis, 0.5+0.5*math.Cos(ang1), 0.5+0.5*math.Sin(ang1))
-			sub.indices = append(sub.indices, cIdx, v1, v0)
+			sub.indices = append(sub.indices, cIdx, v0, v1)
 		}
 	}
 }

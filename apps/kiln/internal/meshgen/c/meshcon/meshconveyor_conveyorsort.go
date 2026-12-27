@@ -1460,7 +1460,8 @@ func mcnvsBuildScene(opts mcnvsOptions) (*scenemodel.Built, mcnvsReport, error) 
 		}
 		id := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: e.name,
+			Name:        e.name,
+			DoubleSided: e.name == "laser_beam", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: e.spec.color[0],
 				Y: e.spec.color[1],

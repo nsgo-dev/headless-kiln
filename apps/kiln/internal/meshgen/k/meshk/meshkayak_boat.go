@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -285,10 +286,11 @@ func mkykbNewMaterials(style string) mkykbMaterials {
 			Metallic:  0.0,
 		}),
 		trimRubber: mkykbNewSubmesh(scenemodel.Material{
-			Name:      "kayak_trim_rubber",
-			BaseColor: mkykbVec4Color(rubberRGB),
-			Roughness: 0.72,
-			Metallic:  0.0,
+			Name:        "kayak_trim_rubber",
+			DoubleSided: true,
+			BaseColor:   mkykbVec4Color(rubberRGB),
+			Roughness:   0.72,
+			Metallic:    0.0,
 		}),
 		seatFoam: mkykbNewSubmesh(scenemodel.Material{
 			Name:      "kayak_seat_foam",
@@ -297,16 +299,18 @@ func mkykbNewMaterials(style string) mkykbMaterials {
 			Metallic:  0.0,
 		}),
 		hardwareMetal: mkykbNewSubmesh(scenemodel.Material{
-			Name:      "kayak_hardware_metal",
-			BaseColor: mkykbVec4Color(metalRGB),
-			Roughness: metalRough,
-			Metallic:  0.85,
+			Name:        "kayak_hardware_metal",
+			DoubleSided: true,
+			BaseColor:   mkykbVec4Color(metalRGB),
+			Roughness:   metalRough,
+			Metallic:    0.85,
 		}),
 		riggingCord: mkykbNewSubmesh(scenemodel.Material{
-			Name:      "kayak_rigging_cord",
-			BaseColor: mkykbVec4Color(cordRGB),
-			Roughness: 0.82,
-			Metallic:  0.0,
+			Name:        "kayak_rigging_cord",
+			DoubleSided: true,
+			BaseColor:   mkykbVec4Color(cordRGB),
+			Roughness:   0.82,
+			Metallic:    0.0,
 		}),
 		paddleBlade: mkykbNewSubmesh(scenemodel.Material{
 			Name:      "kayak_paddle_blade",
@@ -553,7 +557,7 @@ func mkykbBuild(opts mkykbOptions) (*scenemodel.Built, mkykbReport, error) {
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1616,7 +1620,7 @@ func mkykbAddTube(sm *mkykbSubmesh, pts []mkykbVec3, rStart, rEnd float64, segs 
 		r1 := rings[i+1]
 		for s := 0; s < segs; s++ {
 			sn := (s + 1) % segs
-			mkykbAddQuad(sm, r0[s], r0[sn], r1[sn], r1[s])
+			mkykbAddQuad(sm, r0[s], r1[s], r1[sn], r0[sn])
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -620,8 +621,8 @@ func (m *mdstSubmesh) addTorus(center, axis mdstVec3, majorR, minorR float64, ma
 			b := base + uint32(i*cols+j+1)
 			c := base + uint32((i+1)*cols+j+1)
 			d := base + uint32((i+1)*cols+j)
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }
@@ -653,8 +654,8 @@ func (m *mdstSubmesh) addSphere(cx, cy, cz, rx, ry, rz float64, rings, segs int)
 			b := base + uint32(i*cols+j+1)
 			c := base + uint32((i+1)*cols+j+1)
 			d := base + uint32((i+1)*cols+j)
-			m.addTri(a, d, c)
-			m.addTri(a, c, b)
+			m.addTri(a, c, d)
+			m.addTri(a, b, c)
 		}
 	}
 }
@@ -699,10 +700,11 @@ func mdstAddOakBarrel(s *mdstSlots, cx, y0, cz, radius, height float64, openTop 
 	if openTop {
 		// Recessed inner rim so open worm-tub barrels read as hollow.
 		inner := []mdstProfilePt{
-			{r: radius * 0.88, y: y0 + height*0.86},
+			{r: radius * 0.95, y: y0 + height},
 			{r: radius * 0.88, y: y0 + height},
+			{r: radius * 0.88, y: y0 + height*0.86},
 		}
-		s.wood.addLathe(cx, cz, inner, 18, true, false)
+		s.wood.addLathe(cx, cz, inner, 18, false, true)
 	}
 	// Four iron barrel hoops.
 	hoopFracs := []float64{0.10, 0.30, 0.70, 0.90}
@@ -1633,7 +1635,7 @@ func mdstBuild(opts mdstOptions) (*scenemodel.Built, mdstReport, error) {
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

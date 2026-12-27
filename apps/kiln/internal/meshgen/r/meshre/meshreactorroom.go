@@ -486,16 +486,16 @@ func (m *mrrkSubmesh) addRing(t mrrkTransform, innerR, outerR, height float64, s
 		c0, s0 := math.Cos(arcStart), math.Sin(arcStart)
 		nStart := t.normal(s0, 0, -c0)
 		m.addQuad(
-			t.point(c0*innerR, -hy, s0*innerR), t.point(c0*outerR, -hy, s0*outerR),
-			t.point(c0*outerR, hy, s0*outerR), t.point(c0*innerR, hy, s0*innerR),
-			nStart, 0, 0, float32(outerR-innerR), float32(height),
+			t.point(c0*outerR, -hy, s0*outerR), t.point(c0*innerR, -hy, s0*innerR),
+			t.point(c0*innerR, hy, s0*innerR), t.point(c0*outerR, hy, s0*outerR),
+			nStart, float32(outerR-innerR), 0, 0, float32(height),
 		)
 		c1, s1 := math.Cos(arcEnd), math.Sin(arcEnd)
 		nEnd := t.normal(-s1, 0, c1)
 		m.addQuad(
-			t.point(c1*outerR, -hy, s1*outerR), t.point(c1*innerR, -hy, s1*innerR),
-			t.point(c1*innerR, hy, s1*innerR), t.point(c1*outerR, hy, s1*outerR),
-			nEnd, 0, 0, float32(outerR-innerR), float32(height),
+			t.point(c1*innerR, -hy, s1*innerR), t.point(c1*outerR, -hy, s1*outerR),
+			t.point(c1*outerR, hy, s1*outerR), t.point(c1*innerR, hy, s1*innerR),
+			nEnd, float32(outerR-innerR), 0, 0, float32(height),
 		)
 	}
 }
@@ -532,7 +532,7 @@ func (m *mrrkSubmesh) addTorus(t mrrkTransform, majorR, minorR float64, majorSeg
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			m.indices = append(m.indices, i0, i2, i3, i0, i3, i1)
+			m.indices = append(m.indices, i0, i3, i2, i0, i1, i3)
 		}
 	}
 }
@@ -619,7 +619,7 @@ func (m *mrrkSubmesh) addTube(t mrrkTransform, pts [][3]float64, radius float64,
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			m.indices = append(m.indices, i0, i1, i3, i0, i3, i2)
+			m.indices = append(m.indices, i0, i3, i1, i0, i2, i3)
 		}
 	}
 }

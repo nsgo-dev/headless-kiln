@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -352,7 +353,7 @@ func BuildMeshSmith(opts MeshSmithOptions) (*scenemodel.Built, MeshSmithReport, 
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
-				Indices:   sm.indices,
+				Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1307,31 +1308,31 @@ func msmtAddGableTriangle(m *msmtSubmesh, x, y0, cz, widthZ, ridgeH, thickness f
 	}
 	// Front (+X) face.
 	m.AddFlatTri(
-		x+ht, y0, cz-hz,
 		x+ht, y0, cz+hz,
+		x+ht, y0, cz-hz,
 		x+ht, y0+ridgeH, cz,
 		0, 0, widthZ, 0, hz, ridgeH,
 	)
 	// Back (-X) face.
 	m.AddFlatTri(
-		x-ht, y0, cz+hz,
 		x-ht, y0, cz-hz,
+		x-ht, y0, cz+hz,
 		x-ht, y0+ridgeH, cz,
 		0, 0, widthZ, 0, hz, ridgeH,
 	)
 	// Two sloped edge strips.
 	m.AddFlatQuad(
-		x-ht, y0, cz-hz,
 		x+ht, y0, cz-hz,
-		x+ht, y0+ridgeH, cz,
+		x-ht, y0, cz-hz,
 		x-ht, y0+ridgeH, cz,
+		x+ht, y0+ridgeH, cz,
 		thickness, math.Hypot(hz, ridgeH),
 	)
 	m.AddFlatQuad(
-		x+ht, y0, cz+hz,
 		x-ht, y0, cz+hz,
-		x-ht, y0+ridgeH, cz,
+		x+ht, y0, cz+hz,
 		x+ht, y0+ridgeH, cz,
+		x-ht, y0+ridgeH, cz,
 		thickness, math.Hypot(hz, ridgeH),
 	)
 }

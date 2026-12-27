@@ -1467,10 +1467,10 @@ func (m *mplrSubmesh) addEllipsoid(center mplrVec3, rx, ry, rz float64, slices, 
 			c := ringVerts[s+1][k+1]
 			d := ringVerts[s][k+1]
 			if s > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if s < stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

@@ -1645,7 +1645,7 @@ func (b *mtvbBuilder) addTorus(center [3]float64, majorR, minorR float64, majorS
 	}
 	for i := 0; i < majorSegs; i++ {
 		for j := 0; j < minorSegs; j++ {
-			b.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
+			b.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
 		}
 	}
 }

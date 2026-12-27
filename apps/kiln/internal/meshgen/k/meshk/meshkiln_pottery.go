@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -408,7 +409,7 @@ func mpklnBuild(opts mpklnOptions) (*scenemodel.Built, mpklnReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1251,8 +1252,8 @@ func mpklnAddHollowArcCylinder(s *mpklnSubmesh, base mpklnVec3, rIn, rOut, heigh
 		s.addTri(i0, i2, i3)
 
 		// Top rim (+Y) and bottom rim (-Y).
-		s.addQuad(inT0, outT0, outT1, inT1, mpklnVec3{0, 1, 0}, rOut-rIn, 0.2)
-		s.addQuad(outB0, inB0, inB1, outB1, mpklnVec3{0, -1, 0}, rOut-rIn, 0.2)
+		s.addQuad(inT0, inT1, outT1, outT0, mpklnVec3{0, 1, 0}, 0.2, rOut-rIn)
+		s.addQuad(outB0, outB1, inB1, inB0, mpklnVec3{0, -1, 0}, 0.2, rOut-rIn)
 	}
 
 	if !full {
@@ -1263,13 +1264,13 @@ func mpklnAddHollowArcCylinder(s *mpklnSubmesh, base mpklnVec3, rIn, rOut, heigh
 		sOutB := mpklnVec3{base.x + cs*rOut, y0, base.z + ss*rOut}
 		sOutT := mpklnVec3{base.x + cs*rOut, y1, base.z + ss*rOut}
 		sInT := mpklnVec3{base.x + cs*rIn, y1, base.z + ss*rIn}
-		s.addQuad(sInB, sOutB, sOutT, sInT, mpklnVec3{ss, 0, -cs}, rOut-rIn, height)
+		s.addQuad(sInB, sInT, sOutT, sOutB, mpklnVec3{ss, 0, -cs}, height, rOut-rIn)
 
 		eInB := mpklnVec3{base.x + ce*rIn, y0, base.z + se*rIn}
 		eOutB := mpklnVec3{base.x + ce*rOut, y0, base.z + se*rOut}
 		eOutT := mpklnVec3{base.x + ce*rOut, y1, base.z + se*rOut}
 		eInT := mpklnVec3{base.x + ce*rIn, y1, base.z + se*rIn}
-		s.addQuad(eOutB, eInB, eInT, eOutT, mpklnVec3{-se, 0, ce}, rOut-rIn, height)
+		s.addQuad(eOutB, eOutT, eInT, eInB, mpklnVec3{-se, 0, ce}, height, rOut-rIn)
 	}
 }
 
@@ -1407,13 +1408,13 @@ func mpklnAddSlopedVault(s *mpklnSubmesh, frontZ, rearZ, yFront, yRear, rIn, rOu
 			oB0 := mpklnVec3{pB.ox, y0 + pB.oy, z0}
 			oB1 := mpklnVec3{pB.ox, y1 + pB.oy, z1}
 			oA1 := mpklnVec3{pA.ox, y1 + pA.oy, z1}
-			s.addQuad(oA0, oB0, oB1, oA1, mpklnTriNormal(oA0, oB0, oB1), 0.25, 0.35)
+			s.addQuad(oB0, oA0, oA1, oB1, mpklnTriNormal(oB0, oA0, oA1), 0.25, 0.35)
 
 			iA0 := mpklnVec3{pA.ix, y0 + pA.iy, z0}
 			iB0 := mpklnVec3{pB.ix, y0 + pB.iy, z0}
 			iB1 := mpklnVec3{pB.ix, y1 + pB.iy, z1}
 			iA1 := mpklnVec3{pA.ix, y1 + pA.iy, z1}
-			s.addQuad(iB0, iA0, iA1, iB1, mpklnTriNormal(iB0, iA0, iA1), 0.25, 0.35)
+			s.addQuad(iA0, iB0, iB1, iA1, mpklnTriNormal(iA0, iB0, iB1), 0.25, 0.35)
 
 			// Front (+Z) and rear (-Z) cross-section end caps.
 			if j == 0 {

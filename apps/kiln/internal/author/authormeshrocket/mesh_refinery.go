@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -340,7 +341,8 @@ func BuildMeshRefinery(opts MeshRefineryOptions) (*scenemodel.Built, MeshRefiner
 		}
 		matID := uint32(len(parts))
 		mat := scenemodel.Material{
-			Name: sp.name,
+			Name:        sp.name,
+			DoubleSided: sp.name == "refinery_tank", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(sp.color[0]),
 				Y: float32(sp.color[1]),
@@ -362,7 +364,7 @@ func BuildMeshRefinery(opts MeshRefineryOptions) (*scenemodel.Built, MeshRefiner
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1287,7 +1289,7 @@ func mrfnAddOrientedBox(m *mrfnSubmesh, p0, p1 mrfnVec3, width, height float64) 
 		vb := m.AddVertex(b.x, b.y, b.z, n.x, n.y, n.z, 1, 0)
 		vc := m.AddVertex(c.x, c.y, c.z, n.x, n.y, n.z, 1, 1)
 		vd := m.AddVertex(d.x, d.y, d.z, n.x, n.y, n.z, 0, 1)
-		m.AddQuad(va, vb, vc, vd)
+		m.AddQuad(va, vd, vc, vb)
 	}
 
 	// Four side faces + two end caps.

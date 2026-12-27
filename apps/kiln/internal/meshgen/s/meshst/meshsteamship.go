@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -521,7 +522,7 @@ func mstmsAddEllipsoid(sm *mstmsSubmesh, center mstmsVec3, rx, ry, rz float64, s
 	}
 	for i := 0; i < stacks; i++ {
 		for j := 0; j < slices; j++ {
-			sm.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			sm.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -1506,10 +1507,11 @@ func mstmsBuildScene(opts mstmsOptions) (*scenemodel.Built, mstmsResult, error) 
 		{
 			sm: ms.hullUpper,
 			mat: scenemodel.Material{
-				Name:      "steamship_hull_upper",
-				BaseColor: pal.hullUpperColor,
-				Roughness: pal.hullUpperRough,
-				Metallic:  pal.hullUpperMetal,
+				Name:        "steamship_hull_upper",
+				DoubleSided: true,
+				BaseColor:   pal.hullUpperColor,
+				Roughness:   pal.hullUpperRough,
+				Metallic:    pal.hullUpperMetal,
 			},
 		},
 		{
@@ -1542,10 +1544,11 @@ func mstmsBuildScene(opts mstmsOptions) (*scenemodel.Built, mstmsResult, error) 
 		{
 			sm: ms.iron,
 			mat: scenemodel.Material{
-				Name:      "steamship_iron",
-				BaseColor: math3d.Vec4{X: 0.11, Y: 0.11, Z: 0.12, W: 1},
-				Roughness: 0.54,
-				Metallic:  0.78,
+				Name:        "steamship_iron",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.11, Y: 0.11, Z: 0.12, W: 1},
+				Roughness:   0.54,
+				Metallic:    0.78,
 			},
 		},
 		{
@@ -1617,7 +1620,7 @@ func mstmsBuildScene(opts mstmsOptions) (*scenemodel.Built, mstmsResult, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.FaceOutward(e.sm.positions, e.sm.normals, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

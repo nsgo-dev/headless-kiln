@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -407,7 +408,7 @@ func BuildMeshGramophone(opts MeshGramophoneOptions) (*scenemodel.Built, MeshGra
 				Positions: s.sub.positions,
 				Normals:   s.sub.normals,
 				UVs:       s.sub.uvs,
-				Indices:   s.sub.indices,
+				Indices:   authorwinding.FaceOutward(s.sub.positions, s.sub.normals, s.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

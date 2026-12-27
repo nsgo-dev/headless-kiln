@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -421,10 +422,11 @@ func mcmxrBuild(opts mcmxrOptions) (*scenemodel.Built, mcmxrReport, error) {
 		{
 			sub: mats.paint,
 			mat: scenemodel.Material{
-				Name:      "cementmixer_paint",
-				BaseColor: math3d.Vec4{X: float32(pal.paint[0]), Y: float32(pal.paint[1]), Z: float32(pal.paint[2]), W: 1.0},
-				Roughness: 0.36,
-				Metallic:  0.18,
+				Name:        "cementmixer_paint",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.paint[0]), Y: float32(pal.paint[1]), Z: float32(pal.paint[2]), W: 1.0},
+				Roughness:   0.36,
+				Metallic:    0.18,
 			},
 		},
 		{
@@ -439,10 +441,11 @@ func mcmxrBuild(opts mcmxrOptions) (*scenemodel.Built, mcmxrReport, error) {
 		{
 			sub: mats.steel,
 			mat: scenemodel.Material{
-				Name:      "cementmixer_steel",
-				BaseColor: math3d.Vec4{X: float32(pal.steel[0]), Y: float32(pal.steel[1]), Z: float32(pal.steel[2]), W: 1.0},
-				Roughness: 0.48,
-				Metallic:  0.82,
+				Name:        "cementmixer_steel",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.steel[0]), Y: float32(pal.steel[1]), Z: float32(pal.steel[2]), W: 1.0},
+				Roughness:   0.48,
+				Metallic:    0.82,
 			},
 		},
 		{
@@ -466,10 +469,11 @@ func mcmxrBuild(opts mcmxrOptions) (*scenemodel.Built, mcmxrReport, error) {
 		{
 			sub: mats.concrete,
 			mat: scenemodel.Material{
-				Name:      "cementmixer_concrete",
-				BaseColor: math3d.Vec4{X: float32(pal.concrete[0]), Y: float32(pal.concrete[1]), Z: float32(pal.concrete[2]), W: 1.0},
-				Roughness: 0.92,
-				Metallic:  0.02,
+				Name:        "cementmixer_concrete",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: float32(pal.concrete[0]), Y: float32(pal.concrete[1]), Z: float32(pal.concrete[2]), W: 1.0},
+				Roughness:   0.92,
+				Metallic:    0.02,
 			},
 		},
 		{
@@ -528,7 +532,7 @@ func mcmxrBuild(opts mcmxrOptions) (*scenemodel.Built, mcmxrReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

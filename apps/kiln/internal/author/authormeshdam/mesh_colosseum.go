@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -298,7 +299,8 @@ func BuildMeshColosseum(opts MeshColosseumOptions) (*scenemodel.Built, MeshColos
 		{
 			sub: facade,
 			mat: scenemodel.Material{
-				Name: "colosseum_facade",
+				Name:        "colosseum_facade",
+				DoubleSided: true,
 				BaseColor: math3d.Vec4{
 					X: float32(cfg.stoneColor[0]),
 					Y: float32(cfg.stoneColor[1]),
@@ -365,7 +367,7 @@ func BuildMeshColosseum(opts MeshColosseumOptions) (*scenemodel.Built, MeshColos
 				Positions: entry.sub.positions,
 				Normals:   entry.sub.normals,
 				UVs:       entry.sub.uvs,
-				Indices:   entry.sub.indices,
+				Indices:   authorwinding.FaceOutward(entry.sub.positions, entry.sub.normals, entry.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -865,13 +867,13 @@ func mclsAddArchedBay(m *mclsSubmesh, p0, p1 mclsVec3, y0, y1, depth, pierFrac, 
 		u1 := float64(s+1) / float64(archSegs)
 
 		// Front spandrel face (+uz)
-		m.AddFlatQuad(fB0, fB1, fT1, fT0, u0, 0, u1, 1)
+		m.AddFlatQuad(fB1, fB0, fT0, fT1, u1, 0, u0, 1)
 		// Back spandrel face (-uz)
 		m.AddFlatQuad(bB1, bB0, bT0, bT1, u0, 0, u1, 1)
 		// Top lintel face (+uy)
 		m.AddFlatQuad(fT0, fT1, bT1, bT0, u0, 0, u1, 1)
 		// Arch soffit underside (facing down/inward into the opening)
-		m.AddFlatQuad(bB0, bB1, fB1, fB0, u0, 0, u1, 1)
+		m.AddFlatQuad(bB1, bB0, fB0, fB1, u1, 0, u0, 1)
 	}
 }
 

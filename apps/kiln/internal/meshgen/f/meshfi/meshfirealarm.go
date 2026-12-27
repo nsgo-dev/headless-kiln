@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1256,10 +1257,11 @@ func mfrlmBuildScene(opts mfrlmOptions) (*scenemodel.Built, mfrlmReport, error) 
 		{
 			sub: mats.body,
 			mat: scenemodel.Material{
-				Name:      "firealarm_body",
-				BaseColor: pal.bodyColor,
-				Metallic:  pal.bodyMetal,
-				Roughness: pal.bodyRough,
+				Name:        "firealarm_body",
+				DoubleSided: true,
+				BaseColor:   pal.bodyColor,
+				Metallic:    pal.bodyMetal,
+				Roughness:   pal.bodyRough,
 			},
 		},
 		{
@@ -1329,7 +1331,7 @@ func mfrlmBuildScene(opts mfrlmOptions) (*scenemodel.Built, mfrlmReport, error) 
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.FaceOutward(md.sub.positions, md.sub.normals, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

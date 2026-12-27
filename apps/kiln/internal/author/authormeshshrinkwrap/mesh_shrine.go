@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -237,7 +238,7 @@ func BuildMeshShrine(opts MeshShrineOptions) (*scenemodel.Built, MeshShrineRepor
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -381,7 +382,8 @@ func mshrnBuildMaterials(cfg mshrnNormalizedOpts) (scenemodel.Material, scenemod
 		Metallic:  stoneMetal,
 	}
 	woodMat := scenemodel.Material{
-		Name: "shrine_wood",
+		Name:        "shrine_wood",
+		DoubleSided: true,
 		BaseColor: math3d.Vec4{
 			X: float32(cfg.woodColor[0]),
 			Y: float32(cfg.woodColor[1]),
@@ -771,7 +773,7 @@ func mshrnAddCurvedBeam(m *mshrnSubmesh, pts []mshrnVec3, halfW, halfH float64, 
 		r0, r1 := rings[i], rings[i+1]
 		for k := 0; k < 4; k++ {
 			kn := (k + 1) % 4
-			m.AddFlatQuad(r0[k], r0[kn], r1[kn], r1[k], 0, v0, 1, v1)
+			m.AddFlatQuad(r0[kn], r0[k], r1[k], r1[kn], 1, v0, 0, v1)
 		}
 	}
 	// Start and end caps.

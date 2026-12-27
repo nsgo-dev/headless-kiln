@@ -1168,10 +1168,10 @@ func mdrgsAddEllipsoid(m *mdrgsSubmesh, cx, cy, cz, rx, ry, rz float64, segs, ri
 			a, b := grid[r][s], grid[r+1][s]
 			c, d := grid[r+1][s+1], grid[r][s+1]
 			if r > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if r < rings-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}
@@ -1239,8 +1239,8 @@ func mdrgsAddTorus(m *mdrgsSubmesh, cx, cy, cz, majorR, minorR float64, majSegs,
 		for j := 0; j < minSegs; j++ {
 			a, b := grid[i][j], grid[i+1][j]
 			c, d := grid[i+1][j+1], grid[i][j+1]
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }

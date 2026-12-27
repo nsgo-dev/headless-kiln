@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -460,7 +461,8 @@ func mppsBuild(opts mppsOptions) (*scenemodel.Built, mppsReport, error) {
 		}
 
 		mat := scenemodel.Material{
-			Name: s.spec.name,
+			Name:        s.spec.name,
+			DoubleSided: s.spec.name == "crimson_velvet_curtain", // seen from both sides
 			BaseColor: math3d.Vec4{
 				X: float32(s.spec.baseColor[0]),
 				Y: float32(s.spec.baseColor[1]),
@@ -1162,7 +1164,7 @@ func (m *mppsMesh) toMesh() render3d.Mesh {
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
-		Indices:   m.idx,
+		Indices:   authorwinding.FaceOutward(m.pos, m.nrm, m.idx),
 	}
 }
 
@@ -1303,7 +1305,7 @@ func (m *mppsMesh) addSphere(cx, cy, cz, rx, ry, rz float64, uSegs, vSegs int) {
 	}
 	for j := 0; j < vSegs; j++ {
 		for i := 0; i < uSegs; i++ {
-			m.addQuad(rows[j][i], rows[j+1][i], rows[j+1][i+1], rows[j][i+1])
+			m.addQuad(rows[j][i], rows[j][i+1], rows[j+1][i+1], rows[j+1][i])
 		}
 	}
 }

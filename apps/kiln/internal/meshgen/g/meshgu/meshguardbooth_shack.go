@@ -580,7 +580,7 @@ func (b *mgrdsBuilder) addSandbagT(slot mgrdsSlot, tf mgrdsTransform, length, he
 		capNeg[j] = sub.addVert(ringPts[0][j], nNeg, 0.5, 0.5)
 	}
 	for j := 0; j < segs; j++ {
-		sub.addTri(cNeg, capNeg[(j+1)%segs], capNeg[j])
+		sub.addTri(cNeg, capNeg[j], capNeg[(j+1)%segs])
 	}
 
 	nPos := mgrdsNorm3(tf.vec(1, 0, 0))
@@ -590,7 +590,7 @@ func (b *mgrdsBuilder) addSandbagT(slot mgrdsSlot, tf mgrdsTransform, length, he
 		capPos[j] = sub.addVert(ringPts[len(rings)-1][j], nPos, 0.5, 0.5)
 	}
 	for j := 0; j < segs; j++ {
-		sub.addTri(cPos, capPos[j], capPos[(j+1)%segs])
+		sub.addTri(cPos, capPos[(j+1)%segs], capPos[j])
 	}
 }
 

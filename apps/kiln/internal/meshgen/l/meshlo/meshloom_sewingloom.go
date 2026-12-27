@@ -513,10 +513,10 @@ func (m *mslmSubmesh) addEllipsoid(center mslmVec3, rx, ry, rz float64, latSegs,
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < latSegs-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

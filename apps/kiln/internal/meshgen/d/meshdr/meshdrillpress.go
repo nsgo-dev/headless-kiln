@@ -348,11 +348,12 @@ func mdlpBuild(opts mdlpOptions) (*scenemodel.Built, mdlpReport, error) {
 		{
 			sub: mats.steel,
 			mat: scenemodel.Material{
-				Name:      "drillpress_steel",
-				BaseColor: math3d.Vec4{X: 0.24, Y: 0.26, Z: 0.29, W: 1.0},
-				Roughness: 0.34,
-				Metallic:  0.82,
-				AlphaMode: render3d.AlphaOpaque,
+				Name:        "drillpress_steel",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.24, Y: 0.26, Z: 0.29, W: 1.0},
+				Roughness:   0.34,
+				Metallic:    0.82,
+				AlphaMode:   render3d.AlphaOpaque,
 			},
 		},
 		{
@@ -1431,10 +1432,10 @@ func (s *mdlpSubmesh) addSphere(center mdlpVec3, r float64, rings, segs int) {
 			c := grid[ir+1][is+1]
 			d := grid[ir][is+1]
 			if ir > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if ir < rings-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}
@@ -1539,8 +1540,8 @@ func (s *mdlpSubmesh) addTwistBit(topCenter mdlpVec3, length, radius float64, fl
 			b := grid[ir+1][is]
 			c := grid[ir+1][is+1]
 			d := grid[ir][is+1]
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 

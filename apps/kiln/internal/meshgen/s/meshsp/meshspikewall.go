@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -421,7 +422,7 @@ func mskwBuild(opts mskwOptions) (*scenemodel.Built, mskwReport, error) {
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1395,7 +1396,7 @@ func (m *mskwSubmesh) addSandbag(cx, cy, cz, sx, sy, sz, rotY float64) {
 	}
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			m.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			m.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }
@@ -1436,7 +1437,7 @@ func (m *mskwSubmesh) addBoulder(cx, cy, cz, rx, ry, rz float64, rng *mskwRNG) {
 	}
 	for i := 0; i < latSegs; i++ {
 		for j := 0; j < lonSegs; j++ {
-			m.addQuad(grid[i][j], grid[i][j+1], grid[i+1][j+1], grid[i+1][j])
+			m.addQuad(grid[i][j], grid[i+1][j], grid[i+1][j+1], grid[i][j+1])
 		}
 	}
 }

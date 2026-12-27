@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -404,7 +405,7 @@ func mchndMaterials(style string) [7]scenemodel.Material {
 	case "antler":
 		return [7]scenemodel.Material{
 			{Name: "chandelier_patina_bronze", BaseColor: math3d.Vec4{X: 0.34, Y: 0.25, Z: 0.16, W: 1}, Metallic: 0.80, Roughness: 0.38},
-			{Name: "chandelier_forged_iron", BaseColor: math3d.Vec4{X: 0.19, Y: 0.18, Z: 0.17, W: 1}, Metallic: 0.82, Roughness: 0.46},
+			{Name: "chandelier_forged_iron", DoubleSided: true, BaseColor: math3d.Vec4{X: 0.19, Y: 0.18, Z: 0.17, W: 1}, Metallic: 0.82, Roughness: 0.46},
 			{Name: "chandelier_bone_antler", BaseColor: math3d.Vec4{X: 0.74, Y: 0.66, Z: 0.54, W: 1}, Metallic: 0.02, Roughness: 0.62},
 			{Name: "chandelier_parchment_shade", BaseColor: math3d.Vec4{X: 0.86, Y: 0.76, Z: 0.56, W: 1}, Metallic: 0.0, Roughness: 0.72},
 			{Name: "chandelier_beeswax", BaseColor: math3d.Vec4{X: 0.88, Y: 0.78, Z: 0.55, W: 1}, Metallic: 0.0, Roughness: 0.56},
@@ -414,7 +415,7 @@ func mchndMaterials(style string) [7]scenemodel.Material {
 	default: // iron
 		return [7]scenemodel.Material{
 			{Name: "chandelier_wrought_iron", BaseColor: math3d.Vec4{X: 0.14, Y: 0.14, Z: 0.16, W: 1}, Metallic: 0.86, Roughness: 0.44},
-			{Name: "chandelier_gunmetal_chain", BaseColor: math3d.Vec4{X: 0.24, Y: 0.23, Z: 0.25, W: 1}, Metallic: 0.88, Roughness: 0.34},
+			{Name: "chandelier_gunmetal_chain", DoubleSided: true, BaseColor: math3d.Vec4{X: 0.24, Y: 0.23, Z: 0.25, W: 1}, Metallic: 0.88, Roughness: 0.34},
 			{Name: "chandelier_aged_bronze", BaseColor: math3d.Vec4{X: 0.46, Y: 0.33, Z: 0.19, W: 1}, Metallic: 0.74, Roughness: 0.42},
 			{Name: "chandelier_soot_iron", BaseColor: math3d.Vec4{X: 0.09, Y: 0.09, Z: 0.10, W: 1}, Metallic: 0.82, Roughness: 0.58},
 			{Name: "chandelier_tallow_wax", BaseColor: math3d.Vec4{X: 0.90, Y: 0.85, Z: 0.73, W: 1}, Metallic: 0.0, Roughness: 0.64},
@@ -434,15 +435,15 @@ func mchndAddCanopyRose(frame, accent *mchndBuilder, yTop, scale float64) float6
 	rOuter := 0.115 * scale
 	canopyH := 0.068 * scale
 	profile := [][2]float64{
-		{0.002, 0.0},
-		{rOuter, 0.0},
-		{rOuter, -canopyH * 0.18},
-		{rOuter * 0.88, -canopyH * 0.26},
-		{rOuter * 0.74, -canopyH * 0.52},
-		{rOuter * 0.50, -canopyH * 0.78},
-		{rOuter * 0.28, -canopyH * 0.94},
-		{rOuter * 0.20, -canopyH},
 		{0.002, -canopyH},
+		{rOuter * 0.20, -canopyH},
+		{rOuter * 0.28, -canopyH * 0.94},
+		{rOuter * 0.50, -canopyH * 0.78},
+		{rOuter * 0.74, -canopyH * 0.52},
+		{rOuter * 0.88, -canopyH * 0.26},
+		{rOuter, -canopyH * 0.18},
+		{rOuter, 0.0},
+		{0.002, 0.0},
 	}
 	frame.addLathe(profile, 16, [3]float64{0, yTop, 0})
 
@@ -1200,9 +1201,9 @@ func mchndAddEllipticalBand(b *mchndBuilder, y, rx, rz, thick, height float64, s
 		nOut1 := mchndNorm3([3]float64{c1 / rxOut, 0, s1 / rzOut})
 		b.addQuad(
 			b.addVert(oB0, nOut0, u0, 0),
-			b.addVert(oB1, nOut1, u1, 0),
-			b.addVert(oT1, nOut1, u1, 1),
 			b.addVert(oT0, nOut0, u0, 1),
+			b.addVert(oT1, nOut1, u1, 1),
+			b.addVert(oB1, nOut1, u1, 0),
 		)
 
 		// Inner face.
@@ -1210,18 +1211,18 @@ func mchndAddEllipticalBand(b *mchndBuilder, y, rx, rz, thick, height float64, s
 		nIn1 := mchndScale3(nOut1, -1)
 		b.addQuad(
 			b.addVert(iB1, nIn1, u1, 0),
-			b.addVert(iB0, nIn0, u0, 0),
-			b.addVert(iT0, nIn0, u0, 1),
 			b.addVert(iT1, nIn1, u1, 1),
+			b.addVert(iT0, nIn0, u0, 1),
+			b.addVert(iB0, nIn0, u0, 0),
 		)
 
 		// Top face.
 		nUp := [3]float64{0, 1, 0}
 		b.addQuad(
 			b.addVert(oT0, nUp, u0, 0),
-			b.addVert(oT1, nUp, u1, 0),
-			b.addVert(iT1, nUp, u1, 1),
 			b.addVert(iT0, nUp, u0, 1),
+			b.addVert(iT1, nUp, u1, 1),
+			b.addVert(oT1, nUp, u1, 0),
 		)
 
 		// Bottom face.
@@ -1275,7 +1276,7 @@ func (b *mchndBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
 	}
 }
 
@@ -1308,7 +1309,7 @@ func (b *mchndBuilder) addSphere(center [3]float64, radius float64, slices, stac
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }
@@ -1500,7 +1501,7 @@ func (b *mchndBuilder) addTorus(center [3]float64, majorR, minorR, tiltX, tiltY,
 			c := a + stride
 			d := c + 1
 			e := a + 1
-			b.addQuad(a, c, d, e)
+			b.addQuad(a, e, d, c)
 		}
 	}
 }

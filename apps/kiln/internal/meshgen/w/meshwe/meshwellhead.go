@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -490,10 +491,10 @@ func (s *mwlhSubmesh) addSphere(center mwlhVec3, radius float64, latSegs, lonSeg
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				s.addTri(a, b, d)
+				s.addTri(a, d, b)
 			}
 			if i < latSegs-1 {
-				s.addTri(b, c, d)
+				s.addTri(b, d, c)
 			}
 		}
 	}
@@ -532,8 +533,8 @@ func (s *mwlhSubmesh) addPipeArc(center, uAxis, vAxis mwlhVec3, bendR, pipeR, st
 			b := rings[i][j+1]
 			c := rings[i+1][j+1]
 			d := rings[i+1][j]
-			s.addTri(a, b, c)
-			s.addTri(a, c, d)
+			s.addTri(a, c, b)
+			s.addTri(a, d, c)
 		}
 	}
 }
@@ -1193,10 +1194,11 @@ func mwlhBuildScene(opts mwlhOptions) (*scenemodel.Built, mwlhReport, error) {
 		{
 			sub: mats.darkSteel,
 			mat: scenemodel.Material{
-				Name:      "wellhead_dark_steel",
-				BaseColor: math3d.Vec4{X: 0.16, Y: 0.17, Z: 0.19, W: 1.0},
-				Metallic:  0.78,
-				Roughness: 0.46,
+				Name:        "wellhead_dark_steel",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.16, Y: 0.17, Z: 0.19, W: 1.0},
+				Metallic:    0.78,
+				Roughness:   0.46,
 			},
 		},
 		{
@@ -1220,10 +1222,11 @@ func mwlhBuildScene(opts mwlhOptions) (*scenemodel.Built, mwlhReport, error) {
 		{
 			sub: mats.aluminum,
 			mat: scenemodel.Material{
-				Name:      "wellhead_aluminum",
-				BaseColor: math3d.Vec4{X: 0.76, Y: 0.79, Z: 0.82, W: 1.0},
-				Metallic:  0.86,
-				Roughness: 0.28,
+				Name:        "wellhead_aluminum",
+				DoubleSided: true,
+				BaseColor:   math3d.Vec4{X: 0.76, Y: 0.79, Z: 0.82, W: 1.0},
+				Metallic:    0.86,
+				Roughness:   0.28,
 			},
 		},
 		{
@@ -1268,7 +1271,7 @@ func mwlhBuildScene(opts mwlhOptions) (*scenemodel.Built, mwlhReport, error) {
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.FaceOutward(md.sub.positions, md.sub.normals, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

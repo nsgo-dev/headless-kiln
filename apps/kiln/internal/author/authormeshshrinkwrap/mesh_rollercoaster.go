@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -386,7 +387,7 @@ func BuildMeshRollercoaster(opts MeshRollercoasterOptions) (*scenemodel.Built, M
 				Positions: b.sub.positions,
 				Normals:   b.sub.normals,
 				UVs:       b.sub.uvs,
-				Indices:   b.sub.indices,
+				Indices:   authorwinding.FaceOutward(b.sub.positions, b.sub.normals, b.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

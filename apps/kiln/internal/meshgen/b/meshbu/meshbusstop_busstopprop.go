@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -533,22 +534,22 @@ func (s *mbsspSubmesh) addArchSlab(x0, x1 float64, pts []mbsspVec3, thickness fl
 
 		segLen := mbsspLen(mbsspSub(pts[i+1], pts[i]))
 		// Top surface (+Y)
-		s.addQuadFlat(t0L, t0R, t1R, t1L, wSpan, segLen)
+		s.addQuadFlat(t0L, t1L, t1R, t0R, segLen, wSpan)
 		// Bottom surface (-Y)
 		s.addQuadFlat(b0R, b0L, b1L, b1R, wSpan, segLen)
 		// Left edge (-X)
-		s.addQuadFlat(b0L, t0L, t1L, b1L, thickness, segLen)
+		s.addQuadFlat(b0L, b1L, t1L, t0L, segLen, thickness)
 		// Right edge (+X)
-		s.addQuadFlat(t0R, b0R, b1R, t1R, thickness, segLen)
+		s.addQuadFlat(t0R, t1R, b1R, b0R, segLen, thickness)
 	}
 
 	// Back cap (i = 0) and Front cap (i = n-1)
 	s.addQuadFlat(
 		mbsspVec3{x0, bot[0].y, bot[0].z},
-		mbsspVec3{x1, bot[0].y, bot[0].z},
-		mbsspVec3{x1, top[0].y, top[0].z},
 		mbsspVec3{x0, top[0].y, top[0].z},
-		wSpan, thickness,
+		mbsspVec3{x1, top[0].y, top[0].z},
+		mbsspVec3{x1, bot[0].y, bot[0].z},
+		thickness, wSpan,
 	)
 	s.addQuadFlat(
 		mbsspVec3{x1, bot[n-1].y, bot[n-1].z},
@@ -1515,7 +1516,7 @@ func mbsspBuild(opts mbsspOptions) (*scenemodel.Built, mbsspReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

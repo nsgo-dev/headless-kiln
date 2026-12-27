@@ -629,8 +629,8 @@ func (b *mashMeshBuilder) AddRingZ(z, cy, rx, ry, width, thick float64, segs int
 		j := (i + 1) % segs
 		b.AddQuad(outer[i], outer[j], outerF[j], outerF[i], 0.8)   // outer face
 		b.AddQuad(inner[j], inner[i], innerF[i], innerF[j], 0.8)   // inner face
-		b.AddQuad(innerF[i], innerF[j], outerF[j], outerF[i], 0.8) // +Z rim
-		b.AddQuad(outer[i], outer[j], inner[j], inner[i], 0.8)     // -Z rim
+		b.AddQuad(innerF[i], outerF[i], outerF[j], innerF[j], 0.8) // +Z rim
+		b.AddQuad(outer[i], inner[i], inner[j], outer[j], 0.8)     // -Z rim
 	}
 }
 

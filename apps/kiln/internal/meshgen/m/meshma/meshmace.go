@@ -628,17 +628,17 @@ func (m *mmceSubmesh) addFlange(angle float64, profile []mmceFlangePoint) {
 		out1L, out1R := pt(p1.rOuter, p1.y, -e1), pt(p1.rOuter, p1.y, e1)
 
 		// Left bevel face (-tangent).
-		m.addFlatQuad(in0L, out0L, out1L, in1L,
-			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 1, Y: v0},
-			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 0, Y: v1})
+		m.addFlatQuad(in0L, in1L, out1L, out0L,
+			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 0, Y: v1},
+			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 1, Y: v0})
 		// Right bevel face (+tangent).
-		m.addFlatQuad(out0R, in0R, in1R, out1R,
-			math3d.Vec2{X: 1, Y: v0}, math3d.Vec2{X: 0, Y: v0},
-			math3d.Vec2{X: 0, Y: v1}, math3d.Vec2{X: 1, Y: v1})
+		m.addFlatQuad(out0R, out1R, in1R, in0R,
+			math3d.Vec2{X: 1, Y: v0}, math3d.Vec2{X: 1, Y: v1},
+			math3d.Vec2{X: 0, Y: v1}, math3d.Vec2{X: 0, Y: v0})
 		// Outer striking edge (+radial).
-		m.addFlatQuad(out0L, out0R, out1R, out1L,
-			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 1, Y: v0},
-			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 0, Y: v1})
+		m.addFlatQuad(out0L, out1L, out1R, out0R,
+			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 0, Y: v1},
+			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 1, Y: v0})
 		// Inner root face (-radial).
 		m.addFlatQuad(in0R, in0L, in1L, in1R,
 			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 1, Y: v0},
@@ -1285,10 +1285,11 @@ func mmceMaterials(opts mmceOptions) (head, collar, shaft, grip, pommel, stand s
 	fin := mmceFinishMaterial(opts.Finish)
 
 	head = scenemodel.Material{
-		Name:      "mace_head",
-		BaseColor: fin.baseColor,
-		Roughness: fin.roughness,
-		Metallic:  fin.metallic,
+		Name:        "mace_head",
+		DoubleSided: true,
+		BaseColor:   fin.baseColor,
+		Roughness:   fin.roughness,
+		Metallic:    fin.metallic,
 	}
 
 	collar = scenemodel.Material{

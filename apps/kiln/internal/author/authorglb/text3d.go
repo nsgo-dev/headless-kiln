@@ -197,6 +197,7 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 	n := scene3d.NewNode("text")
 	_ = root.AddChild(n)
 	d := &scenemodel.Drawable{Node: n}
+	hollow := o.Fill != "both" && len(side.Indices) > 0 // the letters show their inside
 	matNames := map[uint32]string{}
 	var mn, mx [3]float64
 	first := true
@@ -214,7 +215,7 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 		d.Parts = append(d.Parts, scenemodel.Part{
 			Mesh:       part.mesh,
 			MeshID:     id,
-			Material:   scenemodel.Material{Name: part.name, BaseColor: math3d.Vec4{X: part.color[0], Y: part.color[1], Z: part.color[2], W: 1}, Roughness: 0.5},
+			Material:   scenemodel.Material{Name: part.name, DoubleSided: hollow, BaseColor: math3d.Vec4{X: part.color[0], Y: part.color[1], Z: part.color[2], W: 1}, Roughness: 0.5},
 			MaterialID: id,
 		})
 		matNames[id] = part.name

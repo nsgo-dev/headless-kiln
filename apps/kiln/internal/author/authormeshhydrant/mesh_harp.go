@@ -433,7 +433,8 @@ func BuildMeshHarp(opts MeshHarpOptions) (*scenemodel.Built, MeshHarpReport, err
 
 	slotMats := [mhrpSlotCount]scenemodel.Material{
 		mhrpSlotFrame: {
-			Name: "harp_frame",
+			Name:        "harp_frame",
+			DoubleSided: true,
 			BaseColor: math3d.Vec4{
 				X: float32(cfg.woodColor[0]),
 				Y: float32(cfg.woodColor[1]),
@@ -455,7 +456,8 @@ func BuildMeshHarp(opts MeshHarpOptions) (*scenemodel.Built, MeshHarpReport, err
 			Metallic:  cfg.spec.goldMetal,
 		},
 		mhrpSlotSoundboard: {
-			Name: "harp_soundboard",
+			Name:        "harp_soundboard",
+			DoubleSided: true,
 			BaseColor: math3d.Vec4{
 				X: float32(cfg.soundboardColor[0]),
 				Y: float32(cfg.soundboardColor[1]),
@@ -1107,10 +1109,10 @@ func mhrpAddEllipsoid(m *mhrpSubmesh, center mhrpVec3, rx, ry, rz float64, segs,
 			vd := m.AddVertex(p10.x, p10.y, p10.z, n10.x, n10.y, n10.z, u0, v1)
 
 			if r > 0 {
-				m.AddTri(va, vc, vb)
+				m.AddTri(va, vb, vc)
 			}
 			if r < rings-1 {
-				m.AddTri(va, vd, vc)
+				m.AddTri(va, vc, vd)
 			}
 		}
 	}

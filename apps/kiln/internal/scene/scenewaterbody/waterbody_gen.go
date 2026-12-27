@@ -493,9 +493,10 @@ func wbWaterMaterial() scenemodel.Material {
 
 func wbBedMaterial() scenemodel.Material {
 	return scenemodel.Material{
-		BaseColor: math3d.Vec4{X: 0.30, Y: 0.25, Z: 0.19, W: 1.0},
-		Roughness: 0.90,
-		Metallic:  0.0,
+		DoubleSided: true,
+		BaseColor:   math3d.Vec4{X: 0.30, Y: 0.25, Z: 0.19, W: 1.0},
+		Roughness:   0.90,
+		Metallic:    0.0,
 	}
 }
 
@@ -894,13 +895,15 @@ func buildWaterfallWaterbody(norm normalizedWaterbodyOptions) ([]wbPartSpec, err
 		},
 	)
 
+	waterMat := wbWaterMaterial()
+	waterMat.DoubleSided = true // the sheet of falling water is seen from behind too
 	parts := []wbPartSpec{
 		{
 			name:    norm.name + "_curtain",
 			isWater: true,
 			mesh:    curtainMesh,
 			vcolors: cCol,
-			mat:     wbWaterMaterial(),
+			mat:     waterMat,
 			matName: norm.name + "_water_mat",
 		},
 		{
@@ -908,7 +911,7 @@ func buildWaterfallWaterbody(norm normalizedWaterbodyOptions) ([]wbPartSpec, err
 			isWater: true,
 			mesh:    poolMesh,
 			vcolors: poolCol,
-			mat:     wbWaterMaterial(),
+			mat:     waterMat,
 			matName: norm.name + "_water_mat",
 		},
 	}

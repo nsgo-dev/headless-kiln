@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -252,7 +253,7 @@ func (m *mcrbSubmesh) addTri(a, b, c uint32) {
 }
 
 func (m *mcrbSubmesh) addQuad(a, b, c, d uint32) {
-	m.indices = append(m.indices, a, b, c, a, c, d)
+	m.indices = append(m.indices, a, c, b, a, d, c)
 }
 
 func (m *mcrbSubmesh) empty() bool {
@@ -598,7 +599,7 @@ func mcrbBuild(opts mcrbOptions) (*scenemodel.Built, mcrbReport, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1358,7 +1359,7 @@ func mcrbAddLathe(m *mcrbSubmesh, profile [][2]float64, segs int, capBottom, cap
 			ring[s] = m.addVertex(rad*ca, y, rad*sa, 0, 1, 0, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for s := 0; s < segs; s++ {
-			m.addTri(center, ring[s], ring[s+1])
+			m.addTri(center, ring[s+1], ring[s])
 		}
 	}
 }
@@ -1392,10 +1393,10 @@ func mcrbAddSphere(m *mcrbSubmesh, cx, cy, cz, rx, ry, rz float64, stacks, slice
 			c := grid[i+1][j+1]
 			d := grid[i][j+1]
 			if i > 0 {
-				m.addTri(a, b, d)
+				m.addTri(a, d, b)
 			}
 			if i < stacks-1 {
-				m.addTri(b, c, d)
+				m.addTri(b, d, c)
 			}
 		}
 	}

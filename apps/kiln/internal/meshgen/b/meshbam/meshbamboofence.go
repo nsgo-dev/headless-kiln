@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -549,8 +550,8 @@ func (b *mbmfBuilder) addSplitBamboo(p0, p1, convexDir mbmfVec3, width, depth fl
 		idx1 := idx0 + 1
 		idx2 := idx0 + 2
 		idx3 := idx0 + 3
-		b.culm.addTri(idx0, idx2, idx3)
-		b.culm.addTri(idx0, idx3, idx1)
+		b.culm.addTri(idx0, idx3, idx2)
+		b.culm.addTri(idx0, idx1, idx3)
 	}
 
 	// Flat back face.
@@ -558,7 +559,7 @@ func (b *mbmfBuilder) addSplitBamboo(p0, p1, convexDir mbmfVec3, width, depth fl
 	br := mbmfAdd(p0, mbmfScale(u, halfW))
 	tl := mbmfAdd(p1, mbmfScale(u, -halfW))
 	tr := mbmfAdd(p1, mbmfScale(u, halfW))
-	b.culm.addQuad(br, bl, tl, tr, 0, 0, 1, totalLen)
+	b.culm.addQuad(bl, br, tr, tl, 1, 0, 0, totalLen)
 
 	// End caps (simple triangle fan from back-center).
 	nw := mbmfScale(w, -1)
@@ -583,7 +584,7 @@ func (b *mbmfBuilder) addSplitBamboo(p0, p1, convexDir mbmfVec3, width, depth fl
 		b.culm.addVertex(q.x, q.y, q.z, w.x, w.y, w.z, 0.5+0.5*math.Sin(ang), 0.5*math.Cos(ang))
 	}
 	for i := 0; i < arcSegs; i++ {
-		b.culm.addTri(ctr1, cap1+uint32(i), cap1+uint32(i+1))
+		b.culm.addTri(ctr1, cap1+uint32(i+1), cap1+uint32(i))
 	}
 
 	// Periodic darker internode ridges across the convex face.
@@ -1096,7 +1097,7 @@ func mbmfBuildScene(opts mbmfOptions) (*scenemodel.Built, mbmfResult, error) {
 				Positions: sl.sub.positions,
 				Normals:   sl.sub.normals,
 				UVs:       sl.sub.uvs,
-				Indices:   sl.sub.indices,
+				Indices:   authorwinding.FaceOutward(sl.sub.positions, sl.sub.normals, sl.sub.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,

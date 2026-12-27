@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -258,7 +259,7 @@ func BuildMeshSled(opts MeshSledOptions) (*scenemodel.Built, MeshSledReport, err
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1499,13 +1500,13 @@ func msledAddStrip(m *msledSubmesh, pts []msledVec3, width, thickness float64, u
 	for i := 0; i < nPts-1; i++ {
 		v0, v1 := arc[i], arc[i+1]
 		// Top (+up)
-		m.AddQuad(tl[i], tr[i], tr[i+1], tl[i+1], 0, v0, width, v0, width, v1, 0, v1)
+		m.AddQuad(tl[i], tl[i+1], tr[i+1], tr[i], 0, v0, 0, v1, width, v1, width, v0)
 		// Bottom (-up)
 		m.AddQuad(br[i], bl[i], bl[i+1], br[i+1], 0, v0, width, v0, width, v1, 0, v1)
 		// Right (+right)
-		m.AddQuad(tr[i], br[i], br[i+1], tr[i+1], 0, v0, thickness, v0, thickness, v1, 0, v1)
+		m.AddQuad(tr[i], tr[i+1], br[i+1], br[i], 0, v0, 0, v1, thickness, v1, thickness, v0)
 		// Left (-right)
-		m.AddQuad(bl[i], tl[i], tl[i+1], bl[i+1], 0, v0, thickness, v0, thickness, v1, 0, v1)
+		m.AddQuad(bl[i], bl[i+1], tl[i+1], tl[i], 0, v0, 0, v1, thickness, v1, thickness, v0)
 	}
 
 	// Start and end caps.
@@ -1545,10 +1546,10 @@ func msledAddEllipsoid(m *msledSubmesh, cx, cy, cz, rx, ry, rz float64, uSegs, v
 			c := rings[j+1][i+1]
 			d := rings[j][i+1]
 			if j > 0 {
-				m.AddTri(a, b, d)
+				m.AddTri(a, d, b)
 			}
 			if j < vSegs-1 {
-				m.AddTri(d, b, c)
+				m.AddTri(d, c, b)
 			}
 		}
 	}

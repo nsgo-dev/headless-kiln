@@ -564,8 +564,8 @@ func (m *mcrycSubmesh) addTorusY(cx, cy, cz, majorRX, majorRZ, minorR float64, m
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			m.addTri(a, b, c)
-			m.addTri(a, c, d)
+			m.addTri(a, c, b)
+			m.addTri(a, d, c)
 		}
 	}
 }

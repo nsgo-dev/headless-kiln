@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -547,9 +548,9 @@ func mwnpAddHollowCylinder(sub *mwnpSubmesh, center mwnpVec3, y0, y1, rIn, rOut 
 		botOut[i] = sub.addVertex(pOut0, mwnpVec3{0, -1, 0}, t, 1)
 	}
 	for i := 0; i < segs; i++ {
-		sub.addQuad(outBot[i], outBot[i+1], outTop[i+1], outTop[i])
-		sub.addQuad(inBot[i], inTop[i], inTop[i+1], inBot[i+1])
-		sub.addQuad(topIn[i], topOut[i], topOut[i+1], topIn[i+1])
+		sub.addQuad(outBot[i], outTop[i], outTop[i+1], outBot[i+1])
+		sub.addQuad(inBot[i], inBot[i+1], inTop[i+1], inTop[i])
+		sub.addQuad(topIn[i], topIn[i+1], topOut[i+1], topOut[i])
 		sub.addQuad(botIn[i], botIn[i+1], botOut[i+1], botOut[i])
 	}
 }
@@ -603,7 +604,7 @@ func mwnpAddSphere(sub *mwnpSubmesh, center mwnpVec3, r float64, segs, rings int
 	}
 	for j := 0; j < rings; j++ {
 		for i := 0; i < segs; i++ {
-			sub.addQuad(grid[j][i], grid[j+1][i], grid[j+1][i+1], grid[j][i+1])
+			sub.addQuad(grid[j][i], grid[j][i+1], grid[j+1][i+1], grid[j+1][i])
 		}
 	}
 }
@@ -651,7 +652,7 @@ func mwnpAddLathe(sub *mwnpSubmesh, cx, cz float64, profile [][2]float64, segs i
 	}
 	for j := 0; j < nP-1; j++ {
 		for i := 0; i < segs; i++ {
-			sub.addQuad(grid[j][i], grid[j][i+1], grid[j+1][i+1], grid[j+1][i])
+			sub.addQuad(grid[j][i], grid[j+1][i], grid[j+1][i+1], grid[j][i+1])
 		}
 	}
 	if capBot && profile[0][0] > 1e-5 {
@@ -665,7 +666,7 @@ func mwnpAddLathe(sub *mwnpSubmesh, cx, cz float64, profile [][2]float64, segs i
 			ring[i] = sub.addVertex(mwnpVec3{cx + ca*r, y, cz + sa*r}, nBot, 0.5+0.5*ca, 0.5+0.5*sa)
 		}
 		for i := 0; i < segs; i++ {
-			sub.addTri(cIdx, ring[i+1], ring[i])
+			sub.addTri(cIdx, ring[i], ring[i+1])
 		}
 	}
 	if capTop && profile[nP-1][0] > 1e-5 {
@@ -1286,7 +1287,7 @@ func mwnpBuild(opts mwnpOptions) (*scenemodel.Built, mwnpReport, error) {
 			Positions: e.sub.positions,
 			Normals:   e.sub.normals,
 			UVs:       e.sub.uvs,
-			Indices:   e.sub.indices,
+			Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
 		}
 		mat := scenemodel.Material{
 			Name: e.spec.name,

@@ -1451,8 +1451,8 @@ func (f mcblFrame) addCylinder(m *mcblSubmesh, cx, y0, y1, cz, r0, r1 float64, s
 		top[i] = m.addVertex(tx, ty, tz, nx, ny, nz, u, 1)
 	}
 	for i := 0; i < segs; i++ {
-		m.addTri(bottom[i], top[i+1], top[i])
-		m.addTri(bottom[i], bottom[i+1], top[i+1])
+		m.addTri(bottom[i], top[i], top[i+1])
+		m.addTri(bottom[i], top[i+1], bottom[i+1])
 	}
 
 	// Top cap.

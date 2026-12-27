@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -419,7 +420,7 @@ func mswctBuild(opts mswctOptions) (*scenemodel.Built, mswctReport, error) {
 				Positions: d.sub.positions,
 				Normals:   d.sub.normals,
 				UVs:       d.sub.uvs,
-				Indices:   d.sub.indices,
+				Indices:   authorwinding.FaceOutward(d.sub.positions, d.sub.normals, d.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1413,7 +1414,7 @@ func mswctAddSphere(s *mswctSubmesh, cx, cy, cz, rx, ry, rz float64, segsU, segs
 			i1 := i0 + 1
 			i2 := i0 + stride
 			i3 := i2 + 1
-			s.indices = append(s.indices, i0, i2, i1, i1, i2, i3)
+			s.indices = append(s.indices, i0, i1, i2, i1, i3, i2)
 		}
 	}
 }

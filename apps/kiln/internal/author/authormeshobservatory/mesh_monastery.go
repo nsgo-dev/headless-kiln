@@ -1235,7 +1235,7 @@ func mmnsBuildMeteora(cfg mmnsNormalizedOpts, rng *mmnsRNG, rig *mmnsRig) {
 		r0, r1 := rings[lv], rings[lv+1]
 		for s := 0; s < cragSegs; s++ {
 			sn := (s + 1) % cragSegs
-			rig.trim.AddFlatQuad(r0[s], r0[sn], r1[sn], r1[s], 2.5)
+			rig.trim.AddFlatQuad(r0[s], r1[s], r1[sn], r0[sn], 2.5)
 		}
 	}
 	// Cap bottom (Y=0) and top plateau (Y=cragH).

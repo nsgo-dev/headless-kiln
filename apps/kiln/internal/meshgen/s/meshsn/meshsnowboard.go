@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -500,12 +501,12 @@ func mswbAddCylinderY(m *mswbSubmesh, xf mswbTransform, cx, y0, y1, cz, rBottom,
 		b1 := xf.point(cx+rBottom*c1, y0, cz+rBottom*s1)
 		t0 := xf.point(cx+rTop*c0, y1, cz+rTop*s0)
 		t1 := xf.point(cx+rTop*c1, y1, cz+rTop*s1)
-		m.addQuad(b0, b1, t1, t0, u0, 0, u1, 1)
+		m.addQuad(b1, b0, t0, t1, u1, 0, u0, 1)
 
 		// Top cap
 		if rTop > 1e-6 {
 			tc := xf.point(cx, y1, cz)
-			m.addTri(tc, t0, t1, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u0, Y: 1}, math3d.Vec2{X: u1, Y: 1})
+			m.addTri(tc, t1, t0, math3d.Vec2{X: 0.5, Y: 0.5}, math3d.Vec2{X: u1, Y: 1}, math3d.Vec2{X: u0, Y: 1})
 		}
 		// Bottom cap
 		if rBottom > 1e-6 {
@@ -746,52 +747,52 @@ func mswbAddBoard(b *mswbBuckets, xf mswbTransform, spec mswbBoardSpec, topsheet
 				}
 				// Topsheet fin
 				topsheetMesh.addQuad(
-					xf.point(xL0, s0.yTop, s0.z),
 					xf.point(xR0, s0.yTop, s0.z),
-					xf.point(xR1, s1.yTop, s1.z),
+					xf.point(xL0, s0.yTop, s0.z),
 					xf.point(xL1, s1.yTop, s1.z),
-					0, v0, 1, v1,
+					xf.point(xR1, s1.yTop, s1.z),
+					1, v0, 0, v1,
 				)
 				// Base fin
 				b.base.addQuad(
-					xf.point(xR0, s0.yBot, s0.z),
 					xf.point(xL0, s0.yBot, s0.z),
-					xf.point(xL1, s1.yBot, s1.z),
+					xf.point(xR0, s0.yBot, s0.z),
 					xf.point(xR1, s1.yBot, s1.z),
-					0, v0, 1, v1,
+					xf.point(xL1, s1.yBot, s1.z),
+					1, v0, 0, v1,
 				)
 				// Outer steel edge wall
 				if side > 0 {
 					b.steel.addQuad(
-						xf.point(xR0, s0.yBot, s0.z),
 						xf.point(xR1, s1.yBot, s1.z),
-						xf.point(xR1, s1.yTop, s1.z),
+						xf.point(xR0, s0.yBot, s0.z),
 						xf.point(xR0, s0.yTop, s0.z),
-						0, v0, 1, v1,
+						xf.point(xR1, s1.yTop, s1.z),
+						1, v0, 0, v1,
 					)
 					// Inner notch wall
 					b.steel.addQuad(
-						xf.point(xL1, s1.yBot, s1.z),
 						xf.point(xL0, s0.yBot, s0.z),
-						xf.point(xL0, s0.yTop, s0.z),
+						xf.point(xL1, s1.yBot, s1.z),
 						xf.point(xL1, s1.yTop, s1.z),
-						0, v0, 1, v1,
+						xf.point(xL0, s0.yTop, s0.z),
+						1, v0, 0, v1,
 					)
 				} else {
 					b.steel.addQuad(
-						xf.point(xL1, s1.yBot, s1.z),
 						xf.point(xL0, s0.yBot, s0.z),
-						xf.point(xL0, s0.yTop, s0.z),
+						xf.point(xL1, s1.yBot, s1.z),
 						xf.point(xL1, s1.yTop, s1.z),
-						0, v0, 1, v1,
+						xf.point(xL0, s0.yTop, s0.z),
+						1, v0, 0, v1,
 					)
 					// Inner notch wall
 					b.steel.addQuad(
-						xf.point(xR0, s0.yBot, s0.z),
 						xf.point(xR1, s1.yBot, s1.z),
-						xf.point(xR1, s1.yTop, s1.z),
+						xf.point(xR0, s0.yBot, s0.z),
 						xf.point(xR0, s0.yTop, s0.z),
-						0, v0, 1, v1,
+						xf.point(xR1, s1.yTop, s1.z),
+						1, v0, 0, v1,
 					)
 				}
 			}
@@ -805,51 +806,51 @@ func mswbAddBoard(b *mswbBuckets, xf mswbTransform, spec mswbBoardSpec, topsheet
 
 		// Top deck surface
 		topsheetMesh.addQuad(
-			xf.point(-in0, s0.yTop, s0.z),
 			xf.point(in0, s0.yTop, s0.z),
-			xf.point(in1, s1.yTop, s1.z),
+			xf.point(-in0, s0.yTop, s0.z),
 			xf.point(-in1, s1.yTop, s1.z),
-			0, v0, 1, v1,
+			xf.point(in1, s1.yTop, s1.z),
+			1, v0, 0, v1,
 		)
 		// Top steel edge rim (left & right)
 		b.steel.addQuad(
-			xf.point(-w0, s0.yTop-0.001, s0.z),
 			xf.point(-in0, s0.yTop, s0.z),
-			xf.point(-in1, s1.yTop, s1.z),
+			xf.point(-w0, s0.yTop-0.001, s0.z),
 			xf.point(-w1, s1.yTop-0.001, s1.z),
-			0, v0, 1, v1,
+			xf.point(-in1, s1.yTop, s1.z),
+			1, v0, 0, v1,
 		)
 		b.steel.addQuad(
-			xf.point(in0, s0.yTop, s0.z),
 			xf.point(w0, s0.yTop-0.001, s0.z),
-			xf.point(w1, s1.yTop-0.001, s1.z),
+			xf.point(in0, s0.yTop, s0.z),
 			xf.point(in1, s1.yTop, s1.z),
-			0, v0, 1, v1,
+			xf.point(w1, s1.yTop-0.001, s1.z),
+			1, v0, 0, v1,
 		)
 
 		// Sintered P-Tex base
 		b.base.addQuad(
-			xf.point(w0, s0.yBot, s0.z),
 			xf.point(-w0, s0.yBot, s0.z),
-			xf.point(-w1, s1.yBot, s1.z),
+			xf.point(w0, s0.yBot, s0.z),
 			xf.point(w1, s1.yBot, s1.z),
-			0, v0, 1, v1,
+			xf.point(-w1, s1.yBot, s1.z),
+			1, v0, 0, v1,
 		)
 
 		// Sidewall steel edges (+X and -X)
 		b.steel.addQuad(
-			xf.point(w0, s0.yBot, s0.z),
 			xf.point(w1, s1.yBot, s1.z),
-			xf.point(w1, s1.yTop-0.001, s1.z),
+			xf.point(w0, s0.yBot, s0.z),
 			xf.point(w0, s0.yTop-0.001, s0.z),
-			0, v0, 1, v1,
+			xf.point(w1, s1.yTop-0.001, s1.z),
+			1, v0, 0, v1,
 		)
 		b.steel.addQuad(
-			xf.point(-w1, s1.yBot, s1.z),
 			xf.point(-w0, s0.yBot, s0.z),
-			xf.point(-w0, s0.yTop-0.001, s0.z),
+			xf.point(-w1, s1.yBot, s1.z),
 			xf.point(-w1, s1.yTop-0.001, s1.z),
-			0, v0, 1, v1,
+			xf.point(-w0, s0.yTop-0.001, s0.z),
+			1, v0, 0, v1,
 		)
 
 		// Raised topsheet graphic accent stripe along the nose & tail sections
@@ -858,11 +859,11 @@ func mswbAddBoard(b *mswbBuckets, xf mswbTransform, spec mswbBoardSpec, topsheet
 			aw1 := in1 * 0.42
 			lift := 0.0012
 			b.accent.addQuad(
-				xf.point(-aw0, s0.yTop+lift, s0.z),
 				xf.point(aw0, s0.yTop+lift, s0.z),
-				xf.point(aw1, s1.yTop+lift, s1.z),
+				xf.point(-aw0, s0.yTop+lift, s0.z),
 				xf.point(-aw1, s1.yTop+lift, s1.z),
-				0, v0, 1, v1,
+				xf.point(aw1, s1.yTop+lift, s1.z),
+				1, v0, 0, v1,
 			)
 		}
 	}
@@ -1138,26 +1139,26 @@ func mswbBuildRail(b *mswbBuckets, opts mswbOptions, rng *mswbRNG) {
 		w1 := 0.72 + 0.16*math.Cos(u1*math.Pi*0.5)
 		// Top ridge of snow mound
 		b.snow.addQuad(
-			id.point(-w0*0.45, h0, z0),
 			id.point(w0*0.45, h0, z0),
-			id.point(w1*0.45, h1, z1),
+			id.point(-w0*0.45, h0, z0),
 			id.point(-w1*0.45, h1, z1),
-			0, 0, 1, 1,
+			id.point(w1*0.45, h1, z1),
+			1, 0, 0, 1,
 		)
 		// Sloped side skirts down to y=0
 		b.snow.addQuad(
-			id.point(w0*0.45, h0, z0),
 			id.point(w0, 0, z0),
-			id.point(w1, 0, z1),
+			id.point(w0*0.45, h0, z0),
 			id.point(w1*0.45, h1, z1),
-			0, 0, 1, 1,
+			id.point(w1, 0, z1),
+			1, 0, 0, 1,
 		)
 		b.snow.addQuad(
-			id.point(-w0, 0, z0),
 			id.point(-w0*0.45, h0, z0),
-			id.point(-w1*0.45, h1, z1),
+			id.point(-w0, 0, z0),
 			id.point(-w1, 0, z1),
-			0, 0, 1, 1,
+			id.point(-w1*0.45, h1, z1),
+			1, 0, 0, 1,
 		)
 		// Bottom cap
 		b.snow.addQuad(
@@ -1374,7 +1375,7 @@ func mswbBuildScene(opts mswbOptions) (*scenemodel.Built, mswbReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

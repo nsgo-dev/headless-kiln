@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -455,9 +456,9 @@ func (m *mspbSubmesh) addBar(xf mspbXform, p0, p1 mspbVec3, thickness float64) {
 	b0, b1, b2, b3 := c(p1, -1, -1), c(p1, 1, -1), c(p1, 1, 1), c(p1, -1, 1)
 
 	m.addQuad(a0, a1, b1, b0, 0, 0, 1, 1)
-	m.addQuad(a1, a2, b2, b1, 0, 0, 1, 1)
-	m.addQuad(a2, a3, b3, b2, 0, 0, 1, 1)
-	m.addQuad(a3, a0, b0, b3, 0, 0, 1, 1)
+	m.addQuad(a2, a1, b1, b2, 1, 0, 0, 1)
+	m.addQuad(a3, a2, b2, b3, 1, 0, 0, 1)
+	m.addQuad(a0, a3, b3, b0, 1, 0, 0, 1)
 	m.addQuad(a3, a2, a1, a0, 0, 0, 1, 1)
 	m.addQuad(b0, b1, b2, b3, 0, 0, 1, 1)
 }
@@ -553,9 +554,9 @@ func (m *mspbSubmesh) addRibbonStrip(xf mspbXform, pts []mspbVec3, width, thickn
 		b1r := xf.point(p1.add(mspbVec3{hw, 0, 0}).add(nrm.scale(-ht)))
 		b1l := xf.point(p1.add(mspbVec3{-hw, 0, 0}).add(nrm.scale(-ht)))
 
-		m.addQuad(t0l, t0r, t1r, t1l, 0, u0, 1, u1)
+		m.addQuad(t0r, t0l, t1l, t1r, 1, u0, 0, u1)
 		m.addQuad(b0r, b0l, b1l, b1r, 0, u0, 1, u1)
-		m.addQuad(b0r, b1r, t1r, t0r, 0, u0, 1, u1)
+		m.addQuad(b1r, b0r, t0r, t1r, 1, u0, 0, u1)
 		m.addQuad(b1l, b0l, t0l, t1l, 0, u0, 1, u1)
 	}
 }
@@ -1219,7 +1220,7 @@ func mspbBuild(opts mspbOptions) (*scenemodel.Built, mspbReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

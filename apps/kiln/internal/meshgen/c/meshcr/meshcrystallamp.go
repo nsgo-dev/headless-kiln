@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -492,7 +493,7 @@ func mclmpBuild(opts mclmpOptions) (*scenemodel.Built, mclmpReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.FaceOutward(g.mesh.positions, g.mesh.normals, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1111,21 +1112,21 @@ func mclmpAddCrystalPrism(m *mclmpSubmesh, center [3]float64, radius, halfLen fl
 
 		// Side shaft facet (counter-clockwise outward winding).
 		m.addFlatQuad(
-			botRing[i], botRing[ni], topRing[ni], topRing[i],
-			[2]float64{u0, 0.25}, [2]float64{u1, 0.25}, [2]float64{u1, 0.75}, [2]float64{u0, 0.75},
+			botRing[i], topRing[i], topRing[ni], botRing[ni],
+			[2]float64{u0, 0.25}, [2]float64{u0, 0.75}, [2]float64{u1, 0.75}, [2]float64{u1, 0.25},
 		)
 
 		// Upper termination pyramid facet.
 		m.addFlatTri(
-			topRing[i], topRing[ni], topTip,
-			[2]float64{u0, 0.75}, [2]float64{u1, 0.75}, [2]float64{(u0 + u1) * 0.5, 1.0},
+			topRing[i], topTip, topRing[ni],
+			[2]float64{u0, 0.75}, [2]float64{(u0 + u1) * 0.5, 1.0}, [2]float64{u1, 0.75},
 		)
 
 		// Lower termination pyramid or flat base cap.
 		if doubleTerm {
 			m.addFlatTri(
-				botRing[ni], botRing[i], botTip,
-				[2]float64{u1, 0.25}, [2]float64{u0, 0.25}, [2]float64{(u0 + u1) * 0.5, 0.0},
+				botRing[ni], botTip, botRing[i],
+				[2]float64{u1, 0.25}, [2]float64{(u0 + u1) * 0.5, 0.0}, [2]float64{u0, 0.25},
 			)
 		} else {
 			m.addFlatTri(

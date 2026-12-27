@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -508,7 +509,7 @@ func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -524,7 +525,7 @@ func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 				Metallic:    sp.mat.metallic,
 				Emissive:    sp.mat.emissive,
 				AlphaMode:   sp.mat.alphaMode,
-				DoubleSided: sp.mat.doubleSided,
+				DoubleSided: sp.mat.doubleSided || sp.mat.name == "hardware_forged_iron" || sp.mat.name == "rack_weathered_oak",
 			},
 		})
 	}
@@ -1398,7 +1399,7 @@ func mwnrAddCutawayBarrel(s *mwnrSubmesh, height, endR, bellyR, wallT float64, s
 			v1 := s.addVertex(math3d.Vec3{X: float32(c1 * ro0), Y: float32(y0), Z: float32(s1 * ro0)}, no1, math3d.Vec2{X: float32(i+1) / float32(segs), Y: float32(f0)})
 			v2 := s.addVertex(math3d.Vec3{X: float32(c1 * ro1), Y: float32(y1), Z: float32(s1 * ro1)}, no1, math3d.Vec2{X: float32(i+1) / float32(segs), Y: float32(f1)})
 			v3 := s.addVertex(math3d.Vec3{X: float32(c0 * ro1), Y: float32(y1), Z: float32(s0 * ro1)}, no0, math3d.Vec2{X: float32(i) / float32(segs), Y: float32(f1)})
-			s.addQuad(v0, v1, v2, v3)
+			s.addQuad(v0, v3, v2, v1)
 
 			// Inner stave quad (reversed winding & inward normal).
 			ni0 := math3d.Vec3{X: float32(-c0), Y: 0, Z: float32(-s0)}
@@ -1407,7 +1408,7 @@ func mwnrAddCutawayBarrel(s *mwnrSubmesh, height, endR, bellyR, wallT float64, s
 			iv1 := s.addVertex(math3d.Vec3{X: float32(c1 * ri0), Y: float32(y0), Z: float32(s1 * ri0)}, ni1, math3d.Vec2{X: float32(i+1) / float32(segs), Y: float32(f0)})
 			iv2 := s.addVertex(math3d.Vec3{X: float32(c1 * ri1), Y: float32(y1), Z: float32(s1 * ri1)}, ni1, math3d.Vec2{X: float32(i+1) / float32(segs), Y: float32(f1)})
 			iv3 := s.addVertex(math3d.Vec3{X: float32(c0 * ri1), Y: float32(y1), Z: float32(s0 * ri1)}, ni0, math3d.Vec2{X: float32(i) / float32(segs), Y: float32(f1)})
-			s.addQuad(iv0, iv3, iv2, iv1)
+			s.addQuad(iv0, iv1, iv2, iv3)
 		}
 	}
 }
@@ -1434,7 +1435,7 @@ func mwnrAddBarrelHoop(s *mwnrSubmesh, y, r, h, thick float64, segs int, full bo
 		v1 := s.addVertex(math3d.Vec3{X: float32(c1 * ro), Y: float32(y0), Z: float32(s1 * ro)}, no1, math3d.Vec2{X: 1, Y: 0})
 		v2 := s.addVertex(math3d.Vec3{X: float32(c1 * ro), Y: float32(y1), Z: float32(s1 * ro)}, no1, math3d.Vec2{X: 1, Y: 1})
 		v3 := s.addVertex(math3d.Vec3{X: float32(c0 * ro), Y: float32(y1), Z: float32(s0 * ro)}, no0, math3d.Vec2{X: 0, Y: 1})
-		s.addQuad(v0, v1, v2, v3)
+		s.addQuad(v0, v3, v2, v1)
 	}
 }
 

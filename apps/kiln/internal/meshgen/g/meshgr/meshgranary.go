@@ -475,9 +475,9 @@ func (m *mgrnySubmesh) addCylinderAxis(a, b math3d.Vec3, r0, r1 float64, segs in
 					mgrnyVec2(0.5+0.5*math.Cos(a1), 0.5+0.5*math.Sin(a1)))
 			}
 			if r0 > 1e-6 {
-				m.addTri(a, p0, p1, mgrnyScaleVec(uz, -1),
-					mgrnyVec2(0.5, 0.5), mgrnyVec2(0.5+0.5*math.Cos(a0), 0.5+0.5*math.Sin(a0)),
-					mgrnyVec2(0.5+0.5*math.Cos(a1), 0.5+0.5*math.Sin(a1)))
+				m.addTri(a, p1, p0, mgrnyScaleVec(uz, -1),
+					mgrnyVec2(0.5, 0.5), mgrnyVec2(0.5+0.5*math.Cos(a1), 0.5+0.5*math.Sin(a1)),
+					mgrnyVec2(0.5+0.5*math.Cos(a0), 0.5+0.5*math.Sin(a0)))
 			}
 		}
 	}

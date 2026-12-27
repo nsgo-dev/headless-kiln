@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -439,7 +440,7 @@ func mlfrBuild(opts mlfrOptions) (*scenemodel.Built, mlfrReport, error) {
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.FaceOutward(sp.sub.positions, sp.sub.normals, sp.sub.indices),
 			},
 			MeshID:     matID,
 			MaterialID: matID,
@@ -1384,7 +1385,7 @@ func mlfrAddTube(s *mlfrSubmesh, pts [][3]float64, radius float64, radialSegs in
 			b := a + stride
 			c := b + 1
 			d := a + 1
-			s.addQuad(a, b, c, d)
+			s.addQuad(a, d, c, b)
 		}
 	}
 	if !closed {
