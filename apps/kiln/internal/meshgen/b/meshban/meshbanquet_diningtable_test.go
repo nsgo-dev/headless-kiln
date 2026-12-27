@@ -1,4 +1,4 @@
-package meshdi
+package meshban
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshDiningTableAllStylesAndValidity(t *testing.T) {
@@ -179,8 +181,8 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	outMedieval := filepath.Join(dir, "medieval.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "diningtable",
+	if code := clikit.Run([]*clikit.Command{mdnngCommand}, []string{
+		"gen", "mesh", "banquet",
 		"-style", "medieval",
 		"-width", "3.0",
 		"-depth", "1.1",
@@ -191,7 +193,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh diningtable medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh banquet medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdnngResult
@@ -223,12 +225,12 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	outVictorian := filepath.Join(dir, "victorian.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"gen", "mesh", "diningtable",
+	if code := clikit.Run([]*clikit.Command{mdnngCommand}, []string{
+		"gen", "mesh", "banquet",
 		"-style", "victorian",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh diningtable victorian exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh banquet victorian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outVictorian) || !strings.Contains(stdout.String(), "style=victorian") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -238,13 +240,13 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	outTavern := filepath.Join(dir, "tavern.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"gen", "mesh", "diningtable",
+	if code := clikit.Run([]*clikit.Command{mdnngCommand}, []string{
+		"gen", "mesh", "banquet",
 		"-style", "tavern",
 		"-lit=false",
 		"-o", outTavern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh diningtable tavern exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh banquet tavern exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTavern) || !strings.Contains(stdout.String(), "style=tavern") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -256,17 +258,17 @@ func TestMeshDiningTableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "diningtable"},
-		{"gen", "mesh", "diningtable", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "diningtable", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "diningtable", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "diningtable", "-depth", "-0.5", "-o", outPath},
-		{"gen", "mesh", "diningtable", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "banquet"},
+		{"gen", "mesh", "banquet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "banquet", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "banquet", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "banquet", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "banquet", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mdnngCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}

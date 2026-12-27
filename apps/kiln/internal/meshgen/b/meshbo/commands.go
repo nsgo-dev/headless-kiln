@@ -16,7 +16,6 @@ var Generators = []*clikit.Command{
 	MeshbookbinderyCommand,
 	MeshbookshelfCommand,
 	MeshboommicCommand,
-	MeshbountyboardCommand,
 	MeshbowCommand,
 	MeshbowlingCommand,
 	MeshboxingCommand,

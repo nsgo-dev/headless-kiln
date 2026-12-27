@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshLampCLIOperations(t *testing.T) {
@@ -17,8 +19,8 @@ func TestMeshLampCLIOperations(t *testing.T) {
 	outSciFi := filepath.Join(dir, "scifi_lamp.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "lamp",
+	if code := clikit.Run([]*clikit.Command{LampCommand}, []string{
+		"gen", "mesh", "lantern",
 		"-style", "scifi",
 		"-height", "2.5",
 		"-body-color", "#1f242b",
@@ -27,7 +29,7 @@ func TestMeshLampCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh lamp exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh lantern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mlampResult
@@ -60,11 +62,11 @@ func TestMeshLampCLIOperations(t *testing.T) {
 	outStreet := filepath.Join(dir, "streetlamp.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"gen", "mesh", "lamp",
+	if code := clikit.Run([]*clikit.Command{LampCommand}, []string{
+		"gen", "mesh", "lantern",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh lamp plain exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh lantern plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outStreet) ||
 		!strings.Contains(stdout.String(), "style=streetlamp") ||
@@ -78,27 +80,27 @@ func TestMeshLampCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "lamp"},
-		{"gen", "mesh", "lamp", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lamp", "-style", "chandelier", "-o", outPath},
-		{"gen", "mesh", "lamp", "-height", "-1", "-o", outPath},
-		{"gen", "mesh", "lamp", "-glow-strength", "-0.5", "-o", outPath},
+		{"gen", "mesh", "lantern"},
+		{"gen", "mesh", "lantern", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lantern", "-style", "chandelier", "-o", outPath},
+		{"gen", "mesh", "lantern", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "lantern", "-glow-strength", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{LampCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"gen", "mesh", "lamp", "-body-color", "invalid", "-o", outPath},
-		{"gen", "mesh", "lamp", "-glow-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "lantern", "-body-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "lantern", "-glow-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {
+		if code := clikit.Run([]*clikit.Command{LampCommand}, badFlag, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", badFlag, code, ExitFailed, stderr.String())
 		}
 	}

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshBeekeepingStylesAndMeshValidity(t *testing.T) {
@@ -194,8 +196,8 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 	outApiary := filepath.Join(dir, "apiary.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "beekeeping",
+	if code := clikit.Run([]*clikit.Command{mbkpgCommand}, []string{
+		"gen", "mesh", "beehive",
 		"-style", "apiary",
 		"-width", "1.7",
 		"-depth", "0.95",
@@ -206,7 +208,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outApiary,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh beekeeping apiary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh beehive apiary exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbkpgResult
@@ -239,13 +241,13 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		outPath := filepath.Join(dir, style+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{
-			"gen", "mesh", "beekeeping",
+		if code := clikit.Run([]*clikit.Command{mbkpgCommand}, []string{
+			"gen", "mesh", "beehive",
 			"-style", style,
 			"-open=1",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh beekeeping %s exit %d, stderr=%s", style, code, stderr.String())
+			t.Fatalf("gen mesh beehive %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+style) {
 			t.Fatalf("unexpected plain stdout for %s: %q", style, stdout.String())
@@ -265,20 +267,20 @@ func TestMeshBeekeepingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "beekeeping"},
-		{"gen", "mesh", "beekeeping", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-width", "-1.2", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-height", "-0.5", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-supers", "0", "-o", outPath},
-		{"gen", "mesh", "beekeeping", "-supers", "6", "-o", outPath},
+		{"gen", "mesh", "beehive"},
+		{"gen", "mesh", "beehive", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "beehive", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "beehive", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "beehive", "-width", "-1.2", "-o", outPath},
+		{"gen", "mesh", "beehive", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "beehive", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "beehive", "-supers", "0", "-o", outPath},
+		{"gen", "mesh", "beehive", "-supers", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mbkpgCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}

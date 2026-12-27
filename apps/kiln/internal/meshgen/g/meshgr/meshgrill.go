@@ -15,14 +15,18 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsm"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshgrillCommand = &clikit.Command{
+var MeshgrillCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshgrill",
-	Summary: "Generate procedural backyard barbecue grill prop GLBs (kettle, gas, smoker, park, hibachi, brick)",
+	Summary: "Generate procedural backyard barbecue grill prop GLBs (kettle, gas, smoker, park, hibachi, brick), and an offset barrel smoker with a firebox and a log rack",
 	Define:  mgrlDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"offset-smoker", "barrel"}},
+	Command: meshsm.BarrelSmokerCommand,
+})
 
 const (
 	mgrlPresetKettle  = "kettle"

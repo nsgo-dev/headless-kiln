@@ -1,4 +1,4 @@
-package meshfu
+package meshta
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshFuelTankerAllStyles(t *testing.T) {
@@ -30,7 +32,7 @@ func TestMeshFuelTankerAllStyles(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			args := []string{
-				"gen", "mesh", "fueltanker",
+				"gen", "mesh", "tanktruck",
 				"-style", tc.style,
 				"-material", tc.material,
 				"-json",
@@ -40,8 +42,8 @@ func TestMeshFuelTankerAllStyles(t *testing.T) {
 				args = append(args, "-lit")
 			}
 			var stdout, stderr bytes.Buffer
-			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh fueltanker %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+			if code := clikit.Run([]*clikit.Command{mfltkCommand}, args, nil, &stdout, &stderr); code != ExitOK {
+				t.Fatalf("gen mesh tanktruck %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfltkResult
@@ -221,15 +223,15 @@ func TestMeshFuelTankerPlainOutput(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "airfield.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "fueltanker",
+	if code := clikit.Run([]*clikit.Command{mfltkCommand}, []string{
+		"gen", "mesh", "tanktruck",
 		"-style", "airfield",
 		"-material", "olive",
 		"-lit",
 		"-seed", "9",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh fueltanker plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tanktruck plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=airfield") ||
@@ -243,24 +245,24 @@ func TestMeshFuelTankerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "fueltanker"},
-		{"gen", "mesh", "fueltanker", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fueltanker", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "fueltanker", "-material", "titanium", "-o", outPath},
-		{"gen", "mesh", "fueltanker", "-length", "-1", "-o", outPath},
-		{"gen", "mesh", "fueltanker", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "fueltanker", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "tanktruck"},
+		{"gen", "mesh", "tanktruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-material", "titanium", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mfltkCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "fueltanker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := clikit.Run([]*clikit.Command{mfltkCommand}, []string{"gen", "mesh", "tanktruck", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("-h: got exit %d, want ExitOK; stderr=%s", code, stderr.String())
 	}
 }

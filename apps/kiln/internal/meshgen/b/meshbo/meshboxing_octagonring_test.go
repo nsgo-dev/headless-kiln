@@ -1,4 +1,4 @@
-package mesho
+package meshbo
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshOctagonRingAllStyles(t *testing.T) {
@@ -30,15 +32,15 @@ func TestMeshOctagonRingAllStyles(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "octagonring",
+			code := clikit.Run([]*clikit.Command{moctgCommand}, []string{
+				"gen", "mesh", "boxing",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh octagonring %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh boxing %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc moctgResult
@@ -248,20 +250,20 @@ func TestMeshOctagonRingUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_out", args: []string{"gen", "mesh", "octagonring"}},
-		{name: "bad_style", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-style", "boxing"}},
-		{name: "bad_open_neg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-open", "-0.1"}},
-		{name: "bad_open_high", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-open", "1.2"}},
-		{name: "bad_width_zero", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-width", "0"}},
-		{name: "bad_depth_neg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-depth", "-2"}},
-		{name: "bad_height_high", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-height", "120"}},
-		{name: "extra_arg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "extra"}},
+		{name: "missing_out", args: []string{"gen", "mesh", "boxing"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-style", "boxing"}},
+		{name: "bad_open_neg", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-open", "-0.1"}},
+		{name: "bad_open_high", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-open", "1.2"}},
+		{name: "bad_width_zero", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-width", "0"}},
+		{name: "bad_depth_neg", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-depth", "-2"}},
+		{name: "bad_height_high", args: []string{"gen", "mesh", "boxing", "-o", outPath, "-height", "120"}},
+		{name: "extra_arg", args: []string{"gen", "mesh", "boxing", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(tc.args, nil, &stdout, &stderr)
+			code := clikit.Run([]*clikit.Command{moctgCommand}, tc.args, nil, &stdout, &stderr)
 			if code != ExitUsage {
 				t.Fatalf("case %s expected ExitUsage (%d), got %d (stderr=%s)", tc.name, ExitUsage, code, stderr.String())
 			}
@@ -270,7 +272,7 @@ func TestMeshOctagonRingUsageErrors(t *testing.T) {
 
 	// Non-JSON text output check.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "mesh", "octagonring", "-o", outPath, "-style", "mma", "-open", "0.25"}, nil, &stdout, &stderr)
+	code := clikit.Run([]*clikit.Command{moctgCommand}, []string{"gen", "mesh", "boxing", "-o", outPath, "-style", "mma", "-open", "0.25"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}

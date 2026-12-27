@@ -20,11 +20,14 @@ import (
 
 var MeshwatchtowerCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshwatchtower",
-	Summary: "Generate procedural outpost watchtower GLBs (wooden, firelookout, military, medieval, prison, scifi), and guard towers: military steel, a frontier fort tower and a sci-fi perimeter tower",
+	Summary: "Generate procedural outpost watchtower GLBs (wooden, firelookout, military, medieval, prison, scifi), and guard towers: military steel, a frontier fort tower and a sci-fi perimeter tower, and lookout posts: a timber cabin on a braced tower and a scrap metal one",
 	Define:  mwtwDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"military-steel", "military"}, {"frontier", "frontier"}, {"scifi-guard", "scifi"}},
 	Command: mgdtCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"lookout", "lookout"}, {"scrap", "scrap"}},
+	Command: WatchpostCommand,
 })
 
 const (

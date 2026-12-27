@@ -1,4 +1,4 @@
-package meshbar
+package meshta
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshBarCounterAllStylesAndGeometry(t *testing.T) {
@@ -199,8 +201,8 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "barcounter",
+	if code := clikit.Run([]*clikit.Command{mbrcnCommand}, []string{
+		"gen", "mesh", "tavernbar",
 		"-style", "pub",
 		"-width", "3.8",
 		"-depth", "1.3",
@@ -211,7 +213,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outPub,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh barcounter pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tavernbar pub exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mbrcnResult
@@ -243,8 +245,8 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 	outSaloon := filepath.Join(dir, "saloon.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"gen", "mesh", "barcounter",
+	if code := clikit.Run([]*clikit.Command{mbrcnCommand}, []string{
+		"gen", "mesh", "tavernbar",
 		"-style", "saloon",
 		"-width", "3.4",
 		"-depth", "1.2",
@@ -253,7 +255,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 		"-lit=false",
 		"-o", outSaloon,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh barcounter saloon exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh tavernbar saloon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSaloon) ||
 		!strings.Contains(stdout.String(), "style=saloon") ||
@@ -271,19 +273,19 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 
 	// Usage error cases.
 	badCases := [][]string{
-		{"gen", "mesh", "barcounter"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "extra"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-style", "tiki"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-width", "0"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-depth", "-1"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-height", "0"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "-1"},
-		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "6"},
+		{"gen", "mesh", "tavernbar"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-style", "tiki"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-width", "0"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-depth", "-1"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-height", "0"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-stools", "-1"},
+		{"gen", "mesh", "tavernbar", "-o", filepath.Join(dir, "bad.glb"), "-stools", "6"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mbrcnCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, ExitUsage, code, stderr.String())
 		}
 	}

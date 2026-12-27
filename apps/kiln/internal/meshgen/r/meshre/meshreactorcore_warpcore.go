@@ -1,4 +1,4 @@
-package meshwa
+package meshre
 
 import (
 	"errors"
@@ -29,16 +29,16 @@ const (
 	mwrcTubeSegs      = 12
 )
 
-var MeshwarpcoreCommand = &clikit.Command{
-	Name:    "meshwarpcore",
-	Summary: "Generate procedural starship warp-core column, singularity, tokamak, quantum, industrial, and critical reactor GLBs",
-	Define:  mwrcDefine,
+// mwrcCommand builds the warp-column, singularity, ring-tokamak, quantum, industrial and critical styles of kiln gen mesh reactorcore, the models kiln gen mesh warpcore made before it was merged into reactorcore.
+var mwrcCommand = &clikit.Command{
+	Name:   "meshreactorcore",
+	Define: mwrcDefine,
 }
 
 type mwrcResult struct {
 	clikit.Result
 	Output      string     `json:"output"`
-	Preset      string     `json:"preset"`
+	Style       string     `json:"style"`
 	Scale       float64    `json:"scale"`
 	Rings       int        `json:"rings"`
 	Lit         bool       `json:"lit"`
@@ -99,11 +99,11 @@ func mwrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh warpcore takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh reactorcore takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh warpcore needs -o <output.glb>")
+			return clikit.Usagef("gen mesh reactorcore needs -o <output.glb>")
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
@@ -154,9 +154,9 @@ func mwrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mwrcResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshwarpcore"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshreactorcore"},
 			Output:      outPath,
-			Preset:      opts.preset,
+			Style:       opts.preset,
 			Scale:       mwrcRound4(opts.scale),
 			Rings:       opts.rings,
 			Lit:         opts.lit,
@@ -172,8 +172,8 @@ func mwrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			BoundsMax:   rep.boundsMax,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, scale=%.2f, rings=%d, lit=%t, color=%s, finish=%s, verts=%d, tris=%d, submeshes=%d)\n",
-				doc.Output, doc.Preset, doc.Scale, doc.Rings, doc.Lit, doc.Color, doc.Finish,
+			fmt.Fprintf(a.Stdout, "%s (style=%s, scale=%.2f, rings=%d, lit=%t, color=%s, finish=%s, verts=%d, tris=%d, submeshes=%d)\n",
+				doc.Output, doc.Style, doc.Scale, doc.Rings, doc.Lit, doc.Color, doc.Finish,
 				doc.Vertices, doc.Triangles, doc.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -369,7 +369,7 @@ func mwrcBuildScene(opts mwrcOptions) (*scenemodel.Built, mwrcReport, error) {
 	case "critical":
 		mwrcBuildCritical(ms, opts, rng)
 	default:
-		return nil, mwrcReport{}, fmt.Errorf("gen mesh warpcore: unsupported style %q", opts.preset)
+		return nil, mwrcReport{}, fmt.Errorf("gen mesh reactorcore: unsupported style %q", opts.preset)
 	}
 
 	mwrcScaleAndGround(ms, opts.scale)
@@ -524,13 +524,13 @@ func mwrcBuildScene(opts mwrcOptions) (*scenemodel.Built, mwrcReport, error) {
 		})
 	}
 	if len(parts) == 0 {
-		return nil, mwrcReport{}, errors.New("gen mesh warpcore: generated empty scene")
+		return nil, mwrcReport{}, errors.New("gen mesh reactorcore: generated empty scene")
 	}
 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("warpcore_" + opts.preset)
 	if err := root.AddChild(node); err != nil {
-		return nil, mwrcReport{}, fmt.Errorf("gen mesh warpcore: build scene graph: %w", err)
+		return nil, mwrcReport{}, fmt.Errorf("gen mesh reactorcore: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -595,21 +595,21 @@ func mwrcWriteGLB(outPath string, opts mwrcOptions) (mwrcReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwrcReport{}, fmt.Errorf("gen mesh warpcore: export glb: %w", err)
+		return mwrcReport{}, fmt.Errorf("gen mesh reactorcore: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mwrcReport{}, fmt.Errorf("gen mesh warpcore: mkdir: %w", err)
+		return mwrcReport{}, fmt.Errorf("gen mesh reactorcore: mkdir: %w", err)
 	}
 	if err := mwrcWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mwrcReport{}, fmt.Errorf("gen mesh warpcore: write %s: %w", outPath, err)
+		return mwrcReport{}, fmt.Errorf("gen mesh reactorcore: write %s: %w", outPath, err)
 	}
 	return rep, nil
 }
 
 func mwrcWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshwarpcore-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".meshreactorcore-*.tmp")
 	if err != nil {
 		return err
 	}

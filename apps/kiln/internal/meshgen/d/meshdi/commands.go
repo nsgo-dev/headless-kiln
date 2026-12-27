@@ -8,7 +8,6 @@ var Generators = []*clikit.Command{
 	MeshdiceCommand,
 	MeshdinerboothCommand,
 	MeshdiningchairCommand,
-	MeshdiningtableCommand,
 	MeshdisplaycaseCommand,
 	MeshdisplayrackCommand,
 	MeshdistilleryCommand,

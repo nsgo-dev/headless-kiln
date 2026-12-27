@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshla"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -26,11 +27,14 @@ const (
 	mstlMaxScale      = 10.0
 )
 
-var MeshstreetlampCommand = &clikit.Command{
+var MeshstreetlampCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshstreetlamp",
-	Summary: "Generate procedural urban streetlamp and highway light-pole GLBs (victorian, highway, boulevard, modern, stadium, cyber)",
+	Summary: "Generate procedural urban streetlamp and highway light-pole GLBs (victorian, highway, boulevard, modern, stadium, cyber), and two plain street lights with a colour and glow of your own",
 	Define:  mstlDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"gooseneck", "streetlamp"}, {"scifi-mast", "scifi"}},
+	Command: meshla.LampCommand,
+})
 
 type mstlOptions struct {
 	preset string

@@ -204,7 +204,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "gen" || doc.Output != outResearch ||
-		doc.Style != "research" || !doc.Arms || !doc.Lit ||
+		doc.Style != "research-submersible" || !doc.Arms || !doc.Lit ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -224,8 +224,8 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		t.Fatalf("expected 7 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for bathysphere and rover styles.
-	for _, style := range []string{"bathysphere", "rover"} {
+	// Plain text run for bathysphere and rov-pod styles.
+	for _, style := range []string{"bathysphere", "rov-pod"} {
 		outPath := filepath.Join(dir, style+".glb")
 		stdout.Reset()
 		stderr.Reset()
@@ -268,7 +268,7 @@ func TestMeshSubmersibleCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "submarine", "-style", "research-submersible", "-length", "25", "-o", outPath},
 		{"gen", "mesh", "submarine", "-style", "research-submersible", "-height", "0.5", "-o", outPath},
 		{"gen", "mesh", "submarine", "-style", "research-submersible", "-height", "15", "-o", outPath},
-		{"gen", "mesh", "submarine", "-style", "rover", "-cradle=false", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "rov-pod", "-cradle=false", "-o", outPath},
 	}
 
 	for _, args := range cases {

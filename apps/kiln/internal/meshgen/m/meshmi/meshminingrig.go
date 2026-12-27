@@ -8,13 +8,17 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/w/meshwe"
 )
 
-var MeshminingrigCommand = &clikit.Command{
+var MeshminingrigCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshminingrig",
-	Summary: "Generate procedural mining rig GLBs (bucketwheel, headframe, drillrig, scifi, stampmill) with multi-material PBR",
+	Summary: "Generate procedural mining rig GLBs (bucketwheel, headframe, drillrig, scifi, stampmill) with multi-material PBR, and a timber mine shaft headframe",
 	Define:  mmngDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"timber-headframe", "mineshaft"}},
+	Command: meshwe.MineshaftCommand,
+})
 
 type mmngResult struct {
 	clikit.Result
@@ -43,7 +47,7 @@ func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "mining rig `style`: bucketwheel, headframe, drillrig, scifi, or stampmill")
+	fs.StringVar(&preset, "style", defaults.Preset, "mining rig `style`: bucketwheel, headframe, drillrig, scifi, or stampmill; kiln gen mesh drillrig is the full version of drillrig, and kiln gen mesh crusher -style stamp makes an open stamp mill")
 	fs.Float64Var(&length, "length", defaults.Length, "overall rig `length` in meters (0 = style default)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall rig `width` in meters (0 = style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall rig `height` in meters (0 = style default)")

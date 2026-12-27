@@ -10,10 +10,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshlampCommand = &clikit.Command{
-	Name:    "meshlamp",
-	Summary: "Generate grounded game lighting prop GLBs with emissive glow materials",
-	Define:  mlampDefine,
+// LampCommand builds the plain lights kiln gen mesh lamp made before each was merged into the kind that makes the same object: the hexagonal style of kiln gen mesh lantern, the gooseneck and scifi-mast styles of streetlamp, the basket-sconce style of torch and the path-light style of bollard.
+var LampCommand = &clikit.Command{
+	Name:   "meshlantern",
+	Define: mlampDefine,
 }
 
 type mlampResult struct {
@@ -41,13 +41,14 @@ func mlampDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&glowStrength, "glow-strength", defaults.GlowStrength, "emissive intensity `factor` (>= 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
+	kind := strings.TrimPrefix(fs.Name(), "kiln ") // the generator that has these styles
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh lamp takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("%s takes no positional arguments, got %d", kind, len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh lamp needs -o <output.glb>")
+			return clikit.Usagef("%s needs -o <output.glb>", kind)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -77,7 +78,7 @@ func mlampDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mlampResult{
-			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshlamp"},
+			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshlantern"},
 			MeshLampReport: rep,
 		}
 		if !asJSON {

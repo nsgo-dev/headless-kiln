@@ -1,4 +1,4 @@
-package meshdi
+package meshban
 
 import (
 	"flag"
@@ -24,10 +24,10 @@ const (
 	mdnngDefaultSeed     = int64(1)
 )
 
-var MeshdiningtableCommand = &clikit.Command{
-	Name:    "meshdiningtable",
-	Summary: "Generate procedural medieval trestle, Victorian mahogany, and rustic tavern dining table GLBs (medieval, victorian, tavern)",
-	Define:  mdnngDefine,
+// mdnngCommand builds the medieval, victorian and tavern-benches styles of kiln gen mesh banquet, the models kiln gen mesh diningtable made before it was merged into banquet.
+var mdnngCommand = &clikit.Command{
+	Name:   "meshbanquet",
+	Define: mdnngDefine,
 }
 
 type mdnngOptions struct {
@@ -99,11 +99,11 @@ func mdnngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh diningtable takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh banquet takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh diningtable needs -o <output.glb>")
+			return clikit.Usagef("gen mesh banquet needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -150,7 +150,7 @@ func mdnngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdnngResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdiningtable"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshbanquet"},
 			mdnngReport: rep,
 		}
 		if !asJSON {
@@ -1216,7 +1216,7 @@ func mdnngBuild(opts mdnngOptions) (*scenemodel.Built, mdnngReport, error) {
 	case "tavern":
 		mdnngBuildTavern(&b, opts, rng)
 	default:
-		return nil, mdnngReport{}, fmt.Errorf("gen mesh diningtable: unknown style %q", opts.Style)
+		return nil, mdnngReport{}, fmt.Errorf("gen mesh banquet: unknown style %q", opts.Style)
 	}
 
 	// Measure raw bounds, center horizontally on X/Z, and ground minY = 0.
@@ -1295,7 +1295,7 @@ func mdnngBuild(opts mdnngOptions) (*scenemodel.Built, mdnngReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, mdnngReport{}, fmt.Errorf("gen mesh diningtable: build scene graph: %w", err)
+		return nil, mdnngReport{}, fmt.Errorf("gen mesh banquet: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1371,15 +1371,15 @@ func mdnngWriteGLB(outPath string, opts mdnngOptions) (mdnngReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: export glb: %w", err)
+		return mdnngReport{}, fmt.Errorf("gen mesh banquet: export glb: %w", err)
 	}
 
 	dir := filepath.Dir(outPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: mkdir: %w", err)
+		return mdnngReport{}, fmt.Errorf("gen mesh banquet: mkdir: %w", err)
 	}
 	if err := mdnngWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdnngReport{}, fmt.Errorf("gen mesh diningtable: write %s: %w", outPath, err)
+		return mdnngReport{}, fmt.Errorf("gen mesh banquet: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -1388,7 +1388,7 @@ func mdnngWriteGLB(outPath string, opts mdnngOptions) (mdnngReport, error) {
 
 func mdnngWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshdiningtable-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".meshbanquet-*.tmp")
 	if err != nil {
 		return err
 	}

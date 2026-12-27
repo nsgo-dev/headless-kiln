@@ -1,4 +1,4 @@
-package meshse
+package meshgu
 
 import (
 	"bytes"
@@ -11,6 +11,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshSentryBoxAllStylesAndValidity(t *testing.T) {
@@ -30,15 +32,15 @@ func TestMeshSentryBoxAllStylesAndValidity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "sentrybox",
+			code := clikit.Run([]*clikit.Command{msnbCommand}, []string{
+				"gen", "mesh", "guardbooth",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh sentrybox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh guardbooth %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msnbResult
@@ -189,7 +191,7 @@ func TestMeshSentryBoxFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("read det2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("gen mesh sentrybox output not byte-for-byte deterministic")
+		t.Fatalf("gen mesh guardbooth output not byte-for-byte deterministic")
 	}
 }
 
@@ -220,17 +222,17 @@ func TestMeshSentryBoxValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"gen", "mesh", "sentrybox"}, "needs -o"},
-		{"bad_style", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-style", "bunker"}, "-style must be"},
-		{"negative_width", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-width", "-1"}, "-width must be"},
-		{"huge_height", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-height", "99"}, "-height must be"},
-		{"extra_arg", []string{"gen", "mesh", "sentrybox", "-o", outPath, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "guardbooth"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "guardbooth", "-o", outPath, "-style", "bunker"}, "-style must be"},
+		{"negative_width", []string{"gen", "mesh", "guardbooth", "-o", outPath, "-width", "-1"}, "-width must be"},
+		{"huge_height", []string{"gen", "mesh", "guardbooth", "-o", outPath, "-height", "99"}, "-height must be"},
+		{"extra_arg", []string{"gen", "mesh", "guardbooth", "-o", outPath, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(tc.args, nil, &stdout, &stderr)
+			code := clikit.Run([]*clikit.Command{msnbCommand}, tc.args, nil, &stdout, &stderr)
 			if code == ExitOK {
 				t.Fatalf("%s unexpectedly succeeded", tc.name)
 			}

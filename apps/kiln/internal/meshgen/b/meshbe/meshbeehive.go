@@ -11,11 +11,14 @@ import (
 
 var MeshbeehiveCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbeehive",
-	Summary: "Generate procedural Langstroth, woven skep, wild, hollow-log, garden bee hotel, tiered Langstroth, sheltered skep, and top-bar beehive GLBs",
+	Summary: "Generate procedural Langstroth, woven skep, wild, hollow-log, garden bee hotel, tiered Langstroth, sheltered skep, and top-bar beehive GLBs, and beekeeping sets: an apiary of two Langstroth hives, skeps under a roof and a honey harvest table",
 	Define:  mbhvDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"tiered-langstroth", "langstroth"}, {"sheltered-skep", "skep"}, {"topbar", "topbar"}},
 	Command: mbhbCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"apiary", "apiary"}, {"skep-shelter", "skep"}, {"harvest", "harvest"}},
+	Command: mbkpgCommand,
 })
 
 type mbhvResult struct {

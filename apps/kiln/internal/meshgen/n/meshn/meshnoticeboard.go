@@ -31,11 +31,14 @@ const (
 	mntbMaxNotices = 60
 )
 
-var MeshnoticeboardCommand = &clikit.Command{
+var MeshnoticeboardCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshnoticeboard",
-	Summary: "Generate procedural public noticeboard and shrine ema-rack GLBs (village, trailhead, shrine)",
+	Summary: "Generate procedural public noticeboard and shrine ema-rack GLBs (village, trailhead, shrine), and bounty boards: a medieval quest board, a sheriff's wanted board and a cyberpunk bounty terminal",
 	Define:  mntbDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"medieval", "medieval"}, {"western", "western"}, {"cyberpunk", "cyberpunk"}},
+	Command: mbnbCommand,
+})
 
 type mntbOptions struct {
 	Style   string

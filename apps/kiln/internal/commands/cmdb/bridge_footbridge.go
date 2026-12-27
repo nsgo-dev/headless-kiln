@@ -1,4 +1,4 @@
-package meshfo
+package cmdb
 
 import (
 	"flag"
@@ -11,10 +11,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshfootbridgeCommand = &clikit.Command{
-	Name:    "meshfootbridge",
-	Summary: "Generate modular game footbridges and catwalks (wood, stone, rope, catwalk, japanese)",
-	Define:  mfbrDefine,
+// mfbrCommand builds the wood-footbridge, stone-footbridge, rope, grated-catwalk and japanese styles of kiln gen mesh bridge, the models kiln gen mesh footbridge made before it was merged into bridge.
+var mfbrCommand = &clikit.Command{
+	Name:   "bridge",
+	Define: mfbrDefine,
 }
 
 type mfbrResult struct {
@@ -43,16 +43,16 @@ func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&archHeight, "arch-height", defaults.ArchHeight, "mid-span arch rise or rope sag `height` in meters (0..3)")
 	fs.BoolVar(&railings, "railings", defaults.Railings, "include side railings or parapet walls")
 	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "optional deck material `color` in #RRGGBB hex")
-	fs.StringVar(&railColor, "rail-color", defaults.RailColor, "optional railing material `color` in #RRGGBB hex")
+	fs.StringVar(&railColor, "railing-color", defaults.RailColor, "optional railing material `color` in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh footbridge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh footbridge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bridge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -88,7 +88,7 @@ func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mfbrResult{
-			Result:               clikit.Result{Version: clikit.JSONVersion, Command: "meshfootbridge"},
+			Result:               clikit.Result{Version: clikit.JSONVersion, Command: "bridge"},
 			MeshFootbridgeReport: rep,
 		}
 		if !asJSON {

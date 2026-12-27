@@ -11,6 +11,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshSmokehouseAllStylesAndMeshValidity(t *testing.T) {
@@ -19,18 +21,20 @@ func TestMeshSmokehouseAllStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
 		name         string
 		minSubmeshes int
+		command      *clikit.Command
+		kind         string
 	}{
-		{"timber", 6},
-		{"stone", 6},
-		{"barrel", 4},
+		{"timber", 6, MeshsmokehouseCommand, "smokehouse"},
+		{"stone", 6, MeshsmokehouseCommand, "smokehouse"},
+		{"barrel", 4, BarrelSmokerCommand, "grill"},
 	}
 
 	for _, tc := range styles {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "smokehouse",
+			code := clikit.Run([]*clikit.Command{tc.command}, []string{
+				"gen", "mesh", tc.kind,
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -223,6 +227,7 @@ func TestMeshSmokehouseValidationErrors(t *testing.T) {
 		{"gen", "mesh", "smokehouse"},
 		{"gen", "mesh", "smokehouse", "-o", out, "extra"},
 		{"gen", "mesh", "smokehouse", "-o", out, "-style", "invalid"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-style", "barrel"}, // now a style of grill
 		{"gen", "mesh", "smokehouse", "-o", out, "-open", "1.5"},
 		{"gen", "mesh", "smokehouse", "-o", out, "-open", "-0.1"},
 		{"gen", "mesh", "smokehouse", "-o", out, "-width", "-1"},

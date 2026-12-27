@@ -1,4 +1,4 @@
-package mesho
+package meshbo
 
 import (
 	"errors"
@@ -19,10 +19,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshoctagonringCommand = &clikit.Command{
-	Name:    "meshoctagonring",
-	Summary: "Generate procedural MMA octagon fight cage, underground chain-link fight pit, and cyberpunk energy-barrier combat octagon GLBs",
-	Define:  moctgDefine,
+// moctgCommand builds the mma, underground and cyber-octagon styles of kiln gen mesh boxing, the models kiln gen mesh octagonring made before it was merged into boxing.
+var moctgCommand = &clikit.Command{
+	Name:   "meshboxing",
+	Define: moctgDefine,
 }
 
 const (
@@ -105,11 +105,11 @@ func moctgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh octagonring takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh boxing takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh octagonring needs -o <output.glb>")
+			return clikit.Usagef("gen mesh boxing needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -153,7 +153,7 @@ func moctgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := moctgResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshoctagonring"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshboxing"},
 			moctgReport: rep,
 		}
 		if !asJSON {
@@ -166,7 +166,7 @@ func moctgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func moctgWriteGLB(outPath string, opts moctgOptions) (moctgReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return moctgReport{}, errors.New("gen mesh octagonring: output path is required")
+		return moctgReport{}, errors.New("gen mesh boxing: output path is required")
 	}
 	built, rep, err := moctgBuildScene(opts)
 	if err != nil {
@@ -174,13 +174,13 @@ func moctgWriteGLB(outPath string, opts moctgOptions) (moctgReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return moctgReport{}, fmt.Errorf("gen mesh octagonring: export glb: %w", err)
+		return moctgReport{}, fmt.Errorf("gen mesh boxing: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return moctgReport{}, fmt.Errorf("gen mesh octagonring: mkdir: %w", err)
+		return moctgReport{}, fmt.Errorf("gen mesh boxing: mkdir: %w", err)
 	}
 	if err := moctgWriteFileAtomic(outPath, glbBytes); err != nil {
-		return moctgReport{}, fmt.Errorf("gen mesh octagonring: write %s: %w", outPath, err)
+		return moctgReport{}, fmt.Errorf("gen mesh boxing: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -330,7 +330,7 @@ func moctgBuildScene(opts moctgOptions) (*scenemodel.Built, moctgReport, error) 
 	case moctgStyleMMA, moctgStyleUnderground, moctgStyleCyber:
 		moctgBuildArena(b, opts, spec)
 	default:
-		return nil, moctgReport{}, fmt.Errorf("gen mesh octagonring: unsupported style %q", opts.Style)
+		return nil, moctgReport{}, fmt.Errorf("gen mesh boxing: unsupported style %q", opts.Style)
 	}
 
 	slots := moctgStyleSlots(b, opts)
@@ -421,7 +421,7 @@ func moctgBuildScene(opts moctgOptions) (*scenemodel.Built, moctgReport, error) 
 	nodeName := "octagon_ring_" + opts.Style
 	node := scene3d.NewNode(nodeName)
 	if err := root.AddChild(node); err != nil {
-		return nil, moctgReport{}, fmt.Errorf("gen mesh octagonring: build scene graph: %w", err)
+		return nil, moctgReport{}, fmt.Errorf("gen mesh boxing: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{

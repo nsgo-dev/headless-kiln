@@ -1,4 +1,4 @@
-package meshwa
+package meshre
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshWarpCoreAllPresets(t *testing.T) {
@@ -32,8 +34,8 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "warpcore",
+			code := clikit.Run([]*clikit.Command{mwrcCommand}, []string{
+				"gen", "mesh", "reactorcore",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +49,7 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Color != tc.defaultColor || doc.Finish != tc.defaultFinish {
@@ -148,8 +150,8 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "core_b.glb")
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{
-			"gen", "mesh", "warpcore",
+		if code := clikit.Run([]*clikit.Command{mwrcCommand}, []string{
+			"gen", "mesh", "reactorcore",
 			"-style", "column",
 			"-scale", "1.5",
 			"-rings", "9",
@@ -161,7 +163,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed (%s): %d stderr=%s", out, code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "preset=column") ||
+		if !strings.Contains(stdout.String(), "style=column") ||
 			!strings.Contains(stdout.String(), "rings=9") ||
 			!strings.Contains(stdout.String(), "color=emerald") ||
 			!strings.Contains(stdout.String(), "finish=white") {
@@ -200,8 +202,8 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 	// Verify -lit=false turns off emissive cleanly via CLI.
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "warpcore",
+	if code := clikit.Run([]*clikit.Command{mwrcCommand}, []string{
+		"gen", "mesh", "reactorcore",
 		"-style", "critical",
 		"-lit=false",
 		"-color", "amber",
@@ -225,20 +227,20 @@ func TestMeshWarpCoreCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "warpcore"},
-		{"gen", "mesh", "warpcore", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-scale", "0", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-scale", "-1.5", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-rings", "3", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-rings", "11", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-color", "magenta", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-finish", "wood", "-o", outPath},
+		{"gen", "mesh", "reactorcore"},
+		{"gen", "mesh", "reactorcore", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-rings", "3", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-rings", "11", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-color", "magenta", "-o", outPath},
+		{"gen", "mesh", "reactorcore", "-finish", "wood", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mwrcCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}

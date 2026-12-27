@@ -29,11 +29,14 @@ const (
 	mbnqEmissiveScale = float32(3.2)
 )
 
-var MeshbanquetCommand = &clikit.Command{
+var MeshbanquetCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbanquet",
-	Summary: "Generate a procedural medieval great-hall banquet table setpiece GLB (royal, viking, tavern, gothic, outdoor, round)",
+	Summary: "Generate procedural laid table GLBs: great-hall banquet tables with a chosen number of seats (royal, viking, tavern, gothic, outdoor, round), and dining tables laid for one meal (medieval trestle, Victorian mahogany, tavern planks with benches)",
 	Define:  mbnqDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"medieval", "medieval"}, {"victorian", "victorian"}, {"tavern-benches", "tavern"}},
+	Command: mdnngCommand,
+})
 
 type mbnqOptions struct {
 	Preset  string

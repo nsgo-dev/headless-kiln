@@ -1,4 +1,4 @@
-package meshbo
+package meshn
 
 import (
 	"errors"
@@ -30,10 +30,10 @@ const (
 	mbnbMaxDim     = 10.0
 )
 
-var MeshbountyboardCommand = &clikit.Command{
-	Name:    "meshbountyboard",
-	Summary: "Generate procedural RPG quest notice board, sheriff wanted board, and cyberpunk bounty terminal GLBs (medieval, western, cyberpunk)",
-	Define:  mbnbDefine,
+// mbnbCommand builds the medieval, western and cyberpunk styles of kiln gen mesh noticeboard, the models kiln gen mesh bountyboard made before it was merged into noticeboard.
+var mbnbCommand = &clikit.Command{
+	Name:   "meshnoticeboard",
+	Define: mbnbDefine,
 }
 
 type mbnbOptions struct {
@@ -93,11 +93,11 @@ func mbnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh bountyboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh noticeboard takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh bountyboard needs -o <output.glb>")
+			return clikit.Usagef("gen mesh noticeboard needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -134,7 +134,7 @@ func mbnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mbnbResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshbountyboard"},
+			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshnoticeboard"},
 			mbnbReport: rep,
 		}
 		if !asJSON {
@@ -1356,7 +1356,7 @@ func mbnbBuild(opts mbnbOptions) (*scenemodel.Built, mbnbReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bountyboard")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbnbReport{}, fmt.Errorf("gen mesh bountyboard: build scene graph: %w", err)
+		return nil, mbnbReport{}, fmt.Errorf("gen mesh noticeboard: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1434,7 +1434,7 @@ func mbnbCleanVec3(v [3]float64) [3]float64 {
 
 func mbnbWriteGLB(outPath string, opts mbnbOptions) (mbnbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbnbReport{}, errors.New("gen mesh bountyboard: output path is required")
+		return mbnbReport{}, errors.New("gen mesh noticeboard: output path is required")
 	}
 
 	built, rep, err := mbnbBuild(opts)
@@ -1444,14 +1444,14 @@ func mbnbWriteGLB(outPath string, opts mbnbOptions) (mbnbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbnbReport{}, fmt.Errorf("gen mesh bountyboard: export glb: %w", err)
+		return mbnbReport{}, fmt.Errorf("gen mesh noticeboard: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbnbReport{}, fmt.Errorf("gen mesh bountyboard: mkdir: %w", err)
+		return mbnbReport{}, fmt.Errorf("gen mesh noticeboard: mkdir: %w", err)
 	}
 	if err := mbnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbnbReport{}, fmt.Errorf("gen mesh bountyboard: write %s: %w", outPath, err)
+		return mbnbReport{}, fmt.Errorf("gen mesh noticeboard: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -1460,7 +1460,7 @@ func mbnbWriteGLB(outPath string, opts mbnbOptions) (mbnbReport, error) {
 
 func mbnbWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbountyboard-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".meshnoticeboard-*.tmp")
 	if err != nil {
 		return err
 	}

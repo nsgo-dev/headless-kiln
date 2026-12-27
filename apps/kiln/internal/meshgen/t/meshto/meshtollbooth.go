@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/w/meshwa"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -46,11 +47,14 @@ const (
 	mtlbtMaxHeight = 10.0
 )
 
-var MeshtollboothCommand = &clikit.Command{
+var MeshtollboothCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshtollbooth",
-	Summary: "Generate procedural highway toll plaza booth, automated ETC/coin-basket lane, and customs inspection booth GLBs",
+	Summary: "Generate procedural highway toll plaza booth, automated ETC/coin-basket lane, and customs inspection booth GLBs, and a medieval tollgate house with a boom",
 	Define:  mtlbtDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"tollgate", "tollgate"}},
+	Command: meshwa.WatchpostCommand,
+})
 
 type mtlbtOptions struct {
 	Style    string

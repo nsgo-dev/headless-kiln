@@ -27,11 +27,14 @@ const (
 	mtnktDefaultSeed    = int64(1)
 )
 
-var MeshtanktruckCommand = &clikit.Command{
+var MeshtanktruckCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshtanktruck",
-	Summary: "Generate procedural stainless fuel tanker semi-truck, airport jet-fuel refueler bowser, and municipal water-spray tanker truck GLBs",
+	Summary: "Generate procedural stainless fuel tanker semi-truck, airport jet-fuel refueler bowser and municipal water-spray tanker truck GLBs, and tank trailers without a truck: a highway semi-trailer, a towed airfield fuel bowser and a sci-fi cryo-propellant trailer",
 	Define:  mtnktDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"highway-trailer", "highway"}, {"airfield-trailer", "airfield"}, {"cryo-trailer", "cryo"}},
+	Command: mfltkCommand,
+})
 
 type mtnktOptions struct {
 	Style   string
