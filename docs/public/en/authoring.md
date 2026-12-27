@@ -185,7 +185,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex brickwall` | `texbrick` |
 | `gen tex cobblestone` | `texcobble` |
 | `gen tex cobblestreet` | `texcobblewet` and `texwetcobble` |
-| `gen tex ceramic` | `textile` |
+| `gen tex ceramic` | `textile` and `texceramicgrid` |
 | `gen tex water` | `texwaternormal` |
 | `gen tex foliagecard` | `texfoliage` |
 | `gen tex spark` | `texradial` |
@@ -220,13 +220,11 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh helipad` | `meshhelipadprop` |
 | `gen kit lighthouse` | `harbor` |
 | `gen tex acoustic` | `texacousticfoam` and `texacoustictile` |
-| `gen tex denimtwill` | `texdenimfabric` |
 | `gen tex quilt` | `texleatherquilt` and `texquiltedleather` |
 | `gen tex tatami` | `textatamiweave` |
 | `gen tex knit` | `texknitwool` |
 | `gen tex parquet` | `texparquetwood` |
-| `gen tex roof` | `texroofing` and `texslateroof` |
-| `gen tex barkbirch` | `texbirch` |
+| `gen tex roof` | `texroofing`, `texslateroof` and `texterracottaroof` |
 | `gen tex scale` | `texscales` and `texscalesarmor` |
 | `gen tex wood` | `texwoodgrain` and `texwoodplank` |
 | `gen tex warning` | `texstripes` |
@@ -280,17 +278,34 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex scifi` | `texpanel` |
 | `gen tex perforatedmetal` | `texperforatedsteel` |
 | `gen tex rustysteel` | `texrustplate` |
-| `gen tex marbleslab` | `texmarblevein` |
-| `gen tex sanddunes` | `texsanddune` |
-| `gen tex mossyrock` | `texmossrock` |
+| `gen tex mossyrock` | `texmossrock` and `texmossystone` |
 | `gen tex terracotta` | `texterracottatile` |
 | `gen tex stucco` | `texstuccowall` |
 | `gen tex terrazzo` | `texterrazzotile` |
 | `gen tex cork` | `texcorkboard` |
-| `gen tex copper` | `texcopperpatina` |
-| `gen tex asphalt` | `texasphaltstripe` |
-| `gen tex agedconcrete` | `texconcreteform` |
-| `gen tex barkpine` | `texpinebark` |
+| `gen tex copper` | `texcopperpatina` and `texpatina` |
+| `gen tex asphalt` | `texasphaltstripe`, `texcrackedasphalt` and `texwetasphalt` |
+| `gen tex basalt` | `texbasaltcolumn` |
+| `gen tex lava` | `texlavaflow` |
+| `gen tex shingle` | `texwoodshingles` |
+| `gen tex canvas` | `texcanvasfabric` |
+| `gen tex denim` | `texdenimtwill` and `texdenimfabric` |
+| `gen tex granite` | `texgranitepolish` |
+| `gen tex louver` | `texventlouver` |
+| `gen tex knurl` | `texknurling` |
+| `gen tex mud` | `texmuddyground` |
+| `gen tex leather` | `texleatherstitch` |
+| `gen tex carpet` | `texcarpetpersian` |
+| `gen tex bark` | `texbarkpine`, `texbarkbirch`, `texmossybark`, `texbirch` and `texpinebark` |
+| `gen tex honeycomb` | `texcarbonhoneycomb` and `texhexmesh` |
+| `gen tex marble` | `texmarbleslab` and `texmarblevein` |
+| `gen tex concrete` | `texagedconcrete`, `texwetconcrete` and `texconcreteform` |
+| `gen tex plaster` | `texdamagedplaster` and `texplastercrack` |
+| `gen tex slate` | `texslatefloor` and `texslatecliff` |
+| `gen tex sandstone` | `texsandstonewall` |
+| `gen tex sand` | `texsanddunes` and `texsanddune` |
+| `gen tex snow` | `texsnowtrack` and `texsnowdrift` |
+| `gen tex bamboo` | `texbamboomat` |
 | `gen tex rattan` | `texwovenrattan` |
 | `gen tex burlap` | `texwovenburlap` |
 | `gen tex velvet` | `texfabricvelvet` |

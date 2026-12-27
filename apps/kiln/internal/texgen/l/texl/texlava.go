@@ -12,14 +12,18 @@ import (
 
 var TexlavaCommand = &clikit.Command{
 	Name:    "texlava",
-	Summary: "Synthesize seamless tileable volcanic magma, cracked basalt crust, and emissive molten fissure textures",
+	Summary: "Synthesize seamless tileable volcanic lava: magma, cracked basalt crust and an emissive map of its molten fissures, or five PBR maps of glowing magma fissures, ropey pahoehoe folds and a glassy obsidian flow",
 	Define:  tlvaDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tlvaResult struct {
 	clikit.Result
 	mediatexmagic.TexLavaReport
 }
+
+// tlvaVariants are the generators merged into gen tex lava.
+var tlvaVariants = []clikit.Variant{tlvfvVariant}
 
 func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -48,10 +52,17 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&emissiveOnly, "emissive", false, "output pure emissive map (black cooled crust, vivid glowing magma veins)")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale heightmap (raised basalt plates, recessed molten fissures)")
 	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLavaSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output lava texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output lava texture PNG `file`; with a style other than "+strings.Join(mediatexmagic.ListTexLavaModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tlvaVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -67,7 +78,7 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexLavaMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexmagic.ListTexLavaModes(), tlvaVariants...), ", "), modeStr)
 		}
 		if err := tlvaCheckIntRange("width", width, mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim); err != nil {
 			return err

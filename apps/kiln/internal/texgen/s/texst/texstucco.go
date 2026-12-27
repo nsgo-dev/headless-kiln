@@ -12,7 +12,7 @@ import (
 
 var TexstuccoCommand = &clikit.Command{
 	Name:    "texstucco",
-	Summary: "Synthesize seamless procedural Mediterranean lime plaster, Tuscan terracotta stucco, desert adobe clay, weathered render, and Venetian marmorino PBR textures",
+	Summary: "Synthesize seamless procedural Mediterranean lime plaster, Tuscan terracotta stucco, desert adobe clay, weathered render, and Venetian marmorino PBR textures; kiln gen tex plaster makes cracked and broken wall plaster",
 	Define:  tstcDefine,
 	Out:     clikit.OutByStyle,
 }

@@ -12,7 +12,7 @@ import (
 
 var TexgravelCommand = &clikit.Command{
 	Name:    "texgravel",
-	Summary: "Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, beach shingle, crushed-limestone driveway, pea-shingle path and rail ballast PBR maps",
+	Summary: "Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, beach shingle, crushed-limestone driveway, pea-shingle path and rail ballast PBR maps; kiln gen tex pebble makes more rounded stones",
 	Define:  tgrvDefine,
 	Out:     clikit.OutByStyle,
 }

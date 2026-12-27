@@ -12,14 +12,18 @@ import (
 
 var TexleatherCommand = &clikit.Command{
 	Name:    "texleather",
-	Summary: "Synthesize seamless procedural pebbled full-grain leather, crocodile hide, stitched saddle leather, and suede PBR textures",
+	Summary: "Synthesize seamless procedural pebbled full-grain leather, crocodile hide, stitched saddle leather and suede, or five PBR maps of stitched leather panels: saddle seams, pebbled jacket and distressed flight jacket; kiln gen tex suede has nap and scuff controls",
 	Define:  tltrDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tltrResult struct {
 	clikit.Result
 	mediatexmagic.TexLeatherReport
 }
+
+// tltrVariants are the generators merged into gen tex leather.
+var tltrVariants = []clikit.Variant{tlthsVariant}
 
 func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -44,10 +48,17 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexLeatherWear, fmt.Sprintf("distress creases, scuff lightening, and patina `wear` (%g..%g)", mediatexmagic.MinTexLeatherWear, mediatexmagic.MaxTexLeatherWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of color albedo")
 	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexLeatherSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output leather texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output leather texture PNG `file`; with a style other than "+strings.Join(mediatexmagic.ListTexLeatherModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tltrVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -60,7 +71,7 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexLeatherMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexmagic.ListTexLeatherModes(), tltrVariants...), ", "), modeStr)
 		}
 		preset, err := mediatexmagic.ParseTexLeatherPreset(presetStr)
 		if err != nil {

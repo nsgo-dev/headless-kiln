@@ -12,14 +12,18 @@ import (
 
 var TexcarpetCommand = &clikit.Command{
 	Name:    "texcarpet",
-	Summary: "Synthesize seamless procedural hotel corridor carpet, Persian rug, tatami mat, plush shag, and ceremonial runner PBR textures",
+	Summary: "Synthesize seamless procedural hotel corridor carpet, Persian rug, tatami mat, plush shag and ceremonial runner, or five PBR maps of a Persian medallion carpet, tribal kilim rug and royal hall runner",
 	Define:  tcrpCarpetDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tcrpCarpetResult struct {
 	clikit.Result
 	mediaexr.TexCarpetReport
 }
+
+// tcrpCarpetVariants are the generators merged into gen tex carpet.
+var tcrpCarpetVariants = []clikit.Variant{tcrppVariant}
 
 func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -46,10 +50,17 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexCarpetWear, fmt.Sprintf("traffic-path fading and pile compression `wear` (%g..%g)", mediaexr.MinTexCarpetWear, mediaexr.MaxTexCarpetWear))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale pile/weave heightmap instead of RGB albedo")
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCarpetSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output carpet texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output carpet texture PNG `file`; with a pattern other than "+strings.Join(mediaexr.ListTexCarpetPatterns(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "pattern", tcrpCarpetVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -62,7 +73,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 		pattern, err := mediaexr.ParseTexCarpetPattern(patternStr)
 		if err != nil {
-			return clikit.Usagef("-pattern: %v", err)
+			return clikit.Usagef("-pattern must be one of %s, got %q", strings.Join(clikit.VariantValues(mediaexr.ListTexCarpetPatterns(), tcrpCarpetVariants...), ", "), patternStr)
 		}
 		preset, err := mediaexr.ParseTexCarpetPreset(presetStr)
 		if err != nil {

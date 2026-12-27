@@ -12,14 +12,18 @@ import (
 
 var TexmarbleCommand = &clikit.Command{
 	Name:    "texmarble",
-	Summary: "Synthesize seamless procedural marble, granite, travertine, and terrazzo architectural stone textures",
+	Summary: "Synthesize seamless procedural marble, granite, travertine and terrazzo stone, or five PBR maps of Carrara, Nero Marquina and Verde marble slabs with joints or as one jointless surface; kiln gen tex marbletile lays marble in tile patterns",
 	Define:  tmrbDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tmrbResult struct {
 	clikit.Result
 	mediatexnormal2height.TexMarbleReport
 }
+
+// tmrbVariants are the generators merged into gen tex marble.
+var tmrbVariants = []clikit.Variant{tmrbsVariant, tmrbvVariant}
 
 func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -50,10 +54,17 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&veinColor, "vein", "", "optional vein or aggregate `#RRGGBB` hex color override")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map with recessed veins and pores")
 	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMarbleSeed, "deterministic RNG `seed`")
-	fs.StringVar(&out, "o", "", "output stone texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output stone texture PNG `file`; with a pattern other than "+strings.Join(mediatexnormal2height.ListTexMarblePatterns(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "pattern", tmrbVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -66,7 +77,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		pattern, err := mediatexnormal2height.ParseTexMarblePattern(patternStr)
 		if err != nil {
-			return clikit.Usagef("-pattern: %v", err)
+			return clikit.Usagef("-pattern must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexnormal2height.ListTexMarblePatterns(), tmrbVariants...), ", "), patternStr)
 		}
 		preset, err := mediatexnormal2height.ParseTexMarblePreset(presetStr)
 		if err != nil {

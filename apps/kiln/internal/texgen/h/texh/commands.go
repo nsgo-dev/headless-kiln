@@ -7,7 +7,6 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	TexherringboneCommand,
 	TexhexgridCommand,
-	TexhexmeshCommand,
 	TexhexpaverCommand,
 	TexhologramCommand,
 	TexhologridCommand,

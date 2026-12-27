@@ -12,14 +12,18 @@ import (
 
 var TexsnowCommand = &clikit.Command{
 	Name:    "texsnow",
-	Summary: "Synthesize seamless tileable procedural fresh powder snow, wind-swept alpine drifts, packed trail footprints, and road slush PBR or height textures",
+	Summary: "Synthesize seamless tileable procedural fresh powder snow, wind-swept alpine drifts, packed trail footprints and road slush, or five PBR maps of tire tracks, groomed corduroy, a boot-trampled trail, wind-sculpted snowdrifts, sun crust and trodden slush",
 	Define:  tsnwDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tsnwResult struct {
 	clikit.Result
 	mediatexspecaa.TexSnowReport
 }
+
+// tsnwVariants are the generators merged into gen tex snow.
+var tsnwVariants = []clikit.Variant{tsntkVariant, tsndfVariant}
 
 func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -46,10 +50,17 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mediatexspecaa.DefaultTexSnowDepth, fmt.Sprintf("shadow and height relief `contrast` (%g..%g)", mediatexspecaa.MinTexSnowDepth, mediatexspecaa.MaxTexSnowDepth))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (drift crests bright, shadow troughs and footprints dark)")
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSnowSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output snow texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output snow texture PNG `file`; with a mode other than "+strings.Join(mediatexspecaa.ListTexSnowModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", tsnwVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -62,7 +73,7 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexspecaa.ParseTexSnowMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexspecaa.ListTexSnowModes(), tsnwVariants...), ", "), modeStr)
 		}
 		preset, err := mediatexspecaa.ParseTexSnowPreset(presetStr)
 		if err != nil {

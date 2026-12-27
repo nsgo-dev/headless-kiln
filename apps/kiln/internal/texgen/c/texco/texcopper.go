@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -37,7 +38,7 @@ var txcpPresetNames = []string{
 
 var TexcopperCommand = &clikit.Command{
 	Name:    "texcopper",
-	Summary: "Synthesize seamless procedural hammered copper, verdigris oxidized roof sheets, riveted bronze plates, and brushed rose-copper PBR maps",
+	Summary: "Synthesize seamless procedural hammered copper, verdigris oxidized roof sheets, riveted bronze plates, brushed rose-copper and copper with a verdigris patina as roof, cast bronze or riveted hull PBR maps",
 	Define:  txcpDefine,
 	Out:     clikit.OutMaps,
 }
@@ -127,6 +128,9 @@ type txcpSample struct {
 	roughness float64
 }
 
+// txcpVariants are the generators merged into gen tex copper.
+var txcpVariants = []clikit.Variant{tptnaVariant}
+
 func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath   string
@@ -140,7 +144,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
+	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+"; no metallic.png with "+strings.Join(tptnaStyleNames, ", ")+" (required)")
 	fs.StringVar(&presetStr, "style", txcpDefaultPresetName, "copper material `style` ("+strings.Join(txcpPresetNames, ", ")+"), or standing-seam (oxidized standing-seam roof sheets), boiler-plate (hammered riveted boiler plates) or statue (patinated cast statue bronze)")
 	size := clikit.SizeVar(fs, txcpDefaultSize, txcpMinSize, txcpMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with standing-seam, boiler-plate and statue)", txcpMinSize, txcpMaxSize, tcprpMinSize, tcprpMaxSize)
@@ -151,8 +155,12 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&repeat, "repeat", tcprpDefaultRepeat, fmt.Sprintf("with standing-seam, boiler-plate and statue, panel, plate, or casting pattern `repeats` per tile (%d..%d)", tcprpMinRepeat, tcprpMaxRepeat))
 	fs.StringVar(&tint, "tint", "verdigris", "with standing-seam, boiler-plate and statue, metal alloy and patina `tint` ("+strings.Join(tcprpTints, ", ")+")")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", txcpVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex copper takes no positional arguments, got %d", len(args))
 		}
@@ -177,7 +185,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg, ok := txcpLookupPreset(presetStr)
 		if !ok {
-			return clikit.Usagef("-style must be one of %s, %s, got %q", strings.Join(txcpPresetNames, ", "), strings.Join(txcpPatinaNames, ", "), presetStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(txcpPresetNames, txcpPatinaNames), txcpVariants...), ", "), presetStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

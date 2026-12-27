@@ -12,14 +12,18 @@ import (
 
 var TexshingleCommand = &clikit.Command{
 	Name:    "texshingle",
-	Summary: "Synthesize seamless procedural cedar wood shake, asphalt, mossy cabin, and diamond slate roof shingle PBR textures",
+	Summary: "Synthesize seamless procedural cedar wood shake, asphalt, mossy cabin and diamond slate roof shingles, or five PBR maps of weathered split-cedar shakes, tapered red-cedar shingles and moss-crested scalloped wood shingles; kiln gen tex roof makes other roof coverings",
 	Define:  tshgDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tshgResult struct {
 	clikit.Result
 	mediatexspecaa.TexShingleReport
 }
+
+// tshgVariants are the generators merged into gen tex shingle.
+var tshgVariants = []clikit.Variant{twdshVariant}
 
 func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -43,7 +47,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary shingle texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary shingle texture PNG `file`; with a style other than "+strings.Join(tshgPresets(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outAlbedo, "out-albedo", "", "optional companion albedo PNG `file`")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
@@ -62,8 +66,15 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&mossAmount, "moss-amount", mediatexspecaa.DefaultTexShingleMossAmount, fmt.Sprintf("damp moss and lichen growth `amount` under overhangs (%g..%g)", mediatexspecaa.MinTexShingleMossAmount, mediatexspecaa.MaxTexShingleMossAmount))
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexShingleSeed, "deterministic integer `seed` for shingle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tshgVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -76,7 +87,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexspecaa.ParseTexShinglePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tshgPresets(), ", "), presetStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tshgPresets(), tshgVariants...), ", "), presetStr)
 		}
 		if preset == mediatexspecaa.TexShinglePresetFishscale {
 			return clikit.Usagef("-style fishscale moved to kiln gen tex roof -mode fishscale, where -mode is -channel, -weathering is -wear and -moss-amount is -moss")

@@ -12,7 +12,7 @@ import (
 
 var TexsuedeCommand = &clikit.Command{
 	Name:    "texsuede",
-	Summary: "Synthesize seamless procedural brushed buckskin suede, nubuck leather, charcoal Alcantara microsuede, saddle-stitched suede panels, and distressed tactical suede PBR textures",
+	Summary: "Synthesize seamless procedural brushed buckskin suede, nubuck leather, charcoal Alcantara microsuede, saddle-stitched suede panels, and distressed tactical suede PBR textures; kiln gen tex leather makes smooth and grained leather",
 	Define:  tsudDefine,
 }
 

@@ -176,8 +176,8 @@ func TestGenSearchWholeWordsFirst(t *testing.T) {
 		query          string
 		whole, partial []string
 	}{
-		{"rug", []string{"tex/carpet", "tex/carpetpersian"}, []string{"tex/corrugated", "tex/corrugatedtin", "tex/corrugatedrust"}},
-		{"carpet", []string{"tex/carpet", "tex/carpetpersian"}, []string{"mesh/car"}},
+		{"rug", []string{"tex/carpet"}, []string{"tex/corrugated", "tex/corrugatedtin", "tex/corrugatedrust"}},
+		{"carpet", []string{"tex/carpet"}, []string{"mesh/car"}},
 	} {
 		score := map[string]int{}
 		for _, m := range cligen.Search(c.query, "") {

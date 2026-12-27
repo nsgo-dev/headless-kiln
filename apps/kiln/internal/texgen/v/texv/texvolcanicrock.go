@@ -31,7 +31,7 @@ var tvlcrTints = []string{"charcoal", "ash", "sulfur", "ember", "iron"}
 
 var TexvolcanicrockCommand = &clikit.Command{
 	Name:    "texvolcanicrock",
-	Summary: "Synthesize seamless procedural volcanic basalt lava crust, glowing magma-vein caldera rock, and fractured obsidian PBR textures",
+	Summary: "Synthesize seamless procedural volcanic basalt lava crust, glowing magma-vein caldera rock, and fractured obsidian PBR textures; kiln gen tex basalt, lava and obsidian have more of each rock",
 	Define:  tvlcrDefine,
 	Out:     clikit.OutMaps,
 }

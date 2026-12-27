@@ -53,7 +53,7 @@ func TestMergedTexturesDrawTheSame(t *testing.T) {
 	}
 }
 
-// TestMergedTextureNamesExitWithTheirReplacement runs the old call of each kind that is gone: it exits 2 and names the command that replaces it.
+// TestMergedTextureNamesExitWithTheirReplacement runs the old call of each kind that is gone: it exits 2 and names the command that replaces it, which a search for the old name finds.
 func TestMergedTextureNamesExitWithTheirReplacement(t *testing.T) {
 	seen := map[string]bool{}
 	for block := range strings.SplitSeq(strings.TrimSpace(mergedTextures), "\n\n") {
@@ -74,9 +74,14 @@ func TestMergedTextureNamesExitWithTheirReplacement(t *testing.T) {
 		if code, _, stderr := clitest1.RunCapture(t, old...); code != clicore.ExitUsage || !strings.Contains(stderr, want) {
 			t.Errorf("kiln %s: exit %d, want %d naming %s\n%s", strings.Join(old, " "), code, clicore.ExitUsage, want, stderr)
 		}
+		for _, query := range []string{old[2], "tex" + old[2]} {
+			if code, stdout, _ := clitest1.RunCapture(t, "gen", "-search", query); replacement[0] == "gen" && (code != clicore.ExitOK || !strings.Contains("\n"+stdout, "\n"+want+" ")) {
+				t.Errorf("kiln gen -search %s: exit %d, want %s listed\n%s", query, code, want, stdout)
+			}
+		}
 	}
-	if len(seen) != 17 {
-		t.Errorf("the golden file covers %d removed kinds, want 17", len(seen))
+	if len(seen) != 51 {
+		t.Errorf("the golden file covers %d removed kinds, want 51", len(seen))
 	}
 	for old, want := range map[string]string{"spherical": "-type radial -invert", "quadratic-sphere": "-type quadratic-radial -invert"} {
 		if code, _, stderr := clitest1.RunCapture(t, "gen", "tex", "gradient", "-type", old, "-o", filepath.Join(t.TempDir(), "x.png")); code != clicore.ExitUsage || !strings.Contains(stderr, want) {

@@ -7,11 +7,7 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	TexbambooCommand,
 	TexbamboofloorCommand,
-	TexbamboomatCommand,
 	TexbarbedwireCommand,
 	TexbarkCommand,
-	TexbarkbirchCommand,
-	TexbarkpineCommand,
 	TexbasaltCommand,
-	TexbasaltcolumnCommand,
 }

@@ -12,14 +12,18 @@ import (
 
 var TexdenimCommand = &clikit.Command{
 	Name:    "texdenim",
-	Summary: "Synthesize seamless procedural denim twill, duck canvas, ripstop cloth, herringbone tweed, and burlap PBR maps",
+	Summary: "Synthesize seamless procedural denim twill, duck canvas, ripstop cloth, herringbone tweed and burlap, or five PBR maps of raw indigo, stone-washed, charcoal workwear, selvedge and faded denim and duck canvas",
 	Define:  tdnmDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tdnmResult struct {
 	clikit.Result
 	mediacore.TexDenimReport
 }
+
+// tdnmVariants are the generators merged into gen tex denim.
+var tdnmVariants = []clikit.Variant{tdnmtVariant, tdnmfVariant}
 
 func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -39,7 +43,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary woven textile PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary woven textile PNG `file`; with a style other than "+strings.Join(mediacore.ListTexDenimStyles(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale weave heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale warp/weft or yarn/gap mask PNG `file`")
@@ -54,8 +58,15 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&weftColor, "weft-color", "", "weft yarn `#RRGGBB` hex color (defaults per style)")
 	fs.Int64Var(&seed, "seed", mediacore.DefaultTexDenimSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tdnmVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -68,7 +79,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediacore.ParseTexDenimStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediacore.ListTexDenimStyles(), tdnmVariants...), ", "), styleStr)
 		}
 		mode, err := mediacore.ParseTexDenimMode(modeStr)
 		if err != nil {

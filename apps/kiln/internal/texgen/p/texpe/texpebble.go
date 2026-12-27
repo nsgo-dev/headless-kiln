@@ -12,7 +12,7 @@ import (
 
 var TexpebbleCommand = &clikit.Command{
 	Name:    "texpebble",
-	Summary: "Synthesize seamless procedural river pebbles, zen garden stones, mosaic courtyard paving, beach shingle, and wet stream cobbles PBR textures",
+	Summary: "Synthesize seamless procedural river pebbles, zen garden stones, mosaic courtyard paving, beach shingle, and wet stream cobbles PBR textures; kiln gen tex gravel makes angular crushed stone",
 	Define:  tpblDefine,
 }
 

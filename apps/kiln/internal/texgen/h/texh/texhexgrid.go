@@ -12,7 +12,7 @@ import (
 
 var TexhexgridCommand = &clikit.Command{
 	Name:    "texhexgrid",
-	Summary: "Synthesize seamless tileable hexagonal energy-shield, beveled armor, honeycomb, heightmap, and grid-mask textures",
+	Summary: "Synthesize seamless tileable hexagonal energy-shield, beveled armor, honeycomb, heightmap, and grid-mask textures; kiln gen tex honeycomb makes honeycomb cores and hex mesh",
 	Define:  thxgDefine,
 }
 

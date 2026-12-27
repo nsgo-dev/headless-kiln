@@ -31,7 +31,7 @@ var tobsnValidTints = []string{"jet", "indigo", "mahogany", "emerald", "silver"}
 
 var TexobsidianCommand = &clikit.Command{
 	Name:    "texobsidian",
-	Summary: "Synthesize seamless procedural volcanic obsidian glass, snowflake obsidian, and carved monolith PBR textures",
+	Summary: "Synthesize seamless procedural volcanic obsidian glass, snowflake obsidian, and carved monolith PBR textures; kiln gen tex volcanicrock has fractured obsidian rock",
 	Define:  tobsnDefine,
 	Out:     clikit.OutMaps,
 }

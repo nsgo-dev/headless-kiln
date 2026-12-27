@@ -12,14 +12,18 @@ import (
 
 var TexplasterCommand = &clikit.Command{
 	Name:    "texplaster",
-	Summary: "Synthesize seamless tileable procedural Venetian stucco, rough adobe plaster, painted drywall, and peeling antique wallpaper PBR/height textures",
+	Summary: "Synthesize seamless tileable procedural Venetian stucco, rough adobe plaster, painted drywall and peeling antique wallpaper, or five PBR maps of damaged plaster: over exposed brick or lath, peeling stucco, cracked and damp moldy walls; kiln gen tex stucco has trowel and grit controls",
 	Define:  tplsDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tplsResult struct {
 	clikit.Result
 	mediatexsandstone.TexPlasterReport
 }
+
+// tplsVariants are the generators merged into gen tex plaster.
+var tplsVariants = []clikit.Variant{tdmplVariant, tplscVariant}
 
 func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -46,10 +50,17 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&damage, "damage", mediatexsandstone.DefaultTexPlasterDamage, fmt.Sprintf("hairline cracks, water-stain mottling, and peeling `intensity` (%g..%g)", mediatexsandstone.MinTexPlasterDamage, mediatexsandstone.MaxTexPlasterDamage))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (trowel ridges bright, pits/cracks/peeled-undercoat dark)")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexPlasterSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output plaster texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output plaster texture PNG `file`; with a mode other than "+strings.Join(mediatexsandstone.ListTexPlasterModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", tplsVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -62,7 +73,7 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexsandstone.ParseTexPlasterMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexsandstone.ListTexPlasterModes(), tplsVariants...), ", "), modeStr)
 		}
 		preset, err := mediatexsandstone.ParseTexPlasterPreset(presetStr)
 		if err != nil {

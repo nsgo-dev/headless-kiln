@@ -8,7 +8,6 @@ var Generators = []*clikit.Command{
 	TexmacrameCommand,
 	TexmagicCommand,
 	TexmarbleCommand,
-	TexmarbleslabCommand,
 	TexmarbletileCommand,
 }
 

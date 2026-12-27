@@ -12,7 +12,7 @@ import (
 
 var TexstoneCommand = &clikit.Command{
 	Name:    "texstone",
-	Summary: "Synthesize seamless procedural cliff rock, sedimentary canyon wall, columnar basalt, and limestone cave PBR textures",
+	Summary: "Synthesize seamless procedural cliff rock, sedimentary canyon wall, columnar basalt, and limestone cave PBR textures; kiln gen tex basalt, slate and sandstone have more of each rock",
 	Define:  tstnDefine,
 }
 

@@ -87,3 +87,56 @@ func TestTakeVariantsSaysWhereUsageDiffers(t *testing.T) {
 		}
 	}
 }
+
+// TestTakeVariantsOfSeveralGenerators merges two generators into one that has none of their flags: each keeps its own default, a value of neither takes no flag of theirs, and the usage names the values a flag goes with, those with the same difference together.
+func TestTakeVariantsOfSeveralGenerators(t *testing.T) {
+	var ran string
+	merged := func(repeat int, wear float64, styles ...string) clikit.Variant {
+		return clikit.Variant{Values: styles, Command: &clikit.Command{Define: func(_ *clikit.IO, fs *flag.FlagSet) func([]string) error {
+			style := fs.String("style", styles[0], "`style`")
+			repeat := fs.Int("repeat", repeat, "`repeats` per edge (1..16)")
+			wear := fs.Float64("wear", wear, "`wear` (0..1)")
+			return func([]string) error {
+				ran = fmt.Sprintf("%s repeat=%d wear=%g", *style, *repeat, *wear)
+				return nil
+			}
+		}}}
+	}
+	run := func(args ...string) (*flag.FlagSet, error) {
+		ran = "own"
+		fs := flag.NewFlagSet("cloth", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		fs.String("style", "own", "cloth `style` (own)")
+		take := clikit.TakeVariants(&clikit.IO{}, fs, "style", merged(3, 0.5, "worn", "torn"), merged(3, 0.2, "aged"), merged(5, 0.2, "wet"))
+		if err := fs.Parse(args); err != nil {
+			return fs, err
+		}
+		_, err := take(fs.Args())
+		return fs, err
+	}
+	for args, want := range map[string]string{
+		"":                      "own",
+		"-style torn":           "torn repeat=3 wear=0.5",
+		"-style aged":           "aged repeat=3 wear=0.2",
+		"-style wet":            "wet repeat=5 wear=0.2",
+		"-style wet -repeat 3":  "wet repeat=3 wear=0.2",
+		"-style aged -wear 0.5": "aged repeat=3 wear=0.5",
+	} {
+		if _, err := run(strings.Fields(args)...); err != nil || ran != want {
+			t.Errorf("%q ran %q, %v; want %q", args, ran, err, want)
+		}
+	}
+	fs, err := run("-wear", "0.5")
+	if want := "-wear applies to -style worn, torn, aged or wet only"; err == nil || err.Error() != want {
+		t.Errorf("-wear without a merged style: %v, want %q", err, want)
+	}
+	for name, want := range map[string]string{
+		"style":  "cloth `style` (own), or worn, torn, aged or wet",
+		"repeat": "with -style worn, torn or aged, `repeats` per edge (1..16); with -style wet default 5",
+		"wear":   "with -style worn or torn, `wear` (0..1); with -style aged or wet default 0.2",
+	} {
+		if got := fs.Lookup(name).Usage; got != want {
+			t.Errorf("-%s: %q, want %q", name, got, want)
+		}
+	}
+}

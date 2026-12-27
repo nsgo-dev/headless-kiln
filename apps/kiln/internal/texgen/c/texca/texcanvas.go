@@ -30,7 +30,7 @@ var tcnvsValidStyles = []string{"primed", "tarp", "aged"}
 
 var TexcanvasCommand = &clikit.Command{
 	Name:    "texcanvas",
-	Summary: "Synthesize seamless procedural primed oil canvas, heavy tent duck tarpaulin, and aged military canvas PBR textures",
+	Summary: "Synthesize seamless procedural primed oil canvas, heavy tent duck tarpaulin, aged military canvas, sailcloth, waxed tent cloth and coarse burlap PBR textures; kiln gen tex burlap makes more sackcloth",
 	Define:  tcnvsDefine,
 	Out:     clikit.OutMaps,
 }
@@ -118,6 +118,9 @@ type tcnvsSample struct {
 	anisoY float64
 }
 
+// tcnvsVariants are the generators merged into gen tex canvas.
+var tcnvsVariants = []clikit.Variant{tcnvfVariant}
+
 func tcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
@@ -137,8 +140,12 @@ func tcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tcnvsDefaultWear, "surface aging, crease, grime, and fiber fray `wear` factor (0..1; uses style default when omitted)")
 	fs.Int64Var(&seed, "seed", tcnvsDefaultSeed, "deterministic integer `seed` for slub, crease, and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tcnvsVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex canvas takes no positional arguments, got %d", len(args))
 		}
@@ -150,7 +157,7 @@ func tcnvsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		style := strings.ToLower(strings.TrimSpace(styleStr))
 		spec, ok := tcnvsResolveStyle(style)
 		if !ok {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcnvsValidStyles, ", "), styleStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tcnvsValidStyles, tcnvsVariants...), ", "), styleStr)
 		}
 
 		if err := size.Check(); err != nil {

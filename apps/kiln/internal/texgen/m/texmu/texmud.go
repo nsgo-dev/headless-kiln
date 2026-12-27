@@ -12,14 +12,18 @@ import (
 
 var TexmudCommand = &clikit.Command{
 	Name:    "texmud",
-	Summary: "Synthesize seamless tileable wet swamp mud, tire-rut dirt road, forest humus soil, and rain-puddled clay PBR albedo, height, and roughness textures",
+	Summary: "Synthesize seamless tileable wet swamp mud, tire-rut dirt road, forest humus soil and rain-puddled clay, or five PBR maps of muddy ground with wheel ruts, a boot-churned trench or a marsh",
 	Define:  tmudDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tmudResult struct {
 	clikit.Result
 	mediatexnormal2height.TexMudReport
 }
+
+// tmudVariants are the generators merged into gen tex mud.
+var tmudVariants = []clikit.Variant{tmdgdVariant}
 
 func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -48,10 +52,17 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (puddle basins flat-dark, mud ridges bright)")
 	fs.BoolVar(&roughnessMap, "roughness-map", false, "output grayscale PBR roughness map (water puddles smooth/dark, dry soil rough/bright)")
 	fs.Int64Var(&seed, "seed", mediatexnormal2height.DefaultTexMudSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output mud texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output mud texture PNG `file`; with a mode other than "+strings.Join(mediatexnormal2height.ListTexMudModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", tmudVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -67,7 +78,7 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexnormal2height.ParseTexMudMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexnormal2height.ListTexMudModes(), tmudVariants...), ", "), modeStr)
 		}
 		preset, err := mediatexnormal2height.ParseTexMudPreset(presetStr)
 		if err != nil {

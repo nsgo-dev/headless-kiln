@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -12,7 +13,7 @@ import (
 
 var TexasphaltCommand = &clikit.Command{
 	Name:    "texasphalt",
-	Summary: "Synthesize seamless procedural urban asphalt, cracked tarmac, highway, dashed, crosswalk, and wet puddle PBR maps",
+	Summary: "Synthesize seamless procedural urban asphalt, cracked tarmac, highway, dashed, crosswalk and wet puddle road surfaces, or five PBR maps of striped roads, tar-sealed cracks, patched street, rain-damp oil-sheen parking lot, puddled city street, wet cracked highway and oil slick",
 	Define:  taspDefine,
 	Out:     clikit.OutByStyle,
 }
@@ -21,6 +22,9 @@ type taspResult struct {
 	clikit.Result
 	mediatexdelight.TexAsphaltReport
 }
+
+// taspVariants are the generators merged into gen tex asphalt.
+var taspVariants = []clikit.Variant{tcrkaVariant, twaspVariant}
 
 func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -42,7 +46,7 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file`; with centerline, zebra and parking, "+clikit.PBRMapsAlsoUsage)
+	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file`; with "+strings.Join(clikit.VariantValues(taspStripeNames, taspVariants...), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale paint-marking and puddle mask PNG `file`")
@@ -59,8 +63,12 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexAsphaltSeed, fmt.Sprintf("deterministic integer `seed` (%d by default with centerline, zebra and parking)", taspsDefaultSeed))
 	fs.IntVar(&repeat, "repeat", taspsDefaultRepeat, fmt.Sprintf("with centerline, zebra and parking, lane or stripe pattern `repeats` per tile (%d..%d)", taspsMinRepeat, taspsMaxRepeat))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", taspVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -93,7 +101,7 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediatexdelight.ParseTexAsphaltStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v, or %s", err, strings.Join(taspStripeNames, ", "))
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(mediatexdelight.ListTexAsphaltStyles(), taspStripeNames), taspVariants...), ", "), styleStr)
 		}
 		mode, err := mediatexdelight.ParseTexAsphaltMode(modeStr)
 		if err != nil {

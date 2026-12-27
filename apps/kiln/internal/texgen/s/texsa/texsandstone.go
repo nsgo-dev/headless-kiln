@@ -12,14 +12,18 @@ import (
 
 var TexsandstoneCommand = &clikit.Command{
 	Name:    "texsandstone",
-	Summary: "Synthesize procedural seamless stratified desert sandstone, red canyon cliff, Egyptian masonry, badlands, and columnar cliff PBR textures",
+	Summary: "Synthesize procedural seamless stratified desert sandstone, red canyon cliff, Egyptian masonry, badlands and columnar cliff, or five PBR maps of Sahara ashlar masonry, rose-red Petra temple stone and adobe mudbrick",
 	Define:  tsndsDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tsndsResult struct {
 	clikit.Result
 	mediatexsandstone.TexSandstoneReport
 }
+
+// tsndsVariants are the generators merged into gen tex sandstone.
+var tsndsVariants = []clikit.Variant{tsndwVariant}
 
 func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -49,13 +53,20 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color1, "color1", mediatexsandstone.DefaultTexSandstoneColor1, "primary hex RGB mineral `color` (e.g. #c86d3b)")
 	fs.StringVar(&color2, "color2", mediatexsandstone.DefaultTexSandstoneColor2, "secondary hex RGB mineral `color` (e.g. #e2b07a)")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexSandstoneSeed, "deterministic integer `seed` for geological strata and crack variation")
-	fs.StringVar(&out, "o", "", "output sandstone PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output sandstone PNG `file`; with a style other than "+strings.Join(mediatexsandstone.ListTexSandstoneStyles(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion hard-strata vs crevice mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tsndsVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -68,7 +79,7 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediatexsandstone.ParseTexSandstoneStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexsandstone.ListTexSandstoneStyles(), tsndsVariants...), ", "), styleStr)
 		}
 		mode, err := mediatexsandstone.ParseTexSandstoneMode(modeStr)
 		if err != nil {

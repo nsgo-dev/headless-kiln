@@ -14,7 +14,7 @@ import (
 
 var TexbasaltCommand = &clikit.Command{
 	Name:    "texbasalt",
-	Summary: "Synthesize seamless procedural hexagonal columnar basalt, volcanic vesicular lava rock, and fractured cliff-face basalt PBR textures",
+	Summary: "Synthesize seamless procedural hexagonal columnar basalt, volcanic vesicular lava rock, fractured cliff-face basalt, Giant's Causeway columns, coastal sea-stack basalt and glowing-seam rift basalt PBR textures",
 	Define:  tbsltDefine,
 	Out:     clikit.OutMaps,
 }
@@ -131,6 +131,9 @@ type tbsltVoronoiCell struct {
 	dy       float64
 }
 
+// tbsltVariants are the generators merged into gen tex basalt.
+var tbsltVariants = []clikit.Variant{tbsclVariant}
+
 func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
@@ -150,8 +153,12 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tbsltDefaultWear, "surface chipping, lichen, and weathering `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tbsltDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tbsltVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex basalt takes no positional arguments, got %d", len(args))
 		}
@@ -162,7 +169,7 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tbsltIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tbsltValidStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tbsltValidStyles, tbsltVariants...), ", "), style)
 		}
 
 		tintSpec, err := tbsltResolveTint(tint)
