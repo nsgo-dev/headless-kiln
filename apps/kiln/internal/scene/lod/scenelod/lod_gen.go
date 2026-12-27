@@ -83,7 +83,7 @@ type LODGenOptions struct {
 	PixelErrorTolerance float64
 	// ReferenceHeight is the reference viewport height in pixels (default 1080).
 	ReferenceHeight float64
-	// MinTriangles, when positive, is the fewest triangles a decimated level keeps: a level's ratio rises to MinTriangles over the model's triangles, shared among the parts by their triangles.
+	// MinTriangles, when positive, is the fewest triangles a decimated level keeps: a level's ratio rises to MinTriangles over the model's triangles.
 	MinTriangles int
 	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as a simplifier that locks open borders.
 	Simplify func(m render3d.Mesh, opts render3d.SimplifyOptions) (render3d.Mesh, error)
@@ -108,6 +108,8 @@ type LODGenLevelReport struct {
 	PixelScreenSize     float64          `json:"pixelScreenSize,omitempty"`
 	PixelErrors         []LODPixelSample `json:"pixelErrors,omitempty"`
 	PixelLimited        bool             `json:"pixelLimited,omitempty"`
+	// ThinParts are the parts that lose most of their thickness at the level, the worst first, once MeasureLODThinning has run.
+	ThinParts []LODThinPart `json:"thinParts,omitempty"`
 	// Billboard names the card layout (cross, tri or quad) of a far level drawn as a billboard card in place of geometry (LODGenChain.AppendCard).
 	Billboard string `json:"billboard,omitempty"`
 	// Joints counts the joints the level's skins bind and DroppedJoints names those it drops, once ApplyBoneLOD has run.
@@ -121,6 +123,13 @@ type LODGenLevelReport struct {
 	TextureBytes int64        `json:"textureBytes"`
 	AtlasSize    int          `json:"atlasSize,omitempty"`
 	File         string       `json:"file,omitempty"`
+}
+
+// LODThinPart is a part that loses most of its thickness at a LOD level: its object, its material's name, and the share of its surface where less than half of the thickness is left.
+type LODThinPart struct {
+	Object string  `json:"object"`
+	Part   string  `json:"part"`
+	Share  float64 `json:"share"`
 }
 
 // LODPixelSample is the rendered difference between a LOD level and the level before it at one screen size: the most pixels that changed in any view.

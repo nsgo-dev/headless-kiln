@@ -13,7 +13,8 @@ import (
 
 // BuildLODChain generates a calibrated, GPU-optimized LOD chain from b.
 // Each level is simplified from the original base mesh using Kiln's QEM simplifier
-// (preserving UV seams, vertex colors, skins and morph targets), then reordered with
+// (preserving UV seams, vertex colors, skins and morph targets), its triangles shared
+// among the parts by the error each would suffer (lodShares), then reordered with
 // OptimizeBuilt (Forsyth vertex cache + vertex-fetch locality), measured against LOD0
 // via surfaceBVH closest-point deviation, and assigned monotonically decreasing
 // Unreal/Unity screen-height transition thresholds. b is restored to its original
@@ -75,6 +76,10 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 	levels := make([]scenelod.LODGenLevel, len(ratios))
 	reports := make([]scenelod.LODGenLevelReport, len(ratios))
 
+	process := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify}
+	_, sourceDiag := scenelod.BoundingSphereMetrics(baseSurface.Tris)
+	shares := newLODShares(b, process, sourceDiag)
+
 	var lod0Surface *scenemesh.RestSurface
 	var sphereRadius, bboxDiag float64
 
@@ -89,12 +94,8 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			keep = max(keep, float64(opts.MinTriangles)/float64(baseSurface.Triangles()))
 		}
 		if keep < 1.0 {
-			_, err := ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{
-				DecimateRatio: float32(keep),
-				MaxError:      opts.MaxError,
-				Simplify:      opts.Simplify,
-			})
-			if err != nil {
+			target := int(math.Round(keep * float64(baseSurface.Triangles())))
+			if err := decimateLODLevel(ctx, b, process, shares, float32(keep), target, baseSurface, restore); err != nil {
 				return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
 			}
 		}
@@ -145,4 +146,36 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		Levels:               levels,
 		Reports:              reports,
 	}, nil
+}
+
+// lodRatioWins is how much smaller the largest deviation of a level that keeps one ratio of every part must be than that of one that shares its triangles by error, as a share of it, to be drawn instead.
+const lodRatioWins = 0.8
+
+// decimateLODLevel decimates b, which holds the source geometry source captured and restore gives back, to target triangles, keep of what it has. The triangles are shared by error, but the simplifier bounds that error by averages, which can miss how far a coarse curve bulges from its source; where one ratio for every part turns out to lie clearly closer to the source, the level keeps that.
+func decimateLODLevel(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions, shares *lodShares, keep float32, target int, source *scenemesh.RestSurface, restore func()) error {
+	one := opts
+	one.DecimateRatio = keep
+	if shares == nil {
+		_, err := ApplyMeshModifiersCtx(ctx, b, one)
+		return err
+	}
+	var err error
+	if opts.PartTargets, err = shares.targets(ctx, target); err != nil {
+		return err
+	}
+	shared, err := ApplyMeshModifiersCtx(ctx, b, opts)
+	if err != nil {
+		return err
+	}
+	sharedMax := source.Deviation(b, math3d.Mat4Identity()).Max
+	sharedParts := scenelod.CaptureLODParts(b)
+	restore()
+	whole, err := ApplyMeshModifiersCtx(ctx, b, one)
+	if err != nil {
+		return err
+	}
+	if whole.AfterTriangles > max(target, shared.AfterTriangles) || source.Deviation(b, math3d.Mat4Identity()).Max >= lodRatioWins*sharedMax {
+		scenelod.RestoreLODParts(sharedParts)
+	}
+	return nil
 }

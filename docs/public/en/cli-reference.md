@@ -1462,7 +1462,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material-lod spec` |  | material LOD spec level\[:size\],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-4096), else half the previous level's, 1024 for the first |
 | `-max-error bound` |  | optional QEM simplification error bound (0 disables) |
-| `-min-tris triangles` |  | fewest triangles a decimated level keeps, shared among the parts by their triangles (0 sets no floor) |
+| `-min-tris triangles` |  | fewest triangles a decimated level keeps (0 sets no floor) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |
 | `-out-dir directory` |  | output directory for per-level \<stem>\_LOD\<n>.glb files and lods.json manifest (default out/\<stem>-lods when -o is unset) |
 | `-pin-boundaries` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels |

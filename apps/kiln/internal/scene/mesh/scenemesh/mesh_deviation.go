@@ -128,6 +128,22 @@ func samplePoints(tris [][3][3]float64, dense bool) [][3]float64 {
 // restWorldTriangles returns the triangles of b's visible parts at their rest world positions.
 func RestWorldTriangles(b *scenemodel.Built) [][3][3]float64 {
 	var out [][3][3]float64
+	for _, p := range RestPartTriangles(b) {
+		out = append(out, p.Tris...)
+	}
+	return out
+}
+
+// PartTriangles are the triangles of one part of a drawable at their rest world positions.
+type PartTriangles struct {
+	Drawable *scenemodel.Drawable
+	Part     *scenemodel.Part
+	Tris     [][3][3]float64
+}
+
+// RestPartTriangles returns the triangles of each of b's visible parts at their rest world positions, one entry per part in order.
+func RestPartTriangles(b *scenemodel.Built) []PartTriangles {
+	var out []PartTriangles
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
@@ -141,9 +157,11 @@ func RestWorldTriangles(b *scenemodel.Built) [][3][3]float64 {
 				w := at(v).TransformPoint(lp)
 				pos[v] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
 			}
+			pt := PartTriangles{Drawable: d, Part: p}
 			scenecore2.ForEachTriangle(p.Mesh, func(i0, i1, i2 int) {
-				out = append(out, [3][3]float64{pos[i0], pos[i1], pos[i2]})
+				pt.Tris = append(pt.Tris, [3][3]float64{pos[i0], pos[i1], pos[i2]})
 			})
+			out = append(out, pt)
 		}
 	}
 	return out
