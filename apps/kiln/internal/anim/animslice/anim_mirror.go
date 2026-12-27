@@ -23,7 +23,7 @@ type AnimMirrorOptions struct {
 	Name string
 	// Suffix is appended to each mirrored clip name when Name is empty.
 	Suffix string
-	// KeepSides reflects each channel on its own node instead of swapping it with the node's left/right counterpart.
+	// KeepSides reflects each channel on its own node instead of swapping it with the node's left/right counterpart, and keeps the morph weights and clip events as they are.
 	KeepSides bool
 	// Axis is the mirror plane normal axis: "x" (YZ plane, default), "y" (XZ plane), or "z" (XY plane).
 	Axis string
@@ -55,7 +55,7 @@ type amirrPairKey struct {
 
 // MirrorGLBAnimation mirrors animation clips in a rigged binary glTF (.glb) across
 // the chosen symmetry plane (default YZ plane, -axis x), swapping left/right paired
-// bone channels and reflecting translation and quaternion rotation channels while
+// bone channels, morph weights and the sides the clip events name, and reflecting translation and quaternion rotation channels while
 // preserving all meshes, materials, skins, node hierarchies, and untouched clips.
 func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorReport, error) {
 	var rep AnimMirrorReport
@@ -113,7 +113,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 		}
 
 		outName := amirrOutputClipName(srcAnim.Name, ai, explicitName, strings.TrimSpace(opts.Suffix), opts.KeepOriginal)
-		mirrored, chCount := amirrMirrorClip(srcAnim, outName, axisIdx, bonePairs, swappedPairs, centerBones)
+		mirrored, chCount := amirrMirrorClip(doc, srcAnim, outName, axisIdx, !opts.KeepSides, bonePairs, swappedPairs, centerBones)
 		totalChannels += chCount
 
 		clipInfos = append(clipInfos, AnimMirrorClipInfo{
@@ -126,9 +126,9 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 		c := mirrored
 		if opts.KeepOriginal {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
-			appended = append(appended, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			appended = append(appended, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, MirrorEvents: !opts.KeepSides})
 		} else {
-			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, MirrorEvents: !opts.KeepSides})
 		}
 	}
 	entries = append(entries, appended...)
@@ -185,9 +185,11 @@ func amirrOutputClipName(srcName string, index int, explicitName, suffix string,
 }
 
 func amirrMirrorClip(
+	doc *gltf.Document,
 	src gltf.Animation,
 	outName string,
 	axisIdx int,
+	swapSides bool,
 	bonePairs map[int]int,
 	swappedPairs map[amirrPairKey]struct{},
 	centerBones map[int]struct{},
@@ -214,11 +216,49 @@ func amirrMirrorClip(
 			} else {
 				amirrMirrorRotation(ch.Values, axisIdx)
 			}
-		case "scale", "weights":
-			// Scale and morph weights remain unchanged under mirror reflection.
+		case "weights":
+			if swapSides {
+				amirrSwapMorphs(ch.Values, ch.Stride, amirrMorphPairs(doc, ch.Node))
+			}
+		case "scale":
+			// Scale remains unchanged under mirror reflection.
 		}
 	}
 	return extracted, len(extracted.Channels)
+}
+
+// amirrMorphPairs returns the left and right morph targets of node's mesh, paired by their names as bones are.
+func amirrMorphPairs(doc *gltf.Document, node int) [][2]int {
+	if node < 0 || node >= len(doc.Nodes) || doc.Nodes[node].Mesh < 0 || doc.Nodes[node].Mesh >= len(doc.Meshes) {
+		return nil
+	}
+	names := doc.Meshes[doc.Nodes[node].Mesh].MorphTargetNames()
+	var pairs [][2]int
+	for i, name := range names {
+		for _, other := range amirrOppositeNames(name) {
+			if j := slices.Index(names, other); j >= 0 {
+				if i < j {
+					pairs = append(pairs, [2]int{i, j})
+				}
+				break
+			}
+		}
+	}
+	return pairs
+}
+
+// amirrSwapMorphs exchanges the weights of each pair in every group of stride values, which are keys and, in a CUBICSPLINE channel, their tangents.
+func amirrSwapMorphs(vals []float32, stride int, pairs [][2]int) {
+	if stride <= 0 {
+		return
+	}
+	for at := 0; at+stride <= len(vals); at += stride {
+		for _, p := range pairs {
+			if p[1] < stride {
+				vals[at+p[0]], vals[at+p[1]] = vals[at+p[1]], vals[at+p[0]]
+			}
+		}
+	}
 }
 
 // amirrExtractClip is AsliceExtractClip that keeps a well-formed CUBICSPLINE channel's tangents instead of sampling it at its keys.
