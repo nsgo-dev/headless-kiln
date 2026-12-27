@@ -9,12 +9,12 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 const (
-	tpprwDefaultStyle  = "victorian"
 	tpprwDefaultSize   = 512
 	tpprwMinSize       = 16
 	tpprwMaxSize       = 4096
@@ -27,13 +27,18 @@ const (
 	tpprwDefaultSeed   = int64(42)
 )
 
-var tpprwStyles = []string{"victorian", "peeling", "washi"}
+// The generator kiln gen tex paperwall ran before its wallpapers became patterns of gen tex wallpaper and its washi a mode of gen tex paper, where they draw what they drew, with the defaults and ranges it had.
+var (
+	// WallpaperPrints are its wallpapers, for gen tex wallpaper.
+	WallpaperPrints = tpprwVariant("wallpaper", "pattern", "victorian", "peeling")
+	tpprwWashi      = tpprwVariant("paper", "mode", "shoji-washi")
+)
 
-var TexpaperwallCommand = &clikit.Command{
-	Name:    "texpaperwall",
-	Summary: "Synthesize seamless procedural vintage Victorian wallpaper, peeling manor wallpaper, and Japanese shoji washi paper PBR maps",
-	Define:  tpprwDefine,
-	Out:     clikit.OutMaps,
+// tpprwVariant is styles as kiln gen tex kind has them, values of its flag pick.
+func tpprwVariant(kind, pick string, styles ...string) clikit.Variant {
+	return clikit.Variant{Values: styles, Command: &clikit.Command{Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return tpprwDefine(a, fs, kind, pick, styles...)
+	}}}
 }
 
 type tpprwOptions struct {
@@ -48,13 +53,16 @@ type tpprwOptions struct {
 }
 
 type tpprwReport struct {
-	OutDir           string  `json:"outDir"`
-	Albedo           string  `json:"albedo"`
-	Normal           string  `json:"normal"`
-	Roughness        string  `json:"roughness"`
-	AO               string  `json:"ao"`
-	Height           string  `json:"height"`
-	Style            string  `json:"style"`
+	OutDir    string `json:"outDir"`
+	Albedo    string `json:"albedo"`
+	Normal    string `json:"normal"`
+	Roughness string `json:"roughness"`
+	AO        string `json:"ao"`
+	Height    string `json:"height"`
+	// Style is Pattern or Mode in the generators that call it so.
+	Style            string  `json:"style,omitempty"`
+	Pattern          string  `json:"pattern,omitempty"`
+	Mode             string  `json:"mode,omitempty"`
 	Size             int     `json:"size,omitempty"`
 	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
@@ -94,7 +102,7 @@ type tpprwWashiBuffers struct {
 	barkMask    []float64
 }
 
-func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+func tpprwDefine(a *clikit.IO, fs *flag.FlagSet, kind, pick string, styles ...string) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
@@ -106,7 +114,7 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", tpprwDefaultStyle, "wallpaper or paper `style` ("+strings.Join(tpprwStyles, ", ")+")")
+	fs.StringVar(&styleStr, pick, styles[0], "wallpaper or paper `style` ("+strings.Join(styles, ", ")+")")
 	size := clikit.SizeVar(fs, tpprwDefaultSize, tpprwMinSize, tpprwMaxSize)
 	fs.IntVar(&repeat, "repeat", tpprwDefaultRepeat, fmt.Sprintf("pattern `repeat` count across tile (%d..%d)", tpprwMinRepeat, tpprwMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base color override")
@@ -116,16 +124,16 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex paperwall takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex %s takes no positional arguments, got %d", kind, len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex paperwall requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex %s requires -o <folder or albedo.png>", kind)
 		}
 
-		style, err := tpprwParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+		style := strings.ToLower(strings.TrimSpace(styleStr))
+		if !slices.Contains(styles, style) {
+			return clikit.Usagef("-%s must be one of %s, got %q", pick, strings.Join(styles, ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -159,26 +167,22 @@ func tpprwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		switch pick {
+		case "pattern":
+			report.Style, report.Pattern = "", style
+		case "mode":
+			report.Style, report.Mode = "", style
+		}
 		doc := tpprwResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texpaperwall"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "tex" + kind},
 			tpprwReport: report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
+			fmt.Fprintf(a.Stdout, "%s (%dx%d, %s=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+				report.OutDir, report.Resolution[0], report.Resolution[1], pick, style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
-	}
-}
-
-func tpprwParseStyle(s string) (string, error) {
-	v := strings.ToLower(strings.TrimSpace(s))
-	switch v {
-	case "victorian", "peeling", "washi":
-		return v, nil
-	default:
-		return "", fmt.Errorf("expected victorian, peeling, or washi, got %q", s)
 	}
 }
 
@@ -287,7 +291,7 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 	seedBase := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0x6A09E667F3BCC909
 
 	var washiBuf *tpprwWashiBuffers
-	if opts.Style == "washi" {
+	if opts.Style == "shoji-washi" {
 		washiBuf = tpprwBuildWashiFibers(w, h, opts.Repeat, opts.Wear, seedBase)
 	}
 
@@ -320,7 +324,7 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 				col, hVal, roughVal, aoBias = tpprwEvalVictorian(u, v, repeat, wear, hasTint, tintColor, seedBase)
 			case "peeling":
 				col, hVal, roughVal, aoBias = tpprwEvalPeeling(u, v, repeat, wear, hasTint, tintColor, seedBase)
-			case "washi":
+			case "shoji-washi":
 				col, hVal, roughVal, aoBias = tpprwEvalWashi(u, v, idx, repeat, wear, hasTint, tintColor, washiBuf, seedBase)
 			default:
 				return nil, fmt.Errorf("unsupported style %q", opts.Style)
@@ -355,7 +359,7 @@ func tpprwSynthesize(opts tpprwOptions) (*tpprwMaps, error) {
 	normalStrength := 3.2
 	if opts.Style == "peeling" {
 		normalStrength = 5.5
-	} else if opts.Style == "washi" {
+	} else if opts.Style == "shoji-washi" {
 		normalStrength = 2.4
 	}
 
@@ -987,7 +991,7 @@ func tpprwBuildAO(heightBuf, aoBiasBuf []float64, w, h int, style string) (*imag
 	cavityGain := 1.45
 	if style == "peeling" {
 		cavityGain = 2.15
-	} else if style == "washi" {
+	} else if style == "shoji-washi" {
 		cavityGain = 0.95
 	}
 

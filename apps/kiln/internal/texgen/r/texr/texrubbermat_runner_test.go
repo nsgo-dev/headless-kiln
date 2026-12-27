@@ -21,7 +21,7 @@ func TestTexRibbedRubberCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "rubber_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "ribbedrubber",
+				"gen", "tex", "rubbermat",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -108,14 +108,14 @@ func TestTexRibbedRubberCLIJSONAndAllStyles(t *testing.T) {
 	}
 
 	// Granular crumb-rubber gym mats are rougher than extruded corrugated runners.
-	if meanRoughByStyle["gym"] <= meanRoughByStyle["corrugated"] {
+	if meanRoughByStyle["cable-mat"] <= meanRoughByStyle["corrugated"] {
 		t.Fatalf("expected gym meanRoughness (%.4f) > corrugated meanRoughness (%.4f)",
-			meanRoughByStyle["gym"], meanRoughByStyle["corrugated"])
+			meanRoughByStyle["cable-mat"], meanRoughByStyle["corrugated"])
 	}
 	// EPDM speckles lift gym mat mean luminance above darker corrugated rubber.
-	if meanLumaByStyle["gym"] <= meanLumaByStyle["corrugated"] {
+	if meanLumaByStyle["cable-mat"] <= meanLumaByStyle["corrugated"] {
 		t.Fatalf("expected gym meanLuminance (%.4f) > corrugated meanLuminance (%.4f)",
-			meanLumaByStyle["gym"], meanLumaByStyle["corrugated"])
+			meanLumaByStyle["cable-mat"], meanLumaByStyle["corrugated"])
 	}
 }
 
@@ -223,9 +223,9 @@ func TestTexRibbedRubberOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "ribbedrubber",
+		"gen", "tex", "rubbermat",
 		"-o", outDir,
-		"-style", "gym",
+		"-style", "cable-mat",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "terracotta",
@@ -234,7 +234,7 @@ func TestTexRibbedRubberOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("dir mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=gym") || !strings.Contains(stdout.String(), "tint=terracotta") {
+	if !strings.Contains(stdout.String(), "style=cable-mat") || !strings.Contains(stdout.String(), "tint=terracotta") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
 	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
@@ -248,7 +248,7 @@ func TestTexRibbedRubberOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "ribbedrubber",
+		"gen", "tex", "rubbermat", "-style", "corrugated",
 		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -270,16 +270,16 @@ func TestTexRibbedRubberCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "ribbedrubber", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "ribbedrubber", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "ribbedrubber", "-o", out, "-style", "diamond", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "ribbedrubber", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "ribbedrubber", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "ribbedrubber", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "ribbedrubber", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "ribbedrubber", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "ribbedrubber", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "ribbedrubber", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "rubbermat", "-o", out, "-style", "diamond", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "rubbermat", "-style", "corrugated", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

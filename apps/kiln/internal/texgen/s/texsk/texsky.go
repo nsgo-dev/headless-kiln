@@ -23,7 +23,7 @@ import (
 
 var TexskyCommand = &clikit.Command{
 	Name:    "texsky",
-	Summary: "Paint a stylised skybox as one equirectangular picture or six cubemap faces: day, sunset, night, aurora, overcast, alien, dusk, storm, starry, nebula and dungeon skies; for a physical HDR sky that lights a scene use kiln sky",
+	Summary: "Paint a stylised skybox as one equirectangular picture or six cubemap faces: day, sunset, night, aurora, overcast, alien, dusk, storm, starry, nebula and dungeon skies, and space in five nebula palettes, also as a flat tile; for a physical HDR sky that lights a scene use kiln sky",
 	Define:  tskyDefine,
 	Out:     clikit.OutByStyle,
 }
@@ -90,8 +90,12 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSkySeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output PNG `file` of the equirect layout, or the folder of the others (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tnblNebVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -108,7 +112,7 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style := strings.ToLower(strings.TrimSpace(styleStr))
 		if !slices.Contains(styles, style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(styles, ", "), styleStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(styles, tnblNebVariant), ", "), styleStr)
 		}
 		dome := slices.Contains(domeStyles, style)
 		layout, err := mediatrimsheet.ParseSkyboxFormat(layoutStr)

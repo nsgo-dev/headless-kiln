@@ -12,8 +12,9 @@ import (
 
 var TexstainedglassCommand = &clikit.Command{
 	Name:    "texstainedglass",
-	Summary: "Synthesize procedural Gothic rose window, lancet, diamond quarry, Voronoi mosaic, and arcane stained-glass PBR textures",
+	Summary: "Synthesize procedural leaded stained glass: a Gothic rose window, lancets, diamond quarries, a Voronoi mosaic or an arcane window as one PNG and optional emissive, roughness and mask maps, or cathedral quarries and an Art Nouveau Tiffany mosaic as five PBR maps",
 	Define:  tsglDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tsglResult struct {
@@ -51,13 +52,20 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&lead, "lead", mediatexthatch.DefaultTexStainedGlassLead, fmt.Sprintf("lead came line `thickness` (%g..%g)", mediatexthatch.MinTexStainedGlassLead, mediatexthatch.MaxTexStainedGlassLead))
 	fs.StringVar(&leadColor, "lead-color", mediatexthatch.DefaultTexStainedGlassLeadColor, "hex RGB `color` for lead cames (e.g. #1c1e22)")
 	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexStainedGlassSeed, "deterministic integer `seed` for pane colors and glass mottle")
-	fs.StringVar(&out, "o", "", "output stained-glass PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output stained-glass PNG `file`; with -pattern "+strings.Join(clikit.VariantValues(nil, tmsglLeaded), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outEmissive, "out-emissive", "", "optional companion backlit emissive PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion glass-vs-lead opacity mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "pattern", tmsglLeaded)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -70,7 +78,7 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		pattern, err := mediatexthatch.ParseTexStainedGlassPattern(patternStr)
 		if err != nil {
-			return clikit.Usagef("-pattern: %v", err)
+			return clikit.Usagef("-pattern must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexthatch.ListTexStainedGlassPatterns(), tmsglLeaded), ", "), patternStr)
 		}
 		mode, err := mediatexthatch.ParseTexStainedGlassMode(modeStr)
 		if err != nil {

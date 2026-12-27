@@ -28,14 +28,10 @@ const (
 	tdryeDefaultStyle  = "steppe"
 )
 
-var tdryeStyles = []string{"steppe", "trail", "hardpan"}
+var tdryeStyles = []string{"steppe", "packed-trail", "hardpan"}
 
-var TexdryearthCommand = &clikit.Command{
-	Name:    "texdryearth",
-	Summary: "Synthesize seamless procedural sun-parched arid steppe dirt, packed hiking trail earth, and pebbled desert hardpan PBR texture sets",
-	Define:  tdryeDefine,
-	Out:     clikit.OutMaps,
-}
+// tdryeVariant is the generator kiln gen tex dryearth ran before it was merged into dirt: these values draw what it drew, with the defaults and ranges it had.
+var tdryeVariant = clikit.Variant{Command: &clikit.Command{Define: tdryeDefine, Out: clikit.OutMaps}, Values: tdryeStyles}
 
 type tdryeOptions struct {
 	Width   int
@@ -152,11 +148,11 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex dryearth takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex dirt takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex dryearth requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex dirt requires -o <folder or albedo.png>")
 		}
 
 		style, err := tdryeParseStyle(styleStr)
@@ -241,7 +237,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			report.Size = opts.Width
 		}
 		doc := tdryeResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdryearth"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdirt"},
 			tdryeReport: report,
 		}
 		if !asJSON {
@@ -410,7 +406,7 @@ func tdryeSynthesize(opts tdryeOptions) tdryeMaps {
 
 func tdryeEvalPixel(u, v float64, opts tdryeOptions, seed uint64) tdryeSample {
 	switch opts.Style {
-	case "trail":
+	case "packed-trail":
 		return tdryeEvalTrail(u, v, opts.Repeat, opts.Wear, seed)
 	case "hardpan":
 		return tdryeEvalHardpan(u, v, opts.Repeat, opts.Wear, seed)
@@ -747,7 +743,7 @@ func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, w, h int, style stri
 
 	strength := 3.2
 	switch style {
-	case "trail":
+	case "packed-trail":
 		strength = 3.6
 	case "hardpan":
 		strength = 4.0

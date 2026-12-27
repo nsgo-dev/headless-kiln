@@ -99,7 +99,7 @@ type tcblwResult struct {
 	tcblwReport
 }
 
-// tcblwIsStyle reports whether style is one of the wet styles, the ones kiln gen tex cobblewet drew before it was merged into cobblestreet.
+// tcblwIsStyle reports whether style is one of the wet styles, the ones kiln gen tex cobblewet drew before it was merged into the streets of cobblestone.
 func tcblwIsStyle(style string) bool {
 	_, err := tcblwParseStyle(style)
 	return err == nil
@@ -143,7 +143,7 @@ func tcblwRun(a *clikit.IO, out, styleStr string, size *clikit.Size, repeat int,
 		return err
 	}
 	doc := tcblwResult{
-		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestreet"},
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestone"},
 		tcblwReport: report,
 	}
 	if !asJSON {

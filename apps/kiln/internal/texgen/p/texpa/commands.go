@@ -8,7 +8,6 @@ var Generators = []*clikit.Command{
 	TexpaintchipCommand,
 	TexpaisleyCommand,
 	TexpaperCommand,
-	TexpaperwallCommand,
 	TexparquetCommand,
 	TexpatternCommand,
 }

@@ -20,7 +20,7 @@ func TestTexCobbleStreetWetAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "cobblestreet",
+				"gen", "tex", "cobblestone",
 				"-o", outDir,
 				"-style", style,
 				"-size", "64",
@@ -149,7 +149,7 @@ func TestTexCobbleStreetWetDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "cobblestreet",
+			"gen", "tex", "cobblestone",
 			"-o", outDir,
 			"-style", "puddle",
 			"-size", "48",
@@ -277,17 +277,17 @@ func TestTexCobbleStreetWetCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-style", "dry", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-tint", "#12345", "-json"}},
+		{"missing-out", []string{"gen", "tex", "cobblestone", "-style", "rain", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "cobblestone", "-o", outDir, "-style", "dry", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "cobblestone", "-style", "rain", "-o", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {

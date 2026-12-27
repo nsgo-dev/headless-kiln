@@ -14,12 +14,8 @@ import (
 	"strings"
 )
 
-var TexlinenweaveCommand = &clikit.Command{
-	Name:    "texlinenweave",
-	Summary: "Synthesize seamless procedural unbleached flax, fine ivory table linen, and coarse medieval homespun linen PBR textures",
-	Define:  tlnnwDefine,
-	Out:     clikit.OutMaps,
-}
+// tlnnwVariant is the generator kiln gen tex linenweave ran before it was merged into linen: these values draw what it drew, with the defaults and ranges it had.
+var tlnnwVariant = clikit.Variant{Command: &clikit.Command{Define: tlnnwDefine, Out: clikit.OutMaps}, Values: tlnnwValidStyles}
 
 const (
 	tlnnwDefaultStyle  = "flax"
@@ -151,11 +147,11 @@ func tlnnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex linenweave takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex linen takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex linenweave requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex linen requires -o <folder or albedo.png>")
 		}
 
 		spec, err := tlnnwResolveStyle(styleStr)
@@ -242,7 +238,7 @@ func tlnnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tlnnwResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texlinenweave"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texlinen"},
 			tlnnwReport: report,
 		}
 		if !asJSON {

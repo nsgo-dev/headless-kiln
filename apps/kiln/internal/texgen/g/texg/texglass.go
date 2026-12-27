@@ -8,12 +8,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexheight2normal"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texst"
 )
 
 var TexglassCommand = &clikit.Command{
 	Name:    "texglass",
-	Summary: "Synthesize seamless tileable raindrop-streaked window glass, frosted privacy glass, fluted reeded glass, and shattered tempered glass PBR/normal/height textures",
+	Summary: "Synthesize one seamless tileable texture of raindrop-streaked window glass, frosted privacy glass, fluted reeded glass or shattered tempered glass, its colour or its normal or height map with -normal-map or -heightmap, or a wall of glass blocks as five PBR maps; kiln gen tex stainedglass makes leaded church windows",
 	Define:  tglsDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tglsResult struct {
@@ -48,10 +50,17 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&normalMap, "normal-map", false, "output tangent-space RGB refraction normal map instead of tinted glass albedo")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map instead of tinted glass albedo")
 	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGlassSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output glass texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output glass texture PNG `file`; with -mode "+strings.Join(clikit.VariantValues(nil, texst.GlassBlocks), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", texst.GlassBlocks)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -67,7 +76,7 @@ func tglsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexheight2normal.ParseTexGlassMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexheight2normal.ListTexGlassModes(), texst.GlassBlocks), ", "), modeStr)
 		}
 		if err := tglsCheckIntRange("width", width, mediatexheight2normal.MinTexGlassDim, mediatexheight2normal.MaxTexGlassDim); err != nil {
 			return err

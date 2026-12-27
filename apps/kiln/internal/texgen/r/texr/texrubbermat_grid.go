@@ -25,14 +25,10 @@ const (
 	trbrgDefaultSeed   = int64(42)
 )
 
-var trbrgStyles = []string{"coin", "perforated", "ribbed"}
+var trbrgStyles = []string{"coin", "perforated", "fine-ribbed"}
 
-var TexrubbergridCommand = &clikit.Command{
-	Name:    "texrubbergrid",
-	Summary: "Synthesize seamless procedural studded, perforated, and ribbed rubber flooring PBR textures (albedo, normal, roughness, AO, height)",
-	Define:  trbrgDefine,
-	Out:     clikit.OutMaps,
-}
+// trbrgVariant is the generator kiln gen tex rubbergrid ran before it was merged into rubbermat: these values draw what it drew, with the defaults and ranges it had.
+var trbrgVariant = clikit.Variant{Command: &clikit.Command{Define: trbrgDefine, Out: clikit.OutMaps}, Values: trbrgStyles}
 
 type trbrgResult struct {
 	clikit.Result
@@ -120,11 +116,11 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex rubbergrid takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rubbermat takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex rubbergrid requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex rubbermat requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -179,7 +175,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := trbrgResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texrubbergrid"},
+			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texrubbermat"},
 			OutDir:           outDir,
 			Albedo:           paths.albedo,
 			Normal:           paths.normal,
@@ -274,7 +270,7 @@ func trbrgPaletteForOptions(style, tintHex string) trbrgPalette {
 	switch style {
 	case "perforated":
 		base = trbrgRGB{0.115, 0.120, 0.126}
-	case "ribbed":
+	case "fine-ribbed":
 		base = trbrgRGB{0.125, 0.130, 0.136}
 	default: // coin
 		base = trbrgRGB{0.165, 0.172, 0.180}
@@ -309,7 +305,7 @@ func trbrgSynthesize(opts trbrgOptions) trbrgMaps {
 	switch opts.Style {
 	case "perforated":
 		trbrgSynthesizePerforated(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
-	case "ribbed":
+	case "fine-ribbed":
 		trbrgSynthesizeRibbed(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	default: // coin
 		trbrgSynthesizeCoin(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
@@ -325,7 +321,7 @@ func trbrgSynthesize(opts trbrgOptions) trbrgMaps {
 	switch opts.Style {
 	case "perforated":
 		normalStrength = 3.8
-	case "ribbed":
+	case "fine-ribbed":
 		normalStrength = 3.5
 	}
 	// Each axis spans one tile, so the slope scales with that axis's side.

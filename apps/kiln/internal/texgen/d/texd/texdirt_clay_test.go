@@ -1,4 +1,4 @@
-package texr
+package texd
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ func TestTexRedClayAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "redclay",
+				"gen", "tex", "dirt",
 				"-o", outDir,
 				"-style", style,
 				"-size", "64",
@@ -109,7 +109,7 @@ func TestTexRedClayTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "terracotta_txt")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "redclay",
+		"gen", "tex", "dirt",
 		"-o", outDir,
 		"-style", "terracotta",
 		"-size", "32",
@@ -142,7 +142,7 @@ func TestTexRedClayDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "redclay",
+			"gen", "tex", "dirt",
 			"-o", tc.out,
 			"-style", "canyon",
 			"-size", "64",
@@ -270,17 +270,17 @@ func TestTexRedClayWearAndTintVariations(t *testing.T) {
 func TestTexRedClayCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 	cases := [][]string{
-		{"gen", "tex", "redclay"},
-		{"gen", "tex", "redclay", "extra-arg", "-o", outDir},
-		{"gen", "tex", "redclay", "-o", outDir, "-style", "unknown"},
-		{"gen", "tex", "redclay", "-o", outDir, "-size", "8"},
-		{"gen", "tex", "redclay", "-o", outDir, "-size", "8192"},
-		{"gen", "tex", "redclay", "-o", outDir, "-repeat", "0"},
-		{"gen", "tex", "redclay", "-o", outDir, "-repeat", "32"},
-		{"gen", "tex", "redclay", "-o", outDir, "-wear", "-0.1"},
-		{"gen", "tex", "redclay", "-o", outDir, "-wear", "1.5"},
-		{"gen", "tex", "redclay", "-o", outDir, "-tint", "not-hex"},
-		{"gen", "tex", "redclay", "-o", outDir, "-tint", "#12345"},
+		{"gen", "tex", "dirt", "-style", "laterite"},
+		{"gen", "tex", "dirt", "-style", "laterite", "extra-arg", "-o", outDir},
+		{"gen", "tex", "dirt", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-repeat", "32"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-wear", "1.5"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "dirt", "-style", "laterite", "-o", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func TestMergedTextureNamesExitWithTheirReplacement(t *testing.T) {
 	for block := range strings.SplitSeq(strings.TrimSpace(mergedTextures), "\n\n") {
 		lines := strings.Split(block, "\n")
 		old, replacement := strings.Fields(lines[0])[2:], strings.Fields(lines[1])[2:]
-		if seen[old[2]] || old[2] == "gradient" {
+		if seen[old[2]] || slices.Contains([]string{"gradient", "pegboard", "trackrubber"}, old[2]) { // kinds that still are, without some of their values
 			continue
 		}
 		seen[old[2]] = true
@@ -80,8 +81,14 @@ func TestMergedTextureNamesExitWithTheirReplacement(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 51 {
-		t.Errorf("the golden file covers %d removed kinds, want 51", len(seen))
+	if len(seen) != 62 {
+		t.Errorf("the golden file covers %d removed kinds, want 62", len(seen))
+	}
+	for _, moved := range [][4]string{{"pegboard", "metal", "perforatedmetal", "toolwall"}, {"pegboard", "hex", "perforatedmetal", "hex-grille"}, {"trackrubber", "gym", "rubbermat", "gym-tiles"}} {
+		code, _, stderr := clitest1.RunCapture(t, "gen", "tex", moved[0], "-style", moved[1], "-o", filepath.Join(t.TempDir(), "x"))
+		if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln gen tex "+moved[2]) || !strings.Contains(stderr, moved[3]) {
+			t.Errorf("gen tex %s -style %s: exit %d, want %d naming kiln gen tex %s -style %s\n%s", moved[0], moved[1], code, clicore.ExitUsage, moved[2], moved[3], stderr)
+		}
 	}
 	for old, want := range map[string]string{"spherical": "-type radial -invert", "quadratic-sphere": "-type quadratic-radial -invert"} {
 		if code, _, stderr := clitest1.RunCapture(t, "gen", "tex", "gradient", "-type", old, "-o", filepath.Join(t.TempDir(), "x.png")); code != clicore.ExitUsage || !strings.Contains(stderr, want) {

@@ -21,7 +21,7 @@ func TestTexLinenWeaveAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "linenweave",
+				"gen", "tex", "linen",
 				"-o", outDir,
 				"-style", style,
 				"-size", "128",
@@ -118,7 +118,7 @@ func TestTexLinenWeaveFilePrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "linenweave",
+		"gen", "tex", "linen",
 		"-o", outPNG,
 		"-style", "homespun",
 		"-size", "48",
@@ -180,7 +180,7 @@ func TestTexLinenWeaveDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "linenweave",
+			"gen", "tex", "linen",
 			"-o", outDir,
 			"-style", "flax",
 			"-size", "48",
@@ -221,7 +221,7 @@ func TestTexLinenWeaveWearAndTintVariations(t *testing.T) {
 	runJSON := func(extraArgs ...string) (tlnnwResult, image.Image) {
 		outDir := t.TempDir()
 		args := append([]string{
-			"gen", "tex", "linenweave",
+			"gen", "tex", "linen",
 			"-o", outDir,
 			"-style", "flax",
 			"-size", "64",
@@ -269,17 +269,17 @@ func TestTexLinenWeaveUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err")
 
 	cases := [][]string{
-		{"gen", "tex", "linenweave"},
-		{"gen", "tex", "linenweave", "extra-arg", "-o", out},
-		{"gen", "tex", "linenweave", "-o", out, "-style", "silk"},
-		{"gen", "tex", "linenweave", "-o", out, "-size", "8"},
-		{"gen", "tex", "linenweave", "-o", out, "-size", "4096"},
-		{"gen", "tex", "linenweave", "-o", out, "-repeat", "0"},
-		{"gen", "tex", "linenweave", "-o", out, "-repeat", "64"},
-		{"gen", "tex", "linenweave", "-o", out, "-wear", "-0.1"},
-		{"gen", "tex", "linenweave", "-o", out, "-wear", "1.5"},
-		{"gen", "tex", "linenweave", "-o", out, "-tint", "not-a-color"},
-		{"gen", "tex", "linenweave", "-o", out, "-tint", "#123"},
+		{"gen", "tex", "linen", "-style", "flax"},
+		{"gen", "tex", "linen", "-style", "flax", "extra-arg", "-o", out},
+		{"gen", "tex", "linen", "-o", out, "-style", "silk"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-size", "8"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-size", "4096"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-repeat", "64"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "linen", "-style", "flax", "-o", out, "-tint", "#123"},
 	}
 
 	for _, args := range cases {

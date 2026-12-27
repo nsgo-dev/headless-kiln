@@ -13,9 +13,13 @@ import (
 
 var TexcobblestoneCommand = &clikit.Command{
 	Name:    "texcobblestone",
-	Summary: "Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, riverstone and street sett PBR textures",
+	Summary: "Synthesize seamless procedural stone paving: cobblestone, flagstone, fan pavers, ashlar, riverstone and street setts with gap, moss and colour controls as one PNG and optional companion maps, or a European street of fan-arch granite setts, medieval cobbles and wet, rainy, puddled or mossy paving as five PBR maps",
 	Define:  tcblsDefine,
+	Out:     clikit.OutByStyle,
 }
+
+// tcblsVariants are the street paving merged into gen tex cobblestone.
+var tcblsVariants = []clikit.Variant{tcbstVariant, twcblVariant}
 
 type tcblsResult struct {
 	clikit.Result
@@ -60,14 +64,21 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color2, "color2", mediaexr.DefaultTexCobblestoneColor2, "secondary stone `#RRGGBB` hex color")
 	fs.StringVar(&mortarColor, "mortar-color", mediaexr.DefaultTexCobblestoneMortarColor, "recessed mortar `#RRGGBB` hex color")
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCobblestoneSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "primary output texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "primary output texture PNG `file`; with -style "+strings.Join(clikit.VariantValues(nil, tcblsVariants...), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion stone-vs-joint mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	tcblsDefinePreset(fs, &preset, &heightMap)
+	runVariant := clikit.TakeVariants(a, fs, "style", tcblsVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}

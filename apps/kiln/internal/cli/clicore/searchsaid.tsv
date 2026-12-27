@@ -1387,12 +1387,10 @@ gen tex chainmail	knight ring armor, mail shirt, hauberk, linked metal rings, me
 gen tex checker	chessboard, black and white squares, missing texture squares, checkered floor, two tone squares	棋盘格, 黑白格, 格子地板, 国际象棋盘
 gen tex chevron	zigzag stripes, v shaped stripes, arrow pattern, zig zag fabric	人字形条纹, V形纹, 锯齿纹, 之字纹, 箭头条纹
 gen tex cinderblock	breeze block, gray block wall, basement wall, prison cell wall, garage block wall	空心砖墙, 煤渣砖, 水泥砌块, 混凝土砌块墙
-gen tex circuitgold	computer motherboard, green circuit board, gold contacts, chip wafer, pc hardware board	电路板, 主板, 镀金电路板, 绿色PCB, 晶圆
-gen tex circuitry	glowing tech lines, tron lines, alien computer wall, robot insides, microchip pattern	科幻电路, 发光电路, 电路纹理, 芯片线路, 外星电路
+gen tex circuitry	glowing tech lines, tron lines, alien computer wall, robot insides, microchip pattern, computer motherboard, green circuit board, gold contacts, chip wafer, pc hardware board	科幻电路, 发光电路, 电路纹理, 芯片线路, 外星电路, 电路板, 主板, 镀金电路板, 绿色PCB, 晶圆
 gen tex claycourt	french open court, tennis ground, baseball diamond dirt, orange tennis surface, green clay	红土球场, 网球红土, 红土网球场, 棒球场泥土
 gen tex clouds	cloudy sky, fluffy white clouds, overcast sky layer, puffy sky, drifting mist	云朵, 白云, 云层, 烟云
-gen tex cobblestone	round stone paving, old town road, stone pavement, castle courtyard floor, crazy paving	鹅卵石路, 石板路, 铺路石, 卵石路面
-gen tex cobblestreet	paris street stones, wet victorian london street, medieval alley, rainy old town street, fan pattern paving	欧洲石子街, 湿石板街, 中世纪街道, 扇形铺石, 小方石路
+gen tex cobblestone	round stone paving, old town road, stone pavement, castle courtyard floor, crazy paving, paris street stones, wet victorian london street, medieval alley, rainy old town street, fan pattern paving	鹅卵石路, 石板路, 铺路石, 卵石路面, 欧洲石子街, 湿石板街, 中世纪街道, 扇形铺石, 小方石路
 gen tex concrete	cement wall, bunker wall, parking garage floor, gray bare wall, brutalist building, sidewalk	混凝土, 水泥墙, 清水混凝土, 水泥地, 人行道
 gen tex cookie	window light on wall, venetian blind shadow, projected light shape, light mask, stage light pattern, leaf shadows	光斑遮罩, 灯光投影图, 百叶窗光影, 投影片, 窗影
 gen tex copper	green copper roof, statue of liberty green, copper pipe, old penny, bronze statue, tarnished copper	紫铜, 铜绿, 铜板, 青铜, 绿锈铜屋顶
@@ -1408,9 +1406,8 @@ gen tex decal	bullet hole in wall, blood splatter, burn mark, broken glass overl
 gen tex decalgen	decal atlas, bumpy bullet holes, decals with normal map, deferred decal set, damage sticker sheet	贴花图集, 法线贴花, 贴花表, 贴花套图
 gen tex denim	jeans, blue jeans fabric, cowboy pants, jean jacket, washed jeans	牛仔布, 丹宁, 牛仔裤, 水洗牛仔, 牛仔面料
 gen tex diamond	checker plate, truck bed metal floor, anti slip metal, metal stairs tread, industrial walkway floor	花纹钢板, 防滑钢板, 菱形花纹板, 防滑铁板
-gen tex dirt	soil, bare earth, farm field, garden soil, brown ground, plowed field	泥土, 土地, 土壤, 农田, 土路
+gen tex dirt	soil, bare earth, farm field, garden soil, brown ground, plowed field, desert floor, dusty hiking path, savanna ground, wild west ground, steppe soil, pebbly dry ground, red soil, mars like dirt, australian outback, georgia clay, africa red road, orange earth	泥土, 土地, 土壤, 农田, 土路, 干旱土地, 荒漠地面, 干土, 戈壁, 登山土路, 红土, 红土地, 红黏土, 红陶土, 红壤
 gen tex dots	polka dots, halftone, round holes pattern, bubble grip, dotted pattern	波点, 圆点, 点阵, 半调网点, 圆孔图案
-gen tex dryearth	desert floor, dusty hiking path, savanna ground, wild west ground, steppe soil, pebbly dry ground	干旱土地, 荒漠地面, 干土, 戈壁, 登山土路
 gen tex fabric	cloth, clothing material, shirt cloth, woven textile, padded gambeson cloth	布料, 织物, 面料, 衣服布, 棉甲布
 gen tex feather	bird wing, angel wings, peacock tail, bird body covering, eagle feathers	羽毛, 鸟羽, 孔雀羽毛, 翅膀羽毛, 天鹅羽毛
 gen tex felt	pool table cloth, poker table, craft felt, hat felt, green card table	毛毡, 台球桌布, 毡布, 绿绒桌布, 毡帽
@@ -1424,7 +1421,7 @@ gen tex foliagecard	leaf plane cutout, tree branch alpha, billboard leaves, bush
 gen tex forestfloor	woods ground, dry pine needles, autumn ground, fallen leaves with roots, trail through the woods	森林地面, 林地, 松针地面, 落叶地, 腐殖土
 gen tex fur	animal hair, bear skin, tiger skin, leopard print, wolf coat, wooly sheep	毛皮, 皮毛, 虎纹, 豹纹, 动物毛发
 gen tex gem	jewel, diamond facets, ruby, precious stone, shiny magic crystal, opal	宝石, 水晶, 钻石切面, 欧泊, 发光水晶
-gen tex glass	rainy window, bathroom window, shower door, broken window, water drops on glass	玻璃, 磨砂玻璃, 雨滴玻璃, 碎玻璃, 长虹玻璃
+gen tex glass	rainy window, bathroom window, shower door, broken window, water drops on glass, glass brick wall, bathroom glass blocks	玻璃, 磨砂玻璃, 雨滴玻璃, 碎玻璃, 长虹玻璃, 玻璃砖
 gen tex gold	treasure pile, gold coins, dragon hoard, pirate treasure, solid gold metal, gold ornament	黄金, 金币堆, 金属金, 金子, 宝藏金币
 gen tex goldleaf	gilded frame, gold foil, palace gilding, buddha statue gold, gold painted ornament	金箔, 鎏金, 贴金, 镀金, 烫金
 gen tex gradient	color ramp, smooth color fade, color lookup strip, fade from one color, ombre background	渐变, 渐变色, 颜色渐变, 色带, 径向渐变
@@ -1435,13 +1432,13 @@ gen tex gravel	driveway stones, small crushed rocks, train track stones, railroa
 gen tex grid	tron floor grid, blueprint lines, graph paper, radar screen, isometric guide lines	网格, 科技网格, 蓝图网格, 雷达图, 坐标网格
 gen tex grime	make it look dirty, dirty wall overlay, water stains, leak stains, soot marks, mud splash	污渍, 脏迹, 做脏, 水渍流痕, 脏污遮罩
 gen tex haircard	hair strips, realtime hair, hair planes, character hairstyle strands, ponytail strands, eyelash strips	发片, 头发插片, 毛发卡片, 发丝贴图
-gen tex herringbone	zigzag brick path, fishbone pattern, diagonal brick paving, patio bricks	人字拼, 鱼骨纹, 人字纹砖, 鱼骨拼
+gen tex herringbone	zigzag brick path, fishbone pattern, diagonal brick paving, patio bricks, professor jacket, tweed coat, peaky blinders cap	人字拼, 鱼骨纹, 人字纹砖, 鱼骨拼, 粗花呢, 花呢, 羊毛呢, 哈里斯花呢, 人字呢
 gen tex hexgrid	hexagon tiles pattern, hex map overlay, force field hexagons, strategy board hexes	六边形网格, 六角格, 蜂窝护盾, 六边形能量盾
 gen tex hexpaver	six sided paving stones, park path tiles, hexagon sidewalk, garden patio hexagons	六角地砖, 六边形铺路砖, 六角砖, 六棱砖人行道
 gen tex hologram	star wars projection, blue ghost projection, matrix falling code, glitchy projection, scan lines	全息投影, 全息图, 扫描线, 数字代码雨, 全息界面
 gen tex hologrid	holodeck floor, glowing neon floor, sci-fi command table, training simulation room, vr room floor	全息地板, 霓虹地板, 全息网格, 发光地板, 虚拟训练室
 gen tex honeycomb	beehive, bee comb, honey cells, bee wax cells, hexagon vent	蜂窝, 蜂巢, 蜂窝铝, 蜂蜡, 蜂窝网
-gen tex houndstooth	dogtooth check, broken check cloth, chanel style check, black and white coat fabric, sherlock cape	千鸟格, 犬牙格, 威尔士亲王格, 格纹西装
+gen tex houndstooth	dogtooth check, broken check cloth, chanel style check, black and white coat fabric, sherlock cape, country gentleman suit, thick wool suit	千鸟格, 犬牙格, 威尔士亲王格, 格纹西装
 gen tex ice	frozen lake, glacier, skating rink ice, icy window, arctic ground, slippery frozen road	冰面, 冰川, 结冰湖面, 霜花
 gen tex kevlarweave	bulletproof vest cloth, body armor fabric, police vest, tactical backpack nylon, aramid	凯夫拉, 防弹布, 防弹衣面料, 芳纶, 战术尼龙
 gen tex knit	sweater, ugly christmas sweater, scarf, cable knit, grandma knitting, wool beanie	针织, 毛衣, 毛线, 麻花针, 围巾
@@ -1453,8 +1450,7 @@ gen tex leather	couch leather, biker jacket, crocodile bag, cowhide, saddle, boo
 gen tex lensflare	sun glare, camera light streaks, jj abrams flare, blurry light circles, bright light glint	镜头光晕, 眩光, 镜头眩光, 散景光斑, 星芒
 gen tex lightning	electricity, thunder strike, electric shock, tesla coil, zap effect, thunderbolt	闪电, 电弧, 雷电, 电击特效, 特斯拉线圈
 gen tex limestone	pale building stone, cathedral stone, seashell fossils in stone, cream stone blocks, karst	石灰岩, 石灰石, 喀斯特岩壁, 贝壳化石石材
-gen tex linen	summer shirt cloth, natural fiber cloth, bed sheets, curtain cloth, sofa cloth	亚麻布, 亚麻, 棉麻布, 麻料, 床单布
-gen tex linenweave	tablecloth, napkin, peasant tunic cloth, medieval clothing cloth, mummy wrap	亚麻桌布, 平纹亚麻, 土布, 粗纺亚麻, 餐巾布
+gen tex linen	summer shirt cloth, natural fiber cloth, bed sheets, curtain cloth, sofa cloth, tablecloth, napkin, peasant tunic cloth, medieval clothing cloth, mummy wrap	亚麻布, 亚麻, 棉麻布, 麻料, 床单布, 亚麻桌布, 平纹亚麻, 土布, 粗纺亚麻, 餐巾布
 gen tex louver	air vent, window shutter, slatted grille, air conditioner grille, jalousie	百叶窗, 通风口, 散热格栅, 空调出风口, 百叶
 gen tex macrame	boho wall hanging, knotted cord, cargo net, climbing net, hammock net, rope net	绳编, 流苏挂毯, 绳网, 货网, 编绳挂饰
 gen tex magic	soap bubble colors, oil on water rainbow, psychedelic swirl, trippy colors, iridescent film	幻彩, 彩虹油膜, 迷幻花纹, 炫彩纹理, 肥皂泡色彩
@@ -1462,18 +1458,15 @@ gen tex marble	white statue stone, luxury countertop, carrara slab, veined stone
 gen tex marbletile	palace floor, hotel lobby floor, ballroom floor, black and white marble floor, fancy bathroom floor	大理石地砖, 宫殿地面, 大理石拼花, 大堂地板
 gen tex metalgrid	catwalk grating, steel mesh, metal screen, drain cover, walkway you see through	金属网, 钢格板, 钢板网, 金属格栅, 铁网
 gen tex metalplate	steel sheet with rivets, factory floor metal, bolted metal panel, tank plating, metal wall	金属板, 钢板, 铆钉钢板, 铁板, 装甲板
-gen tex mosaicglass	tiffany lamp, glass brick wall, church colored glass, art nouveau glass, bathroom glass blocks	玻璃砖, 蒂凡尼玻璃, 镶嵌玻璃, 彩色玻璃拼花
 gen tex moss	green fuzzy growth, lichen, damp green ground, peat bog, mossy carpet	苔藓, 青苔, 地衣, 泥炭
 gen tex mossyrock	green covered boulder, stones overgrown with moss, old ruin wall, jungle temple stone, creek rocks	长苔岩石, 青苔石头, 苔藓石墙, 长满青苔的墙
 gen tex mud	wet dirt, tire tracks in mud, boot prints, trench mud, off road track, puddles in dirt	泥巴, 烂泥, 泥泞路, 车辙泥地, 沼泽泥
-gen tex nebula	space background, outer space sky, galaxy, milky way, star field backdrop	星云, 太空背景, 星空, 银河, 宇宙背景
 gen tex neon	neon sign, bar sign, 80s retro sunset, glowing tube light, outrun, vaporwave	霓虹灯, 霓虹招牌, 蒸汽波, 复古日落, 发光招牌
 gen tex noise	random gray blobs, static grain, heightmap noise, perlin, simplex, packed noise channels	噪声, 噪波, 柏林噪声, 噪点图, 分形噪声
 gen tex obsidian	black volcanic glass, dragonglass, shiny black stone, aztec blade stone, dark monolith	黑曜石, 雪花黑曜石, 黑色火山玻璃, 龙晶
 gen tex paintchip	flaking paint, old painted door, worn painted metal, peeling boat paint, rubbed off paint	掉漆, 油漆剥落, 斑驳油漆, 起皮油漆, 旧漆面
 gen tex paisley	teardrop swirl pattern, bandana, hippie shirt, cashmere shawl pattern, boho scarf	佩斯利, 腰果花, 火腿纹, 变形虫花纹, 头巾花纹
-gen tex paper	old scroll, treasure map, parchment, cardboard box, wrinkled paper, notebook page	纸张, 羊皮纸, 纸板, 皱纸, 旧纸
-gen tex paperwall	haunted house wall, torn wallpaper, old mansion wall, creepy hallway wall, wallpaper falling off	旧墙纸, 剥落墙纸, 破旧壁纸, 鬼屋墙面
+gen tex paper	old scroll, treasure map, parchment, cardboard box, wrinkled paper, notebook page, shoji screen, rice paper	纸张, 羊皮纸, 纸板, 皱纸, 旧纸, 障子纸, 和纸
 gen tex parquet	fancy wood floor, palace wooden floor, versailles floor, inlaid wood floor, wood block floor	拼花木地板, 拼花地板, 实木拼花, 凡尔赛地板
 gen tex pattern	geometric shapes, repeating shapes, tile mask, simple background pattern, decorative geometry	几何图案, 几何花纹, 重复图案, 平铺图案
 gen tex pebble	smooth round stones, river rocks, zen garden, beach stones, pebble path	鹅卵石, 卵石, 河滩石, 雨花石, 禅意庭院石
@@ -1484,11 +1477,8 @@ gen tex poolwater	swimming pool, clear blue water, tropical lagoon, hotel pool, 
 gen tex porcelain	china vase, blue and white china, teacup, ming vase, celadon, fine china plate	瓷器, 青花瓷, 青瓷, 白瓷, 开片瓷
 gen tex quilt	padded leather, button tufted sofa, luxury car seat, puffer jacket, chesterfield couch, bentley interior	绗缝, 菱格皮革, 拉扣沙发, 绗缝皮, 汽车座椅皮
 gen tex rattan	garden furniture weave, cane chair seat, bali furniture, bistro chair, wicker chair	藤编, 藤条, 藤椅, 藤席, 竹藤编织
-gen tex redclay	red soil, mars like dirt, australian outback, georgia clay, africa red road, orange earth	红土, 红土地, 红黏土, 红陶土, 红壤
-gen tex ribbedrubber	bus floor, rubber runner, pickup bed liner, car floor mat, grooved rubber	条纹橡胶, 防滑橡胶条, 车厢垫, 公交车地板, 橡胶地垫条
 gen tex roof	house top, roof tiles, slate roof, spanish tile roof, chinese palace roof, thatched cottage top	屋顶, 瓦片, 屋顶瓦, 琉璃瓦, 石板瓦
-gen tex rubbergrid	subway station floor, studded rubber tiles, airport floor, round stud floor, pirelli floor	橡胶地板, 圆点橡胶地板, 地铁地板, 凸点地胶
-gen tex rubbermat	door mat, weight room mat, kitchen drain mat, bar mat, workout mat	橡胶垫, 健身垫, 防滑垫, 排水垫, 脚垫
+gen tex rubbermat	door mat, weight room mat, kitchen drain mat, bar mat, workout mat, subway station floor, studded rubber tiles, airport floor, round stud floor, pirelli floor, bus floor, rubber runner, pickup bed liner, car floor mat, grooved rubber, gym floor	橡胶垫, 健身垫, 防滑垫, 排水垫, 脚垫, 橡胶地板, 圆点橡胶地板, 地铁地板, 凸点地胶, 条纹橡胶, 防滑橡胶条, 车厢垫, 公交车地板, 橡胶地垫条, 健身房地板
 gen tex rune	summoning circle, spell circle, transmutation circle, pentagram, warlock ritual floor, witchcraft symbol	魔法阵, 符文, 炼金阵, 召唤阵, 法阵
 gen tex rust	rusty metal, old iron, corroded pipe, oxidized metal, orange metal stains	铁锈, 生锈金属, 锈迹, 锈铁, 锈蚀
 gen tex rustysteel	shipwreck hull, corten, weathering steel, rusty ship, paint bubbling off metal, post apocalyptic metal	锈蚀钢板, 耐候钢, 生锈船体, 锈钢板, 考顿钢
@@ -1504,14 +1494,14 @@ gen tex shingle	wooden roof tiles, log cabin roof, suburban house roof, cedar sh
 gen tex shoji	japanese sliding door, paper door, rice paper window, japanese room divider, kumiko	障子, 日式推拉门, 和纸门, 日式纸窗, 组子
 gen tex silverplate	silver cutlery, silver tray, sterling, silver coin metal, polished chrome like metal, pewter	银器, 纯银, 雕花银盘, 银色金属, 锡镴
 gen tex skin	human skin, face pores, zombie flesh, lizard skin, monster skin, alien body	皮肤, 人皮肤, 僵尸皮肤, 毛孔, 怪物皮肤
-gen tex sky	skybox, sky background, skydome, sunset backdrop, northern lights, anime sky	天空盒, 天空, 天空球, 夕阳天空, 极光
+gen tex sky	skybox, sky background, skydome, sunset backdrop, northern lights, anime sky, space background, outer space sky, galaxy, milky way, star field backdrop	天空盒, 天空, 天空球, 夕阳天空, 极光, 星云, 太空背景, 星空, 银河, 宇宙背景
 gen tex slate	flat gray stone tiles, blackboard stone, layered gray rock, patio slate, thin split stone	板岩, 青石板, 页岩, 板岩地砖, 文化石
 gen tex slime	green goo, toxic waste, ghost goo, sticky ooze, acid pool, alien flesh membrane	史莱姆, 黏液, 毒液, 粘液, 酸液
 gen tex smoke	smoke cloud, car exhaust, dust puff, chimney smoke, explosion cloud, steam	烟雾, 尘土, 尾气, 浓烟
 gen tex snow	winter ground, footprints in snow, ski slope, snowy field, snowdrift, tire tracks in snow	雪地, 积雪, 雪地脚印, 滑雪道
 gen tex solarcell	solar panel, photovoltaic cells, rooftop solar, satellite wing panel, solar farm	太阳能板, 光伏板, 太阳能电池板, 卫星帆板
 gen tex spark	particle sprite, glowing dot, sword swing trail, shockwave ring, hit effect, sparkles	火花, 粒子贴图, 刀光, 冲击波, 光晕粒子
-gen tex stainedglass	church window, cathedral window, rose window, colored glass panes, notre dame window	彩绘玻璃, 教堂花窗, 彩色玻璃窗, 玫瑰花窗, 花窗
+gen tex stainedglass	church window, cathedral window, rose window, colored glass panes, notre dame window, tiffany lamp, church colored glass, art nouveau glass	彩绘玻璃, 教堂花窗, 彩色玻璃窗, 玫瑰花窗, 花窗, 蒂凡尼玻璃, 镶嵌玻璃, 彩色玻璃拼花
 gen tex stainedwood	burnt cedar siding, yakisugi, old barn boards, varnished furniture wood, walnut finish, shiny lacquered wood	染色木, 烧杉板, 上漆木板, 胡桃木, 旧谷仓木板
 gen tex stone	rock surface, mountain rock, cliff face, cave wall, boulder surface	岩石, 石头, 山体岩石, 悬崖, 洞穴岩壁
 gen tex stonewall	castle wall, dungeon wall, fortress blocks, medieval wall, stacked stone fence, temple ruin wall	石墙, 城堡墙, 地牢墙, 石砖墙, 垒石墙
@@ -1525,13 +1515,12 @@ gen tex thatch	straw roof, hut roof, grass hut, cottage roof, tiki bar roof, pal
 gen tex trackrubber	athletics track, stadium running lane, red running surface, sprint lane, school sports track	塑胶跑道, 田径跑道, 跑道, 橡胶颗粒地面
 gen tex travertine	colosseum stone, beige stone with holes, spa bathroom stone, pool deck stone, tivoli stone	洞石, 石灰华, 罗马洞石
 gen tex trimpack	trim sheet, strips of molding, reusable edge strips, baseboard and border strips, hard surface strips	装饰条贴图, 修边贴图, 饰条图集, 边条贴图
-gen tex tweedwool	professor jacket, tweed coat, country gentleman suit, peaky blinders cap, thick wool suit	粗花呢, 花呢, 羊毛呢, 哈里斯花呢, 人字呢
 gen tex uvgrid	uv checker map, check for stretching, numbered color squares, test unwrap distortion, texel density check	UV棋盘格, UV测试图, 检查UV拉伸, UV校准图, 贴图密度测试
 gen tex velvet	theater curtain, plush red cloth, corduroy, royal robe, victorian sofa cloth, jewelry box lining	天鹅绒, 丝绒, 灯芯绒, 绒布, 剧院幕布
 gen tex volcanicrock	lava rock, cooled lava, volcano ground, mordor ground, black rock glowing cracks, caldera	火山岩, 火山石, 冷却熔岩, 火山口岩石, 熔岩石
 gen tex volume	3d cloud noise, volumetric fog noise, raymarched clouds, worley noise, horizon zero dawn clouds	体积云噪声, 3D噪声, 体积雾, 云噪声体积, 沃利噪声
 gen tex voronoi	cell pattern, giraffe spots, cracked cells, organic cells, worley cells, shattered pieces pattern	沃罗诺伊, 泰森多边形, 细胞纹理, 冯洛诺伊图, 细胞噪声
-gen tex wallpaper	living room wall covering, art deco wall, floral damask wall, grandma house wall, bedroom wall pattern	墙纸, 壁纸, 大马士革壁纸, 条纹壁纸, 客厅墙纸
+gen tex wallpaper	living room wall covering, art deco wall, floral damask wall, grandma house wall, bedroom wall pattern, haunted house wall, torn wallpaper, old mansion wall, creepy hallway wall, wallpaper falling off	墙纸, 壁纸, 大马士革壁纸, 条纹壁纸, 客厅墙纸, 旧墙纸, 剥落墙纸, 破旧壁纸, 鬼屋墙面
 gen tex warning	danger stripes, yellow and black tape, caution tape, radioactive sign, construction barrier, do not enter	警示条纹, 黄黑警戒线, 警告标志, 危险标识, 斑马警示
 gen tex water	ocean surface, sea waves, lake surface, river water, choppy sea, water normals	水面, 海面, 海浪, 湖水, 水波纹
 gen tex wave	sine stripes, concentric rings pattern, wavy lines, rippling bands, blender wave texture	波浪纹, 波纹图案, 正弦条纹, 同心圆波纹, 波形纹理

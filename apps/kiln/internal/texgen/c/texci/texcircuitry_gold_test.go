@@ -61,7 +61,7 @@ func TestTexCircuitGoldCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "circuit_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "circuitgold",
+				"gen", "tex", "circuitry",
 				"-o", outDir,
 				"-style", style,
 				"-size", "96",
@@ -161,13 +161,13 @@ func TestTexCircuitGoldCLIJSONAndAllStyles(t *testing.T) {
 		})
 	}
 
-	if bytes.Equal(albedoByStyle["pcb"], albedoByStyle["server"]) {
+	if bytes.Equal(albedoByStyle["emerald-pcb"], albedoByStyle["server"]) {
 		t.Fatal("pcb and server styles produced identical albedo")
 	}
-	if bytes.Equal(albedoByStyle["pcb"], albedoByStyle["cyber"]) {
+	if bytes.Equal(albedoByStyle["emerald-pcb"], albedoByStyle["neon-wafer"]) {
 		t.Fatal("pcb and cyber styles produced identical albedo")
 	}
-	if bytes.Equal(albedoByStyle["server"], albedoByStyle["cyber"]) {
+	if bytes.Equal(albedoByStyle["server"], albedoByStyle["neon-wafer"]) {
 		t.Fatal("server and cyber styles produced identical albedo")
 	}
 }
@@ -201,7 +201,7 @@ func TestTexCircuitGoldSeamlessTileability(t *testing.T) {
 
 func TestTexCircuitGoldDeterminismAndSeedVariation(t *testing.T) {
 	opts := tcrglOptions{
-		Style:  "pcb",
+		Style:  "emerald-pcb",
 		Width:  64,
 		Height: 64,
 		Repeat: 3,
@@ -240,7 +240,7 @@ func TestTexCircuitGoldDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 	baseOpts := tcrglOptions{
-		Style:  "pcb",
+		Style:  "emerald-pcb",
 		Width:  64,
 		Height: 64,
 		Repeat: 3,
@@ -266,7 +266,7 @@ func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 		outDir := filepath.Join(dir, "tinted_"+style)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "circuitgold",
+			"gen", "tex", "circuitry",
 			"-o", outDir,
 			"-style", style,
 			"-size", "64",
@@ -303,16 +303,16 @@ func TestTexCircuitGoldPlainTextOutput(t *testing.T) {
 	outDir := filepath.Join(dir, "plain_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "circuitgold",
+		"gen", "tex", "circuitry",
 		"-o", outDir,
-		"-style", "cyber",
+		"-style", "neon-wafer",
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain text run failed: exit=%d stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "albedo.png") || !strings.Contains(stdout.String(), "style=cyber") {
+	if !strings.Contains(stdout.String(), "albedo.png") || !strings.Contains(stdout.String(), "style=neon-wafer") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -323,17 +323,17 @@ func TestTexCircuitGoldCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "tex", "circuitgold"}},
-		{"positional_arg", []string{"gen", "tex", "circuitgold", "-o", dir, "extra"}},
-		{"bad_style", []string{"gen", "tex", "circuitgold", "-o", dir, "-style", "wood"}},
-		{"size_too_small", []string{"gen", "tex", "circuitgold", "-o", dir, "-size", "8"}},
-		{"size_too_large", []string{"gen", "tex", "circuitgold", "-o", dir, "-size", "8192"}},
-		{"repeat_too_small", []string{"gen", "tex", "circuitgold", "-o", dir, "-repeat", "0"}},
-		{"repeat_too_large", []string{"gen", "tex", "circuitgold", "-o", dir, "-repeat", "64"}},
-		{"wear_negative", []string{"gen", "tex", "circuitgold", "-o", dir, "-wear", "-0.1"}},
-		{"wear_above_one", []string{"gen", "tex", "circuitgold", "-o", dir, "-wear", "1.5"}},
-		{"bad_tint_short", []string{"gen", "tex", "circuitgold", "-o", dir, "-tint", "#fff"}},
-		{"bad_tint_chars", []string{"gen", "tex", "circuitgold", "-o", dir, "-tint", "#zzzzzz"}},
+		{"missing_out", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb"}},
+		{"positional_arg", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "extra"}},
+		{"bad_style", []string{"gen", "tex", "circuitry", "-o", dir, "-style", "wood"}},
+		{"size_too_small", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-size", "8"}},
+		{"size_too_large", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-size", "8192"}},
+		{"repeat_too_small", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-repeat", "0"}},
+		{"repeat_too_large", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-repeat", "64"}},
+		{"wear_negative", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-wear", "-0.1"}},
+		{"wear_above_one", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-wear", "1.5"}},
+		{"bad_tint_short", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-tint", "#fff"}},
+		{"bad_tint_chars", []string{"gen", "tex", "circuitry", "-style", "emerald-pcb", "-o", dir, "-tint", "#zzzzzz"}},
 	}
 
 	for _, tc := range cases {

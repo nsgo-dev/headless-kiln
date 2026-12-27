@@ -12,8 +12,9 @@ import (
 
 var TexhoundstoothCommand = &clikit.Command{
 	Name:    "texhoundstooth",
-	Summary: "Synthesize seamless procedural woven wool houndstooth, detective tweed, puppytooth suiting, Prince of Wales glen check, and upholstery PBR textures",
+	Summary: "Synthesize seamless procedural houndstooth cloth: classic check, detective tweed, puppytooth suiting, Prince of Wales glen check and upholstery as one PNG and optional companion maps, or fine wool suiting as five PBR maps",
 	Define:  thndDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type thndResult struct {
@@ -52,14 +53,21 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&fuzz, "fuzz", mediatexmagic.DefaultTexHoundstoothFuzz, fmt.Sprintf("wool micro-fiber nap and slub `fuzz` (%g..%g)", mediatexmagic.MinTexHoundstoothFuzz, mediatexmagic.MaxTexHoundstoothFuzz))
 	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexHoundstoothWear, fmt.Sprintf("fabric pilling and dye fading `wear` (%g..%g)", mediatexmagic.MinTexHoundstoothWear, mediatexmagic.MaxTexHoundstoothWear))
 	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexHoundstoothSeed, "deterministic integer `seed` for yarn slubs, fiber fuzz, and wear")
-	fs.StringVar(&out, "o", "", "output houndstooth PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output houndstooth PNG `file`; with -style "+strings.Join(clikit.VariantValues(nil, ttwdwHoundstooth), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", ttwdwHoundstooth)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -72,7 +80,7 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexmagic.ParseTexHoundstoothPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexmagic.ListTexHoundstoothPresets(), ttwdwHoundstooth), ", "), presetStr)
 		}
 		mode, err := mediatexmagic.ParseTexHoundstoothMode(modeStr)
 		if err != nil {

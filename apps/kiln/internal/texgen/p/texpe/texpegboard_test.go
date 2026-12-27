@@ -3,25 +3,30 @@ package texpe
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"image"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestTexPegboardCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	openByStyle := make(map[string]float64, len(tpgbdStyles))
-	roughByStyle := make(map[string]float64, len(tpgbdStyles))
+	openByStyle := make(map[string]float64, len(tpgbdAllStyles))
+	roughByStyle := make(map[string]float64, len(tpgbdAllStyles))
 
-	for _, style := range tpgbdStyles {
+	for _, style := range tpgbdAllStyles {
 		t.Run(style, func(t *testing.T) {
 			prefix := filepath.Join(dir, "pb_"+style)
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
+			code := runPegboard([]string{
 				"gen", "tex", "pegboard",
 				"-o", prefix,
 				"-style", style,
@@ -102,18 +107,18 @@ func TestTexPegboardCLIJSONAndAllStyles(t *testing.T) {
 		})
 	}
 
-	if openByStyle["hex"] <= openByStyle["masonite"]+0.25 {
+	if openByStyle["hex-grille"] <= openByStyle["masonite"]+0.25 {
 		t.Fatalf("expected hex grille open area (%.4f) to be substantially higher than masonite (%.4f)",
-			openByStyle["hex"], openByStyle["masonite"])
+			openByStyle["hex-grille"], openByStyle["masonite"])
 	}
-	if roughByStyle["masonite"] <= roughByStyle["metal"]+0.15 {
+	if roughByStyle["masonite"] <= roughByStyle["toolwall"]+0.15 {
 		t.Fatalf("expected matte masonite roughness (%.4f) > powder-coated metal roughness (%.4f)",
-			roughByStyle["masonite"], roughByStyle["metal"])
+			roughByStyle["masonite"], roughByStyle["toolwall"])
 	}
 }
 
 func TestTexPegboardSeamlessTilingContinuity(t *testing.T) {
-	for _, style := range tpgbdStyles {
+	for _, style := range tpgbdAllStyles {
 		for _, rep := range []int{4, 5} {
 			m := tpgbdSynthesize(tpgbdOptions{
 				Style:  style,
@@ -173,7 +178,7 @@ func TestTexPegboardSeamlessTilingContinuity(t *testing.T) {
 
 func TestTexPegboardDeterminismAndSeedVariation(t *testing.T) {
 	opts := tpgbdOptions{
-		Style:  "metal",
+		Style:  "toolwall",
 		Width:  64,
 		Height: 64,
 		Repeat: 4,
@@ -205,7 +210,7 @@ func TestTexPegboardTintAndWearEffects(t *testing.T) {
 		t.Fatalf("parse hex color failed: err=%v norm=%q", err, normHex)
 	}
 	tinted := tpgbdSynthesize(tpgbdOptions{
-		Style:   "metal",
+		Style:   "toolwall",
 		Width:   64,
 		Height:  64,
 		Repeat:  4,
@@ -244,10 +249,10 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 		t.Fatalf("mkdir: %v", err)
 	}
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{
+	code := runPegboard([]string{
 		"gen", "tex", "pegboard",
 		"-o", outDir,
-		"-style", "hex",
+		"-style", "hex-grille",
 		"-size", "32",
 		"-repeat", "4",
 		"-tint", "#305080",
@@ -268,7 +273,7 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 	pngPath := filepath.Join(dir, "wall.png")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{
+	code = runPegboard([]string{
 		"gen", "tex", "pegboard",
 		"-o", pngPath,
 		"-size", "32",
@@ -306,7 +311,7 @@ func TestTexPegboardCLIValidationErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(tc.args, strings.NewReader(""), &stdout, &stderr)
+			code := runPegboard(tc.args, strings.NewReader(""), &stdout, &stderr)
 			if code != tc.wantCode {
 				t.Fatalf("%s: exit=%d, want %d (stderr=%s stdout=%s)", tc.name, code, tc.wantCode, stderr.String(), stdout.String())
 			}
@@ -356,4 +361,13 @@ func tpgbdImageStdDev(img image.Image) float64 {
 		return 0
 	}
 	return math.Sqrt(variance)
+}
+
+var tpgbdAllStyles = slices.Concat(tpgbdStyles, tpgbdSheetStyles)
+
+// runPegboard runs the pegboard and the styles perforatedmetal has now as one generator, which is what they were.
+func runPegboard(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return clikit.Run([]*clikit.Command{{Name: "texpegboard", Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return tpgbdDefineStyles(a, fs, "pegboard", tpgbdAllStyles)
+	}}}, args, stdin, stdout, stderr)
 }

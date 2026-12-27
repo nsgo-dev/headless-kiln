@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/t/text"
 	"image"
 	"image/color"
 	"image/png"
@@ -32,10 +33,13 @@ var trbmtNamedTints = []string{"charcoal", "slate", "navy", "terracotta", "fores
 
 var TexrubbermatCommand = &clikit.Command{
 	Name:    "texrubbermat",
-	Summary: "Synthesize seamless procedural rubber mat PBR textures (gym, drainage, ribbed, puzzle)",
+	Summary: "Synthesize seamless procedural rubber floor PBR textures: speckled gym mats and tiles, holed drainage mats, ribbed anti-slip runners, coin-stud flooring, truck-bed liner and interlocking puzzle tiles",
 	Define:  trbmtDefine,
 	Out:     clikit.OutMaps,
 }
+
+// trbmtVariants are the generators merged into gen tex rubbermat, and the gym floor of gen tex trackrubber.
+var trbmtVariants = []clikit.Variant{trbrgVariant, trbrrVariant, text.TextrackrubberGym}
 
 type trbmtResult struct {
 	clikit.Result
@@ -102,15 +106,19 @@ func trbmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", trbmtDefaultStyle, "rubber mat `style` ("+strings.Join(trbmtStyles, ", ")+")")
+	fs.StringVar(&style, "style", trbmtDefaultStyle, "rubber floor `style` ("+strings.Join(trbmtStyles, ", ")+")")
 	size := clikit.SizeVar(fs, trbmtDefaultSize, trbmtMinSize, trbmtMaxSize)
 	fs.IntVar(&repeat, "repeat", trbmtDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per edge (%d..%d)", trbmtMinRepeat, trbmtMaxRepeat))
 	fs.StringVar(&tint, "tint", trbmtDefaultTint, "base rubber `tint` ("+strings.Join(trbmtNamedTints, ", ")+" or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", trbmtDefaultWear, "surface scuffing, dust, and traffic `wear` intensity (0..1)")
 	fs.Int64Var(&seed, "seed", trbmtDefaultSeed, "deterministic integer `seed` for rubber grain and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", trbmtVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex rubbermat takes no positional arguments, got %d", len(args))
 		}
@@ -121,7 +129,7 @@ func trbmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !trbmtIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(trbmtStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(trbmtStyles, trbmtVariants...), ", "), style)
 		}
 
 		tintClean := strings.ToLower(strings.TrimSpace(tint))

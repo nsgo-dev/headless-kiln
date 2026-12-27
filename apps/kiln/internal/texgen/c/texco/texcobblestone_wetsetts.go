@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// twcblVariant is the generator kiln gen tex wetcobble ran before it was merged into cobblestreet: these values draw what it drew, with the defaults and ranges it had.
+// twcblVariant is the generator kiln gen tex wetcobble ran before it was merged into cobblestone: these values draw what it drew, with the defaults and ranges it had.
 var twcblVariant = clikit.Variant{Command: &clikit.Command{Define: twcblDefine, Out: clikit.OutMaps}, Values: twcblValidStyles}
 
 const (
@@ -152,11 +152,11 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex cobblestreet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex cobblestone takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex cobblestreet requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex cobblestone requires -o <folder or albedo.png>")
 		}
 
 		spec, err := twcblResolveStyle(styleStr)
@@ -244,7 +244,7 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := twcblResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestreet"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestone"},
 			twcblReport: report,
 		}
 		if !asJSON {

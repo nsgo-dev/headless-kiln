@@ -508,7 +508,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"gen tex leather":        {"mode": "style", "preset": "finish"},
 	"gen tex marble":         {"preset": "finish"},
 	"gen tex mud":            {"preset": "finish"},
-	"gen tex nebula":         {"preset": "finish"},
 	"gen tex paper":          {"preset": "finish"},
 	"gen tex plaster":        {"preset": "finish"},
 	"gen tex roof":           {"preset": "finish"},

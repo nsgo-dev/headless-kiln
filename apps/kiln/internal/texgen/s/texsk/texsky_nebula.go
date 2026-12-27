@@ -1,4 +1,4 @@
-package texn
+package texsk
 
 import (
 	"flag"
@@ -10,11 +10,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexnormal2height"
 )
 
-var TexnebulaCommand = &clikit.Command{
-	Name:    "texnebula",
-	Summary: "Synthesize procedural 2:1 equirectangular or seamless tileable space skyboxes with starfields and cosmic nebulae",
-	Define:  tnblNebDefine,
+// tnblNebVariant is the generator kiln gen tex nebula ran before it was merged into sky: these styles, its finishes, draw what it drew, with the defaults and ranges it had.
+var tnblNebVariant = clikit.Variant{Command: &clikit.Command{Define: tnblNebDefine}, Values: tnblNebStyles()}
+
+// tnblNebStyles are the finishes of a nebula as styles of gen tex sky.
+func tnblNebStyles() []string {
+	var styles []string
+	for _, p := range mediatexnormal2height.ListTexNebulaPresets() {
+		styles = append(styles, p+tnblNebSuffix)
+	}
+	return styles
 }
+
+const tnblNebSuffix = "-nebula"
 
 type tnblNebResult struct {
 	clikit.Result
@@ -38,7 +46,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim)
-	fs.StringVar(&presetStr, "finish", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `finish` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", mediatexnormal2height.DefaultTexNebulaPreset+tnblNebSuffix, "cosmic palette `style` ("+strings.Join(tnblNebStyles(), ", ")+")")
 	fs.Float64Var(&starDensity, "star-density", mediatexnormal2height.DefaultTexNebulaStarDensity, fmt.Sprintf("starfield density `multiplier` (%g..%g; 0 disables stars)", mediatexnormal2height.MinTexNebulaStarDensity, mediatexnormal2height.MaxTexNebulaStarDensity))
 	fs.Float64Var(&nebulaStrength, "nebula-strength", mediatexnormal2height.DefaultTexNebulaStrength, fmt.Sprintf("nebula cloud brightness `multiplier` (%g..%g; 0 disables nebula)", mediatexnormal2height.MinTexNebulaStrength, mediatexnormal2height.MaxTexNebulaStrength))
 	fs.BoolVar(&equirect, "equirect", mediatexnormal2height.DefaultTexNebulaEquirect, "evaluate 3D unit-sphere clouds for pinch-free 2:1 equirectangular skyboxes (false for periodic 2D tiling)")
@@ -50,10 +58,10 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex nebula takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex sky takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("gen tex nebula requires -o <output.png>")
+			return clikit.Usagef("gen tex sky requires -o <output.png>")
 		}
 		if width < mediatexnormal2height.MinTexNebulaDim || width > mediatexnormal2height.MaxTexNebulaDim {
 			return clikit.Usagef("-width must be between %d and %d, got %d", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim, width)
@@ -61,9 +69,9 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if height < mediatexnormal2height.MinTexNebulaDim || height > mediatexnormal2height.MaxTexNebulaDim {
 			return clikit.Usagef("-height must be between %d and %d, got %d", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim, height)
 		}
-		preset, err := mediatexnormal2height.ParseTexNebulaPreset(presetStr)
+		preset, err := mediatexnormal2height.ParseTexNebulaPreset(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(presetStr)), tnblNebSuffix))
 		if err != nil {
-			return clikit.Usagef("-finish: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if math.IsNaN(starDensity) || math.IsInf(starDensity, 0) ||
 			starDensity < mediatexnormal2height.MinTexNebulaStarDensity || starDensity > mediatexnormal2height.MaxTexNebulaStarDensity {
@@ -91,8 +99,9 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		report.Preset += tnblNebSuffix
 		doc := tnblNebResult{
-			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "texnebula"},
+			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "texsky"},
 			TexNebulaReport: report,
 		}
 		if !asJSON {

@@ -1,4 +1,4 @@
-package text
+package texh
 
 import (
 	"flag"
@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -30,16 +31,24 @@ const (
 type ttwdwStyle string
 
 const (
-	ttwdwStyleHerringbone ttwdwStyle = "herringbone"
-	ttwdwStyleHoundstooth ttwdwStyle = "houndstooth"
-	ttwdwStyleTartan      ttwdwStyle = "tartan"
+	ttwdwStyleHerringbone ttwdwStyle = "harris-tweed"
+	ttwdwStyleHoundstooth ttwdwStyle = "wool-suiting"
+	ttwdwStyleTartan      ttwdwStyle = "highland-wool"
 )
 
-var TextweedwoolCommand = &clikit.Command{
-	Name:    "textweedwool",
-	Summary: "Synthesize seamless procedural Scottish herringbone Harris tweed, houndstooth suiting, and Highland tartan wool PBR textures",
-	Define:  ttwdwDefine,
-	Out:     clikit.OutMaps,
+// The generator kiln gen tex tweedwool ran before each of its weaves became a style of the generator for that weave, where it draws what it drew, with the defaults and ranges it had.
+var (
+	ttwdwHerringbone = ttwdwVariant("herringbone", ttwdwStyleHerringbone)
+	ttwdwHoundstooth = ttwdwVariant("houndstooth", ttwdwStyleHoundstooth)
+	// TweedTartan is its Highland tartan, for gen tex tartan.
+	TweedTartan = ttwdwVariant("tartan", ttwdwStyleTartan)
+)
+
+// ttwdwVariant is style as kiln gen tex kind has it.
+func ttwdwVariant(kind string, style ttwdwStyle) clikit.Variant {
+	return clikit.Variant{Values: []string{string(style)}, Command: &clikit.Command{Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return ttwdwDefine(a, fs, kind, style)
+	}}}
 }
 
 type ttwdwRGB struct {
@@ -100,7 +109,7 @@ type ttwdwResult struct {
 	ttwdwReport
 }
 
-func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet, kind string, styles ...ttwdwStyle) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
@@ -112,7 +121,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", string(ttwdwStyleHerringbone), "wool weave `style` (herringbone, houndstooth, tartan)")
+	fs.StringVar(&styleStr, "style", string(styles[0]), "wool weave `style`")
 	size := clikit.SizeVar(fs, ttwdwDefaultSize, ttwdwMinSize, ttwdwMaxSize)
 	fs.IntVar(&repeat, "repeat", ttwdwDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", ttwdwMinRepeat, ttwdwMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional hex color `override` (e.g. #4a6b52 or #7a3b2e)")
@@ -122,16 +131,16 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex tweedwool takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex %s takes no positional arguments, got %d", kind, len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex tweedwool requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex %s requires -o <folder or albedo.png>", kind)
 		}
 
-		style, err := ttwdwParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+		style := ttwdwStyle(strings.ToLower(strings.TrimSpace(styleStr)))
+		if !slices.Contains(styles, style) {
+			return clikit.Usagef("-style must be one of %v, got %q", styles, styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -149,8 +158,8 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			normHex string
 		)
 		if strings.TrimSpace(tintStr) != "" {
-			tintRGB, normHex, err = ttwdwParseHexColor(tintStr)
-			if err != nil {
+			var err error
+			if tintRGB, normHex, err = ttwdwParseHexColor(tintStr); err != nil {
 				return clikit.Usagef("-tint: %v", err)
 			}
 			hasTint = true
@@ -174,7 +183,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := ttwdwResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "textweedwool"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "tex" + kind},
 			ttwdwReport: report,
 		}
 		if !asJSON {
@@ -184,19 +193,6 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
-	}
-}
-
-func ttwdwParseStyle(s string) (ttwdwStyle, error) {
-	switch ttwdwStyle(strings.ToLower(strings.TrimSpace(s))) {
-	case ttwdwStyleHerringbone:
-		return ttwdwStyleHerringbone, nil
-	case ttwdwStyleHoundstooth:
-		return ttwdwStyleHoundstooth, nil
-	case ttwdwStyleTartan:
-		return ttwdwStyleTartan, nil
-	default:
-		return "", fmt.Errorf("unknown style %q (want herringbone, houndstooth, or tartan)", s)
 	}
 }
 

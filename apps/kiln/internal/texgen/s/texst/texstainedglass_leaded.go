@@ -1,4 +1,4 @@
-package texmo
+package texst
 
 import (
 	"flag"
@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	tmsglDefaultStyle  = "cathedral"
 	tmsglDefaultSize   = 512
 	tmsglMinSize       = 32
 	tmsglMaxSize       = 4096
@@ -28,17 +27,18 @@ const (
 	tmsglDefaultSeed   = int64(1)
 )
 
-var tmsglStyleNames = []string{
-	"cathedral",
-	"tiffany",
-	"glassblock",
-}
+// The generator kiln gen tex mosaicglass ran before its leaded windows became patterns of gen tex stainedglass and its glass blocks a mode of gen tex glass, where they draw what they drew, with the defaults and ranges it had.
+var (
+	tmsglLeaded = tmsglVariant("stainedglass", "pattern", "cathedral", "tiffany")
+	// GlassBlocks are its glass blocks, for gen tex glass.
+	GlassBlocks = tmsglVariant("glass", "mode", "glassblock")
+)
 
-var TexmosaicglassCommand = &clikit.Command{
-	Name:    "texmosaicglass",
-	Summary: "Synthesize seamless procedural Gothic cathedral stained glass, Art-Nouveau Tiffany glass mosaic, and architectural glass block PBR texture sets",
-	Define:  tmsglDefine,
-	Out:     clikit.OutMaps,
+// tmsglVariant is styles as kiln gen tex kind has them, values of its flag pick.
+func tmsglVariant(kind, pick string, styles ...string) clikit.Variant {
+	return clikit.Variant{Values: styles, Command: &clikit.Command{Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return tmsglDefine(a, fs, kind, pick, styles...)
+	}}}
 }
 
 type tmsglConfig struct {
@@ -63,8 +63,11 @@ type tmsglOutputs struct {
 }
 
 type tmsglReport struct {
-	Out              string       `json:"out"`
-	Style            string       `json:"style"`
+	Out string `json:"out"`
+	// Style is Pattern or Mode in the generators that call it so.
+	Style            string       `json:"style,omitempty"`
+	Pattern          string       `json:"pattern,omitempty"`
+	Mode             string       `json:"mode,omitempty"`
 	Size             int          `json:"size,omitempty"`
 	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
@@ -113,7 +116,7 @@ type tmsglVoronoiSample struct {
 	localY   float64
 }
 
-func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+func tmsglDefine(a *clikit.IO, fs *flag.FlagSet, kind, pick string, styles ...string) func(args []string) error {
 	var (
 		out    string
 		style  string
@@ -125,7 +128,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tmsglDefaultStyle, "glass mosaic `style` ("+strings.Join(tmsglStyleNames, ", ")+")")
+	fs.StringVar(&style, pick, styles[0], "glass mosaic `style` ("+strings.Join(styles, ", ")+")")
 	size := clikit.SizeVar(fs, tmsglDefaultSize, tmsglMinSize, tmsglMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsglDefaultRepeat, fmt.Sprintf("pattern `repeats` across the tile (%d..%d)", tmsglMinRepeat, tmsglMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint applied to the glass palette")
@@ -135,15 +138,15 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex mosaicglass takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex %s takes no positional arguments, got %d", kind, len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex mosaicglass requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex %s requires -o <folder or albedo.png>", kind)
 		}
 		spec, err := tmsglLookupStyle(style)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-%s must be one of %s, got %q", pick, strings.Join(styles, ", "), style)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -196,13 +199,19 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		switch pick {
+		case "pattern":
+			report.Style, report.Pattern = "", spec.name
+		case "mode":
+			report.Style, report.Mode = "", spec.name
+		}
 		doc := tmsglResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texmosaicglass"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "tex" + kind},
 			tmsglReport: report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
+			fmt.Fprintf(a.Stdout, "%s (%dx%d, %s=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+				report.Out, report.Resolution[0], report.Resolution[1], pick, spec.name, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -248,7 +257,7 @@ func tmsglLookupStyle(name string) (tmsglStyleSpec, error) {
 			aoStrength:     0.72,
 		}, nil
 	default:
-		return tmsglStyleSpec{}, fmt.Errorf("unknown style %q (valid: %s)", name, strings.Join(tmsglStyleNames, ", "))
+		return tmsglStyleSpec{}, fmt.Errorf("unknown style %q", name)
 	}
 }
 

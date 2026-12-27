@@ -3,13 +3,17 @@ package texpa
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"image"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
@@ -20,7 +24,7 @@ func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
+			code := runPaperwall([]string{
 				"gen", "tex", "paperwall",
 				"-o", outDir,
 				"-style", style,
@@ -94,28 +98,28 @@ func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
 	}
 
 	// Handmade cream washi should be noticeably brighter and more matte than sage-and-gold Victorian wallpaper.
-	if reports["washi"].MeanLuminance <= reports["victorian"].MeanLuminance+0.20 {
+	if reports["shoji-washi"].MeanLuminance <= reports["victorian"].MeanLuminance+0.20 {
 		t.Fatalf("expected washi luminance (%.4f) > victorian (%.4f) + 0.20",
-			reports["washi"].MeanLuminance, reports["victorian"].MeanLuminance)
+			reports["shoji-washi"].MeanLuminance, reports["victorian"].MeanLuminance)
 	}
-	if reports["washi"].MeanRoughness <= reports["victorian"].MeanRoughness+0.05 {
+	if reports["shoji-washi"].MeanRoughness <= reports["victorian"].MeanRoughness+0.05 {
 		t.Fatalf("expected washi roughness (%.4f) > victorian (%.4f) + 0.05",
-			reports["washi"].MeanRoughness, reports["victorian"].MeanRoughness)
+			reports["shoji-washi"].MeanRoughness, reports["victorian"].MeanRoughness)
 	}
 	// Peeling manor wallpaper should have lower mean AO than airy washi due to curling lips & seams.
-	if reports["peeling"].MeanAO >= reports["washi"].MeanAO {
+	if reports["peeling"].MeanAO >= reports["shoji-washi"].MeanAO {
 		t.Fatalf("expected peeling meanAO (%.4f) < washi meanAO (%.4f)",
-			reports["peeling"].MeanAO, reports["washi"].MeanAO)
+			reports["peeling"].MeanAO, reports["shoji-washi"].MeanAO)
 	}
 }
 
 func TestTexPaperWallTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{
+	code := runPaperwall([]string{
 		"gen", "tex", "paperwall",
 		"-o", outDir,
-		"-style", "washi",
+		"-style", "shoji-washi",
 		"-size", "32",
 		"-repeat", "2",
 		"-seed", "7",
@@ -124,7 +128,7 @@ func TestTexPaperWallTextOutput(t *testing.T) {
 		t.Fatalf("text mode exit=%d stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
-	if !strings.Contains(out, outDir) || !strings.Contains(out, "style=washi") || !strings.Contains(out, "32x32") {
+	if !strings.Contains(out, outDir) || !strings.Contains(out, "style=shoji-washi") || !strings.Contains(out, "32x32") {
 		t.Fatalf("unexpected text output: %q", out)
 	}
 }
@@ -259,14 +263,14 @@ func TestTexPaperWallCLIValidation(t *testing.T) {
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
-			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		if code := runPaperwall(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Errorf("runPaperwall(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
 
 	// Verify -h works as help and exits 0.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "paperwall", "-h"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+	if code := runPaperwall([]string{"gen", "tex", "paperwall", "-h"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex paperwall -h exit=%d want ExitOK; stderr=%s", code, stderr.String())
 	}
 }
@@ -315,4 +319,13 @@ func tpprwMeanRowDiff(img *image.NRGBA, y0, y1 int) float64 {
 		sum += math.Abs(float64(c0.R) - float64(c1.R))
 	}
 	return sum / float64(w)
+}
+
+var tpprwStyles = []string{"victorian", "peeling", "shoji-washi"}
+
+// runPaperwall runs the wallpapers and the washi as one generator, kiln gen tex paperwall, which is what they were.
+func runPaperwall(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return clikit.Run([]*clikit.Command{{Name: "texpaperwall", Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return tpprwDefine(a, fs, "paperwall", "style", tpprwStyles...)
+	}}}, args, stdin, stdout, stderr)
 }

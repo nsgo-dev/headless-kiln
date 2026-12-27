@@ -8,12 +8,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexwear"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpa"
 )
 
 var TexwallpaperCommand = &clikit.Command{
 	Name:    "texwallpaper",
-	Summary: "Synthesize seamless procedural embossed interior wallpaper PBR maps (damask, artdeco, stripes, seigaiha, trellis)",
+	Summary: "Synthesize seamless procedural interior wallpaper: embossed damask, art deco, stripes, seigaiha waves and trellis as one PNG and optional companion maps, or a vintage Victorian print and peeling manor wallpaper as five PBR maps",
 	Define:  twlpDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type twlpResult struct {
@@ -39,7 +41,7 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary wallpaper PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary wallpaper PNG `file`; with -pattern "+strings.Join(clikit.VariantValues(nil, texpa.WallpaperPrints), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional extra grayscale metallic mask PNG `file`")
@@ -54,8 +56,15 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&patternColor, "pattern-color", mediatexwear.DefaultTexWallpaperPatternColor, "embossed motif `#RRGGBB` hex color")
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWallpaperSeed, "deterministic integer `seed` for fiber grain and aging")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "pattern", texpa.WallpaperPrints)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -68,7 +77,7 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		pattern, err := mediatexwear.ParseTexWallpaperPattern(patternStr)
 		if err != nil {
-			return clikit.Usagef("-pattern: %v", err)
+			return clikit.Usagef("-pattern must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexwear.ListTexWallpaperPatterns(), texpa.WallpaperPrints), ", "), patternStr)
 		}
 		mode, err := mediatexwear.ParseTexWallpaperMode(modeStr)
 		if err != nil {
