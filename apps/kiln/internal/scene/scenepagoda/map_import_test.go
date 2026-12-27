@@ -352,3 +352,14 @@ func TestExportMapRejectsNonConvex(t *testing.T) {
 		t.Fatalf("decomposed %+v\n%s", rep, out)
 	}
 }
+
+// TestReadMapSocketClass reads a brush entity whose class is named like a socket, below which NSGo Game would draw nothing.
+func TestReadMapSocketClass(t *testing.T) {
+	b, _, err := ReadMap([]byte(strings.Replace(testMap, `"func_door"`, `"socket_door"`, 1)), MapOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Objects["socket-door"] == nil || b.Objects["socket_door"] != nil {
+		t.Errorf("objects %v, want the door as socket-door", b.Objects)
+	}
+}

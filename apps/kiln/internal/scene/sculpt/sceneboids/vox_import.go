@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -326,8 +327,9 @@ func (v *voxBuilder) Walk(id int32, parent *scene3d.Node, world VoxAffine, mirro
 	return v.Walk(n.child, node, world, childMirror, depth+1)
 }
 
-// node adds a node with the proper rotation and translation a (in voxels, MagicaVoxel's axes) under parent.
+// node adds a node with the proper rotation and translation a (in voxels, MagicaVoxel's axes) under parent; MagicaVoxel has no sockets, so its name never makes it one.
 func (v *voxBuilder) Node(name string, parent *scene3d.Node, a VoxAffine) *scene3d.Node {
+	name = scenecore8.PartNodeName(name)
 	if k := v.names[name]; k > 0 {
 		v.names[name] = k + 1
 		name = fmt.Sprintf("%s.%03d", name, k)

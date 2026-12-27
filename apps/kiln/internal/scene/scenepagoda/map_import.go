@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/quakemap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -297,7 +298,8 @@ func mapProps(e *quakemap.Entity) []MapProperty {
 
 func (mb *mapBuilder) brushEntity(e *quakemap.Entity) error {
 	cls := e.Classname()
-	name := mb.name(cls)
+	// Point entities may be sockets; one of brushes is geometry.
+	name := mb.name(scenecore8.PartNodeName(cls))
 	node := scene3d.NewNode(name)
 	if err := mb.root.AddChild(node); err != nil {
 		return err

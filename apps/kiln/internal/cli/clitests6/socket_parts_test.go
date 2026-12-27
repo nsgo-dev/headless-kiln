@@ -1,6 +1,7 @@
 package clitests6
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"os"
@@ -197,5 +198,81 @@ func TestSocketMeshesReported(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "inspect", body)
 	if out := stdout + stderr; code != clicore.ExitOK || !strings.Contains(out, "warning model-dropped-content") || !strings.Contains(out, "SOCKET_Blade") {
 		t.Errorf("exit %d, want a warning naming the socket:\n%s", code, out)
+	}
+}
+
+// TestConvertSocketNames converts geometry named like a socket: an .obj or .stl, which has no sockets, is written with names that draw, and a format whose empties may be sockets keeps the name and warns.
+func TestConvertSocketNames(t *testing.T) {
+	dir := t.TempDir()
+	convert := func(in string) (string, string) {
+		out := filepath.Join(dir, "out.glb")
+		code, stdout, stderr := clitest1.RunCapture(t, "convert", in, "-o", out)
+		if code != clicore.ExitOK {
+			t.Fatalf("convert %s: exit %d: %s%s", in, code, stdout, stderr)
+		}
+		return out, stdout + stderr
+	}
+
+	obj := writeSocketPartsFile(t, dir, "plates.obj", `v 0 0 0
+v 1 0 0
+v 0 1 0
+v 0 0 1
+o socket_plate
+f 1 2 3
+o socket-plate
+f 1 2 4
+g lamp-socket
+f 1 3 4
+o other
+f 2 3 4
+`)
+	unnamed := writeSocketPartsFile(t, dir, "socket_corner.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+	stl := writeSocketPartsFile(t, dir, "SOCKET_Blade.stl", `solid blade
+facet normal 0 0 1
+outer loop
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+endloop
+endfacet
+endsolid blade
+`)
+	for _, c := range []struct {
+		in    string
+		tris  int
+		names []string
+	}{
+		{obj, 4, []string{"socket-plate_2", "socket-plate", "lamp_socket", "other"}},
+		{unnamed, 1, []string{"socket-corner"}},
+		{stl, 1, []string{"SOCKET-Blade"}},
+	} {
+		out, log := convert(c.in)
+		if got := inspectSocketParts(t, out); got.Scene.Asset.Triangles != c.tris || strings.Contains(log, "model-dropped-content") {
+			t.Errorf("%s: %d triangles are drawn, want %d:\n%s", filepath.Base(c.in), got.Scene.Asset.Triangles, c.tris, log)
+		}
+		for _, name := range c.names {
+			editSocketNode(t, out, name, func(map[string]any) {})
+		}
+	}
+
+	// kiln exports no undrawn mesh, so the name, of the same length, is changed in the files it wrote.
+	blade := clitest3.WriteSocketTestGLB(t, dir, "blade.glb", [3]float32{0, 0, 0}, [3]float32{0.1, 0.4, 0.1}, false)
+	editSocketNode(t, blade, "MeshNode", func(n map[string]any) { n["name"] = "PARTXX_Blade" })
+	for _, ext := range []string{".fbx", ".dae", ".usda", ".glb"} {
+		in := filepath.Join(dir, "in"+ext)
+		socketPartsRun(t, "export", blade, "-o", in)
+		data, err := os.ReadFile(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, log := convert(in); strings.Contains(log, "model-dropped-content") {
+			t.Errorf("%s: a warning without a socket:\n%s", ext, log)
+		}
+		if err := os.WriteFile(in, bytes.ReplaceAll(data, []byte("PARTXX_"), []byte("SOCKET_")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, log := convert(in); strings.Count(log, "warning model-dropped-content") != 1 || !strings.Contains(log, "SOCKET_Blade") {
+			t.Errorf("%s: want one warning naming the socket:\n%s", ext, log)
+		}
 	}
 }

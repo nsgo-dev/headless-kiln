@@ -615,3 +615,19 @@ func TestVoxDeterministicAndLoadable(t *testing.T) {
 		t.Fatalf("loaded scene draws %d triangles, want 24", tris)
 	}
 }
+
+// TestVoxSocketName reads a model named like a socket, below which NSGo Game would draw nothing.
+func TestVoxSocketName(t *testing.T) {
+	var e voxEnc
+	e.model([3]int32{2, 2, 2}, voxBox(2, 2, 2, 1)...)
+	e.trn(0, 1, -1, nil)
+	e.grp(1, 2, 4)
+	for _, id := range []int32{2, 4} {
+		e.trn(id, id+1, 0, []voxKV{{"_name", "socket_plate"}}, voxKV{"_t", fmt.Sprint(5*id, " 0 0")})
+		e.shp(id+1, 0)
+	}
+	b, _ := readVoxT(t, e.bytes(), sceneboids.VoxOptions{})
+	if findNode(b, "socket-plate") == nil || findNode(b, "socket-plate.001") == nil || findNode(b, "socket_plate") != nil {
+		t.Error("the models are not named socket-plate and socket-plate.001")
+	}
+}
