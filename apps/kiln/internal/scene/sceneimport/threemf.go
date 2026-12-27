@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/threemf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -60,7 +61,8 @@ func Read3MF(data []byte) (*scenemodel.Built, Report, error) {
 		}
 		placed++
 		tris += nt
-		n := &ixNode{name: name, m: mtx}
+		// A 3MF object is always geometry, so its node must not be a socket.
+		n := &ixNode{name: scenecore8.PartNodeName(name), label: name, m: mtx}
 		if nt > 0 {
 			d, ok := draws[o.Mesh]
 			if !ok {

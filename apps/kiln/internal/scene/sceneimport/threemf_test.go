@@ -386,3 +386,16 @@ func TestThreeMFDrawGroupOrder(t *testing.T) {
 		t.Errorf("groups = %v, want %v", d.mesh.groups, want)
 	}
 }
+
+// TestRead3MFSocketName reads an object named like a socket, below which NSGo Game would draw nothing.
+func TestRead3MFSocketName(t *testing.T) {
+	data := package3MF(t, map[string]string{"3D/3dmodel.model": strings.ReplaceAll(strings.ReplaceAll(buildModel, `"Pair"`, `"socket_pair"`), `"Tri"`, `"tri-socket"`)}, nil)
+	b, _, err := Read3MF(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair := b.Objects["socket-pair"]
+	if pair == nil || len(pair.Children()) != 2 || pair.Children()[0].Name != "tri_socket" {
+		t.Errorf("objects %v, want socket-pair over two tri_socket", b.Objects)
+	}
+}

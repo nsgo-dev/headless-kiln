@@ -5,6 +5,7 @@ import (
 	_ "golang.org/x/image/webp"
 	_ "image/gif"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,7 +154,7 @@ func ConvertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 	return ds, mediaexr.WriteFile(dst, data)
 }
 
-// loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses.
+// loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses, for a caller that converts it to glTF or checks it: the nodes of an .obj or .stl are named as partNamesFS names them.
 func LoadAssetScene(src string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	// The loader below would name the probe scene that wraps a missing model.
 	if _, err := os.Stat(src); err != nil {
@@ -168,5 +169,14 @@ func LoadAssetScene(src string) (*sceneclothedit1.Scene, []diag.Diagnostic, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	return sceneclothedit1.LoadWrappedModel(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), src, scenecore8.WrapModelYAML("Probe", "asset", name), scenecore2.LoadOptions{FS: fsys})
+	load := func(fsys fs.FS, name string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+		return sceneclothedit1.LoadWrappedModel(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), src, scenecore8.WrapModelYAML("Probe", "asset", name), scenecore2.LoadOptions{FS: fsys})
+	}
+	if partFS, partName, ok := partNamesFS(fsys, name); ok {
+		// A file that does not load is loaded again as it is, so the errors name it.
+		if sc, ds, err := load(partFS, partName); err == nil {
+			return sc, ds, nil
+		}
+	}
+	return load(fsys, name)
 }

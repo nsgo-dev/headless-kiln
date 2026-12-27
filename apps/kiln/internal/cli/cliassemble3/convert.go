@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -134,6 +135,8 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		var glb []byte
+		// A scene drew the model, so the diagnostics already name its meshes at sockets.
+		sceneChecked := false
 		if climesh.IsMap(in) {
 			data, rep, err := climesh.ConvertMapFile(in, mapOpts)
 			doc.Map = &rep
@@ -206,6 +209,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			glb = data
 		} else {
+			sceneChecked = true
 			sc, ds, err := climesh.LoadAssetScene(in)
 			doc.Diagnostics = ds
 			if err != nil {
@@ -218,6 +222,11 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			if glb, _, err = sceneexportglb.ExportGLB(sc.Built, anims); err != nil {
 				return fail(err)
+			}
+		}
+		if !sceneChecked {
+			if d, ok := sceneclothedit1.CheckGLBSockets(in, glb); ok {
+				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
 		}
 		if err := mediaexr.WriteFile(out, glb); err != nil {
