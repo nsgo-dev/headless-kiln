@@ -414,6 +414,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |
 | `texatlas` | `psd` |
+| `parts` | `meshsubmesh` |
 
 ## Scene files
 
@@ -5902,6 +5903,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `mirror-bones-unpaired` | mesh | warning | `kiln mirror` found no left/right joint pair in a skin, by humanoid role or by a `.L`/`.R`, `_L`/`_R` or `Left`/`Right` name, so the mirrored half of its mesh stays bound to the original side's bones and moves with them. |
 | `lod-target-missed` | mesh | warning | `kiln lodgen`, or `kiln mesh` with `-decimate`, `-target-tris` or `-lods`, kept more than 10% above the triangles asked: decimation leaves every separate piece at least 4 triangles, keeps the sharp turns of open borders and cannot close UV seams that end inside a chart. `ratioReached` in `-json` is the ratio it stopped at. |
 | `lod-skipped` | mesh | warning | `-lods` left a node at one level: it has no name or shares it with another node, a coarser level decimated one of its parts away, or a node already has its `_LOD<n>` name. |
+| `parts-unmatched` | export | warning | A `-keep` or `-drop` pattern of `kiln parts filter` matches no part name, material name or part number, so it filters nothing; `kiln parts list` prints all three. |
 | `visible-none-seen` | mesh | warning | `-visible-from` sees no triangle of the model, so it keeps them all: the viewpoints are in another space than the model, inside a wall, or see only back faces. |
 | `visible-all-seen` | mesh | warning | `-visible-from` sees every triangle of the model, so it removes none. |
 | `skirt-no-contact` | mesh | warning | `kiln meshdirtskirt` found no object within `-contact` of the ground, so it wrote nothing: the object floats, is buried whole, or the ground is not the one it stands on. |

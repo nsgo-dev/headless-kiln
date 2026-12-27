@@ -791,6 +791,9 @@ var RemovedOperations = map[string]map[string]RemovedOperation{
 		"list": {"matswap", "run kiln matswap <model> -list, which adds each slot's triangles, parts and textures, the draw calls and the warnings under audit in the -json report"},
 		"edit": {"matswap", "run kiln matswap <model> -o <out.glb>, which requires -o; -match is -slot, which ignores case and takes a name, a glob or an index, -alpha is -alpha-mode, as matswap's -alpha is the opacity, -emissive-intensity is -emissive-strength, which multiplies the emissive colour, where the old flag without -emissive made its brightest channel that value, and lights a slot without an emissive colour only with -emissive, and -color, -roughness, -metallic, -emissive, -double-sided, -rename, -basecolor-tex, -normal-tex and -orm-tex keep their names"},
 	},
+	"parts": {
+		"merge": {"merge", "run kiln merge <a.glb> <b.glb> ... -keep-parts -o <out.glb>, which requires -o; -join-same-material is -merge-by-material"},
+	},
 }
 
 // removedOperation returns the usage error for op, the first argument of fs's command, when RemovedOperations has it, after writing it to fs's output as the flag package does its own errors.

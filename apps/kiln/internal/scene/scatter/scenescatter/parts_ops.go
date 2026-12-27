@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -25,6 +26,7 @@ type PartInfo struct {
 	Drawable  string          `json:"drawable"`
 	PartIndex int             `json:"partIndex"`
 	Material  string          `json:"material"`
+	Alpha     string          `json:"alpha"`
 	Vertices  int             `json:"vertices"`
 	Triangles int             `json:"triangles"`
 	Islands   int             `json:"islands"`
@@ -51,7 +53,12 @@ type MergePartInput struct {
 
 // PartsMergeOptions configures MergeParts.
 type PartsMergeOptions struct {
+	// DedupMaterials shares identical materials between the inputs.
+	DedupMaterials bool
+	// JoinSameMaterial also joins the compatible rigid parts that share a material.
 	JoinSameMaterial bool
+	// Offsets are how far to move each input, by its index; none leaves them where they are.
+	Offsets []math3d.Vec3
 }
 
 // PartsMergeReport summarizes the result of MergeParts.
@@ -68,19 +75,28 @@ type PartsMergeReport struct {
 
 // PartsFilterOptions configures FilterParts.
 type PartsFilterOptions struct {
+	// Keep and Drop are globs of a part's name or its material's, or the index ListParts gives it.
 	Keep []string
 	Drop []string
+	// MinTris drops the parts with fewer triangles.
+	MinTris int
+	// All keeps every part when there is nothing to filter by.
+	All bool
 }
 
 // PartsFilterReport summarizes the parts kept and dropped by FilterParts.
 type PartsFilterReport struct {
-	PartsBefore    int             `json:"partsBefore"`
-	PartsAfter     int             `json:"partsAfter"`
-	Kept           []string        `json:"kept"`
-	Dropped        []string        `json:"dropped,omitempty"`
+	PartsBefore int      `json:"partsBefore"`
+	PartsAfter  int      `json:"partsAfter"`
+	Kept        []string `json:"kept"`
+	Dropped     []string `json:"dropped,omitempty"`
+	// Unmatched are the patterns that match no part.
+	Unmatched      []string        `json:"unmatched,omitempty"`
 	TotalVertices  int             `json:"totalVertices"`
 	TotalTriangles int             `json:"totalTriangles"`
 	WorldBounds    *scenecore4.Box `json:"worldBounds,omitempty"`
+	// KeptParts are the kept parts of the model given.
+	KeptParts map[*scenemodel.Part]bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // ParseGlobList splits a comma-separated glob string into trimmed non-empty patterns
@@ -145,6 +161,7 @@ func ListParts(b *scenemodel.Built) PartsListReport {
 				Drawable:  nodeName,
 				PartIndex: pi,
 				Material:  matName,
+				Alpha:     alphaName(p.Material.AlphaMode),
 				Vertices:  verts,
 				Triangles: tris,
 				Islands:   islands,
@@ -373,13 +390,27 @@ func ResolvedPartMaterialName(p *scenemodel.Part, partNames map[*scenemodel.Part
 	return fmt.Sprintf("material_%d", p.MaterialID)
 }
 
-func MatchAnyPartPattern(patterns []string, nodeName, objectID, partLabel, matName string) bool {
+// alphaName is the glTF alphaMode of m.
+func alphaName(m render3d.AlphaMode) string {
+	switch m {
+	case render3d.AlphaMask:
+		return "MASK"
+	case render3d.AlphaBlend:
+		return "BLEND"
+	}
+	return "OPAQUE"
+}
+
+// MatchPartPatterns reports whether one of patterns is the index of a part or a glob of one of its names, its material's included, and sets matched for each pattern that is.
+func MatchPartPatterns(patterns []string, index int, nodeName, objectID, partLabel, matName string, matched map[string]bool) bool {
+	hit := false
 	for _, pat := range patterns {
-		if scenelod.MatchPart(pat, nodeName, objectID, partLabel, matName) {
-			return true
+		material, _ := path.Match(pat, matName)
+		if pat == strconv.Itoa(index) || material || scenelod.MatchPart(pat, nodeName, objectID, partLabel, matName) {
+			matched[pat], hit = true, true
 		}
 	}
-	return false
+	return hit
 }
 
 // partWorldBounds computes the rest-pose world AABB for one part of d.

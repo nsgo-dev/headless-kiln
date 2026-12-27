@@ -16,13 +16,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var MergeCommand = &cliassemble2.Command{
 	Name:    "merge",
 	Args:    "<a.glb> [more.glb...]",
-	Summary: "Join one or more GLB assets into one optimized GLB, stacked, in a row, grid or circle or where they are, with PBR material deduplication, and draw-call batching by material",
+	Summary: "Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt",
 	Define:  defineMerge,
 }
 
@@ -48,6 +49,7 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		dedupVerts      bool
 		recompute       bool
 		out             string
+		keepParts       bool
 		asJSON          bool
 	)
 
@@ -58,6 +60,7 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&radius, "radius", 0, "ring radius in `metres` of the circle layout (0 fits the widest input, -spacing apart)")
 	fs.BoolVar(&dedupMaterials, "dedup-materials", true, "deduplicate identical PBR materials (including embedded texture bytes) across inputs")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "merge compatible primitives sharing the same material into one draw call")
+	fs.BoolVar(&keepParts, "keep-parts", false, "keep each input's nodes, part and material names and skins under a node named after its file, instead of baking them into one static mesh; it leaves the materials and parts as they are unless you also give -dedup-materials, or -merge-by-material, which joins the rigid parts that share a material")
 	fs.BoolVar(&ground, "ground", false, "snap the final combined mesh minY to y=0")
 	fs.BoolVar(&center, "center", false, "center the final combined mesh X and Z around 0")
 	fs.BoolVar(&dedupVerts, "dedup-verts", false, "weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match")
@@ -111,6 +114,19 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-spacing must be finite and >= 0, got %v", spacing)
 		}
 
+		if keepParts {
+			if len(args) < 2 {
+				return clicore.Usagef("merge -keep-parts requires at least 2 input GLB files")
+			}
+			for _, name := range []string{"dedup-verts", "recalc-normals"} {
+				if visited[name] {
+					return clicore.Usagef("-%s changes the merged mesh, which -keep-parts does not make", name)
+				}
+			}
+			mergeByMaterial = mergeByMaterial && visited["merge-by-material"]
+			dedupMaterials = dedupMaterials && visited["dedup-materials"]
+		}
+
 		doc := MergeResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "merge"},
 			Files:      append([]string(nil), args...),
@@ -126,7 +142,11 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "merge", "merge the static meshes alone; kiln parts merge keeps skins")...)
+			if rig := scenefbx.ModelRig(sc.Built); keepParts {
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: rig.Clips}.Dropped(inPath, "merge -keep-parts", "")...)
+			} else {
+				doc.Diagnostics = append(doc.Diagnostics, rig.Dropped(inPath, "merge", "add -keep-parts to keep skins")...)
+			}
 			builts[i] = sc.Built
 		}
 
@@ -145,7 +165,17 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			RecomputeNormals: recompute,
 		}
 
-		merged, rep, err := authormeshobservatory.MergeBuiltMeshes(builts, opts)
+		merge := func() (*scenemodel.Built, authormeshobservatory.MeshMergeReport, error) {
+			if !keepParts {
+				return authormeshobservatory.MergeBuiltMeshes(builts, opts)
+			}
+			inputs := make([]scenescatter.MergePartInput, len(builts))
+			for i, b := range builts {
+				inputs[i] = scenescatter.MergePartInput{Name: clicore.SceneBase(args[i]), Built: b}
+			}
+			return authormeshobservatory.MergeKeepingParts(inputs, opts)
+		}
+		merged, rep, err := merge()
 		if err != nil {
 			return err
 		}

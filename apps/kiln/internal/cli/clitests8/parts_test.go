@@ -10,8 +10,11 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -123,41 +126,144 @@ func TestPartsListCLI(t *testing.T) {
 	}
 }
 
-func TestPartsMergeCLI(t *testing.T) {
+// TestMergeKeepPartsCLI runs kiln merge -keep-parts, which took over kiln parts merge.
+func TestMergeKeepPartsCLI(t *testing.T) {
 	dir := t.TempDir()
 	a := writePartsFixtureGLB(t, dir, "part_a.glb")
 	b := writePartsFixtureGLB(t, dir, "part_b.glb")
 	mergedPath := filepath.Join(dir, "combined.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"parts", "merge", a, b, "-o", mergedPath, "-join-same-material", "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("merge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	run := func(args ...string) clipose.MergeResult {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		if code := cliassetgraph.Run(append([]string{"merge", a, b, "-keep-parts", "-o", mergedPath, "-json"}, args...), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("merge %v: exit %d, stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc clipose.MergeResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal merge json: %v\n%s", err, stdout.String())
+		}
+		return doc
 	}
-	var doc cliuv.PartsMergeResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal merge json: %v\n%s", err, stdout.String())
-	}
-	if !doc.OK || doc.Inputs != 2 || doc.PartsBefore != 6 || doc.PartsAfter != 2 || doc.MaterialsAfter != 2 {
-		t.Fatalf("unexpected merge result: %+v", doc)
-	}
-	if _, err := os.Stat(mergedPath); err != nil {
-		t.Fatalf("missing merged file: %v", err)
+	list := func() cliuv.PartsListResult {
+		t.Helper()
+		stdout.Reset()
+		if code := cliassetgraph.Run([]string{"parts", "list", mergedPath, "-json"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("parts list: exit %d: %s", code, stderr.String())
+		}
+		var doc cliuv.PartsListResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc
 	}
 
-	// Reload merged GLB via parts list to verify round-trip validity.
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"parts", "list", mergedPath, "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("reload merged glb exit %d: %s", code, stderr.String())
+	doc := run()
+	if doc.Inputs != 2 || doc.PrimitivesBefore != 6 || doc.PrimitivesAfter != 6 || doc.MaterialsAfter != 4 {
+		t.Fatalf("unexpected merge result: %+v", doc)
 	}
-	var listDoc cliuv.PartsListResult
-	if err := json.Unmarshal(stdout.Bytes(), &listDoc); err != nil {
-		t.Fatalf("unmarshal reload list json: %v", err)
+	var names []string
+	for _, p := range list().Parts {
+		names = append(names, p.Name+" "+p.Material)
 	}
-	if !listDoc.OK || listDoc.PartCount != 2 || listDoc.TotalTriangles != 8 {
+	if got, want := strings.Join(names, ", "), "Head Steel, Loose_Props Wood, Box_Collider Steel, Head Steel.001, Loose_Props Wood.001, Box_Collider Steel.001"; got != want {
+		t.Errorf("parts %q, want %q", got, want)
+	}
+
+	if doc = run("-dedup-materials"); doc.PrimitivesAfter != 6 || doc.MaterialsAfter != 2 {
+		t.Errorf("-dedup-materials: %+v, want 6 parts with 2 materials", doc)
+	}
+
+	// The layout moves each input as a whole; the two are 9 metres wide.
+	if doc = run("-layout", "row", "-spacing", "1", "-center"); doc.Bounds == nil || doc.Bounds.Size[0] != 19 || doc.Bounds.Center[0] != 0 || doc.Placements[1].Offset[0]-doc.Placements[0].Offset[0] != 10 {
+		t.Errorf("-layout row: %+v bounds %+v, want 19 metres around x=0", doc.Placements, doc.Bounds)
+	}
+	if wb := list().WorldBounds; wb == nil || wb.Min[0] != -9.5 || wb.Max[0] != 9.5 {
+		t.Errorf("-layout row wrote the bounds %+v, want x -9.5 to 9.5", wb)
+	}
+
+	if doc = run("-merge-by-material"); doc.PrimitivesBefore != 6 || doc.PrimitivesAfter != 2 || doc.MaterialsAfter != 2 {
+		t.Fatalf("-merge-by-material: %+v", doc)
+	}
+	if listDoc := list(); listDoc.PartCount != 2 || listDoc.TotalTriangles != 8 {
 		t.Errorf("reloaded merged list = %+v, want 2 parts and 8 triangles", listDoc)
+	}
+
+	for _, args := range [][]string{
+		{"merge", a, "-keep-parts", "-o", mergedPath},
+		{"merge", a, b, "-keep-parts", "-dedup-verts", "-o", mergedPath},
+		{"merge", a, b, "-keep-parts", "-recalc-normals", "-o", mergedPath},
+	} {
+		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
+	}
+	stderr.Reset()
+	if code := cliassetgraph.Run([]string{"parts", "merge", a, b}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage || !strings.Contains(stderr.String(), "kiln merge") || !strings.Contains(stderr.String(), "-keep-parts") {
+		t.Errorf("parts merge: exit %d, %s", code, stderr.String())
+	}
+}
+
+// TestPartsFilterByMaterialAndIndex covers what kiln parts filter took over from kiln meshsubmesh.
+func TestPartsFilterByMaterialAndIndex(t *testing.T) {
+	dir := t.TempDir()
+	in := writePartsFixtureGLB(t, dir, "hero.glb")
+	run := func(out string, args ...string) (cliuv.PartsFilterResult, int) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run(append([]string{"parts", "filter", in, "-o", filepath.Join(dir, out), "-json"}, args...), strings.NewReader(""), &stdout, &stderr)
+		var doc cliuv.PartsFilterResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("%v: %v\n%s%s", args, err, stdout.String(), stderr.String())
+		}
+		return doc, code
+	}
+	for _, c := range []struct{ args, kept string }{
+		{"-keep Wood", "Loose_Props"},
+		{"-drop St*", "Loose_Props"},
+		{"-keep 0,2", "Head Box_Collider"},
+		{"-min-tris 2", "Loose_Props"},
+		{"-one-mesh", "Head Loose_Props Box_Collider"},
+	} {
+		doc, code := run("out.glb", strings.Fields(c.args)...)
+		if code != clicore.ExitOK || strings.Join(doc.Kept, " ") != c.kept || len(doc.Diagnostics) != 0 {
+			t.Errorf("parts filter %s: exit %d, kept %v, %v, want %s", c.args, code, doc.Kept, doc.Diagnostics, c.kept)
+		}
+	}
+
+	doc, code := run("out.glb", "-drop", "*_Collider,Glass")
+	if code != clicore.ExitOK || len(doc.Unmatched) != 1 || doc.Unmatched[0] != "Glass" || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodePartsUnmatched {
+		t.Errorf("an unmatched pattern: exit %d, %+v", code, doc)
+	}
+	if doc, code := run("out.obj", "-keep", "Head"); code != clicore.ExitOK || doc.Bytes == 0 || len(doc.Sidecars) != 1 {
+		t.Errorf("-o out.obj: exit %d, %+v", code, doc)
+	}
+
+	if _, code := run("one.glb", "-one-mesh", "-sort", "tris-desc", "-drop", "2"); code != clicore.ExitOK {
+		t.Fatalf("-one-mesh: exit %d", code)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "one.glb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mats []string
+	for _, p := range g.Meshes[0].Primitives {
+		mats = append(mats, g.Materials[p.Material].Name)
+	}
+	if len(g.Meshes) != 1 || strings.Join(mats, " ") != "Wood Steel" {
+		t.Errorf("-one-mesh -sort tris-desc wrote %d meshes, the first with %v, want one with Wood and Steel", len(g.Meshes), mats)
+	}
+
+	for _, args := range []string{"-keep Head -sort draw-order", "-one-mesh -sort size", "-min-tris -1", "-keep Head -o x.png"} {
+		if _, code := run("out.glb", strings.Fields(args)...); code != clicore.ExitUsage {
+			t.Errorf("parts filter %s: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
 	}
 }
 

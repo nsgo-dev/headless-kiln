@@ -17,7 +17,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsk"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshst"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshta"
 )
 
@@ -41,6 +40,5 @@ var (
 	MeshskinfixCommand   = cliassemble2.FromKit(meshsk.MeshskinfixCommand)
 	MeshskirtCommand     = cliassemble2.FromKit(meshsk.MeshskirtCommand)
 	MeshstripCommand     = cliassemble2.FromKit(meshst.MeshstripCommand)
-	MeshsubmeshCommand   = cliassemble2.FromKit(meshsu.MeshsubmeshCommand)
 	MeshtangentCommand   = cliassemble2.FromKit(meshta.MeshtangentCommand)
 )

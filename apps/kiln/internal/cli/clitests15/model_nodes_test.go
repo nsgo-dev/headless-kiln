@@ -261,13 +261,12 @@ var otherOutputs = map[string]otherOutput{
 	"liquidsim":   {why: "its output is the liquid's frames, one node each", clips: "its clip is the flipbook"},
 	"lodgen":      {why: "each part becomes one node per level, named <part>_LOD<n>", runs: []clipRun{{args: "CRATE"}, {args: "HERO"}}},
 	"lodpack":     {why: "it writes a bundle of levels, a collider and an icon", runs: []clipRun{{args: "HERO -skip-icon -out-dir OUT", out: "mesh_lod0.glb"}}},
-	"merge":       {why: "its output is one mesh of all the inputs", runs: []clipRun{{args: "HERO DIR/crate.glb", drops: true}}},
+	"merge":       {why: "its output is one mesh of all the inputs, or with -keep-parts the parts of each under a node named after it (TestPartsWriteNoWrapper)", runs: []clipRun{{args: "HERO DIR/crate.glb", drops: true}}},
 	"meshcache":   {why: "its input is a cache made for the model", clips: "its clip is the cache"},
 	"meshshadow":  {why: "its output is the shadow proxy alone", clips: "the model is left as it is"},
-	"meshsubmesh": {why: "its output is one mesh with a primitive per material", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
 	"navcollide":  {why: "its output is the collision mesh alone", clips: "the model is left as it is"},
 	"partition":   {why: "each file is one mesh of the parts in its cell", runs: []clipRun{{args: "HERO -out-dir OUT", out: "chunk_0_0.glb", drops: true}}},
-	"parts":       {why: "merge writes the parts of several models and filter the kept ones, each under its own parents (TestPartsWriteNoWrapper)", runs: []clipRun{{args: "filter CRATE -keep lid", drops: true}}},
+	"parts":       {why: "filter writes the kept parts under their own parents (TestPartsWriteNoWrapper)", runs: []clipRun{{args: "filter CRATE -keep lid", drops: true}}},
 	"pose":        {why: "its bake is one unskinned part per mesh, in the pose; the other operations write a pose file or edit the skeleton on purpose", clips: "bake writes the one pose its flags name"},
 	"realize":     {why: "each instance of its input becomes a node", clips: "it copies the nodes in the bytes of the file"},
 	"remesh":      {why: "its output is one new mesh", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}, {args: "HERO -mode isotropic"}}},
@@ -705,7 +704,7 @@ func resized(was, is any) any {
 	return is
 }
 
-// TestPartsWriteNoWrapper runs kiln parts filter and merge, which write the parts they take under the nodes above them, without the object each input file is loaded as.
+// TestPartsWriteNoWrapper runs kiln parts filter and kiln merge -keep-parts, which write the parts they take under the nodes above them, without the object each input file is loaded as.
 func TestPartsWriteNoWrapper(t *testing.T) {
 	dir := t.TempDir()
 	in, other, out := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "other.glb"), filepath.Join(dir, "out.glb")
@@ -718,14 +717,14 @@ func TestPartsWriteNoWrapper(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"filter", in, "-keep", "lid"}, []string{"prop", "prop/lid"}},
-		{[]string{"merge", in, other}, []string{"crate", "crate/prop", "crate/prop/body", "crate/prop/lid", "other", "other/prop", "other/prop/body", "other/prop/lid"}},
+		{[]string{"parts", "filter", in, "-keep", "lid"}, []string{"prop", "prop/lid"}},
+		{[]string{"merge", in, other, "-keep-parts"}, []string{"crate", "crate/prop", "crate/prop/body", "crate/prop/lid", "other", "other/prop", "other/prop/body", "other/prop/lid"}},
 	} {
-		if code, _, stderr := clitest1.RunCapture(t, slices.Concat([]string{"parts"}, c.args, []string{"-o", out})...); code != clicore.ExitOK {
-			t.Fatalf("parts %v: exit %d: %s", c.args, code, stderr)
+		if code, _, stderr := clitest1.RunCapture(t, slices.Concat(c.args, []string{"-o", out})...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d: %s", c.args, code, stderr)
 		}
 		if got := slices.Sorted(maps.Keys(readModelNodes(t, out).nodes)); !slices.Equal(got, c.want) {
-			t.Errorf("parts %v wrote the nodes %v, want %v", c.args, got, c.want)
+			t.Errorf("%v wrote the nodes %v, want %v", c.args, got, c.want)
 		}
 	}
 }
