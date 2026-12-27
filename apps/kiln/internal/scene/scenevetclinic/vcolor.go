@@ -128,6 +128,8 @@ type VColorOptions struct {
 	// Contrast, when HasContrast, scales each channel levels covers around 0.5 after Gamma.
 	Contrast    float64
 	HasContrast bool
+	// Dirty is the dirty field of each part, a value per vertex, as authormeshcolorbake.DirtyVertexColors computes it. Without it dirty is curvature.
+	Dirty map[*scenemodel.Part][]float64
 }
 
 // VColorReport summarizes what BakeVertexColors computed and wrote.
@@ -246,8 +248,9 @@ func IsValidVColorField(f VColorField) bool {
 	}
 }
 
-func NormalizeVColorField(f VColorField) VColorField {
-	if f == VColorDirty {
+// NormalizeVColorField returns the field that computes f: without a mask of its own, hasDirty, dirty is curvature.
+func NormalizeVColorField(f VColorField, hasDirty bool) VColorField {
+	if f == VColorDirty && !hasDirty {
 		return VColorCurvature
 	}
 	return f
@@ -267,6 +270,8 @@ type VcolorPartData struct {
 	Random [][3]float64 `json:"-" yaml:"-" xml:"-"`
 	// Radial holds the radial field per vertex.
 	Radial []float64 `json:"-" yaml:"-" xml:"-"`
+	// Dirty holds the dirty field per vertex.
+	Dirty []float64 `json:"-" yaml:"-" xml:"-"`
 }
 
 func EvalBakeRGB(
@@ -281,8 +286,11 @@ func EvalBakeRGB(
 	case VColorAO:
 		v := float32(VcolorClamp01(aoVals[vi]))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
-	case VColorCurvature, VColorDirty:
+	case VColorCurvature:
 		v := float32(VcolorClamp01(curvVals[vi]))
+		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
+	case VColorDirty:
+		v := float32(VcolorClamp01(pd.Dirty[vi]))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorHeight:
 		v := float32(evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span))
@@ -342,8 +350,10 @@ func EvalChannelScalar(
 	switch field {
 	case VColorAO:
 		return VcolorClamp01(aoVals[vi])
-	case VColorCurvature, VColorDirty:
+	case VColorCurvature:
 		return VcolorClamp01(curvVals[vi])
+	case VColorDirty:
+		return VcolorClamp01(pd.Dirty[vi])
 	case VColorHeight:
 		return evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span)
 	case VColorSlope:

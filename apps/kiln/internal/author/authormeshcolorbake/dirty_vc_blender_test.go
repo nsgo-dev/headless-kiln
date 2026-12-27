@@ -32,7 +32,7 @@ type dirtyvcBlenderGolden struct {
 	} `json:"meshes"`
 }
 
-// TestDirtyVCMatchesBlender runs dvcTones over each golden mesh, welded and with normals as DirtyVertexColorsGLB builds them, and compares every vertex tone with Blender's.
+// TestDirtyVCMatchesBlender runs dvcTones over each golden mesh, welded and with normals as DirtyVertexColors builds them, and compares every vertex tone with Blender's.
 func TestDirtyVCMatchesBlender(t *testing.T) {
 	data, err := os.ReadFile("testdata/dirtyvc_blender.json")
 	if err != nil {

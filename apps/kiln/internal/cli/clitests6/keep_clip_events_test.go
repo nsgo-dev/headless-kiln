@@ -63,7 +63,7 @@ func TestModelRewritesKeepClipEvents(t *testing.T) {
 		{"bend", func(in, out, _ string) []string {
 			return []string{"bend", in, "-mode", "bend", "-axis", "y", "-angle", "20", "-o", out}
 		}},
-		{"dirtyvc", func(in, out, _ string) []string { return []string{"dirtyvc", in, "-o", out} }},
+		{"vcolor", func(in, out, _ string) []string { return []string{"vcolor", in, "-bake", "dirty", "-o", out} }},
 		{"glbopt", func(in, out, _ string) []string { return []string{"glbopt", in, "-o", out} }},
 		{"lodgen", func(in, out, dir string) []string {
 			return []string{"lodgen", in, "-ratios", "1,0.5", "-o", out, "-out-dir", filepath.Join(dir, "lods")}

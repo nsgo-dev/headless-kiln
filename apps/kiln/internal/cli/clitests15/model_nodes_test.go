@@ -113,7 +113,6 @@ var nodeRuns = map[string][]nodeRun{
 	"collision":     {{args: "CRATE -mode box", adds: `boxcolonly$`, why: "the collider"}},
 	"convert":       {{args: "CRATE"}, {args: "HERO"}},
 	"decalstamp":    {{args: "CRATE -texture DIR/front.png -o DIR/stamped.png", out: "-out-glb"}, {args: "HERO -texture DIR/front.png -o DIR/stamped.png", out: "-out-glb"}},
-	"dirtyvc":       {{args: "CRATE"}},
 	"dismember":     {{args: "HERO -cuts spine", adds: `(^|/)spine_(piece|stump|cap)$`, why: "the severed part, its stump and its cap", once: true}},
 	"displace":      {{args: "CRATE"}},
 	"dissolve":      {{args: "HERO -vgroup joint:spine"}},
