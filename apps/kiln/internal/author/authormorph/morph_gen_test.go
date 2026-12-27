@@ -2,9 +2,11 @@ package authormorph
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -180,6 +182,50 @@ func TestGenerateMorphTargetsFacialPackAndSymmetry(t *testing.T) {
 	}
 	if audit.TargetCount != len(FacialMorphNames) {
 		t.Fatalf("audit target count = %d, want %d", audit.TargetCount, len(FacialMorphNames))
+	}
+}
+
+// TestGenerateMorphTargetsFacialStaysOnHead puts a head on a body: the face is looked for on the head, as kiln mesh -add-shapes does, so the body keeps still and a facial target is the ARKit shape of the same expression.
+func TestGenerateMorphTargetsFacialStaysOnHead(t *testing.T) {
+	build := func() *scenemodel.Built {
+		b := makeSymmetricSphereBuilt(20, 24)
+		body := makeSymmetricSphereBuilt(20, 24).Drawables[0]
+		for i, p := range body.Parts[0].Mesh.Positions {
+			body.Parts[0].Mesh.Positions[i] = math3d.Vec3{X: p.X * 1.6, Y: (p.Y-1)*2.2 - 0.6, Z: p.Z}
+		}
+		body.Node, body.Object = scene3d.NewNode("body"), "body"
+		_ = b.Layers["main"].AddChild(body.Node)
+		b.Objects["body"] = body.Node
+		b.Drawables = append(b.Drawables, body)
+		return b
+	}
+	b, ref := build(), build()
+	rep, err := GenerateMorphTargets(b, MorphGenOptions{Targets: []string{"blink_l", "smile", "brow_up", "mouth_o"}, Strength: 1, Normals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Face == nil || rep.Face.Chin < 0.4 || rep.Face.Top < 1.4 {
+		t.Fatalf("face = %+v, want it on the head from 0.5 to 1.5", rep.Face)
+	}
+	if n := b.Drawables[1].MorphTargetNames(); len(n) != 0 {
+		t.Fatalf("the body got targets %v", n)
+	}
+	if _, _, err := sceneface.AddFaceShapes(ref, []string{"arkit"}); err != nil {
+		t.Fatal(err)
+	}
+	find := func(b *scenemodel.Built, name string) []math3d.Vec3 {
+		for _, m := range b.Drawables[0].MorphTargets(0) {
+			if m.Name == name {
+				return m.Positions
+			}
+		}
+		t.Fatalf("no target %s", name)
+		return nil
+	}
+	for own, arkit := range map[string]string{"blink_l": "eyeBlinkLeft", "mouth_o": "mouthFunnel"} {
+		if !slices.Equal(find(b, own), find(ref, arkit)) {
+			t.Errorf("%s differs from %s", own, arkit)
+		}
 	}
 }
 

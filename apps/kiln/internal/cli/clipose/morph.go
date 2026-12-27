@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -26,7 +27,7 @@ import (
 var MorphCommand = &cliassemble2.Command{
 	Name:    "morph",
 	Args:    "<model.glb>",
-	Summary: "Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin",
+	Summary: "Generate a small set of facial expression or prop and vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin",
 	Define:  defineMorph,
 }
 
@@ -39,6 +40,7 @@ type MorphResult struct {
 	Strength  float64                       `json:"strength,omitempty"`
 	Seed      int64                         `json:"seed,omitempty"`
 	Generated []string                      `json:"generated,omitempty"`
+	Face      *sceneface.FaceLandmarks      `json:"face,omitempty"`
 	Targets   []authormorph.MorphTargetStat `json:"targets,omitempty"`
 	Wrinkle   *morphWrinkleResult           `json:"wrinkle,omitempty"`
 }
@@ -66,7 +68,7 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		wrinkleOpt scenewrinkle.WrinkleOptions
 		wrinkleTgt string
 	)
-	fs.StringVar(&pack, "pack", "", "preset morph target `pack`: facial (blink_l,blink_r,jaw_open,smile,frown,brow_up,brow_down,mouth_o) or damage (dent,bend,crushed,bulge,twist)")
+	fs.StringVar(&pack, "pack", "", "preset morph target `pack`: facial (blink_l,blink_r,jaw_open,smile,frown,brow_up,brow_down,mouth_o, moved on the face found on the model's head as kiln mesh -add-shapes arkit moves its 52, the set face capture and engines bind by name) or damage (dent,bend,crushed,bulge,twist)")
 	fs.StringVar(&targetsStr, "targets", "", "comma-separated morph target `names` to generate (facial and/or damage targets)")
 	fs.Float64Var(&strength, "strength", 1, "displacement strength `multiplier` (> 0)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic random `seed` for procedural damage targets")
@@ -171,6 +173,16 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Strength = rep.Strength
 			doc.Seed = rep.Seed
 			doc.Generated = rep.Generated
+			doc.Face = rep.Face
+			for _, st := range rep.Targets {
+				if st.AffectedVertices == 0 {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+						Severity: diag.Warning, Code: diag.CodeShapeDeltas, Stage: diag.StageInspect, File: inputPath,
+						Message: fmt.Sprintf("morph target %q moves no vertex: the model has none where it acts", st.Name),
+						Fix:     "give the surface more vertices there first, such as with kiln subdiv, and check with -json where the face was found",
+					})
+				}
+			}
 			doc.Targets = rep.Targets
 
 			// Preserve embedded animations when writing the output GLB.

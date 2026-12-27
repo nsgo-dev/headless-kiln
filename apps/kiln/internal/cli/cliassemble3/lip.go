@@ -109,7 +109,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&clipName, "clip-name", authormorph.DefaultLipSyncClipName, "glTF animation clip `name`")
 	fs.Float64Var(&blinkInterval, "blink-interval", authormorph.DefaultLipSyncBlinkInterval, "seconds between natural periodic eye `blinks`")
 	fs.BoolVar(&noBlinks, "no-blinks", false, "disable periodic eye blink keyframes")
-	fs.BoolVar(&autoMorph, "auto-morph", false, "generate facial morph targets (kiln morph -pack facial) if the mesh has none")
+	fs.BoolVar(&autoMorph, "auto-morph", false, "generate the facial morph targets of kiln morph -pack facial on the face found on the model's head if the mesh has none (kiln mesh -add-shapes visemes gives a finer set)")
 	fs.StringVar(&out, "o", "", "output animated GLB `file` (default out/<name>-lip.glb)")
 	fs.StringVar(&timelinePath, "timeline", "", "optional output JSON `file` with viseme cues and per-target weight curves")
 	fs.StringVar(&jaw, "jaw", authormorph.LipJawAuto, "turn the rig's jaw joint (Jaw, jaw, FACIAL_C_Jaw or any naming kiln retargetmap maps) with the visemes: `mode` auto (when the rig has one), on (require one) or off")
