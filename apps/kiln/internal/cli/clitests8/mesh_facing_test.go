@@ -1,6 +1,7 @@
 package clitests8
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -16,12 +18,15 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 )
 
 const (
@@ -58,6 +63,7 @@ type facingModel struct {
 	materials []facingMaterial
 	parts     []string
 	min, max  math3d.Vec3
+	overlap   float64 // area in square metres over which parts of different materials share a plane
 }
 
 // loadFacingModel reads the drawn triangles of a .glb file.
@@ -252,6 +258,91 @@ func (m *facingModel) facingAgainstNormals() (area, against []float64) {
 	return area, against
 }
 
+// flatTriangles counts the triangles without an area, as kiln check -no-degenerate does.
+func (m *facingModel) flatTriangles() (n int) {
+	for i := range m.tris {
+		if p := &m.tris[i].p; !scenetopology.HasArea(p[0], p[1], p[2]) {
+			n++
+		}
+	}
+	return n
+}
+
+// overlapArea returns over how many square metres kiln check would find the parts of a .glb file z-fighting.
+func overlapArea(path string) (area float64, err error) {
+	sc, _, err := authorbuild.LoadRawModelWithEnv(authorbuild.NewDiskEnv(context.Background()), path)
+	if err != nil {
+		return 0, err
+	}
+	authorglb.NameModelNodes(sc)
+	overlaps, _ := authorglb.CoplanarOverlaps(sc)
+	for _, o := range overlaps {
+		area += o.Area
+	}
+	return area, nil
+}
+
+// overlapList holds, for each mesh with parts of different materials that share a plane, over how many square metres they do. It only ever gets shorter: -update lowers areas and removes lines, and never adds or raises one.
+var overlapList = filepath.Join("testdata", "mesh_overlaps.txt")
+
+// overlapSlack is how much an area may be off the listed one, which is rounded and was measured on one architecture.
+func overlapSlack(area float64) float64 { return 1e-6 + 0.02*area }
+
+func readOverlapList(t *testing.T) map[string]float64 {
+	b, err := os.ReadFile(overlapList)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]float64{}
+	for line := range strings.Lines(string(b)) {
+		area, mesh, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		v, err := strconv.ParseFloat(area, 64)
+		if !ok || err != nil {
+			t.Fatalf("%s: bad line %q", overlapList, line)
+		}
+		listed[mesh] = v
+	}
+	return listed
+}
+
+// checkOverlaps compares the overlap of each mesh with the list.
+func checkOverlaps(t *testing.T, found map[string]float64) {
+	listed := readOverlapList(t)
+	for mesh, area := range found {
+		was, known := listed[mesh]
+		switch {
+		case area > was+overlapSlack(was) && !known:
+			t.Errorf("%s: parts of different materials share a plane over %.4g m², so they z-fight; kiln check says where: let one into the other or lift it off", mesh, area)
+		case area > was+overlapSlack(was):
+			t.Errorf("%s: parts of different materials share a plane over %.4g m², %.4g m² before", mesh, area, was)
+		case area < was-overlapSlack(was) && !*clitest1.Update:
+			t.Errorf("%s: parts of different materials share a plane over %.4g m², less than the %.4g m² listed; run this test with -update to lower it", mesh, area, was)
+		}
+	}
+	for mesh := range listed {
+		if _, ok := found[mesh]; !ok {
+			t.Errorf("%s lists %s, which is no mesh of kiln", overlapList, mesh)
+		}
+	}
+	if !*clitest1.Update {
+		return
+	}
+	var lines []string
+	for mesh, was := range listed {
+		if area := min(was, found[mesh]); area > overlapSlack(0) {
+			lines = append(lines, fmt.Sprintf("%.4g %s\n", area, mesh))
+		}
+	}
+	slices.SortFunc(lines, func(a, b string) int {
+		_, a, _ = strings.Cut(a, " ")
+		_, b, _ = strings.Cut(b, " ")
+		return strings.Compare(a, b)
+	})
+	if err := os.WriteFile(overlapList, []byte(strings.Join(lines, "")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // styledMesh is a mesh generator with one value of the flag that picks what it makes.
 type styledMesh struct {
 	kind  string
@@ -322,6 +413,9 @@ func eachMesh(t *testing.T, all []styledMesh, fn func(s styledMesh, m *facingMod
 					continue
 				}
 				m, err := loadFacingModel(out)
+				if err == nil {
+					m.overlap, err = overlapArea(out)
+				}
 				fn(all[i], m, err)
 			}
 		})
@@ -336,10 +430,15 @@ func eachMesh(t *testing.T, all []styledMesh, fn func(s styledMesh, m *facingMod
 // facingRooms are the meshes that are places to stand in: their walls face the viewer inside and leave the view from outside open.
 var facingRooms = map[string]bool{"cave": true, "tunnel": true, "catacombs": true, "dungeon": true}
 
-// TestMeshesFaceOutwards makes every mesh in every style and looks for faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side.
-func TestMeshesFaceOutwards(t *testing.T) {
+// TestMeshFaces makes every mesh in every style, once for all its checks because that is what takes the time, and looks for
+//
+//   - faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side;
+//   - triangles without an area, which authorwinding.FaceOutward and authorwinding.WithArea leave out;
+//   - parts of different materials that share a plane, beyond those of overlapList.
+func TestMeshFaces(t *testing.T) {
 	var mu sync.Mutex
 	made := map[string]int{}
+	overlaps := map[string]float64{}
 	eachMesh(t, styledMeshes(), func(s styledMesh, m *facingModel, err error) {
 		if err != nil {
 			mu.Lock()
@@ -348,6 +447,7 @@ func TestMeshesFaceOutwards(t *testing.T) {
 			return
 		}
 		area, against := m.facingAgainstNormals()
+		flat := m.flatTriangles()
 		samples, holes := 1, make([]int, len(m.materials))
 		if !facingRooms[s.kind] {
 			samples, holes = m.facingHoles(facingViews)
@@ -355,6 +455,10 @@ func TestMeshesFaceOutwards(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		made[s.kind]++
+		overlaps[s.String()] = m.overlap
+		if flat > 0 {
+			t.Errorf("%s: %d triangles have no area", s, flat)
+		}
 		for i, mat := range m.materials {
 			// Cards of leaves and mist are seen from both sides and borrow the normals of the volume that they stand for; a tight bend folds a few faces of a rope or hose.
 			if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided {
@@ -370,4 +474,5 @@ func TestMeshesFaceOutwards(t *testing.T) {
 			t.Errorf("no style of %s could be made", kind)
 		}
 	}
+	checkOverlaps(t, overlaps)
 }
