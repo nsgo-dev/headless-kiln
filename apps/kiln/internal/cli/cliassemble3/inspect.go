@@ -189,6 +189,8 @@ type CheckResult struct {
 	BudgetScore *int `json:"budgetScore,omitempty"`
 	// Fix is what -fix repaired and wrote; present with -fix.
 	Fix *CheckFixResult `json:"fix,omitempty"`
+	// CheckCoverage is what was checked and what was not; present on a model that loaded.
+	clispatial.CheckCoverage
 }
 
 func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -473,7 +475,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&limits.RequireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
 	fs.BoolVar(&limits.RequireWholeWatertight, "require-whole-watertight", false, "fail unless all visible meshes, welded together by position, close into watertight surfaces with consistent winding, as a body split into parts by material does; -require-watertight judges each object alone")
 	fs.BoolVar(&limits.NoNonManifold, "no-nonmanifold", false, "fail if more than two triangles share an edge of the visible meshes welded together by position")
-	fs.BoolVar(&limits.NoDegenerate, "no-degenerate", false, "fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite")
+	fs.BoolVar(&limits.NoDegenerate, "no-degenerate", false, "fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite; without it a finished model, such as a .glb, gets a warning for them")
 	fs.BoolVar(&limits.RequireUnitUV, "require-unit-uv", false, "fail if a vertex has a UV0 outside [0,1]")
 	fs.BoolVar(&limits.RequireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	fs.Float64Var(&limits.MaxFileMB, "max-file-mb", 0, "fail if a model's .glb, or the .glb another model exports as, is larger than `MiB` (overrides -budget)")
@@ -595,8 +597,11 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				Collision:   res.Collision,
 				BudgetScore: res.BudgetScore,
 			}
+			if res.ModelBuilt {
+				doc.CheckCoverage = clispatial.ModelCoverage(path, bOpts)
+			}
 			penRun.Add(&doc)
-			return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(bOpts.Profile))
+			return doc.finish(a, c.Json, bOpts.Profile)
 		}
 		if clispatial.IsModelFile(path) {
 			return checkModel(a, fs, c, path, sf, ps, bOpts, fix, colliderTol, lm, penRun)
@@ -645,7 +650,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			diag.Sort(doc.Diagnostics)
 		}
-		return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(bOpts.Profile))
+		return doc.finish(a, c.Json, bOpts.Profile)
 	}
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {

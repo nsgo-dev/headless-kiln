@@ -29,7 +29,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 
 ### 2. Check
 
-Run `kiln check <file>` after every edit and fix every error before rendering. `kiln check -budget <mobile|desktop|hero> <file>` holds a game asset to a triangle, material and texture budget; `kiln inspect` reports counts, bounds, clearances and wall thickness.
+Run `kiln check <file>` after every edit and fix every error before rendering. On a model its last line names what it did not check, with the flags that do; before shipping, add the ones the asset needs. `kiln check -budget <mobile|desktop|hero> <file>` holds a game asset to a triangle, material and texture budget; `kiln inspect` reports counts, bounds, clearances and wall thickness.
 
 ### 3. Review from every side
 

@@ -3425,7 +3425,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-min-gutter-px texels` | `2` | with -lightmap-res, the fewest texels no chart samples bilinearly between two charts |
 | `-min-wall length` |  | fail on objects with a wall thinner than length, in metres or with a unit such as 0.8mm, measured by inward ray casts |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
-| `-no-degenerate` |  | fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite |
+| `-no-degenerate` |  | fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite; without it a finished model, such as a .glb, gets a warning for them |
 | `-no-nonmanifold` |  | fail if more than two triangles share an edge of the visible meshes welded together by position |
 | `-o file` |  | with -fix, the file (.glb) the repaired model is written to |
 | `-palette file` |  | fail on colours a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml writes that are not in this .hex file, in place of the file's own palette key |

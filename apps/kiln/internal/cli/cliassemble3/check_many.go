@@ -26,7 +26,10 @@ func checkMany(a *cliassemble2.App, c *clicore.Common, files []string, checkOne 
 		sub.OnResult = nil // the merged result below is the run's
 		runErr := checkOne(&sub, path)
 		fr := clispatial.CheckFileResult{File: path}
-		var one clicore.JSONResult
+		var one struct {
+			clicore.JSONResult
+			clispatial.CheckCoverage
+		}
 		if out.Len() > 0 && json.Unmarshal(out.Bytes(), &one) == nil {
 			doc.Diagnostics = append(doc.Diagnostics, one.Diagnostics...)
 			for _, d := range one.Diagnostics {
@@ -38,6 +41,7 @@ func checkMany(a *cliassemble2.App, c *clicore.Common, files []string, checkOne 
 				}
 			}
 			fr.Error = one.Error
+			doc.AddCoverage(path, one.CheckCoverage)
 		}
 		if runErr != nil && !errors.Is(runErr, clicore.ErrReported) {
 			fr.Error = runErr.Error()
@@ -49,7 +53,7 @@ func checkMany(a *cliassemble2.App, c *clicore.Common, files []string, checkOne 
 		fr.OK = fr.Errors == 0
 		doc.Files = append(doc.Files, fr)
 	}
-	return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+	err := a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 		failed := 0
 		for _, f := range doc.Files {
 			if !f.OK {
@@ -58,4 +62,12 @@ func checkMany(a *cliassemble2.App, c *clicore.Common, files []string, checkOne 
 		}
 		fmt.Fprintf(w, "checked %d files: %d with errors\n", len(doc.Files), failed)
 	})
+	if err == nil && !asJSON {
+		var coverages []clispatial.CheckCoverage
+		for _, m := range doc.Models {
+			coverages = append(coverages, m.CheckCoverage)
+		}
+		clispatial.WriteCoverage(a.Stdout, doc.Diagnostics, coverages...)
+	}
+	return err
 }

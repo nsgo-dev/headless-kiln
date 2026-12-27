@@ -256,14 +256,33 @@ func wholeMeshFindings(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diag
 		fail(diag.CodeAssetTopology, fmt.Sprintf("%d edges of the meshes welded together are shared by more than two triangles", t.NonManifoldEdges),
 			"remove doubled and internal faces with kiln meshclean, or separate parts that only touch; kiln inspect -topology measures each object")
 	}
-	if opts.NoDegenerate && (t.DegenerateTriangles > 0 || t.NonFiniteVertices > 0) {
-		fail(diag.CodeAssetTopology, fmt.Sprintf("%d of %d triangles have no area, corners at one place or a vertex that is not finite, and %d of %d vertices are not finite", t.DegenerateTriangles, t.Triangles, t.NonFiniteVertices, t.Vertices),
-			"remove them with kiln meshclean, adding -ignore-seams for corners at one place that differ in UV or normal")
+	if opts.NoDegenerate {
+		ds = append(ds, degenerateFindings(s.Path, t, diag.Error)...)
 	}
 	if opts.RequireUnitUV && t.UVsOutsideUnit > 0 {
 		fail(diag.CodeAssetUVBounds, fmt.Sprintf("%d vertices have a UV0 outside [0,1]", t.UVsOutsideUnit), "pack the UVs into the unit square with kiln uv -pack, or leave the rule out for a tiling texture")
 	}
 	return ds
+}
+
+// DegenerateFindings reports at severity what NoDegenerate fails a model for: triangles without area and vertices that are not finite in the visible meshes of s.
+func DegenerateFindings(s *sceneclothedit1.Scene, severity string) []diag.Diagnostic {
+	if s == nil || s.Built == nil {
+		return nil
+	}
+	return degenerateFindings(s.Path, scenetopology.AnalyzeModel(s.Built), severity)
+}
+
+// degenerateFindings is DegenerateFindings on the topology t of the model at path.
+func degenerateFindings(path string, t *scenetopology.ModelTopology, severity string) []diag.Diagnostic {
+	if t.DegenerateTriangles == 0 && t.NonFiniteVertices == 0 {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: severity, Code: diag.CodeAssetTopology, Stage: diag.StageScene, File: path,
+		Message: fmt.Sprintf("%d of %d triangles have no area, corners at one place or a vertex that is not finite, and %d of %d vertices are not finite", t.DegenerateTriangles, t.Triangles, t.NonFiniteVertices, t.Vertices),
+		Fix:     "remove them with kiln meshclean, adding -ignore-seams for corners at one place that differ in UV or normal",
+	}}
 }
 
 // Merge returns o with every limit x sets (above zero) in place of o's and every rule x requires added.

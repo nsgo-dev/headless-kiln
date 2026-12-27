@@ -51,6 +51,18 @@ var gameReadyChecks = []struct {
 	{"skin_weights", diag.CodeAssetSkinWeights, "limit and normalize the weights: rerun with -fix -o <fixed.glb>, or run kiln meshskinfix"},
 }
 
+// DegenerateWarnings warns of the triangles without area and vertices that are not finite of the finished model at path, loaded as sc, which break normals, tangents and physics whatever the model is for. It finds nothing when budget has NoDegenerate, which makes them an error.
+func DegenerateWarnings(path string, sc *sceneclothedit1.Scene, budget sceneprop.BudgetOptions) []diag.Diagnostic {
+	if budget.NoDegenerate {
+		return nil
+	}
+	ds := sceneprop.DegenerateFindings(sc, diag.Warning)
+	for i := range ds {
+		ds[i].File = path
+	}
+	return ds
+}
+
 // GameReadyFindings runs the game-readiness checks of the platform profile on sc, reporting each failed check as an error and each warning as a warning, and returns the profile's score from 0 to 100, which counts every check, budget limits included: a passed check scores 1, a warning 0.6 and a failed check 0.
 func GameReadyFindings(path string, sc *sceneclothedit1.Scene, profile string) ([]diag.Diagnostic, int, error) {
 	if sc == nil || sc.Built == nil || profile == "" {
