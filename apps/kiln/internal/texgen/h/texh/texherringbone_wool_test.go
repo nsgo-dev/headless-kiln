@@ -1,14 +1,18 @@
-package text
+package texh
 
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
+	"flag"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 )
 
 func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
@@ -24,7 +28,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 		wear         string
 	}{
 		{
-			name:         "herringbone",
+			name:         "harris-tweed",
 			wantRoughMin: 0.78,
 			wantRoughMax: 0.98,
 			wantLumMin:   0.20,
@@ -33,7 +37,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 			wear:         "0.2",
 		},
 		{
-			name:         "houndstooth",
+			name:         "wool-suiting",
 			wantRoughMin: 0.65,
 			wantRoughMax: 0.92,
 			wantLumMin:   0.25,
@@ -42,7 +46,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 			wear:         "0.15",
 		},
 		{
-			name:         "tartan",
+			name:         "highland-wool",
 			wantRoughMin: 0.75,
 			wantRoughMax: 0.96,
 			wantLumMin:   0.08,
@@ -57,7 +61,7 @@ func TestTexTweedWoolAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(baseDir, tc.name)
 
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
+			code := runTweed([]string{
 				"gen", "tex", "tweedwool",
 				"-o", outDir,
 				"-style", tc.name,
@@ -177,12 +181,12 @@ func TestTexTweedWoolDeterminismAndTextOutput(t *testing.T) {
 		{outC, "99"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{
-			"gen", "tex", "tweedwool", "-o", pair.out, "-style", "herringbone", "-size", "48", "-seed", pair.seed,
+		if code := runTweed([]string{
+			"gen", "tex", "tweedwool", "-o", pair.out, "-style", "harris-tweed", "-size", "48", "-seed", pair.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen tex tweedwool failed: %d %s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), pair.out) || !strings.Contains(stdout.String(), "style=herringbone") {
+		if !strings.Contains(stdout.String(), pair.out) || !strings.Contains(stdout.String(), "style=harris-tweed") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
 		}
 	}
@@ -221,10 +225,10 @@ func TestTexTweedWoolWearAndTintVariations(t *testing.T) {
 	outFresh := filepath.Join(dir, "fresh")
 	outWorn := filepath.Join(dir, "worn")
 	docFresh := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-o", outFresh, "-style", "houndstooth", "-size", "48", "-wear", "0.0", "-seed", "17", "-json",
+		"gen", "tex", "tweedwool", "-o", outFresh, "-style", "wool-suiting", "-size", "48", "-wear", "0.0", "-seed", "17", "-json",
 	})
 	docWorn := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-o", outWorn, "-style", "houndstooth", "-size", "48", "-wear", "0.95", "-seed", "17", "-json",
+		"gen", "tex", "tweedwool", "-o", outWorn, "-style", "wool-suiting", "-size", "48", "-wear", "0.95", "-seed", "17", "-json",
 	})
 	if math.Abs(docFresh.MeanRoughness-docWorn.MeanRoughness) < 0.005 {
 		t.Fatalf("expected wear to change mean roughness: fresh=%.4f worn=%.4f", docFresh.MeanRoughness, docWorn.MeanRoughness)
@@ -240,13 +244,13 @@ func TestTexTweedWoolWearAndTintVariations(t *testing.T) {
 	outRed := filepath.Join(dir, "tartan_red")
 	outShort := filepath.Join(dir, "tartan_short")
 	_ = ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-o", outBase, "-style", "tartan", "-size", "48", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outBase, "-style", "highland-wool", "-size", "48", "-seed", "21", "-json",
 	})
 	docRed := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-o", outRed, "-style", "tartan", "-size", "48", "-tint", "#B8322A", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outRed, "-style", "highland-wool", "-size", "48", "-tint", "#B8322A", "-seed", "21", "-json",
 	})
 	docShort := ttwdwRunJSON(t, []string{
-		"gen", "tex", "tweedwool", "-o", outShort, "-style", "tartan", "-size", "48", "-tint", "369", "-seed", "21", "-json",
+		"gen", "tex", "tweedwool", "-o", outShort, "-style", "highland-wool", "-size", "48", "-tint", "369", "-seed", "21", "-json",
 	})
 	if docRed.Tint != "#b8322a" {
 		t.Fatalf("expected normalized tint #b8322a, got %q", docRed.Tint)
@@ -284,7 +288,7 @@ func TestTexTweedWoolUsageErrors(t *testing.T) {
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := runTweed(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
@@ -293,7 +297,7 @@ func TestTexTweedWoolUsageErrors(t *testing.T) {
 func ttwdwRunJSON(t *testing.T, args []string) ttwdwResult {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(args, nil, &stdout, &stderr)
+	code := runTweed(args, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("args %v failed with exit %d: stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
 	}
@@ -315,4 +319,11 @@ func ttwdwAssertSampleClose(t *testing.T, label string, a, b ttwdwSample) {
 		math.Abs(a.creviceAO-b.creviceAO) > eps {
 		t.Fatalf("%s periodicity mismatch: a=%+v b=%+v", label, a, b)
 	}
+}
+
+// runTweed runs the three weaves as one generator, kiln gen tex tweedwool, which is what they were.
+func runTweed(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return clikit.Run([]*clikit.Command{{Name: "textweedwool", Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return ttwdwDefine(a, fs, "tweedwool", ttwdwStyleHerringbone, ttwdwStyleHoundstooth, ttwdwStyleTartan)
+	}}}, args, stdin, stdout, stderr)
 }

@@ -1,4 +1,4 @@
-package texr
+package texd
 
 import (
 	"flag"
@@ -29,12 +29,8 @@ const (
 
 var trdclStyles = []string{"laterite", "terracotta", "canyon"}
 
-var TexredclayCommand = &clikit.Command{
-	Name:    "texredclay",
-	Summary: "Synthesize seamless procedural red laterite, terracotta earth, and eroded canyon clay PBR texture maps",
-	Define:  trdclDefine,
-	Out:     clikit.OutMaps,
-}
+// trdclVariant is the generator kiln gen tex redclay ran before it was merged into dirt: these values draw what it drew, with the defaults and ranges it had.
+var trdclVariant = clikit.Variant{Command: &clikit.Command{Define: trdclDefine, Out: clikit.OutMaps}, Values: trdclStyles}
 
 type trdclOptions struct {
 	OutDir string
@@ -116,11 +112,11 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex redclay takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex dirt takes no positional arguments, got %d", len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex redclay requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex dirt requires -o <folder or albedo.png>")
 		}
 
 		style, err := trdclParseStyle(styleStr)
@@ -161,7 +157,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := trdclResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texredclay"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdirt"},
 			trdclReport: report,
 		}
 		if !asJSON {

@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `gen kit bakery` and the shopfronts of `gen mesh bakery`, were never duplicates. Two generators of one subject are duplicates when they build the same kind of thing with styles of the same or synonymous names, or the styles of one are a subset of the other's; the one is merged into the other as values of its style selector that write the same bytes. Generators of one subject that build different things are not duplicates. The procedural generators, once commands of their own such as `meshbackhoe`, `texredclay` and `tavern`, run as `kiln gen mesh backhoe`, `kiln gen tex redclay` and `kiln gen kit tavern`, and their old names fail the same way, naming the generator to run. A texture generator writes one image, for which `-o` must end in `.png`, or a set of PBR maps, for which `-o dir` is a folder of `albedo.png`, `normal.png`, `roughness.png`, `ao.png`, `height.png` and what else the kind has, and `-o x.png` is the albedo with `x_normal.png` and the others beside it.
+Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `gen kit bakery` and the shopfronts of `gen mesh bakery`, were never duplicates. Two generators of one subject are duplicates when they build the same kind of thing with styles of the same or synonymous names, or the styles of one are a subset of the other's; the one is merged into the other as values of its style selector that write the same bytes. Generators of one subject that build different things are not duplicates. The procedural generators, once commands of their own such as `meshbackhoe`, `texlinen` and `tavern`, run as `kiln gen mesh backhoe`, `kiln gen tex linen` and `kiln gen kit tavern`, and their old names fail the same way, naming the generator to run. A texture generator writes one image, for which `-o` must end in `.png`, or a set of PBR maps, for which `-o dir` is a folder of `albedo.png`, `normal.png`, `roughness.png`, `ao.png`, `height.png` and what else the kind has, and `-o x.png` is the albedo with `x_normal.png` and the others beside it.
 
 Two operations were merged into `matswap` and fail the same way: `matops list` is `matswap -list`, and `matops edit` is `matswap -slot <name>` with the same parameters as flags. `meshdouble -mode material` is `matswap -double-sided true`.
 
@@ -182,14 +182,12 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `texoutline` | `texoutline2d` and `texshadow` |
 | `gen tex voronoi` | `texworley` |
 | `gen tex brickwall` | `texbrick` |
-| `gen tex cobblestone` | `texcobble` |
-| `gen tex cobblestreet` | `texcobblewet` and `texwetcobble` |
+| `gen tex cobblestone` | `texcobble`, `texcobblestreet`, `texcobblewet` and `texwetcobble` |
 | `gen tex ceramic` | `textile` and `texceramicgrid` |
 | `gen tex water` | `texwaternormal` |
 | `gen tex foliagecard` | `texfoliage` |
 | `gen tex spark` | `texradial` |
-| `gen tex circuitry` | `texcircuit` |
-| `gen tex circuitgold` | `texcircuitboard` |
+| `gen tex circuitry` | `texcircuit`, `texcircuitgold` and `texcircuitboard` |
 | `gen mesh ambulance` | `meshambulancevan` |
 | `gen mesh quadbike` | `meshatv` |
 | `gen mesh firetruck` | `meshfireengine` |
@@ -231,7 +229,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh mech` | `meshmech` |
 | `gen tex noise` | `texnoise` and `texperlin` |
 | `gen tex flipbook` | `texflipbook` |
-| `gen tex sky` | `skybox` |
+| `gen tex sky` | `skybox` and `texnebula` |
 | `terrain` | `meshterrain` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
@@ -310,7 +308,12 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex ice` | `texiceglacier`, `texicecrack` and `texglacier` |
 | `gen tex crackedmud` | `texmudcrack` |
 | `gen tex gravel` | `texgravelroad` |
-| `gen tex herringbone` | `texbrickherringbone` |
+| `gen tex herringbone` | `texbrickherringbone` and `textweedwool` |
+| `gen tex rubbermat` | `texrubbergrid` and `texribbedrubber` |
+| `gen tex linen` | `texlinenweave` |
+| `gen tex dirt` | `texdryearth` and `texredclay` |
+| `gen tex wallpaper` | `texpaperwall` |
+| `gen tex stainedglass` | `texmosaicglass` |
 | `gen tex decal` | `texdamage` |
 | `gen tex gradient` | `texramp` |
 | `gen tex shader` | `texmatcap` |

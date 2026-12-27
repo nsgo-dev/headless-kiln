@@ -12,9 +12,13 @@ import (
 
 var TexdirtCommand = &clikit.Command{
 	Name:    "texdirt",
-	Summary: "Synthesize seamless procedural forest loam, cracked clay, plowed farmland, dusty trail, and red clay PBR maps",
+	Summary: "Synthesize seamless procedural bare earth: forest loam, cracked clay, plowed farmland, dusty trail and red clay as one PNG and optional companion maps, or arid steppe, packed hiking trail, desert hardpan, red laterite, terracotta earth and eroded canyon clay as five PBR maps",
 	Define:  tdrtDefine,
+	Out:     clikit.OutByStyle,
 }
+
+// tdrtVariants are the bare-earth generators merged into gen tex dirt.
+var tdrtVariants = []clikit.Variant{tdryeVariant, trdclVariant}
 
 type tdrtResult struct {
 	clikit.Result
@@ -40,14 +44,14 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary dirt PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary dirt PNG `file`; with -style "+strings.Join(clikit.VariantValues(nil, tdrtVariants...), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale clod/plate/pebble mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexDirtWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexDirtHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim)
-	fs.StringVar(&styleStr, "style", string(mediatexfoam.DefaultTexDirtStyle), "dirt terrain `style` ("+strings.Join(mediatexfoam.ListTexDirtStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediatexfoam.DefaultTexDirtStyle), "dirt terrain `style` ("+strings.Join(mediatexfoam.ListTexDirtStyles(), ", ")+"; kiln gen tex crackedmud has more dried mud)")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexDirtMode), "primary output `mode` ("+strings.Join(mediatexfoam.ListTexDirtModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexDirtScale, fmt.Sprintf("primary soil, crack, or furrow `frequency` (%g..%g)", mediatexfoam.MinTexDirtScale, mediatexfoam.MaxTexDirtScale))
 	fs.Float64Var(&pebbles, "pebbles", mediatexfoam.DefaultTexDirtPebbles, fmt.Sprintf("embedded small pebble `density` (%g..%g)", mediatexfoam.MinTexDirtPebbles, mediatexfoam.MaxTexDirtPebbles))
@@ -56,8 +60,15 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color2, "color2", mediatexfoam.DefaultTexDirtColor2, "secondary dark soil or crevice `#RRGGBB` hex color")
 	fs.Int64Var(&seed, "seed", mediatexfoam.DefaultTexDirtSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tdrtVariants...)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -70,7 +81,7 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediatexfoam.ParseTexDirtStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexfoam.ListTexDirtStyles(), tdrtVariants...), ", "), styleStr)
 		}
 		mode, err := mediatexfoam.ParseTexDirtMode(modeStr)
 		if err != nil {

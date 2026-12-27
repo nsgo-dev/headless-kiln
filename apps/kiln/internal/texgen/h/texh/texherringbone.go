@@ -79,6 +79,9 @@ type thrrgReport struct {
 	SeamlessEdgeDiff float64      `json:"seamlessEdgeDiff"`
 }
 
+// thrrgVariants are the generators merged into gen tex herringbone.
+var thrrgVariants = []clikit.Variant{tbrkhVariant, ttwdwHerringbone}
+
 type thrrgResult struct {
 	clikit.Result
 	thrrgReport
@@ -131,14 +134,14 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+")")
+	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+"; kiln gen tex parquet has more patterned wood floors)")
 	size := clikit.SizeVar(fs, thrrgDefaultSize, thrrgMinSize, thrrgMaxSize)
 	fs.IntVar(&repeat, "repeat", thrrgDefaultRepeat, fmt.Sprintf("herringbone pattern `repeats` across the tile (%d..%d)", thrrgMinRepeat, thrrgMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint applied to the base material palette")
 	fs.Float64Var(&wear, "wear", thrrgDefaultWear, fmt.Sprintf("surface wear, grime, chipping, or abrasion `intensity` (%g..%g; uses style default when omitted)", thrrgMinWear, thrrgMaxWear))
 	fs.Int64Var(&seed, "seed", thrrgDefaultSeed, "deterministic integer `seed` for per-piece variation and surface wear")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	runVariant := clikit.TakeVariants(a, fs, "style", tbrkhVariant)
+	runVariant := clikit.TakeVariants(a, fs, "style", thrrgVariants...)
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

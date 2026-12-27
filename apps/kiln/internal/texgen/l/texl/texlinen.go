@@ -30,7 +30,7 @@ var tlnenStyles = []string{"natural", "sailcloth", "damask"}
 
 var TexlinenCommand = &clikit.Command{
 	Name:    "texlinen",
-	Summary: "Synthesize seamless procedural slubbed natural linen, canvas sailcloth, and woven damask fabric PBR maps",
+	Summary: "Synthesize seamless procedural linen PBR maps: slubbed natural linen, sailcloth, woven damask, unbleached flax, fine ivory table linen and coarse medieval homespun",
 	Define:  tlnenDefine,
 	Out:     clikit.OutMaps,
 }
@@ -124,8 +124,12 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tlnenDefaultWear, "surface `wear`, fading, and patina intensity (0..1; uses style default when omitted)")
 	fs.Int64Var(&seed, "seed", tlnenDefaultSeed, "deterministic integer `seed` for yarn slubs, weave variation, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tlnnwVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex linen takes no positional arguments, got %d", len(args))
 		}

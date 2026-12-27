@@ -10,12 +10,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 const (
-	tpgbdDefaultStyle  = "masonite"
 	tpgbdDefaultSize   = 512
 	tpgbdMinSize       = 16
 	tpgbdMaxSize       = 4096
@@ -29,11 +29,18 @@ const (
 	tpgbdHalfSqrt3 = 0.8660254037844386
 )
 
-var tpgbdStyles = []string{"masonite", "metal", "hex"}
+var tpgbdStyles = []string{"masonite"}
+
+// tpgbdSheetVariant is the metal sheet and the hex grille kiln gen tex pegboard drew before they became styles of perforatedmetal, with the defaults and ranges they had.
+var tpgbdSheetVariant = clikit.Variant{Values: tpgbdSheetStyles, Command: &clikit.Command{Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	return tpgbdDefineStyles(a, fs, "perforatedmetal", tpgbdSheetStyles)
+}}}
+
+var tpgbdSheetStyles = []string{"toolwall", "hex-grille"}
 
 var TexpegboardCommand = &clikit.Command{
 	Name:    "texpegboard",
-	Summary: "Synthesize seamless procedural pegboard, tool-wall, and perforated grille PBR textures (masonite, metal, hex)",
+	Summary: "Synthesize seamless procedural brown hardboard pegboard PBR textures, the garage tool wall with round holes; kiln gen tex perforatedmetal makes the metal ones",
 	Define:  tpgbdDefine,
 	Out:     clikit.OutMaps,
 }
@@ -107,6 +114,11 @@ type tpgbdHexSample struct {
 }
 
 func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+	return tpgbdDefineStyles(a, fs, "pegboard", tpgbdStyles)
+}
+
+// tpgbdDefineStyles is the generator of these styles, the first the default, as kiln gen tex kind has it.
+func tpgbdDefineStyles(a *clikit.IO, fs *flag.FlagSet, kind string, styles []string) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
@@ -118,7 +130,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tpgbdDefaultStyle, "perforated board `style` ("+strings.Join(tpgbdStyles, ", ")+")")
+	fs.StringVar(&style, "style", styles[0], "pegboard `style` ("+strings.Join(styles, ", ")+"); kiln gen tex perforatedmetal makes a metal tool wall and a hex grille")
 	size := clikit.SizeVar(fs, tpgbdDefaultSize, tpgbdMinSize, tpgbdMaxSize)
 	fs.IntVar(&repeat, "repeat", tpgbdDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tpgbdMinRepeat, tpgbdMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for the board surface")
@@ -128,16 +140,16 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex pegboard takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex %s takes no positional arguments, got %d", kind, len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex pegboard requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex %s requires -o <folder or albedo.png>", kind)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
-		if !tpgbdIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tpgbdStyles, ", "), style)
+		if !slices.Contains(styles, style) {
+			return clikit.Usagef("-style must be one of %s, got %q; kiln gen tex perforatedmetal makes -style %s", strings.Join(styles, ", "), style, strings.Join(tpgbdSheetStyles, " and "))
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -197,7 +209,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tpgbdResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texpegboard"},
+			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "tex" + kind},
 			OutPrefix:        outPrefix,
 			Albedo:           paths.albedo,
 			Normal:           paths.normal,
@@ -226,15 +238,6 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
-}
-
-func tpgbdIsValidStyle(s string) bool {
-	for _, v := range tpgbdStyles {
-		if s == v {
-			return true
-		}
-	}
-	return false
 }
 
 func tpgbdParseHexColor(raw string) (tpgbdRGB, string, error) {
@@ -325,9 +328,9 @@ func tpgbdSynthesize(opts tpgbdOptions) tpgbdMaps {
 			)
 
 			switch opts.Style {
-			case "metal":
+			case "toolwall":
 				col, hVal, roughVal, aoVal, openMask = tpgbdShadeMetal(opts, u, v, metalGrid)
-			case "hex":
+			case "hex-grille":
 				hs := tpgbdEvalHex(u*hexW, v*hexH, hexCols, hexRows)
 				col, hVal, roughVal, aoVal, openMask = tpgbdShadeHex(opts, u, v, hs, hexCols, hexRows)
 			default: // masonite
@@ -429,9 +432,9 @@ func tpgbdNormalStrength(style string, size, repeat int) float64 {
 		scale = 5.5
 	}
 	switch style {
-	case "metal":
+	case "toolwall":
 		return scale * 2.2
-	case "hex":
+	case "hex-grille":
 		return scale * 2.4
 	default: // masonite
 		return scale * 1.9

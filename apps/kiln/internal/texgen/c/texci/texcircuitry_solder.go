@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// The board styles' limits and -repeat default; -size and -seed default to circuitgold's 512 and 42, and -wear to each style's own.
+// The board styles' limits and -repeat default; -size and -seed default to 512 and 42, and -wear to each style's own.
 const (
 	tcrcbMinSize       = 16
 	tcrcbMaxSize       = 4096
@@ -1244,7 +1244,7 @@ func tcrcbToByte(v float64) uint8 {
 	return uint8(math.Round(v * 255.0))
 }
 
-// tcrcbReport is the JSON report of a circuitgold board style's maps.
+// tcrcbReport is the JSON report of a solder-mask board style's maps.
 type tcrcbReport struct {
 	OutPrefix        string  `json:"outPrefix"`
 	Albedo           string  `json:"albedo"`
@@ -1264,7 +1264,7 @@ type tcrcbReport struct {
 	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
 }
 
-// tcrcbRun writes a circuitgold board style's five PBR maps: style is the -style name and board its tcrcbLookupStyle name, and -wear defaults to the style's own when unset.
+// tcrcbRun writes a solder-mask board style's five PBR maps: style is the -style name and board its tcrcbLookupStyle name, and -wear defaults to the style's own when unset.
 func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	spec, _ := tcrcbLookupStyle(board)
 	if size.W < tcrcbMinSize || size.W > tcrcbMaxSize || size.H < tcrcbMinSize || size.H > tcrcbMaxSize {
@@ -1308,7 +1308,7 @@ func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string,
 	}
 
 	doc := tcrglResult{
-		Result: clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitgold"},
+		Result: clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitry"},
 		Board: &tcrcbReport{
 			OutPrefix:        outPrefix,
 			Albedo:           paths.albedo,

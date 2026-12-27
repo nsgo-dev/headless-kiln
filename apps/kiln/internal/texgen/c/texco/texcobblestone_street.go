@@ -14,15 +14,11 @@ import (
 	"strings"
 )
 
-var TexcobblestreetCommand = &clikit.Command{
-	Name:    "texcobblestreet",
-	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett, mossy cobble and rain-soaked fan, sett and medieval cobblestone street PBR textures",
-	Define:  tcbstDefine,
-	Out:     clikit.OutMaps,
-}
+// tcbstVariant is the generator kiln gen tex cobblestreet ran before it was merged into cobblestone: these values draw what it drew, with the defaults and ranges it had.
+var tcbstVariant = clikit.Variant{Command: &clikit.Command{Define: tcbstDefine, Out: clikit.OutMaps}, Values: slices.Concat(tcbstValidStyles, tcblwValidStyles)}
 
 const (
-	tcbstDefaultStyle  = "fan"
+	tcbstDefaultStyle  = "granite-fan"
 	tcbstDefaultSize   = 512
 	tcbstMinSize       = 16
 	tcbstMaxSize       = 2048
@@ -33,7 +29,7 @@ const (
 	tcbstDefaultSeed   = int64(42)
 )
 
-var tcbstValidStyles = []string{"fan", "medieval", "wet"}
+var tcbstValidStyles = []string{"granite-fan", "medieval", "wet"}
 
 type tcbstRGB struct {
 	r, g, b float64
@@ -150,23 +146,19 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+"), or a wet style ("+strings.Join(tcblwValidStyles, ", ")+"): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles")
 	size := clikit.SizeVar(fs, tcbstDefaultSize, tcbstMinSize, tcbstMaxSize)
-	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d; %d..%d for the wet styles)", tcbstMinRepeat, tcbstMaxRepeat, tcblwMinRepeat, tcblwMaxRepeat))
+	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d; %d..%d with %s)", tcbstMinRepeat, tcbstMaxRepeat, tcblwMinRepeat, tcblwMaxRepeat, strings.Join(tcblwValidStyles, ", ")))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex stone albedo tint")
 	fs.Float64Var(&wear, "wear", tcbstDefaultWear, "surface wear, edge chipping, and weathering `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tcbstDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	runVariant := clikit.TakeVariants(a, fs, "style", twcblVariant)
 
 	return func(args []string) error {
-		if ran, err := runVariant(args); ran {
-			return err
-		}
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex cobblestreet takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex cobblestone takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex cobblestreet requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex cobblestone requires -o <folder or albedo.png>")
 		}
 
 		if tcblwIsStyle(styleStr) {
@@ -174,7 +166,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		spec, err := tcbstResolveStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(tcbstValidStyles, tcblwValidStyles), twcblVariant), ", "), styleStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(slices.Concat(tcbstValidStyles, tcblwValidStyles), ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -257,7 +249,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			report.Size = opts.Width
 		}
 		doc := tcbstResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestreet"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestone"},
 			tcbstReport: report,
 		}
 		if !asJSON {
@@ -272,10 +264,10 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 func tcbstResolveStyle(raw string) (tcbstStyleSpec, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
-	case "fan":
+	case "granite-fan":
 		// Parisian Fan-Arch Granite Setts: interlocking peacock-tail porphyry and gray granite fans with dry sand-lime mortar.
 		return tcbstStyleSpec{
-			name:            "fan",
+			name:            "granite-fan",
 			stoneA:          tcbstRGB{0.48, 0.44, 0.42},
 			stoneB:          tcbstRGB{0.34, 0.35, 0.38},
 			stoneAccent:     tcbstRGB{0.58, 0.50, 0.44},
@@ -448,7 +440,7 @@ func tcbstEvaluatePixel(u, v float64, opts tcbstOptions, spec tcbstStyleSpec) tc
 
 	var st tcbstStoneSample
 	switch spec.name {
-	case "fan":
+	case "granite-fan":
 		st = tcbstSampleFan(wu, wv, rep, opts.Wear, seed)
 	case "medieval":
 		st = tcbstSampleMedieval(wu, wv, rep, opts.Wear, seed)

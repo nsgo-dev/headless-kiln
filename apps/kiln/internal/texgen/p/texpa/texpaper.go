@@ -12,8 +12,9 @@ import (
 
 var TexpaperCommand = &clikit.Command{
 	Name:    "texpaper",
-	Summary: "Synthesize seamless tileable procedural aged parchment, corrugated cardboard, crumpled paper, Japanese washi, and vintage ledger PBR/height textures",
+	Summary: "Synthesize a seamless tileable colour texture of aged parchment, corrugated cardboard, crumpled paper, Japanese washi or a vintage ledger, or its height map with -heightmap, or shoji screen washi as five PBR maps",
 	Define:  tpprDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tpprResult struct {
@@ -46,10 +47,17 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&fibers, "fibers", mediatexpixelscale.DefaultTexPaperFibers, fmt.Sprintf("visible paper fiber strand `density` (%g..%g)", mediatexpixelscale.MinTexPaperFibers, mediatexpixelscale.MaxTexPaperFibers))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map (creases, flutes, and fibers crisp and measurable)")
 	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPaperSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output paper texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output paper texture PNG `file`; with -mode "+strings.Join(clikit.VariantValues(nil, tpprwWashi), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "mode", tpprwWashi)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -62,7 +70,7 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexpixelscale.ParseTexPaperMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexpixelscale.ListTexPaperModes(), tpprwWashi), ", "), modeStr)
 		}
 		preset, err := mediatexpixelscale.ParseTexPaperPreset(presetStr)
 		if err != nil {

@@ -17,7 +17,6 @@ const (
 	ttrkrDefaultSize   = 512
 	ttrkrMinSize       = 16
 	ttrkrMaxSize       = 4096
-	ttrkrDefaultStyle  = "olympic"
 	ttrkrDefaultRepeat = 3
 	ttrkrMinRepeat     = 1
 	ttrkrMaxRepeat     = 32
@@ -27,11 +26,16 @@ const (
 	ttrkrDefaultSeed   = int64(42)
 )
 
-var ttrkrValidStyles = []string{"olympic", "blue", "gym"}
+var ttrkrValidStyles = []string{"olympic", "blue"}
+
+// TextrackrubberGym is the gym floor kiln gen tex trackrubber drew before it became a style of rubbermat, with the defaults and ranges it had.
+var TextrackrubberGym = clikit.Variant{Values: []string{"gym-tiles"}, Command: &clikit.Command{Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	return ttrkrDefineStyles(a, fs, "rubbermat", []string{"gym-tiles"})
+}}}
 
 var TextrackrubberCommand = &clikit.Command{
 	Name:    "textrackrubber",
-	Summary: "Synthesize seamless procedural Olympic tartan running track, cobalt-blue Mondo track, and speckled gym rubber flooring PBR maps",
+	Summary: "Synthesize seamless procedural running-track rubber PBR maps, the red Olympic track and the cobalt-blue Mondo track; kiln gen tex rubbermat makes gym flooring",
 	Define:  ttrkrDefine,
 	Out:     clikit.OutMaps,
 }
@@ -88,6 +92,11 @@ type ttrkrMaps struct {
 }
 
 func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+	return ttrkrDefineStyles(a, fs, "trackrubber", ttrkrValidStyles)
+}
+
+// ttrkrDefineStyles is the generator of these styles, the first the default, as kiln gen tex kind has it.
+func ttrkrDefineStyles(a *clikit.IO, fs *flag.FlagSet, kind string, styles []string) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
@@ -99,7 +108,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", ttrkrDefaultStyle, "athletic rubber surface `style` ("+strings.Join(ttrkrValidStyles, ", ")+")")
+	fs.StringVar(&styleStr, "style", styles[0], "running track `style` ("+strings.Join(styles, ", ")+"); kiln gen tex rubbermat makes gym flooring")
 	size := clikit.SizeVar(fs, ttrkrDefaultSize, ttrkrMinSize, ttrkrMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrkrDefaultRepeat, fmt.Sprintf("running lanes or interlocking gym tile `repeats` per tile (%d..%d)", ttrkrMinRepeat, ttrkrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base rubber tint `#RRGGBB` hex color override")
@@ -109,14 +118,14 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex trackrubber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex %s takes no positional arguments, got %d", kind, len(args))
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex trackrubber requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex %s requires -o <folder or albedo.png>", kind)
 		}
 
-		style, err := ttrkrParseStyle(styleStr)
+		style, err := ttrkrParseStyle(styleStr, styles)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
@@ -154,7 +163,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := ttrkrResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "textrackrubber"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "tex" + kind},
 			ttrkrReport: report,
 		}
 		if !asJSON {
@@ -166,14 +175,17 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func ttrkrParseStyle(s string) (string, error) {
+func ttrkrParseStyle(s string, styles []string) (string, error) {
 	v := strings.ToLower(strings.TrimSpace(s))
-	for _, valid := range ttrkrValidStyles {
+	for _, valid := range styles {
 		if v == valid {
 			return v, nil
 		}
 	}
-	return "", fmt.Errorf("expected olympic, blue, or gym, got %q", s)
+	if v == "gym" {
+		return "", fmt.Errorf("expected %s, got %q; the gym floor is kiln gen tex rubbermat -style gym-tiles", strings.Join(styles, ", "), s)
+	}
+	return "", fmt.Errorf("expected %s, got %q", strings.Join(styles, ", "), s)
 }
 
 func ttrkrCheckIntRange(name string, v, lo, hi int) error {
@@ -331,7 +343,7 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 					hexCols, hexRows, granuleFreq1,
 					macroNoise, detailNoise, microNoise, seedBase,
 				)
-			case "gym":
+			case "gym-tiles":
 				col, hVal, rough, aoBias = ttrkrEvalGym(
 					u, v, opts.Repeat, wear, hasTint, tintCol,
 					granuleFreq1, granuleFreq2,
@@ -372,7 +384,7 @@ func ttrkrSynthesize(opts ttrkrOptions) (*ttrkrMaps, error) {
 	switch opts.Style {
 	case "blue":
 		baseNormStr = 2.8
-	case "gym":
+	case "gym-tiles":
 		baseNormStr = 3.0
 	}
 	// Each axis spans one tile, so its slope scales with its own side.

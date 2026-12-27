@@ -8,12 +8,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexthatch"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/h/texh"
 )
 
 var TextartanCommand = &clikit.Command{
 	Name:    "textartan",
-	Summary: "Synthesize seamless procedural Scottish Highland wool tartan, buffalo-check flannel, Black Watch clan plaid, estate tweed, and picnic gingham PBR textures",
+	Summary: "Synthesize seamless procedural Scottish Highland wool tartan, buffalo-check flannel, Black Watch clan plaid, estate tweed and picnic gingham as one PNG and optional companion maps, or a heavy Highland wool plaid as five PBR maps",
 	Define:  ttrtDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type ttrtResult struct {
@@ -52,14 +54,21 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&fuzz, "fuzz", mediatexthatch.DefaultTexTartanFuzz, fmt.Sprintf("brushed wool nap and fiber fuzz `intensity` (%g..%g)", mediatexthatch.MinTexTartanFuzz, mediatexthatch.MaxTexTartanFuzz))
 	fs.Float64Var(&wear, "wear", mediatexthatch.DefaultTexTartanWear, fmt.Sprintf("surface abrasion and dye fade `amount` (%g..%g)", mediatexthatch.MinTexTartanWear, mediatexthatch.MaxTexTartanWear))
 	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexTartanSeed, "deterministic integer `seed` for yarn slub, nap, and wear variation")
-	fs.StringVar(&out, "o", "", "primary output tartan PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "primary output tartan PNG `file`; with -style "+strings.Join(clikit.VariantValues(nil, texh.TweedTartan), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion seamless grayscale ambient occlusion PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", texh.TweedTartan)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -72,7 +81,7 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexthatch.ParseTexTartanPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexthatch.ListTexTartanPresets(), texh.TweedTartan), ", "), presetStr)
 		}
 		mode, err := mediatexthatch.ParseTexTartanMode(modeStr)
 		if err != nil {

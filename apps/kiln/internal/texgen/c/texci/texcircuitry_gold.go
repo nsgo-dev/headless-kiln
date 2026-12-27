@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	tcrglDefaultStyle  = "pcb"
+	tcrglDefaultStyle  = "emerald-pcb"
 	tcrglDefaultSize   = 512
 	tcrglMinSize       = 16
 	tcrglMaxSize       = 4096
@@ -32,20 +32,16 @@ const (
 	tcrglDirW uint8 = 1 << 3
 )
 
-var tcrglStyleNames = []string{"pcb", "server", "cyber"}
+var tcrglStyleNames = []string{"emerald-pcb", "server", "neon-wafer"}
 
-// tcrglBoardStyles maps the circuit board styles drawn by tcrcbSynthesize to their tcrcbLookupStyle names; its cyber is cyberboard here, beside the gold cyber.
+// tcrglBoardStyles maps the circuit board styles drawn by tcrcbSynthesize to their tcrcbLookupStyle names; its cyber is cyberboard here.
 var tcrglBoardStyles = map[string]string{"motherboard": "motherboard", "cyberboard": "cyber", "vintage": "vintage"}
 
 // tcrglBoardStyleNames lists the board styles in the order -style's help gives them.
 var tcrglBoardStyleNames = []string{"motherboard", "cyberboard", "vintage"}
 
-var TexcircuitgoldCommand = &clikit.Command{
-	Name:    "texcircuitgold",
-	Summary: "Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, cyberpunk glowing microcircuit wafer, and solder-mask circuit board PBR textures",
-	Define:  tcrglDefine,
-	Out:     clikit.OutMaps,
-}
+// tcrglVariant is the generator kiln gen tex circuitgold ran before it was merged into circuitry: these values draw what it drew, with the defaults and ranges it had.
+var tcrglVariant = clikit.Variant{Command: &clikit.Command{Define: tcrglDefine, Out: clikit.OutMaps}, Values: slices.Concat(tcrglStyleNames, tcrglBoardStyleNames)}
 
 type tcrglRGB struct {
 	r, g, b float64
@@ -205,19 +201,19 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", ")+"); the solder-mask board styles "+strings.Join(tcrglBoardStyleNames, ", ")+" default to -repeat 2 (1..16) and a per-style -wear")
 	size := clikit.SizeVar(fs, tcrglDefaultSize, tcrglMinSize, tcrglMaxSize)
-	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))
+	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d; %d..%d and %d by default with %s)", tcrglMinRepeat, tcrglMaxRepeat, tcrcbMinRepeat, tcrcbMaxRepeat, tcrcbDefaultRepeat, strings.Join(tcrglBoardStyleNames, ", ")))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for substrate or conduit palette, or a board style's solder mask")
-	fs.Float64Var(&wear, "wear", tcrglDefaultWear, "surface scuffing, flux patina, tarnish, and dust `amount` (0..1)")
+	fs.Float64Var(&wear, "wear", tcrglDefaultWear, "surface scuffing, flux patina, tarnish, and dust `amount` (0..1; each style's own by default with "+strings.Join(tcrglBoardStyleNames, ", ")+")")
 	fs.Int64Var(&seed, "seed", tcrglDefaultSeed, "deterministic integer `seed` for trace routing, IC layout, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex circuitgold takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex circuitry takes no positional arguments, got %d", len(args))
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex circuitgold requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex circuitry requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -282,7 +278,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		maps.report.Maps = paths
 
 		doc := tcrglResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitgold"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitry"},
 			tcrglReport: &maps.report,
 		}
 		if !asJSON {
@@ -385,7 +381,7 @@ func tcrglStylePalette(style string, hasTint bool, tint tcrglRGB) tcrglPalette {
 			p.subTrace = tcrglLerpRGB(p.subTrace, tcrglScaleRGB(tint, 0.65), 0.50)
 			p.chipLid = tcrglLerpRGB(p.chipLid, tcrglLerpRGB(tint, tcrglRGB{0.85, 0.87, 0.90}, 0.55), 0.45)
 		}
-	case "cyber":
+	case "neon-wafer":
 		p = tcrglPalette{
 			substrateDark:  tcrglRGB{0.030, 0.042, 0.068}, // dark obsidian silicon
 			substrateLight: tcrglRGB{0.065, 0.090, 0.135},
@@ -417,7 +413,7 @@ func tcrglStylePalette(style string, hasTint bool, tint tcrglRGB) tcrglPalette {
 			p.silkscreen = tcrglLerpRGB(p.silkscreen, tint, 0.60)
 			p.subTrace = tcrglLerpRGB(p.subTrace, tcrglScaleRGB(tint, 0.40), 0.55)
 		}
-	default: // "pcb"
+	default: // "emerald-pcb"
 		p = tcrglPalette{
 			substrateDark:  tcrglRGB{0.032, 0.255, 0.135}, // classic emerald solder mask
 			substrateLight: tcrglRGB{0.068, 0.385, 0.215},
@@ -464,7 +460,7 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 	styleSalt := uint64(0x1111111111111111)
 	if style == "server" {
 		styleSalt = 0x2222222222222222
-	} else if style == "cyber" {
+	} else if style == "neon-wafer" {
 		styleSalt = 0x3333333333333333
 	}
 	rng := tcrglNewRNG(uint64(seed)*0x9e3779b97f4a7c15 ^ styleSalt ^ uint64(g)*0x517cc1b727220a95)
@@ -508,7 +504,7 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 			default:
 				w, h = 2, 2
 			}
-		case "cyber":
+		case "neon-wafer":
 			if rng.nextIntn(3) == 0 {
 				w, h = 3, 3
 			} else {
@@ -559,7 +555,7 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 			pinSide:  uint8(rng.nextIntn(4)),
 			hash:     rng.nextU64(),
 			hasLid:   style == "server" && (w >= 3 || h >= 3),
-			octCore:  style == "cyber",
+			octCore:  style == "neon-wafer",
 			pinCount: 4 + rng.nextIntn(3),
 		}
 		board.packages = append(board.packages, pkg)
@@ -604,7 +600,7 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 			if rng.nextFloat() < 0.30 {
 				traceKind = 1 // gold accent bus
 			}
-		case "cyber":
+		case "neon-wafer":
 			if rng.nextFloat() < 0.35 {
 				lanes = 2
 			}
@@ -724,7 +720,7 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 					if adjPkg {
 						smdProb = 0.72
 					}
-				} else if style == "cyber" {
+				} else if style == "neon-wafer" {
 					smdProb = 0.22
 				}
 				if rng.nextFloat() < smdProb {
@@ -942,7 +938,7 @@ func tcrglEvalPixel(board *tcrglBoard, pal tcrglPalette, opts tcrglOptions, u, v
 	rough := pal.baseRough + 0.05*(nMicro-0.5) + 0.025*(1.0-weave)
 	ao := 0.96 - 0.04*(1.0-weave)
 
-	if opts.Style == "cyber" {
+	if opts.Style == "neon-wafer" {
 		// Subtle etched diagonal/hexagonal silicon wafer die-grid beneath glass passivation coat.
 		dieX := math.Abs(math.Mod(gx*2.0+0.5, 1.0) - 0.5)
 		dieY := math.Abs(math.Mod(gy*2.0+0.5, 1.0) - 0.5)
@@ -990,7 +986,7 @@ func tcrglEvalPixel(board *tcrglBoard, pal tcrglPalette, opts tcrglOptions, u, v
 		bevel := 1.0 - tcrglSmoothstep(0.0, halfW, dTrace)
 
 		// Subtle optical bloom for cyber conduits; subtle solder-mask halo AO for PCB/server.
-		if opts.Style == "cyber" {
+		if opts.Style == "neon-wafer" {
 			glow := math.Exp(-dTrace * 6.8)
 			glowCol := pal.glowColor
 			if cell.traceKind == 1 {
@@ -1039,7 +1035,7 @@ func tcrglEvalPixel(board *tcrglBoard, pal tcrglPalette, opts tcrglOptions, u, v
 
 		if padMask > 0.001 {
 			padCol := tcrglLerpRGB(pal.padGold, pal.traceHighlight, 0.32*ringBevel)
-			if opts.Style == "cyber" && cell.traceKind == 0 {
+			if opts.Style == "neon-wafer" && cell.traceKind == 0 {
 				padCol = tcrglLerpRGB(pal.padGold, pal.glowColor, 0.28*(1.0-ringBevel))
 			}
 			col = tcrglLerpRGB(col, padCol, padMask)
@@ -1318,7 +1314,7 @@ func tcrglEvalPackage(pkg *tcrglPackage, style string, pal tcrglPalette, lx, ly,
 	adx := math.Abs(dx)
 	ady := math.Abs(dy)
 
-	if style == "cyber" && pkg.octCore {
+	if style == "neon-wafer" && pkg.octCore {
 		// Octagonal nanotech node junction with dark-obsidian housing, gold trim ring, and glowing cyan core.
 		rad := math.Min(wf, hf)*0.5 - 0.14
 		dOct := tcrglDistOctagon(adx, ady, rad)

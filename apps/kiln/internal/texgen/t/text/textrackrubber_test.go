@@ -3,22 +3,29 @@ package text
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 	"image"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 )
 
 func TestTexTrackRubberCLIOperations(t *testing.T) {
-	for _, style := range []string{"olympic", "blue", "gym"} {
+	for _, style := range []string{"olympic", "blue", "gym-tiles"} {
 		t.Run(style, func(t *testing.T) {
+			kind := "trackrubber"
+			if style == "gym-tiles" {
+				kind = "rubbermat"
+			}
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{
-				"gen", "tex", "trackrubber",
+			if code := runTrackrubber([]string{
+				"gen", "tex", kind,
 				"-o", outDir,
 				"-style", style,
 				"-size", "64",
@@ -27,7 +34,7 @@ func TestTexTrackRubberCLIOperations(t *testing.T) {
 				"-seed", "17",
 				"-json",
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen tex trackrubber (%s) exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex %s (%s) exit %d, stderr=%s stdout=%s", kind, style, code, stderr.String(), stdout.String())
 			}
 
 			var doc ttrkrResult
@@ -131,7 +138,7 @@ func TestTexTrackRubberStyleCharacteristics(t *testing.T) {
 		t.Fatalf("blue synthesize: %v", err)
 	}
 	gymMaps, err := ttrkrSynthesize(ttrkrOptions{
-		Style:  "gym",
+		Style:  "gym-tiles",
 		Width:  96,
 		Height: 96,
 		Repeat: 3,
@@ -227,7 +234,7 @@ func TestTexTrackRubberDeterministicAndSeamless(t *testing.T) {
 	}
 
 	// Verify seamless wrap continuity across opposite borders for all 3 styles.
-	for _, style := range []string{"olympic", "blue", "gym"} {
+	for _, style := range []string{"olympic", "blue", "gym-tiles"} {
 		maps, err := ttrkrSynthesize(ttrkrOptions{
 			Style:  style,
 			Width:  128,
@@ -388,4 +395,11 @@ func ttrkrMeanInteriorRowDiff(img *image.NRGBA) float64 {
 		sum += ttrkrMeanRowDiff(img, y, y+1)
 	}
 	return sum / float64(h-1)
+}
+
+// runTrackrubber runs the running tracks and the gym floor gen tex rubbermat takes from this package.
+func runTrackrubber(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	gym := *TextrackrubberGym.Command
+	gym.Name = "texrubbermat"
+	return clikit.Run([]*clikit.Command{TextrackrubberCommand, &gym}, args, stdin, stdout, stderr)
 }

@@ -21,7 +21,7 @@ func TestTexDryEarthCLIAllStylesAndJSON(t *testing.T) {
 			prefix := filepath.Join(dir, "earth_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "dryearth",
+				"gen", "tex", "dirt",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -136,8 +136,8 @@ func TestTexDryEarthCLIAllStylesAndJSON(t *testing.T) {
 		t.Fatalf("expected hardpan stoneFraction (%.4f) > steppe (%.4f) + 0.10",
 			reports["hardpan"].StoneFraction, reports["steppe"].StoneFraction)
 	}
-	if reports["trail"].StoneFraction < 0.08 {
-		t.Fatalf("expected trail to contain scattered pebbles (stoneFraction >= 0.08), got %.4f", reports["trail"].StoneFraction)
+	if reports["packed-trail"].StoneFraction < 0.08 {
+		t.Fatalf("expected trail to contain scattered pebbles (stoneFraction >= 0.08), got %.4f", reports["packed-trail"].StoneFraction)
 	}
 }
 
@@ -147,7 +147,7 @@ func TestTexDryEarthDirectoryOutputAndTintTextMode(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "dryearth",
+		"gen", "tex", "dirt",
 		"-o", outDir,
 		"-style", "hardpan",
 		"-size", "48",
@@ -156,7 +156,7 @@ func TestTexDryEarthDirectoryOutputAndTintTextMode(t *testing.T) {
 		"-wear", "0.6",
 		"-seed", "7",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex dryearth text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex dirt text mode exit %d, stderr=%s", code, stderr.String())
 	}
 
 	if !strings.Contains(stdout.String(), "style=hardpan") || !strings.Contains(stdout.String(), "albedo.png") {
@@ -204,9 +204,9 @@ func TestTexDryEarthDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "dryearth",
+			"gen", "tex", "dirt",
 			"-o", tc.prefix,
-			"-style", "trail",
+			"-style", "packed-trail",
 			"-size", "64",
 			"-repeat", "4",
 			"-wear", "0.5",
@@ -290,17 +290,17 @@ func TestTexDryEarthCLIValidation(t *testing.T) {
 	out := filepath.Join(dir, "earth")
 
 	cases := [][]string{
-		{"gen", "tex", "dryearth"},
-		{"gen", "tex", "dryearth", "unexpected-arg", "-o", out},
-		{"gen", "tex", "dryearth", "-o", out, "-style", "mudflat"},
-		{"gen", "tex", "dryearth", "-o", out, "-size", "8"},
-		{"gen", "tex", "dryearth", "-o", out, "-size", "8192"},
-		{"gen", "tex", "dryearth", "-o", out, "-repeat", "0"},
-		{"gen", "tex", "dryearth", "-o", out, "-repeat", "32"},
-		{"gen", "tex", "dryearth", "-o", out, "-wear", "-0.1"},
-		{"gen", "tex", "dryearth", "-o", out, "-wear", "1.5"},
-		{"gen", "tex", "dryearth", "-o", out, "-tint", "not-a-color"},
-		{"gen", "tex", "dryearth", "-o", out, "-tint", "#12345"},
+		{"gen", "tex", "dirt", "-style", "steppe"},
+		{"gen", "tex", "dirt", "-style", "steppe", "unexpected-arg", "-o", out},
+		{"gen", "tex", "dirt", "-o", out, "-style", "mudflat"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-size", "8"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-size", "8192"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-repeat", "32"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "dirt", "-style", "steppe", "-o", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

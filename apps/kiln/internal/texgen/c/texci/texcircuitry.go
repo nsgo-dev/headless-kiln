@@ -12,8 +12,9 @@ import (
 
 var TexcircuitryCommand = &clikit.Command{
 	Name:    "texcircuitry",
-	Summary: "Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures, or 45-degree palette circuit boards with microchips and glow",
+	Summary: "Synthesize seamless procedural circuit boards: a sci-fi PCB, cyberpunk glowing traces, gold, blueprint or alien circuitry or a 45-degree palette board as one PNG, or a gold-trace emerald PCB, server board, neon wafer, motherboard, cyber board or vintage board as five PBR maps",
 	Define:  tcrcyDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tcrcyResult struct {
@@ -46,7 +47,7 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glow        float64
 	)
 
-	fs.StringVar(&out, "o", "", "output circuitry texture PNG `file` for -mode (required)")
+	fs.StringVar(&out, "o", "", "output circuitry texture PNG `file`; with -style "+strings.Join(clikit.VariantValues(nil, tcrglVariant), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCircuitryWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCircuitryHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim)
@@ -66,8 +67,15 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&presetStr, "board", "", "draw a 45-degree circuit board with microchips in this `palette` ("+strings.Join(mediaexr.ListTexCircuitPresets(), ", ")+") instead of a -style: -width and -height are 16..4096, -grid 8..128, -density 0.1..1, -chips 0..32, -seed defaults to 1, -mode is albedo or height (grayscale height and emissive mask), and -trace-width and -glow apply")
 	fs.Float64Var(&traceWidth, "trace-width", mediaexr.DefaultTexCircuitTraceWidth, fmt.Sprintf("with -board, trace line width in `pixels` (%g..%g)", mediaexr.MinTexCircuitTraceWidth, mediaexr.MaxTexCircuitTraceWidth))
 	fs.Float64Var(&glow, "glow", mediaexr.DefaultTexCircuitGlow, fmt.Sprintf("with -board, outer emissive glow `radius` in pixels around traces and vias (%g..%g)", mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow))
+	runVariant := clikit.TakeVariants(a, fs, "style", tcrglVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -98,7 +106,7 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		style, err := mediaexr.ParseTexCircuitryStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediaexr.ListTexCircuitryStyles(), tcrglVariant), ", "), styleStr)
 		}
 		mode, err := mediaexr.ParseTexCircuitryMode(modeStr)
 		if err != nil {

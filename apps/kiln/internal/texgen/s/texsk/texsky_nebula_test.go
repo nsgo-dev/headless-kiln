@@ -1,4 +1,4 @@
-package texn
+package texsk
 
 import (
 	"bytes"
@@ -16,10 +16,10 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "nebula",
+		"gen", "tex", "sky",
 		"-width", "128",
 		"-height", "64",
-		"-finish", "carina",
+		"-style", "carina-nebula",
 		"-star-density", "1.5",
 		"-nebula-strength", "1.2",
 		"-equirect=true",
@@ -27,7 +27,7 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex nebula exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex sky exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tnblNebResult
@@ -35,7 +35,7 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-		doc.Width != 128 || doc.Height != 64 || doc.Preset != "carina" ||
+		doc.Width != 128 || doc.Height != 64 || doc.Preset != "carina-nebula" ||
 		!doc.Equirect || doc.Seed != 42 || doc.StarCount <= 0 || !(doc.PeakLuma > doc.MeanLuma) {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -50,15 +50,15 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "nebula",
+		"gen", "tex", "sky",
 		"-width", "64",
 		"-height", "64",
-		"-finish", "inferno",
+		"-style", "inferno-nebula",
 		"-star-density", "0",
 		"-equirect=false",
 		"-o", tilePath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex nebula text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex sky text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, tilePath) || !strings.Contains(outText, "preset=inferno") || !strings.Contains(outText, "equirect=false") || !strings.Contains(outText, "stars=0") {
@@ -71,17 +71,17 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "nebula"},
-		{"gen", "tex", "nebula", "extra-arg", "-o", outPath},
-		{"gen", "tex", "nebula", "-width", "16", "-o", outPath},
-		{"gen", "tex", "nebula", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "nebula", "-height", "8", "-o", outPath},
-		{"gen", "tex", "nebula", "-height", "4097", "-o", outPath},
-		{"gen", "tex", "nebula", "-finish", "unknown", "-o", outPath},
-		{"gen", "tex", "nebula", "-star-density", "-0.5", "-o", outPath},
-		{"gen", "tex", "nebula", "-star-density", "6", "-o", outPath},
-		{"gen", "tex", "nebula", "-nebula-strength", "-1", "-o", outPath},
-		{"gen", "tex", "nebula", "-nebula-strength", "4", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula"},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "extra-arg", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-width", "16", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-height", "8", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-height", "4097", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-star-density", "-0.5", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-star-density", "6", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-nebula-strength", "-1", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "carina-nebula", "-nebula-strength", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -93,7 +93,7 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 
 	// Verify -json returns a failure JSON envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "nebula", "-finish", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "sky", "-style", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage with -json, got %d", code)
 	}
 	var failDoc clikit.Result

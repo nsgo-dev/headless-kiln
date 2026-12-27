@@ -32,7 +32,7 @@ type tcblsPresetResult struct {
 }
 
 func tcblsDefinePreset(fs *flag.FlagSet, preset *string, heightMap *bool) {
-	fs.StringVar(preset, "style", "", "stone colour `style` of the classic cobble generator ("+strings.Join(mediaexr.ListTexCobblePresets(), ", ")+"); it takes -pattern "+strings.Join(mediaexr.ListTexCobblePatterns(), ", ")+" and its own defaults for -scale, -gap and -moss")
+	fs.StringVar(preset, "style", "", "paving `style`: unset for a plain -pattern, a stone colour of the classic cobble generator ("+strings.Join(mediaexr.ListTexCobblePresets(), ", ")+"), which takes -pattern "+strings.Join(mediaexr.ListTexCobblePatterns(), ", ")+" and its own defaults for -scale, -gap and -moss")
 	fs.BoolVar(heightMap, "heightmap", false, "with -style, write a grayscale height map with domed stones bright and mortar joints dark")
 }
 
@@ -56,7 +56,7 @@ func tcblsRunPreset(a *clikit.IO, set map[string]bool, v tcblsPresetArgs) error 
 	}
 	preset, err := mediaexr.ParseTexCobblePreset(v.preset)
 	if err != nil {
-		return clikit.Usagef("-style: %v", err)
+		return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediaexr.ListTexCobblePresets(), tcblsVariants...), ", "), v.preset)
 	}
 	scale := mediaexr.DefaultTexCobbleScale
 	if set["scale"] {

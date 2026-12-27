@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	TexdiamondCommand,
 	TexdirtCommand,
 	TexdotsCommand,
-	TexdryearthCommand,
 }
 
 // Tools are the package's commands that work on an input image; kiln's command table lists them.

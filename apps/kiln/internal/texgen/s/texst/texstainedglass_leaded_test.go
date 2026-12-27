@@ -1,14 +1,18 @@
-package texmo
+package texst
 
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestTexMosaicGlassStylesAndMetrics(t *testing.T) {
@@ -230,7 +234,7 @@ func TestTexMosaicGlassCLIDirectoryAndJSON(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "cathedral_window")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{
+	code := runMosaicglass([]string{
 		"gen", "tex", "mosaicglass",
 		"-o", outDir,
 		"-style", "cathedral",
@@ -283,7 +287,7 @@ func TestTexMosaicGlassCLIPrefixAndTextOutput(t *testing.T) {
 	outFile := filepath.Join(t.TempDir(), "glassblock_wall.png")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{
+	code := runMosaicglass([]string{
 		"gen", "tex", "mosaicglass",
 		"-o", outFile,
 		"-style", "glassblock",
@@ -331,8 +335,17 @@ func TestTexMosaicGlassCLIValidationErrors(t *testing.T) {
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+		if code := runMosaicglass(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
+}
+
+var tmsglStyleNames = []string{"cathedral", "tiffany", "glassblock"}
+
+// runMosaicglass runs the leaded windows and the glass blocks as one generator, kiln gen tex mosaicglass, which is what they were.
+func runMosaicglass(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return clikit.Run([]*clikit.Command{{Name: "texmosaicglass", Out: clikit.OutMaps, Define: func(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+		return tmsglDefine(a, fs, "mosaicglass", "style", tmsglStyleNames...)
+	}}}, args, stdin, stdout, stderr)
 }

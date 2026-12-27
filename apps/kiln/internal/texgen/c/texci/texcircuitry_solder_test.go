@@ -20,7 +20,7 @@ func TestTexCircuitGoldBoardStylesJSON(t *testing.T) {
 			prefix := filepath.Join(dir, "pcb_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "circuitgold",
+				"gen", "tex", "circuitry",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -227,7 +227,7 @@ func TestTexCircuitGoldBoardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "circuitgold",
+		"gen", "tex", "circuitry",
 		"-o", outDir,
 		"-style", "cyberboard",
 		"-size", "32",
@@ -252,7 +252,7 @@ func TestTexCircuitGoldBoardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "circuitgold",
+		"gen", "tex", "circuitry",
 		"-o", pngPath,
 		"-style", "motherboard",
 		"-size", "32",
@@ -275,16 +275,16 @@ func TestTexCircuitGoldBoardValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "circuitgold", "-o", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "circuitgold", "-style", "cyberboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "circuitgold", "-style", "cyberboard", "-o", out, "-repeat", "17", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "circuitry", "-style", "motherboard", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "circuitry", "-style", "motherboard", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "circuitry", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "circuitry", "-style", "vintage", "-o", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "circuitry", "-style", "vintage", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "circuitry", "-style", "vintage", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "circuitry", "-style", "cyberboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "circuitry", "-style", "cyberboard", "-o", out, "-repeat", "17", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "circuitry", "-style", "motherboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "circuitry", "-style", "motherboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

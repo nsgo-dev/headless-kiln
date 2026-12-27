@@ -28,7 +28,7 @@ var tprfmStyles = []string{"round", "slotted", "speaker"}
 
 var TexperforatedmetalCommand = &clikit.Command{
 	Name:    "texperforatedmetal",
-	Summary: "Synthesize seamless procedural perforated steel sheet, slotted ventilation panel, and micro-perforated speaker grille PBR textures (albedo, normal, roughness, AO, height)",
+	Summary: "Synthesize seamless procedural perforated steel sheet, slotted ventilation panel, micro-perforated speaker grille, metal tool wall and hex grille PBR textures (albedo, normal, roughness, AO, height), opaque behind the holes",
 	Define:  tprfmDefine,
 	Out:     clikit.OutMaps,
 }
@@ -96,15 +96,19 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+"), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille)")
+	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+"; kiln gen tex metalgrid cuts the holes out of its alpha), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille)")
 	size := clikit.SizeVar(fs, tprfmDefaultSize, tprfmMinSize, tprfmMaxSize)
 	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d; %d..%d with staggered-round, louver or hex)", tprfmMinRepeat, tprfmMaxRepeat, tprfsMinRepeat, tprfsMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override; with staggered-round, louver or hex the sheet finish ("+strings.Join(tprfsTints, ", ")+", default "+tprfsDefaultTint+")")
 	fs.Float64Var(&wear, "wear", tprfmDefaultWear, fmt.Sprintf("surface `wear`, edge scratching, and oxidation factor (0..1; %g by default with staggered-round, louver or hex)", tprfsDefaultWear))
 	fs.Int64Var(&seed, "seed", tprfmDefaultSeed, "deterministic integer `seed` for grain, foam, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tpgbdSheetVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex perforatedmetal takes no positional arguments, got %d", len(args))
 		}
@@ -123,7 +127,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tprfmContains(tprfmStyles, style) {
-			return clikit.Usagef("-style must be one of %s, staggered-round, louver, hex, got %q", strings.Join(tprfmStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, staggered-round, louver, hex, %s, got %q", strings.Join(tprfmStyles, ", "), strings.Join(tpgbdSheetStyles, ", "), style)
 		}
 		if err := size.Check(); err != nil {
 			return err

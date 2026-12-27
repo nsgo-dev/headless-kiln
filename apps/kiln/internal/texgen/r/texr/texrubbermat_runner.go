@@ -24,15 +24,11 @@ const (
 	trbrrDefaultSeed   = int64(42)
 )
 
-var trbrrStyles = []string{"corrugated", "gym", "truckbed"}
+var trbrrStyles = []string{"corrugated", "cable-mat", "truckbed"}
 var trbrrTints = []string{"charcoal", "black", "slate", "terracotta", "safety"}
 
-var TexribbedrubberCommand = &clikit.Command{
-	Name:    "texribbedrubber",
-	Summary: "Synthesize seamless procedural anti-slip ribbed rubber floor runner, gym speckled cable-mat, and truck-bed liner PBR textures",
-	Define:  trbrrDefine,
-	Out:     clikit.OutMaps,
-}
+// trbrrVariant is the generator kiln gen tex ribbedrubber ran before it was merged into rubbermat: these values draw what it drew, with the defaults and ranges it had.
+var trbrrVariant = clikit.Variant{Command: &clikit.Command{Define: trbrrDefine, Out: clikit.OutMaps}, Values: trbrrStyles}
 
 type trbrrResult struct {
 	clikit.Result
@@ -128,11 +124,11 @@ func trbrrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen tex ribbedrubber takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen tex rubbermat takes no positional arguments, got %d", len(args))
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex ribbedrubber requires -o <folder or albedo.png>")
+			return clikit.Usagef("gen tex rubbermat requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -185,7 +181,7 @@ func trbrrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := trbrrResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texribbedrubber"},
+			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texrubbermat"},
 			OutPrefix:        outPrefix,
 			Albedo:           paths.albedo,
 			Normal:           paths.normal,
@@ -328,7 +324,7 @@ func trbrrSynthesize(opts trbrrOptions) trbrrMaps {
 
 			var samp trbrrSample
 			switch opts.Style {
-			case "gym":
+			case "cable-mat":
 				samp = trbrrEvalGym(u, v, opts.Repeat, opts.Wear, aa, seedU, pal)
 			case "truckbed":
 				samp = trbrrEvalTruckBed(u, v, opts.Repeat, opts.Wear, aa, seedU, pal)
@@ -352,7 +348,7 @@ func trbrrSynthesize(opts trbrrOptions) trbrrMaps {
 
 	normalStrength := 3.0
 	switch opts.Style {
-	case "gym":
+	case "cable-mat":
 		normalStrength = 2.4
 	case "truckbed":
 		normalStrength = 3.4

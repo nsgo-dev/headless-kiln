@@ -83,7 +83,7 @@ func TestGenList(t *testing.T) {
 		}
 	}
 	code, stdout, _ = clitest1.RunCapture(t, "gen", "-list")
-	if code != clicore.ExitOK || strings.Count(stdout, "\n") != len(cligen.Catalog) || !strings.Contains(stdout, "kiln gen mesh backhoe  ") || !strings.Contains(stdout, "kiln gen tex redclay  ") {
+	if code != clicore.ExitOK || strings.Count(stdout, "\n") != len(cligen.Catalog) || !strings.Contains(stdout, "kiln gen mesh backhoe  ") || !strings.Contains(stdout, "kiln gen tex linen  ") {
 		t.Errorf("kiln gen -list: exit %d, %d lines", code, strings.Count(stdout, "\n"))
 	}
 	for _, args := range [][]string{{"-list", "wood"}, {"-list", "mesh", "tex"}, {"-list", "-search", "wood"}, {"-list", "-o", "x.png"}} {
@@ -99,8 +99,8 @@ func TestGenSearch(t *testing.T) {
 		{"wooden barrel", "", "mesh/barrel"},
 		{"barrels", "", "mesh/barrel"},
 		{"backhoe", "", "mesh/backhoe"},
-		{"red clay texture", "", "tex/redclay"},
-		{"clay", "tex", "tex/redclay"},
+		{"red clay texture", "", "tex/dirt"},
+		{"dirt", "tex", "tex/dirt"},
 		{"tree", "mesh", "mesh/tree"},
 		{"rug", "", "tex/carpet"},
 		{"carpet", "", "tex/carpet"},
@@ -236,7 +236,7 @@ func TestGenRun(t *testing.T) {
 	}{
 		{[]string{"gen", "mesh", "crate", "-o", filepath.Join(dir, "crate.glb"), "-json"}, "mesh/crate", filepath.Join(dir, "crate.glb")},
 		{[]string{"gen", "kit", "tavern", "-o", filepath.Join(dir, "tavern.glb"), "-json"}, "kit/tavern", filepath.Join(dir, "tavern.glb")},
-		{[]string{"gen", "tex", "redclay", "-o", filepath.Join(dir, "clay"), "-size", "32", "-json"}, "tex/redclay", filepath.Join(dir, "clay")},
+		{[]string{"gen", "tex", "linen", "-o", filepath.Join(dir, "linen"), "-size", "32", "-json"}, "tex/linen", filepath.Join(dir, "linen")},
 	}
 	for _, r := range runs {
 		code, stdout, stderr := clitest1.RunCapture(t, r.args...)
@@ -280,7 +280,7 @@ func TestGenMoved(t *testing.T) {
 	}{
 		{[]string{"meshbackhoe", "-o", "x.glb"}, "kiln meshbackhoe moved to kiln gen mesh backhoe"},
 		{[]string{"help", "meshbackhoe"}, "kiln meshbackhoe moved to kiln gen mesh backhoe"},
-		{[]string{"texredclay"}, "kiln texredclay moved to kiln gen tex redclay"},
+		{[]string{"texlinen"}, "kiln texlinen moved to kiln gen tex linen"},
 		{[]string{"tavern", "-o", "t.glb"}, "kiln tavern moved to kiln gen kit tavern"},
 		{[]string{"weapon"}, "kiln weapon moved to kiln gen mesh weapon"},
 		{[]string{"track"}, "kiln track moved to kiln gen mesh racetrack"},
