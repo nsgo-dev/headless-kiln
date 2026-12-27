@@ -130,6 +130,17 @@ func minstBuildCubeGLB(t *testing.T) []byte {
 	return glb
 }
 
+// minstGrid is cols by rows instances along +X and +Z, spacing metres apart and centred on the origin.
+func minstGrid(cols, rows int, spacing float64) MeshInstOptions {
+	var opts MeshInstOptions
+	for r := range rows {
+		for c := range cols {
+			opts.Transforms = append(opts.Transforms, MeshInstTransform{Translate: [3]float64{(float64(c) - float64(cols-1)/2) * spacing, 0, (float64(r) - float64(rows-1)/2) * spacing}})
+		}
+	}
+	return opts
+}
+
 func TestMeshInstGridZeroDuplication(t *testing.T) {
 	cubeGLB := minstBuildCubeGLB(t)
 	inCont, err := minstUnpackGLB(cubeGLB)
@@ -137,32 +148,26 @@ func TestMeshInstGridZeroDuplication(t *testing.T) {
 		t.Fatalf("unpack input cube: %v", err)
 	}
 
-	opts := DefaultMeshInstOptions() // grid 3x3, spacing 2.0
+	opts := minstGrid(3, 3, 2)
 	outGLB, rep, err := InstanceMeshGLBBytes(cubeGLB, opts)
 	if err != nil {
 		t.Fatalf("InstanceMeshGLBBytes grid: %v", err)
 	}
 
-	if rep.InstanceCount != 9 {
-		t.Fatalf("InstanceCount = %d, want 9", rep.InstanceCount)
+	if rep.Instances != 9 {
+		t.Fatalf("Instances = %d, want 9", rep.Instances)
 	}
-	if rep.MeshCount != 1 {
-		t.Fatalf("MeshCount = %d, want 1", rep.MeshCount)
+	if rep.Meshes != 1 {
+		t.Fatalf("Meshes = %d, want 1", rep.Meshes)
 	}
-	if rep.NodeCount != 9 {
-		t.Fatalf("NodeCount = %d, want 9", rep.NodeCount)
-	}
-	if rep.Layout != "grid" {
-		t.Fatalf("Layout = %q, want grid", rep.Layout)
-	}
-	if rep.InputBytes != len(cubeGLB) || rep.OutputBytes != len(outGLB) {
-		t.Fatalf("byte counts mismatch: rep=(%d,%d) actual=(%d,%d)", rep.InputBytes, rep.OutputBytes, len(cubeGLB), len(outGLB))
+	if rep.Nodes != 9 {
+		t.Fatalf("Nodes = %d, want 9", rep.Nodes)
 	}
 
 	// Zero vertex duplication: output grows by less than 2 KB for 9 instances.
-	growth := rep.OutputBytes - rep.InputBytes
+	growth := len(outGLB) - len(cubeGLB)
 	if growth <= 0 || growth > 2048 {
-		t.Fatalf("unexpected byte growth %d (in=%d, out=%d); expected small JSON-only overhead", growth, rep.InputBytes, rep.OutputBytes)
+		t.Fatalf("unexpected byte growth %d (in=%d, out=%d); expected small JSON-only overhead", growth, len(cubeGLB), len(outGLB))
 	}
 
 	// Verify BIN chunk is byte-for-byte identical.
@@ -201,70 +206,9 @@ func TestMeshInstGridZeroDuplication(t *testing.T) {
 	}
 }
 
-func TestMeshInstCircleAndLine(t *testing.T) {
-	cubeGLB := minstBuildCubeGLB(t)
-
-	// Circle: Count=6, Radius=2.0
-	circleOpts := MeshInstOptions{
-		Layout: "circle",
-		Count:  6,
-		Radius: 2.0,
-	}
-	outCircle, rep, err := InstanceMeshGLBBytes(cubeGLB, circleOpts)
-	if err != nil {
-		t.Fatalf("circle layout: %v", err)
-	}
-	if rep.InstanceCount != 6 || rep.MeshCount != 1 || rep.NodeCount != 6 || rep.Layout != "circle" {
-		t.Fatalf("unexpected circle report: %+v", rep)
-	}
-	doc, err := gltf.Load(outCircle, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load circle: %v", err)
-	}
-	if len(doc.Nodes) != 6 {
-		t.Fatalf("circle nodes = %d, want 6", len(doc.Nodes))
-	}
-	for i, n := range doc.Nodes {
-		r := math.Hypot(float64(n.Translation.X), float64(n.Translation.Z))
-		if math.Abs(r-2.0) > 1e-4 {
-			t.Fatalf("circle node[%d] radius = %v, want 2.0 (pos=%+v)", i, r, n.Translation)
-		}
-		if math.Abs(float64(n.Translation.Y)) > 1e-5 {
-			t.Fatalf("circle node[%d] Y = %v, want 0", i, n.Translation.Y)
-		}
-	}
-
-	// Line: Count=4, Spacing=1.5
-	lineOpts := MeshInstOptions{
-		Layout:  "line",
-		Count:   4,
-		Spacing: 1.5,
-	}
-	outLine, repLine, err := InstanceMeshGLBBytes(cubeGLB, lineOpts)
-	if err != nil {
-		t.Fatalf("line layout: %v", err)
-	}
-	if repLine.InstanceCount != 4 || repLine.Layout != "line" {
-		t.Fatalf("unexpected line report: %+v", repLine)
-	}
-	docLine, err := gltf.Load(outLine, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load line: %v", err)
-	}
-	for i, n := range docLine.Nodes {
-		wantX := float32(i) * 1.5
-		if math.Abs(float64(n.Translation.X-wantX)) > 1e-4 {
-			t.Fatalf("line node[%d] X = %v, want %v", i, n.Translation.X, wantX)
-		}
-	}
-}
-
 func TestMeshInstTransformsJSONAndCSV(t *testing.T) {
 	dir := t.TempDir()
-	inPath := filepath.Join(dir, "cube.glb")
-	if err := os.WriteFile(inPath, minstBuildCubeGLB(t), 0o644); err != nil {
-		t.Fatalf("write input glb: %v", err)
-	}
+	cubeGLB := minstBuildCubeGLB(t)
 
 	// JSON transforms file
 	jsonPath := filepath.Join(dir, "transforms.json")
@@ -276,17 +220,12 @@ func TestMeshInstTransformsJSONAndCSV(t *testing.T) {
 		t.Fatalf("write json transforms: %v", err)
 	}
 
-	outJSONPath := filepath.Join(dir, "out_json.glb")
-	repJSON, err := InstanceMeshGLB(inPath, outJSONPath, MeshInstOptions{TransformsPath: jsonPath})
+	rawJSONOut, repJSON, err := InstanceMeshGLBBytes(cubeGLB, MeshInstOptions{TransformsPath: jsonPath})
 	if err != nil {
-		t.Fatalf("InstanceMeshGLB json: %v", err)
+		t.Fatalf("InstanceMeshGLBBytes json: %v", err)
 	}
-	if repJSON.InstanceCount != 2 || repJSON.MeshCount != 1 || repJSON.Layout != "transforms" {
+	if repJSON.Instances != 2 || repJSON.Meshes != 1 {
 		t.Fatalf("unexpected json report: %+v", repJSON)
-	}
-	rawJSONOut, err := os.ReadFile(outJSONPath)
-	if err != nil {
-		t.Fatalf("read out_json.glb: %v", err)
 	}
 	docJSON, err := gltf.Load(rawJSONOut, nil)
 	if err != nil {
@@ -330,17 +269,12 @@ tx,ty,tz,rx,ry,rz,sx,sy,sz,name
 	if err := os.WriteFile(csvPath, []byte(csvContent), 0o644); err != nil {
 		t.Fatalf("write csv transforms: %v", err)
 	}
-	outCSVPath := filepath.Join(dir, "out_csv.glb")
-	repCSV, err := InstanceMeshGLB(inPath, outCSVPath, MeshInstOptions{TransformsPath: csvPath})
+	rawCSVOut, repCSV, err := InstanceMeshGLBBytes(cubeGLB, MeshInstOptions{TransformsPath: csvPath})
 	if err != nil {
-		t.Fatalf("InstanceMeshGLB csv: %v", err)
+		t.Fatalf("InstanceMeshGLBBytes csv: %v", err)
 	}
-	if repCSV.InstanceCount != 4 || repCSV.MeshCount != 1 {
+	if repCSV.Instances != 4 || repCSV.Meshes != 1 {
 		t.Fatalf("unexpected csv report: %+v", repCSV)
-	}
-	rawCSVOut, err := os.ReadFile(outCSVPath)
-	if err != nil {
-		t.Fatalf("read out_csv.glb: %v", err)
 	}
 	docCSV, err := gltf.Load(rawCSVOut, nil)
 	if err != nil {
@@ -359,15 +293,8 @@ tx,ty,tz,rx,ry,rz,sx,sy,sz,name
 
 func TestMeshInstRandomVariationDeterminism(t *testing.T) {
 	cubeGLB := minstBuildCubeGLB(t)
-	opts := MeshInstOptions{
-		Layout:      "grid",
-		Cols:        2,
-		Rows:        2,
-		Spacing:     3.0,
-		Seed:        42,
-		RandomYaw:   true,
-		ScaleJitter: 0.2,
-	}
+	opts := minstGrid(2, 2, 3)
+	opts.Seed, opts.Jitter, opts.RotJitter, opts.ScaleJitter = 42, 0.5, [3]float64{0, 180, 0}, 0.2
 
 	outA, _, err := InstanceMeshGLBBytes(cubeGLB, opts)
 	if err != nil {
@@ -398,6 +325,9 @@ func TestMeshInstRandomVariationDeterminism(t *testing.T) {
 	for i, n := range doc.Nodes {
 		if n.Scale.X < 0.8-1e-4 || n.Scale.X > 1.2+1e-4 {
 			t.Fatalf("node[%d] scale %v out of [0.8, 1.2]", i, n.Scale.X)
+		}
+		if d := math.Abs(math.Abs(float64(n.Translation.X)) - 1.5); d > 0.5+1e-4 || n.Rotation.X != 0 || n.Rotation.Z != 0 {
+			t.Fatalf("node[%d] at %v turned %v: want x within 0.5 of 1.5 or -1.5 and a turn about Y alone", i, n.Translation, n.Rotation)
 		}
 	}
 }
@@ -436,11 +366,11 @@ func TestMeshInstMultiNodeHierarchy(t *testing.T) {
 		t.Fatalf("export multi-node glb: %v", err)
 	}
 
-	outGLB, rep, err := InstanceMeshGLBBytes(inGLB, MeshInstOptions{Layout: "line", Count: 3, Spacing: 2})
+	outGLB, rep, err := InstanceMeshGLBBytes(inGLB, minstGrid(3, 1, 2))
 	if err != nil {
 		t.Fatalf("instance multi-node glb: %v", err)
 	}
-	if rep.InstanceCount != 3 || rep.MeshCount != 2 {
+	if rep.Instances != 3 || rep.Meshes != 2 {
 		t.Fatalf("unexpected multi-node report: %+v", rep)
 	}
 	doc, err := gltf.Load(outGLB, nil)
@@ -454,19 +384,16 @@ func TestMeshInstMultiNodeHierarchy(t *testing.T) {
 
 func TestMeshInstInvalidOptions(t *testing.T) {
 	cubeGLB := minstBuildCubeGLB(t)
+	one := []MeshInstTransform{{}}
 	cases := []struct {
 		name string
 		opts MeshInstOptions
 	}{
-		{"bad_layout", MeshInstOptions{Layout: "spiral"}},
-		{"neg_cols", MeshInstOptions{Layout: "grid", Cols: -1}},
-		{"neg_rows", MeshInstOptions{Layout: "grid", Rows: -2}},
-		{"neg_count", MeshInstOptions{Layout: "circle", Count: -3}},
-		{"neg_spacing", MeshInstOptions{Layout: "line", Spacing: -1}},
-		{"neg_spacing_z", MeshInstOptions{Layout: "grid", SpacingZ: -1}},
-		{"neg_radius", MeshInstOptions{Layout: "circle", Radius: -2}},
-		{"jitter_too_high", MeshInstOptions{Layout: "grid", ScaleJitter: 0.95}},
-		{"jitter_negative", MeshInstOptions{Layout: "grid", ScaleJitter: -0.1}},
+		{"no_transforms", MeshInstOptions{}},
+		{"jitter_too_high", MeshInstOptions{Transforms: one, ScaleJitter: 1}},
+		{"jitter_negative", MeshInstOptions{Transforms: one, ScaleJitter: -0.1}},
+		{"move_negative", MeshInstOptions{Transforms: one, Jitter: -1}},
+		{"turn_negative", MeshInstOptions{Transforms: one, RotJitter: [3]float64{0, -5, 0}}},
 		{"missing_transforms_file", MeshInstOptions{TransformsPath: "/nonexistent/path/transforms.json"}},
 	}
 	for _, tc := range cases {
@@ -477,13 +404,7 @@ func TestMeshInstInvalidOptions(t *testing.T) {
 		})
 	}
 
-	if _, _, err := InstanceMeshGLBBytes([]byte("not a glb"), DefaultMeshInstOptions()); err == nil {
+	if _, _, err := InstanceMeshGLBBytes([]byte("not a glb"), minstGrid(1, 1, 1)); err == nil {
 		t.Fatal("expected error for invalid GLB bytes")
-	}
-	if _, err := InstanceMeshGLB("", "out.glb", DefaultMeshInstOptions()); err == nil {
-		t.Fatal("expected error for empty input path")
-	}
-	if _, err := InstanceMeshGLB("in.glb", "", DefaultMeshInstOptions()); err == nil {
-		t.Fatal("expected error for empty output path")
 	}
 }

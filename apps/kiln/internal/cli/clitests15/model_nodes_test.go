@@ -263,7 +263,6 @@ var otherOutputs = map[string]otherOutput{
 	"lodpack":     {why: "it writes a bundle of levels, a collider and an icon", runs: []clipRun{{args: "HERO -skip-icon -out-dir OUT", out: "mesh_lod0.glb"}}},
 	"merge":       {why: "its output is one mesh of all the inputs", runs: []clipRun{{args: "HERO DIR/crate.glb", drops: true}}},
 	"meshcache":   {why: "its input is a cache made for the model", clips: "its clip is the cache"},
-	"meshinst":    {why: "each instance is a copy of the model's nodes under its own node", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
 	"meshshadow":  {why: "its output is the shadow proxy alone", clips: "the model is left as it is"},
 	"meshsubmesh": {why: "its output is one mesh with a primitive per material", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}}},
 	"navcollide":  {why: "its output is the collision mesh alone", clips: "the model is left as it is"},
