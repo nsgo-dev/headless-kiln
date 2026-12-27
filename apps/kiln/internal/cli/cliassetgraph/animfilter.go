@@ -3,6 +3,7 @@ package cliassetgraph
 import (
 	"flag"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 var animfilterCommand = &cliassemble2.Command{
 	Name:    "animfilter",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Filter animation tracks by node mask, hierarchy subtree, and property path",
+	Summary: "Filter animation tracks by node mask, hierarchy subtree and property path, strip scale or translation tracks and collapse constant tracks to two keys",
 	Define:  afltDefine,
 }
 
@@ -35,6 +36,8 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		pathsStr           string
 		appendTo           bool
 		allowEmpty         bool
+		collapseConstant   bool
+		constantTol        float64
 		dropOthers         bool
 		zeroStart          bool
 		stripMeshes        bool
@@ -50,9 +53,11 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&exclude, "joints-exclude", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the target nodes to remove")
 	fs.BoolVar(&includeDescendants, "joints-descendants", false, "keep the descendants of nodes matching -joints too")
 	fs.BoolVar(&excludeDescendants, "joints-exclude-descendants", false, "remove the descendants of nodes matching -joints-exclude too")
-	fs.StringVar(&pathsStr, "channels", "translation,rotation,scale,weights", "comma-separated `paths` to keep: translation, rotation, scale, weights, or all")
+	fs.StringVar(&pathsStr, "channels", "translation,rotation,scale,weights", "comma-separated `paths` to keep: translation, rotation, scale, weights, or all; rotation,scale,weights strips the translation")
 	fs.BoolVar(&appendTo, "append", false, "keep the original clip(s) and append the filtered clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.BoolVar(&allowEmpty, "allow-empty", false, "allow producing a 0-channel filtered clip")
+	fs.BoolVar(&collapseConstant, "collapse-constant", false, "keep only the first and last key of a channel whose keys stay within -constant-tol of the first; kiln animbake drops keys within an error tolerance everywhere")
+	fs.Float64Var(&constantTol, "constant-tol", 1e-5, "per-component tolerance `epsilon` for -collapse-constant")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -74,6 +79,12 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if dropOthers && strings.TrimSpace(clip) == "" {
 			return clicore.Usagef("-drop-others needs -clip")
+		}
+		if math.IsNaN(constantTol) || math.IsInf(constantTol, 0) || constantTol < 0 {
+			return clicore.Usagef("-constant-tol must be finite and >= 0, got %g", constantTol)
+		}
+		if !collapseConstant && clicore.FlagSet(fs, "constant-tol") {
+			return clicore.Usagef("-constant-tol goes with -collapse-constant")
 		}
 
 		paths, err := animslice.ParseAnimFilterPaths(pathsStr)
@@ -106,6 +117,8 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Paths:              paths,
 			Append:             appendTo,
 			AllowEmpty:         allowEmpty,
+			CollapseConstant:   collapseConstant,
+			ConstantTol:        constantTol,
 			DropOthers:         dropOthers,
 			ZeroStart:          zeroStart,
 			StripMeshes:        stripMeshes,
@@ -120,6 +133,9 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			fmt.Fprintf(a.Stdout, "animfilter: clips=%d/%d channels=%d->%d (removed=%d append=%t)\n",
 				rep.ClipsProcessed, rep.TotalAnimations,
 				rep.OriginalChannels, rep.KeptChannels, rep.RemovedChannels, rep.Append)
+			if collapseConstant {
+				fmt.Fprintf(a.Stdout, "  collapsed %d constant channels, keys=%d->%d\n", rep.CollapsedChannels, rep.OriginalKeys, rep.KeptKeys)
+			}
 			for _, cr := range rep.Clips {
 				fmt.Fprintf(a.Stdout, "  %s -> %s: channels=%d->%d (removed=%d nodes=%d)\n",
 					cr.SourceClip, cr.OutputClip, cr.OriginalChannels, cr.KeptChannels, cr.RemovedChannels, len(cr.KeptNodes))

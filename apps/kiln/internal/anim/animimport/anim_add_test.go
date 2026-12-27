@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -216,42 +217,48 @@ func aaddFindChannel(t *testing.T, a gltf.Animation, node int, path gltf.TargetP
 	return gltf.AnimationChannel{}
 }
 
-func TestAnimAddParseAndListModes(t *testing.T) {
-	modes := ListAnimAddModes()
-	if len(modes) != 2 || modes[0] != AnimAddExtract || modes[1] != AnimAddApply {
-		t.Fatalf("unexpected modes: %v", modes)
+// aaddLayer layers a delta clip of doc over base as kiln clip layer does with what the messages of animadd's removed flags name, and returns the value of a channel of the result at frame, or the node's rest value of a path the result does not key.
+func aaddLayer(t *testing.T, doc *gltf.Document, o animcore.NLAOptions) func(node int, path gltf.TargetPath, frame int) []float32 {
+	t.Helper()
+	o.Mode, o.AddRef, o.Hold, o.BaseEventsOnly, o.FPS = animcore.NLAModeAdd, animcore.NLAAddRefDelta, true, true, 10
+	an, rep, err := animrootmotion.LayerClips(doc, o)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		in   string
-		want AnimAddMode
-	}{
-		{"extract", AnimAddExtract},
-		{"  EXTRACT ", AnimAddExtract},
-		{"apply", AnimAddApply},
-		{"Apply", AnimAddApply},
-	} {
-		got, err := ParseAnimAddMode(tc.in)
-		if err != nil || got != tc.want {
-			t.Fatalf("ParseAnimAddMode(%q) = (%q, %v), want (%q, nil)", tc.in, got, err, tc.want)
+	if rep.Frames != 11 || len(an.Times) != 11 {
+		t.Fatalf("layered clip has %d frames and %d times, want 11", rep.Frames, len(an.Times))
+	}
+	return func(node int, path gltf.TargetPath, frame int) []float32 {
+		for _, ch := range an.Channels {
+			if ch.Node == node && ch.Path == string(path) {
+				n := len(ch.Values) / len(an.Times)
+				return ch.Values[frame*n : (frame+1)*n]
+			}
 		}
-	}
-	if _, err := ParseAnimAddMode("blend"); err == nil {
-		t.Fatal("expected error for unknown mode")
+		return aaddRest(doc.Nodes[node], path)
 	}
 }
 
-func TestAnimAddExtractIdentityAndApplyRoundTrip(t *testing.T) {
+func aaddRest(n gltf.Node, path gltf.TargetPath) []float32 {
+	switch path {
+	case gltf.PathTranslation:
+		return []float32{n.Translation.X, n.Translation.Y, n.Translation.Z}
+	case gltf.PathRotation:
+		return []float32{n.Rotation.X, n.Rotation.Y, n.Rotation.Z, n.Rotation.W}
+	}
+	return []float32{n.Scale.X, n.Scale.Y, n.Scale.Z}
+}
+
+func TestAnimAddExtractIdentityAndLayerRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.glb")
 	extPath := filepath.Join(dir, "extracted.glb")
-	appPath := filepath.Join(dir, "applied.glb")
 	if err := os.WriteFile(inPath, aaddMakeTestGLB(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Step 1: Extract additive delta of "action" relative to its own t=0 pose.
 	repExt, err := ProcessAnimAddGLB(inPath, extPath, AnimAddOptions{
-		Mode:     AnimAddExtract,
 		BaseClip: "action",
 		RefTime:  0.0,
 		FPS:      10.0,
@@ -259,7 +266,7 @@ func TestAnimAddExtractIdentityAndApplyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("extract failed: %v", err)
 	}
-	if repExt.Mode != AnimAddExtract || repExt.OutName != "action_additive" || repExt.Channels != 6 || repExt.Keyframes != 11 || repExt.TotalAnimations != 3 {
+	if repExt.OutName != "action_additive" || repExt.Channels != 6 || repExt.Keyframes != 11 || repExt.TotalAnimations != 3 {
 		t.Fatalf("unexpected extract report: %+v", repExt)
 	}
 
@@ -308,48 +315,27 @@ func TestAnimAddExtractIdentityAndApplyRoundTrip(t *testing.T) {
 		t.Fatalf("Arm_R dS(1) = %v, want (1,2,2)", got)
 	}
 
-	// Step 2: Apply extracted delta back onto constant "ref" clip at Weight=1.0 -> reproduces "action" within 1e-4.
-	repApp, err := ProcessAnimAddGLB(extPath, appPath, AnimAddOptions{
-		Mode:     AnimAddApply,
-		BaseClip: "ref",
-		AddClip:  "action_additive",
-		Weight:   1.0,
-		FPS:      10.0,
-	})
-	if err != nil {
-		t.Fatalf("apply failed: %v", err)
-	}
-	if repApp.Mode != AnimAddApply || repApp.OutName != "ref_plus_action_additive" || repApp.TotalAnimations != 4 {
-		t.Fatalf("unexpected apply report: %+v", repApp)
-	}
+	// Step 2: layering the delta back onto the constant "ref" clip reproduces "action".
+	layered := aaddLayer(t, docExt, animcore.NLAOptions{Base: "ref", Overlay: "action_additive", Weight: 1})
+	origAction := docExt.Animations[1]
 
-	rawApp, err := os.ReadFile(appPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	docApp, err := gltf.Load(rawApp, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load applied: %v", err)
-	}
-	origAction := docApp.Animations[1]
-	reconstructed := docApp.Animations[3]
-
-	for _, sampleT := range []float32{0.0, 0.2, 0.5, 0.8, 1.0} {
+	for _, frame := range []int{0, 2, 5, 8, 10} {
+		sampleT := float32(frame) / 10
 		for _, node := range []int{0, 1} {
 			wantT := animcore.SampleOrigChannelFlat(aaddFindChannel(t, origAction, node, gltf.PathTranslation), sampleT)
-			gotT := animcore.SampleOrigChannelFlat(aaddFindChannel(t, reconstructed, node, gltf.PathTranslation), sampleT)
+			gotT := layered(node, gltf.PathTranslation, frame)
 			if !aaddVec3Close(gotT, wantT, 1e-4) {
 				t.Fatalf("t=%v node=%d T=%v, want %v", sampleT, node, gotT, wantT)
 			}
 
 			wantR := animcore.SampleOrigChannelFlat(aaddFindChannel(t, origAction, node, gltf.PathRotation), sampleT)
-			gotR := animcore.SampleOrigChannelFlat(aaddFindChannel(t, reconstructed, node, gltf.PathRotation), sampleT)
+			gotR := layered(node, gltf.PathRotation, frame)
 			if !aaddQuatClose(gotR, wantR, 1e-4) {
 				t.Fatalf("t=%v node=%d R=%v, want %v", sampleT, node, gotR, wantR)
 			}
 
 			wantS := animcore.SampleOrigChannelFlat(aaddFindChannel(t, origAction, node, gltf.PathScale), sampleT)
-			gotS := animcore.SampleOrigChannelFlat(aaddFindChannel(t, reconstructed, node, gltf.PathScale), sampleT)
+			gotS := layered(node, gltf.PathScale, frame)
 			if !aaddVec3Close(gotS, wantS, 1e-4) {
 				t.Fatalf("t=%v node=%d S=%v, want %v", sampleT, node, gotS, wantS)
 			}
@@ -357,18 +343,15 @@ func TestAnimAddExtractIdentityAndApplyRoundTrip(t *testing.T) {
 	}
 }
 
-func TestAnimAddApplyHalfWeightMaskedAndReplace(t *testing.T) {
+func TestAnimAddLayerHalfWeightMasked(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.glb")
 	extPath := filepath.Join(dir, "extracted.glb")
-	maskedPath := filepath.Join(dir, "masked.glb")
-	replacedPath := filepath.Join(dir, "replaced.glb")
 	if err := os.WriteFile(inPath, aaddMakeTestGLB(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := ProcessAnimAddGLB(inPath, extPath, AnimAddOptions{
-		Mode:     AnimAddExtract,
 		BaseClip: "action",
 		RefClip:  "ref",
 		RefTime:  0.0,
@@ -378,42 +361,25 @@ func TestAnimAddApplyHalfWeightMaskedAndReplace(t *testing.T) {
 		t.Fatalf("extract: %v", err)
 	}
 
-	// Apply with Weight=0.5 and MaskPrefixes=["Arm*"].
-	rep, err := ProcessAnimAddGLB(extPath, maskedPath, AnimAddOptions{
-		Mode:         AnimAddApply,
-		BaseClip:     "ref",
-		AddClip:      "flinch_delta",
-		OutName:      "ref_arm_half",
-		Weight:       0.5,
-		MaskPrefixes: []string{"Arm*"},
-		FPS:          10.0,
-	})
-	if err != nil {
-		t.Fatalf("masked apply: %v", err)
-	}
-	if rep.TotalAnimations != 4 {
-		t.Fatalf("expected 4 animations, got %d", rep.TotalAnimations)
-	}
-
-	raw, err := os.ReadFile(maskedPath)
+	raw, err := os.ReadFile(extPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
-		t.Fatalf("gltf.Load masked: %v", err)
+		t.Fatal(err)
 	}
-	layered := doc.Animations[3]
+	layered := aaddLayer(t, doc, animcore.NLAOptions{Base: "ref", Overlay: "flinch_delta", Weight: 0.5, Mask: "arm*"})
 
 	// Leg_L (node 0) does not match "Arm" -> keeps 100% of "ref" at t=1.
 	q30 := aaddRotY(30)
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 0, gltf.PathTranslation), 1); !aaddVec3Close(got, []float32{1, 0, 0}, 1e-4) {
+	if got := layered(0, gltf.PathTranslation, 10); !aaddVec3Close(got, []float32{1, 0, 0}, 1e-4) {
 		t.Fatalf("Leg_L T(1) = %v, want (1,0,0)", got)
 	}
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 0, gltf.PathRotation), 1); !aaddQuatClose(got, q30[:], 1e-4) {
+	if got := layered(0, gltf.PathRotation, 10); !aaddQuatClose(got, q30[:], 1e-4) {
 		t.Fatalf("Leg_L R(1) = %v, want rotY(30)=%v", got, q30)
 	}
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 0, gltf.PathScale), 1); !aaddVec3Close(got, []float32{1, 1, 1}, 1e-4) {
+	if got := layered(0, gltf.PathScale, 10); !aaddVec3Close(got, []float32{1, 1, 1}, 1e-4) {
 		t.Fatalf("Leg_L S(1) = %v, want (1,1,1)", got)
 	}
 
@@ -422,31 +388,28 @@ func TestAnimAddApplyHalfWeightMaskedAndReplace(t *testing.T) {
 	// R: slerp(I, rotY(60), 0.5) * rotY(20) = rotY(30) * rotY(20) = rotY(50)
 	// S: (1,2,1) * (1 + 0.5*((1,2,2) - (1,1,1))) = (1,2,1) * (1, 1.5, 1.5) = (1, 3, 1.5)
 	q50 := aaddRotY(50)
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 1, gltf.PathTranslation), 1); !aaddVec3Close(got, []float32{0, 3, 1}, 1e-4) {
+	if got := layered(1, gltf.PathTranslation, 10); !aaddVec3Close(got, []float32{0, 3, 1}, 1e-4) {
 		t.Fatalf("Arm_R T(1) = %v, want (0,3,1)", got)
 	}
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 1, gltf.PathRotation), 1); !aaddQuatClose(got, q50[:], 1e-4) {
+	if got := layered(1, gltf.PathRotation, 10); !aaddQuatClose(got, q50[:], 1e-4) {
 		t.Fatalf("Arm_R R(1) = %v, want rotY(50)=%v", got, q50)
 	}
-	if got := animcore.SampleOrigChannelFlat(aaddFindChannel(t, layered, 1, gltf.PathScale), 1); !aaddVec3Close(got, []float32{1, 3, 1.5}, 1e-4) {
+	if got := layered(1, gltf.PathScale, 10); !aaddVec3Close(got, []float32{1, 3, 1.5}, 1e-4) {
 		t.Fatalf("Arm_R S(1) = %v, want (1,3,1.5)", got)
 	}
 
-	// Replace in place keeps TotalAnimations unchanged.
-	repRep, err := ProcessAnimAddGLB(maskedPath, replacedPath, AnimAddOptions{
-		Mode:     AnimAddApply,
-		BaseClip: "ref",
-		AddClip:  "flinch_delta",
-		OutName:  "ref_arm_half",
-		Weight:   1.5,
-		Replace:  true,
-		FPS:      10.0,
-	})
-	if err != nil {
-		t.Fatalf("replace apply: %v", err)
+	// Weight 1.5 overshoots: T (0,2,0) + 1.5*(0,2,2), R rotY(1.5*60 + 20), S (1,2,1) * (1, 2.5, 2.5).
+	over := aaddLayer(t, doc, animcore.NLAOptions{Base: "ref", Overlay: "flinch_delta", Weight: 1.5})
+	if got := over(1, gltf.PathTranslation, 10); !aaddVec3Close(got, []float32{0, 5, 3}, 1e-4) {
+		t.Fatalf("Arm_R T(1) at 1.5 = %v, want (0,5,3)", got)
 	}
-	if repRep.TotalAnimations != 4 {
-		t.Fatalf("replace should keep 4 animations, got %d", repRep.TotalAnimations)
+	if got := over(1, gltf.PathScale, 10); !aaddVec3Close(got, []float32{1, 5, 2.5}, 1e-4) {
+		t.Fatalf("Arm_R S(1) at 1.5 = %v, want (1,5,2.5)", got)
+	}
+	// Slerp past 1 goes on turning, as animadd's did.
+	q110 := aaddRotY(110)
+	if got := over(1, gltf.PathRotation, 10); !aaddQuatClose(got, q110[:], 1e-4) {
+		t.Fatalf("Arm_R R(1) at 1.5 = %v, want rotY(110)=%v", got, q110)
 	}
 }
 
@@ -460,7 +423,6 @@ func TestAnimAddDeterminism(t *testing.T) {
 	}
 
 	opts := AnimAddOptions{
-		Mode:     AnimAddExtract,
 		BaseClip: "action",
 		FPS:      24.0,
 	}
@@ -497,25 +459,19 @@ func TestAnimAddValidationErrors(t *testing.T) {
 	if _, err := ProcessAnimAddGLB(inPath, "", DefaultAnimAddOptions()); err == nil {
 		t.Fatal("expected error for empty output path")
 	}
-	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{Mode: "invalid"}); err == nil {
-		t.Fatal("expected error for invalid mode")
-	}
+
 	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{RefTime: -0.1}); err == nil {
 		t.Fatal("expected error for negative ref-time")
 	}
-	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{Mode: AnimAddApply, Weight: 2.5}); err == nil {
-		t.Fatal("expected error for weight > 2")
-	}
+
 	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{FPS: -10}); err == nil {
 		t.Fatal("expected error for negative fps")
 	}
 	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{BaseClip: "nonexistent"}); err == nil {
 		t.Fatal("expected error for unknown base clip")
 	}
-	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{Mode: AnimAddExtract, RefClip: "nonexistent"}); err == nil {
+	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{RefClip: "nonexistent"}); err == nil {
 		t.Fatal("expected error for unknown ref clip")
 	}
-	if _, err := ProcessAnimAddGLB(inPath, outPath, AnimAddOptions{Mode: AnimAddApply, AddClip: "nonexistent"}); err == nil {
-		t.Fatal("expected error for unknown additive clip")
-	}
+
 }

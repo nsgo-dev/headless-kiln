@@ -8,11 +8,9 @@ import (
 // restoredCommands were dropped from commands when concurrent generator merges resolved conflicts on its single line. init appends the ones commands still lacks, so they are listed after skill and a later re-listing in commands does not register them twice.
 var RestoredCommands = []*cliassemble2.Command{
 	animaddCommand,
-	animblendCommand,
 	animloopCommand,
 	animspeedCommand,
 	animsplitCommand,
-	animstripCommand,
 	animtrajCommand,
 	bisectCommand,
 	capCommand,

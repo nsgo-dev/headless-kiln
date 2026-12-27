@@ -20,7 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Defaults of kiln soundbake, as Blender's Sound to Samples operator.
+// Defaults of kiln audiobake -signal band, as Blender's Sound to Samples operator.
 const (
 	DefaultSoundClip            = "sound"
 	DefaultSoundFPS             = 30

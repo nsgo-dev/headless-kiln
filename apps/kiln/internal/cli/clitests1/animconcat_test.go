@@ -253,7 +253,7 @@ func TestAnimConcatCLIErrors(t *testing.T) {
 	}
 }
 
-// TestAnimConcatCrossfade holds a two-clip montage to the keys kiln animblend's crossfade wrote for the same clips, blend and rate before it moved here, and -replace to one clip of the montage's name.
+// TestAnimConcatCrossfade holds a two-clip montage to the keys the crossfade of the removed kiln animblend wrote for the same clips, blend and rate before it moved here, and -replace to one clip of the montage's name.
 func TestAnimConcatCrossfade(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "char.glb")
 	ablnWriteTestGLB(t, path)

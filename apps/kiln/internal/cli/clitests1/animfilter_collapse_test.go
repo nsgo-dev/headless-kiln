@@ -133,100 +133,39 @@ func astrWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimStripCLIBasicAndJSON(t *testing.T) {
+// TestAnimFilterCollapseCLI runs what the message of the removed animstrip names for its -drop-scale.
+func TestAnimFilterCollapseCLI(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "rig.glb")
 	outPath := filepath.Join(dir, "stripped.glb")
 	astrWriteTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animstrip", inPath, "-drop-scale", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-collapse-constant", "-allow-empty", "-channels", "translation,rotation,weights", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
-
-	var resp struct {
-		OK                        bool   `json:"ok"`
-		Command                   string `json:"command"`
-		ClipsBefore               int    `json:"clipsBefore"`
-		ClipsAfter                int    `json:"clipsAfter"`
-		ChannelsBefore            int    `json:"channelsBefore"`
-		ChannelsAfter             int    `json:"channelsAfter"`
-		KeysBefore                int    `json:"keysBefore"`
-		KeysAfter                 int    `json:"keysAfter"`
-		ScaleChannelsDropped      int    `json:"scaleChannelsDropped"`
-		ConstantChannelsCollapsed int    `json:"constantChannelsCollapsed"`
-		BytesBefore               int    `json:"bytesBefore"`
-		BytesAfter                int    `json:"bytesAfter"`
-	}
+	var resp struct{ OriginalChannels, KeptChannels, CollapsedChannels, OriginalKeys, KeptKeys int }
 	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
 	}
-	if !resp.OK || resp.Command != "animstrip" {
-		t.Fatalf("unexpected envelope: %+v", resp)
+	if resp.OriginalChannels != 3 || resp.KeptChannels != 2 || resp.CollapsedChannels != 1 || resp.OriginalKeys != 12 || resp.KeptKeys != 6 {
+		t.Fatalf("report %+v, want channels 3 -> 2, 1 collapsed, keys 12 -> 6", resp)
 	}
-	if resp.ClipsBefore != 2 || resp.ClipsAfter != 2 {
-		t.Fatalf("clips: %d -> %d, want 2 -> 2", resp.ClipsBefore, resp.ClipsAfter)
-	}
-	if resp.ScaleChannelsDropped != 1 || resp.ConstantChannelsCollapsed != 1 {
-		t.Fatalf("unexpected report: %+v", resp)
-	}
-	if resp.ChannelsAfter != 2 || resp.KeysAfter != 6 {
-		t.Fatalf("unexpected channels/keys: %+v", resp)
-	}
-
 	raw, err := os.ReadFile(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
-		t.Fatalf("gltf.Load output failed: %v", err)
+		t.Fatal(err)
 	}
-	if len(doc.Animations) != 2 || doc.Animations[0].Name != "idle" {
+	if len(doc.Animations) != 2 || doc.Animations[0].Name != "idle" || len(doc.Animations[0].Channels) != 1 || len(doc.Animations[0].Channels[0].Times) != 2 {
 		t.Fatalf("unexpected animations: %+v", doc.Animations)
 	}
-}
 
-func TestAnimStripCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "rig.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	astrWriteTestGLB(t, inPath)
-
-	// Missing -o -> usage error.
-	code, _, stderr := clitest1.RunCapture(t, "animstrip", inPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-o") {
-		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
-	}
-
-	// Removed flags -> usage error naming the command that does it.
-	for flag, want := range map[string]string{"-keep-clips=idle": "kiln animcopy", "-drop-clips=walk": "kiln animcopy", "-normalize-quats": "kiln animquatfix"} {
-		code, _, stderr = clitest1.RunCapture(t, "animstrip", inPath, flag, "-o", outPath)
-		if code != clicore.ExitUsage || !strings.Contains(stderr, want) {
-			t.Fatalf("%s: code=%d stderr=%s, want %q", flag, code, stderr, want)
+	for _, args := range [][]string{{"-collapse-constant", "-constant-tol", "-0.1"}, {"-constant-tol", "0.1"}} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"animfilter", inPath, "-o", outPath}, args...)...); code != clicore.ExitUsage || !strings.Contains(stderr, "-constant-tol") {
+			t.Errorf("%v: code=%d stderr=%s", args, code, stderr)
 		}
-	}
-
-	// Negative -constant-tol -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animstrip", inPath, "-constant-tol", "-0.1", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-constant-tol") {
-		t.Fatalf("negative tolerance: code=%d stderr=%s", code, stderr)
-	}
-
-	// Missing input file -> ExitFailed with JSON envelope.
-	missing := filepath.Join(dir, "missing.glb")
-	code, stdout, _ := clitest1.RunCapture(t, "animstrip", missing, "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing input: code=%d want %d", code, clicore.ExitFailed)
-	}
-	var failDoc struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &failDoc); err != nil {
-		t.Fatalf("parse failure json: %v\nstdout=%s", err, stdout)
-	}
-	if failDoc.OK || failDoc.Error == "" {
-		t.Fatalf("expected error json, got %+v", failDoc)
 	}
 }

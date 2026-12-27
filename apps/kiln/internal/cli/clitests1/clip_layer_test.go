@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -152,101 +151,44 @@ func ablnWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimBlendCLI(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "char.glb")
-	outHalf := filepath.Join(dir, "half.glb")
-	outMix := filepath.Join(dir, "mix.glb")
-	ablnWriteTestGLB(t, inPath)
-
-	// By index, with JSON output.
-	code, stdout, stderr := clitest1.RunCapture(t, "animblend", inPath, "-clip-a", "0", "-clip-b", "1", "-weight", "0.5", "-fps", "20", "-o", outHalf, "-json")
-	if code != clicore.ExitOK {
-		t.Fatalf("mix exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+// TestClipLayerMixCLI runs what the message of the removed animblend names on a model without a skin, by index and with a mask.
+func TestClipLayerMixCLI(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "char.glb")
+	ablnWriteTestGLB(t, path)
+	layer := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"clip", "layer", path, "-clip", "0", "-overlay", "1", "-weight", "0.5", "-hold", "-overlay-events=false", "-springs", "off", "-o", path}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d %s%s", args, code, stdout, stderr)
+		}
+		return stdout
 	}
 	var resp struct {
-		OK              bool    `json:"ok"`
-		Command         string  `json:"command"`
-		ClipA           string  `json:"clipA"`
-		ClipB           string  `json:"clipB"`
-		OutName         string  `json:"outName"`
-		Duration        float64 `json:"duration"`
-		Channels        int     `json:"channels"`
-		Keyframes       int     `json:"keyframes"`
-		TotalAnimations int     `json:"totalAnimations"`
+		Clip string
+		NLA  struct {
+			Base, Overlay string
+			Duration      float64
+			Frames        int
+		}
 	}
-	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
-		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
+	if stdout := layer("-fps", "20", "-json"); json.Unmarshal([]byte(stdout), &resp) != nil || resp.Clip != "idle_walk" || resp.NLA.Duration != 1 || resp.NLA.Frames != 21 {
+		t.Fatalf("unexpected response: %s", stdout)
 	}
-	if !resp.OK || resp.Command != "animblend" || resp.ClipA != "idle" || resp.ClipB != "walk" || resp.OutName != "idle_mix_walk" {
-		t.Fatalf("unexpected response: %+v", resp)
-	}
-	if math.Abs(resp.Duration-1) > 1e-5 || resp.Channels != 4 || resp.TotalAnimations != 3 {
-		t.Fatalf("unexpected metrics: %+v", resp)
-	}
-
-	// Mix with mask-prefix and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animblend", inPath, "-weight", "0.5", "-joints", "Arm*", "-name", "upper_blend", "-o", outMix)
-	if code != clicore.ExitOK {
-		t.Fatalf("mix exit=%d stderr=%s stdout=%s", code, stderr, stdout)
-	}
-	if !strings.Contains(stdout, "upper_blend") || !strings.Contains(stdout, "wrote") {
-		t.Fatalf("unexpected stdout: %s", stdout)
-	}
-
-	raw, err := os.ReadFile(outMix)
+	layer("-mask", "Arm*", "-mask-children=false", "-name", "upper")
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("read mix output: %v", err)
+		t.Fatal(err)
 	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
-		t.Fatalf("gltf.Load mix output: %v", err)
+		t.Fatal(err)
 	}
-	if len(doc.Animations) != 3 || doc.Animations[2].Name != "upper_blend" {
-		t.Fatalf("unexpected animations: %d", len(doc.Animations))
+	if len(doc.Animations) != 4 || doc.Animations[2].Name != "idle_walk" || doc.Animations[3].Name != "upper" {
+		t.Fatalf("got %d clips, want idle, walk, idle_walk and upper", len(doc.Animations))
 	}
-}
-
-func TestAnimBlendCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "char.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	ablnWriteTestGLB(t, inPath)
-
-	// Missing -o -> usage error.
-	code, _, stderr := clitest1.RunCapture(t, "animblend", inPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-o") {
-		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
-	}
-
-	// The crossfade moved to animconcat: its flags, and a call that relied on it being the default, name it.
-	for _, args := range [][]string{{"-mode", "crossfade"}, {"-blend-sec", "0.4"}, {}} {
-		code, _, stderr = clitest1.RunCapture(t, append([]string{"animblend", inPath, "-o", outPath}, args...)...)
-		if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln animconcat") {
-			t.Fatalf("crossfade %v: code=%d stderr=%s", args, code, stderr)
+	for _, ch := range doc.Animations[3].Channels {
+		if ch.TargetNode == 0 {
+			t.Errorf("the masked mix moves the leg: %s %v", ch.Path, ch.Values[:ch.Stride])
 		}
-	}
-
-	// Out-of-range weight -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animblend", inPath, "-weight", "1.5", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-weight") {
-		t.Fatalf("invalid weight: code=%d stderr=%s", code, stderr)
-	}
-
-	// Missing input file -> ExitFailed with JSON envelope.
-	missing := filepath.Join(dir, "missing.glb")
-	code, stdout, _ := clitest1.RunCapture(t, "animblend", missing, "-weight", "0.5", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing input: code=%d want %d", code, clicore.ExitFailed)
-	}
-	var failDoc struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &failDoc); err != nil {
-		t.Fatalf("parse failure json: %v\nstdout=%s", err, stdout)
-	}
-	if failDoc.OK || failDoc.Error == "" {
-		t.Fatalf("expected error json, got %+v", failDoc)
 	}
 }

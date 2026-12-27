@@ -51,6 +51,10 @@ type AnimFilterOptions struct {
 	Append bool
 	// AllowEmpty permits producing a 0-channel filtered clip instead of returning an error.
 	AllowEmpty bool
+	// CollapseConstant keeps only the first and last key of a channel whose keys are all within ConstantTol of the first.
+	CollapseConstant bool
+	// ConstantTol is the per-component tolerance of CollapseConstant (0 takes 1e-5).
+	ConstantTol float64
 }
 
 // AnimFilterClipReport describes the filtering outcome for one processed animation clip.
@@ -60,6 +64,7 @@ type AnimFilterClipReport struct {
 	OriginalChannels int      `json:"originalChannels"`
 	KeptChannels     int      `json:"keptChannels"`
 	RemovedChannels  int      `json:"removedChannels"`
+	Collapsed        int      `json:"collapsedChannels,omitempty"`
 	KeptNodes        []string `json:"keptNodes"`
 }
 
@@ -79,6 +84,9 @@ type AnimFilterReport struct {
 	OriginalChannels   int                    `json:"originalChannels"`
 	KeptChannels       int                    `json:"keptChannels"`
 	RemovedChannels    int                    `json:"removedChannels"`
+	CollapsedChannels  int                    `json:"collapsedChannels,omitempty"`
+	OriginalKeys       int                    `json:"originalKeys"`
+	KeptKeys           int                    `json:"keptKeys"`
 	Clips              []AnimFilterClipReport `json:"clips"`
 }
 
@@ -121,7 +129,7 @@ func ParseAnimFilterPaths(raw ...string) ([]string, error) {
 
 // FilterAnimGLB filters animation channels in inPath by target node name patterns (with optional
 // glTF hierarchy descendant propagation) and target property paths (translation, rotation, scale,
-// weights), writing the deterministic GLB atomically to outPath while preserving all meshes,
+// weights), optionally collapsing constant channels, writing the deterministic GLB atomically to outPath while preserving all meshes,
 // materials, skins, node hierarchy, untouched clips, and channel interpolation modes.
 func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterReport, error) {
 	var rep AnimFilterReport
@@ -168,6 +176,14 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 		return rep, errors.New("animfilter: drop-others needs a clip")
 	}
 
+	if math.IsNaN(opts.ConstantTol) || math.IsInf(opts.ConstantTol, 0) || opts.ConstantTol < 0 {
+		return rep, fmt.Errorf("animfilter: constant tolerance must be finite and >= 0, got %v", opts.ConstantTol)
+	}
+	constantTol := opts.ConstantTol
+	if constantTol == 0 {
+		constantTol = astrDefaultConstantTol
+	}
+
 	customName := strings.TrimSpace(opts.Name)
 	targetCount := len(doc.Animations)
 	if targetIdx >= 0 {
@@ -193,6 +209,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 	totalOrig := 0
 	totalKept := 0
 	totalRemoved := 0
+	collapsed, keysBefore, keysAfter := 0, 0, 0
 
 	for ai, srcAnim := range doc.Animations {
 		if targetIdx >= 0 && ai != targetIdx {
@@ -215,6 +232,22 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 			return rep, fmt.Errorf("animfilter: clip %q has 0 channels after filtering (use -allow-empty to permit empty clips)", srcName)
 		}
 
+		if opts.CollapseConstant {
+			for i := range filteredClip.Channels {
+				if astrCollapseConstantChannel(&filteredClip.Channels[i], constantTol) {
+					clipRep.Collapsed++
+				}
+			}
+		}
+		for _, ch := range srcAnim.Channels {
+			if ch.Stride > 0 {
+				keysBefore += len(ch.Times)
+			}
+		}
+		for _, ch := range filteredClip.Channels {
+			keysAfter += len(ch.Times)
+		}
+		collapsed += clipRep.Collapsed
 		clipReports = append(clipReports, clipRep)
 		totalOrig += clipRep.OriginalChannels
 		totalKept += clipRep.KeptChannels
@@ -237,7 +270,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 			}
 		}
 
-		if !opts.Append && clipRep.RemovedChannels == 0 && outName == srcAnim.Name {
+		if !opts.Append && clipRep.RemovedChannels == 0 && clipRep.Collapsed == 0 && outName == srcAnim.Name {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		} else {
 			c := filteredClip
@@ -277,6 +310,9 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 		OriginalChannels:   totalOrig,
 		KeptChannels:       totalKept,
 		RemovedChannels:    totalRemoved,
+		CollapsedChannels:  collapsed,
+		OriginalKeys:       keysBefore,
+		KeptKeys:           keysAfter,
 		Clips:              clipReports,
 	}
 	return rep, nil

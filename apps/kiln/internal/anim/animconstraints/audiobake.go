@@ -46,9 +46,11 @@ const (
 	AudioSignalLow      = "low"
 	AudioSignalMid      = "mid"
 	AudioSignalHigh     = "high"
+	// AudioSignalBand is the amplitude of a frequency range at full scale, which BakeSound follows rather than an AudioAnalysis.
+	AudioSignalBand = "band"
 )
 
-// AudioSignals lists the signals in the order the CLI documents them.
+// AudioSignals lists the signals an AudioAnalysis holds in the order the CLI documents them.
 var AudioSignals = []string{AudioSignalEnvelope, AudioSignalOnset, AudioSignalLow, AudioSignalMid, AudioSignalHigh}
 
 // AudioAnalysisOptions tune AnalyzeAudio.
@@ -311,7 +313,7 @@ type AudioBakeOptions struct {
 	Clip   string
 	FPS    int
 	Signal string
-	// Targets are node channels as kiln soundbake takes them (<node>/translation.x, rotation.y in degrees, scale.z, morph:<name>, a node glob driving every match) or single-float KHR_animation_pointer targets as kiln matanim takes them (material:<name>.emissiveStrength, light:<node>.intensity).
+	// Targets are node channels (<node>/translation.x, rotation.y in degrees, scale.z, morph:<name>, a node glob driving every match) or single-float KHR_animation_pointer targets as kiln matanim takes them (material:<name>.emissiveStrength, light:<node>.intensity).
 	Targets []string
 	// The signal times Gain, clamped to 0..1, maps linearly onto Min..Max.
 	Min, Max, Gain float64
@@ -324,6 +326,15 @@ type AudioTargetReport struct {
 	Channel string  `json:"channel,omitempty"`
 	Min     float64 `json:"min"`
 	Max     float64 `json:"max"`
+	// Band is the frequency range that drives the channel with the band signal.
+	Band *AudioBand `json:"band,omitempty"`
+}
+
+// AudioBand is one of the bands a frequency range is split into.
+type AudioBand struct {
+	Index  int     `json:"index"`
+	LowHz  float64 `json:"lowHz"`
+	HighHz float64 `json:"highHz"`
 }
 
 // AudioBakeReport describes a bake.
@@ -366,7 +377,7 @@ func CheckAudioTarget(target string) error {
 	return err
 }
 
-// BakeAudio keys signal o.Signal of a, mapped onto o.Min..o.Max, at o.FPS for the sound's length into the clip o.Clip of glb: node channels as kiln soundbake writes them, keeping the clip's other node channels, and pointer targets as KHR_animation_pointer channels as kiln matanim writes them.
+// BakeAudio keys signal o.Signal of a, mapped onto o.Min..o.Max, at o.FPS for the sound's length into the clip o.Clip of glb: node channels as BakeSound writes them, keeping the clip's other node channels, and pointer targets as KHR_animation_pointer channels as kiln matanim writes them.
 func BakeAudio(glb []byte, a AudioAnalysis, o AudioBakeOptions) ([]byte, AudioBakeReport, error) {
 	rep := AudioBakeReport{Clip: o.Clip, Signal: o.Signal, FPS: o.FPS}
 	if rep.Clip == "" {
