@@ -1,4 +1,4 @@
-// Package blendvol holds the dense scalar volume grids Blender's volume modifiers and Remesh make and mesh: the fog volume of a closed mesh, trilinear resampling, and the surface where a grid crosses a value. Written from the Blender manual (Modeling > Modifiers > Generate > Mesh to Volume, Volume to Mesh and Remesh) and the grids and meshes Blender 5.2 evaluates for blendgen's fixtures, without reference to Blender's or OpenVDB's source code.
+// Package blendvol holds the dense scalar volume grids Blender's volume modifiers and Remesh make and mesh: the fog volume of a closed mesh, the band of signed distances around a surface, trilinear resampling, and the surface where a grid crosses a value. Written from the Blender manual (Modeling > Modifiers > Generate > Mesh to Volume, Volume to Mesh and Remesh) and the grids and meshes Blender 5.2 evaluates for blendgen's fixtures, without reference to Blender's or OpenVDB's source code.
 package blendvol
 
 import (
@@ -90,27 +90,6 @@ func FogVolume(tris [][3]vec3, band float64, density float32) (*Grid, error) {
 		}
 	}
 	return g, nil
-}
-
-// SignedDistance returns the signed distance from each voxel centre within band of the closed surface tris, in index space, to its nearest triangle, negative inside, over the voxels within band of tris' bounds; a voxel beyond band holds -band inside and band outside, and near reports which voxels are within it. An open surface has no inside, so its distances are all positive.
-func SignedDistance(tris [][3]vec3, band float64) (g *Grid, near []bool, err error) {
-	if g, err = boxAround(tris, band); err != nil || len(tris) == 0 {
-		return g, nil, err
-	}
-	n := g.Size[0] * g.Size[1] * g.Size[2]
-	g.Values = make([]float32, n)
-	inside := insideVoxels(g, tris)
-	dist := nearestDistance(g, tris, band, nil)
-	near = make([]bool, n)
-	for i, d := range dist {
-		near[i] = d < band
-		v := float32(min(d, band))
-		if inside[i] {
-			v = -v
-		}
-		g.Values[i] = v
-	}
-	return g, near, nil
 }
 
 // boxAround returns a grid of voxel size 1, without values, over the voxel centres within pad of tris' bounds.

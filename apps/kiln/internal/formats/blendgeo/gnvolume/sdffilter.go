@@ -125,10 +125,10 @@ func (l *levelSet) normStep(c [3]int32) float64 {
 		}
 		var d [6]float64
 		for m := range d {
-			d[m] = (p[m+1] - p[m]) / l.dx
+			d[m] = p[m+1] - p[m]
 		}
-		minus := weno5(d[0], d[1], d[2], d[3], d[4])
-		plus := weno5(d[5], d[4], d[3], d[2], d[1])
+		minus := weno5(d[0], d[1], d[2], d[3], d[4]) / l.dx
+		plus := weno5(d[5], d[4], d[3], d[2], d[1]) / l.dx
 		if f > 0 {
 			g2 += max(sq(max(minus, 0)), sq(min(plus, 0)))
 		} else {
@@ -144,13 +144,15 @@ func (l *levelSet) normStep(c [3]int32) float64 {
 
 func sq(v float64) float64 { return v * v }
 
-// weno5 is the fifth-order WENO approximation of a derivative from five one-sided differences, v1 the farthest upwind.
+// wenoEps keeps the weights of weno5 finite where the differences are equal. The value that came closest to Blender on grids with voxels of 0.1, 0.2, 0.23 and 0.33 is the same for differences not divided by the voxel size.
+const wenoEps = 1e-8
+
+// weno5 is the fifth-order WENO approximation, times the voxel size, of a derivative from five one-sided differences of neighbouring voxels, v1 the farthest upwind.
 func weno5(v1, v2, v3, v4, v5 float64) float64 {
 	s1 := 13.0/12*sq(v1-2*v2+v3) + 0.25*sq(v1-4*v2+3*v3)
 	s2 := 13.0/12*sq(v2-2*v3+v4) + 0.25*sq(v2-v4)
 	s3 := 13.0/12*sq(v3-2*v4+v5) + 0.25*sq(3*v3-4*v4+v5)
-	eps := 1e-6*max(v1*v1, v2*v2, v3*v3, v4*v4, v5*v5) + 1e-99
-	a1, a2, a3 := 0.1/sq(s1+eps), 0.6/sq(s2+eps), 0.3/sq(s3+eps)
+	a1, a2, a3 := 0.1/sq(s1+wenoEps), 0.6/sq(s2+wenoEps), 0.3/sq(s3+wenoEps)
 	return (a1*(v1/3-7*v2/6+11*v3/6) + a2*(-v2/6+5*v3/6+v4/3) + a3*(v3/3+5*v4/6-v5/6)) / (a1 + a2 + a3)
 }
 
