@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1277,7 +1278,7 @@ func mdrnqBuildScene(opts mdrnqOptions) (*scenemodel.Built, mdrnqReport, error) 
 			Positions: sp.mesh.pos,
 			Normals:   sp.mesh.nrm,
 			UVs:       sp.mesh.uv,
-			Indices:   sp.mesh.idx,
+			Indices:   authorwinding.WithArea(sp.mesh.pos, sp.mesh.idx),
 		}
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

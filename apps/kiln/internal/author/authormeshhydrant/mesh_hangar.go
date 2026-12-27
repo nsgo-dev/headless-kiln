@@ -1426,7 +1426,7 @@ func mhngBuildStarship(cfg mhngNormalizedOpts, rng *mhngRNG, b *mhngBuckets) {
 	// Clamp inner profile base cleanly to slabH.
 	innerProf[0].y = slabH
 	innerProf[len(innerProf)-1].y = slabH
-	mhngAddExtrudedProfile(b.shell, innerProf, outerProf, -halfL, halfL, cfg.ribs*2, 0)
+	mhngAddExtrudedProfile(b.shell, innerProf, outerProf, -halfL+0.02, halfL-0.02, cfg.ribs*2, 0)
 
 	// Heavy chamfered exoskeleton bulkhead arches spaced by ribs.
 	ribThick := math.Max(0.42, 0.026*L)

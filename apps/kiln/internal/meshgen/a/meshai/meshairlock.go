@@ -646,7 +646,7 @@ func malcAddBulkheadFrame(mats *malcMaterials, zCenter, frameW, frameH, frameD, 
 		// Heavy beveled outer armor rib
 		mats.hull.addBox(s*(halfW-0.10), frameH*0.5, zCenter, 0.16, frameH-0.30, frameD+0.08)
 		// Inner dark gasket lining the vertical door pocket
-		mats.gasket.addBox(s*(halfOW+0.025), openH*0.5+0.04, zCenter, 0.05, openH-0.08, frameD*0.72)
+		mats.gasket.addBox(s*(halfOW+0.022), openH*0.5+0.04, zCenter, 0.05, openH-0.08, frameD*0.72)
 
 		// Diagonal upper corner chamfer blocks (octagonal sci-fi silhouette)
 		ang := -s * math.Pi * 0.25

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -388,7 +389,7 @@ func (b *mrdrBuilder) Finalize(cfg mrdrNormalizedOpts) (*scenemodel.Built, MeshR
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
-				Indices:   bk.indices,
+				Indices:   authorwinding.WithArea(bk.positions, bk.indices),
 			},
 			MeshID:     idx,
 			MaterialID: idx,
@@ -396,7 +397,7 @@ func (b *mrdrBuilder) Finalize(cfg mrdrNormalizedOpts) (*scenemodel.Built, MeshR
 		})
 		matNames = append(matNames, bk.name)
 		totalVerts += len(bk.positions)
-		totalTris += len(bk.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

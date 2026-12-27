@@ -410,7 +410,7 @@ func mhprBuild(opts mhprOptions) (*scenemodel.Built, mhprReport, error) {
 		})
 		matNames = append(matNames, sm.material.Name)
 		totalVerts += len(sm.positions)
-		totalTris += len(sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

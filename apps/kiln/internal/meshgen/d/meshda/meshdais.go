@@ -806,7 +806,7 @@ func mdaisBuildRoyal(ms *mdaisMeshes, opts mdaisOptions, rng *mdaisRNG) {
 		tiers[i] = tierBounds{w: tw, d: td, cz: tcz, yTop: yTop}
 
 		// Recessed warm travertine riser body.
-		ms.secondary.addChamferedSlab(0, yBase, tcz, tw-0.05, riserH, td-0.05, chamfer*0.92)
+		ms.secondary.addChamferedSlab(0, yBase, tcz, tw-0.05, riserH-0.008, td-0.05, chamfer*0.92)
 		// Overhanging Carrara marble tread with chamfered corners.
 		ms.primary.addChamferedSlab(0, yBase+riserH, tcz, tw, treadThick, td, chamfer)
 		// Gilded brass nosing fillet beneath the marble overhang.
@@ -892,7 +892,7 @@ func mdaisBuildRoyal(ms *mdaisMeshes, opts mdaisOptions, rng *mdaisRNG) {
 	padZ := top.cz - top.d*0.26
 	padH := math.Min(stepH*0.35, 0.11)
 	ms.primary.addChamferedSlab(0, deckH, padZ, padW, padH, padD, math.Min(padW, padD)*0.10)
-	ms.trim.addChamferedSlab(0, deckH+padH-0.016, padZ, padW+0.02, 0.016, padD+0.02, math.Min(padW, padD)*0.10)
+	ms.trim.addChamferedSlab(0, deckH+padH-0.013, padZ, padW+0.02, 0.016, padD+0.02, math.Min(padW, padD)*0.10)
 
 	// Low ceremonial marble & brass curbing along rear and side edges of the top deck.
 	curbH := math.Min(H*0.11, 0.22)

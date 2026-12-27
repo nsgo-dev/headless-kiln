@@ -47,36 +47,53 @@ type coplanarHit struct {
 	at      cadcore.Vec3
 }
 
-// CoplanarFindings warns of z-fighting: triangles of two different drawn primitives (another material, mesh or object) that lie in one plane, within CoplanarRelTolerance of the geometry's size, face the same way and overlap in area, so the depth test picks between them pixel by pixel. Pairs whose materials carry different glTF extras.depthLayer values are already ordered by NSGo Game and are left out. Candidate pairs come from a cadcore.TriBVH, so the check is O(n log n) in the drawn triangles.
-func CoplanarFindings(file string, sc *sceneclothedit1.Scene, loc SpatialLocator) []diag.Diagnostic {
+// CoplanarOverlap is where two different drawn primitives of a scene z-fight.
+type CoplanarOverlap struct {
+	// ObjectA and MaterialA name the primitive drawn first, ObjectB and MaterialB the one that has to be lifted off it.
+	ObjectA, MaterialA, ObjectB, MaterialB string
+	// Area is how much of them overlaps in square metres, and At the middle of the largest overlap of two triangles.
+	Area float64
+	At   cadcore.Vec3
+}
+
+// CoplanarOverlaps finds z-fighting: triangles of two different drawn primitives (another material, mesh or object) that lie in one plane, within CoplanarRelTolerance of the geometry's size, face the same way and overlap in area, so the depth test picks between them pixel by pixel. Pairs whose materials carry different glTF extras.depthLayer values are already ordered by NSGo Game and are left out. Candidate pairs come from a cadcore.TriBVH, so the check is O(n log n) in the drawn triangles. tol is the distance within which two triangles count as coplanar.
+func CoplanarOverlaps(sc *sceneclothedit1.Scene) (overlaps []CoplanarOverlap, tol float64) {
 	if sc == nil || sc.Built == nil {
-		return nil
+		return nil, 0
 	}
 	parts, tris, bounds := coplanarGeometry(sc)
 	if len(tris) < 2 || bounds.IsEmpty() {
-		return nil
+		return nil, 0
 	}
-	tol := min(max(bounds.Max.Sub(bounds.Min).Len()*CoplanarRelTolerance, CoplanarMinTolerance), CoplanarMaxTolerance)
-	hits := coplanarOverlaps(parts, tris, tol)
-	if len(hits) == 0 {
-		return nil
-	}
-	ds := make([]diag.Diagnostic, 0, len(hits))
-	for _, h := range hits {
+	tol = min(max(bounds.Max.Sub(bounds.Min).Len()*CoplanarRelTolerance, CoplanarMinTolerance), CoplanarMaxTolerance)
+	for _, h := range coplanarOverlaps(parts, tris, tol) {
 		pa, pb := parts[h.a], parts[h.b]
+		overlaps = append(overlaps, CoplanarOverlap{ObjectA: pa.object, MaterialA: pa.material, ObjectB: pb.object, MaterialB: pb.material, Area: h.area, At: h.at})
+	}
+	return overlaps, tol
+}
+
+// CoplanarFindings warns of the CoplanarOverlaps of sc.
+func CoplanarFindings(file string, sc *sceneclothedit1.Scene, loc SpatialLocator) []diag.Diagnostic {
+	overlaps, tol := CoplanarOverlaps(sc)
+	if len(overlaps) == 0 {
+		return nil
+	}
+	ds := make([]diag.Diagnostic, 0, len(overlaps))
+	for _, o := range overlaps {
 		d := diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeCoplanarOverlap,
 			Stage:    diag.StageScene,
 			File:     file,
-			Object:   pb.object,
+			Object:   o.ObjectB,
 			Message: fmt.Sprintf("%q (material %q) and %q (material %q) overlap in one plane over %s around %s, so they z-fight",
-				pa.object, pa.material, pb.object, pb.material, cadcore.FormatArea(h.area, ""), cadcore.FormatPoint(h.at, "")),
+				o.ObjectA, o.MaterialA, o.ObjectB, o.MaterialB, cadcore.FormatArea(o.Area, ""), cadcore.FormatPoint(o.At, "")),
 			Fix: fmt.Sprintf("lift %q (material %q) at least %s off the surface under it, or give its material a glTF extras.depthLayer above the other's (kiln decal or kiln gen mesh sign -depth-layer 1) so NSGo Game draws it on top",
-				pb.object, pb.material, cadcore.FormatLength(2*tol, "")),
+				o.ObjectB, o.MaterialB, cadcore.FormatLength(2*tol, "")),
 		}
 		if loc != nil {
-			d.Field, d.Line, d.Column = loc(pb.object, h.at)
+			d.Field, d.Line, d.Column = loc(o.ObjectB, o.At)
 		}
 		ds = append(ds, d)
 	}

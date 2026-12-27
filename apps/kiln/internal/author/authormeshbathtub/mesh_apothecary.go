@@ -1293,7 +1293,7 @@ func mapoBuildVictorian(cfg mapoNormalizedOpts, rng *mapoRNG, p *mapoParts) {
 		for _, fx := range []float64{-0.30, 0.0, 0.30} {
 			wx := fx * W
 			mapoAddBox(p.wood, wx, winY, frontZ+0.06, winW+0.16, winH+0.16, 0.12)
-			mapoAddBox(p.glass, wx, winY, frontZ+0.10, winW, winH, 0.04)
+			mapoAddBox(p.glass, wx, winY, frontZ+0.105, winW, winH, 0.04)
 			mapoAddBox(p.wood, wx, winY+winH*0.05, frontZ+0.13, winW, 0.05, 0.04)
 			mapoAddBox(p.wall, wx, winY+winH*0.5+0.14, frontZ+0.12, winW+0.28, 0.16, 0.18)
 			mapoAddBox(p.wall, wx, winY-winH*0.5-0.10, frontZ+0.12, winW+0.24, 0.10, 0.20)

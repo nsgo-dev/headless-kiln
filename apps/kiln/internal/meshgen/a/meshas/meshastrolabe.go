@@ -325,7 +325,6 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 	totalTris := 0
 	for _, b := range builders {
 		totalVerts += len(b.pos)
-		totalTris += len(b.idx) / 3
 		for _, v := range b.pos {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {
@@ -425,6 +424,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 			MaterialID: nextID,
 			Material:   slot.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		matNames = append(matNames, slot.name)
 		nextID++
 	}

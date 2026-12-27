@@ -1180,7 +1180,7 @@ func mpypbBuildNYC(b *mpypbBuilder, opts mpypbOptions, rng *mpypbRNG) {
 
 	// Flat cantilevered aluminum canopy fascia with wrap-around backlit transom sign panels.
 	canopyMidY := bodyTopY + canopyH*0.5
-	b.trim.addBox(mpypbTranslate(0, canopyMidY, 0), w+0.06, canopyH, d+0.06)
+	b.trim.addBox(mpypbTranslate(0, canopyMidY, 0), w+0.06, canopyH-0.006, d+0.06) // ends inside the cap and the lip
 	// Brushed aluminum top rain cap & bottom soffit lip.
 	b.frame.addBox(mpypbTranslate(0, h-0.016, 0), w+0.09, 0.032, d+0.09)
 	b.frame.addBox(mpypbTranslate(0, bodyTopY+0.012, 0), w+0.07, 0.024, d+0.07)

@@ -604,8 +604,8 @@ func mdnbBuildStraightBench(mp *mdnbParts, width, seatDepth, seatY, backH, zFron
 	for i := 0; i < channels; i++ {
 		cx := -width*0.5 + (float64(i)+0.5)*chW
 		// Slightly convex ribbed cushion per channel.
-		mdnbAddBox(mp.upholstery, cx, tuftMidY, zBackCenter, chW*0.92, tuftH, 0.10)
-		mdnbAddCylinder(mp.upholstery, cx, zBackCenter-zSign*0.032, tuftBottom+0.01, tuftTop-0.01, chW*0.44, chW*0.44, 10, true, true)
+		mdnbAddBox(mp.upholstery, cx, tuftMidY, zBackCenter-zSign*0.005, chW*0.92, tuftH, 0.09)
+		mdnbAddCylinder(mp.upholstery, cx, zBackCenter-zSign*0.036, tuftBottom+0.01, tuftTop-0.01, chW*0.44, chW*0.44, 10, true, true)
 	}
 
 	// Headrest roll at top of backrest.

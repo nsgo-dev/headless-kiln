@@ -588,7 +588,7 @@ func mfplBuildVictorian(cfg mfplNormalizedOpts, rng *mfplRNG) []*mfplSubmesh {
 	boxBackZ := zBack + D*0.20
 
 	// Solid masonry/marble backing behind the surround.
-	mfplAddBox(marble, -surroundHalfW, hearthH, zBack, surroundHalfW, mantelTopY-shelfH, boxBackZ)
+	mfplAddBox(marble, -surroundHalfW+0.01, hearthH, zBack+0.01, surroundHalfW-0.01, mantelTopY-shelfH-0.01, boxBackZ)
 	// Tiled firebox inner frame.
 	mfplAddBox(tile, -tileHalfW, hearthH, boxBackZ, -openHalfW, friezeY0, zFront-0.04)
 	mfplAddBox(tile, openHalfW, hearthH, boxBackZ, tileHalfW, friezeY0, zFront-0.04)

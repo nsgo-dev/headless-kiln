@@ -1434,7 +1434,7 @@ func mblrBuild(opts mblrOptions) (*scenemodel.Built, mblrReport, error) {
 			Material:   e.mat,
 		})
 		totalVerts += len(e.mesh.positions)
-		totalTris += len(e.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

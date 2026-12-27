@@ -422,7 +422,7 @@ func mgalnBuild(opts mgalnOptions) (*scenemodel.Built, mgalnReport, error) {
 		})
 		matNames = append(matNames, mats[i].Name)
 		totalVerts += len(sub.positions)
-		totalTris += len(sub.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

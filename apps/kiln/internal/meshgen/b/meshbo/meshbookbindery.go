@@ -829,8 +829,8 @@ func mbkbdAddTrestleTable(b *mbkbdBuilder, w, d, h float64) float64 {
 	legX := w * 0.36
 	trestleThick := mbkbdClamp(w*0.055, 0.045, 0.085)
 
-	// Thick plank oak tabletop.
-	mbkbdAddBox(&b.oak, 0, h-topThick*0.5, 0, w, topThick, d)
+	// Thick plank oak tabletop, its ends inside the cleats.
+	mbkbdAddBox(&b.oak, 0, h-topThick*0.5, 0, w-0.004, topThick, d)
 	// Breadboard end cleats.
 	mbkbdAddBox(&b.oakDark, -w*0.5+0.03, h-topThick*0.5, 0, 0.06, topThick+0.004, d+0.006)
 	mbkbdAddBox(&b.oakDark, w*0.5-0.03, h-topThick*0.5, 0, 0.06, topThick+0.004, d+0.006)

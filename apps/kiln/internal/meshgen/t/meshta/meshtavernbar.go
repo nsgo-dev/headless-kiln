@@ -601,7 +601,7 @@ func mtvbBuildMedievalBackbar(s *mtvbSlots, w, d, h float64, rng *rand.Rand) {
 	rackZ := -d*0.5 - 1.08
 
 	// Back plank wall.
-	s.woodTrim.addBox([3]float64{0, rackH * 0.5, rackZ - rackD*0.5 + 0.02}, [3]float64{rackW, rackH, 0.04}, 0)
+	s.woodTrim.addBox([3]float64{0, rackH * 0.5, rackZ - rackD*0.5 + 0.024}, [3]float64{rackW, rackH, 0.04}, 0)
 	// Side uprights & middle divider.
 	dividers := 3
 	if rackW >= 3.0 {

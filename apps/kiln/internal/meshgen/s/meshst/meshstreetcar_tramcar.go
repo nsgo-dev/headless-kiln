@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -502,7 +503,7 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
-				Indices:   g.mesh.indices,
+				Indices:   authorwinding.WithArea(g.mesh.positions, g.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

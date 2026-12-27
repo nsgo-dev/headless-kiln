@@ -362,7 +362,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 			Material:   mat,
 		})
 		totalVerts += len(s.builder.pos)
-		totalTris += len(s.builder.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

@@ -865,7 +865,7 @@ func mtprBuildWiretap(b *mtprBuckets, rng *mtprRNG, stand bool) {
 	}
 
 	// Compact brushed silver Nagra aluminum body & dark bottom/side trim.
-	b.cabinet.addBox(0, baseY+bodyH*0.5, 0, bodyW, bodyH, bodyD)
+	b.cabinet.addBox(0, baseY+bodyH*0.5-0.001, 0, bodyW, bodyH-0.002, bodyD)
 	b.aluminum.addBox(0, baseY+bodyH-0.006, 0, bodyW-0.010, 0.012, bodyD-0.010)
 	b.aluminum.addBox(0, baseY+bodyH*0.45, bodyD*0.5+0.002, bodyW-0.012, bodyH*0.82, 0.008)
 

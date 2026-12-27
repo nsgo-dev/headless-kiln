@@ -209,6 +209,18 @@ func areaVolume(a, b, c math3d.Vec3) (area, volume float64) {
 	return 0.5 * math.Sqrt(nx*nx+ny*ny+nz*nz), (ax*(by*cz-bz*cy) + ay*(bz*cx-bx*cz) + az*(bx*cy-by*cx)) / 6
 }
 
+// HasArea reports whether the triangle abc, in metres, has an area; one that has none, or a corner that is not finite, is what ModelTopology.DegenerateTriangles counts.
+func HasArea(a, b, c math3d.Vec3) bool {
+	if !finite(a) || !finite(b) || !finite(c) {
+		return false
+	}
+	if qa, qb, qc := scenecore5.QuantizeWorld(a), scenecore5.QuantizeWorld(b), scenecore5.QuantizeWorld(c); qa == qb || qb == qc || qc == qa {
+		return false
+	}
+	area, _ := areaVolume(a, b, c)
+	return area >= modelDegenerateArea
+}
+
 func finite(v math3d.Vec3) bool {
 	s := float64(v.X) + float64(v.Y) + float64(v.Z)
 	return !math.IsNaN(s) && !math.IsInf(s, 0)

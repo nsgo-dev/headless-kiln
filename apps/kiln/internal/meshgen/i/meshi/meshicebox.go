@@ -777,7 +777,7 @@ func mibxBuildAntique(w, d, h, open float64, rng *mibxRNG, p *mibxParts) {
 	p.oak.addBox(0, floorTop+inH*0.5, backZ+wallT*0.5, w, inH, wallT)
 	for _, side := range []float64{-1, 1} {
 		sx := side * (w*0.5 - wallT*0.5)
-		p.oak.addBox(sx, floorTop+inH*0.5, 0, wallT, inH, d)
+		p.oak.addBox(sx, floorTop+inH*0.5, -0.002, wallT, inH, d-0.004)
 
 		// Frame-and-panel oak side relief (top/mid/bottom rails + recessed panel molding).
 		faceX := side * (w*0.5 + 0.006)
@@ -799,7 +799,7 @@ func mibxBuildAntique(w, d, h, open float64, rng *mibxRNG, p *mibxParts) {
 	topRailH := 0.048
 	botRailH := 0.036
 	for _, side := range []float64{-1, 1} {
-		p.oakTrim.addBox(side*(w*0.5-stileW*0.5), floorTop+inH*0.5, frontZ-0.016, stileW, inH, 0.032)
+		p.oakTrim.addBox(side*(w*0.5-stileW*0.5+0.001), floorTop+inH*0.5, frontZ-0.016, stileW, inH, 0.032)
 	}
 	p.oakTrim.addBox(0, ceilBot-topRailH*0.5, frontZ-0.016, w-stileW*2, topRailH, 0.032)
 	p.oakTrim.addBox(0, divY, frontZ-0.016, w-stileW*2, divH, 0.032)

@@ -1687,7 +1687,7 @@ func macmpBuild(opts macmpOptions) (*scenemodel.Built, macmpReport, error) {
 		})
 		matNames = append(matNames, e.mat.Name)
 		totalVerts += len(e.mesh.positions)
-		totalTris += len(e.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

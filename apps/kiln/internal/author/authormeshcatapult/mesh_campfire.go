@@ -1235,7 +1235,7 @@ func BuildMeshCampfireBuilt(opts MeshCampfireOptions) (*scenemodel.Built, MeshCa
 		})
 		matNames = append(matNames, sl.mat.Name)
 		totalVert += len(sl.mesh.pos)
-		totalTris += len(sl.mesh.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("root")

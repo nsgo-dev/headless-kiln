@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -511,7 +512,7 @@ func mminBuild(opts mminOptions) (*scenemodel.Built, mminReport, error) {
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
-				Indices:   s.mesh.indices,
+				Indices:   authorwinding.WithArea(s.mesh.positions, s.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -805,8 +806,8 @@ func mminBuildClaymore(cfg mminNormalizedOpts, rng *mminRNG, b *mminBuckets) {
 	// Slightly protruding front hazard stripe across the convex face.
 	mminAddCurvedSlab(b.hazard, bodyY+0.012, arcSpan*0.84, 0.016, 0.006, curveDepth*0.88, 10)
 	// Top and bottom reinforced bevel ribs.
-	mminAddCurvedSlab(b.hardware, bodyY+bodyH*0.5-0.006, arcSpan*1.01, 0.012, bodyT+0.006, curveDepth, 12)
-	mminAddCurvedSlab(b.hardware, bodyY-bodyH*0.5+0.006, arcSpan*1.01, 0.012, bodyT+0.006, curveDepth, 12)
+	mminAddCurvedSlab(b.hardware, bodyY+bodyH*0.5-0.0055, arcSpan*1.01, 0.012, bodyT+0.006, curveDepth, 12)
+	mminAddCurvedSlab(b.hardware, bodyY-bodyH*0.5+0.0055, arcSpan*1.01, 0.012, bodyT+0.006, curveDepth, 12)
 
 	// Top central peep sight (two raised sight ears with a viewing notch between them).
 	topY := bodyY + bodyH*0.5

@@ -1326,7 +1326,7 @@ func (b *msltwBuilder) finalize(opts msltwOptions) (*scenemodel.Built, msltwRepo
 		})
 		matNames = append(matNames, bk.name)
 		totalVerts += len(bk.positions)
-		totalTris += len(bk.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

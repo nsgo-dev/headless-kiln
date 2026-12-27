@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -628,7 +629,7 @@ func (b *mcrnBuilder) Mesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.WithArea(b.positions, b.indices),
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1264,7 +1265,7 @@ func mtntAssembleBuilt(b *mtntBuilder, style string, colors mtntColors) (*scenem
 				Positions: pb.positions,
 				Normals:   pb.normals,
 				UVs:       pb.uvs,
-				Indices:   pb.indices,
+				Indices:   authorwinding.WithArea(pb.positions, pb.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1272,7 +1273,7 @@ func mtntAssembleBuilt(b *mtntBuilder, style string, colors mtntColors) (*scenem
 		})
 		matNames = append(matNames, matDefs[i].Name)
 		totalVerts += len(pb.positions)
-		totalTris += len(pb.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

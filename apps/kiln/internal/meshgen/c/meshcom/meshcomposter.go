@@ -1564,7 +1564,7 @@ func mcmpComposterBuildScene(opts mcmpComposterOptions) (*scenemodel.Built, mcmp
 		nextID++
 
 		totalVerts += len(sl.mesh.positions)
-		totalTris += len(sl.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range sl.mesh.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

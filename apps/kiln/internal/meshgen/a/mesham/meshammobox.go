@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1442,7 +1443,7 @@ func mamoBuildScene(opts mamoOptions) (*scenemodel.Built, mamoReport, error) {
 				Positions: d.sub.positions,
 				Normals:   d.sub.normals,
 				UVs:       d.sub.uvs,
-				Indices:   d.sub.indices,
+				Indices:   authorwinding.WithArea(d.sub.positions, d.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

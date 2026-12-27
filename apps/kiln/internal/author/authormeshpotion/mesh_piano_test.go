@@ -234,3 +234,16 @@ func TestBuildPianoValidationErrors(t *testing.T) {
 		t.Fatalf("expected error for blank output path")
 	}
 }
+
+func TestGrandContourDoesNotDoubleBack(t *testing.T) {
+	for _, inset := range []float64{0, 0.04} {
+		pts := mpnoGrandContour(-0.76, 0.76, 0.81, -1.1, inset, 24)
+		for i, b := range pts {
+			a, c := pts[(i+len(pts)-1)%len(pts)], pts[(i+1)%len(pts)]
+			ux, uz, vx, vz := b[0]-a[0], b[1]-a[1], c[0]-b[0], c[1]-b[1]
+			if cos := (ux*vx + uz*vz) / (math.Hypot(ux, uz) * math.Hypot(vx, vz)); !(cos > -0.9) {
+				t.Errorf("inset %g: the outline turns back on itself at point %d, %v", inset, i, b)
+			}
+		}
+	}
+}

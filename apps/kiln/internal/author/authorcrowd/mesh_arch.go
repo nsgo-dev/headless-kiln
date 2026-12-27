@@ -797,13 +797,6 @@ func marcBuildSciFi(cfg marcNormalizedOpts, body, trim *marcMeshBuf) {
 		s0 := stations[i]
 		s1 := stations[i+1]
 
-		body.addExtrudedQuad2D([4][2]float64{
-			s0.inPt,
-			s0.outPt,
-			s1.outPt,
-			s1.inPt,
-		}, -D*0.5, D*0.5)
-
 		// Compute inward offset for glowing energy rim along the aperture.
 		lerpPt := func(a, b [2]float64, frac float64) [2]float64 {
 			return [2]float64{a[0] + (b[0]-a[0])*frac, a[1] + (b[1]-a[1])*frac}
@@ -814,6 +807,13 @@ func marcBuildSciFi(cfg marcNormalizedOpts, body, trim *marcMeshBuf) {
 		}
 		g0 := lerpPt(s0.inPt, s0.outPt, frac)
 		g1 := lerpPt(s1.inPt, s1.outPt, frac)
+		// The frame begins inside the rim, so the two share no plane along the aperture.
+		body.addExtrudedQuad2D([4][2]float64{
+			lerpPt(s0.inPt, s0.outPt, frac*0.5),
+			s0.outPt,
+			s1.outPt,
+			lerpPt(s1.inPt, s1.outPt, frac*0.5),
+		}, -D*0.5, D*0.5)
 		// Slightly proud of front/back faces so the energy rim reads clearly.
 		trim.addExtrudedQuad2D([4][2]float64{
 			s0.inPt,

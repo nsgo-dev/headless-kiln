@@ -1547,7 +1547,7 @@ func mgswAddSphere(s *mgswSubmesh, c mgswVec3, r float64, segs, rings int) {
 		phi := -math.Pi*0.5 + math.Pi*float64(i)/float64(rings)
 		prof[i] = mgswProfilePt{
 			y: r * math.Sin(phi),
-			r: math.Max(1e-5, r*math.Cos(phi)),
+			r: math.Max(1e-4, r*math.Cos(phi)), // a pole wide enough for its cap to have an area
 		}
 	}
 	tmp := &mgswSubmesh{}

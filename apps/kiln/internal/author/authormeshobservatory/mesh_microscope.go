@@ -486,7 +486,6 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 			continue
 		}
 		totalVerts += len(bk.sm.positions)
-		totalTris += len(bk.sm.indices) / 3
 		matNames[nextID] = bk.name
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
@@ -499,6 +498,7 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 			MaterialID: nextID,
 			Material:   bk.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

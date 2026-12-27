@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1412,7 +1413,7 @@ func micbkBuild(opts micbkOptions) (*scenemodel.Built, micbkReport, error) {
 			Positions: sm.positions,
 			Normals:   sm.normals,
 			UVs:       sm.uvs,
-			Indices:   sm.indices,
+			Indices:   authorwinding.WithArea(sm.positions, sm.indices),
 		}
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
@@ -1429,7 +1430,7 @@ func micbkBuild(opts micbkOptions) (*scenemodel.Built, micbkReport, error) {
 		})
 		matNames = append(matNames, spec.name)
 		totalVerts += len(sm.positions)
-		totalTris += len(sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	for axis := range 3 {

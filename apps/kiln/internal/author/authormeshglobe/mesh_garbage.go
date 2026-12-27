@@ -507,7 +507,7 @@ func BuildMeshGarbage(opts MeshGarbageOptions) (*scenemodel.Built, MeshGarbageRe
 		})
 		matNames = append(matNames, sl.name)
 		totalVerts += len(sl.builder.pos)
-		totalTris += len(sl.builder.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

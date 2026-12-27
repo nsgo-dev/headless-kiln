@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -832,7 +833,7 @@ func movnBuildRange(opts movnOptions, rng *movnRNG, mp *movnParts) {
 	// Upper front control console & top deck.
 	ctrlH := bodyH - cavTop
 	mp.body.addBox(0, cavTop+ctrlH*0.5, 0, cavW, ctrlH, d)
-	mp.iron.addBox(0, bodyH-0.012, 0.02, w*0.94, 0.024, d*0.86)
+	mp.iron.addBox(0, bodyH-0.011, 0.02, w*0.94, 0.026, d*0.86)
 	// Chrome trim strip under control knobs.
 	mp.chrome.addBox(0, cavTop+0.012, d*0.5+0.008, w*0.96, 0.014, 0.014)
 	// Five rotary control knobs (4 burners + oven temp).
@@ -1387,7 +1388,7 @@ func movnBuildScene(opts movnOptions) (*scenemodel.Built, movnResult, error) {
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.WithArea(e.sm.positions, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

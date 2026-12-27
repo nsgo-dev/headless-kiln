@@ -1052,9 +1052,8 @@ func mpnoGrandContour(xLeft, xRight, zFront, zBack, inset float64, curveSegs int
 	// Sweeps inward (concave S-curve) then rounds smoothly into the tail semicircle.
 	pts := make([][2]float64, 0, curveSegs+12)
 
-	// Start at front-left corner (bass cheek), go straight back along -X spine.
+	// Start at front-left corner (bass cheek), go straight back along -X spine to where the tail arc starts.
 	pts = append(pts, [2]float64{xLeft + inset, zFront - inset})
-	pts = append(pts, [2]float64{xLeft + inset, zBack + 0.18*l + inset*0.5})
 
 	// Rounded tail arc from left spine around -Z to the bentside tangent.
 	tailCX := xLeft + 0.30*w
@@ -1565,8 +1564,9 @@ func mpnoBuildHarpsichord(cfg mpnoNormalizedOpts, rng *mpnoRNG, ms *mpnoMeshes) 
 
 	// Painted Baroque wing body & gilded upper/lower molding bands.
 	mpnoAddExtrudedContour(ms.body, outer, caseBot, caseTop, true, false, nil)
-	mpnoAddExtrudedContour(ms.brass, outer, caseBot, caseBot+0.018, false, false, nil)
-	mpnoAddExtrudedContour(ms.brass, outer, caseTop-0.018, caseTop, false, false, nil)
+	bands := mpnoHarpsichordContour(xLeft, xRight, zKeyBack, zBack, -0.002, segs)
+	mpnoAddExtrudedContour(ms.brass, bands, caseBot, caseBot+0.018, false, false, nil)
+	mpnoAddExtrudedContour(ms.brass, bands, caseTop-0.018, caseTop, false, false, nil)
 
 	// Soundboard floor, crimson felt jackrail & ornamental rosette, and brass string choir.
 	sbY := caseBot + (caseTop-caseBot)*0.55

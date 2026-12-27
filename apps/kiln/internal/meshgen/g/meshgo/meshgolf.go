@@ -936,7 +936,7 @@ func mglfBuildMinigolf(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mg
 	railW := 0.08
 
 	// Lane rubber foundation and turf carpet.
-	mglfAddBox(rubber, mglfVec3{0, 0.02, 0}, mglfVec3{laneLen + 0.16, 0.04, laneW + 0.16})
+	mglfAddBox(rubber, mglfVec3{0, 0.021, 0}, mglfVec3{laneLen + 0.14, 0.038, laneW + 0.14})
 	mglfAddBox(turf, mglfVec3{0, deckH - 0.01, 0}, mglfVec3{laneLen, 0.02, laneW})
 
 	// Raised wooden perimeter bumper rails.

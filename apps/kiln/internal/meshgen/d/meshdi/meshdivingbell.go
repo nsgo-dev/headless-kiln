@@ -1448,7 +1448,7 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 		})
 		matNames = append(matNames, sd.mat.Name)
 		totalVerts += len(sd.sub.positions)
-		totalTris += len(sd.sub.indices) / 3
+		totalTris += len(sceneParts[len(sceneParts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

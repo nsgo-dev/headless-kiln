@@ -1551,7 +1551,7 @@ func mcrsBuild(opts mcrsOptions) (*scenemodel.Built, mcrsReport, error) {
 			Material:   mats[i],
 		})
 		totalVerts += len(sm.positions)
-		totalTris += len(sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

@@ -956,9 +956,9 @@ func mschbAddBoardingDoor(b *mschbBuilder, x, z0, z1, yBot, yTop float64) {
 	for _, offset := range []float64{-dz * 0.25, dz * 0.25} {
 		lz := cz + offset
 		// Upper glass pane.
-		b.glass.addBox(x-0.018, yBot+dy*0.72, lz, 0.018, dy*0.42, halfLeaf)
+		b.glass.addBox(x-0.020, yBot+dy*0.72, lz, 0.018, dy*0.42, halfLeaf)
 		// Lower glass pane.
-		b.glass.addBox(x-0.018, yBot+dy*0.26, lz, 0.018, dy*0.36, halfLeaf)
+		b.glass.addBox(x-0.020, yBot+dy*0.26, lz, 0.018, dy*0.36, halfLeaf)
 	}
 	// Center rubber weatherstrip and horizontal crossbar.
 	b.rubber.addBox(x-0.022, cy, cz, 0.024, dy, 0.045)

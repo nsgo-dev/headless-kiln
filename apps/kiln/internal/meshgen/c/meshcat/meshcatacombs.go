@@ -1289,7 +1289,7 @@ func mctcBuildStairs(opts mctcOptions, rng *mctcRNG, bufs *mctcBuffers) {
 
 	// Top landing at zStart - landingLen .. zStart, height = totalDrop + 0.14.
 	topY := totalDrop + 0.14
-	bufs.floor.addBox(0, topY*0.5, zStart-landingLen*0.5, innerW+wallThick*2, topY, landingLen)
+	bufs.floor.addBox(0, topY*0.5, zStart-landingLen*0.5, innerW+0.02, topY, landingLen)
 	mctcAddFlagstoneFloor(&bufs.floor, -halfW, halfW, zStart-landingLen, zStart, topY-0.12, 0.12, rng)
 
 	// Stepped descending treads supported by solid masonry beneath down to y = 0.
@@ -1301,7 +1301,7 @@ func mctcBuildStairs(opts mctcOptions, rng *mctcRNG, bufs *mctcBuffers) {
 		wear := rng.rangeF(-0.008, 0.008)
 		h := math.Max(0.10, treadTop+wear)
 		// Solid stair foundation block.
-		bufs.floor.addBox(0, h*0.5, cz, innerW+wallThick*2, h, stepRun+0.01)
+		bufs.floor.addBox(0, h*0.5, cz, innerW+0.02, h, stepRun+0.01)
 		// Worn stone tread nosing cap.
 		bufs.floor.addBox(0, h+0.02, cz+0.015, innerW-0.06, 0.045, stepRun+0.03)
 	}

@@ -1106,7 +1106,7 @@ func mbmfBuildScene(opts mbmfOptions) (*scenemodel.Built, mbmfResult, error) {
 		nextID++
 		matNames = append(matNames, sl.spec.name)
 		totalVerts += len(sl.sub.positions)
-		totalTris += len(sl.sub.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range sl.sub.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

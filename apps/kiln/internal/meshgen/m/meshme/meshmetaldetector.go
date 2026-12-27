@@ -951,7 +951,7 @@ func mmtdBuildHandheld(rig *mmtdRig, opts mmtdOptions, rng *rand.Rand) {
 func mmtdBuildMinesweeper(rig *mmtdRig, opts mmtdOptions, rng *rand.Rand) {
 	// Ruggedized tactical field cradle / case base grounded on y=0.
 	mmtdAddBox(rig.darkTrim, 0, 0.045, -0.10, 0.34, 0.09, 0.44)
-	mmtdAddBox(rig.housing, 0, 0.055, -0.10, 0.30, 0.07, 0.40)
+	mmtdAddBox(rig.housing, 0, 0.058, -0.10, 0.30, 0.07, 0.40)
 	// Cradle riser posts holding the tactical boom.
 	mmtdAddCylinder(rig.metal, mmtdVec3{-0.11, 0.09, -0.04}, mmtdVec3{-0.03, 0.52, -0.04}, 0.014, 0.014, 10, true, true)
 	mmtdAddCylinder(rig.metal, mmtdVec3{0.11, 0.09, -0.04}, mmtdVec3{0.03, 0.52, -0.04}, 0.014, 0.014, 10, true, true)

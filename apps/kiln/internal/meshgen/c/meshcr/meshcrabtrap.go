@@ -439,7 +439,7 @@ func mcrptBuild(opts mcrptOptions) (*scenemodel.Built, mcrptReport, error) {
 		})
 		matNames = append(matNames, e.mat.Name)
 		totalVerts += len(e.sm.positions)
-		totalTris += len(e.sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	if len(parts) == 0 {

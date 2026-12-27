@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -385,7 +386,7 @@ func mtreMakePart(sm *mtreSubmesh, meshID, matID uint32, mat scenemodel.Material
 		Positions: sm.positions,
 		Normals:   sm.normals,
 		UVs:       sm.uvs,
-		Indices:   sm.indices,
+		Indices:   authorwinding.WithArea(sm.positions, sm.indices),
 	}
 	var vcolors []math3d.Vec4
 	if cfg.windColors {

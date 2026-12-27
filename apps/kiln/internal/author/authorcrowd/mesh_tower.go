@@ -1356,7 +1356,7 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 		matNames[nextID] = spec.name
 		usedMats = append(usedMats, spec.name)
 		totalVerts += len(buf.positions)
-		totalTris += len(buf.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

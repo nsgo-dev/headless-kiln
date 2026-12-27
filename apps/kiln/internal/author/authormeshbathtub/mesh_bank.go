@@ -913,7 +913,7 @@ func mbankBuildArtDeco(cfg mbankNormalizedOpts, rng *mbankRNG, stone, metal, gol
 	y2 := y1 + tier1H
 	mbankAddBox(stone, 0, y2+tier2H*0.5, -D*0.03, W*0.76, tier2H, D*0.76)
 	y3 := y2 + tier2H
-	mbankAddBox(stone, 0, y3+crownH*0.5, -D*0.05, W*0.52, crownH, D*0.54)
+	mbankAddBox(stone, 0, y3+crownH*0.5-0.01, -D*0.05, W*0.52, crownH-0.02, D*0.54)
 	// Gilded brass setback cornice bands.
 	mbankAddBox(gold, 0, y2, 0, W*0.96, 0.24, D*0.94)
 	mbankAddBox(gold, 0, y3, -D*0.03, W*0.78, 0.22, D*0.78)

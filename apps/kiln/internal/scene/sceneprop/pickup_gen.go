@@ -1136,11 +1136,12 @@ func buildPickupKeycard(body, chip, trim, emissive *pickupMeshBuilder, s float64
 	slotY1 := 0.132 * s
 	slotHalfW := 0.026 * s
 
-	// Build card body around the real lanyard slot through-hole.
-	body.AddBox(-w*0.5, w*0.5, 0, slotY0, -t*0.5, t*0.5)
-	body.AddBox(-w*0.5, -slotHalfW, slotY0, slotY1, -t*0.5, t*0.5)
-	body.AddBox(slotHalfW, w*0.5, slotY0, slotY1, -t*0.5, t*0.5)
-	body.AddBox(-w*0.5, w*0.5, slotY1, h, -t*0.5, t*0.5)
+	// Build card body around the real lanyard slot through-hole, its edges inside the rails.
+	inset := 0.002 * s
+	body.AddBox(-w*0.5, w*0.5, inset, slotY0-inset, -t*0.5, t*0.5)
+	body.AddBox(-w*0.5, -slotHalfW, slotY0-inset, slotY1+inset, -t*0.5, t*0.5)
+	body.AddBox(slotHalfW, w*0.5, slotY0-inset, slotY1+inset, -t*0.5, t*0.5)
+	body.AddBox(-w*0.5, w*0.5, slotY1+inset, h-inset, -t*0.5, t*0.5)
 
 	// Metallic rarity-tuned outer bezel rails around the card perimeter and lanyard slot.
 	rail := 0.007 * s

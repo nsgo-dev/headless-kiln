@@ -1791,7 +1791,7 @@ func BuildMeshBarn(opts MeshBarnOptions) (*scenemodel.Built, MeshBarnReport, err
 		matNames[nextID] = spec.name
 		usedMats = append(usedMats, spec.name)
 		totalVerts += len(buf.positions)
-		totalTris += len(buf.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

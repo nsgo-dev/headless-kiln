@@ -692,7 +692,8 @@ func mpyrAddMayanStaircase(bs *mpyrBuilderSet, dir int, baseHalf, topHalf, y0, y
 		zBack := topHalf * 0.85
 		zCenter := (zFront + zBack) * 0.5
 		zHalf := math.Max((zFront-zBack)*0.5, stepH*0.6)
-		placeBox(&bs.stoneDark, 0, sy0+stepH*0.5, zCenter, halfW, stepH*0.5, zHalf)
+		// Just under the full rise, so no tread shares the plane of a terrace top.
+		placeBox(&bs.stoneDark, 0, sy0+stepH*0.5-0.005, zCenter, halfW, stepH*0.5-0.005, zHalf)
 	}
 
 	// Flanking sloped alfarda balustrades

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -439,7 +440,7 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.WithArea(sub.positions, sub.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -447,7 +448,7 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 		})
 		usedMats = append(usedMats, spec.name)
 		totalVerts += len(sub.positions)
-		totalTris += len(sub.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

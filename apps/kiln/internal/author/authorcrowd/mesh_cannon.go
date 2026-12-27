@@ -1426,7 +1426,7 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 		matNames[nextID] = bk.name
 		usedMats = append(usedMats, bk.name)
 		totalVerts += len(bk.positions)
-		totalTris += len(bk.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 
