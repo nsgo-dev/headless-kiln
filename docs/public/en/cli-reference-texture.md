@@ -23,7 +23,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
 | `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb, .gltf, .obj, .cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
-| `-bump float` | `-1` | optional micro-normal bump strength override (>= 0) |
+| `-bump float` |  | optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on) |
 | `-color #rrggbb` |  | optional hex base color override #rrggbb for a -preset |
 | `-crevice-grime float` | `-1` | optional crevice grime intensity in \[0, 1\], where -ao is dark or -curvature is concave or, without either, in the hollows of the texture's own height |
 | `-curvature file` |  | optional input baked curvature PNG file |
@@ -31,6 +31,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-from image` |  | make the maps from a photo or generated image (PNG or JPEG) instead of a preset: centre-cropped and resampled to -size (default each side rounded down to a power of two), blended with wrapped copies so it tiles, with height, normal, roughness (-roughness, default 0.55,0.9) and AO derived from its high-passed luminance |
 | `-grime-color #rrggbb` |  | optional hex crevice grime color override #rrggbb |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list the presets and exit |
 | `-maps-dir directory` |  | optional directory to also save standalone PNG maps and \*.material.yaml when exporting a .glb |
 | `-margin texels` | `4` | UV island dilation border in texels (0..64) for -bake-3d |
 | `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] for a -preset |
@@ -40,23 +41,24 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
 | `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb file when a model input is given |
 | `-palette file` |  | fail on any colour the \*.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex file, in place of the texture file's palette key |
-| `-preset preset` | `brushed-metal` | procedural surface preset used without a \*.texture.yaml: brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon, concrete, bark, sand-ripples, hex-scifi |
+| `-preset preset` | `brushed-metal` | procedural surface preset used without a \*.texture.yaml (-list describes some): brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon, concrete, bark, sand-ripples, hex-scifi, clay-brick, slate-cobble, nailed-planks, mossy-bark, formed-concrete, asphalt, steel-panel, rust, linen, desert-sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
 | `-preview file` |  | optional studio PBR preview PNG file |
 | `-roughness min,max` |  | optional roughness min,max range override in \[0, 1\] for a -preset |
-| `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0) |
+| `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0), a whole number 1..16 for the presets from clay-brick on |
 | `-seam-blend fraction` | `0.5` | with -from, the fraction of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges) |
 | `-seed seed` |  | deterministic random seed |
-| `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096 (a \*.texture.yaml's size when not given) |
+| `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a \*.texture.yaml's size when not given) |
 | `-smart-material preset` |  | built-in 3D smart material preset for -bake-3d: worn-metal, mossy-stone, snowy-rock, muddy-prop |
 | `-strip strip` |  | map the model's faces onto this strip of a \*.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size |
 | `-tile-preview file` |  | also write the base colour tiled 3x3 to this PNG file, at most 1536 px a side, to show any seam |
 | `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |
 | `-triplanar` |  | write uv: {triplanar: true, scale} into the \*.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs |
+| `-wear amount` |  | weathering, grime and roughness amount in \[0, 1\] of the presets from clay-brick on; the others take -edge-wear and -crevice-grime |
 | `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
 ## kiln texpack
 
-Pack PBR texture channels (ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo and alpha), convert DirectX/OpenGL normal maps and dilate alpha seams.
+Pack PBR texture channels (ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo and alpha) into one PNG, or resize an image.
 
 ```sh
 kiln texpack [flags]
@@ -70,19 +72,16 @@ kiln texpack [flags]
 | `-ao source` |  | ambient occlusion source for -preset (defaults to 1.0) |
 | `-b source` |  | blue channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
 | `-detail source` |  | detail mask source for -preset unity-mask (defaults to 1.0) |
-| `-dilate N` |  | extend non-transparent island RGB outward by N pixels into transparent background to prevent mipmap seams |
-| `-flip-y` |  | invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps |
+| `-dilate N` |  | extend the RGB of the packed image's non-transparent islands outward by N pixels into the transparent background to prevent mipmap seams |
 | `-g source` |  | green channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
-| `-in file` |  | input image file for standalone -dilate, -size or -pow2 processing |
+| `-in file` |  | image file to resize alone with -size or -pow2, without packing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic source` |  | metallic source for -preset (defaults to 0.0) |
-| `-normal file` |  | input normal map file to convert (excludes channel packing flags and -preset), or the detail normal map of -preset hdrp-detail |
-| `-normal-strength factor` | `1` | scale normal XY tangent slope by factor (>= 0) and re-normalize; 0 flattens to (0,0,1) |
+| `-normal file` |  | detail normal map file for -preset hdrp-detail |
 | `-o file` |  | output PNG file (required) |
 | `-pow2` |  | round output width and height up to the next power of two |
 | `-preset preset` |  | PBR channel packing preset: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), mra (R=Metallic, G=Roughness, B=AO), unity-mask (HDRP: R=Metallic, G=AO, B=Detail, A=~Roughness), unity-urp (RGB=Metallic, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X) |
 | `-r source` |  | red channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
-| `-renormalize` |  | re-normalize every normal pixel to unit length 1.0 |
 | `-roughness source` |  | roughness source for -preset (defaults to 1.0) |
 | `-size N\|WxH` |  | output size N\|WxH (defaults to the largest input image size) |
 | `-smoothness source` |  | smoothness or gloss source for -preset in place of -roughness, which it is the inverse of |
@@ -200,7 +199,7 @@ kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-strict` |  | in -mode check with -target > 0, exit non-zero if any non-degenerate island is outside -tolerance |
 | `-target px/m` |  | target texel density in px/m (required for -mode set and -strict) |
 | `-tex-size pixels` | `1024` | reference texture pixels per side (e.g. 512, 1024, 2048, 4096) |
-| `-tolerance tolerance` | `0.2` | relative tolerance in \[0, 1) around -target (default 0.2 = ±20%) |
+| `-tolerance tolerance` |  | relative tolerance in \[0, 1) around -target (default 0.2 = ±20%) |
 
 ## kiln texblur
 
@@ -333,7 +332,7 @@ kiln texao [flags] <heightmap-image>
 | --- | --- | --- |
 | `-bias threshold` | `0.05` | minimum horizon elevation threshold to avoid self-shadowing (0..0.9) |
 | `-dirs directions` | `16` | number of equally-spaced 2D ray directions (4..32) |
-| `-gamma gamma` | `1` | output contrast gamma (>0) |
+| `-exponent exponent` | `1` | exponent of the output (>0; >1 darkens the occlusion) |
 | `-height-scale scale` | `8` | vertical relief scale in pixels (>0) |
 | `-in file` |  | input file (the same as the argument) |
 | `-invert` |  | output inverted cavity mask where deep crevices are bright white |
@@ -355,7 +354,7 @@ kiln texroughness [flags] <input-image>
 | --- | --- | --- |
 | `-contrast contrast` | `1` | roughness signal contrast (>0) |
 | `-edge-polish bias` | `-0.15` | Sobel edge roughness bias (-1..1; negative polishes worn edges, positive roughens chipped edges) |
-| `-gamma gamma` | `1` | roughness signal gamma (>0) |
+| `-exponent exponent` | `1` | exponent of the roughness signal (>0; >1 lowers its middle) |
 | `-gloss` |  | output inverted glossiness (1 - roughness) for specular-gloss workflows |
 | `-in file` |  | input file (the same as the argument) |
 | `-invert-luma` | `true` | invert Rec.709 luminance so darker crevices are rougher and brighter highlights are smoother |
@@ -541,7 +540,7 @@ kiln texcrop [flags] <input-image>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-align alignment` | `center` | sprite alignment inside padded canvas: center, top-left, or bottom-center |
-| `-auto` | `true` | auto-trim empty margins (default true unless an explicit -x/-y/-width/-height crop rectangle is given) |
+| `-auto` |  | auto-trim empty margins (default true unless an explicit -x/-y/-width/-height crop rectangle is given) |
 | `-bg-color color` | `transparent` | padded margin fill color: transparent, #RRGGBB, or #RRGGBBAA |
 | `-even` |  | pad the output canvas to even width and height, before -pow2 |
 | `-height pixels` |  | explicit crop height in pixels (>0; disables -auto) |
@@ -697,30 +696,6 @@ kiln texmosaic [flags] <input.png>
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi jitter |
 | `-shape shape` | `voronoi` | mosaic cell shape: voronoi, hex, triangle, or diamond |
 | `-wrap` |  | wrap cells periodically across image edges for seamless tileable textures |
-
-## kiln texswirl
-
-Apply smooth bilinear UV distortion warps (swirl, bulge/pinch, ripple, or barrel lens) to a PNG image.
-
-```sh
-kiln texswirl [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle angle` | `180` | peak vortex twist angle in degrees for swirl mode (-1440..1440) |
-| `-cx center` | `0.5` | normalized horizontal warp center |
-| `-cy center` | `0.5` | normalized vertical warp center |
-| `-edge edge` | `clamp` | out-of-bounds edge sampling mode: clamp, wrap, or transparent |
-| `-frequency cycles` | `6` | wave cycles across the image for ripple mode (0.5..64) |
-| `-in file` |  | input file (the same as the argument) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mix factor` | `1` | blend factor with the original image (0..1) |
-| `-mode mode` | `swirl` | distortion mode: swirl, bulge, ripple, or barrel |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-phase phase` |  | periodic wave phase in \[0, 1) for ripple mode |
-| `-radius radius` | `0.5` | normalized effect radius for swirl and bulge modes (0.05..2) |
-| `-strength intensity` | `0.5` | warp intensity for bulge/pinch, ripple, or barrel/pincushion mode (-2..2) |
 
 ## kiln texthreshold
 
@@ -1011,28 +986,6 @@ kiln texemissive [flags] <albedo.png>
 | `-tolerance tolerance` | `0.25` | Euclidean RGB distance tolerance in (0, 1.74\] for color mode |
 | `-wrap` | `true` | wrap glow blur seamlessly across image borders for tileable textures |
 
-## kiln texshadow
-
-Generate drop shadows, outer glows and sticker outlines behind transparent 2D sprites and UI icons.
-
-```sh
-kiln texshadow [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blur pixels` | `4` | separable Gaussian blur sigma in pixels (>= 0) |
-| `-color color` | `#000000` | shadow or glow RGB hex color (#RRGGBB) |
-| `-expand` |  | expand output canvas automatically so shadows are never clipped |
-| `-in file` |  | input transparent PNG file (the same as the argument) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-offset-x pixels` | `4` | shadow horizontal displacement in pixels (0 for centered outer glow) |
-| `-offset-y pixels` | `4` | shadow vertical displacement in pixels (0 for centered outer glow) |
-| `-opacity [0..1]` | `0.65` | shadow opacity multiplier in \[0..1\] |
-| `-shadow-only` |  | output only the shadow layer without compositing the sprite on top |
-| `-spread pixels` |  | circular alpha dilation radius in pixels applied before blurring (>= 0) |
-
 ## kiln texdetail
 
 Extract high-pass albedo and normal micro-detail maps, low-pass macro bases, or detail-enhanced textures.
@@ -1076,7 +1029,7 @@ kiln texrotate [flags] <input.png>
 
 ## kiln texcolorgrade
 
-Color-grade textures with ASC-CDL lift/gamma/gain, exposure, white balance, contrast, saturation, vibrance and look presets.
+Color-grade textures with exposure, white balance, ASC-CDL lift/gamma/gain, contrast, brightness, saturation, vibrance, HSV value, a multiply tint and look presets.
 
 ```sh
 kiln texcolorgrade [flags] <input.png>
@@ -1084,18 +1037,23 @@ kiln texcolorgrade [flags] <input.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-brightness offset` |  | offset added to every channel with -contrast (-1..1) |
 | `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..4) |
 | `-exposure stops` |  | exposure shift in stops (-5..5) |
 | `-gain r,g,b` | `1,1,1` | ASC-CDL highlight gain r,g,b (>=0 per channel) |
-| `-gamma r,g,b` | `1,1,1` | ASC-CDL midtone gamma r,g,b (>0 per channel) |
+| `-gamma r,g,b` | `1,1,1` | ASC-CDL midtone gamma r,g,b (>0 per channel; >1 brightens) |
+| `-hsv-saturation multiplier` | `1` | HSV saturation multiplier, which keeps each color's brightest channel as it is (0..4) |
 | `-in file` |  | input PNG or JPEG file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` | `0,0,0` | ASC-CDL shadow lift r,g,b (-1..1 per channel) |
 | `-o file` |  | output PNG or JPEG file (required) |
 | `-preset preset` | `none` | look preset (none, cinematic, warm, cold, noir, vintage or cyberpunk) |
-| `-saturation multiplier` | `1` | saturation multiplier (0..4) |
+| `-saturation multiplier` | `1` | saturation multiplier toward or away from each color's luminance (0..4) |
 | `-temperature shift` |  | white-balance temperature shift (-1 cool blue .. +1 warm amber) |
 | `-tint shift` |  | white-balance tint shift (-1 green .. +1 magenta) |
+| `-tint-color #RRGGBB` |  | #RRGGBB color to multiply the image by |
+| `-tint-strength blend` | `0.5` | how much of -tint-color to blend in (0..1) |
+| `-value multiplier` | `1` | HSV value multiplier, which scales the brightness and keeps hue and saturation (0..4) |
 | `-vibrance boost` |  | vibrance boost (-1..1; boosts muted colors more than vivid colors) |
 
 ## kiln texnormalfix
@@ -1113,6 +1071,7 @@ kiln texnormalfix [flags] <normal.png>
 | `-flip-y` |  | negate normal Y (green) channel for OpenGL/DirectX conversion |
 | `-in file` |  | input tangent-space normal map PNG or JPEG file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-alpha` |  | keep the input's alpha channel, such as a height map packed with the normals, instead of writing an opaque image |
 | `-o file` |  | output repaired normal map PNG or JPEG file (required) |
 | `-reconstruct-z` |  | reconstruct blue Z channel from RG via sqrt(max(0, 1 - x^2 - y^2)) for BC5/ATI2 maps |
 | `-renormalize` | `true` | normalize (nx, ny, nz) to unit length |
@@ -1121,7 +1080,7 @@ kiln texnormalfix [flags] <normal.png>
 
 ## kiln texpremul
 
-Convert textures between straight and premultiplied alpha, bleed RGB into transparent pixels, or flatten onto a solid matte.
+Convert textures between straight and premultiplied alpha, or flatten onto a solid matte.
 
 ```sh
 kiln texpremul [flags] <input.png>
@@ -1130,11 +1089,11 @@ kiln texpremul [flags] <input.png>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bg-color #RRGGBB` | `#000000` | matte background #RRGGBB color for flatten mode |
-| `-bleed iterations` |  | bleed and unpremultiply modes: anti-halo RGB dilation iterations into alpha==0 pixels (>=0; defaults to 8 in bleed mode) |
+| `-bleed iterations` |  | unpremultiply mode: anti-halo RGB dilation iterations into alpha==0 pixels (>=0) |
 | `-in file` |  | input PNG or JPEG file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear` |  | perform premultiply, unpremultiply, and flatten in linear light (sRGB \<-> linear) |
-| `-mode mode` | `premultiply` | alpha mode: premultiply, unpremultiply, bleed, or flatten |
+| `-mode mode` | `premultiply` | alpha mode: premultiply, unpremultiply, or flatten |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 
 ## kiln texpaletteswap
@@ -1495,7 +1454,7 @@ kiln texspritetint [flags] <input.png>
 
 ## kiln texcolorize
 
-Recolor a texture via global or selective-hue HSV shifting, fixed-hue colorize, or duotone/tritone remapping.
+Recolor a texture via global or selective-hue HSV shifting, or fixed-hue colorize.
 
 ```sh
 kiln texcolorize [flags] <input.png>
@@ -1503,25 +1462,22 @@ kiln texcolorize [flags] <input.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-highlight #RRGGBB` | `#ffdd88` | highlight #RRGGBB color for duotone/tritone |
 | `-hue-range degrees` |  | selective hue half-width in degrees \[0..180\] (0 shifts all hues) |
 | `-hue-shift degrees` |  | hue rotation in degrees \[-360..360\] for hsv mode |
 | `-in file` |  | input image file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-midtone #RRGGBB` | `#cc4466` | midtone #RRGGBB color for tritone |
 | `-min-sat float` | `0.15` | minimum saturation threshold \[0..1\] for selective hue shifting |
 | `-mix float` | `1` | blend factor \[0..1\] between original and recolored texture |
-| `-mode mode` | `hsv` | recolor mode (hsv, colorize, duotone, or tritone) |
+| `-mode mode` | `hsv` | recolor mode (hsv or colorize) |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-saturation multiplier` | `1` | saturation multiplier \[0..4\] for hsv mode |
-| `-shadow #RRGGBB` | `#1a1033` | shadow #RRGGBB color for duotone/tritone |
 | `-target-hue degrees` |  | target hue in degrees \[0..360) for selective hsv or colorize |
 | `-target-saturation value` | `0.7` | target saturation value \[0..1\] for colorize mode |
 | `-val-scale float` | `1` | value multiplier \[0..4\] for hsv mode |
 
 ## kiln texwarp
 
-Warp a texture with procedural UV distortion (wave, ripple, bulge/pinch, FBM turbulence, polar ring, or cartesian unwrap).
+Warp a texture with procedural UV distortion (wave, ripple, bulge/pinch, swirl, barrel/pincushion, FBM turbulence, polar ring, or cartesian unwrap).
 
 ```sh
 kiln texwarp [flags] <input.png>
@@ -1529,18 +1485,21 @@ kiln texwarp [flags] <input.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-angle degrees` | `180` | swirl mode: twist at the center in degrees (-1440..1440) |
 | `-border border` | `wrap` | out-of-bounds border mode: wrap, clamp, or transparent |
-| `-center-x center` | `0.5` | normalized horizontal center in \[0..1\] |
-| `-center-y center` | `0.5` | normalized vertical center in \[0..1\] |
+| `-center-x center` | `0.5` | normalized horizontal center (0 left edge, 1 right edge) |
+| `-center-y center` | `0.5` | normalized vertical center (0 top edge, 1 bottom edge) |
+| `-circular` |  | measure -radius and -strength by the shorter side on both axes, so a non-square image gets circles instead of ellipses; swirl and barrel always do |
 | `-frequency frequency` | `4` | wave, ripple, or turbulence frequency (>0) |
 | `-in file` |  | input image file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `wave` | warp mode: wave, ripple, bulge, turbulence, polar, or cartesian |
+| `-mix factor` | `1` | blend factor with the original image (0..1) |
+| `-mode mode` | `wave` | warp mode: wave, ripple (rings), bulge, swirl, barrel (lens distortion), turbulence, polar, or cartesian |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-phase offset` |  | phase offset in radians |
-| `-radius radius` | `0.5` | normalized effect radius in (0..2\] for bulge, polar, and cartesian modes |
+| `-radius radius` | `0.5` | normalized effect radius in (0..2\] for bulge, swirl, polar, and cartesian modes |
 | `-seed seed` | `1` | deterministic RNG seed for turbulence mode |
-| `-strength strength` | `0.05` | distortion strength in \[-2..2\] (negative pinches in bulge mode) |
+| `-strength strength` | `0.05` | distortion strength in \[-3..3\]: how far wave, ripple and turbulence push a pixel, as a fraction of the image, and the exponent of bulge and the scale of barrel at the edge (negative pinches in bulge mode and bows inward, a pincushion, in barrel mode; swirl takes -angle) |
 
 ## kiln texnormal2ao
 
@@ -1746,31 +1705,6 @@ kiln texchannel [flags] <input-image>
 | `-swizzle spec` | `rgba` | 4-token output RGBA channel spec using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert |
 | `-unpremul` |  | unpremultiply output RGB channels by output alpha (excludes -premul) |
 
-## kiln texgrade
-
-Color-grade PBR textures with HSV, levels, brightness/contrast, gamma, temperature, tint and invert.
-
-```sh
-kiln texgrade [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-brightness offset` |  | additive brightness offset (-1..1) |
-| `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..3) |
-| `-gamma exponent` | `1` | gamma exponent pow(c, gamma) (0.1..5; >1 darkens, \<1 brightens) |
-| `-hue degrees` |  | hue rotation in degrees (-180..180) |
-| `-in file` |  | input file (the same as the argument) |
-| `-invert` |  | invert RGB channels while preserving alpha |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels-in min,max` | `0,1` | input levels remap min,max in 0..1 |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-saturation multiplier` | `1` | HSV saturation multiplier (0..3) |
-| `-temp shift` |  | color temperature shift (-1 cool .. +1 warm) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex multiply tint |
-| `-tint-strength strength` | `0.5` | tint blend strength (0..1) |
-| `-value multiplier` | `1` | HSV value multiplier (0..3) |
-
 ## kiln texhist
 
 Compute texture histograms, audit PBR albedo limits and normalize levels.
@@ -1794,7 +1728,7 @@ kiln texhist [flags] <input-image>
 
 ## kiln texlut
 
-Generate or apply 3D color grading LUTs, as game-engine horizontal strips or square Hald CLUTs.
+Generate or apply 3D color grading LUTs, as game-engine horizontal strips, square Hald CLUTs or .cube files.
 
 ```sh
 kiln texlut [flags] [input-image]
@@ -1802,16 +1736,26 @@ kiln texlut [flags] [input-image]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 after the preset (>=0) |
+| `-exposure stops` |  | exposure after the preset in stops (-10..10) |
+| `-format format` | `strip` | format of the LUT -mode gen writes: strip, the N\*N x N PNG row of slices game engines read, hald, the square Hald CLUT PNG photo tools read, or cube, the .cube text file grading tools read |
+| `-gain r,g,b` | `1,1,1` | highlight gain r,g,b after the preset (>=0 per channel) |
+| `-gamma r,g,b` | `1,1,1` | midtone gamma r,g,b after the preset (>0 per channel; >1 brightens) |
 | `-in file` |  | input file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `strip` | image layout of the LUT -mode gen writes: strip, the N\*N x N row of slices game engines read, or hald, the square Hald CLUT photo tools read |
-| `-lut file` |  | 3D LUT image file for -mode apply, a strip or a Hald CLUT |
+| `-lift r,g,b` | `0,0,0` | shadow lift r,g,b after the preset (-1..1 per channel) |
+| `-list` |  | list the look presets and exit |
+| `-lut file` |  | 3D LUT image file for -mode apply, a strip or a Hald CLUT, in place of -preset and the grading flags |
 | `-mix strength` | `1` | LUT blend strength for -mode apply (0..1) |
 | `-mode mode` | `apply` | operation mode (gen or apply) |
-| `-o file` |  | output image file (required; .png for gen, .png/.jpg/.jpeg for apply) |
+| `-o file` |  | output file (required; .png or .cube for gen, .png/.jpg/.jpeg for apply) |
 | `-preserve-alpha` | `true` | keep the original alpha channel unmodified in -mode apply |
-| `-preset preset` |  | LUT look preset (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode) |
-| `-size N` |  | N colours along each axis of the cube -mode gen writes: 4..64 for a strip (default 16) or a square number from 4 to 256 for hald (default 64, a 512x512 image) |
+| `-preset preset` |  | look preset, identity unless given: identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald, horror-desat, filmic, cyberpunk, horror, noir, warm-sunset, cold-arctic, vibrant-anime, sepia-retro, night-vision (-list describes them) |
+| `-saturation multiplier` | `1` | saturation multiplier after the preset (>=0, 0 is monochrome) |
+| `-size N` |  | N colours along each axis of the cube: 2..65 for a strip (default 16) or a .cube file (default 32), a square number from 4 to 256 for hald (default 64, a 512x512 image), and 2..65 for the cube -mode apply grades through (default 32) |
+| `-temperature shift` |  | white-balance temperature shift after the preset (-1 cool .. +1 warm) |
+| `-tint shift` |  | white-balance tint shift after the preset (-1 green .. +1 magenta) |
+| `-title title` |  | title in the header of a .cube file (default "Kiln \<preset>") |
 
 ## kiln texmask
 
@@ -1834,7 +1778,7 @@ kiln texmask [flags] <input-image>
 
 ## kiln texoutline
 
-Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow.
+Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow, or write the shadow alone.
 
 ```sh
 kiln texoutline [flags] <input-image>
@@ -1855,11 +1799,13 @@ kiln texoutline [flags] <input-image>
 | `-outline-color color` | `#000000` | outline hex color (#RRGGBB or #RRGGBBAA) |
 | `-outline-only` |  | write the outline without the sprite, such as for a separate layer; takes no glow or shadow |
 | `-outline-width pixels` | `2` | outline width in pixels (0..512), rounded up to whole pixels in the pixel modes |
-| `-shadow-blur pixels` |  | drop shadow Gaussian blur radius in pixels (0..32) |
+| `-shadow-blur pixels` |  | drop shadow Gaussian blur radius in pixels, 2.5 times its standard deviation (0..256) |
 | `-shadow-color color` | `#000000` | drop shadow hex color (#RRGGBB or #RRGGBBAA) |
 | `-shadow-dx pixels` |  | drop shadow horizontal offset in pixels |
 | `-shadow-dy pixels` |  | drop shadow vertical offset in pixels |
+| `-shadow-only` |  | write the drop shadow without the sprite and its outline, such as for a separate layer; takes no glow |
 | `-shadow-opacity opacity` | `0.5` | drop shadow opacity (0..1) |
+| `-shadow-spread pixels` |  | grow the drop shadow by this many pixels before the blur (0..128) |
 
 ## kiln texquantize
 
@@ -1947,7 +1893,7 @@ kiln texstamp [flags] <base-image> <decal-image>
 | --- | --- | --- |
 | `-blend mode` | `normal` | blend mode (normal, multiply, screen, overlay or add) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output image file (required; .png, .jpg or .jpeg) |
+| `-o file` |  | output PNG or JPEG file (required) |
 | `-opacity opacity` | `1` | stamp opacity (0..1) |
 | `-rotate degrees` |  | clockwise rotation in degrees around stamp center |
 | `-scale scale` | `1` | uniform decal scale factor (> 0) |
