@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestRoadCLIWithTerrainAndCarve(t *testing.T) {
@@ -141,6 +142,48 @@ func TestRoadCLIPathAndRiver(t *testing.T) {
 	}
 }
 
+// TestRoadCLISlab covers the solid roads kiln road took over from kiln gen mesh road.
+func TestRoadCLISlab(t *testing.T) {
+	dir := t.TempDir()
+	run := func(name string, args ...string) (clitintmask.RoadResult, []string) {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"road", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("road %v: exit %d: %s", args, code, stderr.String())
+		}
+		var doc clitintmask.RoadResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mats []string
+		for _, m := range g.Materials {
+			mats = append(mats, m.Name)
+		}
+		return doc, mats
+	}
+	doc, mats := run("bridge.glb", "-mode", "slab", "-style", "bridge", "-width", "7.5", "-thickness", "0.4", "-camber", "0.1", "-steps", "10", "-uv-scale", "1.5", "-color", "#2d3035", "-curb-color", "#b0aca4")
+	if st := doc.Stats; st.Mode != "slab" || st.Width != 7.5 || st.SamplePoints != 61 || st.Closed || st.CurbHeight != 0.18 || st.MaxElevation != 4 || strings.Join(mats, " ") != "road curb" {
+		t.Errorf("bridge: %+v, materials %v", st, mats)
+	}
+	doc, mats = run("track.glb", "-mode", "slab", "-points", "0,0,0; 15,0,0; 15,0,15; 0,0,15", "-closed", "-curb-height", "0", "-steps", "6")
+	if st := doc.Stats; st.Width != 6 || st.SamplePoints != 25 || !st.Closed || strings.Join(mats, " ") != "road" {
+		t.Errorf("track: %+v, materials %v", st, mats)
+	}
+	// The built-in paths are for the ribbons too.
+	if doc, _ = run("loop.glb", "-style", "loop"); doc.Stats.Mode != "road" || !doc.Stats.Closed || doc.Stats.ControlPoints != 8 || doc.Stats.Width != 4 {
+		t.Errorf("loop: %+v", doc.Stats)
+	}
+}
+
 func TestRoadCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.glb")
@@ -156,6 +199,17 @@ func TestRoadCLIErrors(t *testing.T) {
 		{"bad ext", []string{"road", "-points", "0,0;10,0", "-o", filepath.Join(dir, "out.obj")}, clicore.ExitUsage},
 		{"carve without terrain", []string{"road", "-points", "0,0;10,0", "-carve-out", carve, "-o", out}, clicore.ExitUsage},
 		{"include-terrain without terrain", []string{"road", "-points", "0,0;10,0", "-include-terrain", "-o", out}, clicore.ExitUsage},
+		{"points and style", []string{"road", "-points", "0,0;10,0", "-style", "loop", "-o", out}, clicore.ExitUsage},
+		{"unknown style", []string{"road", "-style", "highway", "-o", out}, clicore.ExitUsage},
+		{"slab flag on a ribbon", []string{"road", "-style", "loop", "-camber", "0.1", "-o", out}, clicore.ExitUsage},
+		{"slab on a terrain", []string{"road", "-style", "loop", "-mode", "slab", "-terrain", out, "-o", out}, clicore.ExitUsage},
+		{"slab width", []string{"road", "-style", "loop", "-mode", "slab", "-width", "0", "-o", out}, clicore.ExitUsage},
+		{"slab thickness", []string{"road", "-style", "loop", "-mode", "slab", "-thickness", "-0.1", "-o", out}, clicore.ExitUsage},
+		{"slab camber", []string{"road", "-style", "loop", "-mode", "slab", "-camber", "0.8", "-o", out}, clicore.ExitUsage},
+		{"slab steps", []string{"road", "-style", "loop", "-mode", "slab", "-steps", "65", "-o", out}, clicore.ExitUsage},
+		{"slab uv scale", []string{"road", "-style", "loop", "-mode", "slab", "-uv-scale", "0", "-o", out}, clicore.ExitUsage},
+		{"slab loop of two points", []string{"road", "-points", "0,0,0;10,0,0", "-closed", "-mode", "slab", "-o", out}, clicore.ExitUsage},
+		{"slab color", []string{"road", "-style", "loop", "-mode", "slab", "-color", "gray", "-o", out}, clicore.ExitFailed},
 		{"invalid mode", []string{"road", "-points", "0,0;10,0", "-mode", "highway", "-o", out}, clicore.ExitFailed},
 	}
 

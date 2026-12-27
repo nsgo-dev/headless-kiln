@@ -415,6 +415,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `clothseparate` | `cloth-separate` |
 | `texatlas` | `psd` |
 | `parts` | `meshsubmesh` |
+| `road` | `meshroad` |
 
 ## Scene files
 

@@ -1,17 +1,14 @@
 package authormeshrocket
 
 import (
-	"bytes"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestMeshRoadAllPresetsAndRoundTrip(t *testing.T) {
-	dir := t.TempDir()
 	presets := []struct {
 		name         string
 		expectClosed bool
@@ -27,14 +24,14 @@ func TestMeshRoadAllPresetsAndRoundTrip(t *testing.T) {
 	for _, tc := range presets {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := DefaultMeshRoadOptions()
-			opts.Preset = tc.name
+			var err error
+			if opts.Points, opts.Closed, err = MeshRoadPath(tc.name); err != nil {
+				t.Fatal(err)
+			}
 
 			built, rep, err := BuildMeshRoad(opts)
 			if err != nil {
 				t.Fatalf("BuildMeshRoad(%s): %v", tc.name, err)
-			}
-			if rep.Preset != tc.name {
-				t.Fatalf("preset=%q, want %q", rep.Preset, tc.name)
 			}
 			if rep.Closed != tc.expectClosed {
 				t.Fatalf("closed=%v, want %v", rep.Closed, tc.expectClosed)
@@ -84,18 +81,9 @@ func TestMeshRoadAllPresetsAndRoundTrip(t *testing.T) {
 				}
 			}
 
-			outPath := filepath.Join(dir, tc.name+".glb")
-			wrep, err := WriteMeshRoadGLB(outPath, opts)
+			data, _, err := sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
-				t.Fatalf("WriteMeshRoadGLB(%s): %v", tc.name, err)
-			}
-			if wrep.Output != outPath {
-				t.Fatalf("report output=%q, want %q", wrep.Output, outPath)
-			}
-
-			data, err := os.ReadFile(outPath)
-			if err != nil {
-				t.Fatalf("read glb: %v", err)
+				t.Fatalf("ExportGLB(%s): %v", tc.name, err)
 			}
 			g, err := gltf.Load(data, nil)
 			if err != nil {
@@ -116,8 +104,8 @@ func TestMeshRoadAllPresetsAndRoundTrip(t *testing.T) {
 
 func TestMeshRoadCurbsToggleAndCamber(t *testing.T) {
 	opts := DefaultMeshRoadOptions()
-	opts.Preset = "straight"
-	opts.Curbs = false
+	opts.Points, _, _ = MeshRoadPath("straight")
+	opts.CurbHeight = 0
 	opts.Camber = 0.2
 	opts.Thickness = 0.3
 
@@ -152,13 +140,13 @@ func TestMeshRoadCustomPointsAndUVs(t *testing.T) {
 	}
 	opts.StepsPerSegment = 8
 	opts.UVTileV = 0.5
-	opts.Curbs = false
+	opts.CurbHeight = 0
 
 	built, rep, err := BuildMeshRoad(opts)
 	if err != nil {
 		t.Fatalf("BuildMeshRoad(custom): %v", err)
 	}
-	if rep.Preset != "custom" || rep.ControlPoints != 3 || rep.PathSamples != 17 {
+	if rep.ControlPoints != 3 || rep.PathSamples != 17 {
 		t.Fatalf("unexpected custom report: %+v", rep)
 	}
 	if rep.ArcLength < 20.0 {
@@ -188,40 +176,12 @@ func TestMeshRoadCustomPointsAndUVs(t *testing.T) {
 	}
 }
 
-func TestMeshRoadDeterminism(t *testing.T) {
-	dir := t.TempDir()
-	opts := DefaultMeshRoadOptions()
-	opts.Preset = "s-curve"
-	opts.Camber = 0.08
-	opts.StepsPerSegment = 10
-
-	p1 := filepath.Join(dir, "a.glb")
-	p2 := filepath.Join(dir, "b.glb")
-	if _, err := WriteMeshRoadGLB(p1, opts); err != nil {
-		t.Fatalf("write 1: %v", err)
-	}
-	if _, err := WriteMeshRoadGLB(p2, opts); err != nil {
-		t.Fatalf("write 2: %v", err)
-	}
-	b1, err := os.ReadFile(p1)
-	if err != nil {
-		t.Fatalf("read 1: %v", err)
-	}
-	b2, err := os.ReadFile(p2)
-	if err != nil {
-		t.Fatalf("read 2: %v", err)
-	}
-	if !bytes.Equal(b1, b2) {
-		t.Fatalf("non-deterministic GLB output: len1=%d len2=%d", len(b1), len(b2))
-	}
-}
-
 func TestMeshRoadInvalidOptions(t *testing.T) {
 	cases := []struct {
 		name string
 		mut  func(*MeshRoadOptions)
 	}{
-		{"bad preset", func(o *MeshRoadOptions) { o.Preset = "highway" }},
+		{"curb height negative", func(o *MeshRoadOptions) { o.CurbHeight = -0.1 }},
 		{"steps too low", func(o *MeshRoadOptions) { o.StepsPerSegment = 0 }},
 		{"steps too high", func(o *MeshRoadOptions) { o.StepsPerSegment = 65 }},
 		{"width zero", func(o *MeshRoadOptions) { o.Width = 0 }},
@@ -241,6 +201,7 @@ func TestMeshRoadInvalidOptions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := DefaultMeshRoadOptions()
+			opts.Points = [][3]float64{{0, 0, 0}, {5, 0, 0}, {10, 0, 0}}
 			tc.mut(&opts)
 			if _, _, err := BuildMeshRoad(opts); err == nil {
 				t.Fatalf("expected error for %s, got nil", tc.name)
@@ -248,7 +209,7 @@ func TestMeshRoadInvalidOptions(t *testing.T) {
 		})
 	}
 
-	if _, err := WriteMeshRoadGLB("", DefaultMeshRoadOptions()); err == nil {
-		t.Fatalf("expected error for empty output path")
+	if _, _, err := MeshRoadPath("highway"); err == nil {
+		t.Fatal("expected error for an unknown path")
 	}
 }
