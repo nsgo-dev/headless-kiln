@@ -102,7 +102,7 @@ func mfdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mfdkDefaultStyle, "floating dock `style`: marina, barrel, or swim")
+	fs.StringVar(&style, "style", mfdkDefaultStyle, "floating dock `style`: marina, barrel, or swim; kiln gen mesh pier makes docks on piles")
 	fs.Float64Var(&width, "width", 0, "dock `width` along X in meters (0 uses style default; 1.5..16.0)")
 	fs.Float64Var(&depth, "depth", 0, "dock `depth` along Z in meters (0 uses style default; 1.5..24.0)")
 	fs.Float64Var(&height, "height", 0, "dock deck `height` above float base in meters (0 uses style default; 0.25..1.5)")

@@ -45,7 +45,7 @@ func mtblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required, must end in .glb)")
-	fs.StringVar(&style, "style", defaults.Style, "table `style`: tavern, round, workbench, banquet, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "table `style`: tavern, round, workbench, banquet, or scifi; kiln gen mesh banquet is the full version of banquet and kiln gen mesh workbench of workbench")
 	fs.Float64Var(&length, "length", defaults.Length, "overall table `length` along X in metres")
 	fs.Float64Var(&width, "width", defaults.Width, "overall table `width` along Z in metres")
 	fs.Float64Var(&height, "height", defaults.Height, "tabletop surface `height` along Y in metres")

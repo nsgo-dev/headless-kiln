@@ -29,7 +29,7 @@ var trainJointed = &clikit.Command{Name: "train", Define: defineTrainJointed}
 
 func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	jointed, fixed := strings.Join(scenewaterbody.TrainTypes(), ", "), strings.Join(meshtr.MeshtrainTypes, ", ")
-	typ := fs.String("type", scenewaterbody.DefaultTrainType, "rail vehicle `type`: articulated "+jointed+"; in one piece "+fixed+" (kiln gen mesh tramcar is a fuller streetcar)")
+	typ := fs.String("type", scenewaterbody.DefaultTrainType, "rail vehicle `type`: articulated "+jointed+"; in one piece "+fixed+"; kiln gen mesh streetcar makes fuller trams")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: trainJointed, For: "the articulated types"}, clikit.Builder{Command: meshtr.MeshtrainCommand, For: "the one-piece types"})
 	return func(args []string) error {
 		t := strings.ToLower(strings.TrimSpace(*typ))

@@ -82,7 +82,7 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mmnlDefaultPreset, "monolith `style`: alien, precursor, stonehenge, brutalist, eldritch, or portal")
+	fs.StringVar(&preset, "style", mmnlDefaultPreset, "monolith `style`: alien, precursor, stonehenge, brutalist, eldritch, or portal; kiln gen mesh stonehenge is the full version of stonehenge")
 	fs.Float64Var(&scale, "scale", mmnlDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.Float64Var(&height, "height", mmnlDefaultHeight, "monolith `height` in meters (> 0)")
 	fs.BoolVar(&floating, "floating", false, "levitate upper segments and orbiting rock shards")

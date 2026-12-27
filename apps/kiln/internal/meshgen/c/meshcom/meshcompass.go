@@ -78,7 +78,7 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mcmpDefaultPreset, "compass `style`: pocket, binnacle, lensatic, arcane, sundial, or chart")
+	fs.StringVar(&preset, "style", mcmpDefaultPreset, "compass `style`: pocket, binnacle, lensatic, arcane, sundial, or chart; kiln gen mesh sundial is the full version of sundial")
 	fs.Float64Var(&scale, "scale", mcmpDefaultScale, "uniform `scale` multiplier (0.01..100)")
 	fs.Float64Var(&heading, "heading", mcmpDefaultHeading, "magnetic needle bearing `degrees` (0..360)")
 	clikit.OpenSwitchVar(fs, &open, "open", mcmpDefaultOpen, "open `fraction`, 0 or 1: open hinged lid, hood shutter, gnomon, or astrolabe rings")

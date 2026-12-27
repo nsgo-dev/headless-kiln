@@ -85,7 +85,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		support              string
 		baseColor, railColor string
 	)
-	fs.StringVar(&stairsType, "type", sceneobject.DefaultStairsType, "traversal `type`: straight, l-shaped, u-shaped, spiral, ramp, or ladder")
+	fs.StringVar(&stairsType, "type", sceneobject.DefaultStairsType, "traversal `type`: straight, l-shaped, u-shaped, spiral, ramp, or ladder; kiln gen mesh ladder is the full version of ladder")
 	fs.StringVar(&style, "finish", sceneobject.DefaultStairsStyle, "material `finish`: stone, wood, metal, scifi, or concrete")
 	fs.Float64Var(&height, "height", sceneobject.DefaultStairsHeight, "total floor-to-floor rise in `metres`")
 	fs.Float64Var(&width, "width", sceneobject.DefaultStairsWidth, "flight, ramp, or ladder width in `metres` (0.55m default for ladders unless set)")

@@ -59,7 +59,7 @@ func bxngDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", sceneboxinggen.DefaultBoxingType,
-		fmt.Sprintf("boxing gym prop `preset`: %s", strings.Join(sceneboxinggen.BoxingTypes(), ", ")))
+		fmt.Sprintf("boxing gym prop `preset`: %s; kiln gen mesh boxing makes one ring, octagon or bag rig with its own controls", strings.Join(sceneboxinggen.BoxingTypes(), ", ")))
 	fs.StringVar(&style, "finish", sceneboxinggen.DefaultBoxingStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(sceneboxinggen.BoxingStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

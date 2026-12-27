@@ -89,7 +89,7 @@ func miglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", miglDefaultStyle, "igloo `style`: snow, ice, or outpost")
+	fs.StringVar(&style, "style", miglDefaultStyle, "igloo `style`: snow, ice, or outpost; kiln gen mesh outpost is the full version of outpost")
 	fs.Float64Var(&width, "width", miglDefaultWidth, "dome diameter along X in `meters` in [2.0, 20.0]")
 	fs.Float64Var(&depth, "depth", miglDefaultDepth, "overall footprint depth including entry tunnel along Z in `meters` in [2.5, 25.0]")
 	fs.Float64Var(&height, "height", miglDefaultHeight, "dome crown height above Y=0 in `meters` in [1.4, 14.0]")

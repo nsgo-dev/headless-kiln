@@ -65,7 +65,7 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&style, "style", sceneprop.CableStyleCable, "cable `style`: cable, powerline, chain, rope, pipe, or bunting")
+	fs.StringVar(&style, "style", sceneprop.CableStyleCable, "cable `style`: cable, powerline, chain, rope, pipe, or bunting; kiln gen mesh powerline is the full version of powerline and kiln gen mesh chain of chain")
 	fs.StringVar(&anchors, "anchors", sceneprop.DefaultCableAnchors, "semicolon-separated `x,y,z` anchor points for one or more spans")
 	fs.Float64Var(&sag, "sag", sceneprop.DefaultCableSag, "catenary mid-span droop in `metres` (0 for taut)")
 	fs.Float64Var(&radius, "radius", sceneprop.DefaultCableRadius, "wire, rope, pipe or chain cross-section radius in `metres`")

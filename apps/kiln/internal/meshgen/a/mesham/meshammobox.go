@@ -27,11 +27,14 @@ const (
 	mamoEmissiveMul   = 2.4
 )
 
-var MeshammoboxCommand = &clikit.Command{
+var MeshammoboxCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshammobox",
-	Summary: "Generate procedural military ammo can, artillery crate, belted LMG box, open resupply box, sci-fi energy pack, and stacked pallet GLBs",
+	Summary: "Generate procedural military ammo can, artillery crate, belted LMG box, open resupply box, sci-fi energy pack, and stacked pallet GLBs, and a wooden ammo crate, a tactical case and a sci-fi ordnance crate with hinged lids",
 	Define:  mamoDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"wood-crate", "wood"}, {"tactical-case", "tactical"}, {"scifi-crate", "scifi"}},
+	Command: mammcCommand,
+})
 
 type mamoOptions struct {
 	Preset string

@@ -42,7 +42,7 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "colosseum `style`: roman, ruined, greek, tournament, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "colosseum `style`: roman, ruined, greek, tournament, or scifi; kiln gen mesh arena makes simpler fighting arenas")
 	fs.Float64Var(&radiusX, "radius-x", defaults.RadiusX, "outer semi-major `radius` along X in meters (> 0)")
 	fs.Float64Var(&radiusZ, "radius-z", defaults.RadiusZ, "outer semi-minor `radius` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall outer wall or roof `height` in meters (> 0)")

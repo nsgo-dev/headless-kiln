@@ -15,7 +15,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/a/meshat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/a/meshax"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/b/meshbac"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/b/meshbag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/b/meshbak"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/b/meshbal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/b/meshbam"
@@ -166,7 +165,6 @@ var meshGenerators = slices.Concat(
 	meshat.Generators,
 	meshax.Generators,
 	meshbac.Generators,
-	meshbag.Generators,
 	meshbak.Generators,
 	meshbal.Generators,
 	meshbam.Generators,

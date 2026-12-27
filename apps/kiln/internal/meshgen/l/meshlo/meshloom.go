@@ -27,11 +27,14 @@ const (
 	mlomDefaultSeed       = int64(1)
 )
 
-var MeshloomCommand = &clikit.Command{
+var MeshloomCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshloom",
-	Summary: "Generate procedural weaving loom GLBs (floor, tapestry, viking, industrial, tabletop, workshop)",
+	Summary: "Generate procedural weaving loom GLBs (floor, tapestry, viking, industrial, tabletop, workshop), and a quilting frame, a silk loom and a pictorial tapestry loom",
 	Define:  mlomDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"quilt-frame", "quilt"}, {"silk", "silk"}, {"tapestry-pictorial", "tapestry"}},
+	Command: mslmCommand,
+})
 
 type mlomResult struct {
 	clikit.Result

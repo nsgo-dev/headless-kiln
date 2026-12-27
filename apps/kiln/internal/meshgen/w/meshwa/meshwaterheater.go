@@ -134,7 +134,7 @@ func mwthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mwthrDefaultStyle, "water heater `style`: standing, boiler, or tankless")
+	fs.StringVar(&style, "style", mwthrDefaultStyle, "water heater `style`: standing, boiler, or tankless; kiln gen mesh boiler is the full version of boiler")
 	fs.StringVar(&material, "material", "", "tank body material `preset`: enamel, galvanized, castiron, copper, or rusted (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "target overall width in `meters` (0 = style default, otherwise 0.20..6.00)")
 	fs.Float64Var(&depth, "depth", 0, "target overall depth in `meters` (0 = style default, otherwise 0.20..6.00)")

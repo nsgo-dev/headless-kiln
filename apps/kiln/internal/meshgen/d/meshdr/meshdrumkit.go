@@ -42,7 +42,7 @@ func mdrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "drum kit `style`: rock, metal, jazz, electronic, or taiko")
+	fs.StringVar(&preset, "style", defaults.Preset, "drum kit `style`: rock, metal, jazz, electronic, or taiko; kiln gen mesh taiko is the full version of taiko")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall kit `scale` multiplier (> 0)")
 	fs.Float64Var(&bassRadius, "bass-radius", defaults.BassRadius, "bass or main drum `radius` in meters (0 uses style default)")
 	fs.IntVar(&toms, "toms", defaults.Toms, "number of `toms` or secondary drums (0 uses style default, 1..8)")

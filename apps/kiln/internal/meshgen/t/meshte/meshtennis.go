@@ -92,7 +92,7 @@ func mtnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mtnsDefaultPreset, "tennis asset `style`: court, umpire, ballmachine, racketset, clay, or grass")
+	fs.StringVar(&preset, "style", mtnsDefaultPreset, "tennis asset `style`: court, umpire, ballmachine, racketset, clay, or grass; kiln gen mesh tennisnet makes the net alone")
 	fs.Float64Var(&width, "width", mtnsDefaultWidth, "court doubles `width` in meters (2..30)")
 	fs.Float64Var(&netHeight, "net-height", mtnsDefaultNetHeight, "net post `height` in meters (0.4..3.0)")
 	fs.BoolVar(&umpire, "umpire", false, "include an elevated umpire chair beside the net")

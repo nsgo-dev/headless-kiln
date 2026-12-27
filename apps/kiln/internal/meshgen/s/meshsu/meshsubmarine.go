@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshsubmarineCommand = &clikit.Command{
+var MeshsubmarineCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshsubmarine",
-	Summary: "Generate procedural research, naval, nautilus, bathyscaphe, sci-fi, nuclear, WWII U-boat, and explorer submarine, and research submersible, bathysphere, and ROV GLBs",
+	Summary: "Generate procedural research, naval, nautilus, bathyscaphe, sci-fi, nuclear, WWII U-boat, and explorer submarine, and research submersible, bathysphere, and ROV GLBs, among them the 1960 Trieste bathyscaphe, a solo bubble sub, a steampunk sub and a mini-sub",
 	Define:  msubDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"research-skids", "research"}, {"trieste", "trieste"}, {"rov", "rov"}, {"solo-bubble", "solo"}, {"steampunk", "steampunk"}, {"scifi-minisub", "scifi"}},
+	Command: mbthCommand,
+})
 
 type msubResult struct {
 	clikit.Result

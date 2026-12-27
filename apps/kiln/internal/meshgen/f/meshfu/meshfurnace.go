@@ -38,7 +38,7 @@ func mfrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "furnace `style`: stone, kiln, blast, crucible, or dwarven")
+	fs.StringVar(&style, "style", defaults.Style, "furnace `style`: stone, kiln, blast, crucible, or dwarven; kiln gen mesh kiln is the full version of kiln")
 	fs.Float64Var(&height, "height", defaults.Height, "overall furnace `height` in metres ([0.5, 12.0])")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "base furnace `radius` in metres ([0.2, 5.0])")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate glowing emissive molten core and coals inside the firebox")

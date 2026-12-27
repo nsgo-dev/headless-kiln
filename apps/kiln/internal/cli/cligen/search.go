@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
@@ -131,6 +132,7 @@ func Search(query, family string) []Match {
 		terms = families
 	}
 	tasks := clicore.HelpTaskNames(read)
+	merged := mergedNames(read)
 	var matches []Match
 	for _, g := range slices.Concat(Catalog, Makers) {
 		if family != "" && g.Family != family {
@@ -142,6 +144,9 @@ func Search(query, family string) []Match {
 		}
 		if slices.Contains(tasks, g.Name()) {
 			score += 60
+		}
+		if slices.Contains(merged, g.Name()) {
+			score += 40
 		}
 		if score == 0 {
 			continue
@@ -155,6 +160,25 @@ func Search(query, family string) []Match {
 		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(len(a.Kind), len(b.Kind)))
 	})
 	return matches[:min(len(matches), searchLimit)]
+}
+
+// mergedNames returns the generators that took over the removed kinds the words of a query name, one word or two in a row for each, such as gen mesh chest for treasurechest.
+func mergedNames(words []string) []string {
+	var names []string
+	for i, w := range words {
+		kinds := []string{w, stem(w)}
+		if i > 0 {
+			kinds = append(kinds, words[i-1]+w, words[i-1]+stem(w))
+		}
+		for _, kind := range kinds {
+			for _, name := range []string{Mesh + kind, Tex + kind, kind} {
+				if m, ok := clicore.MergedInto(name); ok && strings.HasPrefix(m.Into, clikit.GenCommand+" ") {
+					names = append(names, m.Into)
+				}
+			}
+		}
+	}
+	return names
 }
 
 // scoreGenerator scores g against the stemmed query terms; 0 means no term matched.

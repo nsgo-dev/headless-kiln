@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -33,11 +34,20 @@ const (
 	mstsMaxSegments = 64
 )
 
-var MeshstasisCommand = &clikit.Command{
+var MeshstasisCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshstasis",
-	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs",
+	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs, stasis vats (bio-pod, cloning, hazmat), cryotubes, cryopods, a hypersleep chamber, a medtank, a specimen vat and a drop capsule",
 	Define:  mstsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"biopod", "biopod"}, {"cloning", "cloning"}, {"hazmat", "hazmat"}},
+	Command: mstsvCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"sleeper-tube", "sleeper"}, {"specimen-tube", "specimen"}},
+	Command: meshcr.CryotubeCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"stasis-tube", "stasis"}, {"hypersleep", "hypersleep"}, {"medtank", "medtank"}, {"specimen-vat", "specimen"}, {"capsule", "capsule"}},
+	Command: mcrypCommand,
+})
 
 type mstsOptions struct {
 	Style      string
@@ -99,7 +109,7 @@ func mstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, containment, or one of "+strings.Join(mcrycStyleNames, ", ")+", the cryosleep pod, deep-space sleeper coffin and industrial bio-cryo tank")
+	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, containment, or one of "+strings.Join(mcrycStyleNames, ", ")+" (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank)")
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 = style default; 0.50..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 = style default; 0.50..4.00 with "+strings.Join(mcrycStyleNames, ", ")+")")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 = style default; 0.60..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")

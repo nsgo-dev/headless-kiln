@@ -20,11 +20,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshpilloryCommand = &clikit.Command{
+var MeshpilloryCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpillory",
-	Summary: "Generate procedural medieval pillory, ankle stocks, double pillory, dais platform, dungeon manacle post, and weathered pillory GLBs",
+	Summary: "Generate procedural medieval stocks and pillory GLBs: a pillory, ankle stocks, a double pillory, a dais platform, a dungeon manacle post and a weathered pillory, and foot, double and covered stocks and a pillory post with a bench and a plinth",
 	Define:  mplrPilloryDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"foot-plinth", "foot"}, {"double-stocks", "double"}, {"covered", "covered"}, {"post", "pillory"}},
+	Command: mstkCommand,
+})
 
 const (
 	mplrDefaultPreset = "standing"

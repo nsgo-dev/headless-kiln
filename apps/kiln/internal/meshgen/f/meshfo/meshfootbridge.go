@@ -37,7 +37,7 @@ func mfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bridge `style`: wood, stone, rope, catwalk, or japanese")
+	fs.StringVar(&style, "style", defaults.Style, "bridge `style`: wood, stone, rope, catwalk, or japanese; kiln gen mesh catwalk is the full version of catwalk")
 	fs.Float64Var(&length, "length", defaults.Length, "bridge span `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "walkable deck `width` along Z in meters (> 0)")
 	fs.Float64Var(&archHeight, "arch-height", defaults.ArchHeight, "mid-span arch rise or rope sag `height` in meters (0..3)")

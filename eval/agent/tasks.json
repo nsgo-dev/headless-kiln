@@ -11,7 +11,7 @@
     "hydrant.glb": [{"kiln": ["gen", "mesh", "hydrant", "-o", "hydrant.glb"]}],
     "chest.glb": [{"kiln": ["gen", "mesh", "chest", "-o", "chest.glb"]}],
     "statue.glb": [{"kiln": ["gen", "mesh", "statue", "-o", "statue.glb"]}],
-    "pirate_chest.glb": [{"kiln": ["gen", "mesh", "treasurechest", "-o", "pirate_chest.glb"]}],
+    "pirate_chest.glb": [{"kiln": ["gen", "mesh", "chest", "-style", "pirate-hoard", "-o", "pirate_chest.glb"]}],
     "chair_v1.glb": [{"kiln": ["gen", "mesh", "chair", "-o", "chair_v1.glb"]}],
     "chair_v2.glb": [{"kiln": ["gen", "mesh", "chair", "-back-height", "1.25", "-armrests", "-cushion", "-o", "chair_v2.glb"]}],
     "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],

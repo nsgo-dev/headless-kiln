@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshvendingCommand = &clikit.Command{
+var MeshvendingCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshvending",
-	Summary: "Generate procedural urban/cyberpunk vending machine and kiosk GLBs (drink, snack, retro, kiosk, scifi)",
+	Summary: "Generate procedural urban/cyberpunk vending machine and kiosk GLBs (drink, snack, retro, kiosk, scifi), and detailed Japanese, American and cyber drink and soda machines",
 	Define:  mvndDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"japanese", "japanese"}, {"american", "american"}, {"cyber", "cyber"}},
+	Command: mvnddCommand,
+})
 
 type mvndResult struct {
 	clikit.Result
@@ -39,7 +42,7 @@ func mvndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "machine `style`: drink, snack, retro, kiosk, or scifi; kiln gen mesh vendingdrink is the full version of drink")
+	fs.StringVar(&style, "style", defaults.Style, "machine `style`: drink, snack, retro, kiosk, or scifi")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (> 0)")

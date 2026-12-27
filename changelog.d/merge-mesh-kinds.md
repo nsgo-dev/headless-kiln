@@ -1,6 +1,6 @@
 ### Changed
 
-- Name in the help of `kiln gen mesh` `laserturret`, `turretgun`, `gurney`, `medbaybed`, `supplydrop`, `dropcrate`, `bench`, `streetbench`, `galleon`, `pirateship` and `ship`, and of the `arena`, `crystal`, `ship` and `pagoda` kinds that both `gen mesh` and `gen kit` have, what the sibling kind makes (#3481 by @houko)
+- Name in the help of `kiln gen mesh` `galleon` and `ship`, and of the `arena`, `crystal`, `ship` and `pagoda` kinds that both `gen mesh` and `gen kit` have, what the sibling kind makes (#3481 by @houko)
 
 ### Removed
 

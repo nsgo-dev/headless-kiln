@@ -82,7 +82,7 @@ func msloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", msloDefaultPreset, "silo `style`: grain, concrete, hopper, chemical, missile, or weathered")
+	fs.StringVar(&preset, "style", msloDefaultPreset, "silo `style`: grain, concrete, hopper, chemical, missile, or weathered; kiln gen mesh silobunker is the full version of missile")
 	fs.Float64Var(&scale, "scale", msloDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&towers, "towers", msloDefaultTowers, "number of linked silo `towers` (1..3; concrete defaults to 2 unless set)")
 	fs.BoolVar(&ladder, "ladder", msloDefaultLadder, "include caged side access ladder, stairs, and roof rails")

@@ -37,7 +37,7 @@ func mgzbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "gazebo `style`: victorian, pavilion, rotunda, pergola, or bandstand")
+	fs.StringVar(&style, "style", defaults.Style, "gazebo `style`: victorian, pavilion, rotunda, pergola, or bandstand; kiln gen mesh bandstand is the full version of bandstand and kiln gen mesh pergola of pergola")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "outer pavilion `radius` in meters (0.8..12.0)")
 	fs.Float64Var(&height, "height", defaults.Height, "total structure `height` to roof peak in meters (1.8..15.0)")
 	fs.IntVar(&sides, "sides", defaults.Sides, "polygonal column `sides` (4..12; 0 uses style default: 8 for victorian/rotunda/bandstand, 6 for pavilion, 4 for pergola)")

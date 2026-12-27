@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbulldozerCommand = &clikit.Command{
+var MeshbulldozerCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbulldozer",
-	Summary: "Generate procedural heavy bulldozer GLBs (crawler, mining, military, wheeled, wasteland)",
+	Summary: "Generate procedural heavy bulldozer GLBs (crawler, mining, military, wheeled, wasteland), and tracked bulldozers for mining with a high drive, for forestry and with armor",
 	Define:  mbldDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"high-drive", "mining"}, {"forestry", "forestry"}, {"armored", "armored"}},
+	Command: mbldzCommand,
+})
 
 type mbldResult struct {
 	clikit.Result

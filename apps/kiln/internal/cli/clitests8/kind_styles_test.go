@@ -122,17 +122,24 @@ func TestKindStyles(t *testing.T) {
 // TestSiblingKindsNameEachOther holds the generators that make part of the same things and were kept apart to telling so in both helps, each naming the other by the command that runs it.
 func TestSiblingKindsNameEachOther(t *testing.T) {
 	for _, pair := range [][2]string{
-		{"mesh laserturret", "mesh turretgun"},
-		{"mesh gurney", "mesh medbaybed"},
-		{"mesh supplydrop", "mesh dropcrate"},
-		{"mesh bench", "mesh streetbench"},
-		{"mesh galleon", "mesh pirateship"},
 		{"mesh galleon", "mesh ship"},
-		{"mesh pirateship", "mesh ship"},
 		{"mesh ship", "kit ship"},
 		{"mesh arena", "kit arena"},
 		{"mesh crystal", "kit crystal"},
 		{"mesh pagoda", "kit pagoda"},
+		{"mesh bowling", "kit bowling"},
+		{"mesh boxing", "kit boxing"},
+		{"mesh circus", "kit circus"},
+		{"mesh planetarium", "kit planetarium"},
+		{"mesh skatepark", "kit skatepark"},
+		{"mesh pier", "kit dock"},
+		{"mesh arena", "mesh colosseum"},
+		{"mesh crane", "mesh harborcrane"},
+		{"mesh gazebo", "mesh bandstand"},
+		{"mesh pier", "mesh floatingdock"},
+		{"mesh pier", "mesh jetty"},
+		{"mesh podium", "mesh pulpit"},
+		{"mesh wagon", "mesh horsewagon"},
 	} {
 		for i, name := range pair {
 			family, kind, _ := strings.Cut(name, " ")

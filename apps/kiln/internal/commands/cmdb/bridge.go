@@ -75,7 +75,7 @@ func defineBridge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir         string
 		asJSON         bool
 	)
-	fs.StringVar(&style, "style", sceneobject.BridgeStyleStoneArch, "bridge `style`: stone-arch, suspension, timber, catwalk, or kit (all 4 styles)")
+	fs.StringVar(&style, "style", sceneobject.BridgeStyleStoneArch, "bridge `style`: stone-arch, suspension, timber, catwalk, or kit (all 4 styles); kiln gen mesh ropebridge is the full version of suspension and kiln gen mesh catwalk of catwalk")
 	fs.Float64Var(&length, "length", sceneobject.DefaultBridgeLength, "bridge span length along Z in `metres`")
 	fs.Float64Var(&width, "width", sceneobject.DefaultBridgeWidth, "bridge deck width along X in `metres`")
 	fs.Float64Var(&height, "height", sceneobject.DefaultBridgeHeight, "pier depth below deck (or tower height for suspension) in `metres`")

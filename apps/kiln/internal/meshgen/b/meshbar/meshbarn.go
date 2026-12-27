@@ -39,7 +39,7 @@ func mbrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "building `style`: gambrel, silo, stable, shed, or granary")
+	fs.StringVar(&style, "style", string(defaults.Style), "building `style`: gambrel, silo, stable, shed, or granary; kiln gen mesh silo is the full version of silo, kiln gen mesh stable of stable and kiln gen mesh granary of granary")
 	fs.Float64Var(&width, "width", defaults.Width, "optional footprint width in `metres` (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "optional footprint depth in `metres` (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "optional ridge or overall height in `metres` (0 uses style default)")

@@ -29,11 +29,14 @@ const (
 	mskpqDefaultSeed     = int64(1)
 )
 
-var MeshskateparkCommand = &clikit.Command{
+var MeshskateparkCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshskatepark",
-	Summary: "Generate procedural modular skatepark obstacle GLBs (quarterpipe, funbox, plaza)",
+	Summary: "Generate procedural modular skatepark obstacle GLBs (quarterpipe, funbox, plaza), and a vert half-pipe, a poured concrete skate bowl and a street funbox",
 	Define:  mskpqDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"halfpipe", "halfpipe"}, {"bowl", "concrete"}, {"street-funbox", "funbox"}},
+	Command: msktbCommand,
+})
 
 type mskpqOptions struct {
 	Style    string
@@ -76,7 +79,7 @@ func mskpqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mskpqDefaultStyle, "skatepark obstacle `style`: quarterpipe, funbox, or plaza")
+	fs.StringVar(&style, "style", mskpqDefaultStyle, "skatepark obstacle `style`: quarterpipe, funbox, or plaza; kiln gen kit skatepark makes ramps, rails and a whole plaza")
 	fs.Float64Var(&width, "width", mskpqDefaultWidth, "overall obstacle `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mskpqDefaultDepth, "overall obstacle `depth` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", mskpqDefaultHeight, "overall obstacle `height` along Y in meters (> 0)")

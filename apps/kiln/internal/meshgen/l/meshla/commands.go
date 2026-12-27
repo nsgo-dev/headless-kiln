@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	MeshlanternCommand,
 	MeshlanternpostCommand,
 	MeshlasercannonCommand,
-	MeshlaserturretCommand,
 	MeshlatheCommand,
 	MeshlaunchrampCommand,
 	MeshlaunchsiteCommand,

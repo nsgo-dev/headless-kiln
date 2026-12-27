@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MesharchCommand = &clikit.Command{
+var MesharchCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "mesharch",
-	Summary: "Generate freestanding Roman, Gothic, Torii, ruin, and sci-fi archway GLBs",
+	Summary: "Generate freestanding Roman, Gothic, Torii, ruin, and sci-fi archway GLBs, and monumental stone arches: a triumphal arch, a gothic gate and a natural canyon arch",
 	Define:  marcDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"triumphal", "roman"}, {"gothic-gate", "gothic"}, {"canyon", "canyon"}},
+	Command: msarCommand,
+})
 
 type marcResult struct {
 	clikit.Result

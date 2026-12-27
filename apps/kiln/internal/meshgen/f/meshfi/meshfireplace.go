@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshfireplaceCommand = &clikit.Command{
+var MeshfireplaceCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshfireplace",
-	Summary: "Generate procedural stone hearths, Victorian mantels, cast-iron wood stoves, blacksmith forges, and modern fireplaces",
+	Summary: "Generate procedural stone hearths, Victorian mantels, cast-iron wood stoves, blacksmith forges, and modern fireplaces, and medieval tavern, great-hall and bakery hearths",
 	Define:  mfplDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"tavern", "tavern"}, {"greathall", "greathall"}, {"bakery", "bakery"}},
+	Command: mhrtCommand,
+})
 
 type mfplResult struct {
 	clikit.Result
@@ -39,7 +42,7 @@ func mfplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "fireplace `style`: stone, victorian, stove, forge, or modern (forge is a fireplace-sized hearth; kiln gen mesh blacksmithforge builds full blacksmith forge stations)")
+	fs.StringVar(&style, "style", defaults.Style, "fireplace `style`: stone, victorian, stove, forge, or modern; forge is a fireplace-sized hearth, and kiln gen mesh blacksmithforge makes full blacksmith forge stations")
 	fs.Float64Var(&width, "width", defaults.Width, "overall fireplace `width` in meters (> 0; auto-scaled compact for stove when unset)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall chimney/surround `height` in meters (> 0; auto-scaled compact for stove when unset)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate glowing fire logs/coals and flame core inside the firebox")

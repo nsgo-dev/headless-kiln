@@ -18,11 +18,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshboilerCommand = &clikit.Command{
+var MeshboilerCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshboiler",
-	Summary: "Generate procedural industrial steam boiler, basement horror furnace, steampunk pressure tank, marine boiler, and hot-water tank GLBs",
+	Summary: "Generate procedural industrial steam boiler, basement horror furnace, steampunk pressure tank, marine boiler, and hot-water tank GLBs, and riveted horizontal, vertical and steampunk boiler machines with valves and piping",
 	Define:  mblrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"horizontal", "horizontal"}, {"vertical", "vertical"}, {"steampunk-engine", "steampunk"}},
+	Command: mblrmCommand,
+})
 
 type mblrOptions struct {
 	Preset string

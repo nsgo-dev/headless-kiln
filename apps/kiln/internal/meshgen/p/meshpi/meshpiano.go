@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshpianoCommand = &clikit.Command{
+var MeshpianoCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpiano",
-	Summary: "Generate procedural concert grand, saloon upright, Baroque harpsichord, Rhodes electric, and synth workstation piano GLBs",
+	Summary: "Generate procedural concert grand, saloon upright, Baroque harpsichord, Rhodes electric, and synth workstation piano GLBs, and detailed concert, salon and antique grand pianos",
 	Define:  mpnoDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"concert", "concert"}, {"salon", "salon"}, {"antique", "antique"}},
+	Command: mgrdpCommand,
+})
 
 type mpnoResult struct {
 	clikit.Result
@@ -44,7 +47,7 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "piano `style`: grand, upright, harpsichord, electric, or synth")
+	fs.StringVar(&preset, "style", defaults.Preset, "piano `style`: grand, upright, harpsichord, electric, or synth; kiln gen mesh harpsichord is the full version of harpsichord")
 	fs.Float64Var(&length, "length", defaults.Length, "front-to-back case `length` in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", defaults.Width, "left-to-right case `width` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "closed case `height` in meters (0 uses style default)")

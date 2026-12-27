@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshobservatoryCommand = &clikit.Command{
+var MeshobservatoryCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshobservatory",
-	Summary: "Generate procedural astronomical observatory landmark GLBs (modern, victorian, radio, arcane, scifi)",
+	Summary: "Generate procedural astronomical observatory landmark GLBs (modern, victorian, radio, arcane, scifi), and classic, modern and steampunk observatory domes with a slit and a telescope",
 	Define:  mobsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"classic", "classic"}, {"modern-dome", "modern"}, {"steampunk", "steampunk"}},
+	Command: mobdmCommand,
+})
 
 type mobsResult struct {
 	clikit.Result

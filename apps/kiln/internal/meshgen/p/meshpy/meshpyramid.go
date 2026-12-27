@@ -16,11 +16,14 @@ import (
 
 // meshpyramidCommand generates procedural Egyptian pyramids, Mayan stepped temples,
 // Mesopotamian ziggurats, ruined desert tombs, and sci-fi alien monolith pyramids.
-var MeshpyramidCommand = &clikit.Command{
+var MeshpyramidCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpyramid",
-	Summary: "Generate procedural Egyptian pyramids, Mayan temples, ziggurats, ruined tombs and sci-fi monoliths",
+	Summary: "Generate procedural Egyptian pyramids, Mayan temples, ziggurats, ruined tombs and sci-fi monoliths, and stepped ziggurats: Mesopotamian mudbrick, Mayan in the jungle and arcane obsidian",
 	Define:  mpyrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"mesopotamian", "mesopotamian"}, {"mayan-jungle", "mayan"}, {"obsidian", "obsidian"}},
+	Command: mzgrtCommand,
+})
 
 type mpyrResult struct {
 	clikit.Result

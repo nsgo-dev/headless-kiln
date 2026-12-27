@@ -90,7 +90,7 @@ func mcybkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcybkDefaultStyle, "cyberbike `style`: street, lightcycle, or hover")
+	fs.StringVar(&style, "style", mcybkDefaultStyle, "cyberbike `style`: street, lightcycle, or hover; kiln gen mesh hoverbike is the full version of hover")
 	fs.Float64Var(&width, "width", 0, "overall vehicle `width` in meters (0 uses style default; else in [0.4, 3.0])")
 	fs.Float64Var(&depth, "depth", 0, "overall vehicle `length` in meters (0 uses style default; else in [1.2, 6.0])")
 	fs.Float64Var(&height, "height", 0, "overall vehicle `height` in meters (0 uses style default; else in [0.6, 3.0])")

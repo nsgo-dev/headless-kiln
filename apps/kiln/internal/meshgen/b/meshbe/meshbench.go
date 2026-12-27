@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbenchCommand = &clikit.Command{
+var MeshbenchCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbench",
-	Summary: "Generate procedural park, tavern, stone, picnic, and modern bench GLBs",
+	Summary: "Generate procedural park, tavern, stone, picnic, and modern bench GLBs, and street benches for a park, a plaza and a transit stop",
 	Define:  mbncDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"park-street", "park"}, {"plaza", "plaza"}, {"transit", "transit"}},
+	Command: mstrbCommand,
+})
 
 type mbncResult struct {
 	clikit.Result
@@ -38,7 +41,7 @@ func mbncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bench `style`: park, tavern, stone, picnic, or modern; kiln gen mesh streetbench is the full version of park, with plaza and transit benches")
+	fs.StringVar(&style, "style", defaults.Style, "bench `style`: park, tavern, stone, picnic, or modern; kiln gen mesh picnic is the full version of picnic")
 	fs.Float64Var(&length, "length", defaults.Length, "overall bench `length` in meters (0.6..6.0)")
 	fs.Float64Var(&seatHeight, "seat-height", defaults.SeatHeight, "seat `height` in meters (0.25..0.85)")
 	fs.BoolVar(&backrest, "backrest", true, "include backrest (defaults to true for park, false for other styles unless set)")

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,7 @@ type Builder struct {
 	For string
 	// Flags maps a flag of the generator to the builder's own name for it, for a flag whose name another builder uses for something else.
 	Flags map[string]string
-	// Styles pairs each -style value of the generator that picks the builder with the builder's own name for the style, in help order; only WithStyles reads it.
+	// Styles pairs each value of the generator's -style, or of -type for a generator that has no -style, that picks the builder with the builder's own name for it, in help order; only WithStyles reads it.
 	Styles [][2]string
 }
 
@@ -144,45 +145,60 @@ func (b *Builders) Run(i int, picked string, own map[string]string, args []strin
 	return b.runs[i](args)
 }
 
-// WithStyles returns the generator c with the styles of builders beside its own, each builder a kind that was merged into c and still writes what it wrote. The flags are c's and the builders' together; the help of a flag they share says what is different for a builder's styles, such as its default.
+// WithStyles returns the generator c with the styles of builders beside its own, each builder a kind that was merged into c and still writes what it wrote. The styles are values of -style, or of -type when c has no -style, and builders pick theirs with the flag of the same name. The flags are c's and the builders' together; the help of a flag they share says what is different for a builder's styles, such as its default. It panics when two styles of c and builders have the same name.
 func WithStyles(c *Command, builders ...Builder) *Command {
 	g := *c
 	g.Define = func(a *IO, fs *flag.FlagSet) func(args []string) error {
 		probe := flag.NewFlagSet("", flag.ContinueOnError)
 		c.Define(a, probe)
-		_, own, _ := strings.Cut(probe.Lookup("style").Usage, ": ")
+		pick := "style"
+		if probe.Lookup(pick) == nil {
+			pick = "type"
+		}
+		_, own, _ := strings.Cut(probe.Lookup(pick).Usage, ": ")
 		own, _, _ = strings.Cut(own, ";") // a note may follow
-		all := []Builder{{Command: c, For: "-style " + own}}
+		all := []Builder{{Command: c, For: "-" + pick + " " + aside.ReplaceAllString(own, "")}}
+		taken := listSeparator.Split(aside.ReplaceAllString(own, ""), -1)
 		var added []string
 		for _, b := range builders {
 			var names []string
 			for _, s := range b.Styles {
+				if slices.Contains(taken, s[0]) {
+					panic(fmt.Sprintf("clikit: %s has two styles named %s; rename the merged one in Builder.Styles", c.Name, s[0]))
+				}
 				names = append(names, s[0])
+				taken = append(taken, s[0])
 			}
 			added = append(added, names...)
-			b.For = "-style " + orList(names)
-			b.Command = b.restyled()
+			b.For = "-" + pick + " " + orList(names)
+			b.Command = b.restyled(pick)
 			all = append(all, b)
 		}
 		joined := JoinBuilders(a, fs, all...)
 		for i := range builders {
-			joined.describe(i + 1)
+			joined.describe(i+1, pick)
 		}
-		style := fs.Lookup("style")
+		style := fs.Lookup(pick)
 		style.Usage = strings.Replace(style.Usage, own, own+"; or "+orList(added), 1)
 		return func(args []string) error {
 			name := strings.ToLower(strings.TrimSpace(style.Value.String()))
 			picked := slices.IndexFunc(all, func(b Builder) bool { return b.ownStyle(name) != "" })
-			err := joined.Run(max(picked, 0), "-style "+name, nil, args)
+			err := joined.Run(max(picked, 0), "-"+pick+" "+name, nil, args)
 			// c's own complaint about a style it does not know lists only its own.
-			if u, ok := errors.AsType[*UsageError](err); ok && picked < 0 && strings.Contains(u.Msg, "style") && strings.Contains(u.Msg, strconv.Quote(name)) {
-				return Usagef("%s; or -style %s", u.Msg, orList(added))
+			if u, ok := errors.AsType[*UsageError](err); ok && picked < 0 && strings.Contains(u.Msg, pick) && strings.Contains(u.Msg, strconv.Quote(name)) {
+				return Usagef("%s; or -%s %s", u.Msg, pick, orList(added))
 			}
 			return err
 		}
 	}
 	return &g
 }
+
+// aside is a note in parentheses in a list of styles.
+var aside = regexp.MustCompile(`\s*\([^)]*\)`)
+
+// listSeparator stands between two styles of a list such as "a, b, or c".
+var listSeparator = regexp.MustCompile(`,? or |, `)
 
 // ownStyle returns the builder's own name for the generator's style name, or "" for a style the builder does not make.
 func (b Builder) ownStyle(name string) string {
@@ -194,18 +210,18 @@ func (b Builder) ownStyle(name string) string {
 	return ""
 }
 
-// restyled returns the builder's command with the generator's names for its styles, in the -style it takes and in its report.
-func (b Builder) restyled() *Command {
+// restyled returns the builder's command with the generator's names for its styles, in the flag pick it takes and in its report.
+func (b Builder) restyled(pick string) *Command {
 	c := *b.Command
 	c.Define = func(a *IO, fs *flag.FlagSet) func(args []string) error {
-		out := &styleWriter{w: a.Stdout}
+		out := &styleWriter{w: a.Stdout, pick: pick}
 		streams := *a
 		streams.Stdout = out
 		run := b.Command.Define(&streams, fs)
 		return func(args []string) error {
-			name := strings.ToLower(strings.TrimSpace(fs.Lookup("style").Value.String()))
+			name := strings.ToLower(strings.TrimSpace(fs.Lookup(pick).Value.String()))
 			out.style = [2]string{name, b.ownStyle(name)}
-			if err := fs.Set("style", out.style[1]); err != nil {
+			if err := fs.Set(pick, out.style[1]); err != nil {
 				return err
 			}
 			return run(args)
@@ -214,12 +230,17 @@ func (b Builder) restyled() *Command {
 	return &c
 }
 
-// describe adds to the help of the flags builder i shares with the generator's first builder what is different for builder i.
-func (b *Builders) describe(i int) {
+// describe adds to the help of the flags builder i shares with an earlier builder what is different for builder i than for the first that has the flag; pick is the flag that picks the builder.
+func (b *Builders) describe(i int, pick string) {
 	b.sets[i].VisitAll(func(f *flag.Flag) {
 		name := b.builders[i].generatorFlag(f.Name)
-		first := b.sets[0].Lookup(name)
-		if first == nil || name == "o" || name == "json" || name == "style" || name == "seed" && f.DefValue == first.DefValue {
+		var first *flag.Flag
+		for j := 0; j < i && first == nil; j++ {
+			if own := b.builders[j].flag(name); own != "" {
+				first = b.sets[j].Lookup(own)
+			}
+		}
+		if first == nil || name == "o" || name == "json" || name == pick || name == "seed" && f.DefValue == first.DefValue {
 			return
 		}
 		_, usage := flag.UnquoteUsage(f)
@@ -238,13 +259,15 @@ func (b *Builders) describe(i int) {
 // styleWriter writes a builder's report with the generator's name for the style in place of the builder's own.
 type styleWriter struct {
 	w io.Writer
+	// pick is the name of the flag that picks the style, which the report has too.
+	pick string
 	// style is the generator's name and the builder's own.
 	style [2]string
 }
 
 func (s *styleWriter) Write(p []byte) (int, error) {
 	out := p
-	for _, form := range []string{`"style": %q`, "(style=%s,"} {
+	for _, form := range []string{`"` + s.pick + `": %q`, "(" + s.pick + "=%s,"} {
 		out = bytes.Replace(out, fmt.Appendf(nil, form, s.style[1]), fmt.Appendf(nil, form, s.style[0]), 1)
 	}
 	if _, err := s.w.Write(out); err != nil {

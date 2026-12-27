@@ -35,7 +35,7 @@ func mswdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "weapon `style`: broadsword, katana, greatsword, dagger, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "weapon `style`: broadsword, katana, greatsword, dagger, or scifi; kiln gen mesh dagger is the full version of dagger")
 	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 uses style default)")
 	fs.Float64Var(&bladeWidth, "blade-width", defaults.BladeWidth, "blade `width` in meters (0 uses style default)")
 	fs.StringVar(&bladeColor, "blade-color", defaults.BladeColor, "blade `color` in #RRGGBB hex (default #d0d6dc, or #33ddff for scifi)")

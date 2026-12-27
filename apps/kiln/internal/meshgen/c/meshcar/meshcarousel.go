@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshcarouselCommand = &clikit.Command{
+var MeshcarouselCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcarousel",
-	Summary: "Generate procedural Victorian, Venetian, haunted, playground, and steampunk carousel GLBs",
+	Summary: "Generate procedural Victorian, Venetian, haunted, playground, and steampunk carousel GLBs, and merry-go-rounds: a playground roundabout, a seated spinner and a mini fairground carousel",
 	Define:  mcrsCarDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"roundabout", "classic"}, {"seated-spinner", "seated"}, {"mini-fairground", "fairground"}},
+	Command: mmrgdCommand,
+})
 
 type mcrsCarResult struct {
 	clikit.Result

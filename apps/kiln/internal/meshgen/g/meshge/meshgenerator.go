@@ -36,7 +36,7 @@ func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "generator style: diesel, portable, transformer, steam, or fusion, or skid-diesel, outrigger-fusion or roll-cage for the skid-mounted military diesel, armored fusion pod on hydraulic outriggers and roll-cage construction generator pods, which take -material, -width, -depth, -height and -seed and default to 1.6 x 0.95 x 1.25 m")
+	fs.StringVar(&style, "style", string(defaults.Style), "generator style: diesel, portable, transformer, steam, or fusion, or skid-diesel, outrigger-fusion or roll-cage for the skid-mounted military diesel, armored fusion pod on hydraulic outriggers and roll-cage construction generator pods, which take -material, -width, -depth, -height and -seed and default to 1.6 x 0.95 x 1.25 m; kiln gen mesh powercore is the full version of fusion")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall uniform scale multiplier in [0.5, 2.0]")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate status LEDs, floodlights, firebox, or fusion energy core")
 	fs.StringVar(&bodyColor, "body-color", "", "optional sRGB `#RRGGBB` override for the painted housing/engine/armor material")

@@ -74,7 +74,7 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mltbDefaultPreset, "lootbox `style`: scifi, airdrop, weaponcase, legendary, cyber, or open")
+	fs.StringVar(&preset, "style", mltbDefaultPreset, "lootbox `style`: scifi, airdrop, weaponcase, legendary, cyber, or open; kiln gen mesh supplydrop is the full version of airdrop")
 	fs.Float64Var(&scale, "scale", mltbDefaultScale, "uniform scale `factor` (> 0)")
 	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: hinge lid open at an angle revealing interior tray and loot")
 	fs.StringVar(&rarity, "rarity", mltbDefaultRarity, "rarity emissive `tier`: common, rare, epic, legendary, or mythic")

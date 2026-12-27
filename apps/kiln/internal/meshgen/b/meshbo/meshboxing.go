@@ -47,7 +47,7 @@ func mbxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "arena `style`: ring, octagon, gymbag, vintage, or cyber")
+	fs.StringVar(&preset, "style", defaults.Preset, "arena `style`: ring, octagon, gymbag, vintage, or cyber; kiln gen mesh punchingbag is the full version of gymbag; kiln gen kit boxing makes the props of a boxing gym")
 	fs.Float64Var(&size, "size", defaults.Size, "ring or arena `width` in meters (> 0)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "platform deck `elevation` in meters (> 0)")
 	fs.Float64Var(&postHeight, "post-height", defaults.PostHeight, "corner post or cage `height` above deck in meters (> 0)")

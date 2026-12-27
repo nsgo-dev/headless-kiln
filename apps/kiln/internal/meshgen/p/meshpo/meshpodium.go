@@ -81,7 +81,7 @@ func mpdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mpdmDefaultPreset, "podium `style`: olympic, motorsport, lectern, esports, award, or marble")
+	fs.StringVar(&preset, "style", mpdmDefaultPreset, "podium `style`: olympic, motorsport, lectern, esports, award, or marble; kiln gen mesh pulpit makes church pulpits")
 	fs.Float64Var(&scale, "scale", mpdmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&trophy, "trophy", true, "include championship trophy cup (style default applies if omitted)")
 	fs.BoolVar(&backdrop, "backdrop", false, "include sponsor or ceremony backdrop wall (style default applies if omitted)")

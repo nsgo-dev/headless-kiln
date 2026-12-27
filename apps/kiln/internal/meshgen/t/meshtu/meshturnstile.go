@@ -21,11 +21,14 @@ import (
 
 var MeshturnstileCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshturnstile",
-	Summary: "Generate procedural subway, speedgate, full-height, vintage, stadium, and cyber turnstile and subway ticket gate GLBs, and rows of ticket gates with flap, tripod or canopied full-height barriers",
+	Summary: "Generate procedural subway, speedgate, full-height, vintage, stadium, and cyber turnstile and subway ticket gate GLBs, rows of ticket gates with flap, tripod or canopied full-height barriers, and metro, New York and cyber fare gate banks",
 	Define:  mtrnstDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"flap-gate", "subway"}, {"tripod", "tripod"}, {"canopy-fullheight", "fullheight"}},
 	Command: mtckgCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"metro", "metro"}, {"nyc", "nyc"}, {"cyber-gantry", "cyber"}},
+	Command: msbgCommand,
 })
 
 const (

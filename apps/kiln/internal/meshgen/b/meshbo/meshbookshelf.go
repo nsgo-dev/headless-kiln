@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbookshelfCommand = &clikit.Command{
+var MeshbookshelfCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbookshelf",
-	Summary: "Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows",
+	Summary: "Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows, and a towering wizard bookcase with its ladder, a Victorian glass-front bookcase and a rustic one",
 	Define:  mbksDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"wizard-ladder", "wizard"}, {"victorian", "victorian"}, {"rustic", "rustic"}},
+	Command: mbkcsCommand,
+})
 
 type mbksResult struct {
 	clikit.Result

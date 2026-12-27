@@ -11,12 +11,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshtentCommand = &clikit.Command{
+var MeshtentCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshtent",
-	Summary: "Generate procedural camp tents, tournament pavilions, yurts, market stalls, and survival tarp shelters",
+	Summary: "Generate procedural camp tents, tournament pavilions, yurts, market stalls, and survival tarp shelters, and field tents: a military command tent, a field hospital and a war-camp pavilion",
 	Define:  mtntDefine,
 	OutExts: []string{".glb", ".json"},
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"military", "military"}, {"medical", "medical"}, {"war-pavilion", "pavilion"}},
+	Command: mfldtCommand,
+})
 
 type mtntResult struct {
 	clikit.Result
@@ -43,7 +46,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&style, "style", defaults.Style,
-		fmt.Sprintf("shelter `style`: %s", strings.Join(authormeshuvcopy.MeshTentStyles(), ", ")))
+		fmt.Sprintf("shelter `style`: %s; kiln gen mesh yurt is the full version of yurt", strings.Join(authormeshuvcopy.MeshTentStyles(), ", ")))
 	fs.Float64Var(&width, "width", defaults.Width, "footprint width along X in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "footprint depth along Z in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "peak height along +Y in `metres` (> 0)")

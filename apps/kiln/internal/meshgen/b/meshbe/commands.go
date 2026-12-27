@@ -12,7 +12,6 @@ var Generators = []*clikit.Command{
 	MeshbeerbarrelCommand,
 	MeshbeertapCommand,
 	MeshbellCommand,
-	MeshbellstandCommand,
 	MeshbelltowerCommand,
 	MeshbenchCommand,
 }

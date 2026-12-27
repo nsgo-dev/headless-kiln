@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -60,10 +59,5 @@ func TestMeshCryoPodRackHibernationRackUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: expected ExitUsage, got %d (stderr=%s)", args, code, stderr.String())
 		}
-	}
-
-	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "cryotube", "-style", "rack", "-o", out}, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "cryopodrack") || !strings.Contains(stderr.String(), "-style hibernation-rack") {
-		t.Fatalf("gen mesh cryotube -style rack: exit %d, stderr=%s", code, stderr.String())
 	}
 }

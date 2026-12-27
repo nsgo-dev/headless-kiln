@@ -14,13 +14,26 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculptgrid"
 )
 
 // jungleCommand generates procedural Mesoamerican jungle temple, overgrown ziggurat, and ancient relic prop assets.
-var JungleCommand = &clikit.Command{
+var JungleCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "jungle",
-	Summary: "Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes)",
+	Summary: "Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes), and jungle ruin sanctuary props (idol altar, mossy stele, ruined archway, brazier plinth, offering basin, totem pillar, stepped dais and a whole sanctuary)",
 	Define:  jnglDefineCommand,
+}, clikit.Builder{
+	Styles:  sameNames(scenesculptgrid.SanctuaryTypes()),
+	Command: snctCommand,
+})
+
+// sameNames pairs each of names with itself, for a clikit.Builder whose styles keep their names.
+func sameNames(names []string) [][2]string {
+	var pairs [][2]string
+	for _, n := range names {
+		pairs = append(pairs, [2]string{n, n})
+	}
+	return pairs
 }
 
 type jnglResult struct {

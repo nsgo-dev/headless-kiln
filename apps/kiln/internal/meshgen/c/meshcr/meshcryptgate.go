@@ -77,7 +77,7 @@ func mcpgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcpgDefaultStyle, "crypt gate `style`: cemetery, mausoleum, or iron")
+	fs.StringVar(&style, "style", mcpgDefaultStyle, "crypt gate `style`: cemetery, mausoleum, or iron; kiln gen mesh mausoleum is the full version of mausoleum")
 	fs.Float64Var(&width, "width", mcpgDefaultWidth, "overall gate span in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", mcpgDefaultDepth, "gate structure depth in `metres` (> 0)")
 	fs.Float64Var(&height, "height", mcpgDefaultHeight, "overall gate height in `metres` (> 0)")

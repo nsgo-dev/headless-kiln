@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshwagonCommand = &clikit.Command{
+var MeshwagonCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshwagon",
-	Summary: "Generate procedural Conestoga covered, merchant, Romani vardo, prisoner cage, and alchemist peddler wagon GLBs",
+	Summary: "Generate procedural Conestoga covered, merchant, Romani vardo, prisoner cage, and alchemist peddler wagon GLBs, and a western chuck wagon, a covered merchant cart and a caravan wagon",
 	Define:  mwgnDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"chuck", "western"}, {"merchant-covered", "merchant"}, {"caravan", "caravan"}},
+	Command: mcwgCommand,
+})
 
 type mwgnResult struct {
 	clikit.Result
@@ -45,7 +48,7 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "wagon `style`: covered, merchant, vardo, prisoner, or peddler")
+	fs.StringVar(&preset, "style", defaults.Preset, "wagon `style`: covered, merchant, vardo, prisoner, or peddler; kiln gen mesh horsewagon makes hay wagons, buckboards and carriages")
 	fs.Float64Var(&length, "length", defaults.Length, "wagon bed `length` in meters (0 uses style default, otherwise 1.5..8.0)")
 	fs.Float64Var(&width, "width", defaults.Width, "wagon bed `width` in meters (0 uses style default, otherwise 0.8..3.5)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall wagon `height` in meters (0 uses style default, otherwise 1.0..4.5)")

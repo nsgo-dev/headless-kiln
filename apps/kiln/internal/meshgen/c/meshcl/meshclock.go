@@ -38,7 +38,7 @@ func mclkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "clock `style`: grandfather, street, wall, mantel, or alarm")
+	fs.StringVar(&style, "style", defaults.Style, "clock `style`: grandfather, street, wall, mantel, or alarm; kiln gen mesh grandfatherclock is the full version of grandfather")
 	fs.Float64Var(&hour, "hour", defaults.Hour, "clock hour hand `value` in 0..12")
 	fs.Float64Var(&minute, "minute", defaults.Minute, "clock minute hand `value` in 0..60")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 uses style default: 2.15 grandfather, 3.2 street, 0.42 wall, 0.28 mantel, 0.16 alarm)")

@@ -83,7 +83,7 @@ func msrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", msrfDefaultPreset, "surfboard `style`: shortboard, longboard, fish, sup, windsurf, or rack")
+	fs.StringVar(&preset, "style", msrfDefaultPreset, "surfboard `style`: shortboard, longboard, fish, sup, windsurf, or rack; kiln gen mesh surfboardrack is the full version of rack")
 	fs.Float64Var(&scale, "scale", msrfDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.IntVar(&fins, "fins", msrfDefaultFins, "number of skeg `fins` (1, 2, 3, or 4; style default used when omitted)")
 	fs.IntVar(&boards, "boards", msrfDefaultBoards, "number of upright `boards` for the rack style (2..6)")

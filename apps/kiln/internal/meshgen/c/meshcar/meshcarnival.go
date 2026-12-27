@@ -43,7 +43,7 @@ func mcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "carnival `style`: booth, ticket, striker, funhouse, or midway")
+	fs.StringVar(&preset, "style", defaults.Preset, "carnival `style`: booth, ticket, striker, funhouse, or midway; kiln gen mesh ticketbooth is the full version of ticket and kiln gen mesh strengthtester of striker")
 	fs.Float64Var(&width, "width", defaults.Width, "overall prop `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall prop `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")

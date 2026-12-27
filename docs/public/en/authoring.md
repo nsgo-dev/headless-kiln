@@ -201,7 +201,6 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh gondolalift` | `meshgondola` |
 | `gen mesh tractor` | `meshtractorfarm` |
 | `gen mesh welder` | `meshweldingcart` |
-| `gen mesh cranetower` | `meshcraneboom` |
 | `gen mesh catapult` | `meshcatapultsiege` |
 | `gen mesh harborcrane` | `meshdockcrane` |
 | `gen mesh cannon` | `meshartillery`, `meshartillerygun` and `meshcannonfield` |
@@ -214,7 +213,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh bridgearch` | `mesharchbridge` |
 | `gen mesh gargoyle` | `meshgargoyleperch` |
 | `gen mesh altar` | `meshaltarstone` and `meshrunealtar` |
-| `gen mesh stasis` | `meshcryochamber` |
+| `gen mesh stasis` | `meshcryochamber`, `meshstasisvat`, `meshcryotube` and `meshcryopod` |
 | `gen mesh arcade` | `mesharcadebox` and `mesharcadecab` |
 | `gen mesh airlock` | `meshairlockdoor` |
 | `gen mesh atm` | `meshatmkiosk` |
@@ -249,7 +248,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh jetski` | `meshjetskiboat` |
 | `gen mesh sailboat` | `meshsailboatcraft` |
 | `gen mesh boat` | `meshrowboatcraft` |
-| `gen mesh submarine` | `meshsubmarinehull` and `meshsubmersible` |
+| `gen mesh submarine` | `meshsubmarinehull`, `meshsubmersible` and `meshbathyscaphe` |
 | `gen mesh buoy` | `meshbuoymarker` and `meshbuoybell` |
 | `gen mesh anchor` | `meshshipanchor` |
 | `gen mesh generator` | `meshgeneratorpod` |
@@ -271,7 +270,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh rock` | `meshrock` |
 | `gen mesh fence` | `meshfence` |
 | `gen mesh sign` | `meshsign` |
-| `gen mesh turret` | `meshturret` |
+| `gen mesh turret` | `meshturret`, `meshturretgun` and `meshlaserturret` |
 | `gen mesh train` | `meshtrain` |
 | `gen tex diamond` | `texcheckerplate` and `texcheckplate` |
 | `gen tex carbonfiber` | `texcarbonweave` and `texcarbon` |
@@ -347,11 +346,55 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh yacht` | `meshyachtboat` |
 | `gen mesh bus` | `meshcitybus` |
 | `gen mesh harvester` | `meshcombine` |
-| `gen mesh turnstile` | `meshticketgate` |
+| `gen mesh turnstile` | `meshticketgate` and `meshsubwaygate` |
 | `gen mesh cargoship` | `meshcontainership` |
 | `gen mesh obelisk` | `meshobeliskrune` |
 | `gen mesh lathe` | `meshcnclathe` |
 | `gen mesh lighthouse` | `meshlighthouseprop` |
+| `gen mesh chest` | `meshtreasurechest` |
+| `gen mesh bookshelf` | `meshbookcase` |
+| `gen mesh galleon` | `meshpirateship` |
+| `gen mesh wagon` | `meshchuckwagon` |
+| `gen mesh bench` | `meshstreetbench` |
+| `gen mesh doghouse` | `meshkennel` |
+| `gen mesh fireplace` | `meshhearth` |
+| `gen mesh fishingboat` | `meshtrawler` |
+| `gen mesh console` | `meshconsoledesk` |
+| `gen mesh runestone` | `meshwaystone` and `meshmenhir` |
+| `gen mesh torch` | `meshtorchwall` |
+| `gen mesh vending` | `meshvendingdrink` |
+| `gen mesh press` | `meshpressbrake` |
+| `gen mesh flag` | `meshwarbanner` |
+| `gen mesh book` | `meshspellbook` |
+| `gen mesh ammobox` | `meshammocrate` |
+| `gen mesh supplydrop` | `meshdropcrate` |
+| `gen mesh piano` | `meshgrandpiano` |
+| `gen mesh arch` | `meshstonearch` |
+| `gen mesh boiler` | `meshboilermachine` |
+| `gen mesh canopybed` | `meshroyalbed` |
+| `gen mesh kiosk` | `meshstreetvendor` |
+| `gen mesh portal` | `meshportalring` and `meshportalgate` |
+| `gen mesh tent` | `meshfieldtent` |
+| `gen mesh pier` | `meshfishingpier` and `meshdock` |
+| `gen mesh circus` | `meshcircustent` |
+| `gen mesh pillory` | `meshstocks` |
+| `gen mesh bulldozer` | `meshbulldozertrack` |
+| `gen mesh conveyor` | `meshconveyorsort` and `meshbaggagebelt` |
+| `gen mesh barricade` | `meshbarricadewall` |
+| `gen mesh loom` | `meshsewingloom` |
+| `gen mesh crane` | `meshcraneboom`, `meshcranetower` and `meshgantrycrane` |
+| `gen mesh gurney` | `meshmedbaybed` |
+| `gen mesh carousel` | `meshmerrygoround` |
+| `gen mesh pyramid` | `meshziggurat` |
+| `gen mesh watchtower` | `meshguardtower` |
+| `gen mesh observatory` | `meshobservatorydome` |
+| `gen mesh skatepark` | `meshskatebowl` |
+| `gen mesh desk` | `meshdeskoffice` |
+| `gen mesh hammer` | `meshwarhammer` |
+| `gen mesh bell` | `meshbellstand` |
+| `gen mesh pillar` | `meshruinedpillar` |
+| `gen mesh streetcar` | `meshtramcar` |
+| `gen kit jungle` | `sanctuary` |
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |
 

@@ -128,7 +128,7 @@ func mslbnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslbnDefaultStyle, "silo bunker `style`: icbm, pillbox, or orbital")
+	fs.StringVar(&style, "style", mslbnDefaultStyle, "silo bunker `style`: icbm, pillbox, or orbital; kiln gen mesh bunker is the full version of pillbox")
 	fs.Float64Var(&width, "width", 0, "overall apron `width` in meters (0 uses style default; 6.0..60.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall apron `depth` in meters (0 uses style default; 6.0..80.0)")
 	fs.Float64Var(&height, "height", 0, "superstructure `height` in meters (0 uses style default; 2.0..24.0)")

@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshflagCommand = &clikit.Command{
+var MeshflagCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshflag",
-	Summary: "Generate fluttering flags, hanging banners, pennants, tapestries, and guild standards",
+	Summary: "Generate fluttering flags, hanging banners, pennants, tapestries, and guild standards, and heraldic, tribal and samurai war banners",
 	Define:  mflgDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"heraldic", "heraldic"}, {"tribal", "tribal"}, {"samurai", "samurai"}},
+	Command: mwbnCommand,
+})
 
 type mflgResult struct {
 	clikit.Result

@@ -96,7 +96,7 @@ func malcvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", malcvDefaultStyle, "vat `style`: alchemist, biotank, or arcane")
+	fs.StringVar(&style, "style", malcvDefaultStyle, "vat `style`: alchemist, biotank, or arcane; kiln gen mesh stasis is the full version of biotank")
 	fs.Float64Var(&width, "width", 0, "overall vat `width` in meters (0 = style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall vat `depth` in meters (0 = style default)")
 	fs.Float64Var(&height, "height", 0, "overall vat `height` in meters (0 = style default)")

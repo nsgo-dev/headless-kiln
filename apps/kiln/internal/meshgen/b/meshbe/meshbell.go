@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbellCommand = &clikit.Command{
+var MeshbellCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbell",
-	Summary: "Generate procedural acoustic bell, belfry, bonsho, ship, handbell, and desk call bell GLBs",
+	Summary: "Generate procedural acoustic bell, belfry, bonsho, ship, handbell, and desk call bell GLBs, and bells on a stand: a bonsho pavilion, a timber belfry and a ship bell stanchion",
 	Define:  mbelDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"bonsho-pavilion", "bonsho"}, {"belfry", "belfry"}, {"ship-stand", "nautical"}},
+	Command: mblstCommand,
+})
 
 type mbelResult struct {
 	clikit.Result

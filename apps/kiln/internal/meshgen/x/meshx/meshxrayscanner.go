@@ -84,7 +84,7 @@ func mxrysDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mxrysDefaultStyle, "scanner `style`: airport, cargo, or fullbody")
+	fs.StringVar(&style, "style", mxrysDefaultStyle, "scanner `style`: airport, cargo, or fullbody; kiln gen mesh metaldetector is the full version of fullbody")
 	fs.StringVar(&material, "material", mxrysDefaultMaterial, "material `preset`: auto, tsa, customs, industrial, scifi, or weathered")
 	fs.Float64Var(&length, "length", 0, "overall scanner `length` in meters along X (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall scanner `width` in meters along Z (0 uses style default)")

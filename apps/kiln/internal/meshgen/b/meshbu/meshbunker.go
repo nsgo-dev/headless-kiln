@@ -38,7 +38,7 @@ func mbnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bunker `style`: pillbox, shelter, guardhouse, dugout, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "bunker `style`: pillbox, shelter, guardhouse, dugout, or scifi; kiln gen mesh silobunker makes missile silo hatches")
 	fs.Float64Var(&width, "width", defaults.Width, "bunker footprint `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "bunker footprint `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "bunker total `height` in meters (> 0)")

@@ -30,11 +30,14 @@ const (
 	mhydDefaultSeed      = int64(1)
 )
 
-var MeshpressCommand = &clikit.Command{
+var MeshpressCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpress",
-	Summary: "Generate procedural hydraulic, shop, printing, wine, stamping, and sci-fi press GLBs",
+	Summary: "Generate procedural hydraulic, shop, printing, wine, stamping, and sci-fi press GLBs, and a sheet-metal press brake, a flywheel stamping press and an H-frame press",
 	Define:  mhydPressDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"brake", "hydraulic"}, {"stamping-flywheel", "stamping"}, {"hframe", "hframe"}},
+	Command: mprsbCommand,
+})
 
 type mhydOptions struct {
 	Preset    string
@@ -78,7 +81,7 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mhydDefaultPreset, "press `style`: hydraulic, shop, printing, wine, stamping, or scifi; kiln gen mesh printingpress is the full version of printing")
+	fs.StringVar(&preset, "style", mhydDefaultPreset, "press `style`: hydraulic, shop, printing, wine, stamping, or scifi; kiln gen mesh printingpress is the full version of printing and kiln gen mesh winepress of wine")
 	fs.Float64Var(&scale, "scale", mhydDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&stroke, "stroke", mhydDefaultStroke, "ram extension `fraction` (0..1)")
 	fs.BoolVar(&workpiece, "workpiece", mhydDefaultWorkpiece, "include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot)")

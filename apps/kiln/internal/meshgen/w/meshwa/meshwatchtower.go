@@ -18,11 +18,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshwatchtowerCommand = &clikit.Command{
+var MeshwatchtowerCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshwatchtower",
-	Summary: "Generate procedural outpost watchtower GLBs (wooden, firelookout, military, medieval, prison, scifi)",
+	Summary: "Generate procedural outpost watchtower GLBs (wooden, firelookout, military, medieval, prison, scifi), and guard towers: military steel, a frontier fort tower and a sci-fi perimeter tower",
 	Define:  mwtwDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"military-steel", "military"}, {"frontier", "frontier"}, {"scifi-guard", "scifi"}},
+	Command: mgdtCommand,
+})
 
 const (
 	mwtwDefaultPreset    = "wooden"

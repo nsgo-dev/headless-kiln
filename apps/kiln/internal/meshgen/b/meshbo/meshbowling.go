@@ -46,7 +46,7 @@ func mbwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "bowling `style`: lane, cosmic, pinset, ballrack, or skittles")
+	fs.StringVar(&preset, "style", defaults.Preset, "bowling `style`: lane, cosmic, pinset, ballrack, or skittles; kiln gen kit bowling makes the props of a bowling alley")
 	fs.Float64Var(&length, "length", defaults.Length, "lane or prop `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "lane or prop `width` in meters (> 0)")
 	fs.IntVar(&pins, "pins", defaults.Pins, "number of bowling `pins` in the rack (0..10)")

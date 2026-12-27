@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshconsoleCommand = &clikit.Command{
+var MeshconsoleCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshconsole",
-	Summary: "Generate procedural control console GLBs (bridge, nuclear, studio, radar, retro)",
+	Summary: "Generate procedural control console GLBs (bridge, nuclear, studio, radar, retro), and command-center console desks for a bridge, a bunker and a security room",
 	Define:  mcnsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"bridge-desk", "bridge"}, {"bunker", "bunker"}, {"security", "security"}},
+	Command: mcnsdCommand,
+})
 
 type mcnsResult struct {
 	clikit.Result
@@ -44,7 +47,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "console `style`: bridge, nuclear, studio, radar, or retro")
+	fs.StringVar(&preset, "style", defaults.Preset, "console `style`: bridge, nuclear, studio, radar, or retro; kiln gen mesh radarconsole is the full version of radar and kiln gen mesh mixingboard of studio")
 	fs.Float64Var(&width, "width", defaults.Width, "overall console `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall console `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall console `height` in meters (> 0)")
