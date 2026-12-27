@@ -19,7 +19,7 @@ var FcurveCommand = &cliassemble2.Command{
 	Name:    "fcurve",
 	OutExts: []string{".glb", ""},
 	Args:    "<input.glb> | -engine nsgo -key <curve>...",
-	Summary: "Smooth, limit, loop, hold, add noise to or fade the curves of a clip, stacking Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator, smooth, limits, envelope) on glTF animation channels and baking them, or write keyed curves as NSGo Game curve resources",
+	Summary: "Smooth, limit, loop, hold, add noise to or fade the curves of a clip, stacking Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator, smooth, limits, envelope) on glTF animation channels and baking them, or write keyed curves as NSGo Game curve resources; for one plain pass use kiln animsmooth, kiln animclamp or kiln animsnap, and to close a loop's seam kiln animloop",
 	Define:  fcurveDefine,
 }
 

@@ -197,7 +197,7 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file`; with the scale armor, "+clikit.PBRMapsAlsoUsage)
-	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+"), the single-map scales "+strings.Join(tsclStyleNames, ", ")+", or the scale armor "+strings.Join(tsclaStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps")
+	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+"), the single-map scales "+strings.Join(tsclStyleNames, ", ")+", or the scale armor "+strings.Join(tsclaStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail")
 	fs.StringVar(&modeStr, "mode", string(txscModeAlbedo), "primary output PBR channel `mode` ("+strings.Join(txscListModes(), ", ")+"; albedo or height with the single-map scales)")
 	fs.IntVar(&width, "width", txscDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesWidth))
 	fs.IntVar(&height, "height", txscDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesHeight))

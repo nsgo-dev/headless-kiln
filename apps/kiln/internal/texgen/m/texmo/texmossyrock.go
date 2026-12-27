@@ -157,6 +157,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", tmsrkDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "style", tmsrkVariants...)
+	fs.Lookup("style").Usage += "; kiln gen tex stonewall makes walls with rows, mortar and moss to set"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

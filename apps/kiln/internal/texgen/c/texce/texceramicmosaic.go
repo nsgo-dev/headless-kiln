@@ -112,7 +112,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+")")
+	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+"); kiln gen tex ceramic makes more tiled walls, with rows, grout and colors to set")
 	size := clikit.SizeVar(fs, tcrmcDefaultSize, tcrmcMinSize, tcrmcMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmcDefaultRepeat, fmt.Sprintf("mosaic pattern `repeat` count per tile axis (%d..%d)", tcrmcMinRepeat, tcrmcMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override for mosaic glaze or stone")

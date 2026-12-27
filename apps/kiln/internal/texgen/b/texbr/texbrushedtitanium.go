@@ -118,7 +118,7 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tbrtiDefaultStyle, "brushed titanium surface `style` ("+strings.Join(tbrtiStyles, ", ")+")")
+	fs.StringVar(&style, "style", tbrtiDefaultStyle, "brushed titanium surface `style` ("+strings.Join(tbrtiStyles, ", ")+"); kiln gen tex anodized makes anodized gunmetal and cobalt")
 	size := clikit.SizeVar(fs, tbrtiDefaultSize, tbrtiMinSize, tbrtiMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrtiDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tbrtiMinRepeat, tbrtiMaxRepeat))
 	fs.StringVar(&tint, "tint", tbrtiDefaultTint, "titanium alloy finish `tint` ("+strings.Join(tbrtiTints, ", ")+")")

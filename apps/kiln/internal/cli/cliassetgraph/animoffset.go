@@ -16,7 +16,7 @@ import (
 var animoffsetCommand = &cliassemble2.Command{
 	Name:    "animoffset",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around",
+	Summary: "Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around; to delay bones one after another use kiln animstagger, and to move values in space kiln animshift",
 	Define:  aofsDefine,
 }
 

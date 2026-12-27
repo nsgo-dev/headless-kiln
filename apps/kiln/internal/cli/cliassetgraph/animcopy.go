@@ -15,7 +15,7 @@ import (
 var animcopyCommand = &cliassemble2.Command{
 	Name:    "animcopy",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library",
+	Summary: "Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library, all within one file; to bring in clips from other files use kiln animmerge, or kiln retarget from another skeleton, and to rename by prefix or rename bones kiln animrename",
 	Define:  acpyDefine,
 }
 

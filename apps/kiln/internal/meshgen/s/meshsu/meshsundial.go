@@ -87,7 +87,7 @@ func msndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", msndDefaultPreset, "sundial `style`: garden, armillary, roman, ancient, plaza, or puzzle")
+	fs.StringVar(&preset, "style", msndDefaultPreset, "sundial `style`: garden, armillary, roman, ancient, plaza, or puzzle; kiln gen mesh sunclock makes the large celestial, Aztec calendar and equatorial monuments")
 	fs.Float64Var(&scale, "scale", msndDefaultScale, "overall uniform `scale` multiplier (0.1..20)")
 	fs.Float64Var(&latitude, "latitude", msndDefaultLatitude, "gnomon inclination `angle` in degrees (15..65)")
 	fs.IntVar(&steps, "steps", msndDefaultSteps, "number of plinth `steps` (1..3)")

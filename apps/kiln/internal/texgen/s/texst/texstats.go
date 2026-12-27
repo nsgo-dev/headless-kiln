@@ -13,7 +13,7 @@ import (
 var TexstatsCommand = &clikit.Command{
 	Name:    "texstats",
 	Args:    "<input.png>",
-	Summary: "Inspect game texture dimensions, block alignment, alpha usage, seamlessness, VRAM and budget gates",
+	Summary: "Inspect one game texture's dimensions, block alignment, alpha usage, seamlessness and VRAM, with gates on size, shape, opacity and seams; for a VRAM budget, use kiln texaudit",
 	Define:  clikit.OneInput(tstsDefine),
 }
 

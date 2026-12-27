@@ -58,9 +58,9 @@ type nodeRun struct {
 // nodeRuns are the commands that edit a model and write it to a .glb, each with the runs that make it do its work.
 var nodeRuns = map[string][]nodeRun{
 	"animadd":       {{args: "CRATE"}},
-	"animbake":      {{args: "CRATE"}},
 	"animbreakdown": {{args: "CRATE -t 0.5"}},
 	"animclamp":     {{args: "CRATE -max-rot 40"}},
+	"animcompress":  {{args: "CRATE"}},
 	"animconcat":    {{args: "CRATE -clips open,open"}},
 	"animcopy":      {{args: "CRATE"}},
 	"animfilter":    {{args: "CRATE"}, {args: "CRATE -collapse-constant"}},
@@ -139,7 +139,6 @@ var nodeRuns = map[string][]nodeRun{
 	"lowpoly":       {{args: "CRATE"}, {args: "HERO"}},
 	"mask":          {{args: "HERO -joints spine"}},
 	"maskextract":   {{args: "CRATE -mask box:-1,-1,-1,1,3,1"}, {args: "HERO -mask box:-1,-1,-1,1,3,1"}},
-	"masksplit":     {{args: "CRATE"}, {args: "HERO"}},
 	"mataudit":      {{args: "CRATE"}},
 	"matops":        {{args: "merge CRATE"}, {args: "assign CRATE -part body -material iron"}},
 	"matswap":       {{args: "CRATE -roughness 0.5"}},
@@ -186,6 +185,7 @@ var nodeRuns = map[string][]nodeRun{
 	"rootmotion":    {{args: "CRATE"}},
 	"shape":         {{args: "compress HERO"}, {args: "rename HERO -map smile=grin", once: true}, {args: "normalize HERO -scale 2"}},
 	"shrinkwrap":    {{args: "CRATE DIR/crate.glb"}},
+	"slopemat":      {{args: "CRATE"}, {args: "HERO"}},
 	"smear":         {{args: "CRATE"}},
 	"smooth":        {{args: "CRATE"}},
 	"snow":          {{args: "CRATE", adds: `^snow(#\d+)?$`, why: "the snow cover"}},

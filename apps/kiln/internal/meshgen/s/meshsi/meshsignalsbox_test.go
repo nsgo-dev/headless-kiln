@@ -29,13 +29,13 @@ func TestMeshSignalsBoxStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"gen", "mesh", "signalsbox",
+				"gen", "mesh", "signalbox",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh signalsbox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh signalbox %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc msgbResult
@@ -177,7 +177,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "signalsbox",
+			"gen", "mesh", "signalbox",
 			"-style", "victorian",
 			"-width", "6.4",
 			"-depth", "4.2",
@@ -186,7 +186,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 			"-seed", "99",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh signalsbox run failed: code=%d stderr=%s", code, stderr.String())
+			t.Fatalf("gen mesh signalbox run failed: code=%d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=victorian") || !strings.Contains(stdout.String(), "lit=true") {
 			t.Fatalf("unexpected text output: %s", stdout.String())
@@ -208,7 +208,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 	outSeed2 := filepath.Join(dir, "det_seed2.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "signalsbox",
+		"gen", "mesh", "signalbox",
 		"-style", "victorian",
 		"-width", "6.4",
 		"-depth", "4.2",
@@ -217,7 +217,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 		"-seed", "100",
 		"-o", outSeed2,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh signalsbox seed 100 failed: code=%d stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh signalbox seed 100 failed: code=%d stderr=%s", code, stderr.String())
 	}
 	bytesSeed2, err := os.ReadFile(outSeed2)
 	if err != nil {
@@ -251,12 +251,12 @@ func TestMeshSignalsBoxErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"gen", "mesh", "signalsbox"}},
-		{name: "bad_style", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-style", "futuristic"}},
-		{name: "zero_width", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-width", "0"}},
-		{name: "neg_depth", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-depth", "-2"}},
-		{name: "zero_height", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-height", "0"}},
-		{name: "extra_positional", args: []string{"gen", "mesh", "signalsbox", "-o", out, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "signalbox"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "signalbox", "-o", out, "-style", "futuristic"}},
+		{name: "zero_width", args: []string{"gen", "mesh", "signalbox", "-o", out, "-width", "0"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "signalbox", "-o", out, "-depth", "-2"}},
+		{name: "zero_height", args: []string{"gen", "mesh", "signalbox", "-o", out, "-height", "0"}},
+		{name: "extra_positional", args: []string{"gen", "mesh", "signalbox", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

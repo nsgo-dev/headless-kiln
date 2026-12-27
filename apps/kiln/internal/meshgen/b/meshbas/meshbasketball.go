@@ -51,7 +51,7 @@ func mbskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "basketball prop `style`: arena, streetball, driveway, court, or arcade")
+	fs.StringVar(&preset, "style", defaults.Preset, "basketball prop `style`: arena, streetball, driveway, court, or arcade; the last six take -width, the backboard's, -depth and -lit instead of the color, backboard, rim, shot-clock and segments flags")
 	fs.Float64Var(&height, "height", defaults.Height, "rim `height` above floor in meters (> 0; scales arcade unit proportionally)")
 	fs.Float64Var(&backboardWidth, "backboard-width", defaults.BackboardWidth, "backboard `width` in meters (> 0)")
 	fs.Float64Var(&backboardHeight, "backboard-height", defaults.BackboardHeight, "backboard `height` in meters (> 0)")

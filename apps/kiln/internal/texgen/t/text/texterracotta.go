@@ -126,7 +126,7 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+"), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles)")
+	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+"), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles); kiln gen tex hexpaver makes hexagons with some glazed blue or cream among them")
 	size := clikit.SizeVar(fs, ttrctDefaultSize, ttrctMinSize, ttrctMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with mexican-saltillo, tomette and quarry)", ttrctMinSize, ttrctMaxSize, ttrctxMinSize, ttrctxMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrctDefaultRepeat, fmt.Sprintf("tile pattern `repeats` per axis (%d..%d)", ttrctMinRepeat, ttrctMaxRepeat))

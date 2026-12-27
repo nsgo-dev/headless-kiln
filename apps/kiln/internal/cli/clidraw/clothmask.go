@@ -22,7 +22,7 @@ import (
 var ClothmaskCommand = &cliassemble2.Command{
 	Name:    "clothmask",
 	Args:    "<garment.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Derive engine cloth masks (MaxDistance from anchor joints, backstop against a body) as vertex attributes, with a Unity and Unreal sidecar, for runtime cloth",
+	Summary: "Derive engine cloth masks (MaxDistance from anchor joints, backstop against a body) as vertex attributes, with a Unity and Unreal sidecar, for runtime cloth simulated on the garment's own mesh; for a dense garment use kiln clothproxy, which adds a low-poly simulation mesh with these masks",
 	Define:  defineClothMask,
 }
 

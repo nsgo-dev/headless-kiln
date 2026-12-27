@@ -11,7 +11,7 @@ Every `kiln mesh…` command, with its usage line and flags: the tools that edit
 
 ## kiln mesh
 
-Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD, which warn about what they drop.
+Run several geometry modifiers in one pass (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD, which warn about what they drop.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -316,7 +316,7 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 
 ## kiln meshdecimate
 
-Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier).
+Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model cut into many UV charts, or to keep a face finer, use kiln mesh -target-tris with -free-seams or -protect.
 
 ```sh
 kiln meshdecimate [flags] <input.glb>

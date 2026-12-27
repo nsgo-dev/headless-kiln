@@ -24,13 +24,13 @@ func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
 	inPath := filepath.Join(dir, "rig.glb")
 	outPath := filepath.Join(dir, "rig.baked.glb")
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animbake", inPath, "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animcompress", inPath, "-o", outPath, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("animbake failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
+		t.Fatalf("animcompress failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
 	}
 	var res cliassetgraph.AnimbakeResult
 	clitest1.DecodeOne(t, stdout, &res)
-	if !res.OK || res.Command != "animbake" {
+	if !res.OK || res.Command != "animcompress" {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 	if res.AnimCompressReport == nil {
@@ -80,25 +80,25 @@ func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
 			len(outDoc.Meshes), len(inDoc.Meshes), len(outDoc.Skins), len(inDoc.Skins), len(outDoc.Materials), len(inDoc.Materials))
 	}
 
-	// Verify determinism: running animbake a second time yields identical bytes.
-	outPath2 := filepath.Join(dir, "rig.baked2.glb")
-	code2, _, stderr2 := clitest1.RunCapture(t, "animbake", inPath, "-o", outPath2)
+	// Verify determinism and the default output name: running animcompress a second time without -o yields identical bytes in <input stem>.compressed.glb.
+	outPath2 := filepath.Join(dir, "rig.compressed.glb")
+	code2, _, stderr2 := clitest1.RunCapture(t, "animcompress", inPath)
 	if code2 != clicore.ExitOK {
-		t.Fatalf("second animbake failed (exit %d): %s", code2, stderr2)
+		t.Fatalf("second animcompress failed (exit %d): %s", code2, stderr2)
 	}
 	outBytes2, err := os.ReadFile(outPath2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(outBytes, outBytes2) {
-		t.Fatal("animbake CLI output is not deterministic")
+		t.Fatal("animcompress CLI output is not deterministic")
 	}
 
 	// Verify -fps resampling.
 	outFPS := filepath.Join(dir, "rig.fps24.glb")
-	code3, stdout3, stderr3 := clitest1.RunCapture(t, "animbake", inPath, "-o", outFPS, "-fps", "24", "-pos-tol", "0.002", "-rot-tol", "0.5", "-json")
+	code3, stdout3, stderr3 := clitest1.RunCapture(t, "animcompress", inPath, "-o", outFPS, "-fps", "24", "-pos-tol", "0.002", "-rot-tol", "0.5", "-json")
 	if code3 != clicore.ExitOK {
-		t.Fatalf("animbake -fps 24 failed (exit %d): %s", code3, stderr3)
+		t.Fatalf("animcompress -fps 24 failed (exit %d): %s", code3, stderr3)
 	}
 	var res3 cliassetgraph.AnimbakeResult
 	clitest1.DecodeOne(t, stdout3, &res3)
@@ -135,9 +135,9 @@ func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
 		t.Fatal(err)
 	}
 	outDrop := filepath.Join(dir, "rig.drop.glb")
-	code4, stdout4, stderr4 := clitest1.RunCapture(t, "animbake", staticPath, "-o", outDrop, "-clip", "static_test", "-drop-rest", "-json")
+	code4, stdout4, stderr4 := clitest1.RunCapture(t, "animcompress", staticPath, "-o", outDrop, "-clip", "static_test", "-drop-rest", "-json")
 	if code4 != clicore.ExitOK {
-		t.Fatalf("animbake -drop-rest failed (exit %d): %s", code4, stderr4)
+		t.Fatalf("animcompress -drop-rest failed (exit %d): %s", code4, stderr4)
 	}
 	var res4 cliassetgraph.AnimbakeResult
 	clitest1.DecodeOne(t, stdout4, &res4)
@@ -147,16 +147,16 @@ func TestAnimBakeCLIOnHumanoidClips(t *testing.T) {
 }
 
 func TestAnimBakeCLIUsageErrors(t *testing.T) {
-	if code, _, _ := clitest1.RunCapture(t, "animbake"); code != clicore.ExitUsage {
+	if code, _, _ := clitest1.RunCapture(t, "animcompress"); code != clicore.ExitUsage {
 		t.Fatalf("missing arg: exit %d, want %d", code, clicore.ExitUsage)
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.txt"); code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
+	if code, _, stderr := clitest1.RunCapture(t, "animcompress", "model.txt"); code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
 		t.Fatalf("non-glb arg: exit %d stderr=%q", code, stderr)
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.glb", "-pos-tol", "-1"); code != clicore.ExitUsage || !strings.Contains(stderr, "-pos-tol") {
+	if code, _, stderr := clitest1.RunCapture(t, "animcompress", "model.glb", "-pos-tol", "-1"); code != clicore.ExitUsage || !strings.Contains(stderr, "-pos-tol") {
 		t.Fatalf("negative pos-tol: exit %d stderr=%q", code, stderr)
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "animbake", "model.glb", "-fps", "-10"); code != clicore.ExitUsage || !strings.Contains(stderr, "-fps") {
+	if code, _, stderr := clitest1.RunCapture(t, "animcompress", "model.glb", "-fps", "-10"); code != clicore.ExitUsage || !strings.Contains(stderr, "-fps") {
 		t.Fatalf("negative fps: exit %d stderr=%q", code, stderr)
 	}
 }

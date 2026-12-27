@@ -104,7 +104,7 @@ func mgsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgsstDefaultStyle, "gas station canopy `style`: modern, retro, or outpost")
+	fs.StringVar(&style, "style", mgsstDefaultStyle, "gas station canopy `style`: modern, retro, or outpost; kiln gen kit gasstation makes separate pumps, price pylons and workshop props and a whole service station, with an optional scene")
 	fs.Float64Var(&length, "length", mgsstDefaultLength, "overall canopy span length along X in `meters` (8.0..48.0)")
 	fs.Float64Var(&width, "width", mgsstDefaultWidth, "overall canopy drive-through width along Z in `meters` (5.0..28.0)")
 	fs.Float64Var(&height, "height", mgsstDefaultHeight, "overall canopy roofline height along Y in `meters` (3.8..10.0)")

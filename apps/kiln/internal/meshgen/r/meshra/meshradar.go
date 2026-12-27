@@ -43,7 +43,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrdrDefaultStyle, "radar `style`: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes; kiln gen mesh radarconsole makes the operator's console")
+	fs.StringVar(&style, "style", mrdrDefaultStyle, "radar `style`: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes; kiln gen mesh radarconsole makes the operator's console; kiln gen mesh radararray makes phased-array and air-search towers")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "scanner half-width in `meters` (0 uses style default: military 1.5, naval 0.85)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "azimuth rotation `angle` in degrees (-180..180)")
 	fs.Float64Var(&elevation, "elev", defaults.Elevation, "dish pitch tilt `angle` in degrees (0..85)")

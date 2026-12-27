@@ -36,7 +36,7 @@ const (
 
 var MeshstasisCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshstasis",
-	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs, stasis vats (bio-pod, cloning, hazmat), cryotubes, cryopods, a hypersleep chamber, a medtank, a specimen vat and a drop capsule",
+	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs, stasis vats (bio-pod, cloning, hazmat), cryotubes, cryopods, a hypersleep chamber, a medtank, a specimen vat and a drop-pod cryo berth",
 	Define:  mstsDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"biopod", "biopod"}, {"cloning", "cloning"}, {"hazmat", "hazmat"}},
@@ -109,7 +109,7 @@ func mstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, containment, or one of "+strings.Join(mcrycStyleNames, ", ")+" (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank)")
+	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, containment, or one of "+strings.Join(mcrycStyleNames, ", ")+" (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); kiln gen mesh spacepod makes escape and drop pods")
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 = style default; 0.50..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 = style default; 0.50..4.00 with "+strings.Join(mcrycStyleNames, ", ")+")")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 = style default; 0.60..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")

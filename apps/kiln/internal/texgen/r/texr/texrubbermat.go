@@ -114,6 +114,7 @@ func trbmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", trbmtDefaultSeed, "deterministic integer `seed` for rubber grain and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "style", trbmtVariants...)
+	fs.Lookup("style").Usage += "; kiln gen tex foammat makes foam puzzle mats"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

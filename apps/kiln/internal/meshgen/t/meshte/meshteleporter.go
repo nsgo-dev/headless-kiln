@@ -97,7 +97,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mtlpDefaultPreset, "teleporter `style`: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default")
+	fs.StringVar(&preset, "style", mtlpDefaultPreset, "teleporter `style`: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default; kiln gen mesh portal makes stargates, portal rings and fantasy gates")
 	fs.Float64Var(&scale, "scale", mtlpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&active, "active", true, "include bright glowing energy rings and beam or portal field")
 	fs.IntVar(&pylons, "pylons", mtlpDefaultPylons, "number of outer emitter `pylons` (3..6)")

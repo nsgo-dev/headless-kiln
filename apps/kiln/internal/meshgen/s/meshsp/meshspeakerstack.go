@@ -80,7 +80,7 @@ func mspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mspsDefaultPreset, "speaker stack `style`: guitar, festival, reggae, studio, wedge, or boombox")
+	fs.StringVar(&preset, "style", mspsDefaultPreset, "speaker stack `style`: guitar, festival, reggae, studio, wedge, or boombox; boombox stands on stacked crates, and kiln gen mesh radio -style boombox makes one alone")
 	fs.Float64Var(&scale, "scale", mspsDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&cabs, "cabs", mspsDefaultCabs, "number of stacked speaker `cabinets` or units (1..4)")
 	fs.BoolVar(&grille, "grille", mspsDefaultGrille, "include protective mesh grilles (false exposes woofer cones)")

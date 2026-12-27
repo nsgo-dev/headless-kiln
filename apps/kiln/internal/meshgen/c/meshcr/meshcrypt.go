@@ -43,7 +43,7 @@ func mcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "crypt `style`: catacomb, royal, ossuary, pharaoh, or barrow")
+	fs.StringVar(&preset, "style", defaults.Preset, "crypt `style`: catacomb, royal, ossuary, pharaoh, or barrow; each is one burial chamber, and kiln gen mesh catacombs makes tunnel, stair and wall pieces")
 	fs.Float64Var(&length, "length", defaults.Length, "chamber `length` along Z in meters (1.5..40)")
 	fs.Float64Var(&width, "width", defaults.Width, "chamber `width` along X in meters (1.5..40)")
 	fs.Float64Var(&height, "height", defaults.Height, "chamber `height` along Y in meters (1.5..40)")

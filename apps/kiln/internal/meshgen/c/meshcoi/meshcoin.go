@@ -37,7 +37,7 @@ func mcinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "coin `style`: pickup, stack, pile, ancient, or credchip")
+	fs.StringVar(&style, "style", defaults.Style, "coin `style`: pickup, stack, pile, ancient, or credchip; kiln gen mesh treasurepile is the full version of pile")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "single coin `radius` in meters (0 uses style default: 0.12 pickup/ancient/credchip, 0.03 stack/pile)")
 	fs.IntVar(&count, "count", defaults.Count, "coin `count` for stack or pile (1..40)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "add subtle emissive glow on emblem or denomination strip")

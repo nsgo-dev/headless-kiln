@@ -48,7 +48,7 @@ func defineFurniture(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&piece, "piece", sceneobject.DefaultFurniturePiece, "furniture `piece`: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug")
+	fs.StringVar(&piece, "piece", sceneobject.DefaultFurniturePiece, "furniture `piece`: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug; pieces of one -style match, and kiln gen mesh table, chair, bed, bookshelf, desk, cabinet and sofa are the full version of each but lamp and rug")
 	fs.StringVar(&style, "style", sceneobject.DefaultFurnitureStyle, "visual `style`: medieval, modern, scifi, or tavern")
 	fs.Float64Var(&scale, "scale", sceneobject.DefaultFurnitureScale, "uniform scale `factor` applied to the furniture piece")
 	fs.Int64Var(&seed, "seed", sceneobject.DefaultFurnitureSeed, "deterministic RNG `seed` for procedural variations")

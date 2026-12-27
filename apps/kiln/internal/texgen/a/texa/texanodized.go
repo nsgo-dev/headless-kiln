@@ -122,7 +122,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt)")
+	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt); kiln gen tex brushedtitanium has more titanium finishes")
 	size := clikit.SizeVar(fs, tandzDefaultSize, tandzMinSize, tandzMaxSize)
 	fs.IntVar(&repeat, "repeat", tandzDefaultRepeat, fmt.Sprintf("machined panel or rib tiling `repeat` count (%d..%d)", tandzMinRepeat, tandzMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for the anodized alloy dye")

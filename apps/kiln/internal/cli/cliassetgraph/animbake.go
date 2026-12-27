@@ -18,7 +18,7 @@ import (
 )
 
 var animbakeCommand = &cliassemble2.Command{
-	Name:    "animbake",
+	Name:    "animcompress",
 	Args:    "<model.glb>",
 	Summary: "Compress the animation clips of a .glb: drop keys within an error tolerance and collapse static tracks, after resampling with -fps; for a key on every frame use kiln animresample",
 	Define:  defineAnimBake,
@@ -54,7 +54,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		quantize    bool
 		asJSON      bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.baked.glb)")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.compressed.glb)")
 	fs.Float64Var(&fps, "fps", 0, "resample to this uniform rate in `Hz` (e.g. 30 or 24) before dropping keys; 0 keeps original timestamps, and kiln animresample -fps resamples without dropping keys")
 	fs.Float64Var(&posTol, "pos-tol", animcore.DefaultCompressPosTol, "maximum translation error in `metres` for Douglas-Peucker keyframe decimation")
 	fs.Float64Var(&rotTol, "rot-tol", animcore.DefaultCompressRotTolDeg, "maximum rotation error in `degrees` for SLERP Douglas-Peucker keyframe decimation")
@@ -73,16 +73,16 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("animbake takes one animated .glb file, got %d argument(s)", len(args))
+			return clicore.Usagef("animcompress takes one animated .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
-		src, done, err := a.KitIO().ModelGLB("animbake", in)
+		src, done, err := a.KitIO().ModelGLB("animcompress", in)
 		if err != nil {
 			return err
 		}
 		defer done()
 		if out == "" {
-			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".baked.glb"
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".compressed.glb"
 		} else if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
@@ -140,7 +140,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 
 		doc := AnimbakeResult{
-			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animbake"},
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animcompress"},
 			Input:      in,
 		}
 		fail := func(err error) error {
@@ -180,7 +180,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				if asJSON {
 					return
 				}
-				fmt.Fprintf(a.Stdout, "animbake: error-space=object clips=%d keyframes=%d->%d (%.1f%%) bytes=%d->%d (%.1f%%)\n",
+				fmt.Fprintf(a.Stdout, "animcompress: error-space=object clips=%d keyframes=%d->%d (%.1f%%) bytes=%d->%d (%.1f%%)\n",
 					drep.ClipsProcessed, drep.OriginalKeyframes, drep.OutputKeyframes, drep.ReductionPct,
 					drep.OriginalBytes, drep.OutputBytes, drep.BytesReductionPct)
 				for _, c := range drep.Clips {
@@ -213,7 +213,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			if asJSON {
 				return
 			}
-			fmt.Fprintf(a.Stdout, "animbake: clips=%d keyframes=%d->%d (%.1f%%) bytes=%d->%d (%.1f%%) pruned=%d maxPos=%.5gm maxRot=%.4gdeg\n",
+			fmt.Fprintf(a.Stdout, "animcompress: clips=%d keyframes=%d->%d (%.1f%%) bytes=%d->%d (%.1f%%) pruned=%d maxPos=%.5gm maxRot=%.4gdeg\n",
 				len(rep.Clips), rep.KeyframesBefore, rep.KeyframesAfter, rep.ReductionPercent,
 				rep.BytesBefore, rep.BytesAfter, rep.ByteReductionPercent,
 				rep.ChannelsPruned, rep.MaxPosError, rep.MaxRotErrorDeg)

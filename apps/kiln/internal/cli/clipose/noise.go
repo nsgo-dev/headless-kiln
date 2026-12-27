@@ -91,6 +91,7 @@ func defineNoise(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&bitDepth, "bit-depth", mediatrimsheet.DefaultNoiseBitDepth, "PNG bit depth `N`: 8 or 16")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a.KitIO(), fs, "type", tprlVariant)
+	fs.Lookup("type").Usage += "; kiln gen tex voronoi, checker, gradient, caustic and wave have more controls for voronoi, checker, radial-gradient, caustics and wood-rings"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

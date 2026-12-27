@@ -63,7 +63,7 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&gasType, "type", scenevfx.DefaultGasstationType,
-		fmt.Sprintf("gasstation `preset`: %s", strings.Join(scenevfx.GasstationTypes(), ", ")))
+		fmt.Sprintf("gasstation `preset`: %s; kiln gen mesh gasstation makes a canopy over its pumps with its size and number of pump islands to set", strings.Join(scenevfx.GasstationTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenevfx.DefaultGasstationStyle,
 		fmt.Sprintf("visual `finish`: %s", strings.Join(scenevfx.GasstationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

@@ -62,7 +62,7 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&rootNode, "root-node", "", "root node `name` for -keep-root-translation (nodes without a parent when omitted)")
 	fs.IntVar(&cycles, "cycles", 1, "number of seamless loop `cycles` to emit (>= 1)")
 	fs.Float64Var(&fps, "fps", 0, "optional uniform resample `rate` in frames per second (0 keeps original keyframes)")
-	fs.BoolVar(&check, "check", false, "audit loop seam error without writing an output .glb")
+	fs.BoolVar(&check, "check", false, "audit loop seam error without writing an output .glb; to fail a build on it use kiln animstat -require-loop")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required unless -check is set")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

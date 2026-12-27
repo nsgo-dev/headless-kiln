@@ -540,7 +540,7 @@ kiln gen mesh armor [flags]
 | `-material style` | `steel` | PBR material style: iron, steel, gold, obsidian, leather, or scifi-composite |
 | `-o .glb` |  | output .glb file (required) |
 | `-ornate level` | `0.5` | ornateness level in \[0, 1\] controlling crests, trim, and rivets |
-| `-piece piece` | `helmet` | armor piece: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack |
+| `-piece piece` | `helmet` | armor piece: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack; pieces of one -material match, and kiln gen mesh helm, shield and backpack are the full version of helmet, shield and backpack |
 | `-scale factor` | `1` | uniform scale factor applied to the armor piece |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
@@ -603,7 +603,7 @@ kiln gen mesh armoryrack [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weapon and accessory variation |
 | `-shields` | `true` | include shields, helmets, or secondary armor gear on the rack |
 | `-slots slots` | `5` | number of weapon display slots (3..8) |
-| `-style style` | `medieval` | armory rack style: medieval, armorstand, tactical, samurai, wall, or scifi; kiln gen mesh armorstand is the full version of armorstand |
+| `-style style` | `medieval` | armory rack style: medieval, armorstand, tactical, samurai, wall, or scifi; kiln gen mesh armorstand is the full version of armorstand and kiln gen mesh weaponlocker of tactical |
 
 ## kiln gen mesh astrolabe
 
@@ -1056,7 +1056,7 @@ kiln gen mesh basketball [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for ball placement and clock variation |
 | `-segments segments` | `20` | radial mesh segments for poles, rims, and basketballs (8..48); for -style arena, streetball, driveway, court, or arcade |
 | `-shot-clock` | `true` | include glowing LED 24-second shot clock or arcade scoreboard; for -style arena, streetball, driveway, court, or arcade |
-| `-style style` | `arena` | basketball prop style: arena, streetball, driveway, court, or arcade; or street-hoop, arena-hoop, driveway-hoop, padded-arena, slatted-street or yard |
+| `-style style` | `arena` | basketball prop style: arena, streetball, driveway, court, or arcade; the last six take -width, the backboard's, -depth and -lit instead of the color, backboard, rim, shot-clock and segments flags; or street-hoop, arena-hoop, driveway-hoop, padded-arena, slatted-street or yard |
 | `-width width` | `1.83` | backboard reference width in meters (> 0); for -style street-hoop, arena-hoop or driveway-hoop and -style padded-arena, slatted-street or yard; for -style padded-arena, slatted-street or yard: backboard width in meters (0 uses style default), default 0 |
 
 ## kiln gen mesh bathtub
@@ -1102,7 +1102,7 @@ kiln gen mesh batteringram [flags]
 
 ## kiln gen mesh bazaar
 
-Generate procedural bazaar and market-street GLB environment kits (souk, medieval, nightmarket, moroccan, cyberpunk).
+Generate procedural bazaar and market-street GLBs, a whole street in one model (souk, medieval, nightmarket, moroccan, cyberpunk).
 
 ```sh
 kiln gen mesh bazaar [flags]
@@ -1122,7 +1122,7 @@ kiln gen mesh bazaar [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for stall prop and canopy variation |
 | `-segments segments` | `12` | arch, curve, and cylindrical segments (6..32) |
 | `-stalls bays` | `4` | number of merchant stall bays per side (1..12) |
-| `-style style` | `souk` | bazaar style: souk, medieval, nightmarket, moroccan, or cyberpunk |
+| `-style style` | `souk` | bazaar style: souk, medieval, nightmarket, moroccan, or cyberpunk; kiln gen kit stall and kiln gen kit bazaar make separate stalls and props |
 | `-wall-color color` |  | wall/paving base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `6.4` | overall bazaar width in meters (> 0) |
 | `-wood-color color` |  | timber/crate base color in #RRGGBB hex (empty uses style default) |
@@ -1168,7 +1168,7 @@ kiln gen mesh bed [flags]
 | `-pillows pillows` | `1` | number of pillows (0..2) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion variation |
 | `-sheet-color color` |  | sheet and pillow material color in #RRGGBB hex (empty uses the style's own color) |
-| `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi; kiln gen mesh bunkbed and kiln gen mesh canopybed are the full versions of bunk and canopy |
+| `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi; kiln gen mesh bunkbed and kiln gen mesh canopybed are the full versions of bunk and canopy; kiln gen mesh sleepingbag is the full version of bedroll |
 | `-width width` | `1.1` | bed width in meters (0.4..8.0) |
 
 ## kiln gen mesh beehive
@@ -1344,7 +1344,7 @@ kiln gen mesh billboard [flags]
 | `-double-sided` | `true` | set glTF material doubleSided flag |
 | `-height height` | `1` | card height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `cross` | card layout: single, cross, star, or clump |
+| `-layout layout` | `cross` | card layout: single, cross, star, or clump; kiln gen mesh billboardprop makes advertising billboards |
 | `-material name` | `billboard` | glTF material name |
 | `-normal-mode mode` | `up` | vertex normal mode: up, radial, or face |
 | `-o file` |  | output GLB file (required) |
@@ -1371,7 +1371,7 @@ kiln gen mesh billboardprop [flags]
 | `-material material` |  | structural steel material preset: galvanized, painted, weathered, or darksteel (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and display variation |
-| `-style style` | `highway` | billboard style: highway, rooftop, or cyber |
+| `-style style` | `highway` | billboard style: highway, rooftop, or cyber; kiln gen mesh billboard makes crossed foliage cards |
 | `-width width` | `12` | display face width in meters (> 0, \<= 100; defaults by style if omitted) |
 
 ## kiln gen mesh biolab
@@ -1490,7 +1490,7 @@ kiln gen mesh blacksmithforge [flags]
 | `-material preset` |  | material preset: stone, brick, basalt, or castiron (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal bed, firewood, and stone variation |
-| `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, field, one of stone-arch, vaulted-smelter, portable, the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of village, armorer, subterranean, the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack |
+| `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, field, one of stone-arch, vaulted-smelter, portable, the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of village, armorer, subterranean, the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack; kiln gen mesh smith makes the workshop building |
 | `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
 | `-width width` | `2.2` | hearth body width in meters (0.9..6.0; 0.6..6.0 and default 1.8 with stone-arch, vaulted-smelter, portable; > 0 and default 3.2 with village, armorer, subterranean) |
 
@@ -2781,7 +2781,7 @@ kiln gen mesh cart [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spokes spokes` | `8` | wheel spokes count for spoked-wheel styles (3..32) |
-| `-style style` | `handcart` | cart style: handcart, wagon, minecart, wheelbarrow, or flatbed; kiln gen mesh wagon is the full version of wagon; kiln gen mesh wheelbarrow is the full version of wheelbarrow |
+| `-style style` | `handcart` | cart style: handcart, wagon, minecart, wheelbarrow, or flatbed; kiln gen mesh wagon is the full version of wagon; kiln gen mesh wheelbarrow is the full version of wheelbarrow; kiln gen mesh train -type minecart is the full version of minecart, with a track gauge, a load and axle nodes |
 | `-wheel-radius radius` | `0.42` | wheel radius in meters (> 0) |
 | `-width width` | `1` | bed width in meters (> 0) |
 | `-wood-color color` | `#8b5a2b` | wood material base color in #RRGGBB hex |
@@ -2847,7 +2847,7 @@ kiln gen mesh castle [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rubble, banners, and tower variation |
 | `-segments segments` | `16` | radial segments for cylindrical towers, domes, and spires (8..64) |
 | `-stone-color color` |  | override main masonry color in #RRGGBB hex (empty uses style palette) |
-| `-style style` | `medieval` | castle style: medieval, fairytale, ruined, kasbah, or dread |
+| `-style style` | `medieval` | castle style: medieval, fairytale, ruined, kasbah, or dread; kiln gen kit fortress makes the separate wall, tower and gate pieces |
 | `-tower-radius radius` | `2` | corner watchtower base radius in meters (> 0) |
 | `-towers towers` | `4` | number of perimeter towers (0..8) |
 | `-trim-color color` |  | override trim and molding color in #RRGGBB hex (empty uses style palette) |
@@ -2873,7 +2873,7 @@ kiln gen mesh catacombs [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, bone, and rubble variation |
-| `-style style` | `corridor` | catacombs style: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed |
+| `-style style` | `corridor` | catacombs style: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed; kiln gen mesh crypt makes a single burial chamber |
 
 ## kiln gen mesh catamaran
 
@@ -3079,7 +3079,7 @@ kiln gen mesh centrifuge [flags]
 | `-open fraction` | `0` | open fraction, 0 or 1: open lid, door, hatch, or canopy revealing rotor and sample tubes; for -style benchtop, floor-cabinet or domed-scifi: hinged lid opening factor (0..1), default 0.45 |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0); for -style bench, floor, industrial, aerospace, vintage, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
-| `-style style` | `bench` | centrifuge style: bench, floor, industrial, aerospace, vintage, or scifi; or benchtop, floor-cabinet or domed-scifi |
+| `-style style` | `bench` | centrifuge style: bench, floor, industrial, aerospace, vintage, or scifi; the last three take -width, -depth, -height and -material instead of -scale and -finish, and open part way; or benchtop, floor-cabinet or domed-scifi |
 | `-tubes 4..12` | `8` | number of sample vials in rotor (4..12); for -style benchtop, floor-cabinet or domed-scifi: number of seated sample test tubes in the rotor (4..12) |
 | `-width width` |  | chassis width in meters (0 uses style default); for -style benchtop, floor-cabinet or domed-scifi |
 
@@ -3711,7 +3711,7 @@ kiln gen mesh coin [flags]
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` |  | single coin radius in meters (0 uses style default: 0.12 pickup/ancient/credchip, 0.03 stack/pile) |
 | `-seed seed` | `1` | deterministic RNG seed for stack jitter and pile scatter |
-| `-style style` | `pickup` | coin style: pickup, stack, pile, ancient, or credchip |
+| `-style style` | `pickup` | coin style: pickup, stack, pile, ancient, or credchip; kiln gen mesh treasurepile is the full version of pile |
 
 ## kiln gen mesh colosseum
 
@@ -3741,7 +3741,7 @@ kiln gen mesh colosseum [flags]
 
 ## kiln gen mesh columns
 
-Generate procedural classical colonnade, ruined portico, gothic cloister, Egyptian hypostyle, and sci-fi pillar array GLBs.
+Generate procedural classical colonnade, ruined colonnade, gothic cloister, Egyptian hypostyle, and sci-fi pillar array GLBs.
 
 ```sh
 kiln gen mesh columns [flags]
@@ -3762,7 +3762,7 @@ kiln gen mesh columns [flags]
 | `-segments segments` | `24` | radial lathe segments (8..64) |
 | `-spacing spacing` | `2.4` | center-to-center column spacing in meters (> 0) |
 | `-stone-color color` |  | main shaft stone, marble, or alloy color in #RRGGBB hex (empty uses style default) |
-| `-style style` | `colonnade` | architectural style: colonnade, ruined, cloister, hypostyle, or scifi |
+| `-style style` | `colonnade` | architectural style: colonnade, ruined, cloister, hypostyle, or scifi; kiln gen mesh portico makes temple fronts and kiln gen mesh cathedralarch cathedral and cloister bays |
 | `-trim-color color` |  | plinth, capital, entablature, and arch trim color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh commandchair
@@ -3802,7 +3802,7 @@ kiln gen mesh commtower [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna azimuth and detail variation |
-| `-style style` | `relay` | comm tower style: relay, tactical, or subspace |
+| `-style style` | `relay` | comm tower style: relay, tactical, or subspace; kiln gen mesh radiotower makes broadcast, cell, guyed and military outpost towers |
 | `-width width` |  | base footprint width in meters (0 uses style default) |
 
 ## kiln gen mesh compass
@@ -4154,7 +4154,7 @@ kiln gen mesh cranetruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-outriggers` | `true` | extend stabilizing outrigger legs and ground pads |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and wheel micro-detail |
-| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers |
+| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers; wrecker is a heavy recovery crane, and kiln gen mesh towtruck makes trucks that tow cars |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
 | `-yaw angle` |  | turret slewing angle in degrees (-180..180) |
 
@@ -4325,7 +4325,7 @@ kiln gen mesh crypt [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
 | `-segments segments` | `16` | arch and column radial segments (6..48) |
 | `-stone-color color` |  | primary stone vault and wall color in #RRGGBB hex (default: style palette) |
-| `-style style` | `catacomb` | crypt style: catacomb, royal, ossuary, pharaoh, or barrow |
+| `-style style` | `catacomb` | crypt style: catacomb, royal, ossuary, pharaoh, or barrow; each is one burial chamber, and kiln gen mesh catacombs makes tunnel, stair and wall pieces |
 | `-trim-color color` |  | carved marble, sandstone, and sarcophagus color in #RRGGBB hex (default: style palette) |
 | `-width width` | `6` | chamber width along X in meters (1.5..40) |
 
@@ -4690,12 +4690,12 @@ kiln gen mesh destroyer [flags]
 | `-turret angle` |  | main bow turret yaw angle in degrees (-60..60) |
 | `-width width` | `14` | overall hull beam width in meters (4..40) |
 
-## kiln gen mesh dhowsail
+## kiln gen mesh dhow
 
 Generate procedural Arabian Gulf and Indian Ocean lateen dhow sailboat GLBs (sambuk, jalboot, baghlah).
 
 ```sh
-kiln gen mesh dhowsail [flags]
+kiln gen mesh dhow [flags]
 ```
 
 | Flag | Default | Description |
@@ -4826,7 +4826,7 @@ kiln gen mesh distillery [flags]
 | `-o file` |  | output GLB file (required) |
 | `-scale float` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and stone variation |
-| `-style style` | `copper` | distillery style: copper, moonshine, brewery, alchemist, column, or cellar; kiln gen mesh alchemystand is the full version of alchemist |
+| `-style style` | `copper` | distillery style: copper, moonshine, brewery, alchemist, column, or cellar; kiln gen mesh alchemystand is the full version of alchemist; kiln gen kit distillery makes the mash tun, barrel rick, bottling line, tasting bar and a whole stillhouse, with an optional scene |
 
 ## kiln gen mesh divingbell
 
@@ -5168,25 +5168,6 @@ kiln gen mesh drumkit [flags]
 | `-style style` | `rock` | drum kit style: rock, metal, jazz, electronic, or taiko; kiln gen mesh taiko is the full version of taiko |
 | `-throne` | `true` | include cushioned drummer throne or performer stool |
 | `-toms toms` |  | number of toms or secondary drums (0 uses style default, 1..8) |
-
-## kiln gen mesh drumwar
-
-Generate procedural Japanese odaiko war drum, tribal hide battle drum, and Napoleonic military parade drum GLBs.
-
-```sh
-kiln gen mesh drumwar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `1.2` | overall drum assembly depth in meters (> 0) |
-| `-height height` | `1.8` | overall drum assembly height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for prop and detail variation |
-| `-sticks` | `true` | include pair of drumsticks or mallets on stand or drumhead |
-| `-style style` | `odaiko` | drum style: odaiko, tribal, or parade; kiln gen mesh taiko is the full version of odaiko |
-| `-width width` | `1.4` | overall drum assembly width in meters (> 0) |
 
 ## kiln gen mesh drydock
 
@@ -6138,12 +6119,12 @@ kiln gen mesh fuelpump [flags]
 | `-style style` | `retro` | fuel pump style: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
-## kiln gen mesh fume
+## kiln gen mesh fumehood
 
 Generate procedural laboratory fume hood, cleanroom glovebox, biosafety cabinet, and industrial exhaust hood GLBs.
 
 ```sh
-kiln gen mesh fume [flags]
+kiln gen mesh fumehood [flags]
 ```
 
 | Flag | Default | Description |
@@ -6191,7 +6172,7 @@ kiln gen mesh furniture [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug |
+| `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug; pieces of one -style match, and kiln gen mesh table, chair, bed, bookshelf, desk, cabinet and sofa are the full version of each but lamp and rug |
 | `-scale factor` | `1` | uniform scale factor applied to the furniture piece |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
@@ -6389,7 +6370,7 @@ kiln gen mesh gasstation [flags]
 | `-material preset` |  | colorway preset: standard, corporate, desert, or weathered (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fixture and accessory variation |
-| `-style style` | `modern` | gas station canopy style: modern, retro, or outpost |
+| `-style style` | `modern` | gas station canopy style: modern, retro, or outpost; kiln gen kit gasstation makes separate pumps, price pylons and workshop props and a whole service station, with an optional scene |
 | `-width meters` | `10` | overall canopy drive-through width along Z in meters (5.0..28.0) |
 
 ## kiln gen mesh gatehouse
@@ -6568,12 +6549,12 @@ kiln gen mesh globe [flags]
 | `-style style` | `desk` | globe prop style: desk, floor, armillary, orrery, or holo; kiln gen mesh orrery is the full version of armillary and orrery |
 | `-tilt tilt` | `23.5` | axial tilt in degrees (0..45) |
 
-## kiln gen mesh goatable
+## kiln gen mesh goboard
 
 Generate procedural East-Asian Go/Weiqi board tables (floor goban, scholar courtyard table, and tournament table).
 
 ```sh
-kiln gen mesh goatable [flags]
+kiln gen mesh goboard [flags]
 ```
 
 | Flag | Default | Description |
@@ -6928,7 +6909,7 @@ kiln gen mesh graveyard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `12` | radial and curve segments (6..32) |
 | `-stone-color color` |  | headstone and monument stone color in #RRGGBB hex (default per style) |
-| `-style style` | `gothic` | graveyard style: gothic, medieval, haunted, japanese, or memorial |
+| `-style style` | `gothic` | graveyard style: gothic, medieval, haunted, japanese, or memorial; kiln gen kit graveyard makes the separate headstones, crypts, fences, gates and dead trees, with an optional scene |
 | `-width width` | `12` | plot width along X in meters (4..60) |
 
 ## kiln gen mesh gravitywell
@@ -6991,7 +6972,7 @@ kiln gen mesh greenhouse [flags]
 | `-height metres` | `3.2` | overall structure height along Y in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-style style` | `garden` | greenhouse style: garden, victorian, biodome, hoop, or leanto |
+| `-style style` | `garden` | greenhouse style: garden, victorian, biodome, hoop, or leanto; kiln gen kit greenhouse makes potting and growing props and a furnished conservatory, and kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms |
 | `-width metres` | `4.2` | overall structure width along X in metres (> 0) |
 
 ## kiln gen mesh greenhousebench
@@ -7103,7 +7084,7 @@ kiln gen mesh grindstone [flags]
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for surface wear and prop variation |
-| `-style style` | `medieval` | grindstone style: medieval, handcrank, seated, electric, dwarven, or millstone |
+| `-style style` | `medieval` | grindstone style: medieval, handcrank, seated, electric, dwarven, or millstone; millstone is a hopper-fed grain mill, and kiln gen mesh grainmill makes other grain mills |
 | `-treadle` | `true` | include foot-treadle pedal and crank linkage |
 | `-trough` | `true` | include water-cooling wooden/iron trough or quenching basin |
 | `-weapon` | `true` | include leaning sword, axe, or dagger awaiting sharpening |
@@ -7749,7 +7730,7 @@ kiln gen mesh hologram [flags]
 | `-rings rings` | `3` | number of orbital or holographic rings (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for orbital, shutter, and panel variation |
 | `-segments segments` | `24` | radial curve segments (12..64) |
-| `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap |
+| `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap; kiln gen mesh holotable makes tables with a hologram over them |
 | `-width width` | `1.8` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh holotable
@@ -8415,7 +8396,7 @@ kiln gen mesh jetty [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rock, plank, and layout variation |
 | `-segments segments` | `12` | radial segments for pilings, boulders, tetrapods, and drums (6..32) |
 | `-stone-color color` | `#7c7d78` | granite riprap boulder and footing color in #RRGGBB hex |
-| `-style style` | `breakwater` | jetty style: breakwater, marsh, tetrapod, tropical, or pontoon; kiln gen mesh pier makes piers, docks and quays |
+| `-style style` | `breakwater` | jetty style: breakwater, marsh, tetrapod, tropical, or pontoon; kiln gen mesh pier makes piers, docks and quays; kiln gen mesh seawall makes walls along the shore |
 | `-width width` | `3.6` | walkway deck width in meters (1..24) |
 | `-wood-color color` | `#8b623f` | weathered timber, teak, and thatch color in #RRGGBB hex |
 
@@ -8599,7 +8580,7 @@ kiln gen mesh kiosk [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and detail variation; for -style ramen-yatai, noodle-bar or crepe |
 | `-stools` |  | add front customer stools along the counter (defaults true for yatai and cyberpunk, false for others unless set); for -style ramen-yatai, noodle-bar or crepe: include front customer barstools (defaults true for yatai and cyberpunk, false for crepe unless explicitly set) |
-| `-style style` | `yatai` | kiosk style: yatai, newsstand, ticket, foodcart, or cyberpunk; or ramen-yatai, noodle-bar or crepe; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart |
+| `-style style` | `yatai` | kiosk style: yatai, newsstand, ticket, foodcart, or cyberpunk; or ramen-yatai, noodle-bar or crepe; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart; kiln gen mesh ticketbooth is the full version of ticket |
 | `-width width` |  | kiosk width in metres (0 uses style default); for -style ramen-yatai, noodle-bar or crepe: cart width in metres (0 uses style default) |
 
 ## kiln gen mesh kitchen
@@ -8619,7 +8600,7 @@ kiln gen mesh kitchen [flags]
 | `-metal-color color` | `#c8cfd6` | hardware and metal base color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
-| `-style style` | `counter` | kitchen prop style: counter, stove, fridge, island, or bar; kiln gen mesh kitchenisland is the full version of island; kiln gen mesh oven is the full version of stove; kiln gen mesh fridge is the full version of fridge |
+| `-style style` | `counter` | kitchen prop style: counter, stove, fridge, island, or bar; kiln gen mesh kitchenisland is the full version of island; kiln gen mesh oven is the full version of stove; kiln gen mesh fridge is the full version of fridge; kiln gen mesh tavernbar is the full version of bar |
 | `-top-color color` | `#8c6239` | countertop or ledge base color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
@@ -8788,7 +8769,7 @@ kiln gen mesh lathe [flags]
 | `-open opening` |  | sliding safety door or chuck guard opening fraction in \[0, 1\]; for -style manual, turning-center or turret |
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style engine, cnc, vintage, wood, bench, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
-| `-style style` | `engine` | lathe style: engine, cnc, vintage, wood, bench, or scifi; or manual, turning-center or turret |
+| `-style style` | `engine` | lathe style: engine, cnc, vintage, wood, bench, or scifi; the last three take -length, -width, -height, -material and -open instead of -scale and -color; or manual, turning-center or turret |
 | `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default); for -style manual, turning-center or turret |
 | `-workpiece` | `true` | include mounted metal or wood workpiece in chuck; for -style engine, cnc, vintage, wood, bench, or scifi |
 
@@ -10087,7 +10068,7 @@ kiln gen mesh nvg [flags]
 
 ## kiln gen mesh obelisk
 
-Generate procedural obelisk, runic monolith, sci-fi alien monolith, ruined monument, arcane pylon, torchlit Egyptian, and cursed rune obelisk GLBs.
+Generate procedural obelisk, runic obelisk, sci-fi alien obelisk, ruined monument, arcane pylon, torchlit Egyptian, and cursed rune obelisk GLBs.
 
 ```sh
 kiln gen mesh obelisk [flags]
@@ -10110,7 +10091,7 @@ kiln gen mesh obelisk [flags]
 | `-rune-bands bands` | `4` | number of carved rune or relief bands along the shaft (0..16); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, rubble, and glyph variation |
 | `-stone-color color` |  | main shaft stone/obsidian color in #RRGGBB hex (default: style palette); for -style egyptian, runic, scifi, ruined, or pylon |
-| `-style style` | `egyptian` | obelisk style: egyptian, runic, scifi, ruined, or pylon; or torchlit-egyptian, arcane or cursed |
+| `-style style` | `egyptian` | obelisk style: egyptian, runic, scifi, ruined, or pylon; kiln gen mesh monolith makes alien slabs and brutalist spires; or torchlit-egyptian, arcane or cursed |
 | `-top-width width` | `0.68` | shaft top width in meters (> 0 and \<= base-width); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-width width` |  | overall obelisk width in meters (0 = style default, or 0.8..10.0); for -style torchlit-egyptian, arcane or cursed |
 
@@ -10423,7 +10404,7 @@ kiln gen mesh parkingmeter [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and finish variation |
 | `-solar` |  | include top angled solar cell panel |
-| `-style style` | `classic` | parking meter style: classic, double, kiosk, ev, barrier, or retro |
+| `-style style` | `classic` | parking meter style: classic, double, kiosk, ev, barrier, or retro; kiln gen mesh fuelpump -style ev makes a fast charger and kiln gen mesh roadbarrier -style boomgate a boom gate that opens |
 
 ## kiln gen mesh patrolboat
 
@@ -10570,7 +10551,7 @@ kiln gen mesh piano [flags]
 | `-octaves octaves` |  | keyboard octaves (2..8, 0 uses style default); for -style grand, upright, harpsichord, electric, or synth |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | curve and lathe segments (8..64); for -style grand, upright, harpsichord, electric, or synth |
-| `-style style` | `grand` | piano style: grand, upright, harpsichord, electric, or synth; or concert, salon or antique; kiln gen mesh harpsichord is the full version of harpsichord |
+| `-style style` | `grand` | piano style: grand, upright, harpsichord, electric, or synth; or concert, salon or antique; kiln gen mesh harpsichord is the full version of harpsichord and kiln gen mesh synth of synth |
 | `-white-key-color color` |  | ivory white key color in #RRGGBB hex; for -style grand, upright, harpsichord, electric, or synth |
 | `-width width` |  | left-to-right case width in meters (0 uses style default); for -style concert, salon or antique: piano body width in metres (0 uses style default) |
 
@@ -10592,7 +10573,7 @@ kiln gen mesh pickup [flags]
 | `-rarity tier` | `common` | rarity tier tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary |
 | `-scale factor` | `1` | uniform scale factor applied to the pickup |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic; kiln gen mesh medkit is the full version of medkit |
+| `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic; kiln gen mesh potion, coin, gem, ammobox, medkit, key and chest are the full version of each but orb-relic |
 
 ## kiln gen mesh picnic
 
@@ -11090,7 +11071,7 @@ kiln gen mesh portal [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone variation |
 | `-segments segments` | `48` | radial ring segments (16..96); for -style jumpgate, astrolabe or crystal |
 | `-steps` | `true` | add stepped entrance dais or ramp at the base; for -style stargate, arcane, obsidian, scifi, or telepad and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: include stepped dais or plinth base |
-| `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad; or jumpgate, astrolabe, crystal, arcane-gate, demonic or waygate |
+| `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad; kiln gen mesh teleporter is the full version of telepad; or jumpgate, astrolabe, crystal, arcane-gate, demonic or waygate |
 | `-vortex-color color` |  | vortex energy color in #RRGGBB hex (empty uses style default); for -style stargate, arcane, obsidian, scifi, or telepad |
 | `-width width` | `6` | overall portal span width in meters (> 0, \<= 200); for -style jumpgate, astrolabe or crystal and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: overall gate width in meters (> 0), default 5.6 |
 
@@ -11425,7 +11406,7 @@ kiln gen mesh projector [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for film fill, slide, and holo variation |
 | `-segments segments` | `24` | radial segments for cylindrical optics and reels (8..64) |
-| `-style style` | `cinema` | projector style: cinema, carousel, digital, magiclantern, or holo |
+| `-style style` | `cinema` | projector style: cinema, carousel, digital, magiclantern, or holo; kiln gen mesh hologram is the full version of holo |
 | `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
 
 ## kiln gen mesh prop
@@ -11640,7 +11621,7 @@ kiln gen mesh radar [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius meters` |  | scanner half-width in meters (0 uses style default: military 1.5, naval 0.85) |
-| `-style style` | `military` | radar style: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes; kiln gen mesh radarconsole makes the operator's console |
+| `-style style` | `military` | radar style: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes; kiln gen mesh radarconsole makes the operator's console; kiln gen mesh radararray makes phased-array and air-search towers |
 | `-yaw angle` |  | azimuth rotation angle in degrees (-180..180) |
 
 ## kiln gen mesh radararray
@@ -11659,7 +11640,7 @@ kiln gen mesh radararray [flags]
 | `-lit` | `true` | illuminate aviation warning beacons and control-room telemetry strips |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
-| `-style style` | `phased` | radar installation style: phased, telemetry, or airsearch |
+| `-style style` | `phased` | radar installation style: phased, telemetry, or airsearch; kiln gen mesh radar makes smaller surveillance and naval scanners and kiln gen mesh satellitedish other dishes |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 | `-yaw degrees` | `25` | antenna azimuth rotation in degrees (-180..180) |
 
@@ -11752,7 +11733,7 @@ kiln gen mesh radiotower [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna azimuths and detail variation |
 | `-shelter` | `true` | include base equipment shelter, generator housing, or comms cabinet |
-| `-style style` | `lattice` | tower style: lattice, cell, guyed, military, rooftop, or scifi |
+| `-style style` | `lattice` | tower style: lattice, cell, guyed, military, rooftop, or scifi; kiln gen mesh commtower makes a planetary relay, a portable field mast and a subspace array |
 | `-tower-height height` |  | tower height in meters (0 uses style default; 3.0..120.0) |
 
 ## kiln gen mesh raft
@@ -11883,7 +11864,7 @@ kiln gen mesh reachstacker [flags]
 
 ## kiln gen mesh reactorcore
 
-Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and room-sized tokamak, warp, fission, arcane, and compact reactor core GLBs, and starship warp cores: a plasma column, a singularity, a tokamak ring, and quantum, industrial and critical reactors.
+Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and solenoid tokamak, warp, fission, arcane, and compact reactor core GLBs, and starship warp cores: a plasma column, a singularity, a tokamak ring, and quantum, industrial and critical reactors.
 
 ```sh
 kiln gen mesh reactorcore [flags]
@@ -11909,7 +11890,7 @@ kiln gen mesh reactorcore [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style warp-column, singularity, ring-tokamak, quantum, industrial or critical |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
 | `-segments segments` | `24` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, radial lathe and torus segments (8..64); for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
-| `-style style` | `warp` | reactor core style: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a room-sized tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes); or warp-column, singularity, ring-tokamak, quantum, industrial or critical |
+| `-style style` | `warp` | reactor core style: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes); kiln gen mesh reactorroom makes a whole reactor chamber; or warp-column, singularity, ring-tokamak, quantum, industrial or critical |
 | `-trim-color color` | `#b8783e` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, copper/brass coils and coolant pipes color in #RRGGBB hex; for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 
 ## kiln gen mesh reactorroom
@@ -11929,7 +11910,7 @@ kiln gen mesh reactorroom [flags]
 | `-o file` |  | output GLB file (required) |
 | `-rings count` | `6` | containment rings, toroidal coils, or fuel-rod rows count (3..16) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and console variation |
-| `-style style` | `fusion` | reactor room style: fusion, tokamak, or fission |
+| `-style style` | `fusion` | reactor room style: fusion, tokamak, or fission; kiln gen mesh reactorcore makes the reactor alone |
 | `-width width` | `12` | chamber interior width in meters (6.0..40.0) |
 
 ## kiln gen mesh recordplayer
@@ -12729,7 +12710,7 @@ kiln gen mesh seawall [flags]
 | `-o file` |  | output GLB file (required) |
 | `-railing` | `true` | include promenade safety handrail and mooring bollard |
 | `-seed seed` | `1` | deterministic PRNG seed for block, boulder, and tetrapod variation |
-| `-style style` | `concrete` | seawall style: concrete, quay, or tetrapod |
+| `-style style` | `concrete` | seawall style: concrete, quay, or tetrapod; each is a section along the shore, kiln gen mesh jetty makes breakwaters that run out to sea and kiln gen mesh pier makes piers, docks and quays to moor at |
 | `-width width` | `8` | section width along shoreline in meters (2..40) |
 
 ## kiln gen mesh securitycam
@@ -12865,7 +12846,7 @@ kiln gen mesh sewer [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
 | `-segments segments` | `20` | arch and pipe curve tessellation segments (8..64) |
-| `-style style` | `victorian` | sewer style: victorian, culvert, junction, industrial, or catacomb |
+| `-style style` | `victorian` | sewer style: victorian, culvert, junction, industrial, or catacomb; kiln gen kit sewer makes separate corners, sluice gates, pipes, manhole shafts and a cistern, with an optional scene |
 | `-walkway-color color` |  | damp stone or grated walkway color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | brick, concrete, or stone vault color in #RRGGBB hex (empty uses style default) |
 | `-water-color color` |  | murky sewer water color in #RRGGBB hex (empty uses style default) |
@@ -12973,7 +12954,7 @@ kiln gen mesh ship [flags]
 | `-sail-color #RRGGBB` |  | sail or wing accent sRGB #RRGGBB colour (empty uses style default) |
 | `-sails` |  | include billowing canvas sails on masts (defaults true for galleon/caravel) |
 | `-seed seed` | `1` | deterministic variation seed |
-| `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter; kiln gen mesh galleon is the full version of galleon and makes pirate ships, kiln gen mesh starfighter is the full version of starfighter, and kiln gen kit ship makes vessels that sit on a waterline, with furled or full sails and an open-sea scene |
+| `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter; kiln gen mesh galleon is the full version of galleon and makes pirate ships, kiln gen mesh starfighter is the full version of starfighter, kiln gen mesh cargoship of freighter and kiln gen mesh patrolboat of patrol, and kiln gen kit ship makes vessels that sit on a waterline, with furled or full sails and an open-sea scene |
 | `-trim-color #RRGGBB` |  | trim, mast or thruster sRGB #RRGGBB colour (empty uses style default) |
 
 ## kiln gen mesh shipwheel
@@ -13196,12 +13177,12 @@ kiln gen mesh sign [flags]
 | `-width width` |  | sign display width in meters (0 uses sign-type default); for the types that show text |
 | `-wind-colors` |  | with -type war-banner, write its cloth's wind weights into COLOR\_0 (R=sway, 0 at the rod to 1 at the hem, G=edge flutter, B=phase, A=1), which viewers multiply into the base color; for the types that show text |
 
-## kiln gen mesh signalsbox
+## kiln gen mesh signalbox
 
 Generate procedural railway signal box and interlocking tower GLBs (victorian, industrial, alpine).
 
 ```sh
-kiln gen mesh signalsbox [flags]
+kiln gen mesh signalbox [flags]
 ```
 
 | Flag | Default | Description |
@@ -13548,7 +13529,7 @@ kiln gen mesh smith [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for coals, crystals, and prop placement |
 | `-segments segments` | `16` | radial segments for barrels, wheels, stumps, and rings (8..64) |
 | `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (style default if empty) |
-| `-style style` | `medieval` | smithy style: medieval, dwarven, japanese, frontier, or arcane |
+| `-style style` | `medieval` | smithy style: medieval, dwarven, japanese, frontier, or arcane; it makes the whole workshop building, and kiln gen mesh blacksmithforge makes the forge alone |
 | `-width width` | `4.6` | workshop width along Z in meters (> 0) |
 | `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (style default if empty) |
 
@@ -13928,7 +13909,7 @@ kiln gen mesh speakerstack [flags]
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
-| `-style style` | `guitar` | speaker stack style: guitar, festival, reggae, studio, wedge, or boombox |
+| `-style style` | `guitar` | speaker stack style: guitar, festival, reggae, studio, wedge, or boombox; boombox stands on stacked crates, and kiln gen mesh radio -style boombox makes one alone |
 
 ## kiln gen mesh spear
 
@@ -13966,7 +13947,7 @@ kiln gen mesh speedboat [flags]
 | `-lit` | `true` | enable glowing bow navigation lights, helm gauges, and patrol strobe |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and instrument variation |
-| `-style style` | `runabout` | speedboat style: runabout, racer, or patrol |
+| `-style style` | `runabout` | speedboat style: runabout, racer, or patrol; kiln gen mesh patrolboat is the full version of patrol |
 | `-width width` |  | hull beam width in meters (0 = style default, or 1.2..5.0) |
 
 ## kiln gen mesh spellcircle
@@ -14193,7 +14174,7 @@ kiln gen mesh stage [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate stage spotlights, neon arches, and LED strips |
 | `-o file` |  | output GLB file (required) |
-| `-style style` | `concert` | stage style: concert, ring, medieval, podium, or dj; kiln gen mesh boxing is the full version of ring and kiln gen mesh podium of podium |
+| `-style style` | `concert` | stage style: concert, ring, medieval, podium, or dj; kiln gen mesh boxing is the full version of ring, kiln gen mesh podium of podium and kiln gen mesh djbooth of dj; kiln gen mesh dais makes throne, ritual and sci-fi command daises |
 | `-truss-color color` |  | truss/frame/post color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | stage footprint width in meters (0 uses style default) |
 
@@ -14303,7 +14284,7 @@ kiln gen mesh starfighter [flags]
 
 ## kiln gen mesh stasis
 
-Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs, stasis vats (bio-pod, cloning, hazmat), cryotubes, cryopods, a hypersleep chamber, a medtank, a specimen vat and a drop capsule.
+Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs, stasis vats (bio-pod, cloning, hazmat), cryotubes, cryopods, a hypersleep chamber, a medtank, a specimen vat and a drop-pod cryo berth.
 
 ```sh
 kiln gen mesh stasis [flags]
@@ -14329,7 +14310,7 @@ kiln gen mesh stasis [flags]
 | `-radius radius` | `0.55` | chamber radius / half-width in meters (> 0); for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
 | `-seed seed` | `1` | deterministic PRNG seed for hose sag and interior detail variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
-| `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); or biopod, cloning, hazmat, sleeper-tube, specimen-tube, stasis-tube, hypersleep, medtank, specimen-vat or capsule |
+| `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); kiln gen mesh spacepod makes escape and drop pods; or biopod, cloning, hazmat, sleeper-tube, specimen-tube, stasis-tube, hypersleep, medtank, specimen-vat or capsule |
 | `-width width` |  | overall width in meters (0 = style default; 0.50..4.50 with cryosleep-pod, sleeper-coffin, industrial); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style biopod, cloning or hazmat and -style sleeper-tube or specimen-tube; for -style biopod, cloning or hazmat: overall footprint width in meters (> 0), default 1.4; for -style sleeper-tube or specimen-tube: optional overall width along X in metres (0 uses style default) |
 
 ## kiln gen mesh statue
@@ -14624,7 +14605,7 @@ kiln gen mesh sunclock [flags]
 | `-latitude angle` | `42` | polar gnomon / dial inclination angle in degrees (15..70) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic PRNG seed for relief and ornament variation |
-| `-style style` | `celestial` | sun-clock style: celestial, aztec, or equatorial |
+| `-style style` | `celestial` | sun-clock style: celestial, aztec, or equatorial; kiln gen mesh sundial makes garden, Roman and plaza sundials |
 | `-width metres` | `3.2` | overall monument width in metres (> 0) |
 
 ## kiln gen mesh sundial
@@ -14645,7 +14626,7 @@ kiln gen mesh sundial [flags]
 | `-scale scale` | `1` | overall uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
 | `-steps steps` | `2` | number of plinth steps (1..3) |
-| `-style style` | `garden` | sundial style: garden, armillary, roman, ancient, plaza, or puzzle |
+| `-style style` | `garden` | sundial style: garden, armillary, roman, ancient, plaza, or puzzle; kiln gen mesh sunclock makes the large celestial, Aztec calendar and equatorial monuments |
 
 ## kiln gen mesh supercomputer
 
@@ -14818,7 +14799,7 @@ kiln gen mesh table [flags]
 | `-runner` |  | add a draped cloth table runner on banquet tables (defaults to true for banquet) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle plank variation |
 | `-shelf` |  | add a lower storage shelf between the legs (defaults to true for workbench) |
-| `-style style` | `tavern` | table style: tavern, round, workbench, banquet, or scifi; kiln gen mesh banquet is the full version of banquet and kiln gen mesh workbench of workbench |
+| `-style style` | `tavern` | table style: tavern, round, workbench, banquet, or scifi; kiln gen mesh banquet is the full version of banquet, kiln gen mesh workbench of workbench and kiln gen mesh holotable of scifi |
 | `-top-color #RRGGBB` |  | optional sRGB #RRGGBB override for the tabletop material |
 | `-width width` | `0.9` | overall table width along Z in metres |
 
@@ -15029,7 +15010,7 @@ kiln gen mesh teleporter [flags]
 | `-pylons pylons` | `3` | number of outer emitter pylons (3..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
-| `-style style` | `pad` | teleporter style: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default |
+| `-style style` | `pad` | teleporter style: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default; kiln gen mesh portal makes stargates, portal rings and fantasy gates |
 
 ## kiln gen mesh telescope
 
@@ -15595,7 +15576,7 @@ kiln gen mesh trafficlight [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
 | `-state state` | `green` | active lamp state: red, yellow, green, or off |
-| `-style style` | `mastarm` | signal style: mastarm, pedestrian, european, railroad, racing, or cyber |
+| `-style style` | `mastarm` | signal style: mastarm, pedestrian, european, railroad, racing, or cyber; kiln gen mesh levelcrossing is the full version of railroad, with an arm that lifts |
 
 ## kiln gen mesh train
 
@@ -15618,7 +15599,7 @@ kiln gen mesh train [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations; for the articulated types |
 | `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty; for the articulated types |
 | `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
-| `-type type` | `locomotive` | rail vehicle type: articulated minecart, locomotive, boxcar, flatcar, tram, monorail; in one piece steel-boxcar, streetcar, steam, metro, bullet; kiln gen mesh streetcar makes fuller trams and kiln gen mesh monorail makes fuller monorails |
+| `-type type` | `locomotive` | rail vehicle type: articulated minecart, locomotive, boxcar, flatcar, tram, monorail; in one piece steel-boxcar, streetcar, steam, metro, bullet; kiln gen mesh streetcar makes fuller trams, kiln gen mesh monorail makes fuller monorails and kiln gen mesh subwaytrain makes fuller metro cars |
 | `-wheel-color #RRGGBB` |  | bogie, wheel, and underframe sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
 
 ## kiln gen mesh trainbuffer
@@ -15845,7 +15826,7 @@ kiln gen mesh truck [flags]
 | `-length length` |  | overall truck length in metres (0 uses style default: 5.4m pickup, 7.2m semi/dump/military, 8.5m fire) |
 | `-lit` | `true` | illuminate headlights, taillights, and fire-truck emergency lightbar |
 | `-o file` |  | output GLB file (required) |
-| `-style style` | `pickup` | truck style: pickup, semi, dump, military, or fire; kiln gen mesh dumptruck is the full version of dump; kiln gen mesh cargotruck, kiln gen mesh boxtruck and kiln gen mesh flatbedtruck make other bodies |
+| `-style style` | `pickup` | truck style: pickup, semi, dump, military, or fire; kiln gen mesh dumptruck is the full version of dump and kiln gen mesh firetruck of fire; kiln gen mesh cargotruck, kiln gen mesh boxtruck and kiln gen mesh flatbedtruck make other bodies |
 | `-trim-color #RRGGBB` |  | chrome/steel trim material sRGB #RRGGBB base color (empty uses style default) |
 | `-wheel-color #RRGGBB` |  | rubber tire material sRGB #RRGGBB base color (empty uses default dark rubber) |
 
@@ -16136,7 +16117,7 @@ kiln gen mesh vent [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | unit length in meters (0 uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-style style` | `duct` | vent style: duct, rooftop, acunit, louver, or turbine; kiln gen mesh ventduct is the full version of duct |
+| `-style style` | `duct` | vent style: duct, rooftop, acunit, louver, or turbine; kiln gen mesh ventduct is the full version of duct and kiln gen mesh airconditioner of acunit |
 | `-trim-color color` | `#383e45` | trim and impeller material color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
@@ -16365,6 +16346,25 @@ kiln gen mesh wardrobe [flags]
 | `-style style` | `armoire` | wardrobe style: armoire, victorian, or locker; kiln gen mesh locker is the full version of locker |
 | `-width width` |  | target overall width in meters (0 uses style default; otherwise 0.4..6.0) |
 
+## kiln gen mesh wardrum
+
+Generate procedural Japanese odaiko war drum, tribal hide battle drum, and Napoleonic military parade drum GLBs.
+
+```sh
+kiln gen mesh wardrum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | overall drum assembly depth in meters (> 0) |
+| `-height height` | `1.8` | overall drum assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and detail variation |
+| `-sticks` | `true` | include pair of drumsticks or mallets on stand or drumhead |
+| `-style style` | `odaiko` | drum style: odaiko, tribal, or parade; kiln gen mesh taiko is the full version of odaiko |
+| `-width width` | `1.4` | overall drum assembly width in meters (> 0) |
+
 ## kiln gen mesh warehouse
 
 Generate procedural industrial logistics, brick harbor, Quonset, sawtooth, and sci-fi cargo warehouse GLBs.
@@ -16479,7 +16479,7 @@ kiln gen mesh watchtower [flags]
 
 ## kiln gen mesh water
 
-Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
+Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps; for animated FFT ocean map sequences use kiln ocean.
 
 ```sh
 kiln gen mesh water [flags]
@@ -16850,7 +16850,7 @@ kiln gen mesh welder [flags]
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
-| `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit |
+| `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with joints to pose |
 | `-width width` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the style default; range \[0.3, 1.4\]) |
 
 ## kiln gen mesh well
@@ -16972,7 +16972,7 @@ kiln gen mesh windmill [flags]
 | `-roof-color #RRGGBB` |  | optional cap/timber/nacelle sRGB #RRGGBB colour override |
 | `-sail-color #RRGGBB` |  | optional sail cloth/blade sRGB #RRGGBB colour override |
 | `-seed seed` |  | deterministic variation seed (0 = canonical) |
-| `-style style` | `dutch` | windmill style: dutch, stone, farm, mediterranean, or turbine; kiln gen mesh windturbine is the full version of turbine and, as prairie, of farm |
+| `-style style` | `dutch` | windmill style: dutch, stone, farm, mediterranean, or turbine; kiln gen mesh windturbine is the full version of turbine and, as prairie, of farm; kiln gen kit windmill makes a mill's machinery, sluices and wagons, watermills and a whole homestead, with an optional scene |
 | `-wall-color #RRGGBB` |  | optional tower wall/steel sRGB #RRGGBB colour override |
 
 ## kiln gen mesh window
@@ -17208,7 +17208,7 @@ kiln gen mesh yacht [flags]
 | `-sails` |  | include billowing mainsail and jib sails (defaults true for sailing and catamaran); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `24` | hull and curve segments (8..64); for -style superyacht, sport, sailing, runabout, or catamaran |
-| `-style style` | `superyacht` | yacht style: superyacht, sport, sailing, runabout, or catamaran; or helipad-superyacht, express or explorer; kiln gen mesh sailboat is the full version of sailing and kiln gen mesh catamaran of catamaran |
+| `-style style` | `superyacht` | yacht style: superyacht, sport, sailing, runabout, or catamaran; or helipad-superyacht, express or explorer; kiln gen mesh sailboat is the full version of sailing and kiln gen mesh catamaran of catamaran; kiln gen mesh speedboat makes a runabout with its number of engines to set, a racer and a patrol boat |
 | `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses style default); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-width meters` | `7.6` | hull beam width along X in meters (3.0..24.0); for -style helipad-superyacht, express or explorer |
 

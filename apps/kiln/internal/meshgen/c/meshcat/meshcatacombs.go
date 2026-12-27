@@ -102,7 +102,7 @@ func mctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&preset, "style", mctcDefaultPreset, "catacombs `style`: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed")
+	fs.StringVar(&preset, "style", mctcDefaultPreset, "catacombs `style`: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed; kiln gen mesh crypt makes a single burial chamber")
 	fs.Float64Var(&scale, "scale", mctcDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&bays, "bays", mctcDefaultBays, "number of repeating tunnel or wall `bays` (1..5)")
 	fs.BoolVar(&alcoves, "alcoves", mctcDefaultAlcoves, "populate side wall burial niches with skulls, bones, urns, and candles")

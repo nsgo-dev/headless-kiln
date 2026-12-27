@@ -21,7 +21,7 @@ import (
 )
 
 var MeshdrumwarCommand = &clikit.Command{
-	Name:    "meshdrumwar",
+	Name:    "meshwardrum",
 	Summary: "Generate procedural Japanese odaiko war drum, tribal hide battle drum, and Napoleonic military parade drum GLBs",
 	Define:  mdrmwDefine,
 }
@@ -101,11 +101,11 @@ func mdrmwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh drumwar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh wardrum takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh drumwar needs -o <output.glb>")
+			return clikit.Usagef("gen mesh wardrum needs -o <output.glb>")
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
@@ -140,7 +140,7 @@ func mdrmwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdrmwResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdrumwar"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshwardrum"},
 			mdrmwReport: rep,
 		}
 		if !asJSON {
@@ -1207,7 +1207,7 @@ func mdrmwBuildScene(opts mdrmwOptions) (*scenemodel.Built, mdrmwReport, error) 
 	case "parade":
 		mdrmwBuildParade(b, opts, rng)
 	default:
-		return nil, mdrmwReport{}, fmt.Errorf("gen mesh drumwar: unsupported style %q", opts.Style)
+		return nil, mdrmwReport{}, fmt.Errorf("gen mesh wardrum: unsupported style %q", opts.Style)
 	}
 
 	b.groundAndCenter()
@@ -1293,7 +1293,7 @@ func mdrmwBuildScene(opts mdrmwOptions) (*scenemodel.Built, mdrmwReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("war_drum")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdrmwReport{}, fmt.Errorf("gen mesh drumwar: build scene graph: %w", err)
+		return nil, mdrmwReport{}, fmt.Errorf("gen mesh wardrum: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1350,7 +1350,7 @@ func mdrmwCleanVec3(v [3]float64) [3]float64 {
 
 func mdrmwWriteGLB(outPath string, opts mdrmwOptions) (mdrmwReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mdrmwReport{}, errors.New("gen mesh drumwar: output path is required")
+		return mdrmwReport{}, errors.New("gen mesh wardrum: output path is required")
 	}
 
 	built, rep, err := mdrmwBuildScene(opts)
@@ -1360,14 +1360,14 @@ func mdrmwWriteGLB(outPath string, opts mdrmwOptions) (mdrmwReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrmwReport{}, fmt.Errorf("gen mesh drumwar: export glb: %w", err)
+		return mdrmwReport{}, fmt.Errorf("gen mesh wardrum: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdrmwReport{}, fmt.Errorf("gen mesh drumwar: mkdir: %w", err)
+		return mdrmwReport{}, fmt.Errorf("gen mesh wardrum: mkdir: %w", err)
 	}
 	if err := mdrmwWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdrmwReport{}, fmt.Errorf("gen mesh drumwar: write %s: %w", outPath, err)
+		return mdrmwReport{}, fmt.Errorf("gen mesh wardrum: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

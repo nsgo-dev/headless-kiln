@@ -20,7 +20,7 @@ import (
 // WaterCommand generates a Gerstner wave water mesh with analytical normals, tangents and a height, Jacobian foam and slope mask in the sceneterraingen.WaveMaskAttribute vertex attribute (not COLOR_0), and/or seamless tileable wave normal, caustics and 2D flow maps.
 var WaterCommand = &cliassemble2.Command{
 	Name:    "water",
-	Summary: "Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps",
+	Summary: "Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps; for animated FFT ocean map sequences use kiln ocean",
 	Define:  defineWater,
 }
 

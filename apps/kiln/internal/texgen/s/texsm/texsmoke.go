@@ -12,7 +12,7 @@ import (
 
 var TexsmokeCommand = &clikit.Command{
 	Name:    "texsmoke",
-	Summary: "Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites",
+	Summary: "Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites; for an animated sheet use kiln gen tex flipbook or kiln smokesim",
 	Define:  tsmkDefine,
 }
 

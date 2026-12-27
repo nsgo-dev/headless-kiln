@@ -38,7 +38,7 @@ import (
 var UvCommand = &cliassemble2.Command{
 	Name:    "uv",
 	Args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	Summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
+	Summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix",
 	Define:  defineUV,
 }
 
@@ -147,7 +147,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sz, "size", 512, "square output PNG image size in `pixels` (64-4096)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
-	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads)")
+	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads); for box tiles of a real-world size use kiln triplanar, and for a cylinder or sphere with a chosen seam angle, or a cylinder with a chosen tile size, kiln unwrap")
 	fs.StringVar(&seamsMode, "seams", string(sceneuvlscm.UVSeamAuto), "comma-separated seam `sources`: one angle mode auto, sharp or symmetry for -project lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:<name> (around a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute), edges:<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle")
 	fs.StringVar(&edgeLengthMode, "edge-length-mode", string(sceneuvfollow.UVEdgeLengthAverage), "grid spacing `mode` for -project follow-quads: even, length or length-average")
 	fs.BoolVar(&minStretch, "minimize-stretch", false, "relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre")
@@ -184,9 +184,9 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&flipU, "flip-u", false, "mirror UVs horizontally around u=0.5 (u' = 1 - u)")
 	fs.BoolVar(&flipV, "flip-v", false, "mirror UVs vertically around v=0.5 (v' = 1 - v)")
 	fs.BoolVar(&normalizeUV, "normalize-uv", false, "fit all UVs tightly into [0,1]^2 preserving aspect ratio (respects -margin and -uv-size)")
-	fs.IntVar(&udimTiles, "udim", 0, "pack UV islands across `N` UDIM tiles (1001, 1002, ...) balanced by island area")
+	fs.IntVar(&udimTiles, "udim", 0, "pack UV islands across `N` UDIM tiles (1001, 1002, ...) balanced by island area; to audit, collapse or split UDIM tiles use kiln udim")
 	fs.BoolVar(&udimByMaterial, "udim-by-material", false, "pack UV islands into one UDIM tile per material (1001, 1002, ...)")
-	fs.BoolVar(&generateUV2, "generate-uv2", false, "generate non-overlapping [0,1]^2 lightmap UVs in TEXCOORD_1 (UV2s), preserving TEXCOORD_0 (UVs) intact")
+	fs.BoolVar(&generateUV2, "generate-uv2", false, "generate non-overlapping [0,1]^2 lightmap UVs in TEXCOORD_1 (UV2s), preserving TEXCOORD_0 (UVs) intact; for a gutter that bilinear filtering does not cross use kiln lightmapuv")
 	fs.IntVar(&uv2Margin, "uv2-margin", sceneuvlightmap.DefaultUV2Margin, "pixel `margin` between packed lightmap UV2 charts and atlas border (0-256)")
 	fs.IntVar(&uv2Size, "uv2-size", sceneuvlightmap.DefaultUV2Size, "target lightmap atlas size in `pixels` (64-4096) for -generate-uv2 and UV2 auditing")
 	fs.Float64Var(&uv2Angle, "uv2-angle", sceneuvlightmap.DefaultUV2AngleLimit, "face angle limit in `degrees` (0-90) for -generate-uv2 Smart UV charting")

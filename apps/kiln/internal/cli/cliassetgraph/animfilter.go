@@ -56,7 +56,7 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&pathsStr, "channels", "translation,rotation,scale,weights", "comma-separated `paths` to keep: translation, rotation, scale, weights, or all; rotation,scale,weights strips the translation")
 	fs.BoolVar(&appendTo, "append", false, "keep the original clip(s) and append the filtered clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.BoolVar(&allowEmpty, "allow-empty", false, "allow producing a 0-channel filtered clip")
-	fs.BoolVar(&collapseConstant, "collapse-constant", false, "keep only the first and last key of a channel whose keys stay within -constant-tol of the first; kiln animbake drops keys within an error tolerance everywhere")
+	fs.BoolVar(&collapseConstant, "collapse-constant", false, "keep only the first and last key of a channel whose keys stay within -constant-tol of the first; kiln animcompress drops keys within an error tolerance everywhere")
 	fs.Float64Var(&constantTol, "constant-tol", 1e-5, "per-component tolerance `epsilon` for -collapse-constant")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -27,7 +27,7 @@ import (
 var MorphCommand = &cliassemble2.Command{
 	Name:    "morph",
 	Args:    "<model.glb>",
-	Summary: "Generate a small set of facial expression or prop and vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin",
+	Summary: "Generate a small set of facial expression or prop and vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin; for the full ARKit or viseme set, use kiln mesh -add-shapes, and to edit existing targets, kiln shape",
 	Define:  defineMorph,
 }
 

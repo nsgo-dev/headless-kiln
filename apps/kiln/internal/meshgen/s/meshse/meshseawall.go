@@ -91,7 +91,7 @@ func mswlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mswlDefaultStyle, "seawall `style`: concrete, quay, or tetrapod")
+	fs.StringVar(&style, "style", mswlDefaultStyle, "seawall `style`: concrete, quay, or tetrapod; each is a section along the shore, kiln gen mesh jetty makes breakwaters that run out to sea and kiln gen mesh pier makes piers, docks and quays to moor at")
 	fs.Float64Var(&width, "width", mswlDefaultWidth, "section `width` along shoreline in meters (2..40)")
 	fs.Float64Var(&depth, "depth", mswlDefaultDepth, "embankment `depth` from seaward toe to promenade back in meters (1.5..20)")
 	fs.Float64Var(&height, "height", mswlDefaultHeight, "seawall `height` from base to promenade coping in meters (1.5..12)")

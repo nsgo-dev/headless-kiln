@@ -59,7 +59,7 @@ func defineGraveyard(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&graveType, "type", scenebiome.DefaultGraveyardType,
-		fmt.Sprintf("graveyard `preset`: %s", strings.Join(scenebiome.GraveyardTypes(), ", ")))
+		fmt.Sprintf("graveyard `preset`: %s; kiln gen mesh graveyard makes a whole graveyard with its size, number of graves and colors to set", strings.Join(scenebiome.GraveyardTypes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

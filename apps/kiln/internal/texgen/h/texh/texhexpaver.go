@@ -150,7 +150,7 @@ func thxpvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&styleStr, "style", thxpvDefaultStyle, "hexagonal paver `style` ("+strings.Join(thxpvValidStyles, ", ")+")")
+	fs.StringVar(&styleStr, "style", thxpvDefaultStyle, "hexagonal paver `style` ("+strings.Join(thxpvValidStyles, ", ")+"); kiln gen tex terracotta makes unglazed hexagon and other clay tiles")
 	size := clikit.SizeVar(fs, thxpvDefaultSize, thxpvMinSize, thxpvMaxSize)
 	fs.IntVar(&repeat, "repeat", thxpvDefaultRepeat, fmt.Sprintf("periodic hex grid `repeat` count per tile (%d..%d)", thxpvMinRepeat, thxpvMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex paver albedo tint")

@@ -46,7 +46,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim)
-	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+"), or the wool "+strings.Join(tknwlStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps")
+	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+"), or the wool "+strings.Join(tknwlStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps; kiln gen tex rattan is the full version of wicker")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(mediatexmagic.ListTexKnitModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
 	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexKnitCols, fmt.Sprintf("horizontal stitch repeat `cols` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))

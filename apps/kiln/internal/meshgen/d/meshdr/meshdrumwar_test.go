@@ -190,7 +190,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "drumwar",
+		"gen", "mesh", "wardrum",
 		"-style", "odaiko",
 		"-width", "1.5",
 		"-depth", "1.3",
@@ -200,7 +200,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outOdaiko,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh drumwar odaiko exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh wardrum odaiko exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdrmwResult
@@ -233,12 +233,12 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "drumwar",
+		"gen", "mesh", "wardrum",
 		"-style", "tribal",
 		"-sticks=false",
 		"-o", outTribal,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh drumwar tribal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh wardrum tribal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTribal) ||
 		!strings.Contains(stdout.String(), "style=tribal") ||
@@ -252,12 +252,12 @@ func TestMeshDrumWarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "drumwar"},
-		{"gen", "mesh", "drumwar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "drumwar", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "drumwar", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "drumwar", "-depth", "-1", "-o", outPath},
-		{"gen", "mesh", "drumwar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "wardrum"},
+		{"gen", "mesh", "wardrum", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wardrum", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "wardrum", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "wardrum", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "wardrum", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

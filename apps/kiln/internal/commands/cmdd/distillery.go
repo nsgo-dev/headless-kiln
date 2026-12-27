@@ -61,7 +61,7 @@ func dstrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&assetType, "type", scenedistillery.DefaultDistilleryType,
-		fmt.Sprintf("craft distillery `preset`: %s", strings.Join(scenedistillery.DistilleryTypes(), ", ")))
+		fmt.Sprintf("craft distillery `preset`: %s; kiln gen mesh distillery makes more stills, among them moonshine and column stills and an alembic", strings.Join(scenedistillery.DistilleryTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenedistillery.DefaultDistilleryStyle,
 		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenedistillery.DistilleryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")

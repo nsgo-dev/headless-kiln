@@ -42,7 +42,7 @@ func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "jetty `style`: breakwater, marsh, tetrapod, tropical, or pontoon; kiln gen mesh pier makes piers, docks and quays")
+	fs.StringVar(&preset, "style", defaults.Preset, "jetty `style`: breakwater, marsh, tetrapod, tropical, or pontoon; kiln gen mesh pier makes piers, docks and quays; kiln gen mesh seawall makes walls along the shore")
 	fs.Float64Var(&length, "length", defaults.Length, "overall jetty `length` in meters (4..120)")
 	fs.Float64Var(&width, "width", defaults.Width, "walkway deck `width` in meters (1..24)")
 	fs.Float64Var(&height, "height", defaults.Height, "deck `height` above waterline/seabed in meters (0.5..12)")

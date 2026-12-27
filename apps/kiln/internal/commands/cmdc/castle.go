@@ -57,7 +57,7 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenebiome.DefaultCastleType,
-		fmt.Sprintf("castle interior `preset`: %s", strings.Join(scenebiome.CastleTypes(), ", ")))
+		fmt.Sprintf("castle interior `preset`: %s; kiln gen kit fortress makes castle walls, towers and keeps", strings.Join(scenebiome.CastleTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenebiome.DefaultCastleStyle,
 		fmt.Sprintf("castle material `finish`: %s", strings.Join(scenebiome.CastleStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")

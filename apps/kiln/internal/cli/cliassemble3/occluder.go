@@ -27,7 +27,7 @@ var OccluderCommand = &cliassemble2.Command{
 	Name:    "occluder",
 	OutExts: []string{".glb", ""},
 	Args:    "<model.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Fit a conservative occluder inside each large object: an inscribed box, a clipped inner hull or a voxel mesh",
+	Summary: "Fit a conservative occluder inside each large object: an inscribed box, a clipped inner hull or a voxel mesh; for visibility between indoor rooms use kiln portal",
 	Define:  defineOccluder,
 }
 

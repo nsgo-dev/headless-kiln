@@ -18,7 +18,7 @@ import (
 // FlipbookCommand, kiln gen tex flipbook, synthesizes procedural animated game VFX flipbook sprite sheets and optional companion normal maps.
 var FlipbookCommand = &cliassemble2.Command{
 	Name:    "flipbook",
-	Summary: "Generate procedural animated game VFX flipbook sprite sheets and companion normal maps",
+	Summary: "Generate procedural animated game VFX flipbook sprite sheets and companion normal maps; for simulated smoke and fire use kiln smokesim",
 	Define:  defineFlipbook,
 }
 

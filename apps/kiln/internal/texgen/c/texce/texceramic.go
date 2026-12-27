@@ -69,6 +69,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	preset.define(fs)
 	runVariant := clikit.TakeVariants(a, fs, "style", tcrmVariants...)
+	fs.Lookup("style").Usage += "; kiln gen tex ceramicglaze makes raku and speckled stoneware, and kiln gen tex ceramicmosaic star-and-cross zellige and Roman mosaics"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

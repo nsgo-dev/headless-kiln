@@ -39,7 +39,7 @@ func mkskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "kiosk `style`: yatai, newsstand, ticket, foodcart, or cyberpunk; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart")
+	fs.StringVar(&style, "style", defaults.Style, "kiosk `style`: yatai, newsstand, ticket, foodcart, or cyberpunk; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart; kiln gen mesh ticketbooth is the full version of ticket")
 	fs.Float64Var(&width, "width", defaults.Width, "kiosk `width` in metres (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "kiosk `depth` in metres (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "kiosk `height` in metres (0 uses style default)")

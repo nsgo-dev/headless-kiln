@@ -66,7 +66,7 @@ var referencePages = []referencePage{
 	{
 		file: "cli-reference-gen-texture.md", title: "Texture generators", order: 55, prefix: "gen tex ",
 		description: "The procedural texture generators kiln gen tex runs, each making a texture or PBR material from its flags alone, with their usage lines and flags, generated from the gen catalog.",
-		intro:       "Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
+		intro:       "Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. To write a `*.material.yaml`, layer materials or put them on a model, use [`kiln texture`](cli-reference-texture.md) instead. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
 	},
 }
 

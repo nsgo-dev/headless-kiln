@@ -40,7 +40,7 @@ const (
 )
 
 var MeshdhowsailCommand = &clikit.Command{
-	Name:    "meshdhowsail",
+	Name:    "meshdhow",
 	Summary: "Generate procedural Arabian Gulf and Indian Ocean lateen dhow sailboat GLBs (sambuk, jalboot, baghlah)",
 	Define:  mdhwsDefine,
 }
@@ -111,11 +111,11 @@ func mdhwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh dhowsail takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh dhow takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh dhowsail needs -o <output.glb>")
+			return clikit.Usagef("gen mesh dhow needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
@@ -157,7 +157,7 @@ func mdhwsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdhwsResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdhowsail"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdhow"},
 			mdhwsReport: rep,
 		}
 		if !asJSON {
@@ -1773,7 +1773,7 @@ func mdhwsBuildScene(opts mdhwsOptions) (*scenemodel.Built, mdhwsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("dhowsail")
 	if err := root.AddChild(node); err != nil {
-		return nil, mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: build scene graph: %w", err)
+		return nil, mdhwsReport{}, fmt.Errorf("gen mesh dhow: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1878,14 +1878,14 @@ func mdhwsWriteGLB(outPath string, opts mdhwsOptions) (mdhwsReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: export glb: %w", err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhow: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: mkdir: %w", err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhow: mkdir: %w", err)
 	}
 	if err := mdhwsWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mdhwsReport{}, fmt.Errorf("gen mesh dhowsail: write %s: %w", outPath, err)
+		return mdhwsReport{}, fmt.Errorf("gen mesh dhow: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

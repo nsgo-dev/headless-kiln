@@ -125,7 +125,7 @@ func mblbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mblbpDefaultStyle, "billboard `style`: highway, rooftop, or cyber")
+	fs.StringVar(&style, "style", mblbpDefaultStyle, "billboard `style`: highway, rooftop, or cyber; kiln gen mesh billboard makes crossed foliage cards")
 	fs.Float64Var(&width, "width", mblbpDefaultWidth, "display face `width` in meters (> 0, <= 100; defaults by style if omitted)")
 	fs.Float64Var(&depth, "depth", mblbpDefaultDepth, "structural `depth` in meters (> 0, <= 100; defaults by style if omitted)")
 	fs.Float64Var(&height, "height", mblbpDefaultHeight, "overall billboard `height` in meters (> 0, <= 100; defaults by style if omitted)")

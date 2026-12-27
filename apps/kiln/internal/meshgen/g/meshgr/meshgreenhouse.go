@@ -37,7 +37,7 @@ func mgrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "greenhouse `style`: garden, victorian, biodome, hoop, or leanto")
+	fs.StringVar(&style, "style", string(defaults.Style), "greenhouse `style`: garden, victorian, biodome, hoop, or leanto; kiln gen kit greenhouse makes potting and growing props and a furnished conservatory, and kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms")
 	fs.Float64Var(&width, "width", defaults.Width, "overall structure width along X in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall structure depth along Z in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall structure height along Y in `metres` (> 0)")

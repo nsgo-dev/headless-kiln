@@ -13,7 +13,7 @@ import (
 
 var TexwaterCommand = &clikit.Command{
 	Name:    "texwater",
-	Summary: "Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps",
+	Summary: "Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps; for animated FFT ocean map sequences use kiln ocean",
 	Define:  twtrDefine,
 	OutExts: []string{".png", ".jpg", ".jpeg"},
 }

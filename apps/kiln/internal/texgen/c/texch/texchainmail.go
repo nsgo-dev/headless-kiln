@@ -47,7 +47,7 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediaexr.DefaultTexChainmailWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexChainmailHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim)
-	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexChainmailPattern), "armor weave `pattern` ("+strings.Join(mediaexr.ListTexChainmailPatterns(), ", ")+")")
+	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexChainmailPattern), "armor weave `pattern` ("+strings.Join(mediaexr.ListTexChainmailPatterns(), ", ")+"); kiln gen tex scale is the full version of scale")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChainmailMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexChainmailModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexChainmailRows, fmt.Sprintf("ring or scale repeat `rows` (%d..%d)", mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid))
 	fs.IntVar(&cols, "cols", mediaexr.DefaultTexChainmailCols, fmt.Sprintf("ring or scale repeat `columns` (%d..%d)", mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid))

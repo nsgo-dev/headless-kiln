@@ -53,6 +53,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&out, "o", "", "output carpet texture PNG `file`; with a pattern other than "+strings.Join(mediaexr.ListTexCarpetPatterns(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "pattern", tcrpCarpetVariants...)
+	fs.Lookup("pattern").Usage += "; kiln gen tex tatami is the full version of tatami"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

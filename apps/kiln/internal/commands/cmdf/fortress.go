@@ -46,7 +46,7 @@ func defineFortress(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&piece, "piece", sceneperf.DefaultFortressPiece,
-		fmt.Sprintf("fortress `piece`: %s", strings.Join(sceneperf.FortressPieces(), ", ")))
+		fmt.Sprintf("fortress `piece`: %s; kiln gen mesh castle makes a whole castle with its size, tower count and colors to set, and kiln gen kit castle its furniture", strings.Join(sceneperf.FortressPieces(), ", ")))
 	fs.StringVar(&theme, "theme", sceneperf.DefaultFortressTheme,
 		fmt.Sprintf("material `theme`: %s", strings.Join(sceneperf.FortressThemes(), ", ")))
 	fs.Float64Var(&size, "size", 0,

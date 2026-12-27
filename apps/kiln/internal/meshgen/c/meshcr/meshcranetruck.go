@@ -90,7 +90,7 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrntDefaultStyle, "crane truck `style`: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers")
+	fs.StringVar(&style, "style", mcrntDefaultStyle, "crane truck `style`: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers; wrecker is a heavy recovery crane, and kiln gen mesh towtruck makes trucks that tow cars")
 	fs.Float64Var(&width, "width", 0, "overall chassis `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall truck `depth` (length) in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall cab/chassis reference `height` in meters (0 uses style default)")

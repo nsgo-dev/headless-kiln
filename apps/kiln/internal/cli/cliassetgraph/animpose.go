@@ -16,7 +16,7 @@ import (
 var animposeCommand = &cliassemble2.Command{
 	Name:    "animpose",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Extract a single animation pose as a static pose clip or baked rest pose",
+	Summary: "Extract a single animation pose as a static pose clip or baked rest pose; to rebind a skinned mesh in the pose, save it as a file, or mask, blend or mirror it, use kiln pose",
 	Define:  aposDefine,
 }
 

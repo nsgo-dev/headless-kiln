@@ -121,7 +121,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+")")
+	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+"); kiln gen tex leaf makes leaves with density, veins and wetness to set")
 	size := clikit.SizeVar(fs, tfrflDefaultSize, tfrflMinSize, tfrflMaxSize)
 	fs.IntVar(&repeat, "repeat", tfrflDefaultRepeat, fmt.Sprintf("base pattern tiling `repeat` density (%d..%d)", tfrflMinRepeat, tfrflMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex albedo color tint")

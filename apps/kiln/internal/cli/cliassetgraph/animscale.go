@@ -16,7 +16,7 @@ import (
 var animscaleCommand = &cliassemble2.Command{
 	Name:    "animscale",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB",
+	Summary: "Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB; to add a constant offset or rotation use kiln animshift",
 	Define:  asclDefine,
 }
 

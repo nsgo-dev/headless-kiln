@@ -204,6 +204,11 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh anvil` | `meshanvilforge` |
 | `gen mesh blacksmithforge` | `meshforgehearth` and `meshsmithy` |
 | `gen mesh craftstation` | `meshforge` |
+| `gen mesh dhow` | `meshdhowsail` |
+| `gen mesh fumehood` | `meshfume` |
+| `gen mesh goboard` | `meshgoatable` |
+| `gen mesh signalbox` | `meshsignalsbox` |
+| `gen mesh wardrum` | `meshdrumwar` |
 | `gen mesh chandelier` | `meshchandeliers` |
 | `gen mesh mechlegs` | `meshmechleg` |
 | `gen mesh grandfatherclock` | `meshgrandfather` |
@@ -330,7 +335,9 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `texmip` | `mipchain` |
 | `glbopt` | `texresize` |
 | `animspeed` | `animspeedscale` |
-| `animbake` | `animdecimate`, `animdedup` and `animresamp` |
+| `animcompress` | `animbake`, `animdecimate`, `animdedup` and `animresamp` |
+| `facescore` | `score` |
+| `slopemat` | `masksplit` |
 | `animmirror` | `animmirrorx` and `clip mirror` |
 | `rootmotion` | `animrootmotion` and `clip rootmotion` |
 | `animstat` | `animinfo` and `animaudit` |

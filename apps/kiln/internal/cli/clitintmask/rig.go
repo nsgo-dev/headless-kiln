@@ -176,7 +176,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&outfitFit, "outfit-fit", "", "with -outfit, `mode` "+scenegarmentref.OutfitFitMesh+" fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours")
 	fs.StringVar(&transferWeights, "transfer-weights", "", "transfer skeleton and vertex skin weights from a rigged `source.glb` (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging")
 	fs.IntVar(&limitWeights, "limit-weights", 0, "keep at most `N` bone influences per vertex (1-4; 4 for glTF/game engines) and renormalize the remaining weights to 1.0")
-	fs.Float64Var(&cleanWeights, "clean-weights", 0, "drop bone influences strictly below `threshold` (0-1) while preserving each vertex's strongest influence, then renormalize to 1.0")
+	fs.Float64Var(&cleanWeights, "clean-weights", 0, "drop bone influences strictly below `threshold` (0-1) while preserving each vertex's strongest influence, then renormalize to 1.0; to repair a broken skin or quantize its weights use kiln meshskinfix")
 	fs.BoolVar(&normalizeWeights, "normalize-weights", false, "ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0")
 	fs.IntVar(&smoothWeights, "smooth-weights", 0, "run `iterations` passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0")
 	fs.Float64Var(&smoothFactor, "smooth-factor", 0.5, "blend `factor` (0-1) per iteration for -smooth-weights")

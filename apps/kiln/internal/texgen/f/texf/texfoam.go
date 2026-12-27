@@ -44,7 +44,7 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFoamWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFoamHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim)
-	fs.StringVar(&presetStr, "style", string(mediatexfoam.DefaultTexFoamPreset), "foam material `style` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexfoam.DefaultTexFoamPreset), "foam material `style` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+"); kiln gen tex acoustic is the full version of acoustic")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFoamMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFoamModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFoamScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexfoam.MinTexFoamScale, mediatexfoam.MaxTexFoamScale))
 	fs.Float64Var(&cellDensity, "cell-density", mediatexfoam.DefaultTexFoamCellDensity, fmt.Sprintf("bubble, bead, or pore `density` multiplier (%g..%g)", mediatexfoam.MinTexFoamCellDensity, mediatexfoam.MaxTexFoamCellDensity))

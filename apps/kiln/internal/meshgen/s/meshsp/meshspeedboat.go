@@ -98,7 +98,7 @@ func mspbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mspbtDefaultStyle, "speedboat `style`: runabout, racer, or patrol")
+	fs.StringVar(&style, "style", mspbtDefaultStyle, "speedboat `style`: runabout, racer, or patrol; kiln gen mesh patrolboat is the full version of patrol")
 	fs.Float64Var(&width, "width", 0, "hull beam `width` in meters (0 = style default, or 1.2..5.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall hull `depth` length in meters (0 = style default, or 3.0..16.0)")
 	fs.Float64Var(&height, "height", 0, "overall speedboat `height` in meters (0 = style default, or 0.9..4.5)")

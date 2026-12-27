@@ -204,7 +204,7 @@ func rmsOf(sumSq float64, count int) float64 {
 // while preserving all meshes, skins, materials, sockets, extensions and non-animation data.
 func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCompressReport, error) {
 	if opts.FPS < 0 || math.IsNaN(opts.FPS) || math.IsInf(opts.FPS, 0) {
-		return nil, AnimCompressReport{}, fmt.Errorf("animbake: fps must be finite and >= 0, got %v", opts.FPS)
+		return nil, AnimCompressReport{}, fmt.Errorf("animcompress: fps must be finite and >= 0, got %v", opts.FPS)
 	}
 	if opts.PosTol < 0 {
 		opts.PosTol = DefaultCompressPosTol
@@ -225,16 +225,16 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 		"weight-tol": opts.WeightTol,
 	} {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return nil, AnimCompressReport{}, fmt.Errorf("animbake: %s must be finite, got %v", name, v)
+			return nil, AnimCompressReport{}, fmt.Errorf("animcompress: %s must be finite, got %v", name, v)
 		}
 	}
 
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {
-		return nil, AnimCompressReport{}, fmt.Errorf("animbake: load glb: %w", err)
+		return nil, AnimCompressReport{}, fmt.Errorf("animcompress: load glb: %w", err)
 	}
 	if len(doc.Animations) == 0 {
-		return nil, AnimCompressReport{}, errors.New("animbake: input GLB contains no animations")
+		return nil, AnimCompressReport{}, errors.New("animcompress: input GLB contains no animations")
 	}
 
 	selected, err := CompressSelectClips(doc, opts.Clips)
@@ -407,7 +407,7 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 
 	outGLB, err := RepackGLBAnimations(glb, compressedAnims)
 	if err != nil {
-		return nil, AnimCompressReport{}, fmt.Errorf("animbake: repack glb: %w", err)
+		return nil, AnimCompressReport{}, fmt.Errorf("animcompress: repack glb: %w", err)
 	}
 
 	rep.BytesAfter = len(outGLB)
@@ -457,7 +457,7 @@ func CompressSelectClips(doc *gltf.Document, clips []string) ([]bool, error) {
 		for _, a := range doc.Animations {
 			have = append(have, a.Name)
 		}
-		return nil, diag.Usagef("animbake: clip %q not found (available: %v)", want, have)
+		return nil, diag.Usagef("animcompress: clip %q not found (available: %v)", want, have)
 	}
 	return selected, nil
 }

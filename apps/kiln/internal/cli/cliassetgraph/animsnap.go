@@ -16,7 +16,7 @@ import (
 var animsnapCommand = &cliassemble2.Command{
 	Name:    "animsnap",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold",
+	Summary: "Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold; to stack a stepped hold with other curve modifiers or keep it to a frame range use kiln fcurve",
 	Define:  asnpDefine,
 }
 

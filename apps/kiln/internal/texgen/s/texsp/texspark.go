@@ -60,7 +60,7 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		twist       float64
 	)
 
-	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(slices.Concat(mediatexspecaa.ListTexSparkShapes(), tspkRadialShapeNames), ", ")+"); the radial shapes "+strings.Join(tspkRadialShapeNames, ", ")+" are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset")
+	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(slices.Concat(mediatexspecaa.ListTexSparkShapes(), tspkRadialShapeNames), ", ")+"); the radial shapes "+strings.Join(tspkRadialShapeNames, ", ")+" are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset; kiln gen tex smoke, rune and lensflare are the full versions of puff, rune-ring and flare")
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSparkWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSparkHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim)

@@ -62,7 +62,7 @@ func defineMatOps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` for merge or assign")
 	fs.Float64Var(&tol, "tolerance", scenelod.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
-	fs.BoolVar(&joinParts, "join-parts", false, "merge: concatenate compatible static rigid parts sharing a material to reduce draw calls")
+	fs.BoolVar(&joinParts, "join-parts", false, "merge: concatenate compatible static rigid parts sharing a material to reduce draw calls (kiln glbopt does this along with its other optimizations)")
 	fs.StringVar(&partPattern, "part", "", "assign: part or node `name` or glob pattern (such as \"Armor_*\")")
 	fs.StringVar(&materialRef, "material", "", "assign: `*.material.yaml` file or existing material slot name")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

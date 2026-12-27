@@ -91,7 +91,7 @@ func msncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "sun-clock `style`: celestial, aztec, or equatorial")
+	fs.StringVar(&style, "style", defaults.Style, "sun-clock `style`: celestial, aztec, or equatorial; kiln gen mesh sundial makes garden, Roman and plaza sundials")
 	fs.Float64Var(&width, "width", defaults.Width, "overall monument width in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall monument depth in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall monument height in `metres` (> 0)")

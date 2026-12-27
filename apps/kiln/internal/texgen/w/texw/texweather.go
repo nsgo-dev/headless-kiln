@@ -32,7 +32,7 @@ func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		asJSON  bool
 	)
-	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.TexWeatherRust), "weathering `mode` (rust, moss, grime, dust or scratches)")
+	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.TexWeatherRust), "weathering `mode` (rust, moss, grime, dust or scratches); kiln gen tex grime has drip, ground splash, splatter and soot grime, or the mask alone")
 	fs.Float64Var(&amount, "amount", 0.5, "weathering `amount` (0..1)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `scale` (>0)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic noise `seed`")

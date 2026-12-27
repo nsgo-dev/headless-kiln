@@ -108,7 +108,7 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&arrayFitCurve, "array-fit-curve", false, "repeat the mesh along the curve to fill its arc length (with -deform)")
 	fs.IntVar(&arrayCount, "array-count", 0, "repeat the mesh `N` times along the curve, overriding -array-fit-curve (with -deform)")
 	fs.Float64Var(&arrayGap, "array-gap", 0, "spacing gap in `metres` between tiled instances along the curve (with -deform)")
-	fs.BoolVar(&rigidInstances, "rigid-instances", false, "place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform)")
+	fs.BoolVar(&rigidInstances, "rigid-instances", false, "place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform); to place an asset along a path as separate scene objects use kiln pathplace")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fromMesh := defineCurveFromMesh(fs)

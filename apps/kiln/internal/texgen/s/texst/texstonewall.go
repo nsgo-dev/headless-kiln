@@ -143,7 +143,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "height", "ao")+" (required)")
-	fs.StringVar(&presetStr, "style", txswDefaultPreset, "stone wall material `style` ("+strings.Join(txswValidPresets, ", ")+")")
+	fs.StringVar(&presetStr, "style", txswDefaultPreset, "stone wall material `style` ("+strings.Join(txswValidPresets, ", ")+"); kiln gen tex mossyrock makes moss-grown temple, fieldstone and dungeon walls")
 	size := clikit.SizeVar(fs, txswDefaultSize, txswMinSize, txswMaxSize)
 	fs.IntVar(&rows, "rows", txswDefaultRows, fmt.Sprintf("masonry `courses` per tile (%d..%d)", txswMinRows, txswMaxRows))
 	fs.Float64Var(&mortar, "mortar", txswDefaultMortar, fmt.Sprintf("mortar joint `width` fraction (%g..%g)", txswMinMortar, txswMaxMortar))

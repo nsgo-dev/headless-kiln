@@ -16,7 +16,7 @@ import (
 var animsmoothCommand = &cliassemble2.Command{
 	Name:    "animsmooth",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering",
+	Summary: "Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering; to stack it with other curve modifiers or keep it to a frame range use kiln fcurve",
 	Define:  asmtDefine,
 }
 
