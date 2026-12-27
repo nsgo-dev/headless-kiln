@@ -432,6 +432,7 @@ var MergedCommands = []Merged{
 	{"meshinst", "array", "-layout grid, its default, is -mode grid -center -grid C,1,R for -cols C and -rows R, which were 3, with -offset S,0,Z for -spacing S, which was 2, and -spacing-z Z, circle is -mode radial -face-center -count 8 -radius 3 for its defaults and line is -mode linear -count 5 -offset S,0,0, each with -separate-nodes; -random-yaw is -rot-jitter 0,180,0, and -transforms, -scale-jitter and -seed keep their names, so a -transforms file gives the same output"},
 	{"meshsubmesh", "parts", "run kiln parts filter <model.glb> -one-mesh -o <out.glb> with the same -keep, -drop, -sort and -min-tris; without -o it is kiln parts list <model.glb>"},
 	{"meshroad", "road", "run it with -mode slab and -style straight, its default path, or another -style or -points; -surface-color is -color, -curbs=false is -curb-height 0, -uv-tile-v N is -uv-scale N times -width, and -width, -thickness, -camber, -steps, -closed and -curb-color keep their names and defaults"},
+	{"spline", "curve", "run it with -profile curb, its default, or another of its profiles; -subdiv is -segments, -cap is -caps, and -points, -profile-points, -width, -height, -bank, -closed and -uv-scale keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

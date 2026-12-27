@@ -213,7 +213,6 @@ var (
 		cliassemble2.FromKit(cmdr.RockCommand),
 		cliassemble2.FromKit(cmdsc.ScrewCommand),
 		cliassemble2.FromKit(cmdsi.SignCommand),
-		cliassemble2.FromKit(cmdsp.SplineCommand),
 		cliassemble2.FromKit(cmdst.StairsCommand),
 		clitintmask.Text3dCommand,
 		cliassemble2.FromKit(cmdt.TrackCommand),

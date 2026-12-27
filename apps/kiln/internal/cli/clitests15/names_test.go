@@ -116,7 +116,7 @@ func successor(cmds []string) string {
 		}
 		// A generator that had no such prefix before kiln gen keeps its bare name, such as skybox for gen tex skybox.
 		if kind := c[strings.LastIndex(c, " ")+1:]; strings.HasPrefix(c, clikit.GenCommand+" ") {
-			if m, ok := clicore.MergedInto(kind); ok && strings.HasPrefix(m.Into, clikit.GenCommand+" ") {
+			if m, ok := clicore.MergedInto(kind); ok && (strings.HasPrefix(m.Into, clikit.GenCommand+" ") || m.Into == "curve") {
 				return m.Into
 			}
 		}
