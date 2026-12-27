@@ -444,7 +444,7 @@ gen kit bakery	bread shop interior, baker's kitchen, brick oven, loaves on shelv
 gen kit bank	heist vault interior, strongroom, safe deposit boxes, gold bars, round vault door, bank teller window	银行金库, 保险库, 金条推车, 保险箱墙, 柜台
 gen kit barbershop	hair salon, haircut chair, shaving parlor, red white and blue pole, hair washing basin	理发店, 理发椅, 三色灯柱, 发廊, 美发店
 gen kit bathhouse	hot spring, spa pool, outdoor bath, japanese public bath, soaking tub	温泉, 澡堂, 汤屋, 钱汤, 露天浴池
-gen kit bazaar	middle eastern market, arabian marketplace, aladdin style market, moroccan market, carpets and spices	中东集市, 阿拉伯市集, 沙漠集市, 香料摊, 地毯摊
+gen kit bazaar	middle eastern market, arabian marketplace, aladdin style market, moroccan market, carpets and spices, camel traders camp, silk road, merchant tent in the desert, persian rug weaving, camel saddles	中东集市, 阿拉伯市集, 沙漠集市, 香料摊, 地毯摊, 丝绸之路商队, 骆驼商队, 沙漠商队营地, 丝绸帐篷
 gen kit biome	whole landscape level, mountain or swamp world, terrain with trees and rocks, ready-made nature map, outdoor environment	生态群系, 自然环境关卡, 野外地图, 完整地貌场景
 gen kit boathouse	rowing club, canoe storage, oars on the wall, lake jetty, racing shell rack	船屋, 赛艇俱乐部, 划艇库, 湖边码头
 gen kit bookstore	book shop, coffee shop with books, antique store, reading corner, curio shop	书店, 旧书店, 咖啡书屋, 古董店
@@ -457,7 +457,6 @@ gen kit bunker	doomsday shelter, nuclear shelter, war room, fallout vault, under
 gen kit butcher	meat shop, hanging meat, sausage and ham counter, meat cleaver block, deli	肉铺, 屠夫店, 熟食店, 砧板台, 卖肉摊
 gen kit camp	tents and campfire, adventurer rest site, bandit camp, army camp, bedroll and cooking pot, wilderness base	营地, 露营, 帐篷篝火, 野外营地, 军营
 gen kit canyon	grand canyon rocks, wild west desert cliffs, monument valley, slot canyon, western water tower	峡谷, 红岩, 台地, 风蚀岩柱, 西部荒野
-gen kit caravan	camel traders camp, silk road, merchant tent in the desert, persian rug weaving, camel saddles	丝绸之路商队, 骆驼商队, 沙漠商队营地, 丝绸帐篷
 gen kit carnival	amusement park, funfair, merry-go-round, big wheel, theme park rides, county fair	游乐园, 旋转木马, 摩天轮, 嘉年华, 游园会
 gen kit carpenter	woodworking shop, joinery bench, wood planes and chisels, sawhorses, furniture maker, wood lathe	木工房, 木匠铺, 木工台, 木工车床, 刨子
 gen kit casino	gambling hall, las vegas, card tables, one-armed bandit, betting room	赌场, 轮盘赌, 老虎机, 扑克桌, 二十一点
@@ -467,12 +466,10 @@ gen kit chalet	ski cabin, mountain lodge, log cabin interior, cozy fireplace, cu
 gen kit circus	clown show, big top, acrobat rig, human cannonball, lion tamer ring, traveling show	马戏团, 马戏帐篷, 空中飞人, 人体大炮
 gen kit clinic	hospital room, sick bed, drip stand, heart monitor, operating room, doctor's office	医院, 病房, 病床, 手术室, 输液架
 gen kit clocktower	big ben, giant clock gears, bell tower machinery, swinging pendulum	钟楼, 大钟, 钟楼齿轮, 钟面
-gen kit colosseum	ancient rome, roman city square, gladiator city, roman chariot, julius caesar's rome	古罗马, 罗马广场, 斗兽场, 凯旋门, 罗马战车
 gen kit coral	under the sea, seabed, seaweed, ocean floor scene, sunken scenery, sea plants	珊瑚礁, 海底世界, 海带林, 海葵, 海底热泉
 gen kit courtroom	judge's desk, trial scene, law court, witness stand, courthouse, ace attorney	法庭, 法院, 审判庭, 法官席, 陪审团席
 gen kit crystal	glowing gems, magic gemstones, amethyst geode, giant quartz, teleport gate	水晶簇, 魔法水晶, 晶洞, 发光宝石, 符文石
-gen kit cyber	neon city, blade runner street, futuristic alley, cyberpunk 2077 city clutter, holographic signs, dystopian city	赛博朋克街道, 霓虹广告牌, 未来都市, 霓虹小巷, 全息终端
-gen kit cyberbar	futuristic nightclub bar, neon ramen stand, rainy alley food stall, synthwave bar	赛博酒吧, 霓虹酒吧, 赛博面摊, 雨巷小店
+gen kit cyber	neon city, blade runner street, futuristic alley, cyberpunk 2077 city clutter, holographic signs, dystopian city, futuristic nightclub bar, neon ramen stand, rainy alley food stall, synthwave bar	赛博朋克街道, 霓虹广告牌, 未来都市, 霓虹小巷, 全息终端, 赛博酒吧, 霓虹酒吧, 赛博面摊, 雨巷小店
 gen kit datacenter	server room, computer racks, quantum computer, hacker target, cloud hosting facility	数据中心, 机房, 服务器机柜, 量子计算机
 gen kit dentist	tooth doctor, dentist chair, teeth cleaning room, tooth x-ray	牙科诊所, 牙医椅, 牙科椅, 看牙
 gen kit desert	sand dunes, palm trees and water hole, sahara, cactus, bedouin tent	沙漠, 绿洲, 仙人掌, 枣椰树, 沙漠场景
@@ -490,6 +487,7 @@ gen kit floorplan	house interior layout, rooms with doors and stairs, apartment 
 gen kit floristry	florist, bouquets, flower stand, cut flowers fridge	花店, 鲜花店, 花架, 花束, 鲜花柜
 gen kit forge	smithy, blacksmith's shop, hammering metal, sword making workshop, hot coals and bellows	铁匠铺, 锻造坊, 淬火槽, 打铁炉, 风箱
 gen kit fortress	castle walls, stronghold, battlements, defensive walls and gate, walled city, castle exterior	城堡, 要塞, 城墙, 城门楼, 主堡
+gen kit forum	ancient rome, roman city square, gladiator city, roman chariot, julius caesar's rome	古罗马, 罗马广场, 斗兽场, 凯旋门, 罗马战车
 gen kit foundry	steel mill, molten metal pouring, metal casting, smelter, liquid iron	铸造厂, 钢铁厂, 熔炉坩埚, 铁水, 铸锭
 gen kit gasstation	petrol station, service station, car repair garage, gas pump, tire shop	加油站, 加油机, 汽修店, 轮胎堆, 举升机
 gen kit glassworks	glass blower, blown glass workshop, melting glass furnace, murano glass	玻璃工坊, 吹玻璃, 玻璃熔炉, 彩绘玻璃
@@ -498,8 +496,9 @@ gen kit greenhouse	plant nursery, potted plants, seedling bench, plant hothouse,
 gen kit gym	weight room, workout equipment, fitness center, running machine, weightlifting	健身房, 跑步机, 深蹲架, 健身器材, 卧推凳
 gen kit hangar	airplane garage, aircraft repair, aircraft boarding stairs, jet engine stand, pushback tug	机库, 飞机库, 飞机维修, 飞机牵引车
 gen kit helipad	helicopter landing pad, rooftop chopper pad, rooftop landing deck, wind sock	直升机停机坪, 直升机坪, 楼顶停机坪, 风向袋
+gen kit industrial	chemical plant pipes, oil refinery, industrial piping, catwalks and tanks, storage tanks, factory props	工业管道, 炼油厂, 化工厂, 脚手架, 工业设施
 gen kit island	tropical island, atoll lagoon, treasure island, nordic fjord island, island chain	岛屿, 海岛, 群岛, 荒岛, 热带岛
-gen kit izakaya	japanese pub, tokyo street food, noodle cart, red paper lanterns, drinking alley	居酒屋, 日式酒馆, 拉面摊, 红灯笼, 屋台
+gen kit izakaya	japanese pub, tokyo street food, noodle cart, red paper lanterns, drinking alley, sushi restaurant, conveyor belt sushi, raw fish counter, japanese restaurant	居酒屋, 日式酒馆, 拉面摊, 红灯笼, 屋台, 寿司店, 回转寿司, 寿司吧台, 日料店
 gen kit jazzclub	live music bar, prohibition speakeasy, piano lounge, drum kit, double bass	爵士酒吧, 地下酒吧, 爵士俱乐部, 三角钢琴舞台
 gen kit jungle	mayan temple, aztec pyramid, tomb raider, lost city, rope bridge, totem poles, sanctuary, lost jungle shrine, moss-covered idol, overgrown altar, stone totem	丛林神庙, 玛雅神庙, 阿兹特克, 藤蔓石柱, 绳索桥, 丛林圣所, 神像祭坛, 长苔石碑, 失落圣殿
 gen kit lab	scientist room, cryogenic sleep pod, biohazard containment, mad scientist lab, hologram table	科幻实验室, 实验室, 冷冻舱, 研究所, 生化隔离舱
@@ -507,7 +506,6 @@ gen kit laundromat	coin laundry, washing machines, dryers, wash clothes, launder
 gen kit library	wizard's library, bookshelves, scholar's study, old globe and telescope, spell book stand	图书馆, 奇幻图书馆, 书架, 魔法书台, 浑天仪
 gen kit lighthouse	beacon on the coast, ship warning light, fog horn, rocky headland tower	灯塔, 海岸灯塔, 雾号, 航标
 gen kit loot	treasure chest, mimic chest, hanging iron cage, dungeon furniture, treasure room	宝箱, 宝箱怪, 地牢杂物, 宝库, 战利品
-gen kit lumberyard	timber storage, stacked planks, wood pallets, logging depot, saw horse	木料场, 木材堆场, 木板架, 伐木场, 锯木架
 gen kit magicshop	enchanter's shop, floating candles, diagon alley, crystal ball, magic wand display	魔法商店, 附魔台, 魔法道具店, 水晶球
 gen kit mall	shopping center, retail store, clothing store dummies, supermarket checkout, food court	购物中心, 商场, 商店橱窗, 收银台, 美食广场
 gen kit marina	fishing village, fishing boats, seafood stand, crab pots, yacht harbor	渔村, 游艇码头, 渔船, 渔港, 龙虾笼
@@ -521,7 +519,7 @@ gen kit office	workplace, desks and computers, cubicles, meeting room, corporate
 gen kit oilrig	drilling platform, offshore platform, oil derrick at sea, gas flare	石油钻井平台, 海上钻井平台, 井架, 采油平台
 gen kit orchard	apple trees, fruit picking, fruit crates, cider making, wheelbarrow	果园, 苹果树, 果树, 摘水果, 苹果酒压榨
 gen kit outpost	moon base, mars colony, planetary rover, space settlement dome	星球前哨站, 火星基地, 月球基地, 火星车, 居住舱
-gen kit pagoda	chinese tower, buddhist temple tower, asian garden, tiered roof tower, incense burner	宝塔, 佛塔, 东方园林, 石灯笼, 香炉
+gen kit pagoda	chinese tower, buddhist temple tower, asian garden, tiered roof tower, incense burner, tea ceremony room, tatami hut, tea room, wooden porch	宝塔, 佛塔, 东方园林, 石灯笼, 香炉, 日式茶室, 茶馆, 茶屋, 缘侧, 茶道
 gen kit patisserie	french cake shop, macarons, dessert cafe, chocolate fondue, cake stand, bistro table	法式甜品店, 蛋糕店, 马卡龙塔, 甜点柜, 巧克力喷泉
 gen kit pharmacy	drugstore, chemist shop, medicine jars, mortar and pestle, medicine scale	药店, 药房, 老式药铺, 药柜, 药瓶罐
 gen kit planet	whole world globe, spherical terrain, fly from space to ground, no man's sky world, round planet with oceans	星球, 球形地形, 行星, 整颗星球地形
@@ -537,8 +535,7 @@ gen kit quarry	rock pit, stone mining, cut marble blocks, stone crusher	采石�
 gen kit ranger	fire watch tower, forest lookout, park ranger station, bear-proof locker, trail map board	护林员小屋, 森林瞭望塔, 防火瞭望塔, 护林站
 gen kit recordshop	vinyl store, lp records, music store, cassette tapes, record player	唱片店, 黑胶唱片店, 音像店, 唱片箱
 gen kit ruins	crumbling columns, collapsed ancient city, stonehenge, broken temple remains	古代遗迹, 废墟, 断柱, 残垣断壁, 巨石阵
-gen kit sawmill	cutting logs into boards, lumber mill, wood splitting, log saw	锯木厂, 木材加工厂, 原木堆, 劈柴机
-gen kit scaffold	chemical plant pipes, oil refinery, industrial piping, catwalks and tanks, storage tanks	工业管道, 炼油厂, 化工厂, 脚手架, 工业设施
+gen kit sawmill	cutting logs into boards, lumber mill, wood splitting, log saw, timber storage, stacked planks, wood pallets, logging depot, saw horse	锯木厂, 木材加工厂, 原木堆, 劈柴机, 木料场, 木材堆场, 木板架, 伐木场, 锯木架
 gen kit school	schoolroom, student desk, blackboard, teacher's podium, school hallway lockers, university	学校, 教室, 课桌, 黑板, 讲台
 gen kit sewer	storm drain, underground pipes, drainage tunnel, rat tunnels, manhole tunnels	下水道, 排水管道, 污水隧道, 蓄水池
 gen kit ship	pirate ship, viking longship, fishing boat, galleon, rowboat, cargo barge	船舶, 帆船, 炮艇, 海盗船, 驳船
@@ -558,12 +555,10 @@ gen kit starship	spaceship, space fighter, escape pod, star wars ship, space fre
 gen kit street	street lamp, park bench, trash can, traffic light, sidewalk clutter, mailbox and bus stop	街道设施, 路灯, 长椅, 垃圾桶, 城市街景
 gen kit submarine	u-boat interior, periscope, sonar station, torpedo room, sub crew compartment	潜艇内部, 潜水艇, 鱼雷舱, 潜望镜, 舰桥
 gen kit subway	underground train station, tube station, metro train, ticket gate, escalator	地铁站, 地铁, 闸机, 自动扶梯, 地铁车厢
-gen kit sushi	sushi restaurant, conveyor belt sushi, raw fish counter, japanese restaurant	寿司店, 回转寿司, 寿司吧台, 日料店
 gen kit swamp	marsh, louisiana bayou, wetland, witch's hut on stilts, mangrove bog	沼泽, 湿地, 高脚屋, 柏树, 木栈道
 gen kit tailor	dressmaker, sewing room, clothes maker, rolls of cloth, sewing machine, dressing mirror	裁缝店, 裁缝铺, 缝纫台, 布料架, 人台
 gen kit tannery	animal hides stretched, leather maker, scraping animal skins, leather workshop	制革坊, 皮革作坊, 鞣皮, 皮革架
 gen kit tavern	fantasy pub, ale house, inn common room, adventurers' bar, mead and beer barrels	酒馆, 中世纪酒馆, 旅店, 小酒馆, 酒桶架
-gen kit teahouse	tea ceremony room, tatami hut, tea room, wooden porch	日式茶室, 茶馆, 茶屋, 缘侧, 茶道
 gen kit temple	greek temple, mesopotamian temple, columned sanctuary, parthenon, torii, religious ruins	神庙, 寺庙, 古代神殿, 希腊神庙, 鸟居
 gen kit theater	movie theater, opera house, cinema, broadway stage, red curtain, film projector	剧院, 电影院, 舞台, 剧场, 放映机
 gen kit tollbooth	toll gate, turnpike, border checkpoint barrier, car payment lane	收费站, 高速收费站, 收费亭, 道闸
@@ -571,13 +566,11 @@ gen kit toyshop	toy store, wooden toys, toy soldiers, doll house, music box	玩�
 gen kit trainstation	railway station, railroad platform, grand central, waiting hall, train timetable board	火车站, 站台, 售票亭, 候车厅, 翻牌时刻表
 gen kit vetclinic	animal hospital, pet doctor, dog kennels, pet grooming tub	宠物医院, 兽医诊所, 兽医站, 宠物笼
 gen kit viking	norse village, nordic hall, dragon ship prow, skyrim mead hall, round shields rack, village, village kit, village of longhouses	维京长屋, 维京村庄, 北欧大厅, 龙头船首, 村庄
-gen kit vineyard	grapevines, tuscany hills, grape field, italian wine country	葡萄园, 葡萄架, 葡萄藤, 托斯卡纳
 gen kit volcano	magma, molten rock, lava bridge, lava river, black glass rock, mount doom	火山, 熔岩, 岩浆, 玄武岩柱, 黑曜石
 gen kit watchmaker	clock repair shop, pocket watches, tiny gears bench, grandfather clock	钟表匠工坊, 修表店, 钟表铺, 摆钟
-gen kit watermill	river mill, water wheel, flour grinding by water, millrace	水车磨坊, 水车, 水磨坊, 磨坊齿轮, 水闸
 gen kit windfarm	wind power, windmills making electricity, giant white turbines, renewable wind energy	风电场, 风力发电机, 风车发电, 测风塔
-gen kit windmill	dutch windmill, grain grinding mill, flour mill homestead, holland, grain storage silo	风车磨坊, 荷兰风车, 磨坊, 面粉坊, 粮仓
-gen kit winery	wine cellar, wine barrels, wine tasting room, bottle storage	酒庄, 酒窖, 葡萄酒庄, 橡木桶, 品酒台
+gen kit windmill	dutch windmill, grain grinding mill, flour mill homestead, holland, grain storage silo, river mill, water wheel, flour grinding by water, millrace	风车磨坊, 荷兰风车, 磨坊, 面粉坊, 粮仓, 水车磨坊, 水车, 水磨坊, 磨坊齿轮, 水闸
+gen kit winery	wine cellar, wine barrels, wine tasting room, bottle storage, grapevines, tuscany hills, grape field, italian wine country	酒庄, 酒窖, 葡萄酒庄, 橡木桶, 品酒台, 葡萄园, 葡萄架, 葡萄藤, 托斯卡纳
 gen kit worksite	building site, cement mixer, traffic cones, rebar pile, site office cabin	建筑工地, 施工现场, 工地, 塔吊, 水泥搅拌机
 gen mesh abacus	counting frame, bead calculator, ancient calculator, math beads	算盘, 珠算, 计数架
 gen mesh airboat	swamp boat, fan boat, flat boat with big fan, alligator tour boat	风力艇, 沼泽艇, 螺旋桨船, 空气艇

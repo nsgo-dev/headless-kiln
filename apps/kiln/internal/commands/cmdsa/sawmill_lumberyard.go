@@ -1,4 +1,4 @@
-package cmdw
+package cmdsa
 
 import (
 	"flag"
@@ -13,18 +13,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 )
 
-// watermillCommand generates procedural medieval timber watermill, paddle wheel, millstone hopper,
-// sluice gate, water flume, flour sack pallet, grain hoist, and mill gearbox prop assets.
-var WatermillCommand = &clikit.Command{
-	Name:    "watermill",
-	Summary: "Generate procedural medieval timber watermill, paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, and mill gearbox assets",
-	Define:  wtmlDefine,
-}
+// lmbyCommand builds the log-crib to lumberyard-bay types of kiln gen kit sawmill, the models kiln gen kit lumberyard made before it was merged into sawmill.
+var lmbyCommand = &clikit.Command{Name: "sawmill", Define: lmbyDefine}
 
-type wtmlResult struct {
+type lmbyResult struct {
 	clikit.Result
 	Type        string          `json:"type"`
 	Style       string          `json:"style"`
@@ -46,7 +41,7 @@ type wtmlResult struct {
 	HasEmissive bool            `json:"hasEmissive"`
 }
 
-func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		assetType string
 		style     string
@@ -59,24 +54,24 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&assetType, "type", scenevfx.DefaultWatermillType,
-		fmt.Sprintf("medieval watermill `preset`: %s", strings.Join(scenevfx.WatermillTypes(), ", ")))
-	fs.StringVar(&style, "finish", scenevfx.DefaultWatermillStyle,
-		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenevfx.WatermillStyles(), ", ")))
+	fs.StringVar(&assetType, "type", scenetemple.DefaultLumberyardType,
+		fmt.Sprintf("industrial lumberyard `preset`: %s", strings.Join(scenetemple.LumberyardTypes(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultLumberyardStyle,
+		fmt.Sprintf("regional timber and steel material `finish`: %s", strings.Join(scenetemple.LumberyardStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
-	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with riverside daylight lighting and hero framing")
-	fs.Int64Var(&seed, "seed", scenevfx.DefaultWatermillSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with lumberyard daylight lighting and hero framing")
+	fs.Int64Var(&seed, "seed", scenetemple.DefaultLumberyardSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("watermill takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("sawmill takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("watermill needs -o <out.glb>")
+			return clikit.Usagef("sawmill needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -95,7 +90,7 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := scenevfx.WatermillOptions{
+		opts := scenetemple.LumberyardOptions{
 			Type:   assetType,
 			Style:  style,
 			Width:  width,
@@ -103,7 +98,7 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Height: height,
 			Seed:   seed,
 		}
-		built, report, err := scenevfx.BuildWatermill(opts)
+		built, report, err := scenetemple.BuildLumberyard(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -125,7 +120,7 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				relModel = filepath.Base(out)
 			}
 			relModel = filepath.ToSlash(relModel)
-			sceneYAML, err := scenevfx.BuildWatermillSceneYAML(relModel, report)
+			sceneYAML, err := scenetemple.BuildLumberyardSceneYAML(relModel, report)
 			if err != nil {
 				return err
 			}
@@ -138,10 +133,10 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		bounds := report.Bounds
-		doc := wtmlResult{
+		doc := lmbyResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "watermill",
+				Command:     "sawmill",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -165,11 +160,11 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			if sceneOut != "" {
-				fmt.Fprintf(w, "generated watermill %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
+				fmt.Fprintf(w, "generated %s sawmill asset (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
 					report.Type, report.Style, report.Seed, report.Triangles, strings.Join(report.Materials, ","), out, len(glbBytes), sceneOut)
 				return
 			}
-			fmt.Fprintf(w, "generated watermill %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
+			fmt.Fprintf(w, "generated %s sawmill asset (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
 				report.Type, report.Style, report.Seed, report.Triangles, strings.Join(report.Materials, ","), out, len(glbBytes))
 		})
 	}

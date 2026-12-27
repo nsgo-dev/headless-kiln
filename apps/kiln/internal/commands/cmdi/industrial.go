@@ -1,4 +1,4 @@
-package cmdsc
+package cmdi
 
 import (
 	"flag"
@@ -20,15 +20,15 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
-// scaffoldCommand generates procedural industrial factory, refinery, scaffolding,
+// industrialCommand generates procedural industrial factory, refinery, scaffolding,
 // pipeline, catwalk, and machinery props as game-ready glTF binaries.
-var ScaffoldCommand = &clikit.Command{
-	Name:    "scaffold",
+var IndustrialCommand = &clikit.Command{
+	Name:    "industrial",
 	Summary: "Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props",
-	Define:  defineScaffold,
+	Define:  defineIndustrial,
 }
 
-type scaffoldResult struct {
+type industrialResult struct {
 	clikit.Result
 	Type        string          `json:"type"`
 	Width       float64         `json:"width"`
@@ -49,7 +49,7 @@ type scaffoldResult struct {
 	HasTangents bool            `json:"hasTangents"`
 }
 
-func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func defineIndustrial(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		assetType string
 		width     float64
@@ -78,10 +78,10 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("scaffold takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("industrial takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("scaffold needs -o <out.glb>")
+			return clikit.Usagef("industrial needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -145,10 +145,10 @@ func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		bounds := stats.Bounds
-		doc := scaffoldResult{
+		doc := industrialResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "scaffold",
+				Command:     "industrial",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        stats.Type,

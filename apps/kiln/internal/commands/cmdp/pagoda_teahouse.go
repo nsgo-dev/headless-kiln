@@ -1,4 +1,4 @@
-package cmdt
+package cmdp
 
 import (
 	"flag"
@@ -16,13 +16,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 )
 
-// teahouseCommand generates procedural traditional Japanese teahouse, engawa veranda,
-// stone lantern, and chashitsu prop assets with optional companion NSGo Game v4 .scene.yaml output.
-var TeahouseCommand = &clikit.Command{
-	Name:    "teahouse",
-	Summary: "Generate procedural traditional Japanese teahouse, engawa veranda, stone lantern and chashitsu prop assets",
-	Define:  teahDefine,
-}
+// teahCommand builds the tea-table to zen-teahouse types of kiln gen kit pagoda, the models kiln gen kit teahouse made before it was merged into pagoda.
+var teahCommand = &clikit.Command{Name: "pagoda", Define: teahDefine}
 
 type teahResult struct {
 	clikit.Result
@@ -73,10 +68,10 @@ func teahDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("teahouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("pagoda takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("teahouse needs -o <out.glb>")
+			return clikit.Usagef("pagoda needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -151,7 +146,7 @@ func teahDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := teahResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "teahouse",
+				Command:     "pagoda",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -176,7 +171,7 @@ func teahDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneOut != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneOut)
 			}
-			fmt.Fprintf(w, "generated %s teahouse asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated %s pagoda asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				report.Type, report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, len(glbBytes), extra)
 		})
 	}

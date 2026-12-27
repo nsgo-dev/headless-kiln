@@ -147,6 +147,8 @@ func TestSiblingKindsNameEachOther(t *testing.T) {
 		{"mesh sailboat", "mesh yacht"},
 		{"mesh tiki", "mesh torch"},
 		{"mesh treadmill", "mesh vrmachine"},
+		{"mesh colosseum", "kit forum"},
+		{"kit dojo", "kit pagoda"},
 	} {
 		for i, name := range pair {
 			family, kind, _ := strings.Cut(name, " ")

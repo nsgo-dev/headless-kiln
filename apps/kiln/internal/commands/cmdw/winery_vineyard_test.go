@@ -1,4 +1,4 @@
-package cmdc
+package cmdw
 
 import (
 	"bytes"
@@ -8,36 +8,35 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecaravangen"
-
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestCaravanCLISingleJSONAndScene(t *testing.T) {
+func TestVineyardCLISingleJSONAndScene(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "silk-pavilion.glb")
-	sceneOut := filepath.Join(dir, "silk-pavilion.scene.yaml")
+	out := filepath.Join(dir, "trellis.glb")
+	sceneOut := filepath.Join(dir, "trellis.scene.yaml")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"caravan", "-type", "silk-pavilion", "-finish", "samarkand-crimson",
+		"winery", "-type", "grape-trellis", "-finish", "tuscan-sun",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc crvnResult
+	var doc vnydResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "caravan" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
-		t.Fatalf("unexpected crvnResult: %+v", doc)
+	if !doc.OK || doc.Command != "winery" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
+		t.Fatalf("unexpected vnydResult: %+v", doc)
 	}
-	if doc.Type != "silk-pavilion" || doc.Style != "samarkand-crimson" || doc.Seed != 13 {
+	if doc.Type != "grape-trellis" || doc.Style != "tuscan-sun" || doc.Seed != 13 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
-	if doc.Triangles <= 0 || len(doc.Materials) < 5 || !doc.HasUVs || !doc.HasTangents {
+	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
 		t.Fatalf("unexpected geometry/material summary: %+v", doc)
 	}
 
@@ -62,18 +61,18 @@ func TestCaravanCLISingleJSONAndScene(t *testing.T) {
 	}
 }
 
-func TestCaravanCLIAllPresets(t *testing.T) {
+func TestVineyardCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scenecaravangen.CaravanStyles()
-	for i, preset := range scenecaravangen.CaravanTypes() {
+	styles := scenewaterbody.VineyardStyles()
+	for i, preset := range scenewaterbody.VineyardTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"caravan", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
+			"winery", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("caravan -type %s: exit=%d stderr=%s", preset, code, stderr.String())
+			t.Fatalf("winery -type %s: exit=%d stderr=%s", preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) {
 			t.Errorf("stdout missing preset %q: %q", preset, stdout.String())
@@ -85,50 +84,50 @@ func TestCaravanCLIAllPresets(t *testing.T) {
 	}
 }
 
-func TestCaravanCLIDimensions(t *testing.T) {
+func TestVineyardCLIDimensions(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "carpet-divan.glb")
+	out := filepath.Join(dir, "press.glb")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"caravan", "-type", "carpet-divan", "-finish", "saffron-gold",
-		"-width", "3.0", "-depth", "2.2", "-height", "1.05",
+		"winery", "-type", "wine-press", "-finish", "bordeaux-stone",
+		"-width", "2.6", "-depth", "2.6", "-height", "2.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc crvnResult
+	var doc vnydResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Style != "saffron-gold" || doc.Type != "carpet-divan" {
+	if doc.Style != "bordeaux-stone" || doc.Type != "wine-press" {
 		t.Fatalf("unexpected overrides: %+v", doc)
 	}
 }
 
-func TestCaravanCLIUsageErrors(t *testing.T) {
+func TestVineyardCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"caravan"}},
-		{"positional arg", []string{"caravan", "-o", filepath.Join(dir, "a.glb"), "extra"}},
-		{"bad ext", []string{"caravan", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown type", []string{"caravan", "-type", "mirage-palace", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"caravan", "-finish", "neon-oasis", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive width", []string{"caravan", "-width", "0", "-o", filepath.Join(dir, "a.glb")}},
-		{"negative depth", []string{"caravan", "-depth", "-1", "-o", filepath.Join(dir, "a.glb")}},
-		{"negative height", []string{"caravan", "-height", "-0.5", "-o", filepath.Join(dir, "a.glb")}},
+		{"missing output", []string{"winery", "-type", "grape-trellis"}},
+		{"positional arg", []string{"winery", "-type", "grape-trellis", "-o", filepath.Join(dir, "a.glb"), "extra"}},
+		{"bad ext", []string{"winery", "-type", "grape-trellis", "-o", filepath.Join(dir, "a.obj")}},
+		{"unknown type", []string{"winery", "-type", "olive-mill", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"winery", "-type", "grape-trellis", "-finish", "neon-grape", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive width", []string{"winery", "-type", "grape-trellis", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive depth", []string{"winery", "-type", "grape-trellis", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive height", []string{"winery", "-type", "grape-trellis", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run(tc.args, strings.NewReader(""), &stdout, &stderr)
 			if code != ExitUsage {
-				t.Fatalf("args=%v: exit=%d, want ExitUsage (%d), stderr=%s", tc.args, code, ExitUsage, stderr.String())
+				t.Errorf("%s: exit=%d, want ExitUsage (%d); stderr=%s", tc.name, code, ExitUsage, stderr.String())
 			}
 		})
 	}

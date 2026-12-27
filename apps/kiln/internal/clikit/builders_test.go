@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -145,6 +146,39 @@ func TestWithStyles(t *testing.T) {
 		}
 		if want := fmt.Sprintf("{\n  \"style\": %q\n}\n", x.style); err != nil || ran != x.want || out.String() != want {
 			t.Errorf("%v: ran %q, %v, wrote %q; want %q and %q", x.args, ran, err, out.String(), x.want, want)
+		}
+	}
+}
+
+// TestSameNames holds the pairs of a merged kind whose styles keep their names but for the ones the generator has already.
+func TestSameNames(t *testing.T) {
+	got := SameNames([]string{"rack", "hopper", "shed"}, [2]string{"yard-hopper", "hopper"})
+	if want := [][2]string{{"rack", "rack"}, {"yard-hopper", "hopper"}, {"shed", "shed"}}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestWithStylesNamesTheStyleInText holds the line a merged kind prints without -json to the generator's name for a renamed style.
+func TestWithStylesNamesTheStyleInText(t *testing.T) {
+	kind := func(name, usage string) *Command {
+		return &Command{Name: name, Define: func(a *IO, fs *flag.FlagSet) func([]string) error {
+			style := fs.String("type", "hopper", usage)
+			return func([]string) error {
+				_, err := fmt.Fprintf(a.Stdout, "generated %s sawmill asset -> hopper.glb\n", *style)
+				return err
+			}
+		}}
+	}
+	c := WithStyles(kind("sawmill", "sawmill `type`: hopper, cart"), Builder{Command: kind("sawmill", "yard `type`: hopper"), Styles: SameNames([]string{"hopper"}, [2]string{"yard-hopper", "hopper"})})
+	for _, style := range []string{"hopper", "yard-hopper"} {
+		var out bytes.Buffer
+		fs := flag.NewFlagSet("", flag.ContinueOnError)
+		run := c.Define(&IO{Stdout: &out}, fs)
+		if err := fs.Parse([]string{"-type", style}); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(nil); err != nil || out.String() != "generated "+style+" sawmill asset -> hopper.glb\n" {
+			t.Errorf("-type %s printed %q, %v", style, out.String(), err)
 		}
 	}
 }

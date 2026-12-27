@@ -14,15 +14,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenebazaargen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecaravangen"
 )
 
 // bazaarCommand generates procedural desert oasis bazaar, souk, and caravan market props
 // (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges, and grand bazaar plazas).
-var BazaarCommand = &clikit.Command{
+var BazaarCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "bazaar",
-	Summary: "Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars)",
+	Summary: "Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars), and Silk Road caravan camp props (silk pavilion, spice cart, rug loom, oasis well, brass brazier, camel saddle rack, carpet divan and a whole camp)",
 	Define:  bzrkDefineCommand,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenecaravangen.CaravanTypes()),
+	Command: crvnCommand,
+})
 
 type bzrkResult struct {
 	clikit.Result

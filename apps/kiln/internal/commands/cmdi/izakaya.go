@@ -16,15 +16,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 // izakayaCommand generates procedural Japanese izakaya, ramen yatai, and night alleyway prop assets.
-var IzakayaCommand = &clikit.Command{
+var IzakayaCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "izakaya",
-	Summary: "Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths",
+	Summary: "Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths, and sushi bar props (hinoki counter, neta showcase, conveyor belt, sake shelf, noren entry, lantern rack and a whole sushi bar)",
 	Define:  izkyDefineCommand,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenetemple.SushiTypes(), [2]string{"sushi-booth", "tatami-booth"}),
+	Command: sushCommand,
+})
 
 type izkyResult struct {
 	clikit.Result

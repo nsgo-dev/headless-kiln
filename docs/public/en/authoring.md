@@ -416,6 +416,15 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh streetlamp` | `meshlamp` |
 | `gen mesh noticeboard` | `meshbountyboard` |
 | `gen kit jungle` | `sanctuary` |
+| `gen kit sawmill` | `lumberyard` |
+| `gen kit izakaya` | `sushi` |
+| `gen kit bazaar` | `caravan` |
+| `gen kit pagoda` | `teahouse` |
+| `gen kit cyber` | `cyberbar` |
+| `gen kit winery` | `vineyard` |
+| `gen kit windmill` | `watermill` |
+| `gen kit industrial` | `scaffold` |
+| `gen kit forum` | `colosseum` |
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |
 | `texatlas` | `psd` |

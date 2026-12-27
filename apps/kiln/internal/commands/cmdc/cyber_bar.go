@@ -16,13 +16,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 )
 
-// cyberbarCommand generates procedural cyberpunk noodle stall, neon-synth bar,
-// and rain-alley kiosk prop assets with optional companion NSGo Game v4 .scene.yaml output.
-var CyberbarCommand = &clikit.Command{
-	Name:    "cyberbar",
-	Summary: "Generate procedural cyberpunk noodle stall, neon-synth bar and rain-alley kiosk prop assets",
-	Define:  cybrDefine,
-}
+// cybrCommand builds the noodle-kiosk to cyber-alley-bar types of kiln gen kit cyber, the models kiln gen kit cyberbar made before it was merged into cyber.
+var cybrCommand = &clikit.Command{Name: "cyber", Define: cybrDefine}
 
 type cybrResult struct {
 	clikit.Result
@@ -73,10 +68,10 @@ func cybrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("cyberbar takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("cyber takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("cyberbar needs -o <out.glb>")
+			return clikit.Usagef("cyber needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -151,7 +146,7 @@ func cybrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := cybrResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "cyberbar",
+				Command:     "cyber",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        report.Type,
@@ -176,7 +171,7 @@ func cybrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneOut != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneOut)
 			}
-			fmt.Fprintf(w, "generated %s cyberbar asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated %s cyber asset [style %s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				report.Type, report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, len(glbBytes), extra)
 		})
 	}

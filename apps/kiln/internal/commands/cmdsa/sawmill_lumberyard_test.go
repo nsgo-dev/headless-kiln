@@ -1,4 +1,4 @@
-package cmdl
+package cmdsa
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
 	run := func(outPath string) lmbyResult {
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"lumberyard",
+			"sawmill",
 			"-type", "log-crib",
 			"-finish", "pacific-cedar",
 			"-seed", "19",
@@ -28,7 +28,7 @@ func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("lumberyard exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
+			t.Fatalf("sawmill exited %d: stderr=%s stdout=%s", code, errBuf.String(), out.String())
 		}
 		var doc lmbyResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
@@ -39,7 +39,7 @@ func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
 
 	resA := run(outA)
 	resB := run(outB)
-	if !resA.OK || resA.Command != "lumberyard" || resA.Type != "log-crib" || resA.Style != "pacific-cedar" || resA.Seed != 19 {
+	if !resA.OK || resA.Command != "sawmill" || resA.Type != "log-crib" || resA.Style != "pacific-cedar" || resA.Seed != 19 {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.Output != outA || resA.File != outA {
@@ -73,12 +73,15 @@ func TestLumberyardCLIAllPresetsAndScene(t *testing.T) {
 	styles := scenetemple.LumberyardStyles()
 
 	for i, preset := range scenetemple.LumberyardTypes() {
+		if preset == "sawdust-hopper" {
+			preset = "lumberyard-hopper" // sawmill has a sawdust-hopper of its own
+		}
 		style := styles[i%len(styles)]
 		outGLB := filepath.Join(dir, preset+".glb")
 		outScene := filepath.Join(dir, preset+".scene.yaml")
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
-			"lumberyard",
+			"sawmill",
 			"-type", preset,
 			"-finish", style,
 			"-seed", "5",
@@ -87,7 +90,7 @@ func TestLumberyardCLIAllPresetsAndScene(t *testing.T) {
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
 		if code != ExitOK {
-			t.Fatalf("lumberyard %s/%s exited %d: stderr=%s", preset, style, code, errBuf.String())
+			t.Fatalf("sawmill %s/%s exited %d: stderr=%s", preset, style, code, errBuf.String())
 		}
 		var doc lmbyResult
 		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
@@ -127,14 +130,14 @@ func TestLumberyardCLIInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"lumberyard", "-type", "log-crib"}},
-		{"bad extension", []string{"lumberyard", "-o", filepath.Join(dir, "out.obj")}},
-		{"unknown type", []string{"lumberyard", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"lumberyard", "-finish", "neon", "-o", outGLB}},
-		{"negative width", []string{"lumberyard", "-width", "-1", "-o", outGLB}},
-		{"zero depth override", []string{"lumberyard", "-depth", "0", "-o", outGLB}},
-		{"zero height override", []string{"lumberyard", "-height", "0", "-o", outGLB}},
-		{"positional args", []string{"lumberyard", "-o", outGLB, "extra"}},
+		{"missing -o", []string{"sawmill", "-type", "log-crib"}},
+		{"bad extension", []string{"sawmill", "-type", "log-crib", "-o", filepath.Join(dir, "out.obj")}},
+		{"unknown type", []string{"sawmill", "-type", "spaceship", "-o", outGLB}},
+		{"unknown style", []string{"sawmill", "-type", "log-crib", "-finish", "neon", "-o", outGLB}},
+		{"negative width", []string{"sawmill", "-type", "log-crib", "-width", "-1", "-o", outGLB}},
+		{"zero depth override", []string{"sawmill", "-type", "log-crib", "-depth", "0", "-o", outGLB}},
+		{"zero height override", []string{"sawmill", "-type", "log-crib", "-height", "0", "-o", outGLB}},
+		{"positional args", []string{"sawmill", "-type", "log-crib", "-o", outGLB, "extra"}},
 	}
 
 	for _, tc := range cases {

@@ -1,4 +1,4 @@
-package cmdc
+package cmdf
 
 import (
 	"bytes"
@@ -13,14 +13,14 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestColosseumCLIAllPresets(t *testing.T) {
+func TestForumCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
 	for _, preset := range scenebiome.ColosseumTypes() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"colosseum",
+				"forum",
 				"-type", preset,
 				"-finish", "travertine-sun",
 				"-seed", "11",
@@ -28,14 +28,14 @@ func TestColosseumCLIAllPresets(t *testing.T) {
 				"-json",
 			}, strings.NewReader(""), &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("kiln colosseum -type %s failed (exit %d): %s", preset, code, stderr.String())
+				t.Fatalf("kiln forum -type %s failed (exit %d): %s", preset, code, stderr.String())
 			}
 
 			var doc clsmResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("decode json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "colosseum" {
+			if !doc.OK || doc.Command != "forum" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Type != preset || doc.Style != "travertine-sun" {
@@ -62,14 +62,14 @@ func TestColosseumCLIAllPresets(t *testing.T) {
 	}
 }
 
-func TestColosseumCLISceneExport(t *testing.T) {
+func TestForumCLISceneExport(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "forum.glb")
 	scenePath := filepath.Join(dir, "forum.scene.yaml")
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"colosseum",
+		"forum",
 		"-type", "roman-forum",
 		"-finish", "bronze-senate",
 		"-scene", scenePath,
@@ -78,7 +78,7 @@ func TestColosseumCLISceneExport(t *testing.T) {
 		"-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("kiln colosseum -scene failed (exit %d): %s", code, stderr.String())
+		t.Fatalf("kiln forum -scene failed (exit %d): %s", code, stderr.String())
 	}
 
 	var doc clsmResult
@@ -102,7 +102,7 @@ func TestColosseumCLISceneExport(t *testing.T) {
 	}
 }
 
-func TestColosseumCLIDeterminism(t *testing.T) {
+func TestForumCLIDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	out1 := filepath.Join(dir, "a.glb")
 	out2 := filepath.Join(dir, "b.glb")
@@ -110,12 +110,12 @@ func TestColosseumCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"colosseum", "-type", "triumphal-arch", "-finish", "ruined-pompeii", "-seed", "99", "-o", out,
+			"forum", "-type", "triumphal-arch", "-finish", "ruined-pompeii", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("kiln colosseum failed: %s", stderr.String())
+			t.Fatalf("kiln forum failed: %s", stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "generated colosseum triumphal-arch") {
+		if !strings.Contains(stdout.String(), "generated forum triumphal-arch") {
 			t.Fatalf("unexpected human output: %s", stdout.String())
 		}
 	}
@@ -129,25 +129,25 @@ func TestColosseumCLIDeterminism(t *testing.T) {
 		t.Fatalf("read out2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("kiln colosseum outputs are not byte-for-byte deterministic")
+		t.Fatalf("kiln forum outputs are not byte-for-byte deterministic")
 	}
 }
 
-func TestColosseumCLIUsageErrors(t *testing.T) {
+func TestForumCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.glb")
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"colosseum", "-type", "roman-arch"}},
-		{"bad ext", []string{"colosseum", "-type", "roman-arch", "-o", filepath.Join(dir, "out.obj")}},
-		{"positional arg", []string{"colosseum", "extra", "-o", outPath}},
-		{"bad type", []string{"colosseum", "-type", "igloo", "-o", outPath}},
-		{"bad style", []string{"colosseum", "-finish", "cyberpunk", "-o", outPath}},
-		{"non-positive width", []string{"colosseum", "-width", "-1", "-o", outPath}},
-		{"non-positive depth", []string{"colosseum", "-depth", "0", "-o", outPath}},
-		{"non-positive height", []string{"colosseum", "-height", "-2", "-o", outPath}},
+		{"missing -o", []string{"forum", "-type", "roman-arch"}},
+		{"bad ext", []string{"forum", "-type", "roman-arch", "-o", filepath.Join(dir, "out.obj")}},
+		{"positional arg", []string{"forum", "extra", "-o", outPath}},
+		{"bad type", []string{"forum", "-type", "igloo", "-o", outPath}},
+		{"bad style", []string{"forum", "-finish", "cyberpunk", "-o", outPath}},
+		{"non-positive width", []string{"forum", "-width", "-1", "-o", outPath}},
+		{"non-positive depth", []string{"forum", "-depth", "0", "-o", outPath}},
+		{"non-positive height", []string{"forum", "-height", "-2", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

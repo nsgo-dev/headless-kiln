@@ -1,4 +1,4 @@
-package cmdc
+package cmdf
 
 import (
 	"flag"
@@ -16,10 +16,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-// colosseumCommand generates procedural Classical Roman Forum, Aqueduct & Colosseum prop assets.
-var ColosseumCommand = &clikit.Command{
-	Name:    "colosseum",
-	Summary: "Generate procedural Classical Roman Forum, Aqueduct and Colosseum prop assets (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes)",
+// forumCommand generates procedural Classical Roman Forum, Aqueduct & Colosseum prop assets.
+var ForumCommand = &clikit.Command{
+	Name:    "forum",
+	Summary: "Generate procedural classical Roman forum and aqueduct props (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes)",
 	Define:  clsmDefineCommand,
 }
 
@@ -59,7 +59,7 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&assetType, "type", scenebiome.DefaultColosseumType,
-		fmt.Sprintf("Roman architecture/prop `preset`: %s", strings.Join(scenebiome.ColosseumTypes(), ", ")))
+		fmt.Sprintf("Roman architecture/prop `preset`: %s; kiln gen mesh colosseum makes the amphitheater itself", strings.Join(scenebiome.ColosseumTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenebiome.DefaultColosseumStyle,
 		fmt.Sprintf("atmospheric material `finish`: %s", strings.Join(scenebiome.ColosseumStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
@@ -74,10 +74,10 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("colosseum takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("forum takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("colosseum needs -o <out.glb>")
+			return clikit.Usagef("forum needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -139,7 +139,7 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := clsmResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "colosseum",
+				Command:     "forum",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			Type:        clsmRep.Type,
@@ -166,7 +166,7 @@ func clsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if sceneFile != "" {
 				extra = fmt.Sprintf(", scene -> %s", sceneFile)
 			}
-			fmt.Fprintf(w, "generated colosseum %s [%s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+			fmt.Fprintf(w, "generated forum %s [%s] (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
 				clsmRep.Type, clsmRep.Style, clsmRep.Width, clsmRep.Depth, clsmRep.Height, clsmRep.Seed, clsmRep.Vertices, clsmRep.Triangles, out, len(glbBytes), extra)
 		})
 	}

@@ -13,15 +13,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
 )
 
 // wineryCommand generates procedural vineyard, winery, and stone cellar prop assets.
-var WineryCommand = &clikit.Command{
+var WineryCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "winery",
-	Summary: "Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars)",
+	Summary: "Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars), and Mediterranean vineyard props (grape trellis, wine press, terrace pergola, harvest cart, stone wall gate, amphora rack, tasting table and a whole Tuscan vineyard)",
 	Define:  wnryDefine,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenewaterbody.VineyardTypes()),
+	Command: vnydCommand,
+})
 
 type wnryResult struct {
 	clikit.Result

@@ -1,4 +1,4 @@
-package cmdsu
+package cmdp
 
 import (
 	"bytes"
@@ -12,31 +12,31 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestSushiCLISingleJSONAndScene(t *testing.T) {
+func TestTeahouseCLISingleJSONAndScene(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "neta-showcase.glb")
-	sceneOut := filepath.Join(dir, "neta-showcase.scene.yaml")
+	out := filepath.Join(dir, "tea-table.glb")
+	sceneOut := filepath.Join(dir, "tea-table.scene.yaml")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sushi", "-type", "neta-showcase", "-finish", "kyoto-lacquer",
+		"pagoda", "-type", "tea-table", "-finish", "kyoto-cedar",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc sushResult
+	var doc teahResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "sushi" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
-		t.Fatalf("unexpected sushResult: %+v", doc)
+	if !doc.OK || doc.Command != "pagoda" || doc.File != out || doc.SceneFile != sceneOut || doc.Bytes <= 0 {
+		t.Fatalf("unexpected teahResult: %+v", doc)
 	}
-	if doc.Type != "neta-showcase" || doc.Style != "kyoto-lacquer" || doc.Seed != 13 {
+	if doc.Type != "tea-table" || doc.Style != "kyoto-cedar" || doc.Seed != 13 {
 		t.Fatalf("unexpected metadata: %+v", doc)
 	}
-	if doc.Triangles <= 0 || len(doc.Materials) < 5 || !doc.HasUVs || !doc.HasTangents {
+	if doc.Triangles <= 0 || len(doc.Materials) < 4 || !doc.HasUVs || !doc.HasTangents {
 		t.Fatalf("unexpected geometry/material summary: %+v", doc)
 	}
 
@@ -61,18 +61,24 @@ func TestSushiCLISingleJSONAndScene(t *testing.T) {
 	}
 }
 
-func TestSushiCLIAllPresets(t *testing.T) {
+func TestTeahouseCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := scenetemple.SushiStyles()
-	for i, preset := range scenetemple.SushiTypes() {
+	styles := scenetemple.TeahouseStyles()
+	for i, preset := range scenetemple.TeahouseTypes() {
+		switch preset { // pagoda has these two of its own
+		case "stone-lantern":
+			preset = "tea-garden-lantern"
+		case "bamboo-fountain":
+			preset = "tea-garden-fountain"
+		}
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"sushi", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
+			"pagoda", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("sushi -type %s: exit=%d stderr=%s", preset, code, stderr.String())
+			t.Fatalf("pagoda -type %s: exit=%d stderr=%s", preset, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) {
 			t.Errorf("stdout missing preset %q: %q", preset, stdout.String())
@@ -84,43 +90,43 @@ func TestSushiCLIAllPresets(t *testing.T) {
 	}
 }
 
-func TestSushiCLIDimensions(t *testing.T) {
+func TestTeahouseCLIDimensions(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "tatami.glb")
+	out := filepath.Join(dir, "bridge.glb")
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sushi", "-type", "tatami-booth", "-finish", "modern-slate",
-		"-width", "2.6", "-depth", "1.9", "-height", "1.8",
+		"pagoda", "-type", "garden-bridge", "-finish", "snow-hinoki",
+		"-width", "5.2", "-depth", "2.1", "-height", "1.9",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
 	}
 
-	var doc sushResult
+	var doc teahResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v", err)
 	}
-	if doc.Style != "modern-slate" || doc.Type != "tatami-booth" {
+	if doc.Style != "snow-hinoki" || doc.Type != "garden-bridge" {
 		t.Fatalf("unexpected overrides: %+v", doc)
 	}
 }
 
-func TestSushiCLIUsageErrors(t *testing.T) {
+func TestTeahouseCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"sushi"}},
-		{"positional arg", []string{"sushi", "-o", filepath.Join(dir, "a.glb"), "extra"}},
-		{"bad ext", []string{"sushi", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown type", []string{"sushi", "-type", "ramen-cart", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"sushi", "-finish", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive width", []string{"sushi", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive depth", []string{"sushi", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive height", []string{"sushi", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},
+		{"missing output", []string{"pagoda", "-type", "tea-table"}},
+		{"positional arg", []string{"pagoda", "-type", "tea-table", "-o", filepath.Join(dir, "a.glb"), "extra"}},
+		{"bad ext", []string{"pagoda", "-type", "tea-table", "-o", filepath.Join(dir, "a.obj")}},
+		{"unknown type", []string{"pagoda", "-type", "espresso-bar", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"pagoda", "-type", "tea-table", "-finish", "cyber-tea", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive width", []string{"pagoda", "-type", "tea-table", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive depth", []string{"pagoda", "-type", "tea-table", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive height", []string{"pagoda", "-type", "tea-table", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

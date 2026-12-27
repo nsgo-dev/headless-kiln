@@ -17,16 +17,20 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 // pagodaCommand generates procedural East-Asian pagodas, stone lanterns, bamboo fountains,
 // tea pavilions, moon bridges, zen gardens, incense censers, and complete zen courtyards.
-var PagodaCommand = &clikit.Command{
+var PagodaCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "pagoda",
-	Summary: "Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers",
+	Summary: "Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers, and Japanese teahouse props (tea table, garden lantern and fountain, engawa deck, tokonoma alcove, tea hearth, garden bridge and a whole teahouse)",
 	Define:  pgdaDefineCommand,
-}
+}, clikit.Builder{
+	Styles:  clikit.SameNames(scenetemple.TeahouseTypes(), [2]string{"tea-garden-lantern", "stone-lantern"}, [2]string{"tea-garden-fountain", "bamboo-fountain"}),
+	Command: teahCommand,
+})
 
 type pgdaResult struct {
 	clikit.Result
@@ -63,7 +67,7 @@ func pgdaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&pagodaType, "type", scenepagoda.DefaultPagodaType,
-		fmt.Sprintf("pagoda or zen garden `preset`: %s; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower", strings.Join(scenepagoda.PagodaTypes(), ", ")))
+		fmt.Sprintf("pagoda or zen garden `preset`: %s; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower, and kiln gen kit dojo a martial arts hall and its garden", strings.Join(scenepagoda.PagodaTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenepagoda.DefaultPagodaStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenepagoda.PagodaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")

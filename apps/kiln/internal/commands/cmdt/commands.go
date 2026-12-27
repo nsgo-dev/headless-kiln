@@ -8,7 +8,6 @@ var Commands = []*clikit.Command{
 	TailorCommand,
 	TanneryCommand,
 	TavernCommand,
-	TeahouseCommand,
 	TempleCommand,
 	TheaterCommand,
 	Tilemap3dCommand,
