@@ -292,3 +292,42 @@ func gfillTwoParts(meshes ...render3d.Mesh) *scenemodel.Built {
 	b.Materials = 1
 	return b
 }
+
+// gfillSplitCap returns the cylinder m of mbrgMakeHalfCylinder with its closed end as a part of its own, as a model with another material there is.
+func gfillSplitCap(m render3d.Mesh, sides int) []scenemodel.Part {
+	wall, end := m, m
+	wall.Indices, end.Indices = m.Indices[:sides*6], m.Indices[sides*6:]
+	return []scenemodel.Part{{Mesh: wall}, {Mesh: end, MeshID: 1, MaterialID: 1}}
+}
+
+// TestGridFillLeavesMaterialBorders fills the one hole of a cylinder of two materials, and not the border between them.
+func TestGridFillLeavesMaterialBorders(t *testing.T) {
+	b := mbrgWrapMeshBuilt(render3d.Mesh{})
+	b.Drawables[0].Parts = gfillSplitCap(mbrgMakeHalfCylinder(0, 0, 1, -1, 0, 16), 16)
+	rep, err := GridFillBuilt(b, DefaultGridFillOptions())
+	if err != nil {
+		t.Fatalf("GridFillBuilt: %v", err)
+	}
+	if rep.DetectedLoops != 1 || rep.AddedTriangles != 32 {
+		t.Fatalf("report %+v, want one loop of 16 edges filled", rep)
+	}
+	gfillRequireClosed(t, b)
+	if _, err := GridFillBuilt(b, DefaultGridFillOptions()); err == nil {
+		t.Error("the closed cylinder still has a loop to fill")
+	}
+}
+
+// TestMeshBridgeLeavesMaterialBorders bridges the open ends of two cylinders of two materials each, and not the border between the materials, whose two loops are the closest.
+func TestMeshBridgeLeavesMaterialBorders(t *testing.T) {
+	b := gfillTwoParts(render3d.Mesh{}, render3d.Mesh{})
+	b.Drawables[0].Parts = gfillSplitCap(mbrgMakeHalfCylinder(0, 0, 1, -1, 0, 12), 12)
+	b.Drawables[1].Parts = gfillSplitCap(mbrgMakeHalfCylinder(0, 0, 1, 3, 2, 12), 12)
+	rep, err := BridgeMeshBuilt(b, DefaultMeshBridgeOptions())
+	if err != nil {
+		t.Fatalf("BridgeMeshBuilt: %v", err)
+	}
+	if rep.DetectedLoops != 2 || rep.BridgedPairs != 1 {
+		t.Fatalf("report %+v, want the two open ends bridged", rep)
+	}
+	gfillRequireClosed(t, b)
+}

@@ -452,7 +452,7 @@ func hfillVec64(p math3d.Vec3) [3]float64 {
 	return [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
 }
 
-// hfillFlatLoop reports whether pts all lie on one line, as the rim of a crack does where one side has a vertex the other lacks, so there is no hole to see and a cap would have no area.
+// hfillFlatLoop reports whether pts all lie within hfillPosWeldEps of one line, as the rim of a crack does where one side has a vertex the other lacks, so there is no hole to see and a cap would have no area.
 func hfillFlatLoop(pts [][3]float64) bool {
 	sub := func(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 	var axis [3]float64
@@ -462,7 +462,7 @@ func hfillFlatLoop(pts [][3]float64) bool {
 		}
 	}
 	for _, p := range pts {
-		if c := authormeshchair.Cross64(axis, sub(p, pts[0])); 0.5*math.Sqrt(hfillDot3(c, c)) > authormeshchair.DefaultSeamCleanAreaEpsilon {
+		if c := authormeshchair.Cross64(axis, sub(p, pts[0])); math.Sqrt(hfillDot3(c, c)) > hfillPosWeldEps*math.Sqrt(hfillDot3(axis, axis)) {
 			return false
 		}
 	}
@@ -872,41 +872,47 @@ func hfillEarClip2D(pts [][2]float64) [][3]int {
 	return tris
 }
 
-// hfillSplitSlivers rids tris, a triangulation of the polygon pts, of the triangles without area that ear clipping leaves where three corners lie on one line: the corner between the other two moves to the triangle across the long side, which it splits.
+// hfillSliver returns the corner of t, its place in t, that lies within hfillPosWeldEps of the line through the other two, or -1 when t is no such sliver.
+func hfillSliver(pts [][2]float64, t [3]int) int {
+	mid, long := 0, 0.0
+	for k := range 3 {
+		if d := hfillDistSq2D(pts[t[(k+1)%3]], pts[t[(k+2)%3]]); d > long {
+			mid, long = k, d
+		}
+	}
+	if math.Abs(hfillCross2D(pts[t[0]], pts[t[1]], pts[t[2]])) > hfillPosWeldEps*math.Sqrt(long) {
+		return -1
+	}
+	return mid
+}
+
+// hfillSplitSlivers rids tris, a triangulation of the polygon pts, of the triangles without area that ear clipping leaves where three corners lie on one line, give or take the rounding of their coordinates: the corner between the other two moves to the triangle across the long side, which it splits.
 func hfillSplitSlivers(pts [][2]float64, tris [][3]int) [][3]int {
-	for range len(tris) {
-		split := false
-		for i, t := range tris {
-			if math.Abs(hfillCross2D(pts[t[0]], pts[t[1]], pts[t[2]])) > hfillCrossEps {
-				continue
-			}
-			for k := range 3 {
-				a, b, mid := t[k], t[(k+1)%3], t[(k+2)%3]
-				if (pts[a][0]-pts[mid][0])*(pts[b][0]-pts[mid][0])+(pts[a][1]-pts[mid][1])*(pts[b][1]-pts[mid][1]) >= 0 {
-					continue
-				}
-				for j, o := range tris {
-					for q := range 3 {
-						if o[q] != b || o[(q+1)%3] != a {
-							continue
-						}
-						far := o[(q+2)%3]
-						tris[i], tris[j] = [3]int{b, mid, far}, [3]int{mid, a, far}
-						split = true
-					}
-					if split {
-						break
-					}
-				}
-				break
-			}
-			if split {
-				break
-			}
+	var slivers []int
+	for i, t := range tris {
+		if hfillSliver(pts, t) >= 0 {
+			slivers = append(slivers, i)
 		}
-		if !split {
-			break
-		}
+	}
+	// A sliver beside another one waits until that one is gone, so every step leaves one less.
+	for done := false; !done; {
+		done = true
+		slivers = slices.DeleteFunc(slivers, func(i int) bool {
+			k := hfillSliver(pts, tris[i])
+			mid, a, b := tris[i][k], tris[i][(k+1)%3], tris[i][(k+2)%3]
+			for j, o := range tris {
+				for q := range 3 {
+					if o[q] != b || o[(q+1)%3] != a || hfillSliver(pts, o) >= 0 {
+						continue
+					}
+					far := o[(q+2)%3]
+					tris[i], tris[j] = [3]int{b, mid, far}, [3]int{mid, a, far}
+					done = false
+					return true
+				}
+			}
+			return false
+		})
 	}
 	return tris
 }

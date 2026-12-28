@@ -574,19 +574,6 @@ func hasSkin(b *scenemodel.Built) bool {
 
 // fracture runs the partial fracture once: destruct's Voronoi cells over the model's closed solid, ordered by distance from the impact point so damage spreads from it.
 func (p *damagePlan) fracture(inPath string) error {
-	solids, err := authormeshislands.LoadDestructSolids(inPath, true)
-	if err != nil {
-		// A model of flat cards encloses no volume; the cells then come from the bounding box, which still cuts the surface, but its cut faces would span empty space, so the holes stay open.
-		lo, hi := p.boundsMin, p.boundsMax
-		box, berr := cadcore.Box(max(hi[0]-lo[0], 1e-4), max(hi[1]-lo[1], 1e-4), max(hi[2]-lo[2], 1e-4))
-		if berr != nil {
-			return fmt.Errorf("damage: %w", berr)
-		}
-		box.Transform(cadcore.Mat4Translate(cadcore.Vec3{X: (lo[0] + hi[0]) / 2, Y: (lo[1] + hi[1]) / 2, Z: (lo[2] + hi[2]) / 2}))
-		solids = &authormeshislands.DestructSolids{United: []*cadcore.PolyMesh{box}}
-		p.boxCells = true
-		p.warnings = append(p.warnings, fmt.Sprintf("%v; missing pieces are cut by cells of its bounding box, their holes left open and their volumes approximate", strings.TrimPrefix(err.Error(), "damage: ")))
-	}
 	fopts := cadcore.FractureOptions{
 		Pieces:        p.opts.Chunks,
 		Seed:          p.opts.Seed,
@@ -594,12 +581,29 @@ func (p *damagePlan) fracture(inPath string) error {
 		ImpactBias:    authormeshislands.DefaultDestructRadialBias,
 		InnerMaterial: DamageCapMaterialName,
 	}
-	fres, err := cadcore.FractureSolids(solids.United, fopts)
-	if err != nil && solids.Parts != nil {
-		fres, err = cadcore.FractureSolids(solids.Parts, fopts)
+	var fres *cadcore.FractureResult
+	solids, err := authormeshislands.LoadDestructSolids(inPath, true)
+	if err == nil {
+		fres, err = cadcore.FractureSolids(solids.United, fopts)
+		if err != nil && solids.Parts != nil {
+			if fres, err = cadcore.FractureSolids(solids.Parts, fopts); err == nil {
+				p.warnings = append(p.warnings, "the model's overlapping parts could not be fractured as one solid and were fractured one by one, so the volume and mass of the debris count each overlap twice; make the model one closed mesh with kiln remesh first, or accept the heavier debris")
+			}
+		}
 	}
 	if err != nil {
-		return fmt.Errorf("damage: fracture: %w", err)
+		// A model of flat cards encloses no volume, and some solids are too intricate to cut; the cells then come from the bounding box, which still cuts the surface, but its cut faces would span empty space, so the holes stay open.
+		lo, hi := p.boundsMin, p.boundsMax
+		box, berr := cadcore.Box(max(hi[0]-lo[0], 1e-4), max(hi[1]-lo[1], 1e-4), max(hi[2]-lo[2], 1e-4))
+		if berr != nil {
+			return fmt.Errorf("damage: %w", berr)
+		}
+		box.Transform(cadcore.Mat4Translate(cadcore.Vec3{X: (lo[0] + hi[0]) / 2, Y: (lo[1] + hi[1]) / 2, Z: (lo[2] + hi[2]) / 2}))
+		p.boxCells = true
+		p.warnings = append(p.warnings, fmt.Sprintf("%v; missing pieces are cut by cells of its bounding box, their holes left open and their volumes approximate", strings.TrimPrefix(err.Error(), "damage: ")))
+		if fres, err = cadcore.FractureSolids([]*cadcore.PolyMesh{box}, fopts); err != nil {
+			return fmt.Errorf("damage: fracture: %w", err)
+		}
 	}
 	// The cut runs on the loaded scene and the cells on the mesh file's triangles; both must sit in one frame.
 	ib := fres.InputBounds

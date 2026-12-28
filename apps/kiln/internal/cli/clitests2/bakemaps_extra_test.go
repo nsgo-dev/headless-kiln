@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 func TestBakemapsCyclesFlagsAnd16BitPNG(t *testing.T) {
@@ -183,6 +184,37 @@ func TestBakemapsNormalFormatDirectX(t *testing.T) {
 		stderr.Reset()
 		if c := cliassetgraph.Run(bad, nil, &stdout, &stderr); c != clicore.ExitUsage {
 			t.Errorf("args %v: got exit %d, want ExitUsage (%d)", bad, c, clicore.ExitUsage)
+		}
+	}
+}
+
+// TestBakemapsWarnsOfMissedTarget bakes a crate onto a low-poly mesh whose planks each keep their triangles, so it stops above a small target and says so.
+func TestBakemapsWarnsOfMissedTarget(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "crate.glb")
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"gen", "mesh", "crate", "-o", in}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("gen: exit %d %s", code, stderr.String())
+	}
+	for _, tc := range []struct {
+		flag, value string
+		warn        bool
+	}{{"-target-tris", "60", true}, {"-decimate", "0.3", true}, {"-target-tris", "150", false}} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := cliassetgraph.Run([]string{"bakemaps", in, "-o", filepath.Join(dir, "baked.glb"), tc.flag, tc.value, "-size", "64", "-maps", "normal", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%s %s: exit %d\n%s%s", tc.flag, tc.value, code, stdout.String(), stderr.String())
+		}
+		var doc clibakemaps.BakemapsResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		warned := false
+		for _, d := range doc.Diagnostics {
+			warned = warned || d.Code == diag.CodeLODTargetMissed && d.File == in
+		}
+		if warned != tc.warn {
+			t.Errorf("%s %s: %d triangles, diagnostics %+v; want a warning: %v", tc.flag, tc.value, doc.LowTriangles, doc.Diagnostics, tc.warn)
 		}
 	}
 }
