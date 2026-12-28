@@ -356,7 +356,7 @@ kiln gen kit boathouse [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched lakeside boathouse lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `scull-rack` | boathouse prop preset: scull-rack, oar-wall, timber-pier, boat-hoist, rowboat-cradle, life-ring-post, regatta-bench, lake-boathouse |
+| `-type preset` | `scull-rack` | boathouse prop preset: scull-rack, oar-wall, timber-pier, boat-hoist, rowboat-cradle, life-ring-post, regatta-bench, lake-boathouse; kiln gen kit dock and kiln gen kit marina make a boathouse for a harbor |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit bookstore
@@ -436,7 +436,7 @@ kiln gen kit boxing [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched boxing arena lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym; kiln gen mesh boxing makes one ring, octagon or bag rig with its own controls |
+| `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym; kiln gen mesh boxing makes one ring, octagon or bag rig with its own controls; kiln gen kit gym makes a ring among fitness equipment |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit brewery
@@ -917,7 +917,7 @@ kiln gen kit distillery [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml path with stillhouse lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `copper-still` | craft distillery preset: copper-still, mash-tun, barrel-rick, worm-condenser, spirit-safe, bottling-line, tasting-bar, stillhouse-hall; kiln gen mesh distillery makes more stills, among them moonshine and column stills and an alembic |
+| `-type preset` | `copper-still` | craft distillery preset: copper-still, mash-tun, barrel-rick, worm-condenser, spirit-safe, bottling-line, tasting-bar, stillhouse-hall; kiln gen mesh distillery makes more stills, among them moonshine and column stills and an alembic; kiln gen kit winery makes a copper still and a tasting bar among wine-making props |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit dock
@@ -937,7 +937,7 @@ kiln gen kit dock [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the generated asset |
 | `-seed seed` | `1` | deterministic RNG seed for plank and prop variations |
 | `-theme theme` | `wooden` | material theme: wooden, industrial, medieval, coastal |
-| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower; kiln gen mesh pier makes one pier, dock or quay with its own controls |
+| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower; kiln gen mesh pier makes one pier, dock or quay with its own controls; kiln gen kit marina makes a boathouse among fishing-harbor props and kiln gen kit boathouse a rowing club house |
 | `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
 | `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
 
@@ -1314,7 +1314,7 @@ kiln gen kit gym [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched gym lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
+| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio; kiln gen kit boxing makes a boxing gym, with a ring, heavy and speed bags and a bell desk |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit hangar
@@ -1388,14 +1388,14 @@ kiln gen kit island [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-foliage density` | `0.5` | dry-land foliage and rock scatter density in \[0, 1\] |
+| `-foliage density` | `0.5` | with -scene, dry-land foliage and rock scatter density in \[0, 1\] |
 | `-height metres` | `16` | peak elevation in metres (1-200) |
 | `-islets count` | `2` | satellite islet count around the main island (0-8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-radius metres` | `45` | main island radius in metres (8-500) |
 | `-resolution N` | `64` | grid cells per axis N (clamped 16-160) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with scattered foliage, rocks and coastal lighting |
+| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with scattered foliage, rocks and coastal lighting; their models are written beside it as \<scene>\_tree\_0.glb, \<scene>\_rock\_0.glb and so on |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-type preset` | `tropical` | island preset: tropical, volcanic, nordic, atoll, rocky-crag |
 
@@ -1618,7 +1618,7 @@ kiln gen kit marina [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
+| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove; kiln gen kit dock makes a boathouse among piers, cranes and buoys and kiln gen kit boathouse a rowing club house |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit mine
@@ -2863,7 +2863,7 @@ kiln gen kit winery [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm cellar lantern lighting; for -type grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard: optional NSGo Game v4 .scene.yaml path with finish-matched Mediterranean vineyard lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar; or grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard |
+| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar; or grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table or tuscan-vineyard; kiln gen kit distillery makes a copper still and a tasting bar among whisky-making props |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit worksite
