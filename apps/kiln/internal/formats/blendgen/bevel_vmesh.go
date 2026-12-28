@@ -381,26 +381,18 @@ func canonicalPatch(s float64, n int) vgrid {
 	return g
 }
 
-// dihedral is the angle in degrees of the solid at edge e[i] of a convex corner, between its faces along e[i-1] and e[i+1].
-func dihedral(e []vec3, i int) float64 {
-	k := len(e)
-	d := norm3(e[i])
-	side := func(x vec3) vec3 { return sub3(x, scale3(d, dot3(x, d))) }
-	a, b := side(e[(i-1+k)%k]), side(e[(i+1)%k])
-	return math.Acos(max(-1, min(1, dot3(norm3(a), norm3(b))))) * 180 / math.Pi
-}
-
-// isCubeCorner says whether Blender gives the corner of edges e (unit, from the vertex, e[i] between corners i and i+1) the canonical patch: three edges of equal widths, every dihedral below 135 degrees and the three summing to between 225 and 315, thresholds located on a regular triangular pyramid (between heights 1.142 and 1.143, dihedrals of 75 degrees) and a wedge (apex 45.0 and 45.1 degrees, and 134 and 135), the upper one between 311.4 and 317.1 on boxes sheared along their diagonal, convex and concave, and holding for 100 random tetrahedra; other corners take vmeshFallback's patch.
-func isCubeCorner(e []vec3, equal bool) bool {
-	if len(e) != 3 || !equal {
-		return false
+// isCubeCorner says whether Blender gives a corner of three bevelled edges of equal widths the canonical patch, by the angles its faces turn by at each of the vertex's edges (beveller.turns): three of them, bevelled or not, turn by between 45 and 135 degrees and the others by less, and all together by between 225 and 315. It holds for 4600 random corners, with and without an edge that is not bevelled between two of the three; other corners take vmeshFallback's patch.
+func isCubeCorner(turns []float64) bool {
+	sum, sharp := 0.0, 0
+	for _, t := range turns {
+		sum += t
+		if t = math.Abs(t); t > 135 {
+			return false
+		} else if t > 45 {
+			sharp++
+		}
 	}
-	sum, most := 0.0, 0.0
-	for i := range e {
-		d := dihedral(e, i)
-		sum, most = sum+d, max(most, d)
-	}
-	return most < 135 && sum >= 225 && sum <= 315
+	return sharp == 3 && math.Abs(sum) >= 225 && math.Abs(sum) <= 315
 }
 
 // cubePatch maps canonicalPatch onto a real corner of vertex v and corners b: canonical axis i goes to b[i] and (1, 1, 1) to v, x = o + sum of u_i(b[i] - o) with o = (b[0] + b[1] + b[2] - v)/2 (checked on moved and sheared boxes, prisms and low pyramids to 2e-7). Its boundary profiles thus have their corners at b[i] + b[i+1] - o, which on a skewed corner lie off the edges.
