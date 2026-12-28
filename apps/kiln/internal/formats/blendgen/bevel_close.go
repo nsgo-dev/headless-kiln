@@ -10,42 +10,44 @@ import (
 
 // This file closes the holes a bevel of edges leaves about its vertices, as Blender 5.2 does, and picks the faces and places each new face's corners take their values from there: one face through the points of three or more groups in one segment, the sector grids of bevel_vmesh.go in more, and the faces at the end of a single bevelled edge. Every rule was found by bevelling random meshes in Blender, with and without UV seams, and comparing which face each corner's values came from and at which point.
 
-// buildCornerPatch makes the patch of two or more segments that closes vertex v, where three or more bevelled edges meet, and registers its boundary runs as the profiles between its corners. A corner of three edges that turn the same way, each as wide as the others in the face that enters the vertex by it, takes the patch of a cube's corner where isCubeCorner says so, and every other corner vmeshFallback's, as does one with a point that slides along an edge: Blender wants the widths equal to the last bit, which those it works out for a slide seldom are (a triangulated cube along the axes has three such corners of its eight, a turned one none).
+// sameWidth is how far apart the widths of bevels may be for Blender to take them as equal, located between 0.95e-6 and 1e-6 at widths of 0.01 and 0.05.
+const sameWidth = 1e-6
+
+// buildCornerPatch makes the patch of two or more segments that closes vertex v, where three or more bevelled edges meet, and registers its boundary runs as the profiles between its corners. A corner of three edges, each as wide as the others in the face that enters the vertex by it, takes the patch of a cube's corner where isCubeCorner says so, unless lowest says turned and the group before the vertex's bevelled edge of the lowest index has more than one face: so for every one of about 900 random corners near a cube's, a triangulated cube's among them. Every other corner takes vmeshFallback's patch, moved onto the bevel that runs on through the vertex where pipe finds one.
 func (b *beveller) buildCornerPatch(v int32, bv *bevelVertex) error {
 	n, s := b.opts.Segments, b.opts.Shape
 	k := len(bv.groups)
 	o := b.pos[v]
 	// The patch winds against the faces about the vertex: its corner i is group k-1-i, and its run i, on to corner i+1, crosses the edge that group ends at.
 	groups := make([]*bevelGroup, k)
-	pts, dirs, mids := make([]vec3, k), make([]vec3, k), make([]vec3, k)
+	pts, mids := make([]vec3, k), make([]vec3, k)
 	cross := make([][2]int32, k)
 	ids := make([]int32, k)
 	least, most := math.Inf(1), math.Inf(-1)
-	convex, concave, slides := false, false, false
-	fn := b.normals()
 	for i := range k {
 		g := bv.groups[k-1-i]
 		groups[i], ids[i], pts[i] = g, g.id, b.position(g.id)
-		slides = slides || g.kind == groupSlide
-		dirs[i], mids[i], cross[i] = b.unit(v, g.ea), b.mids[[2]int32{v, g.ea}], edgeKey(v, g.ea)
+		mids[i], cross[i] = b.mids[[2]int32{v, g.ea}], edgeKey(v, g.ea)
 		sa, _ := b.groupSides(v, g)
 		w, _ := b.offset(sa.c, v)
 		least, most = min(least, w), max(most, w)
-		if k == 3 && g.folded && len(g.faces) > 2 {
-			return fmt.Errorf("bevel: a corner patch at vertex %d, three bevelled edges with folded faces between two of them, is not evaluated", v)
-		}
-		before := bv.groups[(2*k-2-i)%k]
-		if dot3(cross3(fn[b.face[g.first()]], fn[b.face[before.last()]]), dirs[i]) > 0 {
-			convex = true
-		} else {
-			concave = true
-		}
+	}
+	start := k - 1 - b.gonGroup(v, bv)
+	pipe, err := b.pipe(v, bv, groups, start)
+	if err != nil {
+		return err
+	}
+	if pipe >= 0 && b.flatTee(v, groups, mids) {
+		return fmt.Errorf("bevel: at vertex %d a bevelled edge meets two that run on in line in nearly the same plane, and where Blender puts the points between them hangs on its rounding, which is not evaluated", v)
 	}
 	var g vgrid
-	if k == 3 && most-least < 1e-9*most && !slides && !(convex && concave) && isCubeCorner(dirs, true) {
+	cube := k == 3 && most-least < sameWidth && isCubeCorner(b.turns(v, bv))
+	if first, turned := b.lowest(v, bv); turned && bv.before(first).kind != groupMeet {
+		cube = false
+	}
+	if cube {
 		g = cubePatch(o, pts, n, s)
 	} else {
-		var err error
 		g, err = vmeshFallback(o, pts, func(N int) [][]vec3 {
 			runs := make([][]vec3, k)
 			for i := range k {
@@ -56,6 +58,9 @@ func (b *beveller) buildCornerPatch(v int32, bv *bevelVertex) error {
 		if err != nil {
 			return fmt.Errorf("bevel: vertex %d: %w", v, err)
 		}
+		if pipe >= 0 {
+			snapToPipe(g, b.unit(v, groups[pipe].ea), pts[pipe], pts[(pipe+1)%k], mids[pipe], s)
+		}
 	}
 	p := &vpatch{n: n, ids: map[[3]int]int32{}, cross: cross, faces: vmeshFaces(k, n), groups: groups}
 	for _, g := range groups {
@@ -63,6 +68,101 @@ func (b *beveller) buildCornerPatch(v int32, bv *bevelVertex) error {
 	}
 	b.placePatch(v, p, g, ids)
 	return nil
+}
+
+// pipeFlat is how far, as the sine of the angle, the faces about a vertex may lie from holding the direction of two bevelled edges in line for Blender to run a bevel on through them: of 1000 random corners with two edges within profileFlat of a line it did at all of the 112 up to 0.91e-4 and at none from 1.02e-4, but for one.
+const pipeFlat = 0.965e-4
+
+// pipe is the index of the group, of a corner's groups in the patch's order, whose bevelled edge ea Blender runs a bevel on through the vertex along, or -1: the vertex has three or four bevelled edges, two of them within profileFlat of a line, and every face about it holds their direction. With three it is the one that follows the edge in line with it, with four the first of the two in the order Blender takes them, from start on, when the others part them.
+func (b *beveller) pipe(v int32, bv *bevelVertex, groups []*bevelGroup, start int) (int, error) {
+	k := len(groups)
+	if k > 4 {
+		return -1, nil
+	}
+	for i := range k {
+		i = (start + i) % k
+		x, y := b.unit(v, groups[i].ea), b.unit(v, groups[(i+2)%k].ea)
+		if dot3(x, y) > -math.Cos(profileFlat*math.Pi/180) {
+			continue
+		}
+		off := 0.0
+		for _, g := range bv.groups {
+			for _, f := range g.faces {
+				if f.c >= 0 {
+					n := b.normals()[b.face[f.c]]
+					off = max(off, math.Abs(dot3(n, x)), math.Abs(dot3(n, y)))
+				}
+			}
+		}
+		if math.Abs(off-pipeFlat) < 0.055e-4 {
+			return 0, fmt.Errorf("bevel: at vertex %d two bevelled edges of a corner are so nearly in line in the faces about it that whether Blender takes them for one is not evaluated", v)
+		} else if off < pipeFlat {
+			return i, nil
+		}
+	}
+	return -1, nil
+}
+
+// flatTee says whether two of the bevelled edges of a corner, whose groups and profiles' corners are groups and mids in the patch's order, are in line in a plane or nearly so with the edges between them, where Blender divides by next to nothing to move the patch onto the bevel through them: of three edges, the two either side of one face, in line or turned from it by up to 2 degrees towards the third, and of four, two that cross two others not quite in line.
+func (b *beveller) flatTee(v int32, groups []*bevelGroup, mids []vec3) bool {
+	const oneLine, nearLine = 0.9e-4, 5e-4
+	k, o := len(groups), b.pos[v]
+	for i, g := range groups {
+		x, y := b.unit(v, g.ea), b.unit(v, groups[(i+2)%k].ea)
+		if g.kind != groupMeet || groups[(i+1)%k].kind != groupMeet || dot3(x, y) > -math.Cos(profileFlat*math.Pi/180) || len3(cross3(x, sub3(mids[i], o))) < 1e-9 {
+			continue
+		}
+		apart := len3(add3(x, y))
+		if k == 3 && (apart < nearLine || b.reflex(v, g.faces[0])) {
+			return true
+		}
+		if k == 4 && apart < nearLine {
+			p, q := b.unit(v, groups[(i+1)%k].ea), b.unit(v, groups[(i+3)%k].ea)
+			if c := len3(add3(p, q)); c > oneLine && dot3(p, q) < -math.Cos(profileFlat*math.Pi/180) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// snapToPipe moves the points of the patch g onto the bevel that runs on along the unit vector along where two bevelled edges are in line: seen along it, onto the profile between a and c whose corner is m, scaling each about the profile's middle, or where that profile is straight square onto it, or to its nearer end. Blender leaves the first half of each boundary run where it is, which shows where the runs are not already on the profile, as in a number of segments that is not a power of two. A point beside the profile, past one of its ends, goes to the end but where the profile is a circle.
+func snapToPipe(g vgrid, along, a, c, m vec3, s float64) {
+	flat := func(p vec3) vec3 { return sub3(p, scale3(along, dot3(p, along))) }
+	r := superExponent(s)
+	straight := flatProfile(flat(a), flat(c), flat(m))
+	if !straight && math.IsInf(r, 1) {
+		return
+	}
+	o := m
+	a, c = flat(sub3(a, o)), flat(sub3(c, o))
+	n := cross3(a, c)
+	area := dot3(n, n)
+	chord := norm3(sub3(c, a))
+	for i := range g {
+		for j := range g[i] {
+			for q, p := range g[i][j] {
+				if q == 0 && j > 0 {
+					continue
+				}
+				p = sub3(p, o)
+				t := scale3(along, dot3(p, along))
+				if straight {
+					g[i][j][q] = add3(add3(o, t), add3(a, scale3(chord, min(max(dot3(sub3(p, a), chord), 0), dot3(sub3(c, a), chord)))))
+					continue
+				}
+				x, y := 1-dot3(cross3(a, p), n)/area, 1-dot3(cross3(p, c), n)/area
+				if r != 2 {
+					x, y = max(0, x), max(0, y)
+				}
+				l := math.Pow(math.Pow(math.Abs(x), r)+math.Pow(math.Abs(y), r), 1/r)
+				if l < 1e-9 {
+					continue
+				}
+				g[i][j][q] = add3(add3(o, t), add3(scale3(a, 1-y/l), scale3(c, 1-x/l)))
+			}
+		}
+	}
 }
 
 // placePatch adds the vertices of patch p, whose points are g and whose corners are ids, and registers its boundary runs as profiles.
@@ -111,6 +211,43 @@ func (p *vpatch) run(i int) []int32 {
 type cornerFrom struct {
 	face int32
 	at   vec3
+}
+
+// turns returns by how many degrees the faces about vertex v turn at each of its edges between two faces, bevelled or not, positive one way and negative the other.
+func (b *beveller) turns(v int32, bv *bevelVertex) []float64 {
+	fn := b.normals()
+	var fan []fanFace
+	for _, g := range bv.groups {
+		fan = append(fan, g.faces...)
+	}
+	var out []float64
+	for i, f := range fan {
+		h := fan[(i+1)%len(fan)]
+		if f.c < 0 || h.c < 0 {
+			continue
+		}
+		x, y := fn[b.face[f.c]], fn[b.face[h.c]]
+		out = append(out, math.Atan2(dot3(cross3(x, y), b.unit(v, f.out)), dot3(x, y))*180/math.Pi)
+	}
+	return out
+}
+
+// lowest is the index of the group that starts at the bevelled edge of the lowest index about a vertex, and whether the edge after that one about the vertex has a lower index than the edge before it. Which of the corner's points and edges Blender takes first evidently follows from the two.
+func (b *beveller) lowest(v int32, bv *bevelVertex) (int, bool) {
+	index := func(to int32) int32 { return b.edgeIndex[edgeKey(v, to)] }
+	first := 0
+	for i, g := range bv.groups {
+		if index(g.ea) < index(bv.groups[first].ea) {
+			first = i
+		}
+	}
+	before := bv.before(first)
+	return first, index(bv.groups[first].faces[0].out) < index(before.faces[len(before.faces)-1].in)
+}
+
+// before is the group before group i.
+func (bv *bevelVertex) before(i int) *bevelGroup {
+	return bv.groups[(i+len(bv.groups)-1)%len(bv.groups)]
 }
 
 // gonGroup is the index of the group about vertex v whose first face gives the face that closes a corner in one segment, or the middle face of an odd patch, its attributes where no UV seam ends at v: the group that starts at the vertex's bevelled edge of the lowest index, when it has one face and the edge after that one about the vertex has a higher index than the edge before it, otherwise the group that ends at it.

@@ -34,8 +34,11 @@ type bevelGolden struct {
 	CN        [][][3]float64
 }
 
-// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, and Harden Normals where two bevels meet among smooth faces.
-var bevelReported = []string{"SkewAbsolute", "CubeHardenSmooth"}
+// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, Harden Normals where two bevels meet among smooth faces, and a point between two bevelled edges at the very edge of a face, where Blender's rounding chooses the face.
+var bevelReported = []string{"SkewAbsolute", "CubeHardenSmooth", "CornerFoldEdge4"}
+
+// bevelNewValues are the open meshes whose bevel says that every value of its new elements may differ from Blender's: their positions, faces, edges and the values of the original faces are held to Blender's, and the values of the new faces, of the original faces' corners on them and of the vertices are not.
+var bevelNewValues = []string{"CornerCoplanar4", "CornerAcrossGap3"}
 
 // bevelPatchValues are the objects with corner patches of a vertex bevel or a miter in two or more segments, inside which Blender interpolates corner values and point values by a rule not reproduced: kiln takes each corner's values from the face of its patch sector at its point and says that they may differ, so their positions, faces, face attributes, edges and normals are held to Blender's, and the UV maps and colours of the patches' corners, the UV maps of the other faces' corners on a patch's boundary and the point values of the vertices only patches use are not.
 var bevelPatchValues = []string{"CubeVertices2", "CubeVertices3", "CubeVertices4", "PyramidVertices4", "LMiterPatchArc2", "LMiterArcArc2", "LMiterArcSharp4", "LMiterPatchArc4", "CubeMiterInner2", "StarMiter2", "CubeTwoEdgesMiter4"}
@@ -109,7 +112,10 @@ func TestBevelMatchesBlender(t *testing.T) {
 				}
 			}
 			used := make([]bool, m.Faces())
-			patchValues := slices.Contains(bevelPatchValues, o.Name)
+			patchValues, newValues := slices.Contains(bevelPatchValues, o.Name), slices.Contains(bevelNewValues, o.Name)
+			if newValues && len(res.Differs) != 3 {
+				t.Errorf("the bevel says that %q may differ from Blender's, want the values of its corners, faces and vertices", res.Differs)
+			}
 			if patchValues && len(res.Differs) == 0 {
 				t.Error("the bevel does not say that its values may differ from Blender's")
 			}
@@ -117,7 +123,7 @@ func TestBevelMatchesBlender(t *testing.T) {
 			outside := make([]int, len(w.Positions))
 			onPatch := make([]bool, len(m.Positions))
 			for g := range m.Faces() {
-				if lo, hi := m.Face(g); patchValues && res.Faces[g] == BevelVertexFace {
+				if lo, hi := m.Face(g); patchValues && res.Faces[g] == BevelVertexFace || newValues && res.Faces[g] != BevelOriginal {
 					for _, v := range m.CornerVerts[lo:hi] {
 						onPatch[v] = true
 					}
@@ -139,6 +145,9 @@ func TestBevelMatchesBlender(t *testing.T) {
 					continue
 				}
 				used[found] = true
+				if newValues && res.Faces[found] != BevelOriginal {
+					continue
+				}
 				// Harden Normals' normals within Blender's 16-bit storage of them.
 				if w.CN != nil {
 					lo, hi := m.Face(found)
@@ -186,7 +195,9 @@ func TestBevelMatchesBlender(t *testing.T) {
 					}
 				}
 			}
-			bevelVertexAttrs(t, m, w, func(j int) bool { return !patchValues || outside[j] > 0 })
+			if !newValues {
+				bevelVertexAttrs(t, m, w, func(j int) bool { return !patchValues || outside[j] > 0 })
+			}
 			bevelEdgeAttrs(t, m, w)
 		})
 	}

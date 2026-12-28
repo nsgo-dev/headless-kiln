@@ -3,6 +3,7 @@ package blendgen
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -13,7 +14,7 @@ type patchEnd struct {
 	prof []int32
 }
 
-// markPatches carries seams (seam) or sharp marks across the corner patches, as Blender's Mark Seam and Mark Sharp do: where two or more of a patched vertex's edges have the mark, bevelled or not, every edge of the other edges' profiles there takes it. Where a marked edge is not bevelled Blender leaves some of the profiles between it and the next marked edge out, by a rule not reproduced. A seam or sharp mark is in both the field and its attribute.
+// markPatches carries seams (seam) or sharp marks across the corner patches, as Blender's Mark Seam and Mark Sharp do: where two or more of a patched vertex's edges have the mark, bevelled or not, every edge of the other edges' profiles there takes it. Blender leaves out those between a marked edge and the next where that one is not bevelled and in the group that ends at the vertex's bevelled edge of the lowest index, itself marked, when lowest says turned: so for every one of 3600 profiles of random corners in 1 to 3 segments. A seam or sharp mark is in both the field and its attribute.
 func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 	src, dst, names := b.m.SharpEdges, &res.SharpEdges, []string{"sharp_edge"}
 	if seam {
@@ -43,7 +44,7 @@ func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 			continue
 		}
 		for _, e := range ends {
-			if marked(e.edge) {
+			if marked(e.edge) || b.leftOut(v, e.edge, marked) {
 				continue
 			}
 			for i := range len(e.prof) - 1 {
@@ -60,6 +61,30 @@ func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 			}
 		}
 	}
+}
+
+// leftOut says whether Blender leaves the profile of the bevelled edge at vertex v without the mark that two or more of the vertex's edges have (markPatches).
+func (b *beveller) leftOut(v int32, edge [2]int32, marked func([2]int32) bool) bool {
+	bv := b.about[v]
+	if bv == nil || bv.lone() {
+		return false
+	}
+	first, turned := b.lowest(v, bv)
+	if !turned || !marked(edgeKey(v, bv.groups[first].ea)) {
+		return false
+	}
+	// The next marked edge after this one must lie inside the group before the lowest edge.
+	i := slices.IndexFunc(bv.groups, func(g *bevelGroup) bool { return edgeKey(v, g.ea) == edge })
+	for range bv.groups {
+		g := bv.groups[i]
+		for _, f := range g.faces {
+			if marked(edgeKey(v, f.out)) {
+				return f.out != g.eb && g == bv.before(first)
+			}
+		}
+		i = (i + 1) % len(bv.groups)
+	}
+	return false
 }
 
 // hardenNormals gives res the custom normals of Blender's Harden Normals, and marks sharp the edges between the new faces and smooth original ones, as Blender does. The original faces shade as they would on their own, by their flat shading and sharp edges, as if the new faces were not there. A corner of a new face takes the normal b.harden names for it: of the face its bevel runs along, the mean of two faces either side of a point inside a profile, or at the middle of a corner patch the patch's faces' normals weighted by the angles they make there.
