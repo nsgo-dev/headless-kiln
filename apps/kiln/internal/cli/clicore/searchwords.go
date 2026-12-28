@@ -29,11 +29,11 @@ var searchPhrases = [][2]string{
 
 // searchChinese are the Chinese terms search reads, each with its English; the longest term that fits is read first and any other character is skipped. Add a term here when a query needs it, and keep to words that name a job, a kind of data or a common prop.
 const searchChinese = `
-生成 generate, 制作 make a, 做一 make a, 画 draw, 转 to, 转换 convert, 转成 to, 导入 import, 导出 export, 检查 check, 比较 compare, 修复 repair, 合并 merge, 拆分 split, 压缩 compress, 优化 optimize, 打包 pack
-模型 model, 网格 mesh, 减面 reduce triangle count, 简化 simplify, 面数 triangle count, 细分 subdivide, 平滑 smooth, 倒角 bevel, 镜像 mirror, 布尔 boolean, 立方体 cube
-贴图 texture, 纹理 texture, 材质 material, 法线 normal, 法线贴图 normal map, 高度图 heightmap, 无缝 seamless, 图集 atlas, 展开 unwrap, 颜色 color, 换色 recolor, 烘焙 bake, 光照贴图 lightmap, 环境光遮蔽 ambient occlusion
-骨骼 skeleton, 绑定 rig, 蒙皮 skin, 权重 weights, 动画 animation, 动作 animation, 片段 clip, 走路 walk, 行走 walk, 跑步 run, 攻击 attack, 待机 idle, 表情 expression, 口型 lip sync, 布料 cloth, 头发 hair
-渲染 render, 图片 image, 图像 image, 截图 screenshot, 缩略图 thumbnail, 视频 video, 转台 turntable, 场景 scene, 关卡 level, 模块化 modular, 灯光 lighting, 打光 lighting, 物理 physics, 碰撞 collision, 碰撞体 collision, 导航网格 navmesh, 地形 terrain, 天空 sky
+生成 generate, 制作 make a, 做一 make a, 画 draw, 转 to, 转换 convert, 转成 to, 导入 import, 导出 export, 检查 check, 比较 compare, 修复 repair, 合并 merge, 拆分 split, 压缩 compress, 优化 optimize, 打包 pack, 拆开 split, 缩小 shrink, 太重 heavy
+模型 model, 网格 mesh, 减面 reduce triangle count, 简化 simplify, 减到 reduce, 降到 reduce, 面数 triangle count, 三角面 triangle count, 细分 subdivide, 平滑 smooth, 光滑 smooth, 倒角 bevel, 圆角 bevel, 倒圆角 bevel, 破洞 hole, 补洞 fill hole, 碎片 fragments, 炸碎 shatter, 镜像 mirror, 布尔 boolean, 立方体 cube
+贴图 texture, 纹理 texture, 材质 material, 法线 normal, 法线贴图 normal map, 高度图 heightmap, 无缝 seamless, 图集 atlas, 展开 unwrap, 颜色 color, 换色 recolor, 换颜色 recolor, 改颜色 recolor, 换个颜色 recolor, 改个颜色 recolor, 烘焙 bake, 光照贴图 lightmap, 环境光遮蔽 ambient occlusion
+骨骼 skeleton, 绑定 rig, 蒙皮 skin, 权重 weights, 动画 animation, 动作 animation, 片段 clip, 走路 walk, 行走 walk, 跑步 run, 攻击 attack, 挥手 wave hand, 待机 idle, 表情 expression, 口型 lip sync, 布料 cloth, 头发 hair
+渲染 render, 图片 image, 图像 image, 截图 screenshot, 缩略图 thumbnail, 图片大小 image resize, 去掉背景 remove background, 去背景 remove background, 视频 video, 转台 turntable, 场景 scene, 关卡 level, 模块化 modular, 灯光 lighting, 打光 lighting, 物理 physics, 碰撞 collision, 碰撞体 collision, 导航网格 navmesh, 地形 terrain, 撒 scatter, 手机 mobile, 天空 sky
 图标 icon, 精灵图 sprite sheet, 像素 pixel, 界面 ui, 按钮 buttons, 光标 cursor, 鼠标 mouse, 声音 sound, 音效 sound effect, 音乐 music
 角色 character, 人物 character, 怪物 monster, 武器 weapon, 剑 sword, 盾 shield, 枪 gun, 弓 bow, 箱 crate, 宝箱 chest, 桶 barrel, 桌 table, 椅 chair, 床 bed, 灯 lamp, 门 door, 窗 window, 墙 wall, 车 car, 卡车 truck, 船 boat, 飞机 plane
 房子 house, 房屋 house, 村庄 village, 村子 village, 城堡 castle, 塔 tower, 桥 bridge, 树 tree, 草 grass, 花 flower, 石 stone, 木 wood, 砖 brick, 金属 metal, 水 water, 火 fire, 烟雾 smoke
