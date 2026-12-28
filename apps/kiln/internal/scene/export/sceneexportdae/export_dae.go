@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/png"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/collada"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -401,7 +402,7 @@ func (e *encoder) texture(m *scenemodel.Material, s sceneuvsets.Map, field **sce
 	return out, nil
 }
 
-// image returns the file of t's image, written as the PNG <prefix>_<file>.png the first time, or <prefix>_<file>_2.png and so on when another map took that name (two material names can sanitize to the same file name).
+// image returns the file of t's image, written as the PNG <prefix>_<file>.png the first time, or <prefix>_<file>_2.png and so on when another map took that name (two material names can sanitize to the same file name, or differ in case alone, which macOS and Windows file names do not).
 func (e *encoder) image(t *scenemodel.Texture, file string) (string, error) {
 	if name, ok := e.files[t]; ok {
 		return name, nil
@@ -411,10 +412,10 @@ func (e *encoder) image(t *scenemodel.Texture, file string) (string, error) {
 		return "", fmt.Errorf("scene: encode the %s map: %w", file, err)
 	}
 	name := e.prefix + "_" + file + ".png"
-	for n := 2; e.used[name]; n++ {
+	for n := 2; e.used[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("%s_%s_%d.png", e.prefix, file, n)
 	}
-	e.used[name] = true
+	e.used[strings.ToLower(name)] = true
 	e.files[t] = name
 	e.out = append(e.out, sceneexportmesh.MeshFile{Name: name, Data: img.Bytes()})
 	return name, nil

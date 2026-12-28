@@ -1091,10 +1091,10 @@ func (s *usdStage) Texture(material, slot string, t *scenemodel.Texture) string 
 		return name
 	}
 	name := s.texDir + material + "_" + slot
-	for base, n := name, 2; s.texUsed[name]; n++ {
+	for base, n := name, 2; s.texUsed[strings.ToLower(name)]; n++ {
 		name = base + "_" + strconv.Itoa(n)
 	}
-	s.texUsed[name] = true
+	s.texUsed[strings.ToLower(name)] = true
 	name += ".png"
 	s.texNames[t] = name
 	var img bytes.Buffer

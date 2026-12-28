@@ -3,6 +3,7 @@ package mediatexdelight
 import (
 	"bytes"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -400,6 +401,25 @@ func TestBakeMinimapWalkableLeavesOutRaisedSurfaces(t *testing.T) {
 	pit = append(pit, levelGround(0, 9, 9, 11, 0)...)
 	pit = append(pit, levelGround(11, 9, 20, 11, 0)...)
 	pit = append(pit, levelGround(9, 9, 11, 11, -2)...)
+	// A crate stands in the pit against its wall, higher than a step and lower than the floor around the pit.
+	pitCrate := append(slices.Clone(pit), levelGround(9, 9, 10, 10, -1)...)
+	// A plateau of 10 by 10 m with slopes of 50 degrees all around, but for half a metre where it falls straight to the ground.
+	quad := func(a, b, c, d [3]float64) []MinimapTriangle {
+		return []MinimapTriangle{{A: a, B: b, C: c}, {A: a, B: c, C: d}}
+	}
+	plateau := append(levelGround(0, 0, 20, 20, 0), levelGround(5, 5, 15, 15, 3)...)
+	plateau = append(plateau, quad([3]float64{5, 3, 5}, [3]float64{15, 3, 5}, [3]float64{17.5, 0, 2.5}, [3]float64{2.5, 0, 2.5})...)
+	plateau = append(plateau, quad([3]float64{5, 3, 15}, [3]float64{5, 3, 5}, [3]float64{2.5, 0, 2.5}, [3]float64{2.5, 0, 17.5})...)
+	plateau = append(plateau, quad([3]float64{15, 3, 5}, [3]float64{15, 3, 15}, [3]float64{17.5, 0, 17.5}, [3]float64{17.5, 0, 2.5})...)
+	plateau = append(plateau, quad([3]float64{5, 3, 15}, [3]float64{2.5, 0, 17.5}, [3]float64{9.75, 0, 17.5}, [3]float64{9.75, 3, 15})...)
+	plateau = append(plateau, quad([3]float64{10.25, 3, 15}, [3]float64{10.25, 0, 17.5}, [3]float64{17.5, 0, 17.5}, [3]float64{15, 3, 15})...)
+	// A flat roof of 9 by 9 m and 4 m high behind a parapet of 1 m, and a yard behind walls 3 m high that is a metre above the ground.
+	parapet := append(levelGround(0, 0, 30, 20, 0), levelBox(3, 3, 12, 12, 4)...)
+	yard := append(levelGround(0, 0, 30, 20, 0), levelBox(3, 3, 12, 12, 1)...)
+	for _, wall := range [][4]float64{{2, 2, 13, 3}, {2, 12, 13, 13}, {2, 3, 3, 12}, {12, 3, 13, 12}} {
+		parapet = append(parapet, levelBox(wall[0], wall[1], wall[2], wall[3], 5)...)
+		yard = append(yard, levelBox(wall[0], wall[1], wall[2], wall[3], 4)...)
+	}
 	house := append(levelGround(0, 0, 20, 20, 0), levelBox(5, 5, 12, 12, 4)...)
 	house = append(house, levelBox(7, 7, 8, 8, 5)...)
 
@@ -418,6 +438,10 @@ func TestBakeMinimapWalkableLeavesOutRaisedSurfaces(t *testing.T) {
 		{"a terrace with stairs", stairs, 0.5, []at{{1, 1, true}, {6, 6, true}, {14.5, 6, true}}},
 		{"a terrace with stairs too tall to climb", stairs, 0.2, []at{{1, 1, true}, {6, 6, false}}},
 		{"a pit in the floor", pit, 0.5, []at{{4, 4, true}, {10, 10, true}}},
+		{"a crate against the wall of a pit", pitCrate, 0.5, []at{{4, 4, true}, {10.5, 10.5, true}, {9.5, 9.5, false}}},
+		{"a plateau with slopes around it", plateau, 0.5, []at{{1, 1, true}, {10, 10, true}, {10, 4, false}}},
+		{"a roof behind a parapet", parapet, 0.5, []at{{20, 10, true}, {7, 7, false}, {2.5, 7, false}}},
+		{"a yard behind walls", yard, 0.5, []at{{20, 10, true}, {7, 7, true}, {2.5, 7, false}}},
 		{"every surface", house, 0, []at{{2, 2, true}, {6, 10, true}, {7.5, 7.5, true}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
