@@ -1,6 +1,7 @@
 package authormeshcolorbake
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -167,7 +168,6 @@ func BridgeMeshBuilt(b *scenemodel.Built, opts MeshBridgeOptions) (MeshBridgeRep
 
 	ident := math3d.Mat4Identity()
 	var parts []mbrgPartRef
-	var loops []mbrgLoop
 	inputTris := 0
 
 	for di, d := range b.Drawables {
@@ -199,7 +199,6 @@ func BridgeMeshBuilt(b *scenemodel.Built, opts MeshBridgeOptions) (MeshBridgeRep
 				continue
 			}
 
-			refIdx := len(parts)
 			parts = append(parts, mbrgPartRef{
 				drawableIdx: di,
 				partIdx:     pi,
@@ -209,11 +208,9 @@ func BridgeMeshBuilt(b *scenemodel.Built, opts MeshBridgeOptions) (MeshBridgeRep
 				m3:          m3,
 				isIdent:     isIdent,
 			})
-
-			partLoops := mbrgDetectLoops(&p.Mesh, tris, wm, m3, isIdent, refIdx)
-			loops = append(loops, partLoops...)
 		}
 	}
+	loops := mbrgPartsLoops(b, parts)
 
 	if len(loops) < 2 {
 		return MeshBridgeReport{}, fmt.Errorf("meshbridge: need at least 2 open boundary loops, found %d", len(loops))
@@ -327,6 +324,57 @@ func BridgeMeshGLB(inPath, outPath string, opts MeshBridgeOptions) (MeshBridgeRe
 
 // --- Boundary Loop Detection ---
 
+// mbrgPartsLoops finds the open loops of each of parts, leaving out the edges where another part of the same LOD level goes on: the border between two materials is no hole.
+func mbrgPartsLoops(b *scenemodel.Built, parts []mbrgPartRef) []mbrgLoop {
+	borders := map[int]map[[2]mbrgPosKey]int{}
+	levels := make([]int, len(parts))
+	for i, ref := range parts {
+		levels[i] = b.Drawables[ref.drawableIdx].LODLevel()
+		held := borders[levels[i]]
+		if held == nil {
+			held = map[[2]mbrgPosKey]int{}
+			borders[levels[i]] = held
+		}
+		keys := make([]mbrgPosKey, len(ref.part.Mesh.Positions))
+		for v, p := range ref.part.Mesh.Positions {
+			if !ref.isIdent {
+				p = ref.wm.TransformPoint(p)
+			}
+			keys[v] = mbrgQuantizePos(float64(p.X), float64(p.Y), float64(p.Z))
+		}
+		uses := map[[2]mbrgPosKey]int{}
+		for _, t := range mbrgExtractTriangles(&ref.part.Mesh) {
+			a, b, c := keys[t[0]], keys[t[1]], keys[t[2]]
+			if a == b || b == c || c == a {
+				continue
+			}
+			uses[mbrgBorderKey(a, b)]++
+			uses[mbrgBorderKey(b, c)]++
+			uses[mbrgBorderKey(c, a)]++
+		}
+		for e, n := range uses {
+			if n == 1 {
+				held[e]++
+			}
+		}
+	}
+	var loops []mbrgLoop
+	for i, ref := range parts {
+		held := borders[levels[i]]
+		loops = append(loops, mbrgDetectLoops(&ref.part.Mesh, mbrgExtractTriangles(&ref.part.Mesh), ref.wm, ref.m3, ref.isIdent, i, func(a, b mbrgPosKey) bool { return held[mbrgBorderKey(a, b)] > 1 })...)
+	}
+	return loops
+}
+
+// mbrgBorderKey names the edge between the places a and b whichever way it runs.
+func mbrgBorderKey(a, b mbrgPosKey) [2]mbrgPosKey {
+	if cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y), cmp.Compare(a.Z, b.Z)) > 0 {
+		a, b = b, a
+	}
+	return [2]mbrgPosKey{a, b}
+}
+
+// mbrgDetectLoops finds the open loops of one part, of the edges border does not report as going on in another part.
 func mbrgDetectLoops(
 	m *render3d.Mesh,
 	tris [][3]int,
@@ -334,10 +382,12 @@ func mbrgDetectLoops(
 	m3 math3d.Mat3,
 	isIdent bool,
 	partRefIdx int,
+	border func(a, b mbrgPosKey) bool,
 ) []mbrgLoop {
 	n := len(m.Positions)
 	worldPos := make([][3]float64, n)
 	spatialIDs := make([]int, n)
+	keys := make([]mbrgPosKey, n)
 	keyToSpatial := make(map[mbrgPosKey]int, n)
 	numSpatial := 0
 
@@ -349,6 +399,7 @@ func mbrgDetectLoops(
 		wx, wy, wz := float64(wp.X), float64(wp.Y), float64(wp.Z)
 		worldPos[i] = [3]float64{wx, wy, wz}
 		key := mbrgQuantizePos(wx, wy, wz)
+		keys[i] = key
 		sid, ok := keyToSpatial[key]
 		if !ok {
 			sid = numSpatial
@@ -390,7 +441,7 @@ func mbrgDetectLoops(
 			if sa == sb {
 				continue
 			}
-			if directedCounts[mbrgEdgeKey{sa, sb}] == 1 && directedCounts[mbrgEdgeKey{sb, sa}] == 0 {
+			if directedCounts[mbrgEdgeKey{sa, sb}] == 1 && directedCounts[mbrgEdgeKey{sb, sa}] == 0 && !border(keys[a], keys[b]) {
 				ek := mbrgEdgeKey{sa, sb}
 				if _, dup := seenEdge[ek]; dup {
 					continue

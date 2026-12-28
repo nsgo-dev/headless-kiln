@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -453,6 +454,13 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				return err
 			}
 			packedSize = rep.UVAtlasSize
+			target := targetTris
+			if decimate > 0 {
+				target = int(math.Round(decimate * float64(highTris)))
+			}
+			if d := clikit.TargetMissed(inPath, sceneassembly.CountVisibleTriangles(lowSc.Built), target, "merge or drop small pieces, or make the low-poly mesh yourself and pass it with -low, such as one surface from kiln remesh -target-tris, with -unwrap-uv"); d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
 		}
 
 		var cageBuilt *scenemodel.Built

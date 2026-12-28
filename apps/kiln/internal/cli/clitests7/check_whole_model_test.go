@@ -224,3 +224,21 @@ func TestCheckSourceSaysZeroAreaIsUnchecked(t *testing.T) {
 		t.Errorf("check of a scene:\n%s", stdout)
 	}
 }
+
+// TestCheckWholeWatertightFix holds that the fix names kiln cap only for a model with open borders, not for one whose closed parts touch.
+func TestCheckWholeWatertightFix(t *testing.T) {
+	dir := t.TempDir()
+	crate, barrel := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "barrel.glb")
+	for kind, out := range map[string]string{"crate": crate, "barrel": barrel} {
+		if code, stdout, stderr := clitest1.RunCapture(t, "gen", "mesh", kind, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("gen mesh %s: exit %d %s%s", kind, code, stdout, stderr)
+		}
+	}
+	for in, open := range map[string]bool{crate: false, barrel: true} {
+		_, stdout, stderr := clitest1.RunCapture(t, "check", in, "-require-whole-watertight")
+		s := stdout + stderr
+		if !strings.Contains(s, "asset-not-watertight") || strings.Contains(s, "close open borders with kiln cap") != open || strings.Contains(s, "separate parts that only touch") == open {
+			t.Errorf("%s: %s", filepath.Base(in), s)
+		}
+	}
+}

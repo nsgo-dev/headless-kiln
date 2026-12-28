@@ -391,7 +391,8 @@ func TestPreflightPivotGroundAndTopology(t *testing.T) {
 	}
 	if c := findPreflightCheck(t, repNM, "topology_health"); c.Status != PreflightFail {
 		t.Errorf("topology_health status = %s, want fail for non-manifold edge", c.Status)
-	} // The fix names what removes the edge, not kiln optimize, which only orders triangles.
+	}
+	// The fix names what removes the edge, not kiln optimize, which only orders triangles.
 	if fix := findPreflightCheck(t, repNM, "topology_health").Fix; !strings.Contains(fix, "kiln remesh") || strings.Contains(fix, "kiln optimize") {
 		t.Errorf("non-manifold fix = %q", fix)
 	}

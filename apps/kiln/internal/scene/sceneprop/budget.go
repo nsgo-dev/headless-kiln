@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -249,8 +250,19 @@ func wholeMeshFindings(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diag
 		ds = append(ds, diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageScene, File: s.Path, Message: msg, Fix: fix})
 	}
 	if opts.RequireWholeWatertight && (!t.Watertight || t.InconsistentEdges > 0) {
+		var fixes []string
+		if t.BoundaryEdges > 0 {
+			fixes = append(fixes, "close open borders with kiln cap")
+		}
+		if t.NonManifoldEdges > 0 {
+			fixes = append(fixes, "separate parts that only touch, drop doubled faces with kiln meshclean, or rebuild the model as one surface with kiln remesh")
+		}
+		// An edge of more than two triangles counts as inconsistent as well, so only one beyond those is a matter of winding.
+		if t.InconsistentEdges > t.NonManifoldEdges {
+			fixes = append(fixes, "make the winding consistent with kiln meshclean -orient")
+		}
 		fail(diag.CodeAssetNotWatertight, fmt.Sprintf("the meshes welded together are not watertight (boundary=%d, non-manifold=%d, inconsistent=%d, triangles=%d)", t.BoundaryEdges, t.NonManifoldEdges, t.InconsistentEdges, t.Triangles),
-			"close open borders with kiln cap and make the winding consistent with kiln meshclean; kiln inspect -topology measures each object")
+			strings.Join(append(fixes, "kiln inspect -topology measures each object"), "; "))
 	}
 	if opts.NoNonManifold && t.NonManifoldEdges > 0 {
 		fail(diag.CodeAssetTopology, fmt.Sprintf("%d edges of the meshes welded together are shared by more than two triangles", t.NonManifoldEdges),

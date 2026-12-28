@@ -54,3 +54,30 @@ func TestDamageCLIWritesStagesAndSidecars(t *testing.T) {
 		t.Errorf("-dent deep exit=%d, want %d", code, clicore.ExitUsage)
 	}
 }
+
+// TestDamagePropsOfSeveralParts caps the holes of a crate of touching planks, which is no single closed solid, and still damages a campfire, whose solids are too intricate to cut on some architectures, by the cells of its bounding box.
+func TestDamagePropsOfSeveralParts(t *testing.T) {
+	dir := t.TempDir()
+	for _, kind := range []string{"crate", "campfire"} {
+		in := filepath.Join(dir, kind+".glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{"gen", "mesh", kind, "-o", in}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("gen mesh %s: exit %d %s", kind, code, stderr.String())
+		}
+		stdout.Reset()
+		if code := cliassetgraph.Run([]string{"damage", in, "-decals", "0", "-out-dir", filepath.Join(dir, kind), "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("damage %s: exit %d stderr=%s stdout=%s", kind, code, stderr.String(), stdout.String())
+		}
+		var res clidraw.DamageResult
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		stages := res.Manifest.Stages
+		if len(stages) == 0 || len(stages[len(stages)-1].Missing) == 0 {
+			t.Errorf("%s: no piece goes missing: %+v", kind, stages)
+		}
+		if kind == "crate" && len(res.Manifest.Warnings) != 0 {
+			t.Errorf("crate: warnings %v, want its holes capped", res.Manifest.Warnings)
+		}
+	}
+}

@@ -512,24 +512,38 @@ func TestHoleFillSkipsCracks(t *testing.T) {
 	m.UVs = append(m.UVs, math3d.Vec2{X: 0.5})
 	m.Indices[7] = mid
 	m.Indices = append(m.Indices, mid, 5, 6)
-	out, rep, err := HoleFillMesh(m, HoleFillOptions{Mode: HoleFillModeEarClip})
-	if err != nil || rep.TrianglesAdded != 0 || len(out.Indices) != len(m.Indices) {
-		t.Fatalf("report %+v, %v; want no cap over the crack", rep, err)
+	for i := range 8 {
+		turned, turn := m, math3d.QuatFromAxisAngle(math3d.Vec3{X: 1, Y: 2, Z: 3}.Norm(), 0.7*float32(i))
+		turned.Positions = nil
+		for _, p := range m.Positions {
+			turned.Positions = append(turned.Positions, turn.RotateVec3(p))
+		}
+		out, rep, err := HoleFillMesh(turned, HoleFillOptions{Mode: HoleFillModeEarClip})
+		if err != nil || rep.TrianglesAdded != 0 || len(out.Indices) != len(m.Indices) {
+			t.Fatalf("turn %d: report %+v, %v; want no cap over the crack", i, rep, err)
+		}
 	}
 }
 
-// TestHoleFillCapHasNoSlivers caps a hole whose rim has corners along straight sides without triangles that have no area.
+// TestHoleFillCapHasNoSlivers caps a hole whose rim has corners along straight sides, standing every which way so that rounding puts them a hair off the line, without triangles that have no area.
 func TestHoleFillCapHasNoSlivers(t *testing.T) {
-	m := makeHFillOpenPrism([][2]float64{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}}, 1)
-	before := len(m.Indices)
-	out, rep, err := HoleFillMesh(m, HoleFillOptions{Mode: HoleFillModeEarClip})
-	if err != nil || rep.HolesFilled != 1 || rep.TrianglesAdded != 6 {
-		t.Fatalf("report %+v, %v", rep, err)
-	}
-	for i := before; i < len(out.Indices); i += 3 {
-		a, b, c := out.Positions[out.Indices[i]], out.Positions[out.Indices[i+1]], out.Positions[out.Indices[i+2]]
-		if area := b.Sub(a).Cross(c.Sub(a)).Len() / 2; area < 1e-3 {
-			t.Errorf("cap triangle %v %v %v has area %v", a, b, c, area)
+	rim := [][2]float64{{0, 0}, {0.3, 0}, {0.55, 0}, {1.1, 0}, {1.1, 0.27}, {1.1, 0.4}, {0.6, 0.4}, {0.6, 0.65}, {0.6, 0.8}, {0.17, 0.8}, {0, 0.8}, {0, 0.35}}
+	for i := range 24 {
+		m := makeHFillOpenPrism(rim, 1)
+		turn := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1, Y: 2, Z: 3}.Norm(), 0.25*float32(i))
+		for v := range m.Positions {
+			m.Positions[v] = turn.RotateVec3(m.Positions[v])
+		}
+		before := len(m.Indices)
+		out, rep, err := HoleFillMesh(m, HoleFillOptions{Mode: HoleFillModeEarClip})
+		if err != nil || rep.HolesFilled != 1 || rep.TrianglesAdded != len(rim)-2 || rep.BoundaryEdgesAfter != 0 {
+			t.Fatalf("turn %d: report %+v, %v", i, rep, err)
+		}
+		for k := before; k < len(out.Indices); k += 3 {
+			a, b, c := out.Positions[out.Indices[k]], out.Positions[out.Indices[k+1]], out.Positions[out.Indices[k+2]]
+			if area := b.Sub(a).Cross(c.Sub(a)).Len() / 2; area < 1e-3 {
+				t.Errorf("turn %d: cap triangle %v %v %v has area %v", i, a, b, c, area)
+			}
 		}
 	}
 }

@@ -59,7 +59,7 @@ type GridFillReport struct {
 	Loops           []GridFillLoop    `json:"loops"`
 }
 
-// GridFillBuilt fills closed open boundary loops on the visible drawable parts of b with quad grids (two triangles per quad) in place. The grid is a Coons patch over the loop split into four sides of Span, rows, Span and rows edges; it gets its own vertices with grid UVs and smooth normals, wound to match the surrounding faces.
+// GridFillBuilt fills closed open boundary loops on the visible drawable parts of b with quad grids (two triangles per quad) in place. The border between two parts is no such loop, and a hole that runs along several parts is left alone. The grid is a Coons patch over the loop split into four sides of Span, rows, Span and rows edges; it gets its own vertices with grid UVs and smooth normals, wound to match the surrounding faces.
 func GridFillBuilt(b *scenemodel.Built, opts GridFillOptions) (GridFillReport, error) {
 	if b == nil {
 		return GridFillReport{}, errors.New("gridfill: nil built scene")
@@ -73,7 +73,6 @@ func GridFillBuilt(b *scenemodel.Built, opts GridFillOptions) (GridFillReport, e
 
 	ident := math3d.Mat4Identity()
 	var parts []mbrgPartRef
-	var loops []mbrgLoop
 	inputTris := 0
 	for di, d := range b.Drawables {
 		if d == nil || (d.Node != nil && !mbrgNodeVisible(d.Node)) {
@@ -97,13 +96,12 @@ func GridFillBuilt(b *scenemodel.Built, opts GridFillOptions) (GridFillReport, e
 			if len(p.Mesh.Positions) == 0 || len(tris) == 0 {
 				continue
 			}
-			ref := len(parts)
 			parts = append(parts, mbrgPartRef{drawableIdx: di, partIdx: pi, part: p, wm: wm, invWM: invWM, m3: m3, isIdent: isIdent})
-			loops = append(loops, mbrgDetectLoops(&p.Mesh, tris, wm, m3, isIdent, ref)...)
 		}
 	}
+	loops := mbrgPartsLoops(b, parts)
 	if len(loops) == 0 {
-		return GridFillReport{}, errors.New("gridfill: no open boundary loops found")
+		return GridFillReport{}, errors.New("gridfill: no open boundary loops found; the border between two materials is none, and kiln cap closes a hole that runs along several")
 	}
 	sort.SliceStable(loops, func(i, j int) bool {
 		if loops[i].partRefIdx != loops[j].partRefIdx {
