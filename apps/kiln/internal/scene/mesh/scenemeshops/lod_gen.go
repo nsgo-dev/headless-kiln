@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -78,7 +79,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 
 	process := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify}
 	_, sourceDiag := scenelod.BoundingSphereMetrics(baseSurface.Tris)
-	shares := newLODShares(b, process, sourceDiag)
+	shares := newLODShares(b, process, sourceDiag, nil)
 
 	var lod0Surface *scenemesh.RestSurface
 	var sphereRadius, bboxDiag float64
@@ -95,7 +96,15 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		}
 		if keep < 1.0 {
 			target := int(math.Round(keep * float64(baseSurface.Triangles())))
-			if err := decimateLODLevel(ctx, b, process, shares, float32(keep), target, baseSurface, restore); err != nil {
+			one := process
+			one.DecimateRatio = float32(keep)
+			var parts map[*scenemodel.Part]int
+			if shares != nil {
+				if parts, err = shares.targets(ctx, target); err != nil {
+					return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+				}
+			}
+			if _, err := decimateShared(ctx, b, process, one, parts, target, baseSurface, restore); err != nil {
 				return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
 			}
 		}
@@ -151,31 +160,82 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 // lodRatioWins is how much smaller the largest deviation of a level that keeps one ratio of every part must be than that of one that shares its triangles by error, as a share of it, to be drawn instead.
 const lodRatioWins = 0.8
 
-// decimateLODLevel decimates b, which holds the source geometry source captured and restore gives back, to target triangles, keep of what it has. The triangles are shared by error, but the simplifier bounds that error by averages, which can miss how far a coarse curve bulges from its source; where one ratio for every part turns out to lie clearly closer to the source, the level keeps that.
-func decimateLODLevel(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions, shares *lodShares, keep float32, target int, source *scenemesh.RestSurface, restore func()) error {
-	one := opts
-	one.DecimateRatio = keep
-	if shares == nil {
-		_, err := ApplyMeshModifiersCtx(ctx, b, one)
-		return err
+// lodRatioOver is how many times the triangles of the shared level that one may have, since a ratio of each part rounds and stops at seams a little above it.
+const lodRatioOver = 1.02
+
+// decimateShared decimates b, which holds the source geometry source captured and restore gives back, to the triangles parts gives each part; where one, a decimation to as many triangles that keeps one ratio of every part, turns out to lie clearly closer to the source, b keeps that. The simplifier bounds the error parts is shared by with averages, which can miss how far a coarse curve bulges from its source.
+func decimateShared(ctx context.Context, b *scenemodel.Built, opts, one scenemesh.MeshProcessOptions, parts map[*scenemodel.Part]int, target int, source *scenemesh.RestSurface, restore func()) (scenemesh.MeshProcessReport, error) {
+	if parts == nil {
+		return ApplyMeshModifiersCtx(ctx, b, one)
 	}
-	var err error
-	if opts.PartTargets, err = shares.targets(ctx, target); err != nil {
-		return err
-	}
+	opts.PartTargets = parts
 	shared, err := ApplyMeshModifiersCtx(ctx, b, opts)
 	if err != nil {
-		return err
+		return shared, err
 	}
 	sharedMax := source.Deviation(b, math3d.Mat4Identity()).Max
 	sharedParts := scenelod.CaptureLODParts(b)
 	restore()
 	whole, err := ApplyMeshModifiersCtx(ctx, b, one)
 	if err != nil {
-		return err
+		return whole, err
 	}
-	if whole.AfterTriangles > max(target, shared.AfterTriangles) || source.Deviation(b, math3d.Mat4Identity()).Max >= lodRatioWins*sharedMax {
+	if float64(whole.AfterTriangles) > lodRatioOver*float64(max(target, shared.AfterTriangles)) || source.Deviation(b, math3d.Mat4Identity()).Max >= lodRatioWins*sharedMax {
 		scenelod.RestoreLODParts(sharedParts)
+		return shared, nil
 	}
-	return nil
+	return whole, nil
+}
+
+// decimateByShare runs opts, which only decimates b, sharing the triangles as opts.Share has it.
+func decimateByShare(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions) (scenemesh.MeshProcessReport, error) {
+	share := opts.Share
+	opts.Share = nil
+	// kept counts the triangles of what stays whole, free those of the rest, which the decimation brings down to target.
+	var kept, free int
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			if share.Whole[d] {
+				kept += partTriangles(&d.Parts[pi])
+			} else {
+				free += partTriangles(&d.Parts[pi])
+			}
+		}
+	}
+	one := opts
+	target := int(math.Round(float64(opts.DecimateRatio) * float64(free)))
+	if opts.TargetTriangles > 0 {
+		target = max(opts.TargetTriangles-kept, 1)
+	}
+	if free <= 0 || target >= free {
+		return ApplyMeshModifiersCtx(ctx, b, one)
+	}
+	if kept > 0 {
+		one.DecimateRatio, one.TargetTriangles, one.PartTargets = 0, 0, map[*scenemodel.Part]int{}
+		for _, d := range b.Drawables {
+			if d == nil || share.Whole[d] {
+				continue
+			}
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				one.PartTargets[p] = max(int(math.Round(float64(partTriangles(p))*float64(target)/float64(free))), 1)
+			}
+		}
+	}
+	each := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, FreeSeams: opts.FreeSeams}
+	parts, err := share.Targets(ctx, b, each, target)
+	if err != nil {
+		return scenemesh.MeshProcessReport{}, err
+	}
+	if parts == nil {
+		return ApplyMeshModifiersCtx(ctx, b, one)
+	}
+	rep, err := decimateShared(ctx, b, each, one, parts, kept+target, scenemesh.CaptureSurface(b), scenemesh.SnapshotDrawableMeshes(b))
+	if err == nil && rep.Decimation != nil {
+		rep.Decimation.TargetTriangles = kept + target
+	}
+	return rep, err
 }
