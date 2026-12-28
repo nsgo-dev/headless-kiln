@@ -145,10 +145,15 @@ func TestCursorUsage(t *testing.T) {
 		{"-style", "neon"},
 		{"-name", "x"},
 		{"a.png", "b.png"},
+		{"-go-package", "not-a-name"},
 	} {
-		code, _, stderr := clitest1.RunCapture(t, append([]string{"cursor", "-o", t.TempDir()}, args...)...)
+		dir := t.TempDir()
+		code, _, stderr := clitest1.RunCapture(t, append([]string{"cursor", "-o", dir}, args...)...)
 		if code != clicore.ExitUsage {
 			t.Errorf("kiln cursor %s: exit %d, want usage\n%s", strings.Join(args, " "), code, stderr)
+		}
+		if left, err := os.ReadDir(dir); err != nil || len(left) > 0 {
+			t.Errorf("kiln cursor %s: wrote %d files, %v", strings.Join(args, " "), len(left), err)
 		}
 	}
 }

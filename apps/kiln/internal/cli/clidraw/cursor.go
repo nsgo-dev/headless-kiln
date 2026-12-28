@@ -3,6 +3,7 @@ package clidraw
 import (
 	"flag"
 	"fmt"
+	"go/token"
 	"image"
 	"image/color"
 	"math"
@@ -92,6 +93,9 @@ func defineCursor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		scales, err := cursorset.ParseScales(scalesStr)
 		if err != nil {
 			return clicore.Usagef("-scales: %v", err)
+		}
+		if goPkg != "" && (!token.IsIdentifier(goPkg) || goPkg == "_") {
+			return clicore.Usagef("-go-package must be a Go package name, got %q", goPkg)
 		}
 		var hot *image.Point
 		if hotStr != "" {
