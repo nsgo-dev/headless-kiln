@@ -3,6 +3,7 @@ package scenepreflight
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -390,5 +391,28 @@ func TestPreflightPivotGroundAndTopology(t *testing.T) {
 	}
 	if c := findPreflightCheck(t, repNM, "topology_health"); c.Status != PreflightFail {
 		t.Errorf("topology_health status = %s, want fail for non-manifold edge", c.Status)
+	} // The fix names what removes the edge, not kiln optimize, which only orders triangles.
+	if fix := findPreflightCheck(t, repNM, "topology_health").Fix; !strings.Contains(fix, "kiln remesh") || strings.Contains(fix, "kiln optimize") {
+		t.Errorf("non-manifold fix = %q", fix)
+	}
+
+	// Two boxes that touch along an edge are each closed, as the planks of a crate are.
+	pair := makePreflightUnitCubeMesh(true)
+	n := uint32(len(pair.Positions))
+	for _, p := range pair.Positions[:n] {
+		pair.Positions = append(pair.Positions, p.Add(math3d.Vec3{X: 1, Y: 1}))
+	}
+	pair.Normals = append(pair.Normals, pair.Normals...)
+	pair.UVs = append(pair.UVs, pair.UVs...)
+	for _, i := range pair.Indices {
+		pair.Indices = append(pair.Indices, i+n)
+	}
+	repPair, err := RunPreflight(makeBuiltSingleMesh(pair, mat, math3d.Vec3{X: 1, Y: 1, Z: 1}, math3d.Vec3{}), PreflightProfileNSGo)
+	if err != nil {
+		t.Fatalf("RunPreflight(touching boxes): %v", err)
+	}
+	// A box split at every edge has two vertices per triangle, which no triangle order draws with fewer cache misses.
+	if c := findPreflightCheck(t, repPair, "topology_health"); c.Status == PreflightFail || strings.Contains(c.Fix, "kiln optimize") {
+		t.Errorf("topology_health of touching boxes = %+v, want no non-manifold edge and no kiln optimize", c)
 	}
 }

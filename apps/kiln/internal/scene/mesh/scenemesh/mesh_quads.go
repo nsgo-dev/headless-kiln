@@ -310,10 +310,14 @@ func AuditGameTopologyParts(parts []render3d.Mesh) scenecore2.GameTopologyInfo {
 	totalCacheMisses := 0
 	totalCacheTris := 0
 
+	// uses counts how often the triangles of one part run along an edge each way.
+	uses := make(map[scenecore2.MeshEdge][2]int)
+	nonManifold := 0
 	for _, m := range parts {
 		if len(m.Positions) < 3 {
 			continue
 		}
+		clear(uses)
 		indexed := len(m.Indices) >= 3
 		triCount := len(m.Positions) / 3
 		if indexed {
@@ -360,23 +364,34 @@ func AuditGameTopologyParts(parts []render3d.Mesh) scenecore2.GameTopologyInfo {
 			if v0 == v1 || v1 == v2 || v2 == v0 {
 				continue
 			}
-			edges[scenecore5.MakeMeshEdge(v0, v1)]++
-			edges[scenecore5.MakeMeshEdge(v1, v2)]++
-			edges[scenecore5.MakeMeshEdge(v2, v0)]++
+			for _, d := range [3][2]int{{v0, v1}, {v1, v2}, {v2, v0}} {
+				e := scenecore5.MakeMeshEdge(d[0], d[1])
+				edges[e]++
+				u := uses[e]
+				if d[0] == e.A {
+					u[0]++
+				} else {
+					u[1]++
+				}
+				uses[e] = u
+			}
 
 			if isSliverTriangle(pos[v0], pos[v1], pos[v2]) {
 				slivers++
 			}
 		}
+		for _, u := range uses {
+			if u[0]+u[1] > 2 && u[0] != u[1] {
+				nonManifold++
+			}
+		}
 	}
 
-	boundary, nonManifold := 0, 0
+	boundary := 0
 	valence := make([]int, len(pos))
 	for e, cnt := range edges {
 		if cnt == 1 {
 			boundary++
-		} else if cnt > 2 {
-			nonManifold++
 		}
 		// Exclude paired interior quad diagonals when counting quad-dominant vertex valence.
 		if _, isDiag := pairing.PairedDiagonals[e]; !isDiag {

@@ -378,18 +378,30 @@ func U32EdgeKey(a, b uint32) [2]uint32 {
 	return [2]uint32{b, a}
 }
 
-func CountEdges(tris [][3]uint32) (boundary, nonManifold int) {
-	counts := make(map[[2]uint32]int, len(tris)*3/2)
+// CountEdges counts the edges of tris that one triangle has and those more than two have, with the vertices of one number in at taken as one. An edge that as many triangles run along one way as the other does not count as non-manifold, as scenemesh.AuditGameTopologyParts does not: closed shells touch there, such as two planks of a crate, and each is manifold by itself.
+func CountEdges(tris [][3]uint32, at []uint32) (boundary, nonManifold int) {
+	uses := make(map[[2]uint32][2]int, len(tris)*3/2)
 	for _, t := range tris {
-		counts[U32EdgeKey(t[0], t[1])]++
-		counts[U32EdgeKey(t[1], t[2])]++
-		counts[U32EdgeKey(t[2], t[0])]++
+		for k := range 3 {
+			a, b := at[t[k]], at[t[(k+1)%3]]
+			if a == b {
+				continue
+			}
+			e := U32EdgeKey(a, b)
+			u := uses[e]
+			if a == e[0] {
+				u[0]++
+			} else {
+				u[1]++
+			}
+			uses[e] = u
+		}
 	}
-	for _, c := range counts {
-		switch {
-		case c == 1:
+	for _, u := range uses {
+		switch n := u[0] + u[1]; {
+		case n == 1:
 			boundary++
-		case c > 2:
+		case n > 2 && u[0] != u[1]:
 			nonManifold++
 		}
 	}

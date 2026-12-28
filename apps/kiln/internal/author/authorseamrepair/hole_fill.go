@@ -1,8 +1,10 @@
 package authorseamrepair
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -36,8 +38,10 @@ type HoleFillOptions struct {
 	MaxEdges int
 	// RecalcTangents regenerates glTF tangents on modified parts (or all parts when explicitly requested).
 	RecalcTangents bool
-	// Flip winds the caps the other way, facing into the mesh, with their normals reversed. A flipped cap runs each rim edge the same way as the face beside it, so BoundaryEdgesAfter still counts those edges as open.
+	// Flip winds the caps the other way, facing into the mesh, with their normals reversed. A flipped cap runs each rim edge the same way as the face beside it, which kiln check counts as an inconsistent edge rather than an open one.
 	Flip bool
+	// skipSheets leaves out the outline of a flat sheet, such as a leaf card, which a cap would only double.
+	skipSheets bool
 }
 
 // DefaultHoleFillOptions returns the default hole-filling settings.
@@ -66,7 +70,7 @@ func (o *HoleFillOptions) Normalize() error {
 	return nil
 }
 
-// HoleFillReport summarizes boundary loop detection and capping counts.
+// HoleFillReport summarizes boundary loop detection and capping counts. An edge is open when one triangle has it and no other part has an open edge there too, with vertices at one place in the world taken as one, so neither a UV or normal seam nor the border between two materials is a hole.
 type HoleFillReport struct {
 	Mode                string `json:"mode"`
 	MaxEdges            int    `json:"maxEdges"`
@@ -86,12 +90,12 @@ func HoleFillMesh(m render3d.Mesh, opts HoleFillOptions) (render3d.Mesh, HoleFil
 		return render3d.Mesh{}, HoleFillReport{}, err
 	}
 	sm := NewSeamMesh(m, nil, nil)
-	rep := hfillSeamMesh(&sm, opts)
+	rep := hfillParts([]*hfillPart{{sm: &sm}}, opts)
 	out, _, _ := sm.ToMesh()
 	return out, rep, nil
 }
 
-// HoleFillBuilt detects and caps open boundary loops on every visible drawable part of b in place.
+// HoleFillBuilt detects and caps the open boundary loops of the visible drawable parts of b together, in place: a loop that runs along several parts is capped once, in the part that has most of its edges.
 func HoleFillBuilt(b *scenemodel.Built, opts HoleFillOptions) (HoleFillReport, error) {
 	if b == nil {
 		return HoleFillReport{}, errors.New("holefill: nil built scene")
@@ -100,12 +104,7 @@ func HoleFillBuilt(b *scenemodel.Built, opts HoleFillOptions) (HoleFillReport, e
 		return HoleFillReport{}, err
 	}
 
-	total := HoleFillReport{
-		Mode:     opts.Mode,
-		MaxEdges: opts.MaxEdges,
-		Flip:     opts.Flip,
-	}
-
+	var parts []*hfillPart
 	for _, d := range b.Drawables {
 		if d == nil || (d.Node != nil && !authoruv.UvNodeChainVisible(d.Node)) {
 			continue
@@ -116,54 +115,80 @@ func HoleFillBuilt(b *scenemodel.Built, opts HoleFillOptions) (HoleFillReport, e
 				continue
 			}
 			sm := NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := hfillSeamMesh(&sm, opts)
-
-			if rep.TrianglesAdded > 0 || opts.RecalcTangents {
-				p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
-				if rep.VerticesAdded > 0 {
-					hfillPadMorphTargets(d, pi, len(p.Mesh.Positions))
-				}
-			}
-
-			total.HolesFound += rep.HolesFound
-			total.HolesFilled += rep.HolesFilled
-			total.HolesSkipped += rep.HolesSkipped
-			total.TrianglesAdded += rep.TrianglesAdded
-			total.VerticesAdded += rep.VerticesAdded
-			total.BoundaryEdgesBefore += rep.BoundaryEdgesBefore
-			total.BoundaryEdgesAfter += rep.BoundaryEdgesAfter
+			parts = append(parts, newHFillPart(&sm, d, pi))
 		}
 	}
+	rep := hfillParts(parts, opts)
+	for _, hp := range parts {
+		p := &hp.d.Parts[hp.pi]
+		added := len(hp.sm.Positions) > len(p.Mesh.Positions)
+		if added || opts.RecalcTangents {
+			p.Mesh, p.VertexColors, p.Skin = hp.sm.ToMesh()
+		}
+		if added {
+			hfillPadMorphTargets(hp.d, hp.pi, len(p.Mesh.Positions))
+		}
+	}
+	return rep, nil
+}
 
-	return total, nil
+// hfillPart is a mesh part whose holes are filled together with the parts around it.
+type hfillPart struct {
+	sm *authormeshchair.SeamMesh
+	d  *scenemodel.Drawable
+	pi int
+	// world places the part, nil where it stands as it is; toLocal is its inverse and mirrored says that it turns the winding round.
+	world, toLocal *math3d.Mat4
+	mirrored       bool
+}
+
+func newHFillPart(sm *authormeshchair.SeamMesh, d *scenemodel.Drawable, pi int) *hfillPart {
+	p := &hfillPart{sm: sm, d: d, pi: pi}
+	if d.Node == nil {
+		return p
+	}
+	wm := d.Node.WorldMatrix()
+	if inv, ok := wm.Inverse(); ok && wm != math3d.Mat4Identity() {
+		p.world, p.toLocal, p.mirrored = &wm, &inv, wm.Det() < 0
+	}
+	return p
+}
+
+func (p *hfillPart) level() int {
+	if p.d == nil {
+		return 0
+	}
+	return p.d.LODLevel()
+}
+
+func (p *hfillPart) worldPos(v uint32) math3d.Vec3 {
+	if p.world == nil {
+		return p.sm.Positions[v]
+	}
+	return p.world.TransformPoint(p.sm.Positions[v])
 }
 
 type hfillCellKey struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
 }
 
-type hfillEdgeKey struct {
-	A, B uint32 `json:"-" yaml:"-" xml:"-"`
-}
-
 type hfillCapEdge struct {
 	from     uint32
 	to       uint32
+	part     int
 	origFrom uint32
+	tri      int
 }
 
+// hfillLoopVert is a corner of a loop, the vertex origIdx of part, with the triangle beside the edge that leaves it.
 type hfillLoopVert struct {
-	cid     uint32
+	part    int
 	origIdx uint32
+	tri     int
 }
 
-type hfillSpatialGroups struct {
-	vertToGroup []uint32
-	groupPos    [][3]float64
-	groupRep    []uint32
-}
-
-func hfillGroupPositions(positions []math3d.Vec3) hfillSpatialGroups {
+// hfillGroupPositions numbers the places of positions, giving vertices within hfillPosWeldEps of each other one number.
+func hfillGroupPositions(positions []math3d.Vec3) []uint32 {
 	n := len(positions)
 	parent := make([]int, n)
 	for i := range n {
@@ -218,74 +243,67 @@ func hfillGroupPositions(positions []math3d.Vec3) hfillSpatialGroups {
 
 	rootToCID := make(map[int]uint32, n)
 	vertToGroup := make([]uint32, n)
-	var groupPos [][3]float64
-	var groupRep []uint32
-
-	for i, p := range positions {
+	for i := range positions {
 		r := find(i)
 		cid, ok := rootToCID[r]
 		if !ok {
-			cid = uint32(len(groupPos))
+			cid = uint32(len(rootToCID))
 			rootToCID[r] = cid
-			groupPos = append(groupPos, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
-			groupRep = append(groupRep, uint32(i))
 		}
 		vertToGroup[i] = cid
 	}
-
-	return hfillSpatialGroups{
-		vertToGroup: vertToGroup,
-		groupPos:    groupPos,
-		groupRep:    groupRep,
-	}
+	return vertToGroup
 }
 
-func hfillCollectBoundaryCapEdges(tris [][3]uint32, sg hfillSpatialGroups) ([]hfillCapEdge, int) {
-	heCount := make(map[hfillEdgeKey]int, len(tris)*3)
-	heOrigDest := make(map[hfillEdgeKey]uint32, len(tris)*3)
-
-	for _, t := range tris {
-		c0 := sg.vertToGroup[t[0]]
-		c1 := sg.vertToGroup[t[1]]
-		c2 := sg.vertToGroup[t[2]]
-		if c0 == c1 || c1 == c2 || c2 == c0 {
-			continue
+// hfillOpenEdges returns the edges only one triangle of its part has, where no other part has such an edge, turned round so a cap along them faces outward.
+func hfillOpenEdges(parts []*hfillPart) []hfillCapEdge {
+	var positions []math3d.Vec3
+	for _, p := range parts {
+		for v := range p.sm.Positions {
+			positions = append(positions, p.worldPos(uint32(v)))
 		}
-		edges := [3][2]uint32{{c0, c1}, {c1, c2}, {c2, c0}}
-		destOrig := [3]uint32{t[1], t[2], t[0]}
-		for i, e := range edges {
-			k := hfillEdgeKey{A: e[0], B: e[1]}
-			heCount[k]++
-			if _, exists := heOrigDest[k]; !exists {
-				heOrigDest[k] = destOrig[i]
+	}
+	groups := hfillGroupPositions(positions)
+
+	var open []hfillCapEdge
+	holders := map[[2]uint32]int{}
+	base := 0
+	for pi, p := range parts {
+		at := groups[base : base+len(p.sm.Positions)]
+		base += len(p.sm.Positions)
+		type use struct {
+			count int
+			edge  hfillCapEdge
+		}
+		uses := make(map[[2]uint32]use, len(p.sm.Tris)*3/2)
+		for ti, t := range p.sm.Tris {
+			if p.mirrored {
+				t[1], t[2] = t[2], t[1]
+			}
+			if at[t[0]] == at[t[1]] || at[t[1]] == at[t[2]] || at[t[2]] == at[t[0]] {
+				continue
+			}
+			for k := range 3 {
+				a, b := t[k], t[(k+1)%3]
+				key := authormeshchair.U32EdgeKey(at[a], at[b])
+				u := uses[key]
+				u.count++
+				u.edge = hfillCapEdge{from: at[b], to: at[a], part: pi, origFrom: b, tri: ti}
+				uses[key] = u
+			}
+		}
+		for key, u := range uses {
+			if u.count == 1 {
+				open = append(open, u.edge)
+				holders[key]++
 			}
 		}
 	}
-
-	var capEdges []hfillCapEdge
-	for k, cnt := range heCount {
-		if cnt <= 0 {
-			continue
-		}
-		opp := hfillEdgeKey{A: k.B, B: k.A}
-		if heCount[opp] == 0 {
-			// Reverse directed boundary half-edge (a -> b) to (b -> a) so cap winding is outward.
-			capEdges = append(capEdges, hfillCapEdge{
-				from:     k.B,
-				to:       k.A,
-				origFrom: heOrigDest[k],
-			})
-		}
-	}
-
-	sort.Slice(capEdges, func(i, j int) bool {
-		if capEdges[i].from != capEdges[j].from {
-			return capEdges[i].from < capEdges[j].from
-		}
-		return capEdges[i].to < capEdges[j].to
+	open = slices.DeleteFunc(open, func(e hfillCapEdge) bool { return holders[authormeshchair.U32EdgeKey(e.from, e.to)] > 1 })
+	slices.SortFunc(open, func(a, b hfillCapEdge) int {
+		return cmp.Or(cmp.Compare(a.from, b.from), cmp.Compare(a.to, b.to))
 	})
-
-	return capEdges, len(capEdges)
+	return open
 }
 
 func hfillExtractLoops(capEdges []hfillCapEdge) [][]hfillLoopVert {
@@ -317,7 +335,7 @@ func hfillExtractLoops(capEdges []hfillCapEdge) [][]hfillLoopVert {
 		for {
 			e := capEdges[eIdx]
 			posInPath[e.from] = len(pathVerts)
-			pathVerts = append(pathVerts, hfillLoopVert{cid: e.from, origIdx: e.origFrom})
+			pathVerts = append(pathVerts, hfillLoopVert{part: e.part, origIdx: e.origFrom, tri: e.tri})
 			pathEdges = append(pathEdges, eIdx)
 			used[eIdx] = true
 
@@ -335,7 +353,7 @@ func hfillExtractLoops(capEdges []hfillCapEdge) [][]hfillLoopVert {
 				break
 			}
 
-			// Pick next unused outgoing edge deterministically; prefer closing directly back to startVert.
+			// Pick next unused outgoing edge deterministically; prefer closing directly back to startVert, then staying in the same part.
 			nextEdge := -1
 			for _, cand := range outEdges[nextVert] {
 				if used[cand] || dead[cand] {
@@ -345,7 +363,7 @@ func hfillExtractLoops(capEdges []hfillCapEdge) [][]hfillLoopVert {
 					nextEdge = cand
 					break
 				}
-				if nextEdge < 0 {
+				if nextEdge < 0 || capEdges[nextEdge].part != e.part && capEdges[cand].part == e.part {
 					nextEdge = cand
 				}
 			}
@@ -364,69 +382,133 @@ func hfillExtractLoops(capEdges []hfillCapEdge) [][]hfillLoopVert {
 	return loops
 }
 
-func hfillSeamMesh(sm *authormeshchair.SeamMesh, opts HoleFillOptions) HoleFillReport {
-	rep := HoleFillReport{
-		Mode:     opts.Mode,
-		MaxEdges: opts.MaxEdges,
-		Flip:     opts.Flip,
+// hfillParts caps the holes of parts together, the parts of each LOD level apart from those of the others, which lie in the same place.
+func hfillParts(parts []*hfillPart, opts HoleFillOptions) HoleFillReport {
+	rep := HoleFillReport{Mode: opts.Mode, MaxEdges: opts.MaxEdges, Flip: opts.Flip}
+	byLevel := map[int][]*hfillPart{}
+	for _, p := range parts {
+		byLevel[p.level()] = append(byLevel[p.level()], p)
 	}
-	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
-		return rep
-	}
-
-	sg := hfillGroupPositions(sm.Positions)
-	capEdges, beforeCount := hfillCollectBoundaryCapEdges(sm.Tris, sg)
-	rep.BoundaryEdgesBefore = beforeCount
-
-	loops := hfillExtractLoops(capEdges)
-	rep.HolesFound = len(loops)
-
-	vertsBefore := len(sm.Positions)
-	trisBefore := len(sm.Tris)
-
-	for _, loop := range loops {
-		if opts.MaxEdges > 0 && len(loop) > opts.MaxEdges {
-			rep.HolesSkipped++
-			continue
-		}
-		added := hfillCapLoop(sm, loop, sg, opts.Mode, opts.Flip)
-		if added > 0 {
+	for _, level := range slices.Sorted(maps.Keys(byLevel)) {
+		ps := byLevel[level]
+		open := hfillOpenEdges(ps)
+		rep.BoundaryEdgesBefore += len(open)
+		added := 0
+		for _, loop := range hfillExtractLoops(open) {
+			if opts.skipSheets && hfillSheetOutline(ps, loop) {
+				continue
+			}
+			rep.HolesFound++
+			if opts.MaxEdges > 0 && len(loop) > opts.MaxEdges {
+				rep.HolesSkipped++
+				continue
+			}
+			verts, tris := hfillCapLoop(ps, loop, opts.Mode, opts.Flip)
+			if tris == 0 {
+				rep.HolesSkipped++
+				continue
+			}
 			rep.HolesFilled++
+			rep.VerticesAdded += verts
+			added += tris
+		}
+		rep.TrianglesAdded += added
+		if added > 0 {
+			open = hfillOpenEdges(ps)
+		}
+		rep.BoundaryEdgesAfter += len(open)
+	}
+	if opts.RecalcTangents {
+		for _, p := range parts {
+			hfillRefreshTangents(p.sm)
 		}
 	}
-
-	rep.VerticesAdded = len(sm.Positions) - vertsBefore
-	rep.TrianglesAdded = len(sm.Tris) - trisBefore
-
-	if rep.TrianglesAdded > 0 {
-		sgAfter := hfillGroupPositions(sm.Positions)
-		_, afterCount := hfillCollectBoundaryCapEdges(sm.Tris, sgAfter)
-		rep.BoundaryEdgesAfter = afterCount
-	} else {
-		rep.BoundaryEdgesAfter = rep.BoundaryEdgesBefore
-	}
-
-	if opts.RecalcTangents {
-		hfillRefreshTangents(sm)
-	}
-
 	return rep
 }
 
-func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSpatialGroups, mode string, flip bool) int {
+// hfillSheetOutline reports whether loop runs round a flat sheet: the triangles along it all lie in the plane a cap would, facing the other way. A hole in a flat wall has them facing the same way.
+func hfillSheetOutline(parts []*hfillPart, loop []hfillLoopVert) bool {
+	pts := make([][3]float64, len(loop))
+	for i, lv := range loop {
+		pts[i] = hfillVec64(parts[lv.part].worldPos(lv.origIdx))
+	}
+	n := hfillNewellNormal(pts)
+	for _, lv := range loop {
+		p := parts[lv.part]
+		t := p.sm.Tris[lv.tri]
+		tn, _ := authormeshchair.TriNormal64(p.worldPos(t[0]), p.worldPos(t[1]), p.worldPos(t[2]))
+		facing := hfillDot3(n, tn)
+		if p.mirrored {
+			facing = -facing
+		}
+		if facing > -0.9999 {
+			return false
+		}
+	}
+	return true
+}
+
+func hfillVec64(p math3d.Vec3) [3]float64 {
+	return [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+}
+
+// hfillFlatLoop reports whether pts all lie on one line, as the rim of a crack does where one side has a vertex the other lacks, so there is no hole to see and a cap would have no area.
+func hfillFlatLoop(pts [][3]float64) bool {
+	sub := func(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+	var axis [3]float64
+	for _, p := range pts {
+		if d := sub(p, pts[0]); hfillDot3(d, d) > hfillDot3(axis, axis) {
+			axis = d
+		}
+	}
+	for _, p := range pts {
+		if c := authormeshchair.Cross64(axis, sub(p, pts[0])); 0.5*math.Sqrt(hfillDot3(c, c)) > authormeshchair.DefaultSeamCleanAreaEpsilon {
+			return false
+		}
+	}
+	return true
+}
+
+// hfillCapLoop caps loop in the part that has most of its edges and returns the vertices and triangles added.
+func hfillCapLoop(parts []*hfillPart, loop []hfillLoopVert, mode string, flip bool) (vertsAdded, trisAdded int) {
 	k := len(loop)
 	if k < 3 {
-		return 0
+		return 0, 0
+	}
+	held := map[int]int{}
+	owner := loop[0].part
+	for _, lv := range loop {
+		held[lv.part]++
+	}
+	for pi, n := range held {
+		if n > held[owner] || n == held[owner] && pi < owner {
+			owner = pi
+		}
+	}
+	part := parts[owner]
+	sm := part.sm
+	if part.mirrored {
+		loop = slices.Clone(loop)
+		slices.Reverse(loop)
 	}
 
 	pts := make([][3]float64, k)
 	var center [3]float64
 	for i, lv := range loop {
-		p := sg.groupPos[lv.cid]
-		pts[i] = p
-		center[0] += p[0]
-		center[1] += p[1]
-		center[2] += p[2]
+		p := parts[lv.part].sm.Positions[lv.origIdx]
+		if lv.part != owner {
+			p = parts[lv.part].worldPos(lv.origIdx)
+			if part.toLocal != nil {
+				p = part.toLocal.TransformPoint(p)
+			}
+		}
+		pts[i] = hfillVec64(p)
+		center[0] += pts[i][0]
+		center[1] += pts[i][1]
+		center[2] += pts[i][2]
+	}
+	if hfillFlatLoop(pts) {
+		return 0, 0
 	}
 	invK := 1.0 / float64(k)
 	center[0] *= invK
@@ -445,18 +527,8 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 		u := hfillDot3(rel, tangentU)
 		v := hfillDot3(rel, tangentV)
 		uv2d[i] = [2]float64{u, v}
-		if u < minU {
-			minU = u
-		}
-		if u > maxU {
-			maxU = u
-		}
-		if v < minV {
-			minV = v
-		}
-		if v > maxV {
-			maxV = v
-		}
+		minU, maxU = min(minU, u), max(maxU, u)
+		minV, maxV = min(minV, v), max(maxV, v)
 	}
 	span := math.Max(maxU-minU, maxV-minV)
 	if span < 1e-9 {
@@ -470,21 +542,28 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 		n32 = n32.Neg()
 		t32.W = -1
 	}
-	trisBefore := len(sm.Tris)
+	vertsBefore, trisBefore := len(sm.Positions), len(sm.Tris)
 
 	// Emit dedicated cap perimeter vertices so existing mesh normals, UVs and tangents stay untouched.
 	capVerts := make([]uint32, k)
 	origVerts := make([]uint32, k)
 	for i, lv := range loop {
 		origVerts[i] = lv.origIdx
+		if lv.part != owner {
+			origVerts[i] = hfillNearestOwn(loop, pts, owner, i)
+		}
 		uv := math3d.Vec2{
 			X: float32((uv2d[i][0] - minU) / span),
 			Y: float32((uv2d[i][1] - minV) / span),
 		}
-		capVerts[i] = hfillAppendCapVertex(sm, lv.origIdx, pts[i], n32, uv, t32)
+		capVerts[i] = hfillAppendCapVertex(sm, origVerts[i], pts[i], n32, uv, t32)
+		// A vertex of another part of the same skinned object has joints and weights of its own to follow.
+		if from := parts[lv.part]; lv.part != owner && from.d == part.d && sm.Skin != nil && from.sm.Skin != nil {
+			sm.Skin.Joints[capVerts[i]] = from.sm.Skin.Joints[lv.origIdx]
+			sm.Skin.Weights[capVerts[i]] = from.sm.Skin.Weights[lv.origIdx]
+		}
 	}
 
-	added := 0
 	switch mode {
 	case HoleFillModeFan:
 		centerUV := math3d.Vec2{
@@ -496,13 +575,10 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 			a := capVerts[i]
 			b := capVerts[(i+1)%k]
 			sm.Tris = append(sm.Tris, [3]uint32{centerIdx, a, b})
-			added++
 		}
 	default: // earclip
-		tris := hfillEarClip2D(uv2d)
-		for _, t := range tris {
+		for _, t := range hfillSplitSlivers(uv2d, hfillEarClip2D(uv2d)) {
 			sm.Tris = append(sm.Tris, [3]uint32{capVerts[t[0]], capVerts[t[1]], capVerts[t[2]]})
-			added++
 		}
 	}
 	if flip {
@@ -511,7 +587,19 @@ func hfillCapLoop(sm *authormeshchair.SeamMesh, loop []hfillLoopVert, sg hfillSp
 		}
 	}
 
-	return added
+	return len(sm.Positions) - vertsBefore, len(sm.Tris) - trisBefore
+}
+
+// hfillNearestOwn returns the vertex of owner on loop nearest to its corner i, whose attributes a cap vertex there takes.
+func hfillNearestOwn(loop []hfillLoopVert, pts [][3]float64, owner, i int) uint32 {
+	best, bestSq := uint32(0), math.Inf(1)
+	for j, lv := range loop {
+		d := [3]float64{pts[j][0] - pts[i][0], pts[j][1] - pts[i][1], pts[j][2] - pts[i][2]}
+		if dSq := hfillDot3(d, d); lv.part == owner && dSq < bestSq {
+			best, bestSq = lv.origIdx, dSq
+		}
+	}
+	return best
 }
 
 func hfillAppendCapVertex(sm *authormeshchair.SeamMesh, origIdx uint32, pos [3]float64, normal math3d.Vec3, uv math3d.Vec2, tangent math3d.Vec4) uint32 {
@@ -781,6 +869,45 @@ func hfillEarClip2D(pts [][2]float64) [][3]int {
 	}
 
 	tris = append(tris, [3]int{ring[0], ring[1], ring[2]})
+	return tris
+}
+
+// hfillSplitSlivers rids tris, a triangulation of the polygon pts, of the triangles without area that ear clipping leaves where three corners lie on one line: the corner between the other two moves to the triangle across the long side, which it splits.
+func hfillSplitSlivers(pts [][2]float64, tris [][3]int) [][3]int {
+	for range len(tris) {
+		split := false
+		for i, t := range tris {
+			if math.Abs(hfillCross2D(pts[t[0]], pts[t[1]], pts[t[2]])) > hfillCrossEps {
+				continue
+			}
+			for k := range 3 {
+				a, b, mid := t[k], t[(k+1)%3], t[(k+2)%3]
+				if (pts[a][0]-pts[mid][0])*(pts[b][0]-pts[mid][0])+(pts[a][1]-pts[mid][1])*(pts[b][1]-pts[mid][1]) >= 0 {
+					continue
+				}
+				for j, o := range tris {
+					for q := range 3 {
+						if o[q] != b || o[(q+1)%3] != a {
+							continue
+						}
+						far := o[(q+2)%3]
+						tris[i], tris[j] = [3]int{b, mid, far}, [3]int{mid, a, far}
+						split = true
+					}
+					if split {
+						break
+					}
+				}
+				break
+			}
+			if split {
+				break
+			}
+		}
+		if !split {
+			break
+		}
+	}
 	return tris
 }
 

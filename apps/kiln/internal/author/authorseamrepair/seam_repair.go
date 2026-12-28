@@ -68,13 +68,12 @@ func RepairMeshSeams(m render3d.Mesh, opts authormeshchair.SeamRepairOptions) (r
 		return render3d.Mesh{}, authormeshchair.SeamRepairReport{}, err
 	}
 	sm := NewSeamMesh(m, nil, nil)
-	rep := repairSeamMesh(&sm, opts)
-	rep.Parts = 1
+	rep := repairSeamParts([]*hfillPart{{sm: &sm}}, opts)
 	out, _, _ := sm.ToMesh()
 	return out, rep, nil
 }
 
-// RepairBuiltSeams runs the configured seam-repair passes on every visible drawable part of b in place.
+// RepairBuiltSeams runs the configured seam-repair passes on every visible drawable part of b in place, filling the holes of all of them together as HoleFillBuilt does, so a border between two materials is none.
 func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOptions) (authormeshchair.SeamRepairReport, error) {
 	if b == nil {
 		return authormeshchair.SeamRepairReport{}, errors.New("seam: nil built scene")
@@ -82,7 +81,7 @@ func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOption
 	if err := opts.Normalize(); err != nil {
 		return authormeshchair.SeamRepairReport{}, err
 	}
-	var total authormeshchair.SeamRepairReport
+	var parts []*hfillPart
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
@@ -93,105 +92,97 @@ func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOption
 				continue
 			}
 			sm := NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := repairSeamMesh(&sm, opts)
-			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
-
-			total.Parts++
-			total.Before.Vertices += rep.Before.Vertices
-			total.Before.Triangles += rep.Before.Triangles
-			total.Before.BoundaryEdges += rep.Before.BoundaryEdges
-			total.Before.NonManifoldEdges += rep.Before.NonManifoldEdges
-			total.After.Vertices += rep.After.Vertices
-			total.After.Triangles += rep.After.Triangles
-			total.After.BoundaryEdges += rep.After.BoundaryEdges
-			total.After.NonManifoldEdges += rep.After.NonManifoldEdges
-			total.WeldedVertices += rep.WeldedVertices
-			total.DegenerateRemoved += rep.DegenerateRemoved
-			total.DuplicateFacesRemoved += rep.DuplicateFacesRemoved
-			total.LooseVerticesRemoved += rep.LooseVerticesRemoved
-			total.HolesFilled += rep.HolesFilled
-			total.FillTriangles += rep.FillTriangles
-			total.FlippedFaces += rep.FlippedFaces
-			total.HardEdgesSplit += rep.HardEdgesSplit
+			parts = append(parts, newHFillPart(&sm, d, pi))
 		}
 	}
-	return total, nil
+	rep := repairSeamParts(parts, opts)
+	for _, hp := range parts {
+		p := &hp.d.Parts[hp.pi]
+		p.Mesh, p.VertexColors, p.Skin = hp.sm.ToMesh()
+	}
+	return rep, nil
 }
 
-func repairSeamMesh(sm *authormeshchair.SeamMesh, opts authormeshchair.SeamRepairOptions) authormeshchair.SeamRepairReport {
-	var rep authormeshchair.SeamRepairReport
-	rep.Before = measureSeamMetrics(sm)
-
-	if opts.Weld {
-		welded, collapsed := weldSeamVertices(sm, opts.WeldEpsilon, opts.KeepUVSeams)
-		rep.WeldedVertices += welded
-		rep.DegenerateRemoved += collapsed
+func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions) authormeshchair.SeamRepairReport {
+	rep := authormeshchair.SeamRepairReport{Parts: len(parts)}
+	add := func(m *authormeshchair.SeamMetrics, sm *authormeshchair.SeamMesh) {
+		n := measureSeamMetrics(sm)
+		m.Vertices += n.Vertices
+		m.Triangles += n.Triangles
+		m.BoundaryEdges += n.BoundaryEdges
+		m.NonManifoldEdges += n.NonManifoldEdges
 	}
-
-	if opts.Clean {
-		degen, dup, loose := cleanSeamMesh(sm, opts.CleanAreaEps)
-		rep.DegenerateRemoved += degen
-		rep.DuplicateFacesRemoved += dup
-		rep.LooseVerticesRemoved += loose
-	}
-
-	// Track original orientations across winding passes so FlippedFaces reflects net flips of pre-existing faces.
-	preWindingTris := slices.Clone(sm.Tris)
-	preWindingCount := len(preWindingTris)
-
-	if opts.RecalcNormals && opts.FillHoles {
-		// Propagate consistent winding before hole fill so boundary loops have coherent orientation.
-		propagateWinding(sm)
+	// preWinding holds the triangles before the winding passes, so FlippedFaces counts the net flips of the faces that were there.
+	preWinding := make([][][3]uint32, len(parts))
+	for i, p := range parts {
+		sm := p.sm
+		add(&rep.Before, sm)
+		if opts.Weld {
+			welded, collapsed := weldSeamVertices(sm, opts.WeldEpsilon, opts.KeepUVSeams)
+			rep.WeldedVertices += welded
+			rep.DegenerateRemoved += collapsed
+		}
+		if opts.Clean {
+			degen, dup, loose := cleanSeamMesh(sm, opts.CleanAreaEps)
+			rep.DegenerateRemoved += degen
+			rep.DuplicateFacesRemoved += dup
+			rep.LooseVerticesRemoved += loose
+		}
+		preWinding[i] = slices.Clone(sm.Tris)
+		if opts.RecalcNormals && opts.FillHoles {
+			// Propagate consistent winding before hole fill so boundary loops have coherent orientation.
+			propagateWinding(sm)
+		}
 	}
 
 	if opts.FillHoles {
-		holes, fills := fillSeamHoles(sm, opts.MaxHoleEdges)
-		rep.HolesFilled += holes
-		rep.FillTriangles += fills
+		fill := hfillParts(parts, HoleFillOptions{Mode: HoleFillModeEarClip, MaxEdges: opts.MaxHoleEdges, skipSheets: true})
+		rep.HolesFilled = fill.HolesFilled
+		rep.FillTriangles = fill.TrianglesAdded
 	}
 
-	if opts.RecalcNormals {
-		if !opts.FillHoles {
+	for i, p := range parts {
+		sm := p.sm
+		if opts.RecalcNormals {
 			propagateWinding(sm)
-		} else {
-			// Re-verify winding consistency including newly added fill triangles.
-			propagateWinding(sm)
-		}
-		ensureOutwardClosedShells(sm)
-		for i := range preWindingCount {
-			if i < len(sm.Tris) && !authormeshchair.SameTriWinding(preWindingTris[i], sm.Tris[i]) {
-				rep.FlippedFaces++
+			ensureOutwardClosedShells(sm)
+			for ti, t := range preWinding[i] {
+				if ti < len(sm.Tris) && !authormeshchair.SameTriWinding(t, sm.Tris[ti]) {
+					rep.FlippedFaces++
+				}
+			}
+			if !opts.WeightedNormals {
+				RecomputeSmoothNormals(sm)
+				if opts.Weld && opts.KeepUVSeams {
+					smoothAcrossSeams(sm)
+				}
 			}
 		}
-		if !opts.WeightedNormals {
-			RecomputeSmoothNormals(sm)
+		if opts.WeightedNormals {
+			rep.HardEdgesSplit += ComputeWeightedNormals(sm, opts.HardAngleDeg, opts.WeightMode, opts.WeightPower)
 		}
-	}
 
-	if opts.WeightedNormals {
-		rep.HardEdgesSplit += ComputeWeightedNormals(sm, opts.HardAngleDeg, opts.WeightMode, opts.WeightPower)
-	}
-
-	// Refresh or drop tangents if normals were rebuilt so tangent buffers stay consistent.
-	if (opts.RecalcNormals || opts.WeightedNormals) && len(sm.Tangents) > 0 {
-		if len(sm.Uvs) == len(sm.Positions) && len(sm.Normals) == len(sm.Positions) {
-			tmp, _, _ := sm.ToMesh()
-			if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.Positions) {
-				sm.Tangents = tmp.Tangents
+		// Refresh or drop tangents if normals were rebuilt so tangent buffers stay consistent.
+		if (opts.RecalcNormals || opts.WeightedNormals) && len(sm.Tangents) > 0 {
+			if len(sm.Uvs) == len(sm.Positions) && len(sm.Normals) == len(sm.Positions) {
+				tmp, _, _ := sm.ToMesh()
+				if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.Positions) {
+					sm.Tangents = tmp.Tangents
+				} else {
+					sm.Tangents = nil
+				}
 			} else {
 				sm.Tangents = nil
 			}
-		} else {
-			sm.Tangents = nil
 		}
+		add(&rep.After, sm)
 	}
-
-	rep.After = measureSeamMetrics(sm)
 	return rep
 }
 
+// measureSeamMetrics counts edges with the vertices at one place taken as one, as kiln check does, so a UV or normal seam is no open edge.
 func measureSeamMetrics(sm *authormeshchair.SeamMesh) authormeshchair.SeamMetrics {
-	boundary, nonManifold := authormeshchair.CountEdges(sm.Tris)
+	boundary, nonManifold := authormeshchair.CountEdges(sm.Tris, hfillGroupPositions(sm.Positions))
 	return authormeshchair.SeamMetrics{
 		Vertices:         len(sm.Positions),
 		Triangles:        len(sm.Tris),
@@ -200,7 +191,7 @@ func measureSeamMetrics(sm *authormeshchair.SeamMesh) authormeshchair.SeamMetric
 	}
 }
 
-// weldSeamVertices merges vertices within eps using spatial hashing while optionally preserving UV seams.
+// weldSeamVertices merges vertices within eps using spatial hashing while optionally preserving UV seams, whose vertices then stay apart but move to one place, so no crack is left along them.
 func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams bool) (welded, collapsedTris int) {
 	n := len(sm.Positions)
 	if n == 0 {
@@ -229,7 +220,7 @@ func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams boo
 	for i := range n {
 		p := sm.Positions[i]
 		c := cellOf(p)
-		best := -1
+		best, near := -1, -1
 		if eps <= 0 {
 			for _, outIdx := range grid[c] {
 				srcIdx := keepOrder[outIdx]
@@ -255,6 +246,9 @@ func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams boo
 							if authormeshchair.Vec3DistSq64(sm.Positions[srcIdx], p) > epsSq {
 								continue
 							}
+							if near < 0 || int(outIdx) < near {
+								near = int(outIdx)
+							}
 							if hasUV && authormeshchair.Vec2DistSq64(sm.Uvs[srcIdx], sm.Uvs[i]) > uvEpsSq {
 								continue
 							}
@@ -271,6 +265,10 @@ func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams boo
 			remap[i] = uint32(best)
 			welded++
 			continue
+		}
+		if near >= 0 {
+			sm.Positions[i] = sm.Positions[keepOrder[near]]
+			c = cellOf(sm.Positions[i])
 		}
 		outIdx := uint32(len(keepOrder))
 		remap[i] = outIdx
@@ -507,124 +505,6 @@ func ensureOutwardClosedShells(sm *authormeshchair.SeamMesh) {
 	}
 }
 
-// fillSeamHoles detects open boundary edge loops up to maxHoleEdges and caps them via ear-clipping or centroid fan.
-func fillSeamHoles(sm *authormeshchair.SeamMesh, maxHoleEdges int) (holesFilled, fillTris int) {
-	if len(sm.Tris) == 0 || maxHoleEdges < 3 {
-		return 0, 0
-	}
-
-	edgeCount := make(map[[2]uint32]int, len(sm.Tris)*3/2)
-	existingTris := make(map[[3]uint32]struct{}, len(sm.Tris))
-	for _, t := range sm.Tris {
-		existingTris[authormeshchair.SortedTriKey(t)] = struct{}{}
-		edgeCount[authormeshchair.U32EdgeKey(t[0], t[1])]++
-		edgeCount[authormeshchair.U32EdgeKey(t[1], t[2])]++
-		edgeCount[authormeshchair.U32EdgeKey(t[2], t[0])]++
-	}
-
-	// Collect directed hole boundary edges (opposite direction to bordering triangle edge).
-	outgoing := make(map[uint32][]uint32)
-	for _, t := range sm.Tris {
-		for k := range 3 {
-			a, b := t[k], t[(k+1)%3]
-			if edgeCount[authormeshchair.U32EdgeKey(a, b)] == 1 {
-				outgoing[b] = append(outgoing[b], a)
-			}
-		}
-	}
-	if len(outgoing) == 0 {
-		return 0, 0
-	}
-
-	starts := make([]uint32, 0, len(outgoing))
-	for u := range outgoing {
-		slices.Sort(outgoing[u])
-		starts = append(starts, u)
-	}
-	slices.Sort(starts)
-
-	usedEdge := make(map[[2]uint32]bool)
-	var loops [][]uint32
-
-	for _, start := range starts {
-		for _, firstNext := range outgoing[start] {
-			if usedEdge[[2]uint32{start, firstNext}] {
-				continue
-			}
-			loop := []uint32{start}
-			inLoop := map[uint32]int{start: 0}
-			usedEdge[[2]uint32{start, firstNext}] = true
-			curr := firstNext
-			closed := false
-			for len(loop) <= maxHoleEdges+1 {
-				if curr == start {
-					closed = true
-					break
-				}
-				if _, seen := inLoop[curr]; seen {
-					// Pinch / figure-8 loop; stop walking.
-					break
-				}
-				inLoop[curr] = len(loop)
-				loop = append(loop, curr)
-
-				nxt := uint32(0)
-				found := false
-				for _, cand := range outgoing[curr] {
-					if !usedEdge[[2]uint32{curr, cand}] {
-						nxt = cand
-						found = true
-						break
-					}
-				}
-				if !found {
-					break
-				}
-				usedEdge[[2]uint32{curr, nxt}] = true
-				curr = nxt
-			}
-			if closed && len(loop) >= 3 && len(loop) <= maxHoleEdges {
-				loops = append(loops, loop)
-			}
-		}
-	}
-
-	for _, loop := range loops {
-		newTris, ok := authormeshchair.EarClipLoop(sm.Positions, loop, existingTris)
-		if !ok {
-			// Skip if capping a 3-edge loop would duplicate an existing face (single-triangle open sheet).
-			if len(loop) == 3 {
-				if _, dup := existingTris[authormeshchair.SortedTriKey([3]uint32{loop[0], loop[1], loop[2]})]; dup {
-					continue
-				}
-			}
-			// Fallback: centroid fan.
-			nvec := authormeshchair.LoopNewellNormal(sm.Positions, loop)
-			fallbackNorm := math3d.Vec3{X: float32(nvec[0]), Y: float32(nvec[1]), Z: float32(nvec[2])}
-			if fallbackNorm.X*fallbackNorm.X+fallbackNorm.Y*fallbackNorm.Y+fallbackNorm.Z*fallbackNorm.Z < 1e-12 {
-				fallbackNorm = math3d.Vec3{Y: 1}
-			}
-			centerIdx := sm.InternalAppendAveragedVertex(loop, fallbackNorm)
-			newTris = make([][3]uint32, 0, len(loop))
-			for i := range loop {
-				a := loop[i]
-				b := loop[(i+1)%len(loop)]
-				newTris = append(newTris, [3]uint32{a, b, centerIdx})
-			}
-		}
-		if len(newTris) == 0 {
-			continue
-		}
-		for _, t := range newTris {
-			sm.Tris = append(sm.Tris, t)
-			existingTris[authormeshchair.SortedTriKey(t)] = struct{}{}
-		}
-		holesFilled++
-		fillTris += len(newTris)
-	}
-	return holesFilled, fillTris
-}
-
 // recomputeSmoothNormals computes area-weighted smooth vertex normals without splitting edges.
 func RecomputeSmoothNormals(sm *authormeshchair.SeamMesh) {
 	n := len(sm.Positions)
@@ -648,6 +528,27 @@ func RecomputeSmoothNormals(sm *authormeshchair.SeamMesh) {
 		} else {
 			sm.Normals[i] = math3d.Vec3{Y: 1}
 		}
+	}
+}
+
+// smoothAcrossSeams recomputes smooth normals with the vertices at one place taken as one, so UV seams do not show in the shading.
+func smoothAcrossSeams(sm *authormeshchair.SeamMesh) {
+	at := authormeshchair.BuildPositionIDs(sm.Positions)
+	first := map[uint32]uint32{}
+	for i, p := range at {
+		if _, ok := first[p]; !ok {
+			first[p] = uint32(i)
+		}
+	}
+	whole := authormeshchair.SeamMesh{Positions: sm.Positions, Tris: slices.Clone(sm.Tris)}
+	for i := range whole.Tris {
+		for k, v := range whole.Tris[i] {
+			whole.Tris[i][k] = first[at[v]]
+		}
+	}
+	RecomputeSmoothNormals(&whole)
+	for i, p := range at {
+		sm.Normals[i] = whole.Normals[first[p]]
 	}
 }
 

@@ -13,8 +13,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func makeCLIOpenCube() render3d.Mesh {
@@ -164,4 +167,45 @@ func TestCapCLI(t *testing.T) {
 	if code := cliassetgraph.Run([]string{"cap", inPath, "-max-edges", "-1", "-o", outEar}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("negative max-edges exit=%d, want ExitUsage", code)
 	}
+}
+
+// TestCapModelOfSeveralMaterials holds that cap finds no hole where kiln check -require-whole-watertight finds none: the border between two materials is not open.
+func TestCapModelOfSeveralMaterials(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "capped.glb")
+	run := func(args ...string) []byte {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s%s", args, code, stdout.String(), stderr.String())
+		}
+		return stdout.Bytes()
+	}
+	// A sphere cut in two materials along its equator, each half open where the other goes on.
+	ball := clitest2.MakeCLILODSphereMesh(16, 24, 1)
+	half := len(ball.Indices) / 6 * 3
+	lower := ball
+	lower.Indices, ball.Indices = ball.Indices[half:], ball.Indices[:half]
+	root, node := scene3d.NewNode("root"), scene3d.NewNode("ball")
+	root.AddChild(node)
+	built := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"ball": node}, Drawables: []*scenemodel.Drawable{{Object: "ball", Node: node, Parts: []scenemodel.Part{
+		{Mesh: ball, Material: scenemodel.Material{Name: "red", BaseColor: math3d.Vec4{X: 1, W: 1}}},
+		{Mesh: lower, MeshID: 1, MaterialID: 1, Material: scenemodel.Material{Name: "blue", BaseColor: math3d.Vec4{Z: 1, W: 1}}},
+	}}}}
+	glb, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(in, glb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("check", "-require-whole-watertight", in)
+	var doc clirestored.CapResult
+	if err := json.Unmarshal(run("cap", "-o", out, "-json", in), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.HolesFound != 0 || doc.TrianglesAdded != 0 || doc.BoundaryEdgesBefore != 0 {
+		t.Errorf("report %+v, want no hole", doc.HoleFillReport)
+	}
+	run("check", "-require-whole-watertight", out)
 }

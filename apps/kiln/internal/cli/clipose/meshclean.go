@@ -27,7 +27,7 @@ import (
 var MeshcleanCommand = &cliassemble2.Command{
 	Name:    "meshclean",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across seams, fills holes, orients every face outward and computes face-weighted normals",
+	Summary: "Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across hard edges, fills holes, orients every face outward and computes face-weighted normals",
 	Define:  defineMeshClean,
 }
 
@@ -73,7 +73,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-cleaned.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.BoolVar(&all, "all", false, "repair everything in one pass: weld across hard edges and UV seams, drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out")
+	fs.BoolVar(&all, "all", false, "repair everything in one pass: weld across hard edges (and UV seams with -ignore-seams, which leaves textured faces without UV area), drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out")
 	fs.Float64Var(&weld, "weld-tol", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
 	fs.Float64Var(&uvEps, "uv-tol", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
 	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld-tol")
@@ -89,7 +89,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&fixNormals, "fix-normals", false, "replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest")
 	fs.BoolVar(&fixNaN, "fix-nan", false, "set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes")
 	fs.BoolVar(&fixTangents, "fix-tangents", false, "make existing tangents unit length and perpendicular to their normals, with w -1 or +1")
-	fs.BoolVar(&fillHoles, "fill-holes", false, "find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; needs -all or -ignore-seams, as a mesh split at its seams is open around every face; kiln cap fills with more control")
+	fs.BoolVar(&fillHoles, "fill-holes", false, "find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; hard edges, UV seams and the borders between materials are no holes; kiln cap fills with more control")
 	fs.IntVar(&maxHoleEdges, "max-hole-edges", authormeshchair.DefaultSeamMaxHoleEdges, "largest boundary edge count `N` of a hole that -fill-holes fills")
 	fs.BoolVar(&orient, "orient", false, "give the faces of each connected shell one winding, turn closed shells outward and recompute smooth normals, where -fix-winding only flips shells that are inside out as a whole")
 	fs.BoolVar(&weightedNormals, "weighted-normals", false, "compute Blender-style face-weighted vertex normals, splitting edges sharper than -hard-angle")
@@ -138,11 +138,9 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 					return clicore.Usagef("-%s cannot be combined with -all, which welds, cleans, winds and shades the mesh its own way; leave -all out and name the passes to choose them one by one", name)
 				}
 			}
-			for name, on := range map[string]*bool{"ignore-seams": &ignoreSeams, "fill-holes": &fillHoles, "orient": &orient, "weighted-normals": &weightedNormals} {
+			for name, on := range map[string]*bool{"fill-holes": &fillHoles, "orient": &orient, "weighted-normals": &weightedNormals} {
 				*on = *on || !clicore.FlagSet(fs, name)
 			}
-		} else if fillHoles && (!ignoreSeams || weld == 0) {
-			return clicore.Usagef("-fill-holes needs -all, or -ignore-seams and a -weld-tol above 0: a mesh split at its hard edges and UV seams has an open edge loop around every face")
 		}
 
 		inPath := args[0]

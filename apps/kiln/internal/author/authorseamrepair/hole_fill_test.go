@@ -429,8 +429,8 @@ func TestHoleFillFlipFacesInward(t *testing.T) {
 		if err != nil {
 			t.Fatalf("HoleFillMesh(%s, flip): %v", mode, err)
 		}
-		// The flipped cap's rim edges run the same way as the walls beside them, so the directed boundary count keeps all 4.
-		if !rep.Flip || rep.HolesFilled != 1 || rep.BoundaryEdgesAfter != 4 {
+		// The flipped cap's rim edges run the same way as the walls beside them, which is inconsistent winding and no open edge.
+		if !rep.Flip || rep.HolesFilled != 1 || rep.BoundaryEdgesAfter != 0 {
 			t.Fatalf("%s flip report = %+v", mode, rep)
 		}
 		for i := origVerts; i < len(out.Normals); i++ {
@@ -446,6 +446,90 @@ func TestHoleFillFlipFacesInward(t *testing.T) {
 			if n := b.Sub(a).Cross(c.Sub(a)); n.Y >= 0 {
 				t.Fatalf("%s flipped cap triangle %d geometric normal = %+v, want -Y", mode, tri, n)
 			}
+		}
+	}
+}
+
+// hfillSplitParts returns m, placed by t, as a built object of two parts, the second with the triangles second picks.
+func hfillSplitParts(m render3d.Mesh, t math3d.Transform, second func(tri int) bool) *scenemodel.Built {
+	root, n := scene3d.NewNode("root"), scene3d.NewNode("box")
+	root.AddChild(n)
+	n.SetLocal(t)
+	parts := make([]scenemodel.Part, 2)
+	for i := range parts {
+		pm := m
+		pm.Indices = nil
+		for ti := range len(m.Indices) / 3 {
+			if second(ti) == (i == 1) {
+				pm.Indices = append(pm.Indices, m.Indices[ti*3:ti*3+3]...)
+			}
+		}
+		parts[i] = scenemodel.Part{Mesh: pm, MaterialID: uint32(i)}
+	}
+	return &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"box": n}, Drawables: []*scenemodel.Drawable{{Object: "box", Node: n, Parts: parts}}}
+}
+
+// TestHoleFillBuiltAcrossParts holds that the border between two materials is no hole, and that a hole running along both is capped once, facing out, wherever and however the object stands.
+func TestHoleFillBuiltAcrossParts(t *testing.T) {
+	turned := math3d.TransformIdentity()
+	turned.Pos = math3d.Vec3{X: 3, Y: -2, Z: 5}
+	turned.Rot = math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, 0.7)
+	mirrored := turned
+	mirrored.Scale = math3d.Vec3{X: -2, Y: 1, Z: 1}
+	for name, at := range map[string]math3d.Transform{"identity": math3d.TransformIdentity(), "turned": turned, "mirrored": mirrored} {
+		t.Run(name, func(t *testing.T) {
+			// The bottom and the front of the box are one material, the other faces the second.
+			second := func(tri int) bool { return tri >= 4 }
+			rep, err := HoleFillBuilt(hfillSplitParts(makeHFillCubeMesh(false), at, second), HoleFillOptions{Mode: HoleFillModeEarClip})
+			if err != nil || rep.HolesFound != 0 || rep.TrianglesAdded != 0 || rep.BoundaryEdgesBefore != 0 {
+				t.Errorf("closed box of two materials: %+v, %v; want no hole", rep, err)
+			}
+
+			b := hfillSplitParts(makeHFillCubeMesh(true), at, second)
+			rep, err = HoleFillBuilt(b, HoleFillOptions{Mode: HoleFillModeEarClip})
+			if err != nil || rep.HolesFound != 1 || rep.HolesFilled != 1 || rep.TrianglesAdded != 2 || rep.BoundaryEdgesBefore != 4 || rep.BoundaryEdgesAfter != 0 {
+				t.Fatalf("open box of two materials: %+v, %v; want one hole of 4 edges capped", rep, err)
+			}
+			whole := hfillMergeMeshes(b.Drawables[0].Parts[0].Mesh, b.Drawables[0].Parts[1].Mesh)
+			if v := hfillSignedVolume(whole); math.Abs(v-1) > 1e-5 {
+				t.Errorf("the capped box encloses %v, want 1", v)
+			}
+			// Three of the open edges are the second part's, so the cap is too.
+			if n := len(b.Drawables[0].Parts[1].Mesh.Indices) / 3; n != 8 {
+				t.Errorf("the second part has %d triangles, want 8", n)
+			}
+		})
+	}
+}
+
+// TestHoleFillSkipsCracks holds that a T-junction, where one side of an edge has a vertex the other lacks, gets no cap without area.
+func TestHoleFillSkipsCracks(t *testing.T) {
+	m := makeHFillCubeMesh(false)
+	// The front face is triangles 2 and 3 with vertices 4..7; a vertex halfway along its lower edge splits triangle 2.
+	mid := uint32(len(m.Positions))
+	m.Positions = append(m.Positions, math3d.Vec3{X: 0.5, Z: 1})
+	m.Normals = append(m.Normals, math3d.Vec3{Z: 1})
+	m.UVs = append(m.UVs, math3d.Vec2{X: 0.5})
+	m.Indices[7] = mid
+	m.Indices = append(m.Indices, mid, 5, 6)
+	out, rep, err := HoleFillMesh(m, HoleFillOptions{Mode: HoleFillModeEarClip})
+	if err != nil || rep.TrianglesAdded != 0 || len(out.Indices) != len(m.Indices) {
+		t.Fatalf("report %+v, %v; want no cap over the crack", rep, err)
+	}
+}
+
+// TestHoleFillCapHasNoSlivers caps a hole whose rim has corners along straight sides without triangles that have no area.
+func TestHoleFillCapHasNoSlivers(t *testing.T) {
+	m := makeHFillOpenPrism([][2]float64{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}}, 1)
+	before := len(m.Indices)
+	out, rep, err := HoleFillMesh(m, HoleFillOptions{Mode: HoleFillModeEarClip})
+	if err != nil || rep.HolesFilled != 1 || rep.TrianglesAdded != 6 {
+		t.Fatalf("report %+v, %v", rep, err)
+	}
+	for i := before; i < len(out.Indices); i += 3 {
+		a, b, c := out.Positions[out.Indices[i]], out.Positions[out.Indices[i+1]], out.Positions[out.Indices[i+2]]
+		if area := b.Sub(a).Cross(c.Sub(a)).Len() / 2; area < 1e-3 {
+			t.Errorf("cap triangle %v %v %v has area %v", a, b, c, area)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -56,7 +57,7 @@ func defineLowPoly(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		out            string
 		asJSON         bool
 	)
-	fs.IntVar(&targetTris, "target-tris", 0, "target triangle budget `N` (>0 overrides -ratio)")
+	fs.IntVar(&targetTris, "target-tris", 0, "target triangle budget `N` (>0 overrides -ratio); a model of many separate pieces can stop above it, which a warning then says")
 	fs.Float64Var(&ratio, "ratio", authoruv.DefaultLowPolyRatio, "triangle retention `ratio` in (0, 1] when -target-tris is not set")
 	fs.Float64Var(&jitter, "jitter", authoruv.DefaultLowPolyJitter, "organic vertex perturbation `factor` scaled by local edge length (boundary and y=0 vertices stay pinned)")
 	fs.BoolVar(&flatShade, "flat-shade", authoruv.DefaultLowPolyFlatShade, "split shared vertices per triangle and assign exact geometric face normals")
@@ -161,6 +162,13 @@ func defineLowPoly(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return err
 		}
 		doc.LowPolyReport = rep
+		target := targetTris
+		if target == 0 {
+			target = int(math.Round(ratio * float64(rep.BeforeTriangles)))
+		}
+		if d := clikit.TargetMissed(inPath, rep.AfterTriangles, target, "merge or drop small pieces, take the model further with kiln meshdecimate -pin-boundaries=false first, or rebuild it as one surface with kiln remesh"); d != nil {
+			doc.Diagnostics = append(doc.Diagnostics, *d)
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

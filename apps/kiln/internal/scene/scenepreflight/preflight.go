@@ -58,6 +58,8 @@ type PreflightCheck struct {
 	Value   string          `json:"value"`
 	Budget  string          `json:"budget"`
 	Message string          `json:"message"`
+	// Fix says how to pass the check, for one that can fail in several ways.
+	Fix string `json:"fix,omitempty"`
 }
 
 // PreflightReport summarizes game-readiness validation for a built scene or model.
@@ -621,6 +623,21 @@ func checkPreflightTopologyHealth(parts []render3d.Mesh, budget PreflightBudget)
 		Value:  fmt.Sprintf("nonManifold=%d, slivers=%d, ACMR=%.2f", topo.NonManifoldEdges, topo.SliverTriangles, topo.ACMR),
 		Budget: fmt.Sprintf("nonManifold=0, slivers=0, ACMR<=%.1f", budget.MaxACMR),
 	}
+	var fixes []string
+	if topo.NonManifoldEdges > 0 {
+		fixes = append(fixes, "remove the faces that share edges with the surface, such as doubled or inside faces: kiln meshclean -ignore-seams drops doubled ones, kiln remesh rebuilds the model as one surface, and kiln inspect -topology counts the edges of each object")
+	}
+	if topo.SliverTriangles > 0 {
+		fixes = append(fixes, "re-triangulate the flat faces with kiln beautify; slivers it leaves are long narrow faces, such as the edges of thin boards, which only a wider or shorter face in the model replaces")
+	}
+	if topo.ACMR > budget.MaxACMR {
+		if least := leastACMR(parts); least > budget.MaxACMR {
+			fixes = append(fixes, fmt.Sprintf("merge the vertices split at hard edges and UV seams, which hold ACMR at %.2f or more in any triangle order: shade smooth or unwrap into fewer charts", least))
+		} else {
+			fixes = append(fixes, "reorder the triangles for the vertex cache with kiln optimize")
+		}
+	}
+	c.Fix = strings.Join(fixes, "; ")
 	switch {
 	case topo.NonManifoldEdges > 0:
 		c.Status = PreflightFail
@@ -640,6 +657,30 @@ func checkPreflightTopologyHealth(parts []render3d.Mesh, budget PreflightBudget)
 		c.Message = fmt.Sprintf("manifold topology, no slivers, ACMR %.2f <= %.1f", topo.ACMR, budget.MaxACMR)
 	}
 	return c
+}
+
+// leastACMR is the vertices parts draw per triangle, which no order of the triangles gets the average cache miss ratio under.
+func leastACMR(parts []render3d.Mesh) float64 {
+	verts, tris := 0, 0
+	for _, m := range parts {
+		if len(m.Indices) < 3 {
+			verts += len(m.Positions)
+			tris += len(m.Positions) / 3
+			continue
+		}
+		used := make([]bool, len(m.Positions))
+		for _, i := range m.Indices {
+			if int(i) < len(used) && !used[i] {
+				used[i] = true
+				verts++
+			}
+		}
+		tris += len(m.Indices) / 3
+	}
+	if tris == 0 {
+		return 0
+	}
+	return float64(verts) / float64(tris)
 }
 
 func checkPreflightSkinWeights(b *scenemodel.Built, budget PreflightBudget) PreflightCheck {

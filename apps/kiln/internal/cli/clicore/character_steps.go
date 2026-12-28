@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -60,7 +61,7 @@ type CharacterClip struct {
 }
 
 // lodSlack is how far past its ratio a LOD level may land before the export step warns: UV seams and borders hold back the decimator a little on every model.
-const LodSlack = 0.1
+const LodSlack = clikit.TargetSlack
 
 // usdIssues lists what in a .glb Apple's USDZ converter cannot carry over: required or compression extensions, textures other than PNG and JPEG, more than four joint influences a vertex, and primitives other than triangle lists.
 func UsdIssues(path string) ([]string, error) {

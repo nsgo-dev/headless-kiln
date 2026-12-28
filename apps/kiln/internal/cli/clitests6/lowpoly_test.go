@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -193,5 +194,27 @@ func TestLowPolyCLIUsageErrors(t *testing.T) {
 				t.Fatalf("expected ExitUsage (%d) for %s, got %d (stderr=%s)", clicore.ExitUsage, tc.name, code, stderr.String())
 			}
 		})
+	}
+}
+
+// TestLowPolyWarnsOfMissedTarget takes a crate, whose planks each keep their triangles, below what it can reach.
+func TestLowPolyWarnsOfMissedTarget(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "crate.glb")
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"gen", "mesh", "crate", "-o", in}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("gen: exit %d %s", code, stderr.String())
+	}
+	for target, warn := range map[string]bool{"60": true, "150": false} {
+		stdout.Reset()
+		if code := cliassetgraph.Run([]string{"lowpoly", in, "-target-tris", target, "-o", in + ".low.glb", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("lowpoly: exit %d %s", code, stderr.String())
+		}
+		var doc climatops.LowpolyResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if warned := len(doc.Diagnostics) == 1 && doc.Diagnostics[0].Code == diag.CodeLODTargetMissed; warned != warn {
+			t.Errorf("-target-tris %s: %d triangles, diagnostics %+v", target, doc.AfterTriangles, doc.Diagnostics)
+		}
 	}
 }
