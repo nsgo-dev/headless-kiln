@@ -61,7 +61,7 @@ func texturedPartsGLB(t *testing.T, names ...string) []byte {
 
 // TestExportKeepsMaterialNames exports a .glb to the formats whose writers name materials: each keeps its name, equal names are made unique, characters a format or a file name cannot hold are replaced, and no map overwrites another's file.
 func TestExportKeepsMaterialNames(t *testing.T) {
-	model := texturedPartsGLB(t, "barrel_wood", "old iron#2", "a/b", "a:b", "same_1", "same_2")
+	model := texturedPartsGLB(t, "barrel_wood", "old iron#2", "a/b", "a:b", "same_1", "same_2", "Barrel_Wood")
 	model = bytes.ReplaceAll(model, []byte("same_2"), []byte("same_1"))
 	dir := t.TempDir()
 	in := filepath.Join(dir, "in.glb")
@@ -75,6 +75,7 @@ func TestExportKeepsMaterialNames(t *testing.T) {
 		{"obj", "out.mtl", []string{"newmtl barrel_wood\n", "newmtl old_iron_2\n", "newmtl a/b\n", "newmtl a:b\n", "newmtl same_1\n", "newmtl same_1_2\n"}},
 		{"fbx", "out.fbx", []string{"barrel_wood\x00\x01Material", "old iron#2\x00\x01Material", "a/b\x00\x01Material", "a:b\x00\x01Material", "same_1\x00\x01Material", "same_1_2\x00\x01Material"}},
 		{"dae", "out.dae", []string{`name="barrel_wood"`, `name="old iron#2"`, `name="a/b"`, `name="a:b"`, `name="same_1"`, `name="same_1_2"`}},
+		{"usda", "out.usda", []string{`def Material "barrel_wood"`, `def Material "Barrel_Wood"`}},
 	} {
 		t.Run(tc.ext, func(t *testing.T) {
 			dir := t.TempDir()
@@ -94,19 +95,21 @@ func TestExportKeepsMaterialNames(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			images := map[string]bool{}
+			images, files := map[string]bool{}, map[string]bool{}
 			for _, m := range maps {
 				b, err := os.ReadFile(m)
 				if err != nil {
 					t.Fatal(err)
 				}
 				images[string(b)] = true
+				// macOS and Windows keep one file for names that differ in case alone.
+				files[strings.ToLower(filepath.Base(m))] = true
 				if !bytes.Contains(data, []byte(filepath.Base(m))) {
 					t.Errorf("%s does not name %s", tc.file, filepath.Base(m))
 				}
 			}
-			if len(images) != 6 {
-				t.Errorf("%d different maps in %v, want 6", len(images), maps)
+			if len(images) != 7 || len(files) != 7 {
+				t.Errorf("%d different maps in %d files, %v, want 7", len(images), len(files), maps)
 			}
 		})
 	}

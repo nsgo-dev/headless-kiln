@@ -391,7 +391,10 @@ func (r *minimapRaster) rasterizeVerticalSegment(x0, y0, h0, x1, y1, h1 float64,
 // raisedFloorShare is how large the floor below a surface must be, as a share of that surface, for the surface to count as raised over it. Below that the lower floor is a pit in a surface that is itself the floor.
 const raisedFloorShare = 0.05
 
-// dropRaised makes the surfaces that cannot be walked up to unwalkable: the tops of walls and furniture, and roofs. It splits the walkable pixels into surfaces within which neighbours differ in height by at most step, and drops each surface that stands above the floor beside it, or above another dropped surface. Slopes too steep to walk separate surfaces without a drop between two neighbouring pixels, so a plateau in a landscape stays walkable.
+// raisedEdgeShare is how much of a surface's edge must fall straight to a lower floor, and not run into a slope too steep to walk, for the surface to count as raised. A landscape's steep slopes are here and there narrower than a pixel, which must not drop the plateau above them.
+const raisedEdgeShare = 0.05
+
+// dropRaised makes the surfaces that cannot be walked up to unwalkable: the tops of walls and furniture, and roofs. It splits the walkable pixels into surfaces within which neighbours differ in height by at most step, and drops each surface that stands above the floor beside it, directly, on another dropped surface or behind a parapet: a wall top smaller than the surface, that rises less above it than it stands above the floor on the wall's other side, and goes most of the way around. Slopes too steep to walk separate surfaces without a drop between two neighbouring pixels, so a plateau in a landscape, which has them nearly all around, stays walkable.
 func (r *minimapRaster) dropRaised(step float64) {
 	n := r.size
 	surface := make([]int32, n*n)
@@ -437,12 +440,17 @@ func (r *minimapRaster) dropRaised(step float64) {
 
 	// drops[a][b] counts the pixels along which surface a stands above surface b, less those along which b stands above a.
 	drops := make([]map[int32]int, len(area))
+	// steep counts the pixels along which a surface borders a slope too steep to walk.
+	steep := make([]int, len(area))
 	for i, a := range surface {
 		if a == 0 {
 			continue
 		}
 		neighbours(i, func(to int) {
 			b := surface[to]
+			if b == 0 && r.occupied[to] {
+				steep[a]++
+			}
 			if b == 0 || a == b {
 				return
 			}
@@ -457,31 +465,47 @@ func (r *minimapRaster) dropRaised(step float64) {
 		})
 	}
 
-	order := make([]int, 0, len(area)-1)
+	mean := func(a int32) float64 { return sum[a] / float64(area[a]) }
+	order := make([]int32, 0, len(area)-1)
 	for id := 1; id < len(area); id++ {
-		order = append(order, id)
+		order = append(order, int32(id))
 	}
-	slices.SortStableFunc(order, func(a, b int) int {
-		return cmp.Compare(sum[a]/float64(area[a]), sum[b]/float64(area[b]))
-	})
-	dropped := make([]bool, len(area))
+	slices.SortStableFunc(order, func(a, b int32) int { return cmp.Compare(mean(a), mean(b)) })
+	// under[a] is the area of the floor that a dropped surface a stands above, 0 for one that is not dropped.
+	under := make([]int, len(area))
 	for _, a := range order {
-		floor := 0
+		floor, through, edge := 0, 0, 0
+		beyond, parapet := 0, 0
 		for b, over := range drops[a] {
 			switch {
-			case over <= 0:
-			case dropped[b]:
-				dropped[a] = true
-			default:
+			case over > 0 && under[b] > 0:
+				edge += over
+				through = max(through, under[b])
+			case over > 0:
+				edge += over
 				floor += area[b]
+			case over < 0 && area[b] < area[a]:
+				for c, n := range drops[b] {
+					if n > 0 && c != a && mean(b)-mean(a) < mean(a)-mean(c) {
+						beyond = max(beyond, area[c], under[c])
+						parapet -= over
+						over = 0
+					}
+				}
 			}
 		}
-		if float64(floor) >= raisedFloorShare*float64(area[a]) && floor > 0 {
-			dropped[a] = true
+		if 2*parapet > edge+steep[a] {
+			// The parapet goes most of the way around, as it does on a roof.
+			edge += parapet
+			through = max(through, beyond)
+		}
+		floor = max(floor, through)
+		if edge > 0 && float64(floor) >= raisedFloorShare*float64(area[a]) && float64(edge) >= raisedEdgeShare*float64(edge+steep[a]) {
+			under[a] = floor
 		}
 	}
 	for i, a := range surface {
-		if dropped[a] {
+		if under[a] > 0 {
 			r.walkable[i] = false
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image/png"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -134,7 +135,7 @@ type fbxWriter struct {
 	matCount   int
 	texs       map[fbxTexture]int64
 	videos     map[*scenemodel.Texture]fbxVideo
-	videoFiles map[string]bool // the videos' file names
+	videoFiles map[string]bool // the videos' file names in lower case, since macOS and Windows keep one file for names that differ in case alone
 	// shapes maps a drawable's node to, per geometry, the BlendShapeChannel of each of its morph targets, which weights tracks key.
 	shapes map[*scene3d.Node][][]int64
 	names  map[string]bool
@@ -693,10 +694,10 @@ func (w *fbxWriter) video(t *scenemodel.Texture, file string) (fbxVideo, error) 
 	if err := png.Encode(&img, t.Image); err != nil {
 		return fbxVideo{}, fmt.Errorf("scene: encode the %s map: %w", file, err)
 	}
-	for base, n := file, 2; w.videoFiles[file]; n++ {
+	for base, n := file, 2; w.videoFiles[strings.ToLower(file)]; n++ {
 		file = fmt.Sprintf("%s_%d", base, n)
 	}
-	w.videoFiles[file] = true
+	w.videoFiles[strings.ToLower(file)] = true
 	rel := file + ".png"
 	if w.opts.MapPrefix != "" {
 		rel = w.opts.MapPrefix + "_" + rel
