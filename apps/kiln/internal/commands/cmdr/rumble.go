@@ -98,6 +98,12 @@ func rumbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if goPath != "" && filepath.Ext(goPath) != ".go" {
 			return clikit.Usagef("-go must end in .go, got %q", goPath)
 		}
+		if goPath != "" {
+			// Before any pattern is written.
+			if _, err := mediarumble.GoSource(goPkg, nil); err != nil {
+				return clikit.Usagef("-go-package: %v", err)
+			}
+		}
 		if len(args) == 0 {
 			return clikit.Usagef("rumble takes WAV files, directories of them, kiln sfx params files or kiln audiopack sprite manifests")
 		}
@@ -159,7 +165,7 @@ func rumbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if goPath != "" {
 			src, err := mediarumble.GoSource(goPkg, goClips)
 			if err != nil {
-				return clikit.Usagef("-go-package: %v", err)
+				return err
 			}
 			if err := os.MkdirAll(filepath.Dir(goPath), 0o755); err != nil {
 				return err

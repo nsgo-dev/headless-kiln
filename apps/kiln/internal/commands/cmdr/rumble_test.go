@@ -228,6 +228,8 @@ func TestRumbleSilenceAndUsage(t *testing.T) {
 	if err := audioconv.WriteWAVFile(filepath.Join(other, "quiet.wav"), &audioconv.Buffer{SampleRate: 44100, Channels: 1, Samples: make([]float64, 441)}); err != nil {
 		t.Fatal(err)
 	}
+	// A usage error leaves nothing in the default output directory.
+	t.Chdir(t.TempDir())
 	for _, args := range [][]string{
 		{},
 		{silent, "-format", "rumble"},
@@ -246,6 +248,9 @@ func TestRumbleSilenceAndUsage(t *testing.T) {
 		}
 		if code := Run(append([]string{"rumble"}, args...), bytes.NewReader(nil), &out, &errBuf); code != ExitUsage {
 			t.Errorf("rumble %v exited %d, want usage: %s", args, code, errBuf.String())
+		}
+		if left, err := os.ReadDir("."); err != nil || len(left) > 0 {
+			t.Fatalf("rumble %v left %v, %v", args, left, err)
 		}
 	}
 }
