@@ -100,6 +100,13 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshshadow"},
 			MeshShadowReport: rep,
 		}
+		target := max(targetTris, minTris)
+		if targetTris == 0 {
+			target = max(int(math.Round(ratio*float64(rep.InputTriangles))), minTris)
+		}
+		if d := clikit.TargetMissed(args[0], rep.OutputTriangles, target, "drop small pieces with -min-part-tris, or rebuild the model as one surface with kiln remesh first"); d != nil {
+			doc.Diagnostics = append(doc.Diagnostics, *d)
+		}
 		if err := model.Save(&doc.Result); err != nil {
 			return err
 		}

@@ -1,6 +1,7 @@
 package authorglb
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"os"
@@ -40,14 +41,14 @@ func BudgetPreset(name string) (sceneprop.BudgetOptions, error) {
 	}, nil
 }
 
-// gameReadyChecks are the scenepreflight checks GameReadyFindings reports, with the code of each; the others repeat a budget limit CheckBudget already holds.
+// gameReadyChecks are the scenepreflight checks GameReadyFindings reports, with the code of each and the fix of one that names none itself; the others repeat a budget limit CheckBudget already holds.
 var gameReadyChecks = []struct {
 	id, code, fix string
 }{
 	{"duplicate_materials", diag.CodeAssetDuplicateMaterials, "merge identical materials: rerun with -fix -o <fixed.glb>"},
 	{"unapplied_transforms", diag.CodeAssetUnappliedTransform, "bake node scale and mirroring into the vertices: rerun with -fix -o <fixed.glb>"},
 	{"uv0_bounds", diag.CodeAssetUVBounds, "unwrap the parts again (kiln uv), so every UV triangle has area and stays in 0..1"},
-	{"topology_health", diag.CodeAssetTopology, "repair the mesh with kiln meshclean, or reorder its triangles for the vertex cache with kiln optimize"},
+	{"topology_health", diag.CodeAssetTopology, ""},
 	{"skin_weights", diag.CodeAssetSkinWeights, "limit and normalize the weights: rerun with -fix -o <fixed.glb>, or run kiln meshskinfix"},
 }
 
@@ -91,7 +92,7 @@ func GameReadyReportFindings(path string, rep scenepreflight.PreflightReport) []
 			if c.Status == scenepreflight.PreflightFail {
 				sev = diag.Error
 			}
-			ds = append(ds, diag.Diagnostic{Severity: sev, Code: g.code, Stage: diag.StageScene, File: path, Message: c.Message, Fix: g.fix})
+			ds = append(ds, diag.Diagnostic{Severity: sev, Code: g.code, Stage: diag.StageScene, File: path, Message: c.Message, Fix: cmp.Or(c.Fix, g.fix)})
 		}
 	}
 	return ds

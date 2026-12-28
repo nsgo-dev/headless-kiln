@@ -24,7 +24,7 @@ import (
 var capCommand = &cliassemble2.Command{
 	Name:    "cap",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes)",
+	Summary: "Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes); the borders between materials and the seams of UVs and hard edges are no holes",
 	Define:  defineCap,
 }
 

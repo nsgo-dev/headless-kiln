@@ -43,9 +43,9 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.Float64Var(&ratio, "ratio", defaults.Ratio, "target fraction of original triangles to retain in [0.01..1.0]")
-	fs.IntVar(&targetTris, "target-tris", defaults.TargetTris, "explicit target triangle `count` (>= 0; overrides -ratio when > 0)")
+	fs.IntVar(&targetTris, "target-tris", defaults.TargetTris, "explicit target triangle `count` (>= 0; overrides -ratio when > 0); -pin-boundaries and -max-error can stop the decimation above it, which a warning then says")
 	fs.Float64Var(&maxError, "max-error", defaults.MaxError, "maximum quadric `error` threshold (>= 0; stops early when exceeded)")
-	fs.BoolVar(&preserveBorders, "pin-boundaries", defaults.PreserveBorders, "lock open boundary edges so terrain tiles and skirts keep crisp perimeters")
+	fs.BoolVar(&preserveBorders, "pin-boundaries", defaults.PreserveBorders, "lock open boundary edges, those between two materials among them, so terrain tiles and skirts keep crisp perimeters and no gap opens between materials; the locked edges keep their triangles, so -pin-boundaries=false reaches a lower -target-tris")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth weighted vertex normals after decimation")
 	fs.StringVar(&symmetry, "symmetry", "", "collapse each edge with its mirror image across the local `axis` plane x, y or z so a symmetric mesh stays symmetric")
 	fs.StringVar(&vgroup, "vgroup", "", "per-vertex weight `channel` whose weighted vertices resist collapse: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
@@ -121,6 +121,14 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		rep.Output = model.Path
 
+		target := targetTris
+		if target == 0 {
+			target = int(math.Round(ratio * float64(rep.TrianglesBefore)))
+		}
+		if d := clikit.TargetMissed(args[0], rep.TrianglesAfter, target, mdcmMissedFix(opts)); d != nil {
+			rep.Warnings = append(rep.Warnings, *d)
+		}
+
 		doc := mdcmResult{
 			Result:             clikit.Result{Version: clikit.JSONVersion, Command: "meshdecimate", Diagnostics: rep.Warnings},
 			MeshDecimateReport: rep,
@@ -138,4 +146,19 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// mdcmMissedFix says how a decimation with opts that stopped above its target gets nearer to it.
+func mdcmMissedFix(opts authormeshdecimate.MeshDecimateOptions) string {
+	var fixes []string
+	if opts.PreserveBorders {
+		fixes = append(fixes, "pass -pin-boundaries=false to let open borders and those between materials move, which can open gaps between materials")
+	}
+	if opts.MaxError > 0 {
+		fixes = append(fixes, fmt.Sprintf("raise -max-error %g", opts.MaxError))
+	}
+	if opts.AttrWeight > 0 && !opts.AllowSeams {
+		fixes = append(fixes, "pass -allow-seams to collapse across UV seams and part borders")
+	}
+	return strings.Join(append(fixes, "merge or drop small pieces", "rebuild the model as one surface with kiln remesh"), ", ")
 }

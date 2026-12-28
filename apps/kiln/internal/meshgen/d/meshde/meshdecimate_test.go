@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -210,4 +211,53 @@ func mdcmTestCube() *scenemodel.Built {
 		Materials: 1,
 	}
 	return built
+}
+
+// TestMeshDecimateWarnsOfMissedTarget decimates an open sheet whose locked border holds more triangles than asked for, and the same sheet with the border free.
+func TestMeshDecimateWarnsOfMissedTarget(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "sheet.glb")
+	const n = 12
+	var m render3d.Mesh
+	for y := range n + 1 {
+		for x := range n + 1 {
+			m.Positions = append(m.Positions, math3d.Vec3{X: float32(x), Z: float32(y)})
+			m.Normals = append(m.Normals, math3d.Vec3{Y: 1})
+			if x < n && y < n {
+				i := uint32(y*(n+1) + x)
+				m.Indices = append(m.Indices, i, i+n+1, i+1, i+1, i+n+1, i+n+2)
+			}
+		}
+	}
+	root, node := scene3d.NewNode("root"), scene3d.NewNode("sheet")
+	root.AddChild(node)
+	glb, _, err := sceneexportglb.ExportGLB(&scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"sheet": node}, Drawables: []*scenemodel.Drawable{{Object: "sheet", Node: node, Parts: []scenemodel.Part{{Mesh: m}}}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(in, glb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		flags []string
+		warn  bool
+	}{
+		{[]string{"-target-tris", "10"}, true},
+		{[]string{"-ratio", "0.05"}, true},
+		{[]string{"-target-tris", "10", "-pin-boundaries=false"}, false},
+		{[]string{"-target-tris", "200"}, false},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"meshdecimate", in, "-o", filepath.Join(dir, "out.glb"), "-json"}, tc.flags...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d %s", tc.flags, code, stderr.String())
+		}
+		var doc mdcmResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		warned := len(doc.Diagnostics) == 1 && doc.Diagnostics[0].Code == diag.CodeLODTargetMissed && strings.Contains(doc.Diagnostics[0].Fix, "-pin-boundaries=false")
+		if warned != tc.warn {
+			t.Errorf("%v: %d triangles, diagnostics %+v; want a warning: %v", tc.flags, doc.TrianglesAfter, doc.Diagnostics, tc.warn)
+		}
+	}
 }

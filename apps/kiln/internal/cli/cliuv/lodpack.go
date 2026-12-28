@@ -48,7 +48,7 @@ const (
 var LodpackCommand = &cliassemble2.Command{
 	Name:    "lodpack",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Package a game-engine asset shipping bundle with repaired LODs, physics collider, 2D icon and asset.json manifest",
+	Summary: "Package a game-engine asset shipping bundle with repaired LODs, physics collider, 2D icon and asset.json manifest; for the LOD chain alone, with far cards, skeleton and material LODs, use kiln lodgen, and for one .glb holding every level, kiln mesh -lods",
 	Define:  defineLODPack,
 }
 
@@ -75,17 +75,20 @@ type lodpackRepairSummary struct {
 }
 
 type lodpackLODEntry struct {
-	Level      int     `json:"level"`
-	File       string  `json:"file"`
-	Bytes      int     `json:"bytes"`
-	Ratio      float64 `json:"ratio"`
-	Triangles  int     `json:"triangles"`
-	Vertices   int     `json:"vertices"`
-	ACMR       float64 `json:"acmr"`
-	ATVR       float64 `json:"atvr"`
-	MaxError   float64 `json:"maxError"`
-	MeanError  float64 `json:"meanError"`
-	ScreenSize float64 `json:"screenSize"`
+	Level int     `json:"level"`
+	File  string  `json:"file"`
+	Bytes int     `json:"bytes"`
+	Ratio float64 `json:"ratio"`
+	// TargetTriangles is what Ratio asks of LOD0's triangles, and RatioReached the share of them the level kept.
+	TargetTriangles int     `json:"targetTriangles"`
+	RatioReached    float64 `json:"ratioReached"`
+	Triangles       int     `json:"triangles"`
+	Vertices        int     `json:"vertices"`
+	ACMR            float64 `json:"acmr"`
+	ATVR            float64 `json:"atvr"`
+	MaxError        float64 `json:"maxError"`
+	MeanError       float64 `json:"meanError"`
+	ScreenSize      float64 `json:"screenSize"`
 }
 
 type lodpackColliderInfo struct {
@@ -161,6 +164,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		colliderStr string
 		maxHulls    int
 		repair      bool
+		fillHoles   bool
 		iconSize    int
 		skipIcon    bool
 		budgetStr   string
@@ -173,7 +177,8 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25")
 	fs.StringVar(&colliderStr, "collider", string(authormeshchest.ProxyModeVHACD), "physics collider `mode`: vhacd, boxes, capsules or none")
 	fs.IntVar(&maxHulls, "max-hulls", lodpackDefaultMaxHulls, fmt.Sprintf("maximum number of compound physics colliders `N` (1-%d)", authormeshchest.MaxProxyHulls))
-	fs.BoolVar(&repair, "repair", true, "run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation")
+	fs.BoolVar(&repair, "repair", true, "run mesh hygiene (vertex welding, degenerate/duplicate removal, outward normals and face-weighted normals) before LOD generation")
+	fs.BoolVar(&fillHoles, "fill-holes", false, "let -repair also cap open boundary edge loops, which adds triangles to every level; the borders between materials are no holes")
 	fs.IntVar(&iconSize, "icon-size", clicore.IconDefaultSize, fmt.Sprintf("square icon width and height in `pixels` for icon.png (%d-%d)", clicore.IconMinSize, clicore.IconMaxSize))
 	fs.BoolVar(&skipIcon, "skip-icon", false, "omit rendering icon.png")
 	fs.StringVar(&budgetStr, "budget", string(lodpackDefaultBudget), "platform budget `preset` LOD0 is held to, the triangles, vertices and materials of kiln check -budget: "+scenepreflight.PlatformProfileNames())
@@ -191,6 +196,10 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if iconSize < clicore.IconMinSize || iconSize > clicore.IconMaxSize {
 			return clicore.Usagef("-icon-size must be between %d and %d, got %d", clicore.IconMinSize, clicore.IconMaxSize, iconSize)
+		}
+
+		if fillHoles && !repair {
+			return clicore.Usagef("-fill-holes needs -repair")
 		}
 
 		lodsFlagSet := false
@@ -271,7 +280,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				WeldEpsilon:     authormeshchair.DefaultSeamWeldEpsilon,
 				KeepUVSeams:     true,
 				Clean:           true,
-				FillHoles:       true,
+				FillHoles:       fillHoles,
 				MaxHoleEdges:    authormeshchair.DefaultSeamMaxHoleEdges,
 				RecalcNormals:   true,
 				WeightedNormals: true,
@@ -312,6 +321,21 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return err
 		}
 
+		scenemeshops.MeasureLODThinning(sc.Built, chain, scenelod.DefaultLODPixelError, scenelod.DefaultLODReferenceHeight)
+		reports := make([]scenelod.LODGenLevelReport, len(chain.Levels))
+		for i, lv := range chain.Levels {
+			reports[i] = lv.Report
+			if d := climesh.DecimationMissed(inPath, fmt.Sprintf("LOD%d", lv.Report.Level), lv.Report.Triangles, lv.Report.TargetTriangles, false, 0); d != nil {
+				d.Fix = fmt.Sprintf("end -ratios at a finer level, merge or drop small pieces, or try kiln meshdecimate -target-tris %d for the level, which takes some models of hard-edged pieces further", lv.Report.TargetTriangles)
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
+			if d := lodgenThin(inPath, lv.Report); d != nil {
+				d.Fix = fmt.Sprintf("give the level more triangles than ratio %g in -ratios, or end the chain before it; kiln lodgen -far-lod cross draws what lies beyond as cards", lv.Report.Ratio)
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
+		}
+		doc.Diagnostics = append(doc.Diagnostics, lodgenClose(inPath, reports)...)
+
 		lodEntries := make([]lodpackLODEntry, len(chain.Levels))
 		for i, lv := range chain.Levels {
 			glbBytes, err := scenelodgen.ExportLODLevelGLB(sc.Built, lv, modelAnims)
@@ -324,17 +348,19 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			lodEntries[i] = lodpackLODEntry{
-				Level:      lv.Report.Level,
-				File:       fileName,
-				Bytes:      len(glbBytes),
-				Ratio:      lv.Report.Ratio,
-				Triangles:  lv.Report.Triangles,
-				Vertices:   lv.Report.Vertices,
-				ACMR:       lv.Report.ACMR,
-				ATVR:       lv.Report.ATVR,
-				MaxError:   lv.Report.MaxError,
-				MeanError:  lv.Report.MeanError,
-				ScreenSize: lv.Report.ScreenSize,
+				Level:           lv.Report.Level,
+				File:            fileName,
+				Bytes:           len(glbBytes),
+				Ratio:           lv.Report.Ratio,
+				TargetTriangles: lv.Report.TargetTriangles,
+				RatioReached:    lv.Report.RatioReached,
+				Triangles:       lv.Report.Triangles,
+				Vertices:        lv.Report.Vertices,
+				ACMR:            lv.Report.ACMR,
+				ATVR:            lv.Report.ATVR,
+				MaxError:        lv.Report.MaxError,
+				MeanError:       lv.Report.MeanError,
+				ScreenSize:      lv.Report.ScreenSize,
 			}
 		}
 
@@ -463,8 +489,12 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			fmt.Fprintf(a.Stdout, "lodpack %s -> %s (budget %s: %s)\n", assetName, outDir, budgetReport.Profile, verdict)
 			for _, lv := range lodEntries {
-				fmt.Fprintf(a.Stdout, "  %s (ratio %.2f): %d tris, %d verts, screenSize %.4f\n",
-					lv.File, lv.Ratio, lv.Triangles, lv.Vertices, lv.ScreenSize)
+				reached := ""
+				if climesh.MissedTarget(lv.Triangles, lv.TargetTriangles) {
+					reached = fmt.Sprintf(", reached %.2f", lv.RatioReached)
+				}
+				fmt.Fprintf(a.Stdout, "  %s (ratio %.2f%s): %d tris, %d verts, screenSize %.4f\n",
+					lv.File, lv.Ratio, reached, lv.Triangles, lv.Vertices, lv.ScreenSize)
 			}
 			if colliderInfo != nil {
 				fmt.Fprintf(a.Stdout, "  %s (%s): %d hull(s), %d tris, volume %.4g\n",

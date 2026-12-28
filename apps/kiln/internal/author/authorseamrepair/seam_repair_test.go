@@ -405,3 +405,48 @@ func TestSeamRepairDeterministic(t *testing.T) {
 		t.Fatalf("output mesh buffers differ between identical runs")
 	}
 }
+
+// TestSeamRepairKeepsClosedBoxOfParts repairs a box of two materials, split at every hard edge and UV seam, as kiln lodpack does: nothing of it is open, so nothing is added.
+func TestSeamRepairKeepsClosedBoxOfParts(t *testing.T) {
+	b := hfillSplitParts(makeHFillCubeMesh(false), math3d.TransformIdentity(), func(tri int) bool { return tri >= 4 })
+	rep, err := RepairBuiltSeams(b, authormeshchair.SeamRepairOptions{
+		Weld: true, WeldEpsilon: 1e-4, KeepUVSeams: true, Clean: true, FillHoles: true, MaxHoleEdges: 64,
+		RecalcNormals: true, WeightedNormals: true, HardAngleDeg: 30, WeightMode: authormeshchair.SeamWeightArea, WeightPower: 1,
+	})
+	if err != nil || rep.HolesFilled != 0 || rep.After.Triangles != 12 {
+		t.Fatalf("report %+v, %v; want 12 triangles and no hole", rep, err)
+	}
+	// Each part by itself is open where the other one goes on: 6 edges round two faces that meet, and as many round the four others.
+	if rep.Before.BoundaryEdges != 12 || rep.Before.NonManifoldEdges != 0 {
+		t.Errorf("before: %+v, want the 12 border edges and no UV seam counted", rep.Before)
+	}
+}
+
+// TestSeamRepairLeavesSheets fills the hole in a wall but does not double a flat card.
+func TestSeamRepairLeavesSheets(t *testing.T) {
+	card := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {X: 1, Y: 1}, {Y: 1}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}, {Z: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+	_, rep, err := RepairMeshSeams(card, authormeshchair.SeamRepairOptions{FillHoles: true, MaxHoleEdges: 64})
+	if err != nil || rep.HolesFilled != 0 || rep.After.Triangles != 2 {
+		t.Fatalf("report %+v, %v; want the card as it was", rep, err)
+	}
+}
+
+// TestSeamWeldSnapsUVSeams closes a crack narrower than the weld distance along a UV seam, whose vertices stay apart.
+func TestSeamWeldSnapsUVSeams(t *testing.T) {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {X: 1, Y: 1}, {X: 0.00004}, {X: 1.00004, Y: 1}, {Y: 1}},
+		UVs:       []math3d.Vec2{{}, {X: 1}, {X: 1, Y: 1}, {X: 0.5}, {X: 0.6, Y: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2, 3, 4, 5},
+	}
+	out, rep, err := RepairMeshSeams(m, authormeshchair.SeamRepairOptions{Weld: true, WeldEpsilon: 1e-4, KeepUVSeams: true})
+	if err != nil || len(out.Positions) != 6 || rep.WeldedVertices != 0 {
+		t.Fatalf("%d vertices, report %+v, %v; want all 6 kept", len(out.Positions), rep, err)
+	}
+	if out.Positions[3] != out.Positions[0] || out.Positions[4] != out.Positions[2] || rep.After.BoundaryEdges != 4 {
+		t.Errorf("positions %v, %d open edges; want the crack closed and 4 open edges", out.Positions, rep.After.BoundaryEdges)
+	}
+}

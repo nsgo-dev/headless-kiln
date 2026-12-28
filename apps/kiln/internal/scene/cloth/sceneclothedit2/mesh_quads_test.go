@@ -100,6 +100,16 @@ func TestTopologyGameAudit(t *testing.T) {
 		if gtNM := scenemesh.AuditGameTopology(nm); gtNM.NonManifoldEdges != 1 {
 			t.Errorf("nonManifoldEdges = %d, want 1", gtNM.NonManifoldEdges)
 		}
+
+		// Two cubes that touch along an edge are each manifold, in one part or in two; so is a fin standing on another part.
+		a, b := cubeMesh(render3d.Mesh{}, [3]float32{0, 0, 0}, 1), cubeMesh(render3d.Mesh{}, [3]float32{1, 1, 0}, 1)
+		both := cubeMesh(a, [3]float32{1, 1, 0}, 1)
+		if n := scenemesh.AuditGameTopology(both).NonManifoldEdges; n != 0 {
+			t.Errorf("two touching cubes in one part: %d non-manifold edges, want 0", n)
+		}
+		if n := scenemesh.AuditGameTopologyParts([]render3d.Mesh{a, b}).NonManifoldEdges; n != 0 {
+			t.Errorf("two touching cubes in two parts: %d non-manifold edges, want 0", n)
+		}
 	})
 
 	t.Run("analyze_topology_exposes_game_topology", func(t *testing.T) {

@@ -3,6 +3,7 @@ package clitests6
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -323,5 +325,50 @@ func TestLODPackCLI_UsageErrors(t *testing.T) {
 				t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// TestLODPackCLI_PropOfManyPieces packs the crate, whose pieces hold its levels above their targets: LOD0 keeps the model's triangles with -repair on, and each level that missed says so.
+func TestLODPackCLI_PropOfManyPieces(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "crate.glb")
+	run := func(args ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s%s", args, code, stdout.String(), stderr.String())
+		}
+		return stdout.String()
+	}
+	run("gen", "mesh", "crate", "-o", in)
+	for _, flags := range [][]string{nil, {"-fill-holes"}, {"-repair=false"}} {
+		var doc cliuv.LodpackResult
+		if err := json.Unmarshal([]byte(run(append([]string{"lodpack", in, "-out-dir", filepath.Join(dir, "kit"), "-skip-icon", "-collider", "none", "-json"}, flags...)...)), &doc); err != nil {
+			t.Fatal(err)
+		}
+		lods := doc.Asset.LODs
+		if lods[0].Triangles != 204 || lods[0].TargetTriangles != 204 || lods[0].RatioReached != 1 {
+			t.Errorf("%v: LOD0 %+v, want the model's 204 triangles", flags, lods[0])
+		}
+		missed := map[string]bool{}
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeLODTargetMissed {
+				missed[d.Message[:4]] = true
+				if strings.Contains(d.Fix, "-free-seams") {
+					t.Errorf("%v: the fix names a flag lodpack does not have: %s", flags, d.Fix)
+				}
+			}
+		}
+		for _, lv := range lods[1:] {
+			if over := float64(lv.Triangles) > 1.1*float64(lv.TargetTriangles); over != missed[fmt.Sprintf("LOD%d", lv.Level)] {
+				t.Errorf("%v: LOD%d kept %d triangles of %d, warnings %v", flags, lv.Level, lv.Triangles, lv.TargetTriangles, missed)
+			}
+		}
+		if len(missed) == 0 {
+			t.Errorf("%v: no level of the crate missed its target", flags)
+		}
+	}
+	if s := run("lodpack", in, "-out-dir", filepath.Join(dir, "kit"), "-skip-icon", "-collider", "none"); !strings.Contains(s, "(ratio 0.25, reached 0.") {
+		t.Errorf("text does not say what the last level reached:\n%s", s)
 	}
 }

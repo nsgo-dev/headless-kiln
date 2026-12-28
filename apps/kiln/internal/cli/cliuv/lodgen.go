@@ -43,7 +43,7 @@ import (
 var LodgenCommand = &cliassemble2.Command{
 	Name:    "lodgen",
 	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>",
-	Summary: "Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds",
+	Summary: "Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds; to ship the levels with a collider, an icon and a manifest, use kiln lodpack, and to decimate one .glb of every level across UV seams or with protected regions, kiln mesh -lods",
 	Define:  defineLODGen,
 }
 

@@ -153,8 +153,6 @@ func TestMeshcleanRepairUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"no args", []string{"meshclean"}},
-		{"holes across seams", []string{"meshclean", "foo.glb", "-fill-holes"}},
-		{"holes unwelded", []string{"meshclean", "foo.glb", "-fill-holes", "-ignore-seams", "-weld-tol", "0"}},
 		{"own winding with all", []string{"meshclean", "foo.glb", "-all", "-fix-winding"}},
 		{"bad weight mode", []string{"meshclean", "foo.glb", "-weighted-normals", "-weight-mode", "bogus"}},
 		{"bad hard angle", []string{"meshclean", "foo.glb", "-weighted-normals", "-hard-angle", "200"}},
@@ -195,5 +193,62 @@ func TestMeshcleanAllPassesAlone(t *testing.T) {
 	}
 	if d := run("-weld-tol", "0", "-remove-degenerate=false", "-fill-holes=false", "-orient=false"); d.VerticesWelded != 0 || d.DegenerateRemoved != 0 || d.LooseVerticesRemoved != 0 || d.TrianglesAfter != d.TrianglesBefore || d.Repair.FlippedFaces != 0 {
 		t.Fatalf("weighted normals alone: %+v %+v", d.MeshCleanReport, d.Repair)
+	}
+}
+
+// TestMeshcleanFillsHolesAcrossSeams fills the holes of meshes split at their seams, which are no holes themselves: a crate of several materials gains no triangle, and an open box split at every edge only its cap.
+func TestMeshcleanFillsHolesAcrossSeams(t *testing.T) {
+	dir := t.TempDir()
+	run := func(doc any, args ...string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append(args, "-json"), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s%s", args, code, stdout.String(), stderr.String())
+		}
+		if err := json.Unmarshal(stdout.Bytes(), doc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	crate, box := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "box.glb")
+	var made clicore.JSONResult
+	run(&made, "gen", "mesh", "crate", "-o", crate)
+	clitest2.WriteTransformedTestGLB(t, box, "box", makeCLIMessyOpenCube(), math3d.TransformIdentity())
+
+	for _, flags := range [][]string{{"-all"}, {"-fill-holes"}} {
+		var doc clipose.MeshcleanResult
+		run(&doc, append([]string{"meshclean", crate, "-o", filepath.Join(dir, "clean.glb")}, flags...)...)
+		if doc.Repair.HolesFilled != 0 || doc.TrianglesAfter != doc.TrianglesBefore || doc.Repair.After.NonManifoldEdges != 0 {
+			t.Errorf("%v: %d -> %d triangles, repair %+v; want none added", flags, doc.TrianglesBefore, doc.TrianglesAfter, doc.Repair)
+		}
+	}
+	// The box's faces stand up to 0.2 mm apart, so the hole is one only once they are welded.
+	var doc clipose.MeshcleanResult
+	run(&doc, "meshclean", box, "-o", filepath.Join(dir, "clean.glb"), "-all", "-weld-tol", "0.001")
+	if doc.Repair.HolesFilled != 1 || doc.Repair.After.BoundaryEdges != 0 {
+		t.Errorf("open box: repair %+v, want its one hole filled", doc.Repair)
+	}
+}
+
+// TestMeshcleanAllKeepsUVs holds that -all leaves the UV triangles their area, which welding across UV seams takes from them, and does so only when asked to.
+func TestMeshcleanAllKeepsUVs(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "chest.glb"), filepath.Join(dir, "clean.glb")
+	run := func(args ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		cliassetgraph.Run(args, nil, &stdout, &stderr)
+		return stdout.String() + stderr.String()
+	}
+	run("gen", "mesh", "chest", "-o", in)
+	if s := run("check", in, "-budget", "mobile"); strings.Contains(s, "zero area") || strings.Contains(s, "non-manifold edge(s)") {
+		t.Fatalf("the chest as generated: %s", s)
+	}
+	run("meshclean", "-all", in, "-o", out)
+	if s := run("check", out, "-budget", "mobile"); strings.Contains(s, "zero area") || strings.Contains(s, "non-manifold edge(s)") || !strings.Contains(s, "score") {
+		t.Errorf("after -all: %s", s)
+	}
+	run("meshclean", "-all", "-ignore-seams", in, "-o", out)
+	if s := run("check", out, "-budget", "mobile"); !strings.Contains(s, "zero area") {
+		t.Errorf("after -all -ignore-seams: %s", s)
 	}
 }
