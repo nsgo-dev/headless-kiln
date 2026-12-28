@@ -12,7 +12,7 @@ import (
 // The bevelled edges about a vertex split the faces round it, taken in winding order (each entering the vertex by the edge the one before leaves it by), into groups, each from a bevelled edge ea to a bevelled edge eb. Every face of a group takes the group's one new vertex, which lies where the offset lines of ea and eb meet:
 //
 //   - in a group of one face, or of faces in one plane, in that face, behind the vertex at a reflex corner;
-//   - in a group of two faces, on the edge between them, at one distance for both, and so in a group of more faces that fold along one edge alone, unless its first or last face has a reflex corner there or the edge does not lie between the bevelled ones, seen along the vertex's normal, or runs within 5.7 degrees of a line with one of them;
+//   - in a group of two faces, on the edge between them, at one distance for both, and so in a group of more faces that fold along one edge alone, unless the edge does not lie between the bevelled ones, seen along the vertex's normal, or runs within 5.7 degrees of a line with one of them; where it runs on from one of them along an axis of the mesh, it lies on that edge as far out as the other's offset;
 //   - in a group of more faces otherwise, halfway between the nearest points of the two lines, projected onto the face of the group it falls in, or left there where it falls in none, as over the gap of an open mesh, or where the two edges are in line.
 //
 // The two bevelled edges of a group with an edge to slide along may want it at different distances. Blender then changes the widths, keeping each bevel as parallel as it can: the widths solveWidths finds.
@@ -38,6 +38,8 @@ type bevelGroup struct {
 	on     int32
 	// folded says a groupFold's faces do not lie in one plane, and flat that they do, with no gap between them.
 	folded, flat bool
+	// runsOn says the edge a groupSlide slides along runs on from one of the group's bevelled edges in line (runOn).
+	runsOn bool
 	// id is the group's vertex, and pts the vertices on the unbevelled edges of a groupEnd, in winding order.
 	id  int32
 	pts []int32
@@ -88,6 +90,25 @@ const slideNear, slideLine = 0.1, 1e-4
 func (b *beveller) between(v int32, n vec3, g *bevelGroup) bool {
 	on := b.unit(v, g.on)
 	return dot3(cross3(on, b.unit(v, g.ea)), n) > 0 && dot3(cross3(b.unit(v, g.eb), on), n) > 0
+}
+
+// runOn says whether the edge from vertex v to vertex y runs on from the one to x along an axis of the mesh. Blender then has a point that slides along it take the offset of the group's other bevelled edge alone, in groups of two and three faces, as on 330 boxes cut into grids; in groups of four it did in some alone, and in any other direction its rounding decides. In more than one segment the profiles from that point have corners of their own by a rule not found, and miters there were not looked at.
+func (b *beveller) runOn(v, x, y int32) bool {
+	if o := b.opts; o.Segments > 1 || o.Sides != nil || o.NoLoopSlide || o.Custom != nil || o.MiterInner != BevelMiterSharp || o.MiterOuter != BevelMiterSharp {
+		return false
+	}
+	p, q := sub3(b.pos[x], b.pos[v]), sub3(b.pos[y], b.pos[v])
+	axis := -1
+	for a := range 3 {
+		if p[a] == 0 && q[a] == 0 {
+			continue
+		}
+		if axis >= 0 {
+			return false
+		}
+		axis = a
+	}
+	return axis >= 0 && p[axis]*q[axis] < 0
 }
 
 // normals returns the faces' unit normals.
@@ -189,22 +210,20 @@ func (b *beveller) groupVertex(v int32, cs []int32) error {
 				g.kind = groupSlide
 			}
 		}
+		g.runsOn = g.kind == groupSlide && len(g.faces) <= 3 && (b.runOn(v, g.ea, g.on) || b.runOn(v, g.eb, g.on))
 		// Where a face runs straight on through the vertex between a bevelled edge and one that is not, rounding decides how its corner turns, unless the group lies in one plane.
 		if (g.kind == groupSlide || g.kind == groupFold) && !g.flat {
 			for _, e := range [2][2]int32{{g.ea, g.faces[0].out}, {g.eb, g.faces[len(g.faces)-1].in}} {
-				if len3(cross3(b.unit(v, e[0]), b.unit(v, e[1]))) < slideLine {
+				if len3(cross3(b.unit(v, e[0]), b.unit(v, e[1]))) < slideLine && !(g.runsOn && e[1] == g.on) {
 					return fmt.Errorf("bevel: the edges at vertex %d run in line", v)
 				}
 			}
 		}
-		// Across a reflex corner the edge between does not cross the offsets, and the point keeps to them, as it does where that edge runs nearly in line with one of the two or does not lie between them seen along the vertex's normal.
-		if g.kind == groupSlide && (b.reflex(v, g.faces[0]) || b.reflex(v, g.faces[len(g.faces)-1])) {
-			g.kind, g.on, g.folded = groupFold, -1, true
-		}
-		if g.kind == groupSlide {
+		// The point keeps to the offsets where the edge between runs nearly in line with one of the two or does not lie between them seen along the vertex's normal, as at most reflex corners; where it does lie between them the point slides along it even beside a face that is reflex there, as each of three such corners showed.
+		if g.kind == groupSlide && !g.runsOn {
 			on := b.unit(v, g.on)
 			near := min(len3(cross3(b.unit(v, g.ea), on)), len3(cross3(b.unit(v, g.eb), on)))
-			if near < slideLine {
+			if near < slideLine && !b.reflex(v, g.faces[0]) && !b.reflex(v, g.faces[len(g.faces)-1]) {
 				return fmt.Errorf("bevel: the edges at vertex %d run in line", v)
 			}
 			if near < slideNear || !b.between(v, normal, g) {
@@ -245,7 +264,7 @@ func (b *beveller) solveWidths(vs []int32) error {
 	for _, v := range vs {
 		for _, g := range b.about[v].groups {
 			sa, sb := b.groupSides(v, g)
-			if g.kind != groupSlide {
+			if g.kind != groupSlide || g.runsOn {
 				add(sa, unknowns, 1)
 				add(sb, unknowns+1, 1)
 				unknowns += 2
@@ -373,8 +392,11 @@ func (b *beveller) placeGroups(v int32) error {
 			}
 			continue
 		case groupSlide:
-			ka := len3(cross3(b.unit(v, g.ea), b.unit(v, g.on)))
-			off = scale3(b.unit(v, g.on), wa/ka)
+			w, k := wa, len3(cross3(b.unit(v, g.ea), b.unit(v, g.on)))
+			if g.runsOn && k < slideLine {
+				w, k = wb, len3(cross3(b.unit(v, g.eb), b.unit(v, g.on)))
+			}
+			off = scale3(b.unit(v, g.on), w/k)
 		case groupMeet:
 			var err error
 			if off, err = b.meetOffset(v, g, wa, wb); err != nil {
@@ -638,7 +660,7 @@ func (b *beveller) placeEnd(v int32, g *bevelGroup, wa, wb float64) error {
 			if b.reflex(v, f) && i == 0 || i == last-1 && b.reflex(v, g.faces[last]) {
 				d = 0
 				// Whether Blender spaces the profile from the vertex itself evenly or as an arc hangs on its rounding where the edge it runs to is not square to the bevel.
-				if to := b.unit(v, g.faces[last-1-i].out); last == 2 && b.opts.Segments > 1 && math.Abs(dot3(u, to)) > 1e-5 {
+				if to := b.unit(v, g.faces[last-1-i].out); last >= 2 && b.opts.Segments > 1 && math.Abs(dot3(u, to)) > 1e-5 {
 					return fmt.Errorf("bevel: a bevel that ends at vertex %d beside a face that turns back there is not evaluated in %d segments", v, b.opts.Segments)
 				}
 			}

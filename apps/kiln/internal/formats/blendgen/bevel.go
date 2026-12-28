@@ -367,19 +367,18 @@ type beveller struct {
 	cornerAt   []vec3
 	cornerFace []int32
 	edgeSource map[[2]int32]int32
-	// profileEdges are the edges of out along a profile across an original face, each with the edge of m the face comes to the vertex by, -1 for none; stripEdge is the edge of m each face of out along a bevel comes from, -1 for the others; and vertFrom the face and point a new vertex takes its point values from where no original face uses it.
+	// profileEdges are the edges of out along a profile across an original face, each with the edge of m the face comes to the vertex by, -1 for none; stripEdge is the edge of m each face of out along a bevel comes from, -1 for the others.
 	profileEdges map[[2]int32]int32
 	stripEdge    []int32
-	vertFrom     map[int32]vertSource
 	// about holds the vertices of bevelled edges, mids the corner of the profile across an edge at a vertex, by the vertex and the edge's other end, where it is not the vertex itself, and adjusted says solveWidths changed the widths.
 	about    map[int32]*bevelVertex
 	mids     map[[2]int32]vec3
 	adjusted bool
-	// uv holds the UV seams, once worked out, and unwelded the vertices whose new corners keep their own UVs.
-	uv *uvSeams
-	// tied says two faces of m have an equal claim to a new vertex's point values.
-	tied     bool
-	unwelded map[int32]bool
+	// uv holds the UV seams, once worked out, and fans the fans of triangles that close the end of a bevel in more than one segment, by the vertex it ends at.
+	uv   *uvSeams
+	fans map[int32]endFan
+	// rounded says that a value of a new vertex or corner hangs on Blender's rounding.
+	rounded bool
 	// harden names, for each corner of out, the faces of out whose normals Harden Normals gives it: one face, the mean of two, -1 for the middle of a corner patch and -2 for a corner of an original face. stripFace is the first face of out along each bevelled edge, its segments following from the edge's first face, and patchEnds each patched vertex's profiles.
 	harden    [][2]int32
 	stripFace map[[2]int32]int32
@@ -469,7 +468,7 @@ func (b *beveller) clampFactor() float64 {
 }
 
 func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
-	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, about: map[int32]*bevelVertex{}, mids: map[[2]int32]vec3{}, unwelded: map[int32]bool{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, chains: map[int32][]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
+	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, about: map[int32]*bevelVertex{}, mids: map[[2]int32]vec3{}, fans: map[int32]endFan{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, chains: map[int32][]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}}
 	for _, p := range m.Positions {
 		b.pos = append(b.pos, f64(p))
 	}
@@ -881,12 +880,6 @@ func (b *beveller) inlineEdges(inline map[int32][]inlineEnd) {
 			}
 		}
 	}
-}
-
-// vertSource is the face of b.m and the point in it a new vertex takes its point values from.
-type vertSource struct {
-	face int32
-	at   vec3
 }
 
 // firstFace is the face of the highest index along the edge of vertex v with the lowest index, which Blender evidently takes for a corner patch.

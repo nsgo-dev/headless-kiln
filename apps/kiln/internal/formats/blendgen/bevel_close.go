@@ -227,7 +227,9 @@ func (b *beveller) turns(v int32, bv *bevelVertex) []float64 {
 			continue
 		}
 		x, y := fn[b.face[f.c]], fn[b.face[h.c]]
-		out = append(out, math.Atan2(dot3(cross3(x, y), b.unit(v, f.out)), dot3(x, y))*180/math.Pi)
+		// The angle between the two normals, which the edge itself need not be square to where a face is not flat.
+		turn := cross3(x, y)
+		out = append(out, math.Copysign(math.Atan2(len3(turn), dot3(x, y)), dot3(turn, b.unit(v, f.out)))*180/math.Pi)
 	}
 	return out
 }
@@ -268,6 +270,17 @@ func (b *beveller) gonGroup(v int32, bv *bevelVertex) int {
 	return before
 }
 
+// patchStart is the sector Blender makes first of the patch at vertex v, whose groups run against the vertex's: that of gonGroup's group, or where the border of an open mesh lies in a group, the one before that in winding order.
+func (b *beveller) patchStart(v int32, bv *bevelVertex) int {
+	k := len(bv.groups)
+	for i, g := range bv.groups {
+		if slices.ContainsFunc(g.faces, func(f fanFace) bool { return f.c < 0 }) {
+			return (k - i) % k
+		}
+	}
+	return k - 1 - b.gonGroup(v, bv)
+}
+
 // lowestFace is the corner at v, of the faces of its groups, whose face comes first in the UV seams' order.
 func (b *beveller) lowestFace(bv *bevelVertex) int32 {
 	uv := b.uvSeams()
@@ -282,12 +295,12 @@ func (b *beveller) lowestFace(bv *bevelVertex) int32 {
 	return best
 }
 
-// seamAt says whether a UV seam ends at vertex v.
-func (b *beveller) seamAt(v int32, bv *bevelVertex) bool {
+// partedAt says whether a UV seam or the border of an open mesh reaches vertex v, where the face that closes it takes the values of the vertex's lowestFace.
+func (b *beveller) partedAt(v int32, bv *bevelVertex) bool {
 	uv := b.uvSeams()
 	for _, g := range bv.groups {
 		for _, f := range g.faces {
-			if uv.seam[edgeKey(v, f.out)] {
+			if f.c < 0 || uv.seam[edgeKey(v, f.out)] {
 				return true
 			}
 		}
@@ -295,18 +308,17 @@ func (b *beveller) seamAt(v int32, bv *bevelVertex) bool {
 	return false
 }
 
-// intoFace is where the point of vertex id takes its values in the face of corner c at vertex v: at its own place when the face itself runs through it or it lies above or below the face, otherwise on the nearer of the face's two edges at v.
+// intoFace is where the point of vertex id takes its values in the face of corner c at vertex v: at its own place when it lies above or below the face, otherwise, even where the face itself runs through it, on the nearer of the face's two edges at v.
 func (b *beveller) intoFace(v, c, id int32) cornerFrom {
+	if p := b.position(id); b.over(v, c, p) {
+		return cornerFrom{b.face[c], p}
+	}
+	return b.ontoEdge(v, c, id)
+}
+
+// ontoEdge is where the point of vertex id takes its values on the nearer of the two edges at v of the face of corner c.
+func (b *beveller) ontoEdge(v, c, id int32) cornerFrom {
 	p, f := b.position(id), b.face[c]
-	var own []int32
-	if b.hasAt(c) {
-		own = b.chainOf(c)
-	} else {
-		own = []int32{b.slide[[2]int32{v, b.vert(b.prev[c])}], b.slide[[2]int32{v, b.vert(b.next[c])}]}
-	}
-	if slices.Contains(own, id) || b.over(v, c, p) {
-		return cornerFrom{f, p}
-	}
 	x, y := b.onEdge(p, edgeKey(v, b.vert(b.prev[c]))), b.onEdge(p, edgeKey(v, b.vert(b.next[c])))
 	if len3(sub3(p, y)) < len3(sub3(p, x)) {
 		x = y
@@ -356,7 +368,7 @@ func (b *beveller) closeVertex(v int32, bv *bevelVertex, emit faceEmitter) error
 	case len(bv.groups) > 2:
 		// One face through the groups' points, against the winding of the faces about the vertex.
 		k := len(bv.groups)
-		seam := b.seamAt(v, bv)
+		seam := b.partedAt(v, bv)
 		low := b.lowestFace(bv)
 		vs, from := make([]int32, k), make([]cornerFrom, k)
 		for i := range k {
@@ -383,7 +395,10 @@ func (b *beveller) closeVertex(v int32, bv *bevelVertex, emit faceEmitter) error
 	return nil
 }
 
-// endCap closes the hole at the end of a single bevelled edge at vertex v. Where the vertex has three edges the third face, or an open mesh's gap, takes the bevel's profile and there is none. With two edges, or with four and more than one segment, triangles join each of the profile's segments to the vertex on the edge opposite; otherwise one face runs along the profile and through the vertices on the other edges. Where a UV seam ends at the vertex Blender takes the values of one of the vertex's faces, for one segment the first in the seams' order; for more its choice was not found, and this takes the same.
+// endFan is the fan of triangles from the point apex to the segments of a profile that starts at the point first.
+type endFan struct{ first, apex int32 }
+
+// endCap closes the hole at the end of a single bevelled edge at vertex v. Where the vertex has three edges the third face, or an open mesh's gap, takes the bevel's profile and there is none. With two edges, or with four and more than one segment, triangles join each of the profile's segments to the vertex on the edge opposite; otherwise one face runs along the profile and through the vertices on the other edges. Where a UV seam ends at the vertex or the border of an open mesh does, Blender takes the values of one of the vertex's faces, at a border mostly, and at a seam in one segment mostly, the first in the seams' order (lowestFace); its choice at the other seams was not found, and this takes the same.
 func (b *beveller) endCap(v int32, bv *bevelVertex, emit faceEmitter) error {
 	g := bv.groups[0]
 	if len(g.faces) == 3 {
@@ -395,11 +410,18 @@ func (b *beveller) endCap(v int32, bv *bevelVertex, emit faceEmitter) error {
 	if err != nil {
 		return err
 	}
-	seam := b.seamAt(v, bv)
+	seam := b.partedAt(v, bv)
 	low := b.lowestFace(bv)
 	source := func(id int32, f fanFace) cornerFrom {
 		if seam {
-			return b.intoFace(v, low, id)
+			// The points inside the profile stay at their own places in its first half, and move onto an edge of the face from the middle on, wherever they lie.
+			switch t := slices.Index(prof, id); {
+			case t <= 0 || t == n:
+				return b.intoFace(v, low, id)
+			case t < n/2:
+				return cornerFrom{b.face[low], b.position(id)}
+			}
+			return b.ontoEdge(v, low, id)
 		}
 		if f.c < 0 {
 			return cornerFrom{b.face[g.first()], b.position(id)}
@@ -431,7 +453,10 @@ func (b *beveller) endCap(v int32, bv *bevelVertex, emit faceEmitter) error {
 		for t := range n {
 			face([]int32{prof[t], prof[t+1], apex}, []cornerFrom{source(prof[t], g.faces[0]), source(prof[t+1], g.faces[0]), source(apex, g.faces[min(2, len(g.faces)-1)])})
 		}
-		b.unwelded[v] = true
+		// Blender gives these triangles' corners the mean of the UVs about them in one segment and leaves most their own in more (weldUVs).
+		if n > 1 {
+			b.fans[v] = endFan{first: prof[0], apex: apex}
+		}
 		return nil
 	}
 	var from []cornerFrom
@@ -446,7 +471,7 @@ func (b *beveller) endCap(v int32, bv *bevelVertex, emit faceEmitter) error {
 	return nil
 }
 
-// emitCornerPatch adds the faces of vertex v's patch. Each sector's quads take the attributes of the first face of the group of its corner, and its corners the values of that face: at their own points, but with an even number of segments those on the sector's inner lines on the group's edges, the patch's middle on the one it starts at. With an odd number the strips between sectors take the attributes of the sector before and each corner its own sector's values, and the face in the middle those of gonGroup. Across a UV seam such a strip takes one face's values, the one first in the seams' order, as does the middle face of a vertex a seam ends at, and the points the other side of the middle move onto the seam's edge.
+// emitCornerPatch adds the faces of vertex v's patch. Each sector's quads take the attributes of the first face of the group of its corner, and its corners the values of that face: at their own points, but with an even number of segments those on the sector's inner lines on the group's edges, the patch's middle on the one it starts at. With an odd number the strips between sectors take the attributes of the sector before and each corner its own sector's values, and the face in the middle those of gonGroup. Across a UV seam such a strip takes one face's values, the one first in the seams' order, as does the middle face of a vertex a seam or the border of an open mesh ends at, and the points the other side of the middle move onto the seam's edge.
 func (b *beveller) emitCornerPatch(v int32, bv *bevelVertex, emit faceEmitter) {
 	p := b.vmesh[v]
 	k, n, h := len(p.groups), p.n, p.n/2
@@ -507,9 +532,12 @@ func (b *beveller) emitCornerPatch(v int32, bv *bevelVertex, emit faceEmitter) {
 		}
 	}
 	id := func(i, j, q int) int32 { return p.ids[vmeshKey(k, h, n, i, j, q)] }
-	for i := range k {
-		for j := range h {
-			for q := range h {
+	// The sectors come from patchStart's on, each followed by the strip between it and the next, and the middle face last, the order Blender makes them in.
+	start := b.patchStart(v, bv)
+	for t := range k {
+		i := (start + t) % k
+		for q := range h {
+			for j := range h {
 				var vs []int32
 				var from []cornerFrom
 				for _, x := range [4][2]int{{j, q}, {j + 1, q}, {j + 1, q + 1}, {j, q + 1}} {
@@ -518,25 +546,26 @@ func (b *beveller) emitCornerPatch(v int32, bv *bevelVertex, emit faceEmitter) {
 				add(vs, face(i), from)
 			}
 		}
-	}
-	middle := b.gonGroup(v, bv)
-	if n%2 == 1 {
-		for i := range k {
-			before := (i + k - 1) % k
-			mine, its := face(i), face(before)
-			src := its
-			if uv.seam[edgeKey(v, p.groups[i].eb)] {
-				if src = mine; uv.before(its, mine) {
-					src = its
-				}
-				mine, its = src, src
-			}
-			for j := range h {
-				add([]int32{id(i, j, h), id(i, j+1, h), id(before, h, j+1), id(before, h, j)}, src, []cornerFrom{place(i, j, h, mine), place(i, j+1, h, mine), place(before, h, j+1, its), place(before, h, j, its)})
-			}
+		if n%2 == 0 {
+			continue
 		}
-		seam := b.seamAt(v, bv)
-		src := b.face[bv.groups[middle].first()]
+		before := i
+		i = (i + 1) % k
+		mine, its := face(i), face(before)
+		src := its
+		if uv.seam[edgeKey(v, p.groups[i].eb)] {
+			if src = mine; uv.before(its, mine) {
+				src = its
+			}
+			mine, its = src, src
+		}
+		for j := range h {
+			add([]int32{id(i, j, h), id(i, j+1, h), id(before, h, j+1), id(before, h, j)}, src, []cornerFrom{place(i, j, h, mine), place(i, j+1, h, mine), place(before, h, j+1, its), place(before, h, j, its)})
+		}
+	}
+	if n%2 == 1 {
+		seam := b.partedAt(v, bv)
+		src := b.face[bv.groups[b.gonGroup(v, bv)].first()]
 		if seam {
 			src = b.face[low]
 		}
@@ -549,12 +578,6 @@ func (b *beveller) emitCornerPatch(v int32, bv *bevelVertex, emit faceEmitter) {
 			vs[i], from[i] = id(i, h, h), place(i, h, h, f)
 		}
 		add(vs, src, from)
-	} else {
-		// The patch's middle takes its point values in the group after the one that gives a middle face its attributes.
-		i := (2*k - 2 - middle) % k
-		x := id(i, h, h)
-		f := place(i, h, h, face(i))
-		b.vertFrom[x] = vertSource{face: f.face, at: f.at}
 	}
 	for i := range k {
 		b.patchEnds[v] = append(b.patchEnds[v], patchEnd{p.cross[i], p.run(i)})
