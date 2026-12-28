@@ -131,6 +131,7 @@ func footprintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-preview-cell must lie in 2..256, got %d", previewCell)
 		}
 		o.Lattice = placement.Lattice(strings.ToLower(strings.TrimSpace(lattice)))
+		o.Hex = strings.ToLower(strings.TrimSpace(o.Hex))
 		if err := clikit.CheckValue("hex", o.Hex, footprint.HexPointy, footprint.HexFlat); err != nil {
 			return err
 		}

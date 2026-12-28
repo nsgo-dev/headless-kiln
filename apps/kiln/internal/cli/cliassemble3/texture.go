@@ -111,7 +111,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&strip, "strip", "", "map the model's faces onto this `strip` of a *.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size")
 	fs.StringVar(&tilePreview, "tile-preview", "", "also write the base colour tiled 3x3 to this PNG `file`, at most 1536 px a side, to show any seam")
 	fs.StringVar(&palettePath, "palette", "", "fail on any colour the *.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex `file`, in place of the texture file's palette key")
-	fs.StringVar(&bake3DPath, "bake-3d", "", "bake a seamless 3D object-space UV atlas for this 3D `model` (.glb, .gltf, .obj, .cad.yaml) using -smart-material, a *.texture.yaml, or -preset (default -size 1024)")
+	fs.StringVar(&bake3DPath, "bake-3d", "", "bake a seamless 3D object-space UV atlas for this 3D `model` ("+clicore.ModelArgExts+", *.cad.yaml) using -smart-material, a *.texture.yaml, or -preset (default -size 1024)")
 	fs.StringVar(&smartMaterialStr, "smart-material", "", "built-in 3D smart material `preset` for -bake-3d: "+smartHelp)
 	fs.IntVar(&margin, "margin", 4, "UV island dilation border in `texels` (0..64) for -bake-3d")
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")

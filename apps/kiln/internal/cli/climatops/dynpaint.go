@@ -25,7 +25,7 @@ import (
 
 var DynpaintCommand = &cliassemble2.Command{
 	Name:    "dynpaint",
-	Args:    "-canvas <ground" + clicore.ModelArgExts + "> (-brush <brush> | -brush-node <glob> | -path <x,y,z;...>)",
+	Args:    "-canvas <ground" + clicore.ModelArgExts + "|scene.yaml> (-brush <brush> | -brush-node <glob> | -path <x,y,z;...>)",
 	Summary: "Bake brushes moving over a canvas into paint, wetness, displacement or simulated water-wave maps or vertex data (Blender Dynamic Paint)",
 	Define:  defineDynpaint,
 }

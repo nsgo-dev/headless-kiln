@@ -1,6 +1,7 @@
 package clitexpack
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"image"
@@ -183,7 +184,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
-		if err := clikit.CheckValue("vertex-colors", vertexColors, sceneterraingen.TerrainVertexColorModes()...); err != nil {
+		if err := clikit.CheckValue("vertex-colors", cmp.Or(vertexColors, string(sceneterraingen.TerrainVertexColorsSplat)), sceneterraingen.TerrainVertexColorModes()...); err != nil {
 			return err
 		}
 		opts := sceneterraingen.TerrainOptions{

@@ -64,7 +64,7 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&fromPath, "from", "", "source mesh or scene `file` (.glb, .gltf, .obj, .stl or *.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source")
+	fs.StringVar(&fromPath, "from", "", "source mesh or scene `file` ("+clicore.ModelArgExts+" or *.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source")
 	fs.StringVar(&attrsStr, "attrs", "normals", "comma-separated `attributes` to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips)")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` in [0, 1] (0 keeps target attributes, 1 replaces with transferred values)")
 	fs.Float64Var(&maxDist, "max-dist", 0, "maximum world-space search distance in `metres` (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices'")

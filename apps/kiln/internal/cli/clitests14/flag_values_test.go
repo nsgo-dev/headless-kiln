@@ -381,3 +381,33 @@ func TestToolFlagsRefuseUnknownValues(t *testing.T) {
 		t.Errorf("checked %d flags of the tools, want the 600 or more they have", checked)
 	}
 }
+
+// TestBlankAndCapitalValues runs commands with a blank value, which a script passes for a setting it leaves out, and with one in capitals: both keep working, as the default and as the value.
+func TestBlankAndCapitalValues(t *testing.T) {
+	dir := t.TempDir()
+	expand := writeToolFixtures(t, dir)
+	t.Chdir(dir)
+	for _, c := range []struct{ args, flag, value string }{
+		{"clothmask -anchor-joints Hips {rig.glb} -o o.glb", "falloff", "SMOOTH"},
+		{"clothproxy -anchor-joints Hips {rig.glb} -o o.glb", "falloff", "SMOOTH"},
+		{"curve -points 0,0,0;1,0,0 -o o.glb", "profile", "RECT"},
+		{"curve -points 0,0,0;1,0,0 -o o.glb", "spline", "BEZIER"},
+		{"footprint -lattice hex {crate.glb} -o o.yaml", "hex", "FLAT"},
+		{"gen mesh haircard -o o.glb", "style", "LONG"},
+		{"gen mesh water -o o.glb", "preset", "CALM"},
+		{"gen mesh water -flowmap-out o.png", "flow-mode", "RADIAL"},
+		{"gen mesh waterbody -o o.glb", "type", "POND"},
+		{"road -points 0,0;5,0 -o o.glb", "mode", "SLAB"},
+		{"terrain -o o.glb", "vertex-colors", "BIOME"},
+	} {
+		for _, value := range []string{"", c.value} {
+			if c.flag == "hex" && value == "" {
+				continue // footprint never took a blank -hex
+			}
+			args := append(expand(c.args), "-"+c.flag+"="+value)
+			if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+				t.Errorf("kiln %s: exit %d: %s", strings.Join(args, " "), code, stderr)
+			}
+		}
+	}
+}

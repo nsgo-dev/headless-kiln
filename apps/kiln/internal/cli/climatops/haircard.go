@@ -1,6 +1,7 @@
 package climatops
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -142,7 +143,7 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			}
 
-			if err := clikit.CheckValue("style", style, scenescatter.HairStyleBob, scenescatter.HairStyleLong, scenescatter.HairStyleSpiky, scenescatter.HairStylePonytail, scenescatter.HairStyleMohawk); err != nil {
+			if err := clikit.CheckValue("style", cmp.Or(style, scenescatter.HairStyleBob), scenescatter.HairStyleBob, scenescatter.HairStyleLong, scenescatter.HairStyleSpiky, scenescatter.HairStylePonytail, scenescatter.HairStyleMohawk); err != nil {
 				return err
 			}
 			spec := scenescatter.HairCardSpec{

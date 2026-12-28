@@ -58,7 +58,7 @@ func defineInstancer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		assetRoot     string
 		asJSON        bool
 	)
-	fs.StringVar(&prototypePath, "prototype", "", "prototype mesh `file` (.glb, .gltf, .obj, .stl, *.cad.yaml, *.sculpt.yaml) for procedural scatter instancing")
+	fs.StringVar(&prototypePath, "prototype", "", "prototype mesh `file` ("+clicore.ModelArgExts+", *.cad.yaml, *.sculpt.yaml) for procedural scatter instancing")
 	fs.IntVar(&count, "count", scenespline.DefaultInstancerCount, "target instance count `N` for procedural scatter instancing")
 	fs.StringVar(&areaStr, "area", "20,20", "procedural XZ scatter area `W,D` in metres centered at the origin")
 	fs.Float64Var(&minDist, "min-dist", 0, "Poisson-disk minimum spacing in `metres` between procedural instances")

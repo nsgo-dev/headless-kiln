@@ -61,7 +61,7 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		apply          bool
 		heightmapRes   int
 	)
-	fs.Var(&instances, "instance", "instance mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
+	fs.Var(&instances, "instance", "instance mesh `file`s ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -instance (default: uniform)")
 	fs.StringVar(&out, "o", "", "output `.glb` file, or .placement.yaml file with -engine nsgo (required unless -points-only)")
 	fs.IntVar(&count, "count", 0, "target number `N` of placed instances (defaults to 100 when neither -count nor -density is set)")

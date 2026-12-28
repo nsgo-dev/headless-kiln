@@ -60,8 +60,8 @@ func defineSettle(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		pointsOnly    bool
 		asJSON        bool
 	)
-	fs.StringVar(&groundPath, "ground", "", "optional ground/terrain `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml); defaults to a flat Y=0 floor")
-	fs.Var(&props, "prop", "prop mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
+	fs.StringVar(&groundPath, "ground", "", "optional ground/terrain `file` ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml, *.sculpt.yaml); defaults to a flat Y=0 floor")
+	fs.Var(&props, "prop", "prop mesh `file`s ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -prop (default: uniform)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -points-only)")
 	fs.IntVar(&count, "count", sceneboids.DefaultSettleCount, "number `N` of rigid-body prop instances to drop")

@@ -423,7 +423,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		inPath := args[0]
 		if !clicore.IsMeshModel(inPath) {
-			return clicore.Usagef("rig takes a .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .3mf, .blend, .vox, .ply or .map model, got %q", inPath)
+			return clicore.Usagef("rig takes a model file (%s), got %q", clicore.ModelArgExts, inPath)
 		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if out == "" {

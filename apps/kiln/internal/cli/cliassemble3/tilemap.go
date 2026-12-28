@@ -1,6 +1,7 @@
 package cliassemble3
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -171,7 +172,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if mapSize.W > maxTilemapEdge || mapSize.H > maxTilemapEdge {
 			return clicore.Usagef("-size must be at most %dx%d tiles, got %dx%d", maxTilemapEdge, maxTilemapEdge, mapSize.W, mapSize.H)
 		}
-		if err := clikit.CheckValue("style", caveStyle, scenevertex.CaveStyles()...); err != nil {
+		if err := clikit.CheckValue("style", cmp.Or(caveStyle, scenevertex.DefaultCaveStyle), scenevertex.CaveStyles()...); err != nil {
 			return err
 		}
 		layers := strings.Split(layersStr, ",")

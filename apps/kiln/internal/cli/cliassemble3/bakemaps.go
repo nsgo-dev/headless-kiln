@@ -93,8 +93,8 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
-	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
-	fs.StringVar(&cagePath, "cage", "", "optional custom cage mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) with matching -low topology for skew-free ray projection")
+	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
+	fs.StringVar(&cagePath, "cage", "", "optional custom cage mesh `file` ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml or *.sculpt.yaml) with matching -low topology for skew-free ray projection")
 	fs.StringVar(&bakeToVColor, "bake-to-vcolor", "", "optional baked `map` (ao, curvature, thickness, or combined) to sample onto the low-poly mesh's COLOR_0 vertex colors")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low)")
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")

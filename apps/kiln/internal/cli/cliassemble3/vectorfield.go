@@ -48,7 +48,7 @@ func defineVectorfield(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.Var(&vortices, "vortex", "vortex `cx,cy,cz,ax,ay,az,speed,radius`: counterclockwise about the axis seen from its tip, speed m/s at radius metres from it; repeatable")
 	fs.Var(&attractors, "attractor", "attractor `cx,cy,cz,speed,radius`: pulls toward the centre at speed m/s at radius metres, less nearer and farther; repeatable")
 	fs.Var(&repulsors, "repulsor", "repulsor `cx,cy,cz,speed,radius`: an attractor pushing away; repeatable")
-	fs.StringVar(&meshPath, "mesh", "", "obstacle `file` (.glb, .gltf, .obj, .stl or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside")
+	fs.StringVar(&meshPath, "mesh", "", "obstacle `file` ("+clicore.ModelArgExts+" or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside")
 	fs.Float64Var(&falloff, "falloff", 0, "distance in `metres` over which the mesh's deflection fades (default a fifth of the mesh's longest side)")
 	fs.StringVar(&fromSmoke, "from-smokesim", "", "bake the velocity of a kiln smokesim -volume `directory` (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources")
 	fs.Float64Var(&strength, "strength", 1, "`factor` multiplying the whole field, or with -normalize its largest speed")

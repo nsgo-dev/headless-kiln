@@ -100,7 +100,7 @@ func particlebakeDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Int64Var(&seed, "seed", 0, "integer `seed` replacing the emitter's own (default the emitter's)")
 	fs.Float64Var(&ground, "ground", 0, "collide with a ground plane facing +Y at this `height` in metres (default no ground)")
 	fs.Var(&spheres, "sphere", "collide with a static sphere at `x,y,z,radius` in metres; repeat for more")
-	fs.StringVar(&collider, "collider", "", "collide with the triangles of a static `model` (.glb, .gltf, .obj, .stl, .fbx) or scene (.scene.yaml) in world space")
+	fs.StringVar(&collider, "collider", "", "collide with the triangles of a static `model` (.glb, .gltf, .obj or .stl) or scene (.scene.yaml) in world space")
 	fs.Float64Var(&bounce, "bounce", 0.3, "`share` of the speed into a collider a particle keeps off it, in [0, 1]")
 	fs.Float64Var(&friction, "friction", 0.2, "Coulomb friction `coefficient`: a contact slows a particle along a collider by at most this times the change in its speed into it, in [0, 1]")
 	fs.BoolVar(&kill, "kill-on-hit", false, "remove a particle the moment it touches any collider")

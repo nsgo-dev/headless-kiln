@@ -1,6 +1,7 @@
 package clidraw
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -111,6 +112,7 @@ func defineClothProxy(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		if len(args) != 1 {
 			return clicore.Usagef("clothproxy takes one model file, got %d arguments", len(args))
 		}
+		falloff = cmp.Or(strings.ToLower(strings.TrimSpace(falloff)), clothMaskFalloffs[0])
 		if err := clikit.CheckValue("falloff", falloff, clothMaskFalloffs...); err != nil {
 			return err
 		}

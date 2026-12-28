@@ -31,7 +31,7 @@ var curveFromMeshFlags = []string{"from-mesh", "from-mesh-edges", "from-mesh-ang
 
 func defineCurveFromMesh(fs *flag.FlagSet) *curveFromMesh {
 	fm := &curveFromMesh{}
-	fs.StringVar(&fm.path, "from-mesh", "", "sweep the profile along chains of edges of a .glb, .gltf, .obj or .stl `model` or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given")
+	fs.StringVar(&fm.path, "from-mesh", "", "sweep the profile along chains of edges of a `model` ("+clicore.ModelArgExts+") or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given")
 	fs.StringVar(&fm.edges, "from-mesh-edges", scenescatter.MeshCurveEdgesBoundary, "edges to chain with -from-mesh, by `mode`: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle)")
 	fs.Float64Var(&fm.angle, "from-mesh-angle", scenescatter.DefaultMeshCurveSharpAngle, "crease angle in `degrees` for -from-mesh-edges sharp")
 	fs.StringVar(&fm.saveCurves, "save-curves", "", "also write each chained path as a curve YAML into `dir` (with -from-mesh)")

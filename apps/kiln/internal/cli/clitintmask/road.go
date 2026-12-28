@@ -1,6 +1,7 @@
 package clitintmask
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -127,7 +128,7 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("road needs either -points \"x,z;...\" or \"x,y,z;...\", or -style with a built-in path")
 		}
 		mode = strings.ToLower(strings.TrimSpace(mode))
-		if err := clikit.CheckValue("mode", mode, append(scenewaterbody.RoadModes(), roadModeSlab)...); err != nil {
+		if err := clikit.CheckValue("mode", cmp.Or(mode, string(scenewaterbody.DefaultRoadMode)), append(scenewaterbody.RoadModes(), roadModeSlab)...); err != nil {
 			return err
 		}
 		if mode == roadModeSlab {

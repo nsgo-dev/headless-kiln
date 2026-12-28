@@ -23,7 +23,7 @@ import (
 
 var VehiclerigCommand = &cliassemble2.Command{
 	Name:    "vehiclerig",
-	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config",
 	Define:  defineVehiclerig,
 }
@@ -59,7 +59,7 @@ func defineVehiclerig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 		inPath := args[0]
 		if !clicore.IsMeshModel(inPath) {
-			return clicore.Usagef("vehiclerig takes a .glb, .gltf, .obj or .stl model, got %q", inPath)
+			return clicore.Usagef("vehiclerig takes a model file (%s), got %q", clicore.ModelArgExts, inPath)
 		}
 		switch opts.Convention {
 		case "":
