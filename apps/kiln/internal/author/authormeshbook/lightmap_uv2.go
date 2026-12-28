@@ -1040,7 +1040,7 @@ func lmuvChartMinSide(pos []math3d.Vec3, tris [][3]int, chart []int, n [3]float6
 	return min(maxX-minX, maxY-minY)
 }
 
-// lmuvPlaneBasis returns an orthonormal basis (u, v) of the plane perpendicular to n, which need not be normalized; a zero n projects along +Y.
+// lmuvPlaneBasis returns an orthonormal basis (u, v) of the plane perpendicular to n, which need not be normalized; a zero n projects along +Y. Seen from the tip of n, u is to the right and v down, as in an image, so charts read unmirrored.
 func lmuvPlaneBasis(n [3]float64) (u, v [3]float64) {
 	nx, ny, nz := n[0], n[1], n[2]
 	mag := math.Sqrt(nx*nx + ny*ny + nz*nz)
@@ -1064,7 +1064,7 @@ func lmuvPlaneBasis(n [3]float64) (u, v [3]float64) {
 	} else {
 		ux, uy, uz = 1, 0, 0
 	}
-	return [3]float64{ux, uy, uz}, [3]float64{ny*uz - nz*uy, nz*ux - nx*uz, nx*uy - ny*ux}
+	return [3]float64{ux, uy, uz}, [3]float64{nz*uy - ny*uz, nx*uz - nz*ux, ny*ux - nx*uy}
 }
 
 type lmuvChartProj struct {

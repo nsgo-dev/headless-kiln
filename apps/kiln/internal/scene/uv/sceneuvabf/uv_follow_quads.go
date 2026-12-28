@@ -156,7 +156,7 @@ func FollowQuadsProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, mode scen
 		region := regions
 		regions++
 		w, h := spacing(seed, 1), spacing(seed, 0)
-		quadUV[seed] = [4][2]float64{{0, 0}, {w, 0}, {w, h}, {0, h}}
+		quadUV[seed] = [4][2]float64{{0, h}, {w, h}, {w, 0}, {0, 0}} // V points down
 		quadRegion[seed] = region
 		queue := []int{seed}
 		for len(queue) > 0 {

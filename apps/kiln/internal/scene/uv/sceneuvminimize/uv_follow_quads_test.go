@@ -81,7 +81,7 @@ func TestFollowQuadsCurvedRoadGrid(t *testing.T) {
 						t.Fatalf("quad %d edge %v -> %v is not axis-aligned", q, e[0], e[1])
 					}
 				}
-				if uvSignedArea(b0, b1, t1v) <= 0 {
+				if uvSignedArea(b0, b1, t1v) >= 0 {
 					t.Fatalf("quad %d is flipped", q)
 				}
 				widths[q/cols][q%cols] = math.Hypot(b1[0]-b0[0], b1[1]-b0[1])

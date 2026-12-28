@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	// UVUnwrapModeCylinder wraps U around the projection axis and maps V linearly along it.
+	// UVUnwrapModeCylinder wraps U around the projection axis and maps V linearly along it, down from its top as glTF's V points.
 	UVUnwrapModeCylinder = "cylinder"
 	// UVUnwrapModeSphere projects equirectangular spherical UVs with seam splitting and pole U averaging.
 	UVUnwrapModeSphere = "sphere"
@@ -298,9 +298,9 @@ func UnwrapBuiltUV(b *scenemodel.Built, opts UVUnwrapOptions) (UVUnwrapReport, e
 				}
 				h := uvunwAxisCoord(wp, axis)
 				if opts.TileSize > 0 {
-					baseV[i] = (h - minH) / opts.TileSize
+					baseV[i] = (maxH - h) / opts.TileSize
 				} else if spanH > 1e-12 {
-					baseV[i] = (h - minH) / spanH
+					baseV[i] = (maxH - h) / spanH
 				} else {
 					baseV[i] = 0.5
 				}
@@ -317,7 +317,7 @@ func UnwrapBuiltUV(b *scenemodel.Built, opts UVUnwrapOptions) (UVUnwrapReport, e
 				}
 				if r > 1e-12 {
 					s := uvunwClamp(ry/r, -1.0, 1.0)
-					baseV[i] = math.Asin(s)/math.Pi + 0.5
+					baseV[i] = 0.5 - math.Asin(s)/math.Pi
 				} else {
 					baseV[i] = 0.5
 				}
@@ -601,12 +601,13 @@ func uvunwAxisCoord(p [3]float64, axis string) float64 {
 	}
 }
 
+// uvunwPlanarCoords returns how far right and down p lies for a viewer who looks at the model from the positive end of axis with Y up, or -Z up when the axis is Y. Faces that look away from that viewer read mirrored, as in any projection through a solid.
 func uvunwPlanarCoords(p [3]float64, axis string) (float64, float64) {
 	switch axis {
 	case UVUnwrapAxisX:
-		return p[2], p[1]
+		return -p[2], -p[1]
 	case UVUnwrapAxisZ:
-		return p[0], p[1]
+		return p[0], -p[1]
 	default:
 		return p[0], p[2]
 	}

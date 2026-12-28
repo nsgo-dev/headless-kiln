@@ -457,3 +457,43 @@ func TestUVUnwrapValidationErrors(t *testing.T) {
 		t.Fatalf("ParseUVUnwrapTile(2.5) = %v, %v; want [2.5 2.5], nil", v, err)
 	}
 }
+
+// TestUnwrapReadsUnmirrored counts mirrored triangles, whose UV area is positive because glTF's V points down, for every mode and axis: none on a solid seen from outside, and with -mode planar none on the side that faces the viewer.
+func TestUnwrapReadsUnmirrored(t *testing.T) {
+	for _, mode := range []string{UVUnwrapModeCylinder, UVUnwrapModeSphere, UVUnwrapModePlanar} {
+		for ai, axis := range []string{UVUnwrapAxisX, UVUnwrapAxisY, UVUnwrapAxisZ} {
+			mesh := uvunwTestWeldedSphere(16, 8, 1)
+			b := uvunwTestBuilt(mesh)
+			opts := DefaultUVUnwrapOptions()
+			opts.Mode, opts.Axis = mode, axis
+			if _, err := UnwrapBuiltUV(b, opts); err != nil {
+				t.Fatal(err)
+			}
+			m := b.Drawables[0].Parts[0].Mesh
+			mirrored, seen := 0, 0
+			for i := 0; i < len(m.Indices); i += 3 {
+				v := m.Indices[i : i+3]
+				n := m.Positions[v[1]].Sub(m.Positions[v[0]]).Cross(m.Positions[v[2]].Sub(m.Positions[v[0]]))
+				if mode == UVUnwrapModePlanar && [3]float32{n.X, n.Y, n.Z}[ai] <= 1e-4 {
+					continue
+				}
+				a, p, q := m.UVs[v[0]], m.UVs[v[1]], m.UVs[v[2]]
+				seen++
+				if (p.X-a.X)*(q.Y-a.Y)-(p.Y-a.Y)*(q.X-a.X) > 1e-7 {
+					mirrored++
+				}
+			}
+			if mirrored > 0 || seen < 50 {
+				t.Errorf("%s around %s: %d of %d triangles are mirrored", mode, axis, mirrored, seen)
+			}
+			// With the axis up, the top of the image is at the top of the model.
+			if axis == UVUnwrapAxisY && mode != UVUnwrapModePlanar {
+				for i, p := range m.Positions {
+					if top := p.Y > 0; math.Abs(float64(p.Y)) > 0.1 && top != (m.UVs[i].Y < 0.5) {
+						t.Fatalf("%s: height %.2f has V %.2f", mode, p.Y, m.UVs[i].Y)
+					}
+				}
+			}
+		}
+	}
+}

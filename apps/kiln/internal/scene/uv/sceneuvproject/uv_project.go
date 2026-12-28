@@ -234,7 +234,7 @@ func UnfoldProjectCharts(m render3d.Mesh, world math3d.Mat4) ([][2]float64, []in
 		triChart[t] = ci
 		for k := range 3 {
 			p := u.Flat.Positions[t*3+k]
-			cornerUV[t*3+k] = [2]float64{float64(p.X), float64(p.Z)}
+			cornerUV[t*3+k] = [2]float64{float64(p.X), -float64(p.Z)} // V points down, as in SmartProjectChartsSeams
 		}
 	}
 	return cornerUV, triChart
@@ -380,6 +380,7 @@ func axisIndex(axis string) int {
 	}
 }
 
+// axisCoords returns p's offsets a and b from center across axis and its height h along it. Axis, a and b make a right-handed frame, so an angle from a to b grows to the right for a viewer outside with the axis up, and a texture around the axis reads unmirrored.
 func axisCoords(p, center [3]float64, axis string) (a, b, h float64) {
 	switch axis {
 	case "x":
@@ -387,7 +388,7 @@ func axisCoords(p, center [3]float64, axis string) (a, b, h float64) {
 	case "z":
 		return p[0] - center[0], p[1] - center[1], p[2]
 	default:
-		return p[0] - center[0], p[2] - center[2], p[1]
+		return p[2] - center[2], p[0] - center[0], p[1]
 	}
 }
 
