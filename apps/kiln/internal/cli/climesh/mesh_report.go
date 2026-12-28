@@ -301,7 +301,7 @@ func DecimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, pr
 	if opts.TargetTriangles == 0 && (opts.DecimateRatio <= 0 || opts.DecimateRatio >= 1) {
 		return scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, opts, protect)
 	}
-	pre := scenemesh.MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
+	pre, rest := opts.SplitAtDecimation()
 	preRep, err := scenemeshops.ApplyMeshModifiers(b, pre)
 	if err != nil {
 		return preRep, err
@@ -316,8 +316,6 @@ func DecimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, pr
 			return preRep, err
 		}
 	}
-	rest := opts
-	rest.Repair, rest.Cleanup, rest.SubdivideLevels, rest.Organic = false, scenemesh.CleanupOptions{}, 0, scenemesh.OrganicDeformOptions{}
 	rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, rest, protect)
 	if err != nil {
 		return rep, err

@@ -72,6 +72,16 @@ type MeshProcessOptions struct {
 	UnwrapAllowTextured bool
 }
 
+// SplitAtDecimation parts o into the modifiers that run before its decimation and the rest, the decimation included.
+func (o MeshProcessOptions) SplitAtDecimation() (before, rest MeshProcessOptions) {
+	shading := MeshModifiersOptions{EdgeSplit: o.Modifiers.EdgeSplit, EdgeSplitAngle: o.Modifiers.EdgeSplitAngle, WeightedNormal: o.Modifiers.WeightedNormal, WeightedNormalMode: o.Modifiers.WeightedNormalMode}
+	before = MeshProcessOptions{Repair: o.Repair, Cleanup: o.Cleanup, SubdivideLevels: o.SubdivideLevels, Organic: o.Organic, Modifiers: o.Modifiers}
+	before.Modifiers.EdgeSplit, before.Modifiers.WeightedNormal = false, false
+	rest = o
+	rest.Repair, rest.Cleanup, rest.SubdivideLevels, rest.Organic, rest.Modifiers = false, CleanupOptions{}, 0, OrganicDeformOptions{}, shading
+	return before, rest
+}
+
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
 type MeshProcessReport struct {
 	BeforeTriangles int             `json:"beforeTriangles"`
