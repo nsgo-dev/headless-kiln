@@ -14,13 +14,13 @@ Every `kiln mesh…` command, with its usage line and flags: the tools that edit
 Run several geometry modifiers in one pass (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD, which warn about what they drop.
 
 ```sh
-kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
+kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add-shape name=file` |  | add a morph target name=file (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .dae, .usda or .usdz output |
-| `-add-shapes sets` |  | add preset morph target sets, comma-separated: visemes (the 15 Oculus viseme\_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body\_weight, body\_muscle, body\_height\_torso, body\_chest, body\_hips, body\_waist, body\_shoulders, body\_arm\_length, body\_leg\_length and body\_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda or .usdz output |
+| `-add-shapes sets` |  | add preset morph target sets, comma-separated: visemes (the 15 Oculus viseme\_ shapes), arkit (ARKit's 52 blend shapes) and vrm (VRM's 17 expressions, for a face painted on the base colour texture or in vertex colours, drawing lids and a mouth over it), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body\_weight, body\_muscle, body\_height\_torso, body\_chest, body\_hips, body\_waist, body\_shoulders, body\_arm\_length, body\_leg\_length and body\_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda or .usdz output |
 | `-array count` |  | instance each visible part count times (>= 2) merged into the part, linearly (-array-offset) or radially (-array-radial) |
 | `-array-offset x,y,z` |  | with -array, per-copy linear translation x,y,z in metres (defaults to X bounding extent when omitted without -array-radial) |
 | `-array-radial axis:degrees` |  | with -array, per-copy rotation around axis:degrees (e.g. y:60 with -array 6 places 6 copies around 360 degrees) |
@@ -48,7 +48,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-lattice file` |  | apply a 3D FFD lattice grid from YAML file (dims, interp: linear\|bernstein, points or sparse offsets) mapped onto the mesh's world bounds |
 | `-lod-layout layout` | `auto` | layout of a .glb -lods chain: msft lists each node's coarser levels as MSFT\_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a \<node>\_LOD\<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft |
 | `-lod-shapes N` |  | keep morph targets on the N finest levels of -lods only, so a face's expressions, which only show up close, do not multiply the file by the level count; face decals keep theirs on every level, so a painted face still blinks and speaks at a distance (0 keeps them on every level) |
-| `-lods levels` |  | comma-separated levels of a LOD chain, finest first, each a triangle ratio in (0, 1\] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as \<node>\_LOD\<n> nodes (see -lod-layout) sharing one copy of the textures, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris |
+| `-lods levels` |  | comma-separated levels of a LOD chain, finest first, each a triangle ratio in (0, 1\] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as \<node>\_LOD\<n> nodes (see -lod-layout) sharing one copy of the textures, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris; kiln lodgen makes a chain with far cards, skeleton and material LODs, and kiln lodpack one with a collider, an icon and a manifest |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (1-16384), renormalising normal maps (0 keeps sizes) |
 | `-min-island share` | `0.01` | with -cleanup islands, the share of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island |
@@ -105,7 +105,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 Compare two 3D meshes geometrically (symmetric Hausdorff distance, RMS surface error, normal deviation, bounding-box drift and optional error heatmap GLB).
 
 ```sh
-kiln meshdiff [flags] <ref.glb> <cand.glb>
+kiln meshdiff [flags] <ref.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|scene.yaml> <cand>
 ```
 
 | Flag | Default | Description |
@@ -118,18 +118,18 @@ kiln meshdiff [flags] <ref.glb> <cand.glb>
 
 ## kiln meshclean
 
-Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across seams, fills holes, orients every face outward and computes face-weighted normals.
+Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across hard edges, fills holes, orients every face outward and computes face-weighted normals.
 
 ```sh
-kiln meshclean [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln meshclean [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-all` |  | repair everything in one pass: weld across hard edges and UV seams, drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out |
+| `-all` |  | repair everything in one pass: weld across hard edges (and UV seams with -ignore-seams, which leaves textured faces without UV area), drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out |
 | `-drop-empty` | `true` | remove primitives with zero remaining triangles after cleanup |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-fill-holes` |  | find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; needs -all or -ignore-seams, as a mesh split at its seams is open around every face; kiln cap fills with more control |
+| `-fill-holes` |  | find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; hard edges, UV seams, the borders between materials and the outline of a flat sheet are no holes; kiln cap fills with more control |
 | `-fix-nan` |  | set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes |
 | `-fix-normals` |  | replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest |
 | `-fix-tangents` |  | make existing tangents unit length and perpendicular to their normals, with w -1 or +1 |
@@ -158,7 +158,7 @@ kiln meshclean [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Flip triangle winding, auto-orient connected shells outward or inward, and optionally recompute crease-aware vertex normals.
 
 ```sh
-kiln meshflip [flags] <input.glb>
+kiln meshflip [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -175,7 +175,7 @@ kiln meshflip [flags] <input.glb>
 Analyze tight AABB, bounding sphere, PCA OBB, capsule footprint, surface area, and signed volume of a GLB mesh.
 
 ```sh
-kiln meshbounds [flags] <input.glb>
+kiln meshbounds [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -192,7 +192,7 @@ kiln meshbounds [flags] <input.glb>
 Apply deterministic seam-welded organic vertex jitter to GLB meshes.
 
 ```sh
-kiln meshjitter [flags] <input.glb>
+kiln meshjitter [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -236,7 +236,7 @@ kiln meshinflate [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Flatten GLB mesh regions onto a plane along X, Y or Z with optional falloff and grounding.
 
 ```sh
-kiln meshflatten [flags] <input.glb>
+kiln meshflatten [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -257,7 +257,7 @@ kiln meshflatten [flags] <input.glb>
 Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector.
 
 ```sh
-kiln meshextrude [flags] <input.glb>
+kiln meshextrude [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -279,7 +279,7 @@ kiln meshextrude [flags] <input.glb>
 Extrude a downward grounding skirt along open mesh boundary edges.
 
 ```sh
-kiln meshskirt [flags] <input.glb>
+kiln meshskirt [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -297,7 +297,7 @@ kiln meshskirt [flags] <input.glb>
 Blend a placed object into the ground with a terrain-hugging dirt skirt that fades out from where they meet.
 
 ```sh
-kiln meshdirtskirt [flags] <model.glb|scene.yaml>
+kiln meshdirtskirt [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -319,7 +319,7 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model cut into many UV charts, or to keep a face finer, use kiln mesh -target-tris with -free-seams or -protect.
 
 ```sh
-kiln meshdecimate [flags] <input.glb>
+kiln meshdecimate [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -330,11 +330,11 @@ kiln meshdecimate [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
+| `-pin-boundaries` | `true` | lock open boundary edges, those between two materials among them, so terrain tiles and skirts keep crisp perimeters and no gap opens between materials; the locked edges keep their triangles, so -pin-boundaries=false reaches a lower -target-tris |
 | `-ratio float` | `0.5` | target fraction of original triangles to retain in \[0.01..1.0\] |
 | `-recalc-normals` | `true` | recompute smooth weighted vertex normals after decimation |
 | `-symmetry axis` |  | collapse each edge with its mirror image across the local axis plane x, y or z so a symmetric mesh stays symmetric |
-| `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
+| `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0); -pin-boundaries and -max-error can stop the decimation above it, which a warning then says |
 | `-vgroup channel` |  | per-vertex weight channel whose weighted vertices resist collapse: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 | `-vgroup-factor f` | `1` | strength f in \[0..1000\] of -vgroup: a weighted edge's cost is scaled by 1 + f\*(w0+w1) |
 
@@ -343,7 +343,7 @@ kiln meshdecimate [flags] <input.glb>
 Bridge open boundary edge loops with smooth multi-segment rings.
 
 ```sh
-kiln meshbridge [flags] <input.glb>
+kiln meshbridge [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -363,7 +363,7 @@ kiln meshbridge [flags] <input.glb>
 Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets.
 
 ```sh
-kiln meshtangent [flags] <input.glb>
+kiln meshtangent [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -378,10 +378,10 @@ kiln meshtangent [flags] <input.glb>
 
 ## kiln meshuvcheck
 
-Validate GLB UV maps for out-of-bounds islands, flipped winding, degenerate faces, overlaps, coverage, and texel density.
+Validate GLB UV maps for out-of-bounds islands, mirrored faces, degenerate faces, overlaps, coverage, and texel density.
 
 ```sh
-kiln meshuvcheck [flags] <input.glb>
+kiln meshuvcheck [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -394,7 +394,7 @@ kiln meshuvcheck [flags] <input.glb>
 | `-min-coverage fraction` |  | fail if UV coverage ratio is below this fraction in \[0, 1\] (0 disables) |
 | `-min-gutter-px texels` | `2` | with -lightmap-res, fail if fewer than texels that no chart samples bilinearly separate two charts |
 | `-no-degenerate` |  | fail if any UV triangles have near-zero area |
-| `-no-flipped` |  | fail if any UV triangles have negative signed area |
+| `-no-flipped` |  | fail if any UV triangles are mirrored on the surface, where text in a texture would read backwards |
 | `-no-overlaps` |  | fail if any overlapping UV triangle pairs are detected |
 | `-require-texel-snap` |  | with -lightmap-res, fail if a chart's bounds are off Unreal Engine's lightmap texel grid (spacing 1/(N-2), one padding texel per side) |
 | `-require-unit-box` |  | fail if UVs are missing or any UV falls outside \[0,1\]x\[0,1\] |
@@ -405,7 +405,7 @@ kiln meshuvcheck [flags] <input.glb>
 Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes.
 
 ```sh
-kiln meshoutline [flags] <input.glb>
+kiln meshoutline [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -424,7 +424,7 @@ kiln meshoutline [flags] <input.glb>
 Snap or conform a GLB prop onto a flat ground plane or target terrain GLB surface.
 
 ```sh
-kiln meshground [flags] <input.glb>
+kiln meshground [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -444,7 +444,7 @@ kiln meshground [flags] <input.glb>
 Quantize a mesh's vertex positions and UVs to fixed-point bit depths, or snap them to a world grid by axis and rounding mode and to texel steps, and set the model on the ground.
 
 ```sh
-kiln meshquantize [flags] <input.glb>
+kiln meshquantize [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -468,7 +468,7 @@ kiln meshquantize [flags] <input.glb>
 Generate a single-draw-call GPU shadow-caster and depth-prepass proxy GLB.
 
 ```sh
-kiln meshshadow [flags] <input.glb>
+kiln meshshadow [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -548,7 +548,7 @@ kiln meshlets [flags] <model.glb|.gltf>
 Validate a multi-LOD GLB chain for monotonic triangle reduction, bounding-box drift, material parity, and surface-to-surface geometric deviation.
 
 ```sh
-kiln meshlodcheck [flags] <lod0.glb> <lod1.glb> [lod2.glb ...]
+kiln meshlodcheck [flags] <lod0.glb|.gltf|.obj|.stl> <lod1> [lod2 ...]
 ```
 
 | Flag | Default | Description |
@@ -587,7 +587,7 @@ kiln meshboundsfix [flags] <input.glb>
 Separate loose parts, submeshes, or faces radially or along an axis for bake separation and exploded views.
 
 ```sh
-kiln meshexplode [flags] <input.glb>
+kiln meshexplode [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -607,7 +607,7 @@ kiln meshexplode [flags] <input.glb>
 Convert thin single-sided GLB meshes into double-sided assets by duplicating their faces, flipped, as back faces.
 
 ```sh
-kiln meshdouble [flags] <input.glb>
+kiln meshdouble [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
@@ -624,7 +624,7 @@ kiln meshdouble [flags] <input.glb>
 Deform a model with a closed low-poly cage bound by mean value coordinates (Blender Mesh Deform modifier).
 
 ```sh
-kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -671,7 +671,7 @@ kiln meshsculpt [flags] <model.glb|.gltf|.obj|.stl>
 Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD.
 
 ```sh
-kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -698,7 +698,7 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 Run Blender's Mesh Analysis on each mesh part: overhang, wall thickness, self-intersections, quad distortion and sharp edges, with an optional heatmap preview.
 
 ```sh
-kiln meshanalysis [flags] <input.glb>
+kiln meshanalysis [flags] <input.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
