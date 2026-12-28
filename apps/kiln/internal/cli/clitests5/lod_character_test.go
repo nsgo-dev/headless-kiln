@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
@@ -219,32 +220,55 @@ func roundVec(v math3d.Vec3) string {
 	return fmt.Sprintf("(%g %g %g)", r(v.X), r(v.Y), r(v.Z))
 }
 
-// engineLevels describes the detail levels NSGo Game loads the model at path with, one line for each level of each drawable: its triangles, vertices, material, joints and morph targets by part.
+// engineLevels describes the detail levels NSGo Game loads the model at path with, one line for each level of each drawable: its triangles, vertices, material, joints, morph targets and material variants by part, and what LODNodes says the level has of its own. The meshes below a level, which are drawables of that level alone, are told apart by it.
 func engineLevels(t *testing.T, path string) []string {
 	t.Helper()
-	sc, ds, err := climesh.LoadMeshInput(path)
+	sc, ds, _, err := climesh.LoadLODInput(path, nil, true)
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("load %s: %v %v", path, err, ds)
 	}
+	describe := func(targets []scenemodel.MorphTarget, variants []scenemodel.PartVariant) string {
+		var names []string
+		for _, mt := range targets {
+			var sum math3d.Vec3
+			for _, v := range mt.Positions {
+				sum = sum.Add(v)
+			}
+			names = append(names, mt.Name+roundVec(sum))
+		}
+		s := fmt.Sprintf("targets %v", names)
+		for _, v := range variants {
+			s += fmt.Sprintf(", %s draws %s", sc.Built.Variants[v.Variant].Name, v.Material.Name)
+		}
+		return s
+	}
 	var lines []string
 	for _, d := range sc.Built.Drawables {
+		at := roundVec(d.Node.WorldTransform().Pos)
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if len(p.LODs) == 0 {
+				lines = append(lines, fmt.Sprintf("%s part %d, at level %d alone: %d/%d %s at %s, %s", d.Node.Name, pi, d.LODLevel(), len(p.Mesh.Indices)/3, len(p.Mesh.Positions), p.SourceMaterialName(), at, describe(d.MorphTargets(pi), p.Variants)))
+				continue
+			}
 			for k, lv := range p.LODs {
 				mat, _ := p.LODMaterial(k)
-				targets := d.LODMorphTargets(pi, k)
+				targets, variants := d.LODMorphTargets(pi, k), lv.Variants
 				if k == 0 {
 					targets = d.MorphTargets(pi)
 				}
-				var names []string
-				for _, mt := range targets {
-					var sum math3d.Vec3
-					for _, v := range mt.Positions {
-						sum = sum.Add(v)
-					}
-					names = append(names, mt.Name+roundVec(sum))
+				if variants == nil {
+					variants = p.Variants
 				}
-				lines = append(lines, fmt.Sprintf("%s part %d level %d: %d/%d %s above %g, joints %v, %d extra, targets %v", d.Node.Name, pi, k, lv.Triangles, lv.Vertices, mat.Name, lv.MinScreenRatio, lv.SkinJoints, len(lv.Extra), names))
+				s := fmt.Sprintf("%s part %d level %d: %d/%d %s above %g, joints %v, %d extra, %s", d.Node.Name, pi, k, lv.Triangles, lv.Vertices, mat.Name, lv.MinScreenRatio, lv.SkinJoints, len(lv.Extra), describe(targets, variants))
+				if k < len(d.LODNodes) {
+					n := d.LODNodes[k]
+					if n.Node != nil {
+						s += ", at " + roundVec(n.Node.WorldTransform().Pos)
+					}
+					s += fmt.Sprintf(", extras %s, mesh %q, skin %q, weights %v", n.Extras, n.MeshName, n.SkinName, d.LODMorphWeights(k))
+				}
+				lines = append(lines, s)
 			}
 		}
 	}
@@ -266,14 +290,14 @@ func TestLODToolsKeepCharacter(t *testing.T) {
 			}
 		}
 	}
-	// NSGo Game draws the finest decals at every distance under msft, whose levels are children of the body's (nsgo-game#5160).
-	for layout, levels := range map[string]int{"msft": 6, "siblings": 9} {
+	// Under msft the levels of the decals are children of the body's, which NSGo Game loads as a drawable for each.
+	for _, layout := range []string{"msft", "siblings"} {
 		t.Run(layout, func(t *testing.T) {
 			dir := t.TempDir()
 			in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
 			writeLODCharacter(t, in, layout, 3)
-			if n := len(engineLevels(t, in)); n != levels {
-				t.Fatalf("NSGo Game loads %d levels of the character's parts, want %d", n, levels)
+			if n := len(engineLevels(t, in)); n != 9 {
+				t.Fatalf("NSGo Game loads %d levels of the character's parts, want 9", n)
 			}
 			check(t, in, out)
 		})
@@ -318,73 +342,97 @@ func TestLODToolsKeepCharacter(t *testing.T) {
 	})
 }
 
-// TestGLBOptKeepsOddLODChains runs kiln glbopt on chains whose level 1 has something a PartLOD has no room for, and checks that UnpackGLBLODs lays only such a chain apart and that every level comes out as it was.
+// oddLODLevels are edits of a character writeLODCharacter wrote that give level 1 of its body something of its own.
+var oddLODLevels = []struct {
+	name string
+	edit func(n map[string]map[string]any, doc map[string]any)
+}{
+	{"transform", func(n map[string]map[string]any, _ map[string]any) {
+		n["body_LOD1"]["translation"] = []float64{3, 0, 0}
+	}},
+	{"extras", func(n map[string]map[string]any, _ map[string]any) {
+		n["body_LOD1"]["extras"] = map[string]any{"tag": 1}
+	}},
+	{"mesh name", func(n map[string]map[string]any, doc map[string]any) {
+		glbMesh(n["body_LOD1"], doc)["name"] = "Cube.003"
+	}},
+	{"child", func(n map[string]map[string]any, doc map[string]any) {
+		nodes := doc["nodes"].([]any)
+		far := n["body_LOD2"]
+		children, _ := n["body_LOD1"]["children"].([]any)
+		n["body_LOD1"]["children"] = append(children, len(nodes))
+		doc["nodes"] = append(nodes, map[string]any{"name": "hat", "mesh": far["mesh"], "skin": far["skin"]})
+	}},
+	{"animated weights", func(n map[string]map[string]any, doc map[string]any) {
+		clip := doc["animations"].([]any)[0].(map[string]any)
+		channels := clip["channels"].([]any)
+		at := slices.IndexFunc(channels, func(ch any) bool { return ch.(map[string]any)["target"].(map[string]any)["path"] == "weights" })
+		level := slices.IndexFunc(doc["nodes"].([]any), func(n any) bool { return n.(map[string]any)["name"] == "body_LOD1" })
+		clip["channels"] = append(channels, map[string]any{"sampler": channels[at].(map[string]any)["sampler"], "target": map[string]any{"path": "weights", "node": level}})
+	}},
+	{"variants", func(n map[string]map[string]any, doc map[string]any) {
+		doc["extensions"] = map[string]any{"KHR_materials_variants": map[string]any{"variants": []any{map[string]any{"name": "red"}}}}
+		used, _ := doc["extensionsUsed"].([]any)
+		doc["extensionsUsed"] = append(used, "KHR_materials_variants")
+		for _, p := range glbMesh(n["body_LOD1"], doc)["primitives"].([]any) {
+			p.(map[string]any)["extensions"] = map[string]any{"KHR_materials_variants": map[string]any{"mappings": []any{map[string]any{"material": 2, "variants": []int{0}}}}}
+		}
+	}},
+}
+
+// glbMesh returns the mesh of node n of doc.
+func glbMesh(n, doc map[string]any) map[string]any {
+	return doc["meshes"].([]any)[int(n["mesh"].(float64))].(map[string]any)
+}
+
+// TestGLBOptKeepsOddLODChains runs kiln glbopt, in both layouts, on chains whose level 1 has something of its own, and checks that every level comes out of the file and of NSGo Game as it was.
 func TestGLBOptKeepsOddLODChains(t *testing.T) {
-	type object = map[string]any
-	type nodesByName = map[string]map[string]any
-	index := func(doc object, name string) int {
-		return slices.IndexFunc(doc["nodes"].([]any), func(n any) bool { return n.(object)["name"] == name })
+	for _, layout := range []string{"siblings", "msft"} {
+		for _, c := range oddLODLevels {
+			t.Run(layout+" "+c.name, func(t *testing.T) {
+				dir := t.TempDir()
+				in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+				writeLODCharacter(t, in, layout, 3)
+				plain := engineLevels(t, in)
+				editGLB(t, in, c.edit)
+				if slices.Equal(engineLevels(t, in), plain) {
+					t.Fatal("NSGo Game loads the level without what it has of its own")
+				}
+				clitest1.RunGLBOpt(t, in, "-o", out)
+				if got, want := lodLevelLines(t, out), lodLevelLines(t, in); !slices.Equal(got, want) {
+					t.Errorf("file holds after glbopt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+				}
+				if got, want := engineLevels(t, out), engineLevels(t, in); !slices.Equal(got, want) {
+					t.Errorf("NSGo Game loads after glbopt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+				}
+			})
+		}
 	}
-	mesh := func(n, doc object) object { return doc["meshes"].([]any)[int(n["mesh"].(float64))].(object) }
-	for _, c := range []struct {
-		name  string
-		apart bool
-		edit  func(n nodesByName, doc object)
-	}{
-		{"plain", false, func(nodesByName, object) {}},
-		{"transform", true, func(n nodesByName, _ object) { n["body_LOD1"]["translation"] = []float64{3, 0, 0} }},
-		{"extras", true, func(n nodesByName, _ object) { n["body_LOD1"]["extras"] = object{"tag": 1} }},
-		{"mesh name", true, func(n nodesByName, doc object) { mesh(n["body_LOD1"], doc)["name"] = "Cube.003" }},
-		{"child", true, func(n nodesByName, doc object) {
-			nodes := doc["nodes"].([]any)
-			far := n["body_LOD2"]
-			n["body_LOD1"]["children"] = []int{len(nodes)}
-			doc["nodes"] = append(nodes, object{"name": "hat", "mesh": far["mesh"], "skin": far["skin"]})
-		}},
-		{"animated weights", true, func(n nodesByName, doc object) {
-			clip := doc["animations"].([]any)[0].(object)
-			channels := clip["channels"].([]any)
-			at := slices.IndexFunc(channels, func(ch any) bool { return ch.(object)["target"].(object)["path"] == "weights" })
-			clip["channels"] = append(channels, object{"sampler": channels[at].(object)["sampler"], "target": object{"path": "weights", "node": index(doc, "body_LOD1")}})
-		}},
-		{"variants", true, func(n nodesByName, doc object) {
-			doc["extensions"] = object{"KHR_materials_variants": object{"variants": []any{object{"name": "red"}}}}
-			used, _ := doc["extensionsUsed"].([]any)
-			doc["extensionsUsed"] = append(used, "KHR_materials_variants")
-			for _, p := range mesh(n["body_LOD1"], doc)["primitives"].([]any) {
-				p.(object)["extensions"] = object{"KHR_materials_variants": object{"mappings": []any{object{"material": 2, "variants": []int{0}}}}}
-			}
-		}},
-		{"joint of its own", true, func(n nodesByName, doc object) {
-			nodes := doc["nodes"].([]any)
-			n["hips"]["children"] = append(n["hips"]["children"].([]any), len(nodes))
-			doc["nodes"] = append(nodes, object{"name": "tail"})
-			skins := doc["skins"].([]any)
-			skin := maps.Clone(skins[int(n["body"]["skin"].(float64))].(object))
-			joints := slices.Clone(skin["joints"].([]any))
-			joints[2] = len(nodes)
-			skin["name"], skin["joints"] = "tail rig", joints
-			n["body_LOD1"]["skin"] = len(skins)
-			doc["skins"] = append(skins, skin)
-		}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			dir := t.TempDir()
-			in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
-			writeLODCharacter(t, in, "siblings", 3)
-			editGLB(t, in, c.edit)
-			laid, _, err := scenelod.UnpackGLBLODs(clitest1.MustRead(t, in))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if apart := strings.Contains(string(laid), "body_LOD1"+scenelod.LodLevelMark); apart != c.apart {
-				t.Errorf("the chain is laid apart: %v, want %v", apart, c.apart)
-			}
-			clitest1.RunGLBOpt(t, in, "-o", out)
-			if got, want := lodLevelLines(t, out), lodLevelLines(t, in); !slices.Equal(got, want) {
-				t.Errorf("file holds after glbopt\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-			}
-		})
+}
+
+// TestGLBOptWarnsOfLODLevel checks that kiln glbopt says which level it leaves out of a chain when NSGo Game cannot pose the level with the finest one's skin.
+func TestGLBOptWarnsOfLODLevel(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+	writeLODCharacter(t, in, "siblings", 3)
+	editGLB(t, in, func(n map[string]map[string]any, doc map[string]any) {
+		nodes := doc["nodes"].([]any)
+		n["hips"]["children"] = append(n["hips"]["children"].([]any), len(nodes))
+		doc["nodes"] = append(nodes, map[string]any{"name": "tail"})
+		skins := doc["skins"].([]any)
+		skin := maps.Clone(skins[int(n["body"]["skin"].(float64))].(map[string]any))
+		joints := slices.Clone(skin["joints"].([]any))
+		joints[2] = len(nodes)
+		skin["name"], skin["joints"] = "tail rig", joints
+		n["body_LOD1"]["skin"] = len(skins)
+		doc["skins"] = append(skins, skin)
+	})
+	code, stdout, stderr := clitest1.RunCapture(t, "glbopt", in, "-o", out, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("glbopt: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, string(diag.CodeLODSkipped)) || !strings.Contains(stdout, "body_LOD1") {
+		t.Errorf("glbopt reports\n%s\nwant a warning that body_LOD1 is left out", stdout)
 	}
 }
 

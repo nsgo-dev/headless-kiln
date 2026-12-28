@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
@@ -17,7 +16,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -158,7 +156,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		sc, ds, lods, err := climesh.LoadGLBOptInput(inPath)
+		sc, ds, lods, err := climesh.LoadLODInput(inPath, nil, true)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -173,7 +171,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
 
-		exportOpts := scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: true}
+		exportOpts := scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: true, LODFormat: lods.Format()}
 		var bytesBefore int
 		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			if info, statErr := os.Stat(inPath); statErr == nil {
@@ -203,15 +201,9 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			MaxJoints:         maxJoints,
 		}
 
-		rep, chains, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts)
+		rep, err := authorglb.OptimizeBuiltGLBLevels(sc.Built, opts)
 		if err != nil {
 			return err
-		}
-		// Joint palettes split off a chain are chains of their own, under names of their own.
-		for _, name := range chains {
-			if !slices.Contains(lods.Bases, name) {
-				lods.Bases = append(lods.Bases, name)
-			}
 		}
 
 		outBytes, exportRep, err := sceneexportglb.ExportGLBWith(sc.Built, exportOpts)
@@ -222,10 +214,6 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			if sk.Kind == "material_variant" {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageMesh, File: inPath, Message: fmt.Sprintf("%s: the output drops material variant %s", sk.Target, sk.Detail)})
 			}
-		}
-		outBytes, _, err = sceneface.RepackGLBLODs(outBytes, lods)
-		if err != nil {
-			return err
 		}
 		if outBytes, err = climesh.ApplyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 			return fmt.Errorf("glbopt: %w", err)

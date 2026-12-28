@@ -64,7 +64,7 @@ func CaptureVelocitySnapshot(b *scenemodel.Built, cam *scene3d.Camera, backward 
 		return snap
 	}
 	for di, d := range b.Drawables {
-		if d == nil || d.Node == nil || !renderlookdev.NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !renderlookdev.NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

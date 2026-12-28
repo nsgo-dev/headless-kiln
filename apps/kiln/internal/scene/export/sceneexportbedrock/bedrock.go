@@ -36,7 +36,7 @@ func Model(b *scenemodel.Built, clips bool) (*bedrock.Model, error) {
 	}
 	var drawables []*scenemodel.Drawable
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		drawables = append(drawables, d)

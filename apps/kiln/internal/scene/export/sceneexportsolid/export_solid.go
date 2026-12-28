@@ -156,7 +156,7 @@ func CollectSolidsBy(b *scenemodel.Built, names map[uint32]string, hints map[*sc
 	welds := []weld{}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		key, name, frame := place(d, len(s.Objects))

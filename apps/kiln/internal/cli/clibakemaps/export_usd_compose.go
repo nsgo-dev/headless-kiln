@@ -60,12 +60,12 @@ func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.S
 		if err != nil {
 			return nil, nil, err
 		}
-		unpacked, chains, err := scenelod.UnpackLODDecals(data)
-		if err != nil || len(chains.Bases) == 0 || bytes.Equal(unpacked, data) {
+		unpacked, err := scenelod.UnpackLODDecals(data)
+		if err != nil || bytes.Equal(unpacked, data) {
 			continue
 		}
 		comp.unpacked[m] = unpacked
-		// The sidecar's lods name the levels by the names they load without, as loadUnpackedGLB leaves them out.
+		// The sidecar's lods would replace the levels of the file.
 		if f, err := importsidecar.Read(abs); err == nil && f != nil && f.Model != nil && len(f.Model.LODs) > 0 {
 			f.Model.LODs = nil
 			if enc, err := importsettings.Encode(f); err == nil {
@@ -113,9 +113,9 @@ func dropSplitLODs(b *scenemodel.Built) []string {
 	return dropped
 }
 
-// loadWith loads the scene again with files in place of the files of the same paths.
+// loadWith loads the scene again, as LoadMeshInput did, with files in place of the files of the same paths.
 func (c *UsdCompositionInput) loadWith(files map[string][]byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return sceneclothedit1.LoadBytes(c.sc.Path, c.sc.Data, scenecore2.LoadOptions{FS: scenelod.ReplaceFS(c.sc.Fsys, files)})
+	return climesh.FinestLevels(sceneclothedit1.LoadBytes(c.sc.Path, c.sc.Data, scenecore2.LoadOptions{FS: scenelod.ReplaceFS(c.sc.Fsys, files)}))
 }
 
 // read returns the model file m, a path from the scene's directory, as the scene loaded it.

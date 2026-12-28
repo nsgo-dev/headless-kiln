@@ -76,7 +76,7 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	current := -1
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		wm := d.Node.WorldMatrix()
@@ -245,7 +245,7 @@ func EncodeSTL(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	var tris []worldTri
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		wm := d.Node.WorldMatrix()
@@ -378,7 +378,7 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 	}
 	var out []MeshDrop
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		var skin, colours bool

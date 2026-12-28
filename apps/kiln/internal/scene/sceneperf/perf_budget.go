@@ -1121,7 +1121,7 @@ func perfProfileSceneFile(path string, budget PerfBudget, topN int) (PerfReport,
 		var objAggOrder []string
 
 		for _, d := range sc.Built.Drawables {
-			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 				continue
 			}
 			if _, handled := glbObjects[d.Object]; handled {

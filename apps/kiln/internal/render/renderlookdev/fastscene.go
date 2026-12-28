@@ -37,7 +37,7 @@ type GlassScene struct {
 func (s *GlassScene) Reserve(b *scenemodel.Built, anime bool) {
 	var vertices, faces int
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) || anime && d.Shadow == render3d.ShadowOnly {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) || anime && d.Shadow == render3d.ShadowOnly {
 			continue
 		}
 		for i := range d.Parts {

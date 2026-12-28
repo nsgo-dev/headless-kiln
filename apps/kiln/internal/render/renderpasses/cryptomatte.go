@@ -258,7 +258,7 @@ func rasterizeObjectSubsamples(b *scenemodel.Built, cam *scene3d.Camera, fullW, 
 	const nearEps = float32(1e-4)
 
 	for di, d := range b.Drawables {
-		if d == nil || d.Node == nil || !renderlookdev.NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !renderlookdev.NodeVisible(d.Node) {
 			continue
 		}
 		oid := uint32(di + 1)

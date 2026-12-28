@@ -1,6 +1,7 @@
 package cliuv
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"image"
@@ -108,7 +109,7 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-o must end in .glb, got %q", out)
 		}
 
-		sc, ds, msft, err := LoadAtlasInput(modelPath)
+		sc, ds, err := LoadAtlasInput(modelPath)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -169,22 +170,18 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.AtlasFiles = files
 		}
 
-		// Coarser detail levels, which carry the atlas UVs too, are written as kiln mesh -lods writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
-		lods := scenelod.PartLODChains(sc.Built)
-		if msft.MSFT && lods.Levels >= 2 {
-			lods.MSFT, lods.Levels, lods.Coverage = true, msft.Levels, msft.Coverage
-		}
-
 		var modelAnims []scenemodel.GLBAnimation
 		modelClips, _ := scenefbx.ModelClips(sc.Built, 30)
 		for _, mc := range modelClips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
+		// Coarser detail levels, which carry the atlas UVs too, are written as kiln mesh -lods writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
+		lods := scenelod.PartLODChains(sc.Built)
 		glbBytes, _, err := sceneexportglb.ExportGLBWith(sc.Built, scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: true})
 		if err != nil {
 			return fmt.Errorf("atlas export: %w", err)
 		}
-		if lods.MSFT {
+		if lods.MSFT && lods.Levels >= 2 {
 			if glbBytes, _, err = sceneface.WriteGLBMSFTLOD(glbBytes, lods.Bases, lods.Levels, lods.Coverage); err != nil {
 				return fmt.Errorf("atlas export: %w", err)
 			}
@@ -211,37 +208,19 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	}
 }
 
-// LoadAtlasInput is LoadMeshInput for kiln atlas, which also returns the MSFT_lod chains of a .glb. NSGo Game loads every LOD chain, <node>_LOD<n> nodes and MSFT_lod alternates alike, into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, but leaves out the face decals under the alternates, so a file with some loads with them back beside their finest node (scenelod.UnpackLODDecals). A chain that loads with fewer levels than the file has is reported.
-func LoadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
-	var none scenelod.GLBLODChains
-	if !strings.EqualFold(filepath.Ext(path), ".glb") {
-		sc, ds, err := climesh.LoadMeshInput(path)
-		return sc, ds, none, err
+// LoadAtlasInput is LoadMeshInput for kiln atlas, which keeps the LOD chains of its input (climesh.LoadLODInput): BuildMaterialAtlas maps the levels in Part.LODs onto the atlas with their part. Face decals under MSFT_lod alternates, which NSGo Game loads as a drawable for each level, go back beside their finest node (scenelod.UnpackLODDecals), so that their levels share the finest one's place in the atlas instead of each taking its own.
+func LoadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	var unpacked []byte
+	if strings.EqualFold(filepath.Ext(path), ".glb") {
+		// A file kiln cannot read as a binary glTF is left to the loader to report.
+		if data, err := os.ReadFile(path); err == nil {
+			if out, err := scenelod.UnpackLODDecals(data); err == nil && !bytes.Equal(out, data) {
+				unpacked = out
+			}
+		}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		sc, ds, err := climesh.LoadMeshInput(path)
-		return sc, ds, none, err
-	}
-	unpacked, chains, err := scenelod.UnpackLODDecals(data)
-	if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
-		sc, ds, err := climesh.LoadMeshInput(path)
-		return sc, ds, none, err
-	}
-	sc, ds, err := climesh.LoadUnpackedGLB(path, unpacked)
-	if sc == nil || sc.Built == nil {
-		return sc, ds, chains, err
-	}
-	if short := chains.Unloaded(sc.Built); len(short) > 0 {
-		ds = append(ds, diag.Diagnostic{
-			Severity: diag.Warning,
-			Code:     diag.CodeLODSkipped,
-			Stage:    diag.StageMesh,
-			Message:  fmt.Sprintf("%s lose a coarser detail level, as it is not skinned while their finest one is", strings.Join(short, ", ")),
-			Fix:      "generate LODs from the atlased model with kiln lod",
-		})
-	}
-	return sc, ds, chains, err
+	sc, ds, _, err := climesh.LoadLODInput(path, unpacked, false)
+	return sc, ds, err
 }
 
 // parseAtlasMaps parses -maps: a comma-separated list of the extra atlas maps emissive and opacity, optionally led by +.

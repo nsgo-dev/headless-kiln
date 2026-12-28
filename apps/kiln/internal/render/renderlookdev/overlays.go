@@ -45,7 +45,7 @@ func RenderFaceOrientation(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 	const nearEps = float32(1e-4)
 	drewAny := false
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -235,7 +235,7 @@ func DrawDebugOverlays(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera
 			{0, 4}, {1, 5}, {2, 6}, {3, 7},
 		}
 		for _, d := range b.Drawables {
-			if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+			if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 				continue
 			}
 			var box math3d.AABB
@@ -289,7 +289,7 @@ func buildSceneDepthBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 	}
 	const nearEps = float32(1e-4)
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

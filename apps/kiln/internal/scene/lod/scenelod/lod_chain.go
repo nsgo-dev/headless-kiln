@@ -239,13 +239,20 @@ func partLevel(p *scenemodel.Part) scenemodel.PartLOD {
 	return scenemodel.PartLOD{Mesh: p.Mesh, MeshID: p.MeshID, VertexColors: p.VertexColors, Skin: p.Skin, Triangles: uint32(tris), Vertices: uint32(len(p.Mesh.Positions))}
 }
 
-// partLevelOn returns q as a coarser level of p, or of none of its drawable's parts when p is nil: drawn with its own material where that is not p's and, when joints is not nil, limited to the drawable's joints numbered joints, which q's influences index.
+// partLevelOn returns q as a coarser level of p, or of none of its drawable's parts when p is nil: drawn with its own material and material variants where those are not p's and, when joints is not nil, limited to the drawable's joints numbered joints, which q's influences index. A rigid level of a skinned part has the material to itself even where it is p's, as NSGo Game loads one.
 func partLevelOn(q, p *scenemodel.Part, joints []int) scenemodel.PartLOD {
 	l := partLevel(q)
-	if p == nil || q.MaterialID != p.MaterialID {
+	if p == nil || q.MaterialID != p.MaterialID || p.Skin != nil && q.Skin == nil {
 		m := q.Material
 		m.Name = q.MaterialExportName()
 		l.Material, l.MaterialID = &m, q.MaterialID
+	}
+	switch {
+	case p == nil:
+		l.Variants = q.Variants
+	case variantsKey(q) != variantsKey(p):
+		// Without variants of its own the level would draw with p's.
+		l.Variants = append([]scenemodel.PartVariant{}, q.Variants...)
 	}
 	if joints != nil && q.Skin != nil {
 		l.Skin, l.SkinJoints = widenSkin(q.Skin, joints), joints

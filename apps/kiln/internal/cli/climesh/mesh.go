@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenebodyshapes"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 type MeshResult struct {
@@ -125,14 +127,22 @@ var MeshSkipFix = map[string]string{
 	"animation_events": "animate a node or morph weight in the clip; glTF keeps events only on an animation with channels",
 }
 
-// LoadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it.
+// LoadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it. The coarser levels of a LOD chain are in the Part.LODs of their finest one; the meshes below a level, such as the face decals of a coarser body, which NSGo Game loads as drawables of that level alone, are left out, as a mesh tool works on the finest level. LoadLODInput keeps them.
 func LoadMeshInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return loadMeshInput(path, false)
+	return FinestLevels(loadMeshInput(path, false))
+}
+
+// FinestLevels returns sc without the drawables that are drawn at a coarser level of a LOD chain only (Drawable.LODLevel).
+func FinestLevels(sc *sceneclothedit1.Scene, ds []diag.Diagnostic, err error) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	if sc != nil && sc.Built != nil {
+		sc.Built.Drawables = slices.DeleteFunc(sc.Built.Drawables, func(d *scenemodel.Drawable) bool { return d.LODLevel() > 0 })
+	}
+	return sc, ds, err
 }
 
 // LoadMeshInputVariants is LoadMeshInput keeping the model's KHR_materials_variants on its built parts, for a command that writes the result as a .glb.
 func LoadMeshInputVariants(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return loadMeshInput(path, true)
+	return FinestLevels(loadMeshInput(path, true))
 }
 
 func loadMeshInput(path string, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {

@@ -309,7 +309,7 @@ func PartitionBuilt(b *scenemodel.Built, opts PartitionOptions) ([]PartitionChun
 	}
 
 	for _, d := range b.Drawables {
-		if d == nil || (d.Node != nil && !scenecore4.NodeChainVisible(d.Node)) {
+		if d == nil || d.LODLevel() > 0 || (d.Node != nil && !scenecore4.NodeChainVisible(d.Node)) {
 			continue
 		}
 		for pi := range d.Parts {

@@ -44,7 +44,7 @@ func EncodePLY(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	var parts []part
 	allNormals, anyUV, anyColor := true, false, false
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

@@ -11,28 +11,31 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// OptimizeBuiltGLBLevels is OptimizeBuiltGLB for a scene with LOD chains, which its drawables hold as Part.LODs or, where those cannot, as drawables of their own (scenelod.UnpackGLBLODs). Each level is optimized on its own, never joined into another drawable, so every level keeps its material, skin and morph targets and -max-verts splits it within its node, while the rest are merged as OptimizeBuiltGLB merges them. -max-joints splits a chain as one, every level into the palettes of its finest level (splitGLBChainSkinsByJoints), each palette a chain of its own. Levels that shared a mesh before, such as face decals every level draws whole, share it again when they come out the same. It returns the names of the chains' finest nodes. Without chains it is OptimizeBuiltGLB.
-func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, []string, error) {
+// OptimizeBuiltGLBLevels is OptimizeBuiltGLB for a scene with LOD chains, which its drawables hold as Part.LODs. Each level is optimized on its own, never joined into another drawable, so every level keeps its material, skin and morph targets and -max-verts splits it within its node, while the rest are merged as OptimizeBuiltGLB merges them. -max-joints splits a chain as one, every level into the palettes of its finest level (splitGLBChainSkinsByJoints), each palette a chain of its own. Levels that shared a mesh before, such as face decals every level draws whole, share it again when they come out the same. Without chains it is OptimizeBuiltGLB.
+func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, error) {
 	if b == nil {
-		return GLBOptReport{}, nil, errors.New("glbopt: nil built scene")
+		return GLBOptReport{}, errors.New("glbopt: nil built scene")
 	}
 	// The passes work on whole drawables, so the levels of Part.LODs are drawables until they are put back below.
-	chains := scenelod.LODChainDrawables(b)
-	held := scenelod.TakeLODLevels(b)
-	for _, c := range held {
+	ratiosOf := map[*scenemodel.Drawable][]float32{}
+	for _, d := range b.Drawables {
+		if d != nil {
+			ratiosOf[d] = scenelod.LODRatios(d)
+		}
+	}
+	chains := scenelod.TakeLODLevels(b)
+	if len(chains) == 0 {
+		return OptimizeBuiltGLB(b, opts)
+	}
+	for _, c := range chains {
 		for _, d := range c[1:] {
 			if d != nil {
 				b.Drawables = append(b.Drawables, d)
 			}
 		}
 	}
-	chains = append(chains, held...)
-	if len(chains) == 0 {
-		rep, err := OptimizeBuiltGLB(b, opts)
-		return rep, nil, err
-	}
 	if err := opts.Normalize(); err != nil {
-		return GLBOptReport{}, nil, err
+		return GLBOptReport{}, err
 	}
 
 	rep := GLBOptReport{Passed: true}
@@ -41,7 +44,7 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptRepo
 	if opts.MergeByMaterial {
 		mergeRep, err := scenelod.MergeMaterials(b, scenelod.MaterialMergeOptions{Tolerance: opts.MaterialTolerance})
 		if err != nil {
-			return GLBOptReport{}, nil, fmt.Errorf("glbopt merge materials: %w", err)
+			return GLBOptReport{}, fmt.Errorf("glbopt merge materials: %w", err)
 		}
 		rep.MaterialsBefore = max(rep.MaterialsBefore, mergeRep.MaterialsBefore)
 	}
@@ -49,13 +52,19 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptRepo
 	if opts.MaxJoints > 0 {
 		var err error
 		if rep.SkinsSplit, rep.JointPalettes, rep.UnboundJoints, chains, err = splitGLBChainSkinsByJoints(b, opts.MaxJoints, chains); err != nil {
-			return GLBOptReport{}, nil, err
+			return GLBOptReport{}, err
 		}
 	}
 
 	parents := make([]*scene3d.Node, len(chains))
+	ratios := make([][]float32, len(chains))
 	for ci, c := range chains {
 		parents[ci] = c[0].Node.Parent()
+		var ok bool
+		if ratios[ci], ok = ratiosOf[c[0]]; !ok && ci > 0 {
+			// A palette split off a chain, which follows the chain's first.
+			ratios[ci] = ratios[ci-1]
+		}
 	}
 	all := b.Drawables
 	member := map[*scenemodel.Drawable]bool{}
@@ -69,14 +78,17 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptRepo
 	var rest []*scenemodel.Drawable
 	groups := [][]*scenemodel.Drawable{nil}
 	shared := map[*scenemodel.Drawable][]uint32{}
+	grouped := scenelod.LODGroupDrawables(b)
 	for _, d := range all {
-		if d != nil && member[d] {
-			groups = append(groups, []*scenemodel.Drawable{d})
+		if d != nil && (member[d] || grouped[d]) {
 			ids := make([]uint32, len(d.Parts))
 			for pi := range d.Parts {
 				ids[pi] = d.Parts[pi].MeshID
 			}
 			shared[d] = ids
+		}
+		if member[d] {
+			groups = append(groups, []*scenemodel.Drawable{d})
 			continue
 		}
 		rest = append(rest, d)
@@ -91,7 +103,7 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptRepo
 		}
 		if err != nil {
 			b.Drawables = all
-			return GLBOptReport{}, nil, err
+			return GLBOptReport{}, err
 		}
 		rep.SplitPrimitives += grep.SplitPrimitives
 		rep.SkinsSplit += grep.SkinsSplit
@@ -145,19 +157,13 @@ func OptimizeBuiltGLBLevels(b *scenemodel.Built, opts GLBOptOptions) (GLBOptRepo
 			rep.MaxPrimitiveVerts = max(rep.MaxPrimitiveVerts, len(d.Parts[pi].Mesh.Positions))
 		}
 	}
-	names, err := putLevels(b, chains, parents, kept)
-	return rep, names, err
+	return rep, putLevels(b, chains, ratios, parents, kept)
 }
 
-// putLevels puts the levels OptimizeBuiltGLBLevels took out of Part.LODs back under the finest drawable of each of chains, whose nodes stood under parents, without those the passes emptied, which kept does not list, and returns the names of the chains' finest nodes. A level whose finest drawable the passes emptied stays a drawable, on a node of its own where the finest one stood.
-func putLevels(b *scenemodel.Built, chains [][]*scenemodel.Drawable, parents []*scene3d.Node, kept map[*scenemodel.Drawable]bool) ([]string, error) {
-	var names []string
+// putLevels puts the levels OptimizeBuiltGLBLevels took out of Part.LODs back under the finest drawable of each of chains, whose levels are drawn down to ratios and whose nodes stood under parents, without those the passes emptied, which kept does not list. A level whose finest drawable the passes emptied stays a drawable, on a node of its own where the finest one stood.
+func putLevels(b *scenemodel.Built, chains [][]*scenemodel.Drawable, ratios [][]float32, parents []*scene3d.Node, kept map[*scenemodel.Drawable]bool) error {
 	put := map[*scenemodel.Drawable]bool{}
 	for ci, c := range chains {
-		names = append(names, c[0].Node.Name)
-		if slices.ContainsFunc(c[1:], func(d *scenemodel.Drawable) bool { return d != nil && scenelod.LaidApart(d) }) {
-			continue
-		}
 		for k, d := range c[1:] {
 			switch {
 			case d == nil:
@@ -165,20 +171,20 @@ func putLevels(b *scenemodel.Built, chains [][]*scenemodel.Drawable, parents []*
 				c[k+1] = nil
 			case kept[c[0]]:
 				put[d] = true
-			default:
+			case d.Node.Parent() == nil:
 				if err := parents[ci].AddChild(d.Node); err != nil {
-					return nil, err
+					return err
 				}
 			}
 		}
 		if kept[c[0]] {
-			if err := scenelod.PutLODLevels(b, c); err != nil {
-				return nil, fmt.Errorf("glbopt: %w", err)
+			if err := scenelod.PutLODLevels(b, c, ratios[ci]); err != nil {
+				return fmt.Errorf("glbopt: %w", err)
 			}
 		}
 	}
 	b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return put[d] })
-	return names, nil
+	return nil
 }
 
 // sameGeometry reports whether parts a and b draw the same vertices, so the exporter can write one set of accessors for both.

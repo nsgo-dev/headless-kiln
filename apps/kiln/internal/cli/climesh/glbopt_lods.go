@@ -16,53 +16,60 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
-// loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps every LOD chain of its input. NSGo Game loads the chains, MSFT_lod alternates or <node>_LOD<n> nodes, as Part.LODs; those of a .glb those cannot hold load with each coarser level a drawable of its own (scenelod.UnpackGLBLODs). The import sidecar beside a .glb with a chain loads without its lods, which name the levels by the names they may load without. authorglb.OptimizeBuiltGLBLevels optimizes the levels, ExportOptions.LODs writes them and sceneface.RepackGLBLODs lays them out as they were.
-func LoadGLBOptInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
-	plain := func() (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
-		var chains scenelod.GLBLODChains
-		sc, ds, err := LoadMeshInputVariants(path)
-		if sc != nil && sc.Built != nil {
-			chains = scenelod.PartLODChains(sc.Built)
-		}
-		return sc, ds, chains, err
+// LoadLODInput is LoadMeshInput, or with variants LoadMeshInputVariants, for a command that writes every level of its input's LOD chains, such as kiln glbopt and kiln atlas. NSGo Game loads the chains, MSFT_lod alternates or <node>_LOD<n> nodes, as Part.LODs, and the meshes below a level, such as the face decals of a coarser body, as drawables of that level alone (Drawable.LODLevel). It returns the chains, whose layout ExportOptions.LODFormat keeps (GLBLODChains.Format), and warns of what NSGo Game leaves out of them. The import sidecar beside a .glb with a chain of its own loads without its lods, which would replace the levels of the file. glb, when not nil, is loaded in place of the bytes of the .glb at path.
+func LoadLODInput(path string, glb []byte, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
+	sc, ds, err := loadWithoutSidecarLODs(path, glb, variants)
+	if glb == nil && (sc == nil || sc.Built == nil || scenelod.PartLODChains(sc.Built).Levels < 2) {
+		sc, ds, err = loadMeshInput(path, variants)
 	}
-	if !strings.EqualFold(filepath.Ext(path), ".glb") {
-		return plain()
+	if sc == nil || sc.Built == nil {
+		return sc, ds, scenelod.GLBLODChains{}, err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return plain()
+	for _, p := range scenelod.LODProblems(sc.Built) {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeLODSkipped,
+			Stage:    diag.StageMesh,
+			File:     path,
+			Message:  p,
+			Fix:      "generate the LODs again from the finest level, with kiln lodgen or kiln mesh -lods",
+		})
 	}
-	unpacked, chains, err := scenelod.UnpackGLBLODs(data)
-	if err != nil || len(chains.Bases) == 0 {
-		// A file kiln cannot read as a binary glTF is left to the loader to report.
-		return plain()
-	}
-	sc, ds, err := loadUnpackedGLB(path, unpacked, true)
-	return sc, ds, chains, err
+	return sc, ds, scenelod.PartLODChains(sc.Built), err
 }
 
-// loadUnpackedGLB loads unpacked, the .glb at path as scene.UnpackGLBLODs laid out its LOD chains, with path's import sidecar without its lods, which name the levels by the names they load without.
-func LoadUnpackedGLB(path string, unpacked []byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return loadUnpackedGLB(path, unpacked, false)
+// LoadGLBAt is LoadMeshInput for glb, the bytes of a .glb a command has changed, as if they lay at path, with the import sidecar of path without its lods, which are those of the file it is beside.
+func LoadGLBAt(path string, glb []byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return FinestLevels(loadWithoutSidecarLODs(path, glb, false))
 }
 
-func loadUnpackedGLB(path string, unpacked []byte, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+// loadWithoutSidecarLODs loads the .glb at path, or glb in its place, as LoadMeshInput does, but without the lods of its import sidecar. It returns nil when glb is nil and path is no .glb or has no such sidecar.
+func loadWithoutSidecarLODs(path string, glb []byte, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	if glb == nil && !strings.EqualFold(filepath.Ext(path), ".glb") {
+		return nil, nil, nil
+	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, nil, err
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
-	files := map[string][]byte{name: unpacked}
+	files := map[string][]byte{}
+	if glb != nil {
+		files[name] = glb
+	}
 	if f, err := importsidecar.Read(abs); err == nil && f != nil && f.Model != nil && len(f.Model.LODs) > 0 {
 		f.Model.LODs = nil
 		if enc, err := importsettings.Encode(f); err == nil {
 			files[name+importsettings.Suffix] = enc
 		}
 	}
+	if len(files) == 0 {
+		return nil, nil, nil
+	}
 	stem := clicore.SanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
 	wrapper := filepath.Join(dir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(dir), files), MaterialVariants: variants})
+	fsys := scenelod.ReplaceFS(os.DirFS(dir), files)
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: fsys, MaterialVariants: variants})
 	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 

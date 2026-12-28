@@ -270,7 +270,7 @@ func proxyBounds(b *scenemodel.Built) math3d.AABB {
 func hlodStaticObjects(sc *sceneclothedit1.Scene, cellSize float64) ([]hlodCellObject, []HLODSkip) {
 	byObject := map[string][]*scenemodel.Drawable{}
 	for _, d := range sc.Built.Drawables {
-		if d != nil && d.Node != nil {
+		if d != nil && d.Node != nil && d.LODLevel() == 0 {
 			byObject[d.Object] = append(byObject[d.Object], d)
 		}
 	}
@@ -497,7 +497,7 @@ func buildHLODProxy(id string, src *hlodSource, opts HLODOptions) (*HLODProxy, [
 	_ = root.AddChild(n)
 	var parts []scenemodel.Part
 	for _, d := range b.Drawables {
-		if d != nil && d.Node != nil && scenecore4.NodeChainVisible(d.Node) {
+		if d != nil && d.LODLevel() == 0 && d.Node != nil && scenecore4.NodeChainVisible(d.Node) {
 			parts = append(parts, d.Parts...)
 		}
 	}

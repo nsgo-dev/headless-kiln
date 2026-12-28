@@ -36,7 +36,7 @@ type AssetStats struct {
 // visibleParts calls fn for every part of every drawable whose node chain is visible, in drawable order.
 func VisibleParts(b *scenemodel.Built, fn func(d *scenemodel.Drawable, pi int)) {
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

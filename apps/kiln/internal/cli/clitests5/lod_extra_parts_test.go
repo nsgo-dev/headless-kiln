@@ -117,7 +117,7 @@ func TestLODLevelsWithMorePrimitives(t *testing.T) {
 // checkTwoTone checks that every level of the atlased board at path samples red left of x = 0.5 and blue right of it.
 func checkTwoTone(t *testing.T, path, mode string) {
 	t.Helper()
-	sc, ds, _, err := cliuv.LoadAtlasInput(path)
+	sc, ds, err := cliuv.LoadAtlasInput(path)
 	if err != nil || sc == nil {
 		t.Fatalf("load %s: %v %v", path, err, ds)
 	}

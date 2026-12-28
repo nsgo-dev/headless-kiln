@@ -438,7 +438,7 @@ func (f *budgetFitter) note(metric, msg string) {
 
 // load loads the current GLB as a built scene.
 func (f *budgetFitter) load() (*scenemodel.Built, error) {
-	sc, ds, err := climesh.LoadUnpackedGLB(f.inPath, f.data)
+	sc, ds, err := climesh.LoadGLBAt(f.inPath, f.data)
 	for _, d := range ds {
 		if d.Severity == diag.Error {
 			f.diags = append(f.diags, d)

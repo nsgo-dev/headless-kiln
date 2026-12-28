@@ -35,6 +35,9 @@ func terrainShadow(t *scenemodel.Terrain) render3d.ShadowMode {
 func PreviewDrawables(b *scenemodel.Built, eye math3d.Vec3, vp math3d.Mat4) iter.Seq[previewItem] {
 	return func(yield func(previewItem) bool) {
 		for _, d := range b.Drawables {
+			if d.LODLevel() > 0 {
+				continue
+			}
 			if !yield(previewItem{Drawable: d}) {
 				return
 			}

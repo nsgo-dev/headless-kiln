@@ -133,7 +133,7 @@ func DrawWireframe(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, op
 
 	const nearEps = float32(1e-4)
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

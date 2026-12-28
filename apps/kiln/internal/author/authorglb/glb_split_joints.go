@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -29,7 +28,7 @@ func splitGLBSkinsByJoints(b *scenemodel.Built, maxJoints int) (split, palettes 
 	return split, palettes, unbound, err
 }
 
-// splitGLBChainSkinsByJoints is splitGLBSkinsByJoints for a scene holding LOD chains as drawables, each chain its finest drawable and then each coarser level's, nil where a level is missing, as scenelod.LODChainDrawables and scenelod.TakeLODLevels return them. A chain whose finest skin is over maxJoints is split as one (splitChainByJoints): every level into the palettes of its finest level, so palette k of every level shares one skin and the palettes come back as chains of their own, in place of the chain in the chains returned.
+// splitGLBChainSkinsByJoints is splitGLBSkinsByJoints for a scene holding LOD chains as drawables, each chain its finest drawable and then each coarser level's, nil where a level is missing, as scenelod.TakeLODLevels returns them. A chain whose finest skin is over maxJoints is split as one (splitChainByJoints): every level into the palettes of its finest level, so palette k of every level shares one skin and the palettes come back as chains of their own, in place of the chain in the chains returned.
 func splitGLBChainSkinsByJoints(b *scenemodel.Built, maxJoints int, chains [][]*scenemodel.Drawable) (split, palettes int, unbound []string, out [][]*scenemodel.Drawable, err error) {
 	if maxJoints <= 0 {
 		return 0, 0, nil, chains, nil
@@ -281,6 +280,21 @@ func splitChainByJoints(b *scenemodel.Built, chain []*scenemodel.Drawable, maxJo
 				}
 			}
 			out[k][n] = nd
+		}
+	}
+	// The palettes split off share the finest drawable's record of what its levels have of their own, but each draws its levels at nodes of its own, without the metadata the first one keeps.
+	for _, c := range out[1:] {
+		c[0].LODNodes = slices.Clone(c[0].LODNodes)
+		for n := range c[0].LODNodes {
+			ln := &c[0].LODNodes[n]
+			ln.Extras = nil
+			switch {
+			case ln.Node == nil:
+			case n < len(c) && c[n] != nil:
+				ln.Node = c[n].Node
+			default:
+				ln.Node = nil
+			}
 		}
 	}
 
@@ -702,10 +716,10 @@ func pickJointSplit[T any](src []T, order []uint32, n int) []T {
 	return dst
 }
 
-// cloneDrawableOnSibling returns a copy of d drawn at a new node placed beside d.Node with the same transform, named after it as palette k (scene.LODPaletteName), and registered in b.Objects next to d.Node's entry so exports that start from objects reach it. A d.Node without a parent gets the new node as its child with the identity transform, which draws at the same place.
+// cloneDrawableOnSibling returns a copy of d drawn at a new node placed beside d.Node with the same transform, named after it with an _<k> suffix as palette k, and registered in b.Objects next to d.Node's entry so exports that start from objects reach it. A d.Node without a parent gets the new node as its child with the identity transform, which draws at the same place.
 func cloneDrawableOnSibling(b *scenemodel.Built, d *scenemodel.Drawable, k int) *scenemodel.Drawable {
-	src := d.Node
-	nn := scene3d.NewNode(scenelod.LODPaletteName(src.Name, k))
+	src, suffix := d.Node, "_"+strconv.Itoa(k)
+	nn := scene3d.NewNode(src.Name + suffix)
 	nn.Visible, nn.Enabled, nn.Layer = src.Visible, src.Enabled, src.Layer
 	nn.SetLocalBounds(src.LocalBounds)
 	if parent := src.Parent(); parent != nil {
@@ -718,7 +732,7 @@ func cloneDrawableOnSibling(b *scenemodel.Built, d *scenemodel.Drawable, k int) 
 		if b.Objects[id] != src {
 			continue
 		}
-		key := scenelod.LODPaletteName(id, k)
+		key := id + suffix
 		for b.Objects[key] != nil {
 			key += "_"
 		}
