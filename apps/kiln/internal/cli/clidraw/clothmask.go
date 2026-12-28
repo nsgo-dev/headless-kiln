@@ -1,6 +1,7 @@
 package clidraw
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -160,6 +161,7 @@ func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if set["backstop-offset"] && backstop == "" {
 			return clicore.Usagef("-backstop-offset needs -backstop")
 		}
+		falloff = cmp.Or(strings.ToLower(strings.TrimSpace(falloff)), clothMaskFalloffs[0])
 		if err := clikit.CheckValue("falloff", falloff, clothMaskFalloffs...); err != nil {
 			return err
 		}

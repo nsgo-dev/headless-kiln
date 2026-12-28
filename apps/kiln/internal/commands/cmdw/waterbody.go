@@ -1,6 +1,7 @@
 package cmdw
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -75,7 +76,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("waterbody takes no positional arguments, got %d", len(args))
 		}
-		if err := clikit.CheckValue("type", wbType, scenewaterbody.WaterbodyTypes()...); err != nil {
+		if err := clikit.CheckValue("type", cmp.Or(wbType, string(scenewaterbody.DefaultWaterbodyType)), scenewaterbody.WaterbodyTypes()...); err != nil {
 			return err
 		}
 		if out == "" && flowmapOut == "" {

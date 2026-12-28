@@ -440,6 +440,8 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"把图片缩小一半", []string{"texpack"}},
 		{"调整图片大小", []string{"texpack"}},
 		{"把这张图去掉背景", []string{"texchroma"}},
+		{"把椅子降到地面", []string{"meshground"}},
+		{"缩小模型", []string{"pivot"}},
 	} {
 		got := helpSearchMatches(t, c.task)
 		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {

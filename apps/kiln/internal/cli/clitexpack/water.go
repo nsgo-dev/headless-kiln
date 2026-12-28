@@ -1,6 +1,7 @@
 package clitexpack
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -80,10 +81,10 @@ func defineWater(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return clicore.Usagef("water takes no positional arguments, got %d", len(args))
 		}
-		if err := clikit.CheckValue("preset", preset, sceneterraingen.WaterPresets()...); err != nil {
+		if err := clikit.CheckValue("preset", cmp.Or(preset, string(sceneterraingen.DefaultWaterPreset)), sceneterraingen.WaterPresets()...); err != nil {
 			return err
 		}
-		if err := clikit.CheckValue("flow-mode", flowMode, sceneterraingen.FlowModes()...); err != nil {
+		if err := clikit.CheckValue("flow-mode", cmp.Or(flowMode, string(sceneterraingen.DefaultFlowMode)), sceneterraingen.FlowModes()...); err != nil {
 			return err
 		}
 		if out == "" && normalOut == "" && causticsOut == "" && flowmapOut == "" {

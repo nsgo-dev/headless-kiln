@@ -75,7 +75,7 @@ func defineMultires(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		vdmSpace   string
 		asJSON     bool
 	)
-	fs.StringVar(&target, "target", "", "capture the layer from this high-poly `file` (.glb, .gltf, .obj, .stl, .fbx, scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm")
+	fs.StringVar(&target, "target", "", "capture the layer from this high-poly `file` ("+clicore.ModelArgExts+", scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm")
 	fs.StringVar(&layerPath, "layer", "", "rebuild from this layer `file` written by -save, captured over the same cage or the cage posed or edited without changing its topology; excludes -target and -from-vdm")
 	fs.StringVar(&fromVDM, "from-vdm", "", "rebuild -level by displacing the cage, subdivided -level times, by this vector displacement map `file` (.exr), read in -vdm-space at each vertex's UV; excludes -target and -layer")
 	fs.StringVar(&save, "save", "", "with -target, write the layer to this `file` (default out/<name>.multires.json)")

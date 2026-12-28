@@ -127,7 +127,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&windStr, "wind", "0,0,0", "wind velocity vector `vx,vy,vz` in m/s")
 	fs.Float64Var(&turbulence, "turbulence", sceneclothproxy.DefaultClothTurbulence, "Perlin wind `turbulence` intensity (>= 0, relative to wind speed)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind Perlin turbulence")
-	fs.StringVar(&collide, "collide", "", "optional collision obstacle mesh `file` (.glb, .gltf, .obj or .stl)")
+	fs.StringVar(&collide, "collide", "", "optional collision obstacle mesh `file` ("+clicore.ModelArgExts+")")
 	fs.StringVar(&floorYStr, "floor-y", "", "optional horizontal floor plane `Y` coordinate in metres")
 	fs.Float64Var(&thickness, "thickness", sceneclothproxy.DefaultClothThickness, "collision surface offset `thickness` in metres (>= 0), also the clearance from the -body's capsules")
 	fs.IntVar(&frames, "frames", 0, fmt.Sprintf("simulation `frames` (0 uses %d static or %d with -animate; max %d)", sceneclothproxy.DefaultClothStaticFrames, sceneclothproxy.DefaultClothAnimFrames, sceneclothproxy.MaxClothFrames))

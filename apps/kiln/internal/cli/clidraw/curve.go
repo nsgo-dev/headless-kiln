@@ -1,6 +1,7 @@
 package clidraw
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -166,10 +167,10 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			return section.run(a, set, args, spec, out, asJSON)
 		}
-		if err := clikit.CheckValue("profile", profile, append([]string{scenescatter.CurveProfileCircle, scenescatter.CurveProfileRect, scenescatter.CurveProfileRibbon, scenescatter.CurveProfileCustom}, curveSections...)...); err != nil {
+		if err := clikit.CheckValue("profile", cmp.Or(profile, scenescatter.CurveProfileCircle), append([]string{scenescatter.CurveProfileCircle, scenescatter.CurveProfileRect, scenescatter.CurveProfileRibbon, scenescatter.CurveProfileCustom}, curveSections...)...); err != nil {
 			return err
 		}
-		if err := clikit.CheckValue("spline", spline, curveSplines...); err != nil {
+		if err := clikit.CheckValue("spline", cmp.Or(spline, curveSplines[0]), curveSplines...); err != nil {
 			return err
 		}
 		if set["bank"] {

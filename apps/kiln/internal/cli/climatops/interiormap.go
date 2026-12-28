@@ -2,6 +2,7 @@ package climatops
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"flag"
@@ -110,7 +111,7 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 		if engine != "" && (atlasOut == "" || facadeIn == "") {
 			return clicore.Usagef("-engine nsgo needs both -atlas and -facade")
 		}
-		if err := clikit.CheckValue("style", style, sceneobject.FurnitureStyles()...); err != nil {
+		if err := clikit.CheckValue("style", cmp.Or(style, interiormap.DefaultStyle), sceneobject.FurnitureStyles()...); err != nil {
 			return err
 		}
 		pw, ph, err := parsePreviewSize(prevSize)

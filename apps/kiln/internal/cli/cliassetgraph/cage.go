@@ -52,7 +52,7 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&out, "o", "", "output cage mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-cage.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.Float64Var(&offset, "offset", 0, "base outward extrusion distance along averaged smooth normals in `metres` (0 defaults to 2% of diagonal without -high, or local auto-fit with -high)")
-	fs.StringVar(&highIn, "high", "", "optional high-poly mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) to auto-fit the cage envelope around")
+	fs.StringVar(&highIn, "high", "", "optional high-poly mesh `file` ("+clicore.ModelArgExts+", *.scene.yaml, *.cad.yaml or *.sculpt.yaml) to auto-fit the cage envelope around")
 	fs.Float64Var(&padding, "padding", sceneassembly.DefaultBakeCagePadding, "extra outward safety margin in `metres` added when auto-fitting to -high")
 	fs.BoolVar(&rel, "relative", false, "read -offset as a fraction of the low-poly bounding-box diagonal instead of metres")
 	fs.Float64Var(&maxOff, "max-offset", 0, "cap every vertex's extrusion distance at `metres` after auto-fitting and smoothing (0 leaves it unlimited)")
