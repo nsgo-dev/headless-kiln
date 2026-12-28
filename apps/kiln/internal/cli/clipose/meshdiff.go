@@ -21,7 +21,7 @@ import (
 
 var MeshdiffCommand = &cliassemble2.Command{
 	Name:    "meshdiff",
-	Args:    "<ref.glb> <cand.glb>",
+	Args:    "<ref" + clicore.ModelArgExts + "|scene.yaml> <cand>",
 	Summary: "Compare two 3D meshes geometrically (symmetric Hausdorff distance, RMS surface error, normal deviation, bounding-box drift and optional error heatmap GLB)",
 	Define:  defineMeshDiff,
 }

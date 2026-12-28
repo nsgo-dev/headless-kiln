@@ -129,6 +129,9 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if strings.TrimSpace(outDir) == "" {
 			return clicore.Usagef("texspritelight needs -out-dir <dir>")
 		}
+		if err := clikit.CheckValue("profile", opts.Profile, mediasprite.TexSpriteLightProfileRound, mediasprite.TexSpriteLightProfileLinear, mediasprite.TexSpriteLightProfileFlatTop, mediasprite.TexSpriteLightProfilePillow); err != nil {
+			return err
+		}
 		engine = strings.ToLower(strings.TrimSpace(engine))
 		directX, ok := tslEngines[engine]
 		if !ok {

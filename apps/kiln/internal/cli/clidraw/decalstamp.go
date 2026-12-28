@@ -28,7 +28,7 @@ import (
 
 var DecalstampCommand = &cliassemble2.Command{
 	Name:    "decalstamp",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Project 3D world-space decals directly onto a mesh's UV texture maps",
 	Define:  defineDecalStamp,
 }

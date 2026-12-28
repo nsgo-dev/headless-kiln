@@ -24,7 +24,7 @@ import (
 
 var TriplanarCommand = &cliassemble2.Command{
 	Name:    "triplanar",
-	Args:    "<input.glb>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Project distortion-free world-scale triplanar (Blender Cube/Box) UVs onto a mesh",
 	Define:  defineTriplanar,
 }

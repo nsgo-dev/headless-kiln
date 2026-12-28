@@ -32,7 +32,7 @@ import (
 
 var SpriteCommand = &cliassemble2.Command{
 	Name:    "sprite",
-	Args:    "[<scene.yaml|model.glb>]",
+	Args:    "[<scene.yaml|model" + clicore.ModelArgExts + ">]",
 	Summary: "Bake 3D scenes and models, static or playing a cutscene (-anim) or a model's own clips (-clip), into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games",
 	Define:  defineSprite,
 }
@@ -232,7 +232,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.BoolVar(&transparent, "transparent", true, "write background as alpha 0 in the spritesheet PNG")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (one rig for subjects from different scene files)")
-	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")

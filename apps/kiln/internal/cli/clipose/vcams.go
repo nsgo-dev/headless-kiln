@@ -25,7 +25,7 @@ import (
 var VcamsCommand = &cliassemble2.Command{
 	Name:    "vcams",
 	OutExts: []string{".scene.yaml"},
-	Args:    "<level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml|.tmx|.tmj|.ldtk>",
 	Summary: "Place NSGo Game virtual cameras over a level as Cinemachine's per-room virtual cameras, confiners and trigger zones and Unreal's camera volumes do: split it into zones (zone objects, walkable regions or a grid), give each a vcam whose view fits the zone's walkable bounds, a confiner box keeping it there and a vcam_trigger volume activating it with a blend, warn of zones the camera cannot fit, tied triggers and zones no trigger reaches, and walk a target through NSGo Game's vcam system",
 	Define:  defineVcams,
 }

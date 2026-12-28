@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -307,6 +308,17 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				if set[name] {
 					return clicore.Usagef("-%s needs -self-collision", name)
 				}
+			}
+		}
+
+		if strings.TrimSpace(preset) != "" {
+			if err := clikit.CheckValue("preset", preset, sceneclothproxy.ClothPresets()...); err != nil {
+				return err
+			}
+		}
+		if strings.TrimSpace(pin) != "" {
+			if err := clikit.CheckValue("pin", pin, sceneclothproxy.ClothPinModes()...); err != nil {
+				return err
 			}
 		}
 

@@ -99,6 +99,9 @@ func defineVFX(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if vfxIsTrailType(vfxType) {
 			return vfxRunTrail(a, set, vfxType, arcDeg, twistDeg, height, segments, emissive, seed, out, asJSON, trail)
 		}
+		if err := clikit.CheckValue("type", vfxType, append([]string{scenevfx.VFXTypeSlash, scenevfx.VFXTypeShockwave, scenevfx.VFXTypeBeam, scenevfx.VFXTypeVortex, scenevfx.VFXTypeAura}, scenevfx.VFXTrailTypes()...)...); err != nil {
+			return err
+		}
 		for _, name := range vfxTrailOnly {
 			if set[name] {
 				return clikit.Usagef("-%s applies to the trail types only", name)

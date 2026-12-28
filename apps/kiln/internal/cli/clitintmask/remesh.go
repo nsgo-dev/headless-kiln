@@ -31,7 +31,7 @@ import (
 
 var RemeshCommand = &cliassemble2.Command{
 	Name:    "remesh",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing, or as Blender's octree remesh does",
 	Define:  defineRemesh,
 }

@@ -26,7 +26,7 @@ import (
 
 var FoliageCommand = &cliassemble2.Command{
 	Name:    "foliage",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake foliage wind vertex colors (COLOR_0), leaf island pivots (TEXCOORD_1) and spherical canopy normals",
 	Define:  defineFoliage,
 }

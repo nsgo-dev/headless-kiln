@@ -24,7 +24,7 @@ import (
 
 var WnormalsCommand = &cliassemble2.Command{
 	Name:    "wnormals",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Compute vertex normals: Blender-style face-weighted ones for hard-surface mid-poly shading, flat or smooth",
 	Define:  defineWNormals,
 }

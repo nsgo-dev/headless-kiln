@@ -14,7 +14,7 @@ import (
 
 var MeshboundsCommand = &cliassemble2.Command{
 	Name:    "meshbounds",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Analyze tight AABB, bounding sphere, PCA OBB, capsule footprint, surface area, and signed volume of a GLB mesh",
 	Define:  mbndDefine,
 }

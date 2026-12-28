@@ -22,7 +22,7 @@ import (
 // boulders, and grass groundcover) onto a terrain mesh using BVH raycasts and ecological rules.
 var EcosystemCommand = &cliassemble2.Command{
 	Name:    "ecosystem",
-	Args:    "<terrain.glb>",
+	Args:    "<terrain" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Scatter a multi-layer procedural ecosystem onto a terrain mesh (.scene.yaml + GPU manifest); to scatter your own meshes use kiln scatter",
 	Define:  defineEcosystem,
 }

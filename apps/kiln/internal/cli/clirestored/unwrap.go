@@ -24,7 +24,7 @@ import (
 
 var unwrapCommand = &cliassemble2.Command{
 	Name:    "unwrap",
-	Args:    "<input.glb>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping",
 	Define:  defineUnwrap,
 }

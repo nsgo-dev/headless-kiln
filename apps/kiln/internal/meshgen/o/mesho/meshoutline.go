@@ -12,7 +12,7 @@ import (
 
 var MeshoutlineCommand = &clikit.Command{
 	Name:    "meshoutline",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes",
 	Define:  moutDefine,
 }

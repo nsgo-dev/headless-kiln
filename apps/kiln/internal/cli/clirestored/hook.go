@@ -20,7 +20,7 @@ import (
 
 var HookCommand = &cliassemble2.Command{
 	Name:    "hook",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Blender-style Hook modifier: vertices of a group, or within a radius, follow a controller node or joint from its rest transform with falloff, as a deformed mesh or per-frame morph targets for a clip",
 	Define:  defineHook,
 }

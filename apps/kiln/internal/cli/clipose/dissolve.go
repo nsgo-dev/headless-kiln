@@ -24,7 +24,7 @@ import (
 
 var DissolveCommand = &cliassemble2.Command{
 	Name:    "dissolve",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Dissolve listed edges, edge loops, vertex groups or vertices, merging the faces around them (Blender Dissolve Edges and Dissolve Vertices)",
 	Define:  defineDissolve,
 }

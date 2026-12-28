@@ -27,7 +27,7 @@ import (
 // AppiconCommand renders an app's icon set for every platform NSGo's nsgo.yaml icon section names.
 var AppiconCommand = &cliassemble2.Command{
 	Name:    "appicon",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
 	Summary: "Render an app icon set from a model: the shared 1024 PNG, a macOS tile and .icns, watchOS, Windows, Linux, Android adaptive layers with monochrome and legacy bitmaps, Apple TV brand assets, and the nsgo.yaml icon section naming them",
 	Define:  defineAppicon,
 }

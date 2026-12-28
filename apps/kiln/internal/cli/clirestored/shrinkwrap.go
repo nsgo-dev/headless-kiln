@@ -25,7 +25,7 @@ import (
 
 var ShrinkwrapCommand = &cliassemble2.Command{
 	Name:    "shrinkwrap",
-	Args:    "<source.glb> <target.glb|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>",
+	Args:    "<source" + clicore.ModelArgExts + "|scene.yaml> <target|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>",
 	Summary: "Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer, or drape it onto a terrain heightmap",
 	Define:  defineShrinkwrap,
 }

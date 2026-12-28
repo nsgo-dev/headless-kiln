@@ -24,7 +24,7 @@ import (
 
 var QuadifyCommand = &cliassemble2.Command{
 	Name:    "quadify",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Join adjacent triangles into quads, best-shaped first (Blender Tris to Quads)",
 	Define:  defineQuadify,
 }

@@ -34,7 +34,7 @@ import (
 
 var PlayboundsCommand = &cliassemble2.Command{
 	Name:    "playbounds",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Seal a level's playable area with invisible blocking volumes where a player walks or jumps off it, place a kill-Z plane under the lowest floor and report walkable regions a player falls into but cannot leave",
 	Define:  definePlaybounds,
 }

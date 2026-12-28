@@ -26,7 +26,7 @@ import (
 
 var LightbakeCommand = &cliassemble2.Command{
 	Name:    "lightbake",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake direct directional sun shadows and hemisphere sky/ground AO lightmap textures onto UV2",
 	Note:    "It lights the model with its own -sun-*, -sky-color and -ground-color flags, never with the lights of a scene. To bake a scene's own lights use kiln bake for lightmaps and light probes, or kiln vbake for vertex colors.",
 	Define:  defineLightbake,

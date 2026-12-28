@@ -29,7 +29,7 @@ import (
 
 var VoxelizeCommand = &cliassemble2.Command{
 	Name:    "voxelize",
-	Args:    "<model.glb|.gltf|.obj|.stl|.vox>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Convert a 3D mesh into greedy-meshed voxel art, a MagicaVoxel .vox or an NSGo Game voxel world with sampled colors, palette quantization and optional corner AO",
 	Define:  defineVoxelize,
 }

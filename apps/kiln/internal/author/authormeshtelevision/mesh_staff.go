@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -234,7 +235,7 @@ func mstfNormalizeOptions(opts MeshStaffOptions) (mstfNormOpts, error) {
 	}
 	pal, ok := mstfStylePalette(style)
 	if !ok {
-		return mstfNormOpts{}, fmt.Errorf("gen mesh staff: unknown style %q (want one of %s)", opts.Style, strings.Join(MeshStaffStyleNames(), ", "))
+		return mstfNormOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshStaffStyleNames(), ", "), opts.Style)
 	}
 	length := opts.Length
 	if length == 0 {

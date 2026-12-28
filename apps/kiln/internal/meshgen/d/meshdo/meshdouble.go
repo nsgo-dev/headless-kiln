@@ -12,7 +12,7 @@ import (
 
 var MeshdoubleCommand = &clikit.Command{
 	Name:    "meshdouble",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Convert thin single-sided GLB meshes into double-sided assets by duplicating their faces, flipped, as back faces",
 	Define:  mdblDefine,
 }

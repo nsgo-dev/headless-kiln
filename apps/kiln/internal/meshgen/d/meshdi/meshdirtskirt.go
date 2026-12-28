@@ -12,7 +12,7 @@ import (
 
 var MeshdirtskirtCommand = &clikit.Command{
 	Name:    "meshdirtskirt",
-	Args:    "<model.glb|scene.yaml>",
+	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
 	Summary: "Blend a placed object into the ground with a terrain-hugging dirt skirt that fades out from where they meet",
 	Define:  mdirtDefine,
 }

@@ -13,7 +13,7 @@ import (
 
 var MeshdecimateCommand = &clikit.Command{
 	Name:    "meshdecimate",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model cut into many UV charts, or to keep a face finer, use kiln mesh -target-tris with -free-seams or -protect",
 	Define:  mdcmDefine,
 }

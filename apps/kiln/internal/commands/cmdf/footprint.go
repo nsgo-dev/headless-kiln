@@ -28,7 +28,7 @@ import (
 // FootprintCommand computes NSGo Game grid placement footprints of buildings, props and sprites.
 var FootprintCommand = &clikit.Command{
 	Name:    "footprint",
-	Args:    "<model.glb|scene.yaml|sprite.png>...",
+	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml|sprite.png>...",
 	Summary: "Compute NSGo Game grid placement footprints for buildings, props and sprites, as city-builder and farm-game asset editors do: the cells each covers from its top-down ground silhouette or a sprite's alpha on a square or hex lattice, with a pivot, the rotations its shape needs and a road its doors must reach, merged into a placement footprint document with a preview",
 	Define:  footprintDefine,
 }
@@ -131,6 +131,9 @@ func footprintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-preview-cell must lie in 2..256, got %d", previewCell)
 		}
 		o.Lattice = placement.Lattice(strings.ToLower(strings.TrimSpace(lattice)))
+		if err := clikit.CheckValue("hex", o.Hex, footprint.HexPointy, footprint.HexFlat); err != nil {
+			return err
+		}
 		if sprite {
 			for _, f := range []string{"cell", "align", "height-min"} {
 				if set[f] {

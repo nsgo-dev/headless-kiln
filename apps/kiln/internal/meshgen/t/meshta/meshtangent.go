@@ -11,7 +11,7 @@ import (
 
 var MeshtangentCommand = &clikit.Command{
 	Name:    "meshtangent",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets",
 	Define:  mtanModDefine,
 }

@@ -38,7 +38,7 @@ import (
 
 var BillboardCommand = &Command{
 	Name:    "billboard",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
 	Summary: "Bake octahedral impostor atlases (albedo, normal, depth and JSON) or cross-card far-LOD billboard GLB meshes",
 	Define:  defineBillboard,
 }

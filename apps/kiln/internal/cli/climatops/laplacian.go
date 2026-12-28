@@ -30,7 +30,7 @@ import (
 
 var LaplacianCommand = &cliassemble2.Command{
 	Name:    "laplacian",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Blender-style Laplacian Deform: pin anchor regions, move handle regions, and let the rest follow while keeping its surface detail (cotangent Laplacian with as-rigid-as-possible rotation iterations)",
 	Define:  defineLaplacian,
 }

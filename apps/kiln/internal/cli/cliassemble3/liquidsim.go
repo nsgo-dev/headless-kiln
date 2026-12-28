@@ -23,7 +23,7 @@ import (
 
 var LiquidsimCommand = &cliassemble2.Command{
 	Name:    "liquidsim",
-	Args:    "<scene.yaml|model.glb|scene.blend>",
+	Args:    "<scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB",
 	Define:  defineLiquidsim,
 }

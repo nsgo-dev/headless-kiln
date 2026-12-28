@@ -60,7 +60,7 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&assetType, "type", scenemarina.DefaultMarinaType,
-		fmt.Sprintf("coastal marina `preset`: %s", strings.Join(scenemarina.MarinaTypes(), ", ")))
+		fmt.Sprintf("coastal marina `preset`: %s; kiln gen kit dock makes a boathouse among piers, cranes and buoys and kiln gen kit boathouse a rowing club house", strings.Join(scenemarina.MarinaTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenemarina.DefaultMarinaStyle,
 		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenemarina.MarinaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")

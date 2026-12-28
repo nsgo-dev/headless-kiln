@@ -19,7 +19,7 @@ import (
 
 var MeshanalysisCommand = &cliassemble2.Command{
 	Name:    "meshanalysis",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Run Blender's Mesh Analysis on each mesh part: overhang, wall thickness, self-intersections, quad distortion and sharp edges, with an optional heatmap preview",
 	Define:  manDefine,
 }

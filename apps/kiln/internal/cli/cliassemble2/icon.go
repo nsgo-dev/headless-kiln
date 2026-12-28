@@ -30,7 +30,7 @@ import (
 // iconCommand bakes crisp, tightly-framed 2D RPG/inventory item icons from 3D models or a directory of .glb files.
 var IconCommand = &Command{
 	Name:    "icon",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -catalog <items.yaml> | -achievement <manifest>",
+	Args:    "<model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -catalog <items.yaml> | -achievement <manifest>",
 	Summary: "Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, one per item of an NSGo Game inventory catalog, or a game's achievement and trophy icons",
 	Define:  defineIcon,
 }

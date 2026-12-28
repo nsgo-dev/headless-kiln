@@ -19,7 +19,7 @@ import (
 
 var HidemaskCommand = &cliassemble2.Command{
 	Name:    "hidemask",
-	Args:    "<body.glb|.gltf|scene.yaml>",
+	Args:    "<body" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Compute which body faces each outfit covers in every sampled pose and write them as a per-outfit bitmask vertex attribute (and optionally a COLOR_0 channel and a sidecar) that kiln mask -attr removes, so skin never pokes through clothes",
 	Define:  defineHideMask,
 }

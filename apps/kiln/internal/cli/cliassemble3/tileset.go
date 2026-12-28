@@ -35,6 +35,7 @@ var TilesetCommand = &cliassemble2.Command{
 	Name:    "tileset",
 	Args:    "<kit dir>",
 	Summary: "Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files and an NSGo Game tileset of traced collision, terrain and navigation",
+	Note:    "The kit dir holds model files named center, edge, outer and inner, each one cell of terrain centred on its origin with its floor at y = 0 and the terrain's border to the north (-Z): " + clibakemaps.TilesetFacings() + ". A piece modelled facing another way still renders, as a sheet whose borders do not meet.",
 	Define:  defineTileset,
 }
 

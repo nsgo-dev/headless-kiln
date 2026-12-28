@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -197,7 +198,7 @@ func mblsNormalizeOptions(opts MeshBallistaOptions) (mblsNormalizedOpts, error) 
 	switch style {
 	case MeshBallistaStyleSiege, MeshBallistaStyleScorpion, MeshBallistaStyleRampart, MeshBallistaStyleHarpoon, MeshBallistaStyleElven:
 	default:
-		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: unknown style %q (want siege, scorpion, rampart, harpoon, or elven)", opts.Style)
+		return mblsNormalizedOpts{}, diag.Usagef("-style must be siege, scorpion, rampart, harpoon, or elven, got %q", opts.Style)
 	}
 	if !mblsIsFinite(opts.Length) || opts.Length < mblsMinLength || opts.Length > mblsMaxLength {
 		return mblsNormalizedOpts{}, fmt.Errorf("gen mesh ballista: length must be finite in [%g, %g], got %v", mblsMinLength, mblsMaxLength, opts.Length)

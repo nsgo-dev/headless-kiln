@@ -13,7 +13,7 @@ import (
 
 var MeshextrudeCommand = &clikit.Command{
 	Name:    "meshextrude",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector",
 	Define:  mextDefine,
 }

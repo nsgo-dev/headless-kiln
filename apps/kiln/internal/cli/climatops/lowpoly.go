@@ -27,7 +27,7 @@ import (
 
 var LowpolyCommand = &cliassemble2.Command{
 	Name:    "lowpoly",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Convert a mesh into stylized flat-shaded low-poly game art with QEM decimation, facet jitter and baked per-face COLOR_0 vertex colors",
 	Define:  defineLowPoly,
 }

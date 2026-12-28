@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/navmesh2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tilemap"
@@ -169,6 +170,9 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if mapSize.W > maxTilemapEdge || mapSize.H > maxTilemapEdge {
 			return clicore.Usagef("-size must be at most %dx%d tiles, got %dx%d", maxTilemapEdge, maxTilemapEdge, mapSize.W, mapSize.H)
+		}
+		if err := clikit.CheckValue("style", caveStyle, scenevertex.CaveStyles()...); err != nil {
+			return err
 		}
 		layers := strings.Split(layersStr, ",")
 		for i := range layers {

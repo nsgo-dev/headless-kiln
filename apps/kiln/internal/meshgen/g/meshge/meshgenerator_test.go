@@ -122,7 +122,7 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 		{"positional-arg", []string{"gen", "mesh", "generator", "-o", outPath, "extra"}, ExitUsage},
 		{"scale-too-low", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "0.25"}, ExitUsage},
 		{"scale-too-high", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "2.5"}, ExitUsage},
-		{"unknown-style", []string{"gen", "mesh", "generator", "-o", outPath, "-style", "solar"}, ExitFailed},
+		{"unknown-style", []string{"gen", "mesh", "generator", "-o", outPath, "-style", "solar"}, ExitUsage},
 		{"bad-color", []string{"gen", "mesh", "generator", "-o", outPath, "-body-color", "nope"}, ExitFailed},
 	}
 	for _, tc := range cases {
@@ -138,8 +138,8 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 	// JSON failure envelope
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "mesh", "generator", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
-	if code != ExitFailed {
-		t.Fatalf("json failure exit %d, want %d", code, ExitFailed)
+	if code != ExitUsage {
+		t.Fatalf("json failure exit %d, want %d", code, ExitUsage)
 	}
 	var failDoc struct {
 		OK      bool   `json:"ok"`

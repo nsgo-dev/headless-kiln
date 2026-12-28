@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -141,6 +142,9 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			}
 
+			if err := clikit.CheckValue("style", style, scenescatter.HairStyleBob, scenescatter.HairStyleLong, scenescatter.HairStyleSpiky, scenescatter.HairStylePonytail, scenescatter.HairStyleMohawk); err != nil {
+				return err
+			}
 			spec := scenescatter.HairCardSpec{
 				Style:    style,
 				HeadPath: headPath,

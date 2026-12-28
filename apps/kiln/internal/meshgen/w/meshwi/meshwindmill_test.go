@@ -134,7 +134,7 @@ func TestMeshWindmillCLIErrors(t *testing.T) {
 		{"bad_height", []string{"gen", "mesh", "windmill", "-o", outPath, "-height", "0"}, ExitUsage},
 		{"blade_ge_height", []string{"gen", "mesh", "windmill", "-o", outPath, "-height", "5", "-blade-length", "5"}, ExitUsage},
 		{"bad_blades", []string{"gen", "mesh", "windmill", "-o", outPath, "-blades", "1"}, ExitUsage},
-		{"bad_style", []string{"gen", "mesh", "windmill", "-o", outPath, "-style", "windmill99"}, ExitFailed},
+		{"bad_style", []string{"gen", "mesh", "windmill", "-o", outPath, "-style", "windmill99"}, ExitUsage},
 		{"bad_color", []string{"gen", "mesh", "windmill", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
 	}
 

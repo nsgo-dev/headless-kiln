@@ -23,7 +23,7 @@ import (
 var cardfitCommand = &cliassemble2.Command{
 	Name:    "cardfit",
 	OutExts: []string{".json", ".glb"},
-	Args:    "<sheet.png|cards.glb>",
+	Args:    "<sheet.png|cards.glb|.gltf>",
 	Summary: "Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw",
 	Define:  clikit.OneInput(defineCardfit),
 }

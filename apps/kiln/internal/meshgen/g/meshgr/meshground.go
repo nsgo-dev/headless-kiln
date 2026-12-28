@@ -12,7 +12,7 @@ import (
 
 var MeshgroundCommand = &clikit.Command{
 	Name:    "meshground",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Snap or conform a GLB prop onto a flat ground plane or target terrain GLB surface",
 	Define:  mgndDefine,
 }

@@ -28,7 +28,7 @@ import (
 
 var ParallaxCommand = &cliassemble2.Command{
 	Name:    "parallax",
-	Args:    "[<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]",
+	Args:    "[<model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]",
 	Summary: "Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity, Unreal and NSGo Game setups and a scrolling preview",
 	Define:  defineParallax,
 }

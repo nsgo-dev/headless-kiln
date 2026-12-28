@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -239,7 +240,7 @@ func mrktNormalizeOptions(opts MeshRocketOptions) (mrktNormalizedOpts, error) {
 	}
 	spec, ok := mrktSpecForStyle(style)
 	if !ok {
-		return mrktNormalizedOpts{}, fmt.Errorf("gen mesh rocket: unsupported style %q (want retro, orbital, booster, lander, or missile)", opts.Style)
+		return mrktNormalizedOpts{}, diag.Usagef("-style must be retro, orbital, booster, lander, or missile, got %q", opts.Style)
 	}
 	height := opts.Height
 	if !mrktIsFinite(height) || height < 0 {

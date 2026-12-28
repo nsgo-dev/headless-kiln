@@ -291,6 +291,14 @@ func (s *styleWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// CheckValue returns the usage error of the flag name when its value is none of want, in any case and with spaces around it, and nil when it is one; the command checks a flag that takes a fixed set of values with it before it reads or writes anything.
+func CheckValue(name, value string, want ...string) error {
+	if slices.Contains(want, strings.ToLower(strings.TrimSpace(value))) {
+		return nil
+	}
+	return Usagef("-%s must be %s, got %q", name, orList(want), value)
+}
+
 // orList joins names as an English list of alternatives, such as "a, b or c".
 func orList(names []string) string {
 	if len(names) < 2 {

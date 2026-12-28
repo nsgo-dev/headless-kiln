@@ -28,7 +28,7 @@ import (
 
 var SpawnsCommand = &cliassemble2.Command{
 	Name:    "spawns",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report, Godot, Unity and Unreal sidecars and an NSGo Game scene of grouped marker objects and trigger3d pickup and objective volumes",
 	Define:  defineSpawns,
 }

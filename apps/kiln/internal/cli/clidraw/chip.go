@@ -24,7 +24,7 @@ import (
 
 var ChipCommand = &cliassemble2.Command{
 	Name:    "chip",
-	Args:    "<prop.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<prop" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Cut chipped and worn edges into a game prop's geometry: seeded stone chunks, wood splinters or metal nicks and dents along its convex edges, watertight, with UVs, a damage mask attribute and a triangle budget",
 	Define:  defineChip,
 }

@@ -23,7 +23,7 @@ import (
 
 var VehiclerigCommand = &cliassemble2.Command{
 	Name:    "vehiclerig",
-	Args:    "<model.glb>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config",
 	Define:  defineVehiclerig,
 }

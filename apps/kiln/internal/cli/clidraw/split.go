@@ -20,7 +20,7 @@ import (
 
 var SplitCommand = &cliassemble2.Command{
 	Name:    "split",
-	Args:    "<model.glb|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Separate a model into GLB parts by loose shell, part, material, primitive or face set, or filter small shells out of it, keeping skins and clips",
 	Define:  defineSplit,
 }

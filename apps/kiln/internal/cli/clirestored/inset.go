@@ -17,7 +17,7 @@ import (
 
 var insetCommand = &cliassemble2.Command{
 	Name:    "inset",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Inset triangle faces toward their centroids, or regions picked by a face selector inside their outline, with optional normal depth extrusion or open wireframe rims",
 	Define:  minsDefineInset,
 }

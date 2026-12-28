@@ -25,7 +25,7 @@ import (
 
 var MeshdeformCommand = &cliassemble2.Command{
 	Name:    "meshdeform",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Deform a model with a closed low-poly cage bound by mean value coordinates (Blender Mesh Deform modifier)",
 	Define:  defineMeshDeform,
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -195,7 +196,7 @@ func mgthNormalizeOptions(opts MeshGatehouseOptions) (mgthNormalizedOpts, error)
 	}
 	pal, ok := mgthPaletteForStyle(style)
 	if !ok {
-		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: unsupported style %q (want castle, drawbridge, palisade, eastern, or scifi)", opts.Style)
+		return mgthNormalizedOpts{}, diag.Usagef("-style must be castle, drawbridge, palisade, eastern, or scifi, got %q", opts.Style)
 	}
 	if !mgthIsFinite(opts.Width) || opts.Width <= 0 {
 		return mgthNormalizedOpts{}, fmt.Errorf("gen mesh gatehouse: width must be finite and > 0, got %v", opts.Width)

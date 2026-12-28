@@ -21,7 +21,7 @@ import (
 
 var hullCommand = &cliassemble2.Command{
 	Name:    "hull",
-	Args:    "<model.glb|.gltf|.obj|.stl>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Write physics colliders for a model to a GLB of their own, without the model (convex, a convex decomposition, voxel or oriented boxes, capsules, or one box, capsule, cylinder or sphere), with game-engine names and a manifest; kiln collision writes them into the model",
 	Define:  defineHull,
 }

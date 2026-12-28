@@ -133,8 +133,8 @@ func TestWaterCLIUsageErrors(t *testing.T) {
 		{"bad res", []string{"gen", "mesh", "water", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
 		{"bad size", []string{"gen", "mesh", "water", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
 		{"positional arg", []string{"gen", "mesh", "water", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
-		{"unknown preset", []string{"gen", "mesh", "water", "-o", glbPath, "-preset", "lava"}, clicore.ExitFailed, "unknown water preset"},
-		{"unknown flow mode", []string{"gen", "mesh", "water", "-flowmap-out", filepath.Join(dir, "f.png"), "-flow-mode", "spin"}, clicore.ExitFailed, "unknown flow mode"},
+		{"unknown preset", []string{"gen", "mesh", "water", "-o", glbPath, "-preset", "lava"}, clicore.ExitUsage, "-preset must be calm"},
+		{"unknown flow mode", []string{"gen", "mesh", "water", "-flowmap-out", filepath.Join(dir, "f.png"), "-flow-mode", "spin"}, clicore.ExitUsage, "-flow-mode must be river"},
 	}
 
 	for _, tc := range cases {

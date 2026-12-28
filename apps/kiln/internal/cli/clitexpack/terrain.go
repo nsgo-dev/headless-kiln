@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
@@ -178,8 +179,15 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-skirt-flat needs -skirt")
 		}
 
+		noise, err := noiseControls()
+		if err != nil {
+			return err
+		}
+		if err := clikit.CheckValue("vertex-colors", vertexColors, sceneterraingen.TerrainVertexColorModes()...); err != nil {
+			return err
+		}
 		opts := sceneterraingen.TerrainOptions{
-			Noise:         noiseControls(),
+			Noise:         noise,
 			Name:          name,
 			Preset:        sceneterraingen.TerrainPreset(preset),
 			ResX:          resX,

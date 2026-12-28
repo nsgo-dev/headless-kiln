@@ -20,7 +20,7 @@ import (
 
 var WarpCommand = &cliassemble2.Command{
 	Name:    "warp",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group, as a deformed mesh or per-frame morph targets for a clip",
 	Define:  defineWarp,
 }

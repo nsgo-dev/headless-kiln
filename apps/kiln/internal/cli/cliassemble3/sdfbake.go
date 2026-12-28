@@ -20,7 +20,7 @@ import (
 
 var SdfbakeCommand = &cliassemble2.Command{
 	Name:    "sdfbake",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake a mesh into a 3D signed distance field volume texture for VFX collision, distance-field AO and raymarching",
 	Define:  defineSDFBake,
 }

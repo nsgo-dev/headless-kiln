@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -139,7 +140,7 @@ func mcmpResolveOptions(opts MeshCampfireOptions) (mcmpResolved, error) {
 		}
 	}
 	if !validStyle {
-		return mcmpResolved{}, fmt.Errorf("gen mesh campfire: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshCampfireStyles(), ", "))
+		return mcmpResolved{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshCampfireStyles(), ", "), opts.Style)
 	}
 
 	radius := opts.Radius

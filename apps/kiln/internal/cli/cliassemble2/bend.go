@@ -23,7 +23,7 @@ import (
 
 var BendCommand = &Command{
 	Name:    "bend",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) or a shear, with axis limits, axis locks, progression curves, and normal recomputation",
 	Define:  defineBend,
 }

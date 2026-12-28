@@ -13,6 +13,7 @@ var TexhistCommand = &clikit.Command{
 	Name:    "texhist",
 	Args:    "<input-image>",
 	Summary: "Compute texture histograms, audit PBR albedo limits and normalize levels",
+	Note:    "To set the levels by hand, or to stretch the channels together so that hues stay, use kiln texlevels.",
 	Define:  clikit.OneInput(thstDefine),
 }
 

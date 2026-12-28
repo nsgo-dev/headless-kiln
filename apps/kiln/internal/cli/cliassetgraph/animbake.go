@@ -19,7 +19,7 @@ import (
 
 var animbakeCommand = &cliassemble2.Command{
 	Name:    "animcompress",
-	Args:    "<model.glb>",
+	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Compress the animation clips of a .glb: drop keys within an error tolerance and collapse static tracks, after resampling with -fps; for a key on every frame use kiln animresample",
 	Define:  defineAnimBake,
 }

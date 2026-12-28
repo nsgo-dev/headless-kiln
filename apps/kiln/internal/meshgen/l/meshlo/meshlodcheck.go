@@ -13,7 +13,7 @@ import (
 
 var MeshlodcheckCommand = &clikit.Command{
 	Name:    "meshlodcheck",
-	Args:    "<lod0.glb> <lod1.glb> [lod2.glb ...]",
+	Args:    "<lod0.glb|.gltf|.obj|.stl> <lod1> [lod2 ...]",
 	Summary: "Validate a multi-LOD GLB chain for monotonic triangle reduction, bounding-box drift, material parity, and surface-to-surface geometric deviation",
 	Define:  mlckDefine,
 }

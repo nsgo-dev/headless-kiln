@@ -281,7 +281,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
-				return clicore.Usagef("-finish: %v", err)
+				return clicore.Usagef("-finish must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatrimsheet.MatCapPresets(), tmcpVariant), ", "), presetStr)
 			}
 			sz := mediatrimsheet.DefaultMatCapSize
 			if hasSize {
@@ -431,7 +431,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
-				return clicore.Usagef("-finish: %v", err)
+				return clicore.Usagef("-finish must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatrimsheet.MatCapPresets(), tmcpVariant), ", "), presetStr)
 			}
 			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
 			if err != nil {

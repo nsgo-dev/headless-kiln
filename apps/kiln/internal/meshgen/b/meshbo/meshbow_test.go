@@ -125,7 +125,7 @@ func TestMeshBowCLIValidation(t *testing.T) {
 		{"extra positional", []string{"gen", "mesh", "bow", "-o", outPath, "extra"}, ExitUsage},
 		{"negative length", []string{"gen", "mesh", "bow", "-o", outPath, "-length", "-1"}, ExitUsage},
 		{"draw out of range", []string{"gen", "mesh", "bow", "-o", outPath, "-draw", "1.5"}, ExitUsage},
-		{"unknown style", []string{"gen", "mesh", "bow", "-o", outPath, "-style", "sling"}, ExitFailed},
+		{"unknown style", []string{"gen", "mesh", "bow", "-o", outPath, "-style", "sling"}, ExitUsage},
 		{"bad color with json", []string{"gen", "mesh", "bow", "-o", outPath, "-limb-color", "nope", "-json"}, ExitFailed},
 	}
 

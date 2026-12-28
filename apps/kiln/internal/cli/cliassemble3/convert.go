@@ -25,6 +25,7 @@ var ConvertCommand = &cliassemble2.Command{
 	Name:    "convert",
 	Args:    "<model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>",
 	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins, morph targets and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a 3MF .3mf package with its build items, components and base materials, a Blender .blend file with its objects, meshes, Principled BSDF materials and packed images, armatures and shape keys, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC_springBone, reporting what each leaves out, or any other model kiln import reads",
+	Note:    "To write .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or another format, use kiln export.",
 	Define:  defineConvert,
 }
 

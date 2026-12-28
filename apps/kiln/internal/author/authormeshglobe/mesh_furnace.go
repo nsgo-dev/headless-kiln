@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -131,7 +132,7 @@ func mfrnResolveOptions(opts MeshFurnaceOptions) (mfrnResolved, error) {
 		}
 	}
 	if !validStyle {
-		return mfrnResolved{}, fmt.Errorf("gen mesh furnace: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshFurnaceStyles(), ", "))
+		return mfrnResolved{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshFurnaceStyles(), ", "), opts.Style)
 	}
 
 	height := opts.Height

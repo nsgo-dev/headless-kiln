@@ -26,7 +26,7 @@ import (
 
 var PartitionCommand = &cliassemble2.Command{
 	Name:    "partition",
-	Args:    "<level.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Partition a level into 2D (XZ) or 3D (XYZ) spatial grid chunks with Forsyth vertex-cache optimization and a chunks.json streaming manifest, or with -engine nsgo into an NSGo Game level streamed by World Partition cells",
 	Define:  definePartition,
 }

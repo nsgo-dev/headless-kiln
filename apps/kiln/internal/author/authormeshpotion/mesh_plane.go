@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -165,7 +166,7 @@ func mplnNormalizeOptions(opts MeshPlaneOptions) (mplnNormalizedOpts, error) {
 		}
 	}
 	if !valid {
-		return mplnNormalizedOpts{}, fmt.Errorf("gen mesh plane: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshPlaneStyles, ", "))
+		return mplnNormalizedOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshPlaneStyles, ", "), opts.Style)
 	}
 
 	if !mplnIsFinite(opts.Wingspan) || opts.Wingspan < 0 {

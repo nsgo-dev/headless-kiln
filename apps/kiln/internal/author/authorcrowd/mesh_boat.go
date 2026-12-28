@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -153,7 +154,7 @@ func mbatNormalizeOptions(opts MeshBoatOptions) (mbatNormalizedOpts, error) {
 		}
 	}
 	if !validStyle {
-		return mbatNormalizedOpts{}, fmt.Errorf("gen mesh boat: unsupported style %q (want one of: %s)", opts.Style, strings.Join(MeshBoatStyles, ", "))
+		return mbatNormalizedOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshBoatStyles, ", "), opts.Style)
 	}
 	if !mbatIsFinite(opts.Length) || opts.Length <= 0 {
 		return mbatNormalizedOpts{}, fmt.Errorf("gen mesh boat: length must be finite and > 0, got %v", opts.Length)

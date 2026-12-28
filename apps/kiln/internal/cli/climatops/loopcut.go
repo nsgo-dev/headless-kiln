@@ -25,7 +25,7 @@ import (
 
 var LoopcutCommand = &cliassemble2.Command{
 	Name:    "loopcut",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Insert evenly spaced edge loops across a quad edge ring picked by a point or a plane (Blender Loop Cut and Slide)",
 	Define:  defineLoopCut,
 }

@@ -22,7 +22,7 @@ import (
 
 var SurfacedeformCommand = &cliassemble2.Command{
 	Name:    "surfacedeform",
-	Args:    "<mesh.glb>",
+	Args:    "<mesh" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Blender-style Surface Deform: bind a mesh to a target surface at rest and follow the target's deformation, as moved geometry, same-named morph targets for each of the target's, or per-frame morph targets for a target clip",
 	Define:  defineSurfaceDeform,
 }

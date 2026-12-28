@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -78,6 +79,12 @@ func defineWater(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clicore.Usagef("water takes no positional arguments, got %d", len(args))
+		}
+		if err := clikit.CheckValue("preset", preset, sceneterraingen.WaterPresets()...); err != nil {
+			return err
+		}
+		if err := clikit.CheckValue("flow-mode", flowMode, sceneterraingen.FlowModes()...); err != nil {
+			return err
 		}
 		if out == "" && normalOut == "" && causticsOut == "" && flowmapOut == "" {
 			return clicore.Usagef("water needs at least one output: -o <out.glb>, -normal-out, -caustics-out or -flowmap-out")

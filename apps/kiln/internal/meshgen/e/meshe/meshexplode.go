@@ -12,7 +12,7 @@ import (
 
 var MeshexplodeCommand = &clikit.Command{
 	Name:    "meshexplode",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Separate loose parts, submeshes, or faces radially or along an axis for bake separation and exploded views",
 	Define:  mexpModDefine,
 }

@@ -49,6 +49,8 @@ func checkFileOut(c *Command, fs *flag.FlagSet, f *flag.Flag, args []string) err
 		msg := "-%s %q must end with %s"
 		if format, ok := MeshFormat(out); ok && strings.HasPrefix(c.Generator, "mesh/") {
 			msg += "; kiln mesh model.glb -o model." + format + " converts the .glb"
+		} else if ok && c.Name == "convert" {
+			msg += "; kiln export writes a model as ." + format
 		}
 		return Usagef(msg, f.Name, out, orList(named))
 	}

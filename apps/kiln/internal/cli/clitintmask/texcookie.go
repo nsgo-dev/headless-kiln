@@ -61,6 +61,12 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if kind != lightcookie.KindSpot && kind != lightcookie.KindPoint {
 			return clicore.Usagef("-kind must be spot or point, got %q", kind)
 		}
+		if err := clikit.CheckValue("style", preset, lightcookie.Presets()...); err != nil {
+			return err
+		}
+		if _, err := lightcookie.ParseLayout(layout); err != nil {
+			return clicore.Usagef("-layout: %v", err)
+		}
 		sizeSet := false
 		fs.Visit(func(f *flag.Flag) { sizeSet = sizeSet || f.Name == "size" })
 		size := sizeFlag.W

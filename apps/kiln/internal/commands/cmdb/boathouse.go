@@ -58,7 +58,7 @@ func bthsBoatDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", sceneboathousegen.DefaultBoathouseType,
-		fmt.Sprintf("boathouse prop `preset`: %s", strings.Join(sceneboathousegen.BoathouseTypes(), ", ")))
+		fmt.Sprintf("boathouse prop `preset`: %s; kiln gen kit dock and kiln gen kit marina make a boathouse for a harbor", strings.Join(sceneboathousegen.BoathouseTypes(), ", ")))
 	fs.StringVar(&style, "finish", sceneboathousegen.DefaultBoathouseStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(sceneboathousegen.BoathouseStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

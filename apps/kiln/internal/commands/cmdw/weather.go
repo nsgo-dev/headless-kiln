@@ -67,6 +67,10 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if strings.TrimSpace(weatherType) == "" {
 			return clikit.Usagef("weather needs -type rain-sheets|snow-drift|sandstorm-dust|falling-leaves|ash-embers|lightning-bolt|fog-cards|god-rays")
 		}
+		if err := clikit.CheckValue("type", weatherType, scenevfx.WeatherTypeRainSheets, scenevfx.WeatherTypeSnowDrift, scenevfx.WeatherTypeSandstormDust, scenevfx.WeatherTypeFallingLeaves,
+			scenevfx.WeatherTypeAshEmbers, scenevfx.WeatherTypeLightningBolt, scenevfx.WeatherTypeFogCards, scenevfx.WeatherTypeGodRays); err != nil {
+			return err
+		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("weather needs -o <out.glb>")
 		}

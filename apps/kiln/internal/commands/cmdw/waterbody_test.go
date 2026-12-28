@@ -151,7 +151,7 @@ func TestWaterbodyCLIUsageErrors(t *testing.T) {
 		{"bad glb ext", []string{"waterbody", "-o", filepath.Join(dir, "w.obj")}, ExitUsage, ".glb"},
 		{"bad flowmap ext", []string{"waterbody", "-flowmap", filepath.Join(dir, "f.jpg")}, ExitUsage, ".png"},
 		{"bad points", []string{"waterbody", "-points", "0,0,0", "-o", glbPath}, ExitUsage, "at least 2"},
-		{"bad type", []string{"waterbody", "-type", "geyser", "-o", glbPath}, ExitFailed, "unknown waterbody type"},
+		{"bad type", []string{"waterbody", "-type", "geyser", "-o", glbPath}, ExitUsage, "-type must be"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

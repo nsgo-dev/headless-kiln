@@ -14,7 +14,7 @@ import (
 
 var MeshbridgeCommand = &cliassemble2.Command{
 	Name:    "meshbridge",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Bridge open boundary edge loops with smooth multi-segment rings",
 	Define:  mbrgDefine,
 }

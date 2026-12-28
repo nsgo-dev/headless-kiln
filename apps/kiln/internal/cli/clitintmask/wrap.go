@@ -25,7 +25,7 @@ import (
 
 var WrapCommand = &cliassemble2.Command{
 	Name:    "wrap",
-	Args:    "<template.glb> <target.glb>",
+	Args:    "<template" + clicore.ModelArgExts + "|scene.yaml> <target>",
 	Summary: "Wrap a rigged template onto a scan, sculpt or generated mesh, as R3DS Wrap does: align it by landmark pairs or principal axes, fit it with non-rigid ICP from stiff to loose and project it onto the target, keeping the template's topology, UVs, skin weights, morph targets and skeleton, whose joints and inverse bind matrices are re-fitted to the new shape",
 	Define:  defineWrap,
 }

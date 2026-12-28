@@ -25,7 +25,7 @@ import (
 
 var PatrolCommand = &cliassemble2.Command{
 	Name:    "patrol",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON, a debug .glb or an NSGo Game scene",
 	Define:  definePatrol,
 }

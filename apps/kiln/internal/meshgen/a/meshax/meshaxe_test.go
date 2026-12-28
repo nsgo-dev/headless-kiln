@@ -117,7 +117,7 @@ func TestMeshAxeCLIErrors(t *testing.T) {
 		{name: "extra positional", args: []string{"gen", "mesh", "axe", "-o", outPath, "extra"}, want: ExitUsage},
 		{name: "negative length", args: []string{"gen", "mesh", "axe", "-o", outPath, "-length", "-0.5"}, want: ExitUsage},
 		{name: "head-size out of range", args: []string{"gen", "mesh", "axe", "-o", outPath, "-head-size", "3.0"}, want: ExitUsage},
-		{name: "unknown style", args: []string{"gen", "mesh", "axe", "-o", outPath, "-style", "katana"}, want: ExitFailed},
+		{name: "unknown style", args: []string{"gen", "mesh", "axe", "-o", outPath, "-style", "katana"}, want: ExitUsage},
 		{name: "bad hex color", args: []string{"gen", "mesh", "axe", "-o", outPath, "-blade-color", "nope"}, want: ExitFailed},
 	}
 

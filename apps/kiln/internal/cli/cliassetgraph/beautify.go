@@ -24,7 +24,7 @@ import (
 
 var beautifyCommand = &cliassemble2.Command{
 	Name:    "beautify",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Flip the diagonals of nearly flat triangle pairs to raise their minimum angle, keeping vertices, seams and triangle count (Blender Beautify Faces)",
 	Define:  defineBeautify,
 }

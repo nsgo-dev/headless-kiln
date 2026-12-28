@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
@@ -21,7 +22,7 @@ import (
 
 var ClothmaskCommand = &cliassemble2.Command{
 	Name:    "clothmask",
-	Args:    "<garment.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<garment" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Derive engine cloth masks (MaxDistance from anchor joints, backstop against a body) as vertex attributes, with a Unity and Unreal sidecar, for runtime cloth simulated on the garment's own mesh; for a dense garment use kiln clothproxy, which adds a low-poly simulation mesh with these masks",
 	Define:  defineClothMask,
 }
@@ -116,6 +117,9 @@ type clothMaskUnrealMesh struct {
 	BackstopRadius   []float32 `json:"backstopRadius,omitempty"`
 }
 
+// clothMaskFalloffs are the curves -falloff takes, of kiln clothmask and of kiln clothproxy.
+var clothMaskFalloffs = []string{string(scenevertex.VWeightLinear), string(scenevertex.VWeightSmooth)}
+
 func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		anchors, falloff, backstop, outAttr, engine, sidecar, pack, out string
@@ -155,6 +159,9 @@ func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		if set["backstop-offset"] && backstop == "" {
 			return clicore.Usagef("-backstop-offset needs -backstop")
+		}
+		if err := clikit.CheckValue("falloff", falloff, clothMaskFalloffs...); err != nil {
+			return err
 		}
 		var engines []string
 		switch engine {

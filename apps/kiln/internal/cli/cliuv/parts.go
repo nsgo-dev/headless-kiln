@@ -24,7 +24,7 @@ import (
 
 var PartsCommand = &cliassemble2.Command{
 	Name:    "parts",
-	Args:    "list <model.glb> | filter <model.glb>",
+	Args:    "list|filter <model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "List the parts of a model and keep or drop them by part name, material, index or triangle count; kiln split separates a model into its parts, kiln merge joins models",
 	Define:  defineParts,
 }

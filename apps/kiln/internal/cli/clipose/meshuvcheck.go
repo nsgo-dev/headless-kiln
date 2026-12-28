@@ -15,7 +15,7 @@ import (
 
 var MeshuvcheckCommand = &cliassemble2.Command{
 	Name:    "meshuvcheck",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Validate GLB UV maps for out-of-bounds islands, flipped winding, degenerate faces, overlaps, coverage, and texel density",
 	Define:  muvcDefine,
 }

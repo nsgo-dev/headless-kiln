@@ -96,8 +96,8 @@ func TestMeshCampfireCLIUsageAndValidationErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "campfire", "-style", "unknown", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("invalid style exit %d, want ExitFailed (%d)", code, ExitFailed)
+	if code := Run([]string{"gen", "mesh", "campfire", "-style", "unknown", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid style exit %d, want ExitUsage (%d)", code, ExitUsage)
 	}
 	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {

@@ -32,7 +32,7 @@ import (
 // StoreshotsCommand lays captured game frames out as App Store and Google Play screenshot sets.
 var StoreshotsCommand = &cliassemble2.Command{
 	Name:    "storeshots",
-	Args:    "<frame.png | dir>... | <scene.yaml | file.glb>",
+	Args:    "<frame.png | dir>... | <scene.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Lay game frames, or a scene's cameras rendered by Kiln, out as App Store and Google Play screenshot sets: each frame under an auto-fitted caption, optionally in a plain device bezel, at the exact sizes of every iPhone, iPad, phone and tablet class, per locale, with a manifest and store count and size diagnostics",
 	Define:  defineStoreshots,
 }

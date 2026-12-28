@@ -115,7 +115,7 @@ func TestMeshTowerCLIUsageErrors(t *testing.T) {
 		{"bad-height", []string{"gen", "mesh", "tower", "-o", outPath, "-height", "0"}, ExitUsage},
 		{"bad-radius", []string{"gen", "mesh", "tower", "-o", outPath, "-radius", "-1"}, ExitUsage},
 		{"bad-merlons", []string{"gen", "mesh", "tower", "-o", outPath, "-merlons", "4"}, ExitUsage},
-		{"bad-style", []string{"gen", "mesh", "tower", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad-style", []string{"gen", "mesh", "tower", "-o", outPath, "-style", "unknown"}, ExitUsage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -25,7 +25,7 @@ import (
 
 var CastCommand = &cliassemble2.Command{
 	Name:    "cast",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Project or morph meshes toward a sphere, cylinder, or cuboid with Blender-style factor, radius, limit-radius, and axis controls",
 	Define:  defineCast,
 }

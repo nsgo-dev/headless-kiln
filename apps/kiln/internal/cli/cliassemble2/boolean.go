@@ -22,7 +22,7 @@ import (
 
 var BooleanCommand = &Command{
 	Name:    "boolean",
-	Args:    "<base.glb> <cutter.glb>",
+	Args:    "<base" + clicore.ModelArgExts + "|scene.yaml> <cutter>",
 	Summary: "Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals",
 	Define:  defineBoolean,
 }

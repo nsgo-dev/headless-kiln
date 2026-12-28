@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -221,7 +222,7 @@ func marnNormalizeOptions(opts MeshArenaOptions) (marnNormalizedOpts, error) {
 	}
 	pal, ok := marnPaletteForStyle(style)
 	if !ok {
-		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: unsupported style %q (want colosseum, bossring, tournament, pit, or scifi)", opts.Style)
+		return marnNormalizedOpts{}, diag.Usagef("-style must be colosseum, bossring, tournament, pit, or scifi, got %q", opts.Style)
 	}
 	if !marnIsFinite(opts.Radius) || opts.Radius <= 0 {
 		return marnNormalizedOpts{}, fmt.Errorf("gen mesh arena: radius must be finite and > 0, got %v", opts.Radius)

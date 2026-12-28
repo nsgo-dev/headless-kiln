@@ -12,7 +12,7 @@ import (
 
 var MeshquantizeCommand = &clikit.Command{
 	Name:    "meshquantize",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Quantize a mesh's vertex positions and UVs to fixed-point bit depths, or snap them to a world grid by axis and rounding mode and to texel steps, and set the model on the ground",
 	Define:  mqntDefine,
 }

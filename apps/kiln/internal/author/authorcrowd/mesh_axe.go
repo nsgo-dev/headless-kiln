@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -184,7 +185,7 @@ func maxeNormalizeOptions(opts MeshAxeOptions) (maxeNormalizedOpts, error) {
 	switch style {
 	case MeshAxeStyleBattleaxe, MeshAxeStyleGreataxe, MeshAxeStyleHatchet, MeshAxeStyleHalberd, MeshAxeStyleSciFi:
 	default:
-		return maxeNormalizedOpts{}, fmt.Errorf("gen mesh axe: unsupported style %q (want battleaxe, greataxe, hatchet, halberd, or scifi)", opts.Style)
+		return maxeNormalizedOpts{}, diag.Usagef("-style must be battleaxe, greataxe, hatchet, halberd, or scifi, got %q", opts.Style)
 	}
 
 	if !maxeIsFinite(opts.Length) || opts.Length < 0 {

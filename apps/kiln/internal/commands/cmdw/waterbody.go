@@ -75,6 +75,9 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("waterbody takes no positional arguments, got %d", len(args))
 		}
+		if err := clikit.CheckValue("type", wbType, scenewaterbody.WaterbodyTypes()...); err != nil {
+			return err
+		}
 		if out == "" && flowmapOut == "" {
 			return clikit.Usagef("waterbody needs at least one output: -o <out.glb> or -flowmap <flowmap.png>")
 		}

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -139,7 +140,7 @@ func mcbxParseStyle(s MeshCabinStyle) (MeshCabinStyle, error) {
 	case MeshCabinStyleLog, MeshCabinStyleAFrame, MeshCabinStyleCottage, MeshCabinStyleAdobe, MeshCabinStyleLonghouse:
 		return raw, nil
 	default:
-		return "", fmt.Errorf("gen mesh cabin: unsupported style %q (want log, aframe, cottage, adobe, or longhouse)", s)
+		return "", diag.Usagef("-style must be log, aframe, cottage, adobe, or longhouse, got %q", s)
 	}
 }
 

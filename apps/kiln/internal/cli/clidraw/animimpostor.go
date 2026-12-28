@@ -24,7 +24,7 @@ import (
 
 var AnimimpostorCommand = &cliassemble2.Command{
 	Name:    "animimpostor",
-	Args:    "<rig.glb|.gltf|scene.yaml>",
+	Args:    "<rig" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake a skinned model's glTF clips into animated impostor flipbook atlases (albedo, normal, depth) over yaw or octahedral views, with a card mesh, an NSGo Game scene and the JSON a game shader picks views and frames by",
 	Define:  defineAnimimpostor,
 }
