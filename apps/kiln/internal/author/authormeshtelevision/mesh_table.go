@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1557,18 +1558,18 @@ func BuildMeshTableBuilt(opts MeshTableOptions) (*scenemodel.Built, MeshTableRep
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: bk.builder.positions,
 				Normals:   bk.builder.normals,
 				UVs:       bk.builder.uvs,
 				Indices:   authorwinding.FaceOutward(bk.builder.positions, bk.builder.normals, bk.builder.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   bk.mat,
 		})
 		matNames = append(matNames, bk.mat.Name)
-		totalVert += len(bk.builder.positions)
+		totalVert += len(parts[len(parts)-1].Mesh.Positions)
 		totalTri += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

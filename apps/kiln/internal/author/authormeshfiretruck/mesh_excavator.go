@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -552,12 +553,12 @@ func BuildMeshExcavator(opts MeshExcavatorOptions) (*scenemodel.Built, MeshExcav
 			continue
 		}
 		id := uint32(len(parts))
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.buf.positions,
 			Normals:   sp.buf.normals,
 			UVs:       sp.buf.uvs,
 			Indices:   sp.buf.indices,
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     id,

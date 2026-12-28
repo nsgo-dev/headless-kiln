@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -263,7 +264,6 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 	totalVerts := 0
 	totalTris := 0
 	for _, b := range builders {
-		totalVerts += len(b.pos)
 		for _, p := range b.pos {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
 			if x < bMin[0] {
@@ -301,6 +301,7 @@ func mptnrBuild(opts mptnrOptions) (*scenemodel.Built, mptnrReport, error) {
 			MaterialID: meshID,
 			Material:   mats[i],
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		matNames = append(matNames, mats[i].Name)
 		meshID++
@@ -1305,12 +1306,12 @@ func (b *mptnrBuilder) translateY(dy float64) {
 }
 
 func (b *mptnrBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.WithArea(b.pos, b.idx),
-	}
+	})
 }
 
 func (b *mptnrBuilder) addBox(center, size [3]float64, rotY float64) {

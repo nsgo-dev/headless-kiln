@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshkayakrackCommand = &clikit.Command{
@@ -346,12 +347,12 @@ func mkyrkBuild(opts mkyrkOptions) (*scenemodel.Built, mkyrkReport, error) {
 			Metallic:  s.metal,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   mat,

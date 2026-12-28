@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1175,12 +1176,12 @@ func (b *mrbtBuilder) ToRender3DMesh() render3d.Mesh {
 		indices = append(indices, base, base+1, base+2)
 	}
 
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: positions,
 		Normals:   normals,
 		UVs:       uvs,
 		Indices:   indices,
-	}
+	})
 }
 
 // mrbtAddBox adds an axis-aligned watertight box centered at (cx, cy, cz) with size (sx, sy, sz).

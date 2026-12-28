@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -424,18 +425,18 @@ func BuildMeshFerrisWheel(opts MeshFerrisWheelOptions) (*scenemodel.Built, MeshF
 			}
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
 				Indices:   sl.mesh.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,
 		})
 		matNames = append(matNames, sl.name)
-		totalVerts += len(sl.mesh.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sl.mesh.indices) / 3
 		for _, v := range sl.mesh.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

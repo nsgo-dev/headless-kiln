@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1045,12 +1046,12 @@ type mrofMeshBuilder struct {
 }
 
 func (b *mrofMeshBuilder) ToMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
 		Indices:   b.indices,
-	}
+	})
 }
 
 func (b *mrofMeshBuilder) AddTriFlat(p0, p1, p2 [3]float64, uv0, uv1, uv2 [2]float64) {

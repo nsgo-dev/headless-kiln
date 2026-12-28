@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mctbsCommand builds the transit, transit-doubledecker and intercity-coach styles of kiln gen mesh bus, the models kiln gen mesh citybus made before it was merged into bus.
@@ -376,12 +377,12 @@ func mctbsBuild(opts mctbsOptions) (*scenemodel.Built, mctbsReport, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
 				Indices:   e.sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   e.mat,

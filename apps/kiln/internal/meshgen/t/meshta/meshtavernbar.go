@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -244,7 +245,6 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 	totalVerts := 0
 	totalTris := 0
 	for _, b := range builders {
-		totalVerts += len(b.pos)
 		totalTris += len(b.idx) / 3
 		for _, p := range b.pos {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
@@ -283,6 +283,7 @@ func mtvbBuild(opts mtvbOptions) (*scenemodel.Built, mtvbReport, error) {
 			MaterialID: meshID,
 			Material:   mats[i],
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		matNames = append(matNames, mats[i].Name)
 		meshID++
 	}
@@ -1304,12 +1305,12 @@ func (b *mtvbBuilder) translateY(dy float64) {
 }
 
 func (b *mtvbBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 func (b *mtvbBuilder) addBox(center, size [3]float64, rotY float64) {

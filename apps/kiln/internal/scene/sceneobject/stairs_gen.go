@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1503,12 +1504,12 @@ func buildCollisionScene(col *stairsMeshBuilder, nodeName string) (*sceneclothed
 	if len(col.Pos) == 0 || len(col.Idx) == 0 {
 		return nil, 0, 0, fmt.Errorf("scene: stairs collision proxy produced no geometry")
 	}
-	mesh := render3d.Mesh{
+	mesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: col.Pos,
 		Normals:   col.Nrm,
 		UVs:       col.Uv,
 		Indices:   col.Idx,
-	}
+	})
 	if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 		return nil, 0, 0, fmt.Errorf("scene: stairs collision tangents: %w", err)
 	}
@@ -1620,12 +1621,12 @@ func BuildStairsResolved(norm resolvedStairsSpec) (visual *sceneclothedit1.Scene
 		if len(sl.builder.Pos) == 0 || len(sl.builder.Idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, nil, StairsStats{}, fmt.Errorf("scene: stairs %s %s tangents: %w", norm.stairsType, sl.name, err)
 		}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1605,12 +1606,12 @@ func BuildMeshMiningrig(opts MeshMiningrigOptions) (*scenemodel.Built, MeshMinin
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
 				Indices:   sp.sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   sp.mat,

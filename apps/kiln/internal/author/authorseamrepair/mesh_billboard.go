@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -365,19 +366,17 @@ func BuildMeshBillboard(opts MeshBillboardOptions) (*scenemodel.Built, MeshBillb
 		DoubleSided: cfg.doubleSided,
 	}
 
-	mesh := render3d.Mesh{
-		Positions: positions,
-		Normals:   normals,
-		UVs:       uvs,
-		Indices:   indices,
-	}
-	if cfg.windColors {
-		mesh.LinearColors = slices.Clone(vcolors)
-	}
+	mesh := sceneuvupright.Mesh(render3d.Mesh{
+		Positions:    positions,
+		Normals:      normals,
+		UVs:          uvs,
+		Indices:      indices,
+		LinearColors: vcolors,
+	})
 
 	part := scenemodel.Part{
 		Mesh:         mesh,
-		VertexColors: vcolors,
+		VertexColors: slices.Clone(mesh.LinearColors),
 		MeshID:       0,
 		MaterialID:   0,
 		Material:     mat,
@@ -406,7 +405,7 @@ func BuildMeshBillboard(opts MeshBillboardOptions) (*scenemodel.Built, MeshBillb
 		Cards:       cfg.cards,
 		SubdivY:     cfg.subdivY,
 		NormalMode:  cfg.normalMode,
-		Vertices:    len(positions),
+		Vertices:    len(mesh.Positions),
 		Triangles:   len(indices) / 3,
 		DoubleSided: cfg.doubleSided,
 		Backfaces:   cfg.backfaces,

@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -910,12 +911,12 @@ func mwplkBuild(opts mwplkOptions) (*scenemodel.Built, mwplkReport, error) {
 		matID := uint32(len(parts))
 		matNames = append(matNames, sp.mat.name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
 				Indices:   authorwinding.WithArea(sp.sub.positions, sp.sub.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{

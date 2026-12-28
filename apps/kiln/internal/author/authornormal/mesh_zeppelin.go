@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -466,12 +467,12 @@ func BuildMeshZeppelin(opts MeshZeppelinOptions) (*scenemodel.Built, MeshZeppeli
 			Emissive:  sp.emissive,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
 				Indices:   sp.sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,

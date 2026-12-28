@@ -64,6 +64,7 @@ type facingModel struct {
 	parts     []string
 	min, max  math3d.Vec3
 	overlap   float64 // area in square metres over which parts of different materials share a plane
+	mirrored  int     // triangles that show a texture mirrored
 }
 
 // loadFacingModel reads the drawn triangles of a .glb file.
@@ -121,6 +122,17 @@ func loadFacingModel(path string) (*facingModel, error) {
 				}
 				if mirrored {
 					t.p[1], t.p[2] = t.p[2], t.p[1]
+				}
+				if len(p.TexCoords0) > 0 {
+					// V points down the image, so an unmirrored counter-clockwise triangle has a negative UV area. Below a millionth of the image rounding decides the sign.
+					a, b, c := p.TexCoords0[index(i)], p.TexCoords0[index(i+1)], p.TexCoords0[index(i+2)]
+					area := (float64(b.X-a.X)*float64(c.Y-a.Y) - float64(c.X-a.X)*float64(b.Y-a.Y)) / 2
+					if mirrored {
+						area = -area
+					}
+					if area > 1e-6 {
+						m.mirrored++
+					}
 				}
 				m.tris = append(m.tris, t)
 			}
@@ -348,6 +360,7 @@ type styledMesh struct {
 	kind  string
 	args  []string
 	maker bool // kind is a command of its own, not one of gen mesh
+	kit   bool // kind is one of gen kit
 }
 
 func (s styledMesh) String() string { return strings.Join(append([]string{s.kind}, s.args...), " ") }
@@ -357,7 +370,11 @@ func (s styledMesh) command() []string {
 	if s.maker {
 		return append([]string{s.kind}, s.args...)
 	}
-	return append([]string{"gen", "mesh", s.kind}, s.args...)
+	family := cligen.Mesh
+	if s.kit {
+		family = cligen.Kit
+	}
+	return append([]string{"gen", family, s.kind}, s.args...)
 }
 
 // facingArgs are the flags of the meshes that cannot be made without any.
@@ -366,10 +383,10 @@ var facingArgs = map[string][]string{
 	"text3d": {"-text", "Kiln 8"},
 }
 
-// styledMeshes lists every mesh generator with every value of its -style, -type or -preset, and the sweeps that kiln curve and kiln road build with sides, ends and materials of their own.
-func styledMeshes() (all []styledMesh) {
+// styledKinds lists every generator of a family of kiln gen with every value of its -style, -type or -preset.
+func styledKinds(family string) (all []styledMesh) {
 	for _, g := range cligen.Catalog {
-		if g.Family != cligen.Mesh {
+		if g.Family != family {
 			continue
 		}
 		fs := flag.NewFlagSet("", flag.ContinueOnError)
@@ -378,15 +395,21 @@ func styledMeshes() (all []styledMesh) {
 		for _, name := range []string{"style", "type", "preset"} {
 			if f := fs.Lookup(name); f != nil {
 				for _, s := range kindStyles(strings.ReplaceAll(f.Usage, "`", "")) {
-					all = append(all, styledMesh{kind: g.Kind, args: append([]string{"-" + name, s}, facingArgs[g.Kind]...)})
+					all = append(all, styledMesh{kind: g.Kind, args: append([]string{"-" + name, s}, facingArgs[g.Kind]...), kit: family == cligen.Kit})
 					styled = true
 				}
 			}
 		}
 		if !styled {
-			all = append(all, styledMesh{kind: g.Kind, args: facingArgs[g.Kind]})
+			all = append(all, styledMesh{kind: g.Kind, args: facingArgs[g.Kind], kit: family == cligen.Kit})
 		}
 	}
+	return all
+}
+
+// styledMeshes lists every mesh generator in every style, and the sweeps that kiln curve and kiln road build with sides, ends and materials of their own.
+func styledMeshes() []styledMesh {
+	all := styledKinds(cligen.Mesh)
 	for _, profile := range scenespline.SplineProfiles() {
 		if profile != scenespline.SplineProfileCustom {
 			all = append(all, styledMesh{kind: "curve", args: []string{"-profile", profile, "-points", "0,0,0;10,1,0;20,0,6;30,0,6"}, maker: true})
@@ -434,11 +457,13 @@ var facingRooms = map[string]bool{"cave": true, "tunnel": true, "catacombs": tru
 //
 //   - faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side;
 //   - triangles without an area, which authorwinding.FaceOutward and authorwinding.WithArea leave out;
-//   - parts of different materials that share a plane, beyond those of overlapList.
+//   - parts of different materials that share a plane, beyond those of overlapList;
+//   - faces that show a texture mirrored, beyond those of mirroredOnPurpose. A generator that fails builds its meshes without sceneuvupright.Mesh, which turns the UVs of its parts the right way round.
 func TestMeshFaces(t *testing.T) {
 	var mu sync.Mutex
 	made := map[string]int{}
 	overlaps := map[string]float64{}
+	mirrored := map[string]int{}
 	eachMesh(t, styledMeshes(), func(s styledMesh, m *facingModel, err error) {
 		if err != nil {
 			mu.Lock()
@@ -456,6 +481,10 @@ func TestMeshFaces(t *testing.T) {
 		defer mu.Unlock()
 		made[s.kind]++
 		overlaps[s.String()] = m.overlap
+		mirrored[s.kind] += m.mirrored
+		if m.mirrored > 0 && mirroredOnPurpose[s.kind] == "" {
+			t.Errorf("%s: %d triangles show a texture mirrored", s, m.mirrored)
+		}
 		if flat > 0 {
 			t.Errorf("%s: %d triangles have no area", s, flat)
 		}
@@ -475,4 +504,74 @@ func TestMeshFaces(t *testing.T) {
 		}
 	}
 	checkOverlaps(t, overlaps)
+	for kind := range mirroredOnPurpose {
+		if mirrored[kind] == 0 {
+			t.Errorf("mirroredOnPurpose lists %s, of which no triangle is mirrored", kind)
+		}
+	}
+}
+
+// mirroredOnPurpose are the meshes some faces of which show a texture mirrored, each with why that is right.
+var mirroredOnPurpose = map[string]string{
+	"rock":    "a few triangles of a boulder fold over under the smart projection, which is of the whole rock",
+	"vfx":     "U is the effect's life from its tail to its leading edge and V its width from the inside out, which a scrolling shader reads, and both sides are seen",
+	"weather": "the scrollUV rates it reports are along its U and V, and both sides of its sheets and cards are seen",
+}
+
+// TestKitsReadUnmirrored makes every kit in every style and looks in all its models for faces that show a texture mirrored, as TestMeshFaces does in meshes.
+func TestKitsReadUnmirrored(t *testing.T) {
+	var mu sync.Mutex
+	made := map[string]int{}
+	kits := make(chan styledMesh)
+	var wg sync.WaitGroup
+	dir := t.TempDir()
+	for w := range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for s := range kits {
+				out := filepath.Join(dir, fmt.Sprintf("%d", w))
+				if err := os.RemoveAll(out); err != nil {
+					t.Error(err)
+				}
+				// A kit writes one model, or with -out-dir a directory of them.
+				code, _, _ := clitest1.RunCapture(t, append(s.command(), "-o", filepath.Join(out, "kit.glb"))...)
+				if code != clicore.ExitOK {
+					code, _, _ = clitest1.RunCapture(t, append(s.command(), "-out-dir", out)...)
+				}
+				mirrored, models := 0, 0
+				err := filepath.WalkDir(out, func(path string, d os.DirEntry, err error) error {
+					if err != nil || filepath.Ext(path) != ".glb" {
+						return err
+					}
+					m, err := loadFacingModel(path)
+					if err == nil {
+						models++
+						mirrored += m.mirrored
+					}
+					return err
+				})
+				mu.Lock()
+				made[s.kind] += 0 // help texts also name things that are not styles
+				if code == clicore.ExitOK {
+					if err != nil {
+						t.Errorf("%s: %v", s, err)
+					}
+					made[s.kind] += models
+					if mirrored > 0 {
+						t.Errorf("%s: %d triangles show a texture mirrored", s, mirrored)
+					}
+				}
+				mu.Unlock()
+			}
+		})
+	}
+	for _, s := range styledKinds(cligen.Kit) {
+		kits <- s
+	}
+	close(kits)
+	wg.Wait()
+	for kind, n := range made {
+		if n == 0 {
+			t.Errorf("no style of %s could be made", kind)
+		}
+	}
 }

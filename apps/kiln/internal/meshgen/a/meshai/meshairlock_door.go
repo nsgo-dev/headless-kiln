@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -595,12 +596,12 @@ func (b *malkdMeshBuf) addPolyExtrudeZ(pts [][2]float64, z0, z1 float64) {
 }
 
 func (b *malkdMeshBuf) mesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
 		Indices:   authorwinding.WithArea(b.positions, b.indices),
-	}
+	})
 }
 
 // --- Buffer Set and Palettes ---

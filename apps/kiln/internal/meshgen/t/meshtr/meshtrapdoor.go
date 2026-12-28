@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -427,12 +428,12 @@ func mtdrBuild(opts mtdrOptions) (*scenemodel.Built, mtdrReport, error) {
 		id := uint32(len(parts))
 		matNames = append(matNames, def.spec.name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
 				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{

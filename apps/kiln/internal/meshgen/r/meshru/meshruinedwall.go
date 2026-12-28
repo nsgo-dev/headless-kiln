@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -679,12 +680,12 @@ func mrwlBuild(opts mrwlOptions) (*scenemodel.Built, mrwlReport, error) {
 			continue
 		}
 		spec := pal[k]
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: b.pos,
 			Normals:   b.nrm,
 			UVs:       b.uv,
 			Indices:   b.idx,
-		}
+		})
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
 			if px < bMin[0] {

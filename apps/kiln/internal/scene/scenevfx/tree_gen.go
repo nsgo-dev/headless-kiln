@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -419,13 +420,13 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	}
 
 	// 6. Assemble bark and foliage meshes with glTF tangents and dual materials.
-	barkMesh := render3d.Mesh{
+	barkMesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions:    barkPos,
 		Normals:      barkNrm,
 		UVs:          barkUV,
 		Indices:      barkIdx,
 		LinearColors: barkColors,
-	}
+	})
 	if err := sceneuvpack.RegeneratePartTangents(&barkMesh); err != nil {
 		return nil, TreeStats{}, fmt.Errorf("scene: tree bark tangents: %w", err)
 	}
@@ -446,7 +447,7 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 		MeshID:       1,
 		MaterialID:   1,
 		Material:     barkMat,
-		VertexColors: barkColors,
+		VertexColors: barkMesh.LinearColors,
 	}}
 	matNames := map[uint32]string{1: "bark"}
 	hasTangents := len(barkMesh.Tangents) == len(barkMesh.Positions)
@@ -1130,7 +1131,7 @@ func buildFoliageGeometry(
 				ct*fwd[2] + st*cardNormal[2],
 			})
 
-			// 4 corners of the quad card with [0,1]^2 UV0.
+			// 4 corners of the quad card with [0,1]^2 UV0, the base of the leaf at the bottom of an image.
 			p0 := [3]float64{
 				cl.pos[0] - cardSide[0]*hw - cardFwd[0]*hl,
 				cl.pos[1] - cardSide[1]*hw - cardFwd[1]*hl,
@@ -1160,10 +1161,10 @@ func buildFoliageGeometry(
 				math3d.Vec3{X: float32(p3[0]), Y: float32(p3[1]), Z: float32(p3[2])},
 			)
 			uvs = append(uvs,
-				math3d.Vec2{X: 0, Y: 0},
-				math3d.Vec2{X: 1, Y: 0},
-				math3d.Vec2{X: 1, Y: 1},
 				math3d.Vec2{X: 0, Y: 1},
+				math3d.Vec2{X: 1, Y: 1},
+				math3d.Vec2{X: 1, Y: 0},
+				math3d.Vec2{X: 0, Y: 0},
 			)
 			indices = append(indices, base, base+1, base+2, base, base+2, base+3)
 

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1683,12 +1684,12 @@ func BuildStarship(spec StarshipSpec) (*sceneclothedit1.Scene, StarshipStats, er
 			continue
 		}
 		md := matDefs[si]
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: slot.Pos,
 			Normals:   slot.Nrm,
 			UVs:       slot.Uv,
 			Indices:   slot.Idx,
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

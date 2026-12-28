@@ -20,6 +20,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mcmbnCommand builds the grain, corn-head and tracked styles of kiln gen mesh harvester, the models kiln gen mesh combine made before it was merged into harvester.
@@ -1308,12 +1309,12 @@ func mcmbnBuildScene(opts mcmbnOptions) (*scenemodel.Built, mcmbnReport, error) 
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   palette[i],

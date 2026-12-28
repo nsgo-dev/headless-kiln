@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -411,12 +412,12 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: md.sm.positions,
 				Normals:   md.sm.normals,
 				UVs:       md.sm.uvs,
 				Indices:   md.sm.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   md.mat,

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -709,12 +710,12 @@ func BuildCamp(spec CampSpec) (*sceneclothedit1.Scene, CampStats, error) {
 		if len(sl.builder.Pos) == 0 || len(sl.builder.Idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, CampStats{}, fmt.Errorf("scene: camp %s %s tangents: %w", norm.piece, sl.name, err)
 		}

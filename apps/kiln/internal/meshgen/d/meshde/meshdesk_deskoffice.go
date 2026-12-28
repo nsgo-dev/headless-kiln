@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mdskoCommand builds the executive-office, standing and detective styles of kiln gen mesh desk, the models kiln gen mesh deskoffice made before it was merged into desk.
@@ -444,12 +445,12 @@ func mdskoBuild(opts mdskoOptions) (*scenemodel.Built, mdskoReport, error) {
 			Metallic:  s.metal,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(s.mesh.positions, s.mesh.normals, s.mesh.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   mat,

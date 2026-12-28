@@ -191,7 +191,7 @@ func addWalls(m *meshBuf, ring [][2]float64, y0, y1 float64) {
 		}
 		nrm := [3]float64{dz / l, 0, -dx / l}
 		m.quad([4][3]float64{{p[0], y0, p[1]}, {q[0], y0, q[1]}, {q[0], y1, q[1]}, {p[0], y1, p[1]}}, nrm,
-			[4][2]float64{{u, y0}, {u + l, y0}, {u + l, y1}, {u, y1}})
+			[4][2]float64{{-u, -y0}, {-u - l, -y0}, {-u - l, -y1}, {-u, -y1}}) // seen from outside q is on the left, and V runs down in an image
 		u += l
 	}
 }
@@ -208,7 +208,11 @@ func addCap(m *meshBuf, p poly, y float64, up bool) error {
 	}
 	base := make([]uint32, len(pts))
 	for i, q := range pts {
-		base[i] = m.vert([3]float64{q[0], y, q[1]}, nrm, q)
+		uv := q
+		if !up {
+			uv[0] = -uv[0] // the underside is seen the other way round
+		}
+		base[i] = m.vert([3]float64{q[0], y, q[1]}, nrm, uv)
 	}
 	for _, t := range tris {
 		m.tri(base[t[0]], base[t[1]], base[t[2]], nrm)

@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshhitchingpostCommand = &clikit.Command{
@@ -488,19 +489,19 @@ func mhtpBuildModel(opts mhtpOptions) (*scenemodel.Built, mhtpReport, error) {
 				bMax[2] = z
 			}
 		}
-		totalVerts += len(sl.mesh.positions)
 		matNames = append(matNames, sl.name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

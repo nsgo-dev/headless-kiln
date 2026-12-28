@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1167,19 +1168,19 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 			Roughness:   b.roughness,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.mesh.positions,
 				Normals:   b.mesh.normals,
 				UVs:       b.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(b.mesh.positions, b.mesh.normals, b.mesh.indices),
-			},
+			}),
 			MeshID:     id,
 			Material:   mat,
 			MaterialID: id,
 		})
 		matNames[id] = b.name
 		usedMats = append(usedMats, b.name)
-		totalV += len(b.mesh.positions)
+		totalV += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

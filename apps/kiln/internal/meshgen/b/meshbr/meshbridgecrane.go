@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshbridgecraneCommand = &clikit.Command{
@@ -1480,12 +1481,12 @@ func mbrgcBuild(opts mbrgcOptions) (*scenemodel.Built, mbrgcReport, error) {
 			Metallic:  spec.metallic,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.WithArea(sub.positions, sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,

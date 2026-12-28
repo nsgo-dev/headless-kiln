@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -525,12 +526,12 @@ func (b *mmslpMeshBuf) scaleNonUniformAndGround(sx, sy, sz, minY float64) {
 }
 
 func (b *mmslpMeshBuf) mesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
 		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
-	}
+	})
 }
 
 // --- Material & Color Helpers ---

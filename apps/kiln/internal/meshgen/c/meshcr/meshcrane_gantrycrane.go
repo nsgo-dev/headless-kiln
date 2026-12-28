@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mgntcCommand builds the factory-gantry style of kiln gen mesh crane, the models kiln gen mesh gantrycrane made before it was merged into crane.
@@ -1535,12 +1536,12 @@ func mgntcBuild(opts mgntcOptions) (*scenemodel.Built, mgntcReport, error) {
 			Metallic:  spec.metallic,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,

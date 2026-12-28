@@ -612,7 +612,8 @@ func EmitHairRibbon(
 	}
 	baseVert := uint32(len(*positions))
 	const across = 3
-	uCoords := [across]float64{0.0, 0.5, 1.0}
+	// V runs from the root at the top of a hair atlas to the tip, so U runs against the width for the card to read unmirrored from outside.
+	uCoords := [across]float64{1.0, 0.5, 0.0}
 	xOffsets := [across]float64{-0.5, 0.0, 0.5}
 	archOffsets := [across]float64{0.0, 0.16, 0.0}
 	edgeTilts := [across]float64{-0.22, 0.0, 0.22}

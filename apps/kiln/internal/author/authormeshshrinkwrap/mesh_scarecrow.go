@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -382,9 +383,9 @@ func BuildMeshScarecrow(opts MeshScarecrowOptions) (*scenemodel.Built, MeshScare
 
 	totalVerts := 0
 	totalTris := 0
-	for _, b := range builders {
-		totalVerts += len(b.pos)
-		totalTris += len(b.idx) / 3
+	for _, p := range parts {
+		totalVerts += len(p.Mesh.Positions)
+		totalTris += len(p.Mesh.Indices) / 3
 	}
 
 	rep := MeshScarecrowReport{
@@ -863,12 +864,12 @@ func (b *mscrwBuilder) GroundAndScale(shiftY, scale float64) {
 }
 
 func (b *mscrwBuilder) ToMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 func (b *mscrwBuilder) AddBox(center, size [3]float64) {

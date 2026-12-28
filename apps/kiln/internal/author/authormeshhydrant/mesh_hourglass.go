@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -304,9 +305,9 @@ func BuildMeshHourglass(opts MeshHourglassOptions) (*scenemodel.Built, MeshHourg
 
 	totalVerts := 0
 	totalTris := 0
-	for _, b := range allBuilders {
-		totalVerts += len(b.pos)
-		totalTris += len(b.idx) / 3
+	for _, p := range parts {
+		totalVerts += len(p.Mesh.Positions)
+		totalTris += len(p.Mesh.Indices) / 3
 	}
 
 	rep := MeshHourglassReport{
@@ -925,12 +926,12 @@ func (b *mhrgBuilder) GroundAndScale(shiftY, scale float64) {
 }
 
 func (b *mhrgBuilder) ToMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 // addLathe revolves a profile (ordered from bottom to top) around the vertical axis (cx, *, cz).

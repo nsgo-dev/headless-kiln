@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -431,12 +432,12 @@ func BuildMeshBirdhouse(opts MeshBirdhouseOptions) (*scenemodel.Built, MeshBirdh
 			Roughness: sl.roughness,
 			Metallic:  sl.metallic,
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.positions,
 			Normals:   sl.builder.normals,
 			UVs:       sl.builder.uvs,
 			Indices:   authorwinding.FaceOutward(sl.builder.positions, sl.builder.normals, sl.builder.indices),
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     nextID,

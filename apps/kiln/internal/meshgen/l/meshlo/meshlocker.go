@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshlockerCommand = &clikit.Command{
@@ -371,12 +372,12 @@ func mlckrBuild(opts mlckrOptions) (*scenemodel.Built, mlckrReport, error) {
 		if len(sl.buf.positions) == 0 || len(sl.buf.indices) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.buf.positions,
 			Normals:   sl.buf.normals,
 			UVs:       sl.buf.uvs,
 			Indices:   authorwinding.WithArea(sl.buf.positions, sl.buf.indices),
-		}
+		})
 		for _, v := range mesh.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

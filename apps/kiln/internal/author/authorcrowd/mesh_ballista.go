@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1203,18 +1204,18 @@ func BuildMeshBallista(opts MeshBallistaOptions) (*scenemodel.Built, MeshBallist
 		}
 		id := uint32(i + 1)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: buf.positions,
 				Normals:   buf.normals,
 				UVs:       buf.uvs,
 				Indices:   buf.indices,
-			},
+			}),
 			MeshID:     id,
 			Material:   buf.mat,
 			MaterialID: id,
 		})
 		matNames[id] = buf.name
-		totalVerts += len(buf.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(buf.indices) / 3
 	}
 

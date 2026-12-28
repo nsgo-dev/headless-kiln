@@ -15,6 +15,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -316,12 +317,12 @@ func BuildMeshChair(opts MeshChairOptions) (*scenemodel.Built, MeshChairReport, 
 		if len(sl.builder.positions) == 0 || len(sl.builder.indices) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.positions,
 			Normals:   sl.builder.normals,
 			UVs:       sl.builder.uvs,
 			Indices:   sl.builder.indices,
-		}
+		})
 		_ = authorcore.GenerateGLTFAwareTangents(&mesh)
 
 		for _, p := range mesh.Positions {

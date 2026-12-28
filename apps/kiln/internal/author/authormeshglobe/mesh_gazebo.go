@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -384,18 +385,18 @@ func (b *mgzbBuilder) Finalize(cfg mgzbNormalizedOpts) (*scenemodel.Built, MeshG
 		}
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: bk.positions,
 				Normals:   bk.normals,
 				UVs:       bk.uvs,
 				Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
-			},
+			}),
 			MeshID:     idx,
 			MaterialID: idx,
 			Material:   bk.material,
 		})
 		matNames = append(matNames, bk.name)
-		totalVerts += len(bk.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

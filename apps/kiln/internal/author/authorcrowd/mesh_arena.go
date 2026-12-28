@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1201,17 +1202,16 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 				maxY = y
 			}
 		}
-		totalVerts += len(bk.builder.positions)
 
 		id := uint32(idx + 1)
 		matNames[id] = bk.name
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: bk.builder.positions,
 				Normals:   bk.builder.normals,
 				UVs:       bk.builder.uvs,
 				Indices:   authorwinding.FaceOutward(bk.builder.positions, bk.builder.normals, bk.builder.indices),
-			},
+			}),
 			MeshID: id,
 			Material: scenemodel.Material{
 				Name:      bk.name,
@@ -1222,6 +1222,7 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 			},
 			MaterialID: id,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

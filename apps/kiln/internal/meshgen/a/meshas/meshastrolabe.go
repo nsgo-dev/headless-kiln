@@ -22,6 +22,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -324,7 +325,6 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 	totalVerts := 0
 	totalTris := 0
 	for _, b := range builders {
-		totalVerts += len(b.pos)
 		for _, v := range b.pos {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {
@@ -424,6 +424,7 @@ func mastBuildScene(opts mastOptions) (*scenemodel.Built, mastReport, error) {
 			MaterialID: nextID,
 			Material:   slot.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		matNames = append(matNames, slot.name)
 		nextID++
@@ -1463,12 +1464,12 @@ func (b *mastBuilder) translate(dx, dy, dz float64) {
 }
 
 func (b *mastBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
-	}
+	})
 }
 
 func mastVec4(c [3]float64) math3d.Vec4 {

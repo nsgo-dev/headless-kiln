@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshcompressorCommand = clikit.WithStyles(&clikit.Command{
@@ -1452,12 +1453,12 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 		if len(sp.builder.pos) == 0 || len(sp.builder.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.builder.pos,
 			Normals:   sp.builder.nrm,
 			UVs:       sp.builder.uv,
 			Indices:   sp.builder.idx,
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

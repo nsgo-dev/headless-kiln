@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mbrgaCommand builds the stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge and venetian styles of kiln gen mesh bridge, the models kiln gen mesh bridgearch made before it was merged into bridge.
@@ -490,12 +491,12 @@ func mbrgaBuild(opts mbrgaOptions) (*scenemodel.Built, mbrgaReport, error) {
 			hasEmissive = true
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
 				Indices:   def.sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   def.mat,

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/o/mesho"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshpumpCommand = &clikit.Command{
@@ -462,12 +463,12 @@ func mpmpBuild(opts mpmpOptions) (*scenemodel.Built, mpmpReport, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: def.mesh.positions,
 				Normals:   def.mesh.normals,
 				UVs:       def.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(def.mesh.positions, def.mesh.normals, def.mesh.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   def.mat,

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -838,12 +839,12 @@ func BuildFence(spec FenceSpec) (*sceneclothedit1.Scene, FenceStats, error) {
 		if err != nil {
 			return nil, FenceStats{}, fmt.Errorf("scene: fence %s color: %w", sl.name, err)
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, FenceStats{}, fmt.Errorf("scene: fence %s %s tangents: %w", norm.style, sl.name, err)
 		}

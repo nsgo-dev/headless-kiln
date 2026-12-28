@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1011,20 +1012,20 @@ func BuildCable(spec CableSpec) (*sceneclothedit1.Scene, CableStats, error) {
 		if len(sl.builder.pos) == 0 || len(sl.builder.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions:    sl.builder.pos,
 			Normals:      sl.builder.nrm,
 			UVs:          sl.builder.uv,
 			Indices:      sl.builder.idx,
 			LinearColors: sl.builder.col,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, CableStats{}, fmt.Errorf("scene: cable %s %s tangents: %w", norm.style, sl.name, err)
 		}
 		if len(mesh.Tangents) != len(mesh.Positions) {
 			hasTangents = false
 		}
-		if len(sl.builder.col) != len(mesh.Positions) {
+		if len(mesh.LinearColors) != len(mesh.Positions) {
 			hasVertexColors = false
 		}
 		for _, p := range mesh.Positions {
@@ -1049,7 +1050,7 @@ func BuildCable(spec CableSpec) (*sceneclothedit1.Scene, CableStats, error) {
 			MeshID:       nextID,
 			MaterialID:   nextID,
 			Material:     mat,
-			VertexColors: sl.builder.col,
+			VertexColors: mesh.LinearColors,
 		})
 		matNames[nextID] = sl.name
 		usedMats = append(usedMats, sl.name)

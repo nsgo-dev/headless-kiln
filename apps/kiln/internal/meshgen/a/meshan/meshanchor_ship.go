@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -826,12 +827,12 @@ type mshpaSubmesh struct {
 }
 
 func (s *mshpaSubmesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: s.pos,
 		Normals:   s.norm,
 		UVs:       s.uv,
 		Indices:   authorwinding.FaceOutward(s.pos, s.norm, s.idx),
-	}
+	})
 }
 
 func (s *mshpaSubmesh) addVert(p, n mshpaVec3, u, v float64) uint32 {

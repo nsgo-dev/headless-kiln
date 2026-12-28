@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -293,7 +294,7 @@ func BuildMeshBell(opts MeshBellOptions) (*scenemodel.Built, MeshBellReport, err
 			MaterialID: id,
 			Material:   s.mat,
 		})
-		totalVerts += len(s.builder.pos)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
@@ -913,12 +914,12 @@ type mbelBuilder struct {
 }
 
 func (b *mbelBuilder) ToMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.WithArea(b.pos, b.idx),
-	}
+	})
 }
 
 func (b *mbelBuilder) TranslateY(dy float64) {

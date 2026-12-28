@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshspyglassCommand = &clikit.Command{
@@ -395,7 +396,7 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 			MaterialID: nextID,
 			Material:   s.mat,
 		})
-		totalVerts += len(s.b.pos)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
@@ -1170,12 +1171,12 @@ func (b *mspgBuilder) groundAndScale(shiftY, scale float64) {
 }
 
 func (b *mspgBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
-	}
+	})
 }
 
 // -----------------------------------------------------------------------------

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -550,7 +551,7 @@ func (b *text3dBuilder) Mesh(scale float64) render3d.Mesh {
 		m.Normals[i] = math3d.Vec3{X: float32(nr.X), Y: float32(nr.Y), Z: float32(nr.Z)}
 		m.UVs[i] = math3d.Vec2{X: float32(b.uv[i][0]), Y: float32(b.uv[i][1])}
 	}
-	return m
+	return sceneuvupright.Mesh(m)
 }
 
 // text3dMeshes builds the caps and the sides of every shape, in metres.
@@ -569,11 +570,11 @@ func text3dMeshes(shapes []text3dShape, o Text3DOptions, upem float64) (face, si
 		back = false
 	}
 
-	// Planar cap UVs are in ems from the lower left corner of the outlines.
-	minX, minY := math.Inf(1), math.Inf(1)
+	// Planar cap UVs are in ems from the upper left corner of the outlines as the reader of each cap sees them.
+	minX, maxX, maxY := math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, s := range shapes {
 		for _, p := range s.loops[0].Pts {
-			minX, minY = min(minX, p.X), min(minY, p.Y)
+			minX, maxX, maxY = min(minX, p.X), max(maxX, p.X), max(maxY, p.Y)
 		}
 	}
 
@@ -606,7 +607,11 @@ func text3dMeshes(shapes []text3dShape, o Text3DOptions, upem float64) (face, si
 				}
 				base := make([]uint32, len(flat))
 				for i, p := range flat {
-					base[i] = fb.vert(cadcore.Vec3{X: p.X, Y: p.Y, Z: c.z}, cadcore.Vec3{Z: c.n}, (p.X-minX)/upem, (p.Y-minY)/upem)
+					u := p.X - minX
+					if c.n < 0 {
+						u = maxX - p.X
+					}
+					base[i] = fb.vert(cadcore.Vec3{X: p.X, Y: p.Y, Z: c.z}, cadcore.Vec3{Z: c.n}, u/upem, (maxY-p.Y)/upem)
 				}
 				for _, t := range tris {
 					if c.n > 0 {

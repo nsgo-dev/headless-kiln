@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -229,21 +230,21 @@ func BuildMeshBarricade(opts MeshBarricadeOptions) (*scenemodel.Built, MeshBarri
 				bMax[2] = z
 			}
 		}
-		totalVerts += len(b.positions)
 		totalTris += len(b.indices) / 3
 
 		partID := uint32(i)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.positions,
 				Normals:   b.normals,
 				UVs:       b.uvs,
 				Indices:   b.indices,
-			},
+			}),
 			MeshID:     partID,
 			MaterialID: partID,
 			Material:   bp.material,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 	}
 
 	if math.IsInf(bMin[0], 1) {

@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshkatanaCommand = &clikit.Command{
@@ -1484,12 +1485,12 @@ func (b *mktnMeshBuilder) addBox(cx, cy, cz, sx, sy, sz float64) {
 }
 
 func (b *mktnMeshBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
 		Indices:   authorwinding.FaceOutward(b.positions, b.normals, b.indices),
-	}
+	})
 }
 
 // Math and file helpers

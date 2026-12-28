@@ -739,6 +739,8 @@ func (b *splineMeshBuilder) sweepPolygon(samples []splineSample, poly [][2]float
 		return false
 	}
 
+	// V follows the curve and the profile runs counter-clockwise about it, so U runs against the profile for the faces to read unmirrored.
+	perimeter := ring[nRing-1].u
 	baseVert := uint32(len(b.pos))
 	for _, smp := range samples {
 		vCoord := float32(smp.arcLen * uvScale)
@@ -754,7 +756,7 @@ func (b *splineMeshBuilder) sweepPolygon(samples []splineSample, poly [][2]float
 			})
 			b.pos = append(b.pos, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
 			b.nrm = append(b.nrm, math3d.Vec3{X: float32(n3[0]), Y: float32(n3[1]), Z: float32(n3[2])})
-			b.uv = append(b.uv, math3d.Vec2{X: float32(rv.u), Y: vCoord})
+			b.uv = append(b.uv, math3d.Vec2{X: float32(perimeter - rv.u), Y: vCoord})
 		}
 	}
 
@@ -786,10 +788,11 @@ func (b *splineMeshBuilder) sweepPolygon(samples []splineSample, poly [][2]float
 }
 
 func (b *splineMeshBuilder) addFlatCap(smp splineSample, poly [][2]float64, tris [][3]int, isStart bool, uvScale float64) {
-	minX, minY := poly[0][0], poly[0][1]
+	minX, maxX, maxY := poly[0][0], poly[0][0], poly[0][1]
 	for _, p := range poly[1:] {
 		minX = min(minX, p[0])
-		minY = min(minY, p[1])
+		maxX = max(maxX, p[0])
+		maxY = max(maxY, p[1])
 	}
 	capN := smp.tangent
 	if isStart {
@@ -804,10 +807,11 @@ func (b *splineMeshBuilder) addFlatCap(smp splineSample, poly [][2]float64, tris
 		wz := smp.pos[2] + smp.right[2]*p[0] + smp.up[2]*p[1]
 		b.pos = append(b.pos, math3d.Vec3{X: float32(wx), Y: float32(wy), Z: float32(wz)})
 		b.nrm = append(b.nrm, n32)
-		b.uv = append(b.uv, math3d.Vec2{
-			X: float32((p[0] - minX) * uvScale),
-			Y: float32((p[1] - minY) * uvScale),
-		})
+		u := p[0] - minX
+		if isStart {
+			u = maxX - p[0] // the start is seen from behind, with the profile's right on the left
+		}
+		b.uv = append(b.uv, math3d.Vec2{X: float32(u * uvScale), Y: float32((maxY - p[1]) * uvScale)})
 	}
 	for _, t := range tris {
 		i0, i1, i2 := base+uint32(t[0]), base+uint32(t[1]), base+uint32(t[2])
@@ -857,10 +861,10 @@ func (b *splineMeshBuilder) addQuadUV(p0, p1, p2, p3, nrm [3]float64, uw, vh flo
 	n32 := math3d.Vec3{X: float32(nrm[0]), Y: float32(nrm[1]), Z: float32(nrm[2])}
 	pts := [4][3]float64{p0, p1, p2, p3}
 	uvs := [4][2]float32{
-		{0, 0},
-		{float32(uw), 0},
-		{float32(uw), float32(vh)},
 		{0, float32(vh)},
+		{float32(uw), float32(vh)},
+		{float32(uw), 0},
+		{0, 0},
 	}
 	for i := range 4 {
 		b.pos = append(b.pos, math3d.Vec3{X: float32(pts[i][0]), Y: float32(pts[i][1]), Z: float32(pts[i][2])})

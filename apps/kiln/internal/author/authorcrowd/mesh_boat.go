@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1283,12 +1284,12 @@ func BuildMeshBoat(opts MeshBoatOptions) (*scenemodel.Built, MeshBoatReport, err
 			boundsMax[2] = math.Max(boundsMax[2], float64(p.Z))
 		}
 
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.sub.positions,
 			Normals:   sl.sub.normals,
 			UVs:       sl.sub.uvs,
 			Indices:   authorwinding.WithArea(sl.sub.positions, sl.sub.indices),
-		}
+		})
 		mat := scenemodel.Material{
 			Name:        sl.name,
 			BaseColor:   math3d.Vec4{X: sl.color[0], Y: sl.color[1], Z: sl.color[2], W: 1},

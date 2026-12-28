@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -293,12 +294,12 @@ func BuildMeshHangar(opts MeshHangarOptions) (*scenemodel.Built, MeshHangarRepor
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
 				Indices:   sm.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mats[i],

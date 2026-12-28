@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1325,12 +1326,12 @@ func BuildMeshBow(opts MeshBowOptions) (*scenemodel.Built, MeshBowReport, error)
 		if len(sl.buf.pos) == 0 || len(sl.buf.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.buf.pos,
 			Normals:   sl.buf.nrm,
 			UVs:       sl.buf.uv,
 			Indices:   sl.buf.idx,
-		}
+		})
 		for _, p := range mesh.Positions {
 			minB[0] = min(minB[0], float64(p.X))
 			minB[1] = min(minB[1], float64(p.Y))

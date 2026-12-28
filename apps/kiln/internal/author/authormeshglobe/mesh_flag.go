@@ -15,6 +15,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -835,20 +836,18 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 		DoubleSided: true,
 	}
 
-	poleMesh := render3d.Mesh{
+	poleMesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: pole.positions,
 		Normals:   pole.normals,
 		UVs:       pole.uvs,
 		Indices:   pole.indices,
-	}
+	})
 	clothMesh := render3d.Mesh{
-		Positions: cloth.positions,
-		Normals:   cloth.normals,
-		UVs:       cloth.uvs,
-		Indices:   cloth.indices,
-	}
-	if cfg.windColors {
-		clothMesh.LinearColors = slices.Clone(cloth.colors)
+		Positions:    cloth.positions,
+		Normals:      cloth.normals,
+		UVs:          cloth.uvs,
+		Indices:      cloth.indices,
+		LinearColors: slices.Clone(cloth.colors),
 	}
 	if cfg.maxDist {
 		data := make([]float32, len(cloth.positions))
@@ -859,6 +858,11 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 		}
 		clothMesh.Custom = map[string]render3d.VertexAttribute{MeshFlagMaxDistanceAttribute: {Format: render3d.VertexAttributeUnorm8, Components: 1, Data: data}}
 	}
+	clothMesh = sceneuvupright.Mesh(clothMesh)
+	clothColors := clothMesh.LinearColors
+	if !cfg.windColors {
+		clothMesh.LinearColors = nil
+	}
 
 	polePart := scenemodel.Part{
 		Mesh:       poleMesh,
@@ -868,7 +872,7 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 	}
 	clothPart := scenemodel.Part{
 		Mesh:         clothMesh,
-		VertexColors: cloth.colors,
+		VertexColors: clothColors,
 		MeshID:       1,
 		MaterialID:   1,
 		Material:     clothMat,
@@ -906,7 +910,7 @@ func BuildMeshFlag(opts MeshFlagOptions) (*scenemodel.Built, MeshFlagReport, err
 		Materials: 2,
 	}
 
-	totalVerts := len(pole.positions) + len(cloth.positions)
+	totalVerts := len(poleMesh.Positions) + len(clothMesh.Positions)
 	totalTris := (len(pole.indices) + len(cloth.indices)) / 3
 
 	rep := MeshFlagReport{

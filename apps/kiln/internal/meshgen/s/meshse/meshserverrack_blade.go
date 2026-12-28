@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -559,12 +560,12 @@ func (b *msvblMeshBuf) addRing(p0, p1 msvblVec3, rIn, rOut float64, segs int) {
 }
 
 func (b *msvblMeshBuf) mesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
 		Indices:   b.indices,
-	}
+	})
 }
 
 // --- Material Palettes ---

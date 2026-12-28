@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshmannequinCommand = &clikit.Command{
@@ -500,12 +501,12 @@ func mmnqBuild(opts mmnqOptions) (*scenemodel.Built, mmnqReport, error) {
 		if len(sl.mesh.positions) == 0 || len(sl.mesh.indices) == 0 {
 			continue
 		}
-		m := render3d.Mesh{
+		m := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.mesh.positions,
 			Normals:   sl.mesh.normals,
 			UVs:       sl.mesh.uvs,
 			Indices:   authorwinding.FaceOutward(sl.mesh.positions, sl.mesh.normals, sl.mesh.indices),
-		}
+		})
 		for _, v := range m.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

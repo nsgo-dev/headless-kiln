@@ -146,12 +146,16 @@ func TestMeshRoofUVScale(t *testing.T) {
 
 	uv1 := b1.Drawables[0].Parts[0].Mesh.UVs
 	uv2 := b2.Drawables[0].Parts[0].Mesh.UVs
+	idx := b1.Drawables[0].Parts[0].Mesh.Indices
 	if len(uv1) != len(uv2) {
 		t.Fatalf("uv length mismatch: %d vs %d", len(uv1), len(uv2))
 	}
-	for i := range uv1 {
-		if math.Abs(float64(uv2[i].X-2*uv1[i].X)) > 1e-4 || math.Abs(float64(uv2[i].Y-2*uv1[i].Y)) > 1e-4 {
-			t.Fatalf("uv[%d] = %v, want 2x %v", i, uv2[i], uv1[i])
+	// Turning a face's UVs the right way round moves them by whole repeats of the texture, so the scale is that of the steps along its edges.
+	for i := range idx {
+		a, b := idx[i], idx[i/3*3+(i+1)%3]
+		d1, d2 := uv1[b].Sub(uv1[a]), uv2[b].Sub(uv2[a])
+		if math.Abs(float64(d2.X-2*d1.X)) > 1e-4 || math.Abs(float64(d2.Y-2*d1.Y)) > 1e-4 {
+			t.Fatalf("edge %d-%d steps %v in UV, want 2x %v", a, b, d2, d1)
 		}
 	}
 }

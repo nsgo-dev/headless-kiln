@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshsunbedCommand = &clikit.Command{
@@ -1193,12 +1194,12 @@ func msnbtBuildScene(opts msnbtOptions) (*scenemodel.Built, msnbtResult, error) 
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
 				Indices:   authorwinding.WithArea(e.sm.positions, e.sm.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   e.mat,

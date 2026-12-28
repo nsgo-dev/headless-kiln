@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -396,8 +397,8 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 			MaterialID: nextID,
 			Material:   slot.mat,
 		})
+		totalV += len(parts[len(parts)-1].Mesh.Positions)
 		matNames = append(matNames, slot.mat.Name)
-		totalV += len(slot.builder.pos)
 		totalTris += len(slot.builder.idx) / 3
 		nextID++
 	}
@@ -978,12 +979,12 @@ type mpglBuilder struct {
 }
 
 func (b *mpglBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 func (b *mpglBuilder) groundAndScale(shiftY, scale float64) {

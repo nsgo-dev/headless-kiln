@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsm"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshgrillCommand = clikit.WithStyles(&clikit.Command{
@@ -416,7 +417,7 @@ func mgrlBuild(opts mgrlOptions) (*scenemodel.Built, mgrlReport, error) {
 			MaterialID: nextID,
 			Material:   mat,
 		})
-		totalVerts += len(s.mesh.pos)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(s.mesh.idx) / 3
 		nextID++
 	}
@@ -1283,12 +1284,12 @@ type mgrlMesh struct {
 }
 
 func (m *mgrlMesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
 		Indices:   m.idx,
-	}
+	})
 }
 
 func (m *mgrlMesh) groundAndScale(shiftY, scale float64) {

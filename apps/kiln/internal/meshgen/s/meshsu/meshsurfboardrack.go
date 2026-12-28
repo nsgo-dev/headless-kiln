@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshsurfboardrackCommand = &clikit.Command{
@@ -323,12 +324,12 @@ func msfrkBuild(opts msfrkOptions) (*scenemodel.Built, msfrkReport, error) {
 			Metallic:  d.metal,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: d.mesh.positions,
 				Normals:   d.mesh.normals,
 				UVs:       d.mesh.uvs,
 				Indices:   d.mesh.indices,
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   mat,

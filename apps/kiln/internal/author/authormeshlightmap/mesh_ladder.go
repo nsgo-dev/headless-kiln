@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -291,18 +292,18 @@ func BuildMeshLadder(opts MeshLadderOptions) (*scenemodel.Built, MeshLadderRepor
 		}
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.positions,
 				Normals:   b.normals,
 				UVs:       b.uvs,
 				Indices:   b.indices,
-			},
+			}),
 			MeshID:     idx,
 			MaterialID: idx,
 			Material:   mat,
 		})
 		matNames = append(matNames, mat.Name)
-		totalVerts += len(b.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(b.indices) / 3
 		for _, p := range b.positions {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)

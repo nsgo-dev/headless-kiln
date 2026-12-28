@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -488,12 +489,12 @@ func marbtBuildScene(opts marbtOptions) (*scenemodel.Built, marbtReport, error) 
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: spec.sub.positions,
 				Normals:   spec.sub.normals,
 				UVs:       spec.sub.uvs,
 				Indices:   authorwinding.FaceOutward(spec.sub.positions, spec.sub.normals, spec.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   spec.mat,

@@ -145,7 +145,7 @@ type Shell struct {
 	Owner     int32
 	Positions [][3]float64
 	Normals   [][3]float64
-	// UVs are the positions across the cover direction, in metres.
+	// UVs are the positions across the cover direction, in metres, with V down in the image so that the upper surface reads unmirrored; the bottom, hidden in the source, shares them.
 	UVs          [][2]float64
 	Indices      []uint32
 	Top          int

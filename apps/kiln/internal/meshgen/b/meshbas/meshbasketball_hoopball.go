@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mhpblCommand builds the padded-arena, slatted-street and yard styles of kiln gen mesh basketball, the models kiln gen mesh hoopball made before it was merged into basketball.
@@ -518,8 +519,8 @@ func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 			MaterialID: nextID,
 			Material:   mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		matNames = append(matNames, s.spec.name)
-		totalVerts += len(s.mesh.pos)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
@@ -1273,12 +1274,12 @@ func (m *mhpblMesh) ground(shiftY float64) {
 }
 
 func (m *mhpblMesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
 		Indices:   authorwinding.FaceOutward(m.pos, m.nrm, m.idx),
-	}
+	})
 }
 
 func (m *mhpblMesh) addBox(cx, cy, cz, sx, sy, sz float64) {

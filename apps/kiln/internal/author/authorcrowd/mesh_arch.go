@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -242,23 +243,23 @@ func BuildMeshArch(opts MeshArchOptions) (*scenemodel.Built, MeshArchReport, err
 
 	parts := []scenemodel.Part{
 		{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: body.positions,
 				Normals:   body.normals,
 				UVs:       body.uvs,
 				Indices:   body.indices,
-			},
+			}),
 			MeshID:     0,
 			MaterialID: 0,
 			Material:   bodyMat,
 		},
 		{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: trim.positions,
 				Normals:   trim.normals,
 				UVs:       trim.uvs,
 				Indices:   trim.indices,
-			},
+			}),
 			MeshID:     1,
 			MaterialID: 1,
 			Material:   trimMat,

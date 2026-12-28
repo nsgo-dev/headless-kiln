@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -526,12 +527,12 @@ func BuildMine(spec MineSpec) (*sceneclothedit1.Scene, MineStats, error) {
 		if len(sl.builder.Pos) == 0 || len(sl.builder.Idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, MineStats{}, fmt.Errorf("scene: mine %s %s tangents: %w", norm.mineType, sl.name, err)
 		}

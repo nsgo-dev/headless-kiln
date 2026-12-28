@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshmedcabinetCommand = &clikit.Command{
@@ -1435,12 +1436,12 @@ func mmdcbBuildScene(opts mmdcbOptions) (*scenemodel.Built, mmdcbResult, error) 
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
 				Indices:   e.sm.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mats[e.name],

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -540,12 +541,12 @@ func BuildTrap(spec TrapSpec) (*sceneclothedit1.Scene, TrapStats, error) {
 				continue
 			}
 			md := matDefs[i]
-			mesh := render3d.Mesh{
+			mesh := sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.Pos,
 				Normals:   b.Nrm,
 				UVs:       b.Uv,
 				Indices:   b.Idx,
-			}
+			})
 			if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 				return nil, fmt.Errorf("scene: trap %s %s %s tangents: %w", norm.trapType, nodeLabel, md.name, err)
 			}

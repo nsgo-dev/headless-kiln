@@ -20,6 +20,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshlevelcrossingCommand = &clikit.Command{
@@ -391,8 +392,8 @@ func mlvxBuildScene(opts mlvxOptions) (*scenemodel.Built, mlvxReport, error) {
 			MaterialID: nextID,
 			Material:   s.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		matNames = append(matNames, s.mat.Name)
-		totalVerts += len(s.b.pos)
 		totalTris += len(s.b.idx) / 3
 		nextID++
 	}
@@ -1169,12 +1170,12 @@ func (b *mlvxBuilder) translateY(dy float64) {
 }
 
 func (b *mlvxBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 func (b *mlvxBuilder) addBox(center, size [3]float64) {

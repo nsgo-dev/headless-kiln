@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -279,19 +280,19 @@ func BuildMeshGem(opts MeshGemOptions) (*scenemodel.Built, MeshGemReport, error)
 				}
 			}
 		}
-		totalVerts += len(sp.buf.positions)
 		totalTris += len(sp.buf.indices) / 3
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.buf.positions,
 				Normals:   sp.buf.normals,
 				UVs:       sp.buf.uvs,
 				Indices:   sp.buf.indices,
-			},
+			}),
 			MeshID:     uint32(i),
 			MaterialID: uint32(i),
 			Material:   sp.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 	}
 
 	root := scene3d.NewNode("main")

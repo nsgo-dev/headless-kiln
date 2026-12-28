@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -594,12 +595,12 @@ func BuildMech(spec MechSpec) (*sceneclothedit1.Scene, MechStats, error) {
 				continue
 			}
 			md := matDefs[si]
-			mesh := render3d.Mesh{
+			mesh := sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.Pos,
 				Normals:   b.Nrm,
 				UVs:       b.Uv,
 				Indices:   b.Idx,
-			}
+			})
 			if len(mesh.UVs) != len(mesh.Positions) {
 				hasUVs = false
 			}

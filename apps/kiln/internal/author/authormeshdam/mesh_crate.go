@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -281,18 +282,18 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 				}
 			}
 		}
-		totalVerts += len(sp.buf.positions)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.buf.positions,
 				Normals:   sp.buf.normals,
 				UVs:       sp.buf.uvs,
 				Indices:   authorwinding.FaceOutward(sp.buf.positions, sp.buf.normals, sp.buf.indices),
-			},
+			}),
 			MeshID:     uint32(i),
 			MaterialID: uint32(i),
 			Material:   sp.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

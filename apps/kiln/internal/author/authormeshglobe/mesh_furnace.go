@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1499,18 +1500,18 @@ func BuildMeshFurnaceBuilt(opts MeshFurnaceOptions) (*scenemodel.Built, MeshFurn
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.mesh.pos,
 				Normals:   sl.mesh.nrm,
 				UVs:       sl.mesh.uv,
 				Indices:   sl.mesh.idx,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   sl.mat,
 		})
 		matNames = append(matNames, sl.mat.Name)
-		totalVert += len(sl.mesh.pos)
+		totalVert += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sl.mesh.idx) / 3
 	}
 

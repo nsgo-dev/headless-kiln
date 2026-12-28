@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1957,7 +1958,7 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 			if len(b.Idx) == 0 {
 				continue
 			}
-			mesh := render3d.Mesh{Positions: b.Pos, Normals: b.Nrm, UVs: b.Uv, Indices: b.Idx}
+			mesh := sceneuvupright.Mesh(render3d.Mesh{Positions: b.Pos, Normals: b.Nrm, UVs: b.Uv, Indices: b.Idx})
 			if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 				return nil, FloorplanStats{}, fmt.Errorf("scene: floorplan %s %s tangents: %w", p.groupName(gi), mats[k].Name, err)
 			}

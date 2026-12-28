@@ -20,6 +20,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -475,18 +476,18 @@ func mtrcfBuild(opts mtrcfOptions) (*scenemodel.Built, mtrcfReport, error) {
 		}
 
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
 				Indices:   sm.indices,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sm.material,
 		})
 		matNames = append(matNames, sm.material.Name)
-		totalVerts += len(sm.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sm.indices) / 3
 		nextID++
 	}

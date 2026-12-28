@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1411,12 +1412,12 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 			bounds[1][1] = math.Max(bounds[1][1], float64(p.Y))
 			bounds[1][2] = math.Max(bounds[1][2], float64(p.Z))
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: bk.positions,
 			Normals:   bk.normals,
 			UVs:       bk.uvs,
 			Indices:   authorwinding.FaceOutward(bk.positions, bk.normals, bk.indices),
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     nextID,
@@ -1425,7 +1426,7 @@ func BuildMeshCannon(opts MeshCannonOptions) (*scenemodel.Built, MeshCannonRepor
 		})
 		matNames[nextID] = bk.name
 		usedMats = append(usedMats, bk.name)
-		totalVerts += len(bk.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

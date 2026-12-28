@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mgrdpCommand builds the concert, salon and antique styles of kiln gen mesh piano, the models kiln gen mesh grandpiano made before it was merged into piano.
@@ -1626,12 +1627,12 @@ func mgrdpBuild(opts mgrdpOptions) (*scenemodel.Built, mgrdpReport, error) {
 			DoubleSided: e.spec.doubleSided,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
 				Indices:   authorwinding.WithArea(e.sub.positions, e.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshcrossbowCommand = &clikit.Command{
@@ -1504,12 +1505,12 @@ func mxcbBuildScene(opts mxcbOptions) (*scenemodel.Built, mxcbReport, error) {
 		if len(sl.buf.pos) == 0 || len(sl.buf.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.buf.pos,
 			Normals:   sl.buf.nrm,
 			UVs:       sl.buf.uv,
 			Indices:   authorwinding.FaceOutward(sl.buf.pos, sl.buf.nrm, sl.buf.idx),
-		}
+		})
 		for _, p := range mesh.Positions {
 			minB[0] = min(minB[0], float64(p.X))
 			minB[1] = min(minB[1], float64(p.Y))

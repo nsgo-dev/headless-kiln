@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -382,18 +383,18 @@ func WriteMeshTreeGLB(outPath string, opts MeshTreeOptions) (MeshTreeReport, err
 }
 
 func mtreMakePart(sm *mtreSubmesh, meshID, matID uint32, mat scenemodel.Material, cfg mtreNormalizedOpts) scenemodel.Part {
-	mesh := render3d.Mesh{
+	mesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: sm.positions,
 		Normals:   sm.normals,
 		UVs:       sm.uvs,
 		Indices:   authorwinding.WithArea(sm.positions, sm.indices),
-	}
+	})
 	var vcolors []math3d.Vec4
 	if cfg.windColors {
-		vcolors = make([]math3d.Vec4, len(sm.positions))
+		vcolors = make([]math3d.Vec4, len(mesh.Positions))
 		invH := 1.0 / cfg.height
 		invCrown := 1.0 / cfg.crownRadius
-		for i, p := range sm.positions {
+		for i, p := range mesh.Positions {
 			r := mtreClamp(float64(p.Y)*invH, 0, 1)
 			g := mtreClamp(math.Hypot(float64(p.X), float64(p.Z))*invCrown, 0, 1)
 			vcolors[i] = math3d.Vec4{

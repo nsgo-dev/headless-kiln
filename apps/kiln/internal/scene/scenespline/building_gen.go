@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -607,12 +608,12 @@ func buildBuildingParts(norm resolvedBuildingSpec, startID uint32) ([]scenemodel
 		if len(sl.builder.Pos) == 0 || len(sl.builder.Idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
-		}
+		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, BuildingStats{}, fmt.Errorf("scene: building %s %s tangents: %w", norm.style, sl.name, err)
 		}
@@ -1721,12 +1722,12 @@ func BuildCityBlock(spec CityBlockSpec) (*sceneclothedit1.Scene, CityBlockStats,
 	var swB buildingMeshBuilder
 	swB.AddBox(swX0, swX1, 0, buildingSidewalkHeight, swZ0, swZ1)
 
-	swMesh := render3d.Mesh{
+	swMesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: swB.Pos,
 		Normals:   swB.Nrm,
 		UVs:       swB.Uv,
 		Indices:   swB.Idx,
-	}
+	})
 	if err := sceneuvpack.RegeneratePartTangents(&swMesh); err != nil {
 		return nil, CityBlockStats{}, fmt.Errorf("scene: city block sidewalk tangents: %w", err)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1201,18 +1202,17 @@ func BuildMeshGatehouse(opts MeshGatehouseOptions) (*scenemodel.Built, MeshGateh
 				maxY = y
 			}
 		}
-		totalVerts += len(bk.builder.positions)
 		totalTris += len(bk.builder.indices) / 3
 
 		id := uint32(idx + 1)
 		matNames[id] = bk.name
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: bk.builder.positions,
 				Normals:   bk.builder.normals,
 				UVs:       bk.builder.uvs,
 				Indices:   bk.builder.indices,
-			},
+			}),
 			MeshID: id,
 			Material: scenemodel.Material{
 				Name:      bk.name,
@@ -1222,6 +1222,7 @@ func BuildMeshGatehouse(opts MeshGatehouseOptions) (*scenemodel.Built, MeshGateh
 			},
 			MaterialID: id,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 	}
 
 	const nodeName = "mesh_gatehouse"
