@@ -24,6 +24,8 @@ const (
 	lodShareSteps = 26
 	// lodShareFine is the largest error, as a fraction of the bounding diagonal, that may take a part below its share by triangles. A budget only a larger one reaches is short for the whole model, and parts that have no triangles to spare would otherwise leave the rest without their shape.
 	lodShareFine = 0.01
+	// lodShareFinest is lodShareFine for a budget out of reach, where taking more from a part would cost it its shape without reaching the budget.
+	lodShareFinest = 0.004
 )
 
 // lodShares shares the triangles of a LOD level among the parts of a model by the error each would suffer. One ratio for every part thins a part that has few triangles for its shape, such as the legs of a stand, while a dense one, such as its hundreds of tacks, keeps triangles no one sees. Instead every part is decimated to the same error, the smallest that brings the model down to its triangles, so the dense parts give up theirs first.
@@ -144,9 +146,13 @@ func (s *lodShares) at(ctx context.Context, step int) ([]int, error) {
 	return counts, nil
 }
 
-// targets shares budget triangles among the parts, which must hold the geometry newLODShares saw, by the smallest error that brings them down to it, but past lodShareFine it takes no part below its share by triangles. It returns nil when the budget is out of reach: what is left above it lies in parts that have no triangles to spare, and the others cannot make up for them without losing their shape, so one ratio of every part serves the model better.
+// targets shares budget triangles among the parts, which must hold the geometry newLODShares saw, by the smallest error that brings them down to it, but past lodShareFine it takes no part below its share by triangles. Where the budget is out of reach, what is left above it lies in parts that have no triangles to spare, and the others, which cannot make up for them without losing their shape, go below their shares only within lodShareFinest.
 func (s *lodShares) targets(ctx context.Context, budget int) (map[*scenemodel.Part]int, error) {
-	fine, err := s.at(ctx, sort.Search(lodShareSteps-1, func(step int) bool { return s.errors[step] <= lodShareFine*s.diag }))
+	// at returns the triangles each part keeps at the largest error tried that is no larger than bound, a fraction of the diagonal.
+	at := func(bound float64) ([]int, error) {
+		return s.at(ctx, sort.Search(lodShareSteps-1, func(step int) bool { return s.errors[step] <= bound*s.diag }))
+	}
+	fine, err := at(lodShareFine)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +178,7 @@ func (s *lodShares) targets(ctx context.Context, budget int) (map[*scenemodel.Pa
 		}
 		return counts, nil
 	}
+	out := make(map[*scenemodel.Part]int, len(s.parts))
 	// The counts fall as the error grows, so the search finds the smallest error within the budget.
 	var searchErr error
 	finer := sort.Search(lodShareSteps+1, func(step int) bool {
@@ -189,7 +196,17 @@ func (s *lodShares) targets(ctx context.Context, budget int) (map[*scenemodel.Pa
 		return nil, searchErr
 	}
 	if finer == 0 {
-		return nil, nil
+		if fine, err = at(lodShareFinest); err != nil {
+			return nil, err
+		}
+		counts, err := within(0)
+		if err != nil {
+			return nil, err
+		}
+		for i, p := range s.parts {
+			out[&p.d.Parts[p.pi]] = counts[i]
+		}
+		return out, nil
 	}
 	counts, err := within(finer - 1)
 	if err != nil {
@@ -202,7 +219,6 @@ func (s *lodShares) targets(ctx context.Context, budget int) (map[*scenemodel.Pa
 		}
 	}
 	spare, gain := budget-sum(counts), sum(more)-sum(counts)
-	out := make(map[*scenemodel.Part]int, len(s.parts))
 	for i, p := range s.parts {
 		n := counts[i]
 		if spare > 0 && gain > 0 {
