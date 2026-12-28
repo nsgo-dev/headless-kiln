@@ -933,7 +933,7 @@ func TestSculptMaterialsCLI(t *testing.T) {
 	}
 }
 
-// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The -unwrap-uv hash also carries the TEXCOORD_1 lightmap unwrap that NSGo Game has exported from Mesh.UV2s since nsgo-dev/nsgo-game@da962a3. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
+// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The -unwrap-uv hash also carries the TEXCOORD_1 lightmap unwrap that NSGo Game has exported from Mesh.UV2s since nsgo-dev/nsgo-game@da962a3, and has V pointing down the image. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
 func TestSculptLegacyOutputUnchanged(t *testing.T) {
 	const legacy = `version: 1
 resolution: 20
@@ -956,8 +956,8 @@ primitives:
     k: 0.05
 `
 	want := map[string][2]string{
-		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "17d92f4db79f73c1992d5251c263dfc3f72a6fe87f75d639fb4adca625b18d20"},
-		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "3978d8a39f3639f438d7f2b9922ce02ef9a528e0eb98f3941bd1241781493722"},
+		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "8ff77a12ef23ed427c862e2c5644c43de7983edd396127d49bea0c626bddafbf"},
+		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "7b682af9fad170c1ce448348c663e8dbb115c4a634b62d32d165633352493479"},
 	}
 	dir := t.TempDir()
 	in := filepath.Join(dir, "legacy.sculpt.yaml")
@@ -988,7 +988,7 @@ primitives:
 		}
 		sum := sha256.Sum256(data)
 		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
-			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed, plus a TEXCOORD_1 sharing the TEXCOORD_0 accessor for -unwrap-uv)", args, sum, h[i])
+			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed, plus UVs with V pointing down and a TEXCOORD_1 sharing their accessor for -unwrap-uv)", args, sum, h[i])
 		}
 	}
 }
