@@ -21,7 +21,7 @@ func SceneWorldBounds(b *scenemodel.Built) (math3d.AABB, bool) {
 	bounds := math3d.AABBEmpty()
 	have := false
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !Shown(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !Shown(d.Node) {
 			continue
 		}
 		if db := DrawableBounds(d); !db.Empty() {

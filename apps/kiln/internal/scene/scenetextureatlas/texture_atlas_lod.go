@@ -24,7 +24,7 @@ type RebakeLODPart struct {
 	Levels     []scenemodel.PartLOD `json:"-" yaml:"-" xml:"-"`
 }
 
-// Restore gives the part its levels back: the finest is the part's rebaked mesh, and every coarser one takes its UV0 from that mesh by newLODUVTransfer, with tangents again when the rebaked mesh has them. What a level draws with another material than the part's takes its UV0 from the part of the same drawable among all, the parts set aside, that had that material.
+// Restore gives the part its levels back: the finest is the part's rebaked mesh, and every coarser one takes its UV0 from that mesh by newLODUVTransfer, with tangents again when the rebaked mesh has them. What a level draws with another material than the part's takes its UV0 from the part of the same drawable among all, the parts set aside, that had that material. A rigid level of a skinned part, such as a far card, is another surface than the part's, so it keeps its own material and UVs.
 func (lp RebakeLODPart) Restore(all []RebakeLODPart) error {
 	p := &lp.D.Parts[lp.Pi]
 	fine := p.Mesh
@@ -61,6 +61,9 @@ func (lp RebakeLODPart) Restore(all []RebakeLODPart) error {
 	}
 	for li := 1; li < len(levels); li++ {
 		lv := &levels[li]
+		if p.Skin != nil && lv.Skin == nil && lv.Material != nil {
+			continue
+		}
 		from := lp
 		if lv.Material != nil {
 			from = source(lv.MaterialID)

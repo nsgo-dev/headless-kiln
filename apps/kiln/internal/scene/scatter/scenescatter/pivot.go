@@ -82,7 +82,7 @@ func RestWorldMassCenter(b *scenemodel.Built, bounds math3d.AABB) math3d.Vec3 {
 
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		wm := d.Node.WorldMatrix()

@@ -34,7 +34,7 @@ func (c GLBLODChains) Format() scenemodel.LODFormat {
 	return scenemodel.LODFormatSiblings
 }
 
-// UnpackLODDecals returns glb with the face decals WriteGLBMSFTLOD moved under the MSFT_lod alternates of the body they lie on back beside its finest node, each level a <node>_LOD<n> sibling, so NSGo Game loads them as a chain of Part.LODs of their own. Left below the alternates they load as a drawable for each level (scenemodel.Drawable.LODLevel), which suits kiln glbopt, but the USD lod variant set is written from Part.LODs, and kiln atlas would give each level a place of its own in the atlas. The alternates stay as they are. A file without such decals comes back unchanged.
+// UnpackLODDecals returns glb with the face decals WriteGLBMSFTLOD moved under the MSFT_lod alternates of the body they lie on back beside its finest node, each level a <node>_LOD<n> sibling, so NSGo Game loads them as a chain of Part.LODs of their own. Left below the alternates they load as a drawable for each level (scenemodel.Drawable.LODLevel), which suits kiln glbopt, but the USD lod variant set is written from Part.LODs, and kiln atlas would give each level a place of its own in the atlas. The alternates stay as they are, and so do decals below a level with a transform. A file without such decals comes back unchanged.
 func UnpackLODDecals(glb []byte) ([]byte, error) {
 	doc, bin, err := GlbParts(glb)
 	if err != nil {
@@ -73,9 +73,14 @@ func UnpackLODDecals(glb []byte) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("lod unpack: node %q: %w", names[i], err)
 		}
+		// Decals below a node with a transform of its own would move with it, and WriteGLBMSFTLOD puts none there.
+		plain := PlainTransform(nodes[i])
+		for _, id := range ids {
+			plain = plain && (id < 0 || id >= len(nodes) || PlainTransform(nodes[id]))
+		}
 		// decals are the children of the node by name without a _LOD0 suffix, which face decals under its levels pair with.
 		decals := map[string]int{}
-		if len(ids) > 0 {
+		if len(ids) > 0 && plain {
 			for _, n := range list(nodes[i], "children") {
 				if n < 0 || n >= len(nodes) {
 					continue
@@ -172,7 +177,7 @@ func nodeLODs(node map[string]json.RawMessage) ([]int, error) {
 	return exts.MSFTLOD.IDs, nil
 }
 
-// TakeLODLevels takes the coarser levels b's drawables hold as Part.LODs out of their parts and returns them as chains of drawables, for passes that work on whole drawables, such as kiln glbopt's; PutLODLevels puts them back. A chain is a drawable with coarser levels and then each level's, by level and nil where the drawable draws nothing. Each level is a copy of its drawable with the parts it draws there, those beyond the drawable's own (PartLOD.Extra) included, with their geometry, influences, colors, material, material variants and morph targets, the weights it is drawn with and the joints it is limited to as its skin. It stands at the level's own node (LODNode.Node), or else at one that is in no scene, so a pass that empties the level leaves the drawable's node alone. What else a level has of its own stays in the drawable's LODNodes.
+// TakeLODLevels takes the coarser levels b's drawables hold as Part.LODs out of their parts and returns them as chains of drawables, for passes that work on whole drawables, such as kiln glbopt's; PutLODLevels puts them back. A chain is a drawable with coarser levels and then each level's, by level and nil where the drawable draws nothing. Each level is a copy of its drawable with the parts it draws there, those beyond the drawable's own (PartLOD.Extra) included, with their geometry, influences, colors, material, material variants and morph targets, the weights it is drawn with and the joints it is limited to as its skin, without one when it is rigid. It stands at the level's own node (LODNode.Node), or else at one that is in no scene, so a pass that empties the level leaves the drawable's node alone. What else a level has of its own stays in the drawable's LODNodes.
 func TakeLODLevels(b *scenemodel.Built) [][]*scenemodel.Drawable {
 	if b == nil {
 		return nil
@@ -219,6 +224,10 @@ func TakeLODLevels(b *scenemodel.Built) [][]*scenemodel.Drawable {
 			}
 			nd := *d
 			nd.Parts, nd.LODNodes = parts, nil
+			if !slices.ContainsFunc(parts, func(p scenemodel.Part) bool { return p.Skin != nil }) {
+				// A rigid level of a skinned drawable, such as a far card.
+				nd.Skin = nil
+			}
 			if k < len(d.LODNodes) {
 				nd.Node = d.LODNodes[k].Node
 			}
@@ -326,7 +335,7 @@ func PutLODLevels(b *scenemodel.Built, chain []*scenemodel.Drawable, ratios []fl
 		var joints []int
 		if lv != nil {
 			parts = lv.Parts
-			if lv.Skin != d.Skin {
+			if lv.Skin != nil && lv.Skin != d.Skin {
 				var err error
 				if joints, err = skinSubset(d.Skin, lv.Skin); err != nil {
 					return fmt.Errorf("lod %d of %q: %w", k, d.Node.Name, err)
@@ -511,8 +520,19 @@ func PartLODChains(b *scenemodel.Built) GLBLODChains {
 		}
 	}
 	for _, m := range b.Models {
-		if m != nil && m.Doc != nil && slices.ContainsFunc(m.Doc.Nodes, func(n gltf.Node) bool { return len(n.LODs) > 0 }) {
+		if m == nil || m.Doc == nil {
+			continue
+		}
+		for i := range m.Doc.Nodes {
+			n := &m.Doc.Nodes[i]
+			if len(n.LODs) == 0 {
+				continue
+			}
 			c.MSFT = true
+			// The longest chain may be one UnpackLODDecals laid beside its body, which has no thresholds of its own.
+			if len(n.LODScreenCoverage) == c.Levels {
+				c.Coverage = slices.Clone(n.LODScreenCoverage)
+			}
 		}
 	}
 	if !c.MSFT {

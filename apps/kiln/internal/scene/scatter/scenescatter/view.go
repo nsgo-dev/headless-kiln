@@ -16,7 +16,7 @@ func SubjectBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, err
 	var box math3d.AABB
 	have := false
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		lb, ok := scenecore7.DrawableWorldBounds(d)

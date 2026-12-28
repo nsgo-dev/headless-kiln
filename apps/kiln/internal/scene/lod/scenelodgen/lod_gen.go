@@ -80,7 +80,7 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 	}
 
 	var att scenelod.LODAttachment
-	if len(chain.Levels) > 1 {
+	if len(chain.Levels) > 1 || chain.Card != nil {
 		coarse := make([]scenelod.LODParts, len(chain.Levels)-1)
 		skins := make([]map[*scenemodel.Drawable]*scenemodel.Skin, len(coarse))
 		for i := range coarse {
@@ -92,6 +92,7 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 			return nil, att, err
 		}
 		defer detach()
+		anims = att.KeptAnimations(anims)
 	}
 	if chain.Card != nil {
 		removeCard, err := addLODCard(b, chain.Card.Drawable, len(chain.Levels))

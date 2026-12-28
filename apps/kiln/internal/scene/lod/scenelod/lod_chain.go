@@ -48,6 +48,31 @@ type LODAttachment struct {
 	Skipped []LODSkip
 	// Replaced are the objects whose own coarser levels the export leaves out.
 	Replaced []string
+	// removed are the nodes the levels leaving were drawn at.
+	removed map[*scene3d.Node]bool
+}
+
+// KeptAnimations returns anims without the channels of the nodes the levels leaving were drawn at and of those below them, which the exporter would otherwise write as empty nodes with a new level's name. It does not change anims.
+func (a LODAttachment) KeptAnimations(anims []scenemodel.GLBAnimation) []scenemodel.GLBAnimation {
+	if len(a.removed) == 0 {
+		return anims
+	}
+	gone := func(n *scene3d.Node) bool {
+		for ; n != nil; n = n.Parent() {
+			if a.removed[n] {
+				return true
+			}
+		}
+		return false
+	}
+	out := slices.Clone(anims)
+	for i := range out {
+		out[i].Channels = slices.DeleteFunc(slices.Clone(out[i].Channels), func(ch scenemodel.GLBChannel) bool { return gone(ch.Node) })
+		out[i].Pointers = slices.DeleteFunc(slices.Clone(out[i].Pointers), func(ch scenemodel.GLBPointerChannel) bool {
+			return ch.Target != nil && gone(ch.Target.Node)
+		})
+	}
+	return out
 }
 
 // LODAttachOptions says how AttachLODLevels makes the levels of a chain.
@@ -69,8 +94,11 @@ func AttachLODLevels(b *scenemodel.Built, levels []LODParts, opts LODAttachOptio
 		return rep, func() {}, nil
 	}
 	type held struct {
-		d    *scenemodel.Drawable
-		lods [][]scenemodel.PartLOD
+		d     *scenemodel.Drawable
+		lods  [][]scenemodel.PartLOD
+		nodes []scenemodel.LODNode
+		// places are the parents of the nodes in nodes, by level.
+		places []*scene3d.Node
 	}
 	var own []held
 	var next uint32
@@ -78,7 +106,19 @@ func AttachLODLevels(b *scenemodel.Built, levels []LODParts, opts LODAttachOptio
 		if d == nil {
 			continue
 		}
-		h := held{d: d}
+		h := held{d: d, nodes: d.LODNodes, places: make([]*scene3d.Node, len(d.LODNodes))}
+		// What the levels leaving had of their own is not the new ones', and a node one was drawn at has the name of a new one's.
+		for k, ln := range d.LODNodes {
+			if ln.Node != nil && ln.Node.Parent() != nil {
+				h.places[k] = ln.Node.Parent()
+				h.places[k].RemoveChild(ln.Node)
+				if rep.removed == nil {
+					rep.removed = map[*scene3d.Node]bool{}
+				}
+				rep.removed[ln.Node] = true
+			}
+		}
+		d.LODNodes = nil
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			next = max(next, p.MeshID+1)
@@ -92,6 +132,12 @@ func AttachLODLevels(b *scenemodel.Built, levels []LODParts, opts LODAttachOptio
 	}
 	restore := func() {
 		for _, h := range own {
+			h.d.LODNodes = h.nodes
+			for k, p := range h.places {
+				if p != nil {
+					h.nodes[k].Node.SetParent(p, false)
+				}
+			}
 			for pi := range min(len(h.lods), len(h.d.Parts)) {
 				h.d.Parts[pi].LODs = h.lods[pi]
 			}

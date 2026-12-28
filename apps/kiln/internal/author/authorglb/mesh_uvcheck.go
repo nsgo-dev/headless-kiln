@@ -162,7 +162,7 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 	var uvTris []muvcTri2D
 
 	for _, d := range b.Drawables {
-		if d == nil {
+		if d == nil || d.LODLevel() > 0 {
 			continue
 		}
 		var wm math3d.Mat4
