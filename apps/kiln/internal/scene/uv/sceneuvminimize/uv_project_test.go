@@ -436,3 +436,46 @@ func TestUVStretchMetricsAndHeatmap(t *testing.T) {
 		t.Errorf("unexpected stretch audit stats: %+v", stats["dist"])
 	}
 }
+
+// TestUVProjectReadsUnmirrored counts mirrored triangles, whose UV area is positive because glTF's V points down, for every projection of solids seen from outside.
+func TestUVProjectReadsUnmirrored(t *testing.T) {
+	sphere := makeTestSphereMesh(1, 8, 16)
+	for i := 0; i < len(sphere.Indices); i += 3 { // it is wound inwards
+		sphere.Indices[i+1], sphere.Indices[i+2] = sphere.Indices[i+2], sphere.Indices[i+1]
+	}
+	box := makeTestBoxMesh(1, 2, 3)
+	for _, tc := range []struct {
+		mode  sceneuvproject.UVProjectMode
+		axes  []string
+		solid map[string]render3d.Mesh
+	}{
+		{sceneuvproject.UVProjectSmart, []string{""}, map[string]render3d.Mesh{"box": box, "sphere": sphere}},
+		{sceneuvproject.UVProjectBox, []string{""}, map[string]render3d.Mesh{"box": box, "sphere": sphere}},
+		{sceneuvproject.UVProjectUnfold, []string{""}, map[string]render3d.Mesh{"box": box, "sphere": sphere}},
+		{sceneuvproject.UVProjectLSCM, []string{""}, map[string]render3d.Mesh{"box": box, "sphere": sphere}},
+		{sceneuvproject.UVProjectABF, []string{""}, map[string]render3d.Mesh{"box": box, "sphere": sphere}},
+		{sceneuvproject.UVProjectFollowQuads, []string{""}, map[string]render3d.Mesh{"box": box}},
+		{sceneuvproject.UVProjectCylinder, []string{"x", "y", "z"}, map[string]render3d.Mesh{"sphere": sphere}},
+		{sceneuvproject.UVProjectSphere, []string{"x", "y", "z"}, map[string]render3d.Mesh{"sphere": sphere}},
+	} {
+		for name, m := range tc.solid {
+			for _, axis := range tc.axes {
+				b := makeBuiltSingle(name, m)
+				if _, err := sceneuvabf.ProjectBuiltUVs(b, "", sceneuvproject.UVProjectOptions{Mode: tc.mode, Axis: axis, PairQuads: stripPairer, PackOpts: sceneuvpack.UVPackOptions{Size: 1024, Margin: 4}}); err != nil {
+					t.Fatal(err)
+				}
+				got := b.Drawables[0].Parts[0].Mesh
+				mirrored := 0
+				for i := 0; i < len(got.Indices); i += 3 {
+					a, p, q := got.UVs[got.Indices[i]], got.UVs[got.Indices[i+1]], got.UVs[got.Indices[i+2]]
+					if (p.X-a.X)*(q.Y-a.Y)-(p.Y-a.Y)*(q.X-a.X) > 1e-7 {
+						mirrored++
+					}
+				}
+				if mirrored > 0 {
+					t.Errorf("%s %s of a %s: %d of %d triangles are mirrored", tc.mode, axis, name, mirrored, len(got.Indices)/3)
+				}
+			}
+		}
+	}
+}

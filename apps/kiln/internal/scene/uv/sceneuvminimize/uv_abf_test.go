@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
+// signedCornerArea is negative for a triangle that reads unmirrored, as V points down.
 func signedCornerArea(uv [][2]float64, t int) float64 {
 	return uvSignedArea(uv[3*t], uv[3*t+1], uv[3*t+2])
 }
@@ -66,7 +67,7 @@ func TestABFChartsHaveNoFlippedTriangles(t *testing.T) {
 			t.Errorf("%s: %d chart(s) fell back to LSCM", name, fallbacks)
 		}
 		for tri := range len(uv) / 3 {
-			if a := signedCornerArea(uv, tri); a <= 0 {
+			if a := signedCornerArea(uv, tri); a >= 0 {
 				t.Errorf("%s: triangle %d has UV area %g", name, tri, a)
 				break
 			}

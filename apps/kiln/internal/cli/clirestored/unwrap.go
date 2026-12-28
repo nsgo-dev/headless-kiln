@@ -52,7 +52,7 @@ func defineUnwrap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON         bool
 	)
 	fs.StringVar(&mode, "mode", authoruv.UVUnwrapModeCylinder, "UV projection `mode`: cylinder, sphere, or planar")
-	fs.StringVar(&axis, "axis", authoruv.UVUnwrapAxisY, "projection `axis`: y, x, or z")
+	fs.StringVar(&axis, "axis", authoruv.UVUnwrapAxisY, "projection `axis`: y, x, or z; -mode planar looks along it from its positive end, so faces turned the other way show an image mirrored")
 	fs.Float64Var(&seamAngleDeg, "seam-angle", 0, "seam azimuth rotation around -axis in `degrees` (cylinder/sphere)")
 	fs.StringVar(&tileStr, "tile", "1,1", "UV repeat multiplier as `u,v` or single float")
 	fs.Float64Var(&tileSize, "tile-size", 0, "world-space `metres` per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to [0, 1])")

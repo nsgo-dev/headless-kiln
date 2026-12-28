@@ -799,7 +799,7 @@ func PickFarthestPair(pos [][3]float64, candidates []int) (int, int) {
 	return a, b
 }
 
-// fallbackPlanarChartUV projects a degenerate chart onto its area-weighted average normal plane.
+// FallbackPlanarChartUV projects a degenerate chart onto its area-weighted average normal plane, with V up as the solver's layouts have it.
 func FallbackPlanarChartUV(ch LscmChart, normals [][3]float64, areas []float64) [][2]float64 {
 	var sumN [3]float64
 	for _, gt := range ch.Tris {
@@ -810,7 +810,7 @@ func FallbackPlanarChartUV(ch LscmChart, normals [][3]float64, areas []float64) 
 	uAxis, vAxis := sceneuvproject.ChartBasis(avgN)
 	uvs := make([][2]float64, len(ch.VertPos))
 	for i, p := range ch.VertPos {
-		uvs[i] = [2]float64{sceneuvproject.UvDot3(p, uAxis), -sceneuvproject.UvDot3(p, vAxis)}
+		uvs[i] = [2]float64{sceneuvproject.UvDot3(p, uAxis), sceneuvproject.UvDot3(p, vAxis)}
 	}
 	return uvs
 }

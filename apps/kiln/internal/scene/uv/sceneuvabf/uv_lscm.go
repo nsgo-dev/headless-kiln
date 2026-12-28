@@ -54,7 +54,8 @@ func UnwrapProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg 
 		for lt, gt := range ch.Tris {
 			triChart[gt] = ci
 			for k := range 3 {
-				cornerUV[gt*3+k] = uvs[ch.LocalTri[lt][k]]
+				uv := uvs[ch.LocalTri[lt][k]]
+				cornerUV[gt*3+k] = [2]float64{uv[0], -uv[1]} // glTF's V points down
 			}
 		}
 	}
