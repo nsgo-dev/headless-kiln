@@ -58,7 +58,7 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 		if i, ok := matIndex[p.MaterialID]; ok {
 			return i
 		}
-		name := objName(opts.MaterialNames[p.MaterialID])
+		name := objName(MaterialName(p, opts.MaterialNames))
 		if name == "" {
 			name = fmt.Sprintf("material_%d", len(mats)+1)
 		}
@@ -197,6 +197,7 @@ func encodeMTL(lib string, mats []objMaterial) ([]MeshFile, error) {
 	var buf bytes.Buffer
 	buf.WriteString("# Exported by kiln\n")
 	var files []MeshFile
+	used := map[string]bool{}
 	for _, om := range mats {
 		m := om.mat
 		fmt.Fprintf(&buf, "\nnewmtl %s\n", om.name)
@@ -211,12 +212,44 @@ func encodeMTL(lib string, mats []objMaterial) ([]MeshFile, error) {
 			if err := png.Encode(&img, t.Image); err != nil {
 				return nil, fmt.Errorf("scene: encode the base colour map of material %s: %w", om.name, err)
 			}
-			name := lib + "_" + om.name + ".png"
+			stem := lib + "_" + fileNamePart(om.name)
+			name := stem + ".png"
+			for n := 2; used[strings.ToLower(name)]; n++ {
+				name = fmt.Sprintf("%s_%d.png", stem, n)
+			}
+			used[strings.ToLower(name)] = true
 			fmt.Fprintf(&buf, "map_Kd %s\n", name)
 			files = append(files, MeshFile{Name: name, Data: img.Bytes()})
 		}
 	}
 	return append([]MeshFile{{Name: lib + ".mtl", Data: buf.Bytes()}}, files...), nil
+}
+
+// MaterialName is the name the .obj, .fbx and Collada encoders write for p's material before they make it unique: named[p.MaterialID] when set, else its Material.Name, else the name the glTF material it was loaded from has in its file, and "" for a material without any. Control characters, which end a name in an .fbx and are not allowed in XML, become underscores.
+func MaterialName(p *scenemodel.Part, named map[uint32]string) string {
+	name := named[p.MaterialID]
+	if name == "" {
+		name = p.Material.Name
+	}
+	if name == "" {
+		name = p.SourceMaterialName()
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == unicode.ReplacementChar || r == 0xfffe || r == 0xffff {
+			return '_'
+		}
+		return r
+	}, name)
+}
+
+// fileNamePart makes s safe as part of a file name on every system, with an underscore for each character a path or a Windows file name may not hold.
+func fileNamePart(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '_'
+		}
+		return r
+	}, s)
 }
 
 // objName makes s a name an OBJ or MTL statement reads whole: no whitespace, and no # starting a comment.

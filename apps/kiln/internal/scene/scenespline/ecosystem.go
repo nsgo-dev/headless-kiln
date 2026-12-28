@@ -1247,8 +1247,8 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 	}
 
 	// 4. Assemble and validate NSGo Game version-4 scene YAML with biome-matched lighting.
-	doc := buildEcosystemSceneDoc(norm, sampler, allInstances)
-	if _, err := scenelighting.ApplyMood(doc, cfg.moodPreset, cfg.moodOpts); err != nil {
+	doc, vistaDist := buildEcosystemSceneDoc(norm, sampler, allInstances)
+	if _, err := scenelighting.ApplyMood(doc, cfg.moodPreset, scenebiome.VistaMood(cfg.moodOpts, vistaDist)); err != nil {
 		return nil, fmt.Errorf("ecosystem: apply mood %q: %w", cfg.moodPreset, err)
 	}
 	if err := sceneformat.Validate(doc); err != nil {
@@ -1269,11 +1269,12 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 	}, nil
 }
 
+// buildEcosystemSceneDoc also returns how far the vista camera stands from the point it looks at.
 func buildEcosystemSceneDoc(
 	opts EcosystemOptions,
 	sampler *ecosystemTerrainSampler,
 	instances []EcosystemInstance,
-) *sceneformat.SceneDoc {
+) (*sceneformat.SceneDoc, float64) {
 	cx := 0.5 * (sampler.xMin + sampler.xMax)
 	cz := 0.5 * (sampler.zMin + sampler.zMax)
 	spanX := sampler.xMax - sampler.xMin
@@ -1292,14 +1293,22 @@ func buildEcosystemSceneDoc(
 	if opts.HasWaterLevel && opts.WaterLevel > targetY {
 		targetY = opts.WaterLevel
 	}
-	camPitch, camYaw := scenebiome.LookAtEuler(camX, camY, camZ, cx, targetY, cz)
+	target := [3]float64{cx, targetY, cz}
+	fov := float32(50)
+	spots := make([][3]float64, len(instances))
+	for i, inst := range instances {
+		spots[i] = inst.Position
+	}
+	corners := scenebiome.TerrainCorners(sampler.xMin, sampler.xMax, sampler.yMax, sampler.zMin, sampler.zMax)
+	vista, vistaDist := scenebiome.StepBackToFit([3]float64{camX, camY, camZ}, target, float64(fov), spots, corners)
+	camPitch, camYaw := scenebiome.LookAtEuler(vista[0], vista[1], vista[2], cx, targetY, cz)
 
 	ovX := cx - spanX*0.48
 	ovZ := cz - spanZ*0.48
 	ovY := sampler.yMax + diag*0.32
-	ovPitch, ovYaw := scenebiome.LookAtEuler(ovX, ovY, ovZ, cx, targetY, cz)
+	over, _ := scenebiome.StepBackToFit([3]float64{ovX, ovY, ovZ}, target, float64(fov), spots, corners)
+	ovPitch, ovYaw := scenebiome.LookAtEuler(over[0], over[1], over[2], cx, targetY, cz)
 
-	fov := float32(50)
 	near := float32(0.2)
 	far := float32(math.Max(500, diag*8))
 
@@ -1308,9 +1317,9 @@ func buildEcosystemSceneDoc(
 		sceneformat.ObjectDoc{
 			ID:   "vista_cam",
 			Name: "Vista Camera",
-			X:    scenebiome.RoundF32Signed(camX),
-			Y:    scenebiome.RoundF32Signed(camY),
-			PosZ: scenebiome.RoundF32Signed(camZ),
+			X:    scenebiome.RoundF32Signed(vista[0]),
+			Y:    scenebiome.RoundF32Signed(vista[1]),
+			PosZ: scenebiome.RoundF32Signed(vista[2]),
 			RotX: scenebiome.RoundF32Signed(camPitch),
 			RotY: scenebiome.RoundF32Signed(camYaw),
 			Camera: &sceneformat.Camera3DDoc{
@@ -1323,9 +1332,9 @@ func buildEcosystemSceneDoc(
 		sceneformat.ObjectDoc{
 			ID:   "overview_cam",
 			Name: "Overview Camera",
-			X:    scenebiome.RoundF32Signed(ovX),
-			Y:    scenebiome.RoundF32Signed(ovY),
-			PosZ: scenebiome.RoundF32Signed(ovZ),
+			X:    scenebiome.RoundF32Signed(over[0]),
+			Y:    scenebiome.RoundF32Signed(over[1]),
+			PosZ: scenebiome.RoundF32Signed(over[2]),
 			RotX: scenebiome.RoundF32Signed(ovPitch),
 			RotY: scenebiome.RoundF32Signed(ovYaw),
 			Camera: &sceneformat.Camera3DDoc{
@@ -1379,5 +1388,5 @@ func buildEcosystemSceneDoc(
 				Objects: objects,
 			},
 		},
-	}
+	}, vistaDist
 }

@@ -27,6 +27,7 @@ var bakeCommand = &cliassemble2.Command{
 	Name:    "bake",
 	Args:    "<scene.yaml>",
 	Summary: "Bake global illumination (lightmaps and light probes) for static objects into a *.lightmaps.yaml sidecar beside the scene",
+	Note:    "It bakes the scene's own lights and sky. To bake them into vertex colors use kiln vbake; for one lightmap PNG of a model under a sun and a sky set by flags use kiln lightbake.",
 	Define:  defineBake,
 }
 

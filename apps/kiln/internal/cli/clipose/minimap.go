@@ -39,6 +39,7 @@ type MinimapResult struct {
 	Size            int                         `json:"size"`
 	Padding         float64                     `json:"padding"`
 	MaxSlope        float64                     `json:"maxSlope"`
+	MaxStep         float64                     `json:"maxStep"`
 	ContourInterval float64                     `json:"contourInterval,omitempty"`
 	Triangles       int                         `json:"triangles"`
 	PixelHash       string                      `json:"pixelHash,omitempty"`
@@ -54,18 +55,20 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		padding         float64
 		styleStr        string
 		maxSlope        float64
+		maxStep         float64
 		contourInterval float64
 		assetRoot       string
 		jsonOut         bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output styled minimap PNG `file` (default out/<name>-minimap.png when no other output is set)")
-	fs.StringVar(&maskPath, "walkable-mask", "", "optional binary walkable floor vs impassable wall/void mask PNG `file`")
+	fs.StringVar(&maskPath, "walkable-mask", "", "optional PNG `file` with the walkable floor white, and walls, their tops, roofs and void black")
 	fs.StringVar(&metaPath, "meta", "", "optional world-to-pixel and pixel-to-world affine transform metadata JSON `file`")
 	fs.IntVar(&mapSize, "size", mediatexdelight.DefaultMinimapSize, fmt.Sprintf("square output width and height in `pixels` (%d-%d)", mediatexdelight.MinimapMinSize, mediatexdelight.MinimapMaxSize))
 	fs.Float64Var(&padding, "padding", mediatexdelight.DefaultMinimapPadding, "fractional margin on each side of the framed level (0-0.45)")
 	fs.StringVar(&styleStr, "style", mediatexdelight.MinimapStyleTactical, "minimap visual `style`: tactical, topo, radar or height")
 	fs.Float64Var(&maxSlope, "max-slope", mediatexdelight.DefaultMinimapMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
+	fs.Float64Var(&maxStep, "max-step", mediatexdelight.DefaultMinimapMaxStep, "tallest walkable step in `metres`: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable (0 counts every surface under -max-slope)")
 	fs.Float64Var(&contourInterval, "contour-interval", mediatexdelight.DefaultMinimapContourInterval, "elevation spacing between iso-contour lines in `metres` for topo style (0 auto-scales)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,6 +89,9 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if math.IsNaN(maxSlope) || math.IsInf(maxSlope, 0) || maxSlope < 0 || maxSlope >= 90 {
 			return clicore.Usagef("-max-slope must be in [0, 90), got %v", maxSlope)
+		}
+		if math.IsNaN(maxStep) || math.IsInf(maxStep, 0) || maxStep < 0 {
+			return clicore.Usagef("-max-step must be >= 0, got %v", maxStep)
 		}
 		if math.IsNaN(contourInterval) || math.IsInf(contourInterval, 0) || contourInterval < 0 {
 			return clicore.Usagef("-contour-interval must be >= 0, got %v", contourInterval)
@@ -111,6 +117,7 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			Size:         mapSize,
 			Padding:      padding,
 			MaxSlope:     maxSlope,
+			MaxStep:      maxStep,
 		}
 		if style == mediatexdelight.MinimapStyleTopo {
 			rep.ContourInterval = contourInterval
@@ -125,6 +132,7 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			Padding:         padding,
 			Style:           style,
 			MaxSlopeDeg:     maxSlope,
+			MaxStep:         maxStep,
 			ContourInterval: contourInterval,
 		})
 		if err != nil {

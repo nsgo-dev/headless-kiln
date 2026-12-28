@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
@@ -27,6 +28,7 @@ var LightbakeCommand = &cliassemble2.Command{
 	Name:    "lightbake",
 	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
 	Summary: "Bake direct directional sun shadows and hemisphere sky/ground AO lightmap textures onto UV2",
+	Note:    "It lights the model with its own -sun-*, -sky-color and -ground-color flags, never with the lights of a scene. To bake a scene's own lights use kiln bake for lightmaps and light probes, or kiln vbake for vertex colors.",
 	Define:  defineLightbake,
 }
 
@@ -186,6 +188,19 @@ func defineLightbake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc.Diagnostics = append(doc.Diagnostics, ids...)
 		if diag.HasErrors(ids) || inScene == nil || inScene.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		if n := len(inScene.Built.Lights); n > 0 {
+			ids := make([]string, 0, n)
+			for _, l := range inScene.Built.Lights {
+				if l.Object != "" && !slices.Contains(ids, l.Object) {
+					ids = append(ids, l.Object)
+				}
+			}
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeBakeInputIgnored, Stage: diag.StageBake, File: inPath,
+				Message: fmt.Sprintf("the scene's own lights are not baked (%s): lightbake lights it with the sun and sky of its flags", strings.Join(ids, ", ")),
+				Fix:     "bake the scene's lights with kiln bake (lightmaps) or kiln vbake (vertex colors), or set the sun and sky with -sun-dir, -sun-color, -sun-intensity, -sky-color and -ground-color",
+			})
 		}
 
 		if glbOut != "" && !autoUV2 && !lightbakeHasUV2(inScene.Built) {

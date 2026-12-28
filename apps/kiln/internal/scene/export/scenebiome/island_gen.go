@@ -92,6 +92,7 @@ type IslandOptions struct {
 	Seed           int64        // deterministic RNG seed
 	WantScene      bool         // also generate prop GLB assets and a validated NSGo Game v4 SceneDoc
 	IslandModelRef string       // model path referenced by the island object in SceneDoc (default "island.glb")
+	PropPrefix     string       // what the prop GLB file names start with, before _tree_0.glb and so on (default "island")
 }
 
 // IslandStats summarizes a generated island mesh and optional scene placements.
@@ -196,6 +197,7 @@ type islandNormalizedOptions struct {
 	seed           int64
 	wantScene      bool
 	islandModelRef string
+	propPrefix     string
 }
 
 type islandSatellite struct {
@@ -245,6 +247,20 @@ type islandGrassSpec struct {
 	spec     scenevfx.GrassSpec
 }
 
+// namePropsAfter makes the names of the prop files start with prefix instead of "island".
+func (p *islandPresetProfile) namePropsAfter(prefix string) {
+	rename := func(name *string) { *name = prefix + strings.TrimPrefix(*name, "island") }
+	for i := range p.treeVariants {
+		rename(&p.treeVariants[i].filename)
+	}
+	for i := range p.rockVariants {
+		rename(&p.rockVariants[i].filename)
+	}
+	for i := range p.grassVariants {
+		rename(&p.grassVariants[i].filename)
+	}
+}
+
 // BuildIsland generates a deterministic procedural coastal island or archipelago
 // with a sculpted heightfield terrain mesh, PBR ocean plane at y=0, optional glowing
 // volcanic caldera floor, dry-land prop placements, and optional NSGo Game v4 scene.
@@ -255,6 +271,7 @@ func BuildIsland(opts IslandOptions) (*IslandResult, error) {
 	}
 
 	profile := islandProfileFor(norm.preset)
+	profile.namePropsAfter(norm.propPrefix)
 	extent := norm.radius * islandExtentScale
 	res := norm.resolution
 	stride := res + 1
@@ -494,6 +511,10 @@ func islandNormalizeOptions(opts IslandOptions) (islandNormalizedOptions, error)
 	if modelRef == "" {
 		modelRef = "island.glb"
 	}
+	propPrefix := strings.TrimSpace(opts.PropPrefix)
+	if propPrefix == "" {
+		propPrefix = "island"
+	}
 
 	return islandNormalizedOptions{
 		name:           name,
@@ -506,6 +527,7 @@ func islandNormalizeOptions(opts IslandOptions) (islandNormalizedOptions, error)
 		seed:           opts.Seed,
 		wantScene:      opts.WantScene,
 		islandModelRef: modelRef,
+		propPrefix:     propPrefix,
 	}, nil
 }
 

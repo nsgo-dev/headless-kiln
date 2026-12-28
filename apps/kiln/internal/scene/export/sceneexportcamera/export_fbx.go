@@ -46,18 +46,19 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 		return nil, nil, 0, fmt.Errorf("scene: %w", err)
 	}
 	w := &fbxWriter{
-		scale:   perMetre,
-		opts:    opts,
-		objects: &scenefbx.FbxNode{Name: "Objects"},
-		conns:   &scenefbx.FbxNode{Name: "Connections"},
-		counts:  map[string]int{},
-		models:  map[*scene3d.Node]int64{},
-		mats:    map[uint32]*sceneexportfbx.FbxMaterial{},
-		texs:    map[fbxTexture]int64{},
-		videos:  map[*scenemodel.Texture]fbxVideo{},
-		shapes:  map[*scene3d.Node][][]int64{},
-		names:   map[string]bool{},
-		nextID:  1_000_000,
+		scale:      perMetre,
+		opts:       opts,
+		objects:    &scenefbx.FbxNode{Name: "Objects"},
+		conns:      &scenefbx.FbxNode{Name: "Connections"},
+		counts:     map[string]int{},
+		models:     map[*scene3d.Node]int64{},
+		mats:       map[uint32]*sceneexportfbx.FbxMaterial{},
+		texs:       map[fbxTexture]int64{},
+		videos:     map[*scenemodel.Texture]fbxVideo{},
+		videoFiles: map[string]bool{},
+		shapes:     map[*scene3d.Node][][]int64{},
+		names:      map[string]bool{},
+		nextID:     1_000_000,
 	}
 	groups := sceneexportfbx.FbxGroups(b)
 	tris := 0
@@ -127,12 +128,13 @@ type fbxWriter struct {
 	counts  map[string]int
 	nextID  int64
 	// models maps each scene node written to its Model; meshModel marks those that already carry a geometry.
-	models    map[*scene3d.Node]int64
-	meshModel map[int64]bool
-	mats      map[uint32]*sceneexportfbx.FbxMaterial
-	matCount  int
-	texs      map[fbxTexture]int64
-	videos    map[*scenemodel.Texture]fbxVideo
+	models     map[*scene3d.Node]int64
+	meshModel  map[int64]bool
+	mats       map[uint32]*sceneexportfbx.FbxMaterial
+	matCount   int
+	texs       map[fbxTexture]int64
+	videos     map[*scenemodel.Texture]fbxVideo
+	videoFiles map[string]bool // the videos' file names
 	// shapes maps a drawable's node to, per geometry, the BlendShapeChannel of each of its morph targets, which weights tracks key.
 	shapes map[*scene3d.Node][][]int64
 	names  map[string]bool
@@ -620,10 +622,7 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 		return m.Id, nil
 	}
 	w.matCount++
-	name := w.opts.MaterialNames[p.MaterialID]
-	if name == "" {
-		name = p.Material.Name
-	}
+	name := sceneexportmesh.MaterialName(p, w.opts.MaterialNames)
 	if name == "" {
 		name = fmt.Sprintf("material_%d", w.matCount)
 	}
@@ -694,6 +693,10 @@ func (w *fbxWriter) video(t *scenemodel.Texture, file string) (fbxVideo, error) 
 	if err := png.Encode(&img, t.Image); err != nil {
 		return fbxVideo{}, fmt.Errorf("scene: encode the %s map: %w", file, err)
 	}
+	for base, n := file, 2; w.videoFiles[file]; n++ {
+		file = fmt.Sprintf("%s_%d", base, n)
+	}
+	w.videoFiles[file] = true
 	rel := file + ".png"
 	if w.opts.MapPrefix != "" {
 		rel = w.opts.MapPrefix + "_" + rel

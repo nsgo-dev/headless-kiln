@@ -366,3 +366,87 @@ func TestBakeMinimapRadarGlowAndValidation(t *testing.T) {
 		t.Fatal("expected error for maxSlope >= 90")
 	}
 }
+
+// levelBox returns the top and the four sides of a solid block from the ground to height y.
+func levelBox(x0, z0, x1, z1, y float64) []MinimapTriangle {
+	a, b, c, d := [3]float64{x0, y, z0}, [3]float64{x0, y, z1}, [3]float64{x1, y, z1}, [3]float64{x1, y, z0}
+	tris := []MinimapTriangle{{A: a, B: b, C: c}, {A: a, B: c, C: d}}
+	for _, e := range [4][2][3]float64{{a, b}, {b, c}, {c, d}, {d, a}} {
+		p, q := e[0], e[1]
+		p0, q0 := [3]float64{p[0], 0, p[2]}, [3]float64{q[0], 0, q[2]}
+		tris = append(tris, MinimapTriangle{A: p0, B: q0, C: q}, MinimapTriangle{A: p0, B: q, C: p})
+	}
+	return tris
+}
+
+func levelGround(x0, z0, x1, z1, y float64) []MinimapTriangle {
+	return []MinimapTriangle{
+		{A: [3]float64{x0, y, z0}, B: [3]float64{x0, y, z1}, C: [3]float64{x1, y, z1}},
+		{A: [3]float64{x0, y, z0}, B: [3]float64{x1, y, z1}, C: [3]float64{x1, y, z0}},
+	}
+}
+
+func TestBakeMinimapWalkableLeavesOutRaisedSurfaces(t *testing.T) {
+	stairs := append(levelGround(0, 0, 20, 20, 0), levelBox(2, 2, 10, 10, 3)...)
+	for i := range 10 {
+		// Ten steps of 0.3 m lead from the ground at x=20 to the terrace at x=10.
+		stairs = append(stairs, levelBox(10+float64(i), 4, 11+float64(i), 8, 3-0.3*float64(i))...)
+	}
+	rooms := append(levelGround(1, 1, 7, 7, 0), levelGround(9, 9, 15, 15, 1)...)
+	for _, wall := range [][4]float64{{0, 0, 16, 1}, {0, 1, 1, 16}, {7, 1, 16, 7}, {1, 7, 9, 16}, {9, 7, 16, 9}, {15, 9, 16, 16}, {9, 15, 15, 16}} {
+		rooms = append(rooms, levelBox(wall[0], wall[1], wall[2], wall[3], 4)...)
+	}
+	pit := append(levelGround(0, 0, 20, 9, 0), levelGround(0, 11, 20, 20, 0)...)
+	pit = append(pit, levelGround(0, 9, 9, 11, 0)...)
+	pit = append(pit, levelGround(11, 9, 20, 11, 0)...)
+	pit = append(pit, levelGround(9, 9, 11, 11, -2)...)
+	house := append(levelGround(0, 0, 20, 20, 0), levelBox(5, 5, 12, 12, 4)...)
+	house = append(house, levelBox(7, 7, 8, 8, 5)...)
+
+	type at struct {
+		x, z     float64
+		walkable bool
+	}
+	for _, tc := range []struct {
+		name string
+		tris []MinimapTriangle
+		step float64
+		want []at
+	}{
+		{"rooms at two heights cut into a block", rooms, 0.5, []at{{4, 4, true}, {12, 12, true}, {12, 4, false}, {4, 12, false}, {8, 8, false}}},
+		{"a roof with a chimney", house, 0.5, []at{{2, 2, true}, {6, 10, false}, {7.5, 7.5, false}}},
+		{"a terrace with stairs", stairs, 0.5, []at{{1, 1, true}, {6, 6, true}, {14.5, 6, true}}},
+		{"a terrace with stairs too tall to climb", stairs, 0.2, []at{{1, 1, true}, {6, 6, false}}},
+		{"a pit in the floor", pit, 0.5, []at{{4, 4, true}, {10, 10, true}}},
+		{"every surface", house, 0, []at{{2, 2, true}, {6, 10, true}, {7.5, 7.5, true}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := BakeMinimap(tc.tris, MinimapOptions{Size: 256, MaxSlopeDeg: 45, MaxStep: tc.step})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range tc.want {
+				px, py := res.Meta.ProjectWorldToPixel(p.x, p.z)
+				if got := res.WalkableMask.GrayAt(int(px), int(py)).Y == 255; got != p.walkable {
+					t.Errorf("(%g, %g) walkable = %v, want %v", p.x, p.z, got, p.walkable)
+				}
+			}
+		})
+	}
+
+	// The risers of stairs low enough to climb do not cut the way up.
+	res, err := BakeMinimap(stairs, MinimapOptions{Size: 256, MaxSlopeDeg: 45, MaxStep: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, y := res.Meta.ProjectWorldToPixel(9, 6)
+	to, _ := res.Meta.ProjectWorldToPixel(19.9, 6)
+	for x := int(from); x < int(to); x++ {
+		if res.WalkableMask.GrayAt(x, int(y)).Y == 0 {
+			t.Fatalf("pixel (%d, %d) on the stairs is a wall", x, int(y))
+		}
+	}
+	if _, err := BakeMinimap(stairs, MinimapOptions{Size: 64, MaxStep: -1}); err == nil {
+		t.Error("a negative max step was accepted")
+	}
+}
