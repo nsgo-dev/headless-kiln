@@ -229,20 +229,7 @@ func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (
 	var done []*cadcore.PolyMesh
 	switch op {
 	case MeshBooleanUnion:
-		done = slices.Clone(cutter)
-		for _, m := range base {
-			for i := 0; i < len(done); i++ {
-				if !boundsMeet(m, done[i]) {
-					continue
-				}
-				if u, uerr := cadcore.Boolean(m, done[i], cadcore.BoolUnion); uerr == nil {
-					m = u
-					done = slices.Delete(done, i, i+1)
-					i = -1
-				}
-			}
-			done = append(done, m)
-		}
+		done = uniteShells(slices.Clone(cutter), base)
 	case MeshBooleanDifference:
 		for _, m := range base {
 			for _, c := range cutter {
@@ -294,6 +281,24 @@ func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (
 		}
 	}
 	return out, len(done), dropped, nil
+}
+
+// uniteShells adds shells to done one by one, each joined to the solids of done it unites with, and leaves the ones that only touch beside each other.
+func uniteShells(done, shells []*cadcore.PolyMesh) []*cadcore.PolyMesh {
+	for _, m := range shells {
+		for i := 0; i < len(done); i++ {
+			if !boundsMeet(m, done[i]) {
+				continue
+			}
+			if u, err := cadcore.Boolean(m, done[i], cadcore.BoolUnion); err == nil {
+				m = u
+				done = slices.Delete(done, i, i+1)
+				i = -1
+			}
+		}
+		done = append(done, m)
+	}
+	return done
 }
 
 // boundsMeet reports whether the bounds of a and b touch or overlap.
