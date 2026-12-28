@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -217,5 +218,40 @@ func TestSwatchCLIInvalidFlags(t *testing.T) {
 				t.Fatalf("exit %d, want ExitUsage (%d); stderr=%s", code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+func TestSwatchCLIWarnsOfLostTextures(t *testing.T) {
+	dir := t.TempDir()
+	crate, textured := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "textured.glb")
+	run := func(args ...string) clirestored.SwatchResult {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", strings.Join(args, " "), code, stdout.String(), stderr.String())
+		}
+		var res clirestored.SwatchResult
+		if args[0] == "swatch" {
+			if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return res
+	}
+	run("gen", "mesh", "crate", "-o", crate)
+	run("texture", "-preset", "wood", "-size", "64", "-o", textured, crate)
+
+	res := run("swatch", "-json", "-o", filepath.Join(dir, "out.glb"), textured)
+	if len(res.Diagnostics) == 0 {
+		t.Fatal("no warning of the lost textures")
+	}
+	for _, d := range res.Diagnostics {
+		if d.Code != diag.CodeSwatchTextureFlattened || d.Severity != diag.Warning || !strings.Contains(d.Message, "base colour map") || !strings.Contains(d.Message, "normal map") || !strings.Contains(d.Fix, "kiln atlas") {
+			t.Errorf("diagnostic %+v", d)
+		}
+	}
+
+	res = run("swatch", "-json", "-o", filepath.Join(dir, "flat.glb"), writeSwatchTestGLB(t, dir))
+	if len(res.Diagnostics) != 0 {
+		t.Errorf("flat materials give %+v", res.Diagnostics)
 	}
 }

@@ -68,8 +68,8 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&islets, "islets", scenebiome.DefaultIslandIslets,
 		fmt.Sprintf("satellite islet `count` around the main island (0-%d)", scenebiome.MaxIslandIslets))
 	fs.Float64Var(&foliage, "foliage", scenebiome.DefaultIslandFoliage,
-		"dry-land foliage and rock scatter `density` in [0, 1]")
-	fs.StringVar(&sceneOut, "scene", "", "optional companion NSGo Game v4 `.scene.yaml` path with scattered foliage, rocks and coastal lighting")
+		"with -scene, dry-land foliage and rock scatter `density` in [0, 1]")
+	fs.StringVar(&sceneOut, "scene", "", "optional companion NSGo Game v4 `.scene.yaml` path with scattered foliage, rocks and coastal lighting; their models are written beside it as <scene>_tree_0.glb, <scene>_rock_0.glb and so on")
 	fs.Int64Var(&seed, "seed", scenebiome.DefaultIslandSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,10 +109,19 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if foliage < 0 || foliage > 1 {
 			return clicore.Usagef("-foliage must be between 0 and 1, got %v", foliage)
 		}
+		if sceneOut == "" {
+			foliageSet := false
+			fs.Visit(func(f *flag.Flag) { foliageSet = foliageSet || f.Name == "foliage" })
+			if foliageSet {
+				return clicore.Usagef("-foliage needs -scene: foliage and rocks are placed in the scene, and the .glb holds only the island")
+			}
+		}
 
 		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		modelRef := filepath.Base(out)
+		propPrefix := ""
 		if sceneOut != "" {
+			propPrefix = islandScenePrefix(sceneOut)
 			if rel, err := filepath.Rel(filepath.Dir(sceneOut), out); err == nil {
 				modelRef = filepath.ToSlash(rel)
 			}
@@ -131,6 +140,7 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			Seed:           seed,
 			WantScene:      sceneOut != "",
 			IslandModelRef: modelRef,
+			PropPrefix:     propPrefix,
 		})
 		if err != nil {
 			return clicore.Usagef("%v", err)
@@ -148,7 +158,10 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 
 		var propFiles []string
+		propCount, propNote := 0, ""
 		if sceneOut != "" {
+			propCount = res.Stats.PropCount
+			propNote = fmt.Sprintf(", %d props", propCount)
 			sceneDir := filepath.Dir(sceneOut)
 			if err := os.MkdirAll(sceneDir, 0o755); err != nil {
 				return err
@@ -182,7 +195,7 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			Radius:     res.Stats.Radius,
 			PeakHeight: res.Stats.PeakHeight,
 			Islets:     res.Stats.Islets,
-			PropCount:  res.Stats.PropCount,
+			PropCount:  propCount,
 			Bounds:     res.Stats.Bounds,
 			Seed:       res.Stats.Seed,
 			Output:     out,
@@ -191,11 +204,21 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			PropAssets: propFiles,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-			fmt.Fprintf(w, "generated %s island (radius=%.1fm, peak=%.2fm, islets=%d, %d verts, %d tris, %d materials, %d props) -> %s (%d bytes)\n",
-				doc.Type, doc.Radius, doc.PeakHeight, doc.Islets, doc.Vertices, doc.Triangles, doc.Materials, doc.PropCount, doc.Output, doc.Bytes)
+			fmt.Fprintf(w, "generated %s island (radius=%.1fm, peak=%.2fm, islets=%d, %d verts, %d tris, %d materials%s) -> %s (%d bytes)\n",
+				doc.Type, doc.Radius, doc.PeakHeight, doc.Islets, doc.Vertices, doc.Triangles, doc.Materials, propNote, doc.Output, doc.Bytes)
 			if sceneOut != "" {
 				fmt.Fprintf(w, "  scene -> %s (%d prop assets)\n", sceneOut, len(propFiles))
 			}
 		})
 	}
+}
+
+// islandScenePrefix returns the name of the scene file at path without .scene.yaml or .yaml, which the names of the scene's prop files start with.
+func islandScenePrefix(path string) string {
+	name := filepath.Base(path)
+	name = name[:len(name)-len(filepath.Ext(name))]
+	if ext := filepath.Ext(name); strings.EqualFold(ext, ".scene") {
+		name = name[:len(name)-len(ext)]
+	}
+	return name
 }

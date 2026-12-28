@@ -138,7 +138,7 @@ const (
 	// bake
 	CodeBakeNoStatic = "bake-no-static"
 	CodeBakeFailed   = "bake-failed"
-	// kiln bakemaps
+	// kiln bakemaps, kiln lightbake
 	CodeBakeInputIgnored     = "bake-input-ignored"
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
@@ -492,6 +492,13 @@ const (
 	CodeFurOverBudget   = "fur-over-budget"
 	CodeFurCountClamped = "fur-count-clamped"
 	CodeFurUnmapped     = "fur-unmapped"
+
+	// parallax layers, kiln parallax
+	CodeParallaxLayerEmpty  = "parallax-layer-empty"
+	CodeParallaxLayerFaster = "parallax-layer-faster"
+
+	// palette swatches, kiln swatch
+	CodeSwatchTextureFlattened = "swatch-texture-flattened"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

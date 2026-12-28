@@ -22,6 +22,7 @@ var VbakeCommand = &cliassemble2.Command{
 	Name:    "vbake",
 	Args:    "<scene.yaml|model>",
 	Summary: "Blender-style bake of a scene's lights and sky (combined, diffuse, direct, indirect, AO or shadow) into vertex colors, COLOR_0 or a named attribute, leaving materials as they are",
+	Note:    "For lightmaps and light probes of a scene's lights use kiln bake; for a lightmap PNG of a model under a sun and a sky set by flags use kiln lightbake.",
 	Define:  vbakeDefine,
 }
 

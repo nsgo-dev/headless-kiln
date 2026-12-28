@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -388,4 +389,33 @@ func absDiff16(a, b uint32) float64 {
 		return float64(a-b) / 257
 	}
 	return float64(b-a) / 257
+}
+
+func TestCLILightbakeWarnsOfSceneLights(t *testing.T) {
+	dir := t.TempDir()
+	scene := func(name, light string) string {
+		p := filepath.Join(dir, name+".scene.yaml")
+		if err := os.WriteFile(p, []byte("version: 4\nname: Box\nlayers:\n  - name: main\n    objects:\n      - id: box\n        mesh: box\n"+light), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	bake := func(in string) []diag.Diagnostic {
+		code, stdout, stderr := clitest1.RunCapture(t, "lightbake", "-json", "-auto-uv2", "-size", "32", "-samples", "1", "-ao-samples", "1", "-o", filepath.Join(dir, "out.png"), in)
+		if code != clicore.ExitOK {
+			t.Fatalf("exit %d\n%s%s", code, stdout, stderr)
+		}
+		var res climatops.LightbakeResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatal(err)
+		}
+		return res.Diagnostics
+	}
+	ds := bake(scene("lit", "      - id: lamp\n        \"y\": 3\n        light: {kind: point}\n"))
+	if len(ds) != 1 || ds[0].Code != diag.CodeBakeInputIgnored || ds[0].Severity != diag.Warning || !strings.Contains(ds[0].Message, "lamp") || !strings.Contains(ds[0].Fix, "kiln bake") || !strings.Contains(ds[0].Fix, "kiln vbake") {
+		t.Errorf("a scene with a light gives %+v", ds)
+	}
+	if ds := bake(scene("unlit", "")); len(ds) != 0 {
+		t.Errorf("a scene without lights gives %+v", ds)
+	}
 }

@@ -1,11 +1,13 @@
 package mediatexdelight
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -24,6 +26,7 @@ const (
 	MinimapMaxSize                = 4096
 	DefaultMinimapPadding         = 0.05
 	DefaultMinimapMaxSlopeDeg     = 45.0
+	DefaultMinimapMaxStep         = 0.5
 	DefaultMinimapContourInterval = 1.0
 )
 
@@ -34,10 +37,12 @@ type MinimapTriangle struct {
 
 // MinimapOptions configures top-down orthographic minimap rasterization and styling.
 type MinimapOptions struct {
-	Size            int
-	Padding         float64
-	Style           string
-	MaxSlopeDeg     float64
+	Size        int
+	Padding     float64
+	Style       string
+	MaxSlopeDeg float64
+	// MaxStep is the tallest step, in metres, that can be walked up. A surface that rises above the floor beside it by more, such as a wall top or a roof, is not walkable unless a stair or a ramp leads up to it. Zero makes every surface no steeper than MaxSlopeDeg walkable.
+	MaxStep         float64
 	ContourInterval float64
 }
 
@@ -131,6 +136,9 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 	}
 	if math.IsNaN(opts.MaxSlopeDeg) || math.IsInf(opts.MaxSlopeDeg, 0) || opts.MaxSlopeDeg < 0 || opts.MaxSlopeDeg >= 90 {
 		return nil, fmt.Errorf("minimap: max slope must be in [0, 90), got %v", opts.MaxSlopeDeg)
+	}
+	if math.IsNaN(opts.MaxStep) || math.IsInf(opts.MaxStep, 0) || opts.MaxStep < 0 {
+		return nil, fmt.Errorf("minimap: max step must be >= 0, got %v", opts.MaxStep)
 	}
 	if math.IsNaN(opts.ContourInterval) || math.IsInf(opts.ContourInterval, 0) || opts.ContourInterval < 0 {
 		return nil, fmt.Errorf("minimap: contour interval must be >= 0, got %v", opts.ContourInterval)
@@ -280,6 +288,11 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 		}
 	}
 
+	if opts.MaxStep > 0 {
+		// Two pixels of one slope differ in height by as much as the slope rises over a pixel.
+		r.dropRaised(max(opts.MaxStep, mpp*math.Tan(opts.MaxSlopeDeg*math.Pi/180)*1.01))
+	}
+
 	// Pass 2: rasterize zero-area vertical wall triangles as crisp 1px segments so thin
 	// vertical walls rising above floors are captured in both styled output and walkable mask.
 	for _, t := range prepared {
@@ -291,7 +304,7 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 			p0, p1 := e[0], e[1]
 			x0, y0 := meta.ProjectWorldToPixel(p0[0], p0[2])
 			x1, y1 := meta.ProjectWorldToPixel(p1[0], p1[2])
-			r.rasterizeVerticalSegment(x0, y0, p0[1], x1, y1, p1[1], t.normal)
+			r.rasterizeVerticalSegment(x0, y0, p0[1], x1, y1, p1[1], t.normal, opts.MaxStep)
 		}
 	}
 
@@ -344,7 +357,7 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 	}, nil
 }
 
-func (r *minimapRaster) rasterizeVerticalSegment(x0, y0, h0, x1, y1, h1 float64, normal [3]float64) {
+func (r *minimapRaster) rasterizeVerticalSegment(x0, y0, h0, x1, y1, h1 float64, normal [3]float64, maxStep float64) {
 	dx := x1 - x0
 	dy := y1 - y0
 	steps := int(math.Ceil(math.Max(math.Abs(dx), math.Abs(dy)) * 2.0))
@@ -362,11 +375,114 @@ func (r *minimapRaster) rasterizeVerticalSegment(x0, y0, h0, x1, y1, h1 float64,
 		idx := py*r.size + px
 		// Only overwrite an existing floor pixel if this wall rises strictly above it,
 		// so vertical side faces of a floor slab do not overwrite the floor's top rim.
+		// The riser of a step low enough to walk up is not a wall either.
+		if r.walkable[idx] && h <= r.height[idx]+maxStep {
+			continue
+		}
 		if !r.occupied[idx] || h > r.height[idx]+1e-4 {
 			r.occupied[idx] = true
 			r.height[idx] = h
 			r.normal[idx] = normal
 			r.walkable[idx] = false
+		}
+	}
+}
+
+// raisedFloorShare is how large the floor below a surface must be, as a share of that surface, for the surface to count as raised over it. Below that the lower floor is a pit in a surface that is itself the floor.
+const raisedFloorShare = 0.05
+
+// dropRaised makes the surfaces that cannot be walked up to unwalkable: the tops of walls and furniture, and roofs. It splits the walkable pixels into surfaces within which neighbours differ in height by at most step, and drops each surface that stands above the floor beside it, or above another dropped surface. Slopes too steep to walk separate surfaces without a drop between two neighbouring pixels, so a plateau in a landscape stays walkable.
+func (r *minimapRaster) dropRaised(step float64) {
+	n := r.size
+	surface := make([]int32, n*n)
+	area := []int{0}
+	sum := []float64{0}
+	var stack []int
+	neighbours := func(idx int, visit func(int)) {
+		x, y := idx%n, idx/n
+		if x > 0 {
+			visit(idx - 1)
+		}
+		if x+1 < n {
+			visit(idx + 1)
+		}
+		if y > 0 {
+			visit(idx - n)
+		}
+		if y+1 < n {
+			visit(idx + n)
+		}
+	}
+	for i := range surface {
+		if !r.walkable[i] || surface[i] != 0 {
+			continue
+		}
+		id := int32(len(area))
+		area, sum = append(area, 0), append(sum, 0)
+		surface[i] = id
+		stack = append(stack[:0], i)
+		for len(stack) > 0 {
+			at := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			area[id]++
+			sum[id] += r.height[at]
+			neighbours(at, func(to int) {
+				if r.walkable[to] && surface[to] == 0 && math.Abs(r.height[to]-r.height[at]) <= step {
+					surface[to] = id
+					stack = append(stack, to)
+				}
+			})
+		}
+	}
+
+	// drops[a][b] counts the pixels along which surface a stands above surface b, less those along which b stands above a.
+	drops := make([]map[int32]int, len(area))
+	for i, a := range surface {
+		if a == 0 {
+			continue
+		}
+		neighbours(i, func(to int) {
+			b := surface[to]
+			if b == 0 || a == b {
+				return
+			}
+			if drops[a] == nil {
+				drops[a] = map[int32]int{}
+			}
+			if r.height[i] > r.height[to] {
+				drops[a][b]++
+			} else {
+				drops[a][b]--
+			}
+		})
+	}
+
+	order := make([]int, 0, len(area)-1)
+	for id := 1; id < len(area); id++ {
+		order = append(order, id)
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(sum[a]/float64(area[a]), sum[b]/float64(area[b]))
+	})
+	dropped := make([]bool, len(area))
+	for _, a := range order {
+		floor := 0
+		for b, over := range drops[a] {
+			switch {
+			case over <= 0:
+			case dropped[b]:
+				dropped[a] = true
+			default:
+				floor += area[b]
+			}
+		}
+		if float64(floor) >= raisedFloorShare*float64(area[a]) && floor > 0 {
+			dropped[a] = true
+		}
+	}
+	for i, a := range surface {
+		if dropped[a] {
+			r.walkable[i] = false
 		}
 	}
 }

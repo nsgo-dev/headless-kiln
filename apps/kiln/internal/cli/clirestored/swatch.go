@@ -20,7 +20,7 @@ import (
 var SwatchCommand = &cliassemble2.Command{
 	Name:    "swatch",
 	Args:    "<input.glb>",
-	Summary: "Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs",
+	Summary: "Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs, each material reduced to one flat color; to keep textures use kiln atlas",
 	Define:  defineSwatch,
 }
 
@@ -89,6 +89,14 @@ func defineSwatch(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		baked, palettePNG, rep, err := authorsolidify.BakePBRSwatchBuilt(sc.Built, opts)
 		if err != nil {
 			return err
+		}
+
+		for _, f := range rep.Flattened {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeSwatchTextureFlattened, Stage: diag.StageMesh, File: inPath,
+				Message: fmt.Sprintf("material %q loses its %s: a swatch holds one flat color, metalness, roughness and glow, the averages of the textures", f.Material, strings.Join(f.Textures, ", ")),
+				Fix:     "use kiln atlas, which packs the textures into one atlas",
+			})
 		}
 
 		outBytes, _, err := sceneexportglb.ExportGLB(baked, nil)

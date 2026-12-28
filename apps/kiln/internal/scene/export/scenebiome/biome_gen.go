@@ -677,8 +677,8 @@ func BuildBiome(opts BiomeOptions) (*BiomeResult, error) {
 	counts.Total = counts.Props + counts.Trees + counts.Rocks + counts.Grass
 
 	// 5. Assemble complete NSGo Game version-4 SceneDoc with vista camera, assets, and mood lighting.
-	doc := buildBiomeSceneDoc(norm, cfg, terrain, cfg.hasWater, waterLevel, placements)
-	if _, err := scenelighting.ApplyMood(doc, cfg.moodPreset, cfg.moodOpts); err != nil {
+	doc, vistaDist := buildBiomeSceneDoc(norm, cfg, terrain, cfg.hasWater, waterLevel, placements)
+	if _, err := scenelighting.ApplyMood(doc, cfg.moodPreset, VistaMood(cfg.moodOpts, vistaDist)); err != nil {
 		return nil, fmt.Errorf("biome: apply mood %q: %w", cfg.moodPreset, err)
 	}
 	if err := sceneformat.Validate(doc); err != nil {
@@ -864,6 +864,7 @@ func tintBiomeWater(sc *sceneclothedit1.Scene, hexColor string, roughness float3
 	return nil
 }
 
+// buildBiomeSceneDoc also returns how far the vista camera stands from the point it looks at.
 func buildBiomeSceneDoc(
 	opts BiomeOptions,
 	cfg biomeConfig,
@@ -871,11 +872,11 @@ func buildBiomeSceneDoc(
 	hasWater bool,
 	waterLevel float64,
 	placements []BiomePlacement,
-) *sceneformat.SceneDoc {
+) (*sceneformat.SceneDoc, float64) {
 	size := opts.Size
 	height := terrain.Stats.Height
 
-	// Primary vista camera positioned at an elevated corner overlooking the biome center.
+	// Primary vista camera looking over an elevated corner at the biome center, from far enough back to see every placement.
 	camX := size * 0.42
 	camZ := size * 0.42
 	cornerY, _, _ := SampleTerrainHeight(terrain, camX, camZ)
@@ -884,9 +885,16 @@ func buildBiomeSceneDoc(
 	if hasWater && waterLevel > targetY {
 		targetY = waterLevel
 	}
-	camPitch, camYaw := LookAtEuler(camX, camY, camZ, 0, targetY, 0)
-
+	target := [3]float64{0, targetY, 0}
 	fov := float32(50)
+	spots := make([][3]float64, len(placements))
+	for i, p := range placements {
+		spots[i] = p.Position
+	}
+	corners := TerrainCorners(-size*0.5, size*0.5, terrain.Stats.MaxElevation, -size*0.5, size*0.5)
+	vista, vistaDist := StepBackToFit([3]float64{camX, camY, camZ}, target, float64(fov), spots, corners)
+	camPitch, camYaw := LookAtEuler(vista[0], vista[1], vista[2], 0, targetY, 0)
+
 	near := float32(0.2)
 	far := float32(math.Max(500, size*10))
 
@@ -894,16 +902,17 @@ func buildBiomeSceneDoc(
 	ovX := -size * 0.46
 	ovZ := -size * 0.46
 	ovY := terrain.Stats.MaxElevation + size*0.38
-	ovPitch, ovYaw := LookAtEuler(ovX, ovY, ovZ, 0, targetY, 0)
+	over, _ := StepBackToFit([3]float64{ovX, ovY, ovZ}, target, float64(fov), spots, corners)
+	ovPitch, ovYaw := LookAtEuler(over[0], over[1], over[2], 0, targetY, 0)
 
 	objects := make([]sceneformat.ObjectDoc, 0, len(placements)+4)
 	objects = append(objects,
 		sceneformat.ObjectDoc{
 			ID:   "vista_cam",
 			Name: "Vista Camera",
-			X:    RoundF32Signed(camX),
-			Y:    RoundF32Signed(camY),
-			PosZ: RoundF32Signed(camZ),
+			X:    RoundF32Signed(vista[0]),
+			Y:    RoundF32Signed(vista[1]),
+			PosZ: RoundF32Signed(vista[2]),
 			RotX: RoundF32Signed(camPitch),
 			RotY: RoundF32Signed(camYaw),
 			Camera: &sceneformat.Camera3DDoc{
@@ -916,9 +925,9 @@ func buildBiomeSceneDoc(
 		sceneformat.ObjectDoc{
 			ID:   "overview_cam",
 			Name: "Overview Camera",
-			X:    RoundF32Signed(ovX),
-			Y:    RoundF32Signed(ovY),
-			PosZ: RoundF32Signed(ovZ),
+			X:    RoundF32Signed(over[0]),
+			Y:    RoundF32Signed(over[1]),
+			PosZ: RoundF32Signed(over[2]),
 			RotX: RoundF32Signed(ovPitch),
 			RotY: RoundF32Signed(ovYaw),
 			Camera: &sceneformat.Camera3DDoc{
@@ -974,7 +983,52 @@ func buildBiomeSceneDoc(
 				Objects: objects,
 			},
 		},
+	}, vistaDist
+}
+
+const (
+	// vistaAspect is the width over height of the picture a scene's cameras are placed for, that of the pictures kiln check and kiln render make by default.
+	vistaAspect = 16.0 / 9.0
+	// vistaMargin is how much of the half picture, from its centre to an edge, StepBackToFit lets points use.
+	vistaMargin = 0.92
+	// vistaFogDist is how far from the vista camera the middle of a level was when the fog of the biome and ecosystem moods was chosen, in metres.
+	vistaFogDist = 40.0
+)
+
+// StepBackToFit moves a camera at eye that looks at target straight back until every point of inView is in its picture and every point of inFront is ahead of it, and returns where it then stands and how far that is from target. It never moves the camera closer. fovDeg is the vertical field of view.
+func StepBackToFit(eye, target [3]float64, fovDeg float64, inView, inFront [][3]float64) ([3]float64, float64) {
+	back := scenecore3.Sub3(eye, target)
+	dist := math.Sqrt(scenecore3.Dot3(back, back))
+	if dist < 1e-9 {
+		return eye, 0
 	}
+	back = scenesculpt.Unit3(back)
+	right := scenesculpt.Unit3(scenecore3.Cross3([3]float64{0, 1, 0}, back))
+	up := scenecore3.Cross3(back, right)
+	tanV := math.Tan(fovDeg*math.Pi/360) * vistaMargin
+	tanH := tanV * vistaAspect
+	for _, p := range inView {
+		v := scenecore3.Sub3(p, target)
+		need := max(math.Abs(scenecore3.Dot3(v, right))/tanH, math.Abs(scenecore3.Dot3(v, up))/tanV)
+		dist = max(dist, scenecore3.Dot3(v, back)+need)
+	}
+	for _, p := range inFront {
+		dist = max(dist, scenecore3.Dot3(scenecore3.Sub3(p, target), back)+1)
+	}
+	return [3]float64{target[0] + back[0]*dist, target[1] + back[1]*dist, target[2] + back[2]*dist}, dist
+}
+
+// TerrainCorners returns the four corners of a terrain's bounds at height y.
+func TerrainCorners(minX, maxX, y, minZ, maxZ float64) [][3]float64 {
+	return [][3]float64{{minX, y, minZ}, {maxX, y, minZ}, {minX, y, maxZ}, {maxX, y, maxZ}}
+}
+
+// VistaMood thins the fog of opts for a vista camera dist metres from the middle of its level, so that a large level does not disappear in the fog chosen for a small one.
+func VistaMood(opts scenelighting.MoodOptions, dist float64) scenelighting.MoodOptions {
+	if dist > vistaFogDist {
+		opts.Fog *= vistaFogDist / dist
+	}
+	return opts
 }
 
 // lookAtEuler computes (pitch, yaw) in radians for a 3D camera whose forward axis is local -Z

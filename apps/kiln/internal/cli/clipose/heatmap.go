@@ -275,7 +275,7 @@ func defineHeatmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			res, err := mediatexdelight.BakeMinimap(MinimapTriangles(sc), mediatexdelight.MinimapOptions{
 				Size: mapSize, Padding: padding, Style: styleStr,
-				MaxSlopeDeg: mediatexdelight.DefaultMinimapMaxSlopeDeg, ContourInterval: mediatexdelight.DefaultMinimapContourInterval,
+				MaxSlopeDeg: mediatexdelight.DefaultMinimapMaxSlopeDeg, MaxStep: mediatexdelight.DefaultMinimapMaxStep, ContourInterval: mediatexdelight.DefaultMinimapContourInterval,
 			})
 			if err != nil {
 				return err

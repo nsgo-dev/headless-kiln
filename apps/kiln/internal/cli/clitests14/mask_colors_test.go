@@ -72,7 +72,7 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 		prefixes []string
 	}{
 		{"gen kit biome -out-dir DIR", []string{"rock_", "tree_", "grass_"}},
-		{"gen kit island -o DIR/isle.glb -scene DIR/isle.scene.yaml", []string{"island_rock_", "island_tree_", "island_grass_"}},
+		{"gen kit island -o DIR/isle.glb -scene DIR/isle.scene.yaml", []string{"isle_rock_", "isle_tree_", "isle_grass_"}},
 		{"ecosystem TERRAIN -out-dir DIR", []string{"rock", "canopy", "shrub", "grass"}},
 	} {
 		t.Run(tc.args, func(t *testing.T) {

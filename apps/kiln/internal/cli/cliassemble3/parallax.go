@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -67,7 +68,7 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&layers, "layers", 4, "`N` depth bands, one layer each (1-16)")
 	fs.StringVar(&bandsStr, "bands", "", "comma-separated camera `distances` between bands, nearest first, instead of -layers and -spacing; the outer edges stay the nearest and farthest depth")
 	fs.StringVar(&spacing, "spacing", parallax.SpacingInverse, "band `spacing`: inverse (even steps of scroll factor) or linear (even steps of depth)")
-	fs.StringVar(&split, "split", clicore.ParallaxSplitObject, "how scene geometry joins a band, by `mode`: object (each object whole, in the band of its bounds' centre) or depth (the camera's clip planes cut geometry at band edges, for terrain and other meshes that span bands)")
+	fs.StringVar(&split, "split", "", "how scene geometry joins a band, by `mode`: object (each object whole, in the band of its bounds' centre) or depth (the camera's clip planes cut geometry at band edges, for terrain and other meshes that span bands); by default object for a scene.yaml and depth for a model file")
 	fs.StringVar(&view, "view", "front", "`side` the camera looks from: front, back, left or right")
 	fs.StringVar(&projection, "projection", "perspective", "camera `projection`: perspective or ortho; scroll factors assume a panning perspective camera at the same place either way")
 	fs.Float64Var(&fov, "fov", 30, "vertical field of view in `degrees` for -projection perspective")
@@ -136,6 +137,12 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-spacing must be inverse or linear, got %q", spacing)
 		}
 		split = strings.ToLower(strings.TrimSpace(split))
+		if split == "" && !set["split"] {
+			split = clicore.ParallaxSplitObject
+			if !imageMode && clispatial.IsModelFile(args[0]) {
+				split = clicore.ParallaxSplitDepth
+			}
+		}
 		if split != clicore.ParallaxSplitObject && split != clicore.ParallaxSplitDepth {
 			return clicore.Usagef("-split must be object or depth, got %q", split)
 		}
@@ -355,6 +362,7 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			factors[i] = ml.ScrollFactor
 			manifest.Layers = append(manifest.Layers, ml)
 		}
+		doc.Diagnostics = append(doc.Diagnostics, parallaxLayerDiags(input, manifest)...)
 
 		if previewSteps > 0 {
 			strip, err := parallax.Preview(finals, factors, overlapPx > 0, parallax.PreviewOptions{
@@ -425,4 +433,32 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// parallaxLayerDiags warns of layers of m that show nothing, and of a layer that scrolls faster than a nearer one, which happens when an object drawn whole reaches out of its band.
+func parallaxLayerDiags(input string, m parallax.Manifest) []diag.Diagnostic {
+	fix := "use fewer -layers, or put the band edges between the objects with -bands"
+	if m.Split == clicore.ParallaxSplitObject {
+		fix = "use -split depth, which cuts geometry at the band edges, or " + strings.TrimPrefix(fix, "use ")
+	}
+	warn := func(code, msg string) diag.Diagnostic {
+		return diag.Diagnostic{Severity: diag.Warning, Code: code, Stage: diag.StageRender, File: input, Message: msg, Fix: fix}
+	}
+	var ds []diag.Diagnostic
+	var empty []string
+	nearer := -1
+	for i, l := range m.Layers {
+		if l.Coverage == 0 {
+			empty = append(empty, l.File)
+			continue
+		}
+		if nearer >= 0 && l.ScrollFactor > m.Layers[nearer].ScrollFactor {
+			ds = append(ds, warn(diag.CodeParallaxLayerFaster, fmt.Sprintf("%s scrolls at %.4g, faster than the nearer %s at %.4g: an object in its band reaches nearer than the band", l.File, l.ScrollFactor, m.Layers[nearer].File, m.Layers[nearer].ScrollFactor)))
+		}
+		nearer = i
+	}
+	if len(empty) > 0 {
+		ds = append(ds, warn(diag.CodeParallaxLayerEmpty, fmt.Sprintf("%d of %d layers show nothing: %s", len(empty), len(m.Layers), strings.Join(empty, ", "))))
+	}
+	return ds
 }

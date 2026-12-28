@@ -346,10 +346,7 @@ func (e *encoder) material(p *scenemodel.Part) (int, error) {
 	if i, ok := e.mats[p.MaterialID]; ok {
 		return i, nil
 	}
-	name := e.opts.MaterialNames[p.MaterialID]
-	if name == "" {
-		name = p.Material.Name
-	}
+	name := sceneexportmesh.MaterialName(p, e.opts.MaterialNames)
 	if name == "" {
 		name = fmt.Sprintf("material_%d", len(e.sc.Materials)+1)
 	}

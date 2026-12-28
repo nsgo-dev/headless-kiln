@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -53,6 +54,15 @@ type PBRSwatchReport struct {
 	HasEmissiveMap          bool `json:"hasEmissiveMap"`
 	Vertices                int  `json:"vertices"`
 	Triangles               int  `json:"triangles"`
+	// Flattened lists the materials, in the order they are first drawn, whose textures the palette reduces to one value.
+	Flattened []SwatchFlattened `json:"-"`
+}
+
+// SwatchFlattened is a material whose swatch leaves out what its textures show.
+type SwatchFlattened struct {
+	Material string
+	// Textures names the maps that hold more than one color or are not in the palette at all.
+	Textures []string
 }
 
 type swatMatKey struct {
@@ -115,6 +125,7 @@ func BakePBRSwatchBuilt(built *scenemodel.Built, opts PBRSwatchOptions) (*scenem
 		swatchByKey   = make(map[swatMatKey]int)
 		seenMatIDs    = make(map[uint32]bool)
 		seenZeroMats  = make(map[swatMatKey]bool)
+		seenFlattened = make(map[string]bool)
 		anyDoubleSide bool
 	)
 
@@ -155,6 +166,13 @@ func BakePBRSwatchBuilt(built *scenemodel.Built, opts PBRSwatchOptions) (*scenem
 			if p.Material.AlphaMode == render3d.AlphaBlend {
 				blendParts = append(blendParts, baked)
 				continue
+			}
+
+			if name := p.MaterialExportName(); !seenFlattened[name] {
+				seenFlattened[name] = true
+				if maps := swatLostTextures(&p.Material); len(maps) > 0 {
+					rep.Flattened = append(rep.Flattened, SwatchFlattened{Material: name, Textures: maps})
+				}
 			}
 
 			if p.Material.DoubleSided {
@@ -370,12 +388,66 @@ func swatExtractEntry(m scenemodel.Material) swatEntry {
 		Y: float32(math.Max(0, float64(m.Emissive.Y))),
 		Z: float32(math.Max(0, float64(m.Emissive.Z))),
 	}
+	if m.EmissiveTexture != nil && m.EmissiveTexture.Image != nil {
+		avg := swatAverageSRGBImageLinear(m.EmissiveTexture.Image)
+		em = math3d.Vec3{X: em.X * avg.X, Y: em.Y * avg.Y, Z: em.Z * avg.Z}
+	}
+	metallic, roughness := float64(m.Metallic), float64(m.Roughness)
+	if m.MetallicRoughnessTexture != nil && m.MetallicRoughnessTexture.Image != nil {
+		g, b := swatAverageGB(m.MetallicRoughnessTexture.Image)
+		roughness *= g
+		metallic *= b
+	}
 	return swatEntry{
 		baseColor: bc,
-		metallic:  swatClamp01(float64(m.Metallic)),
-		roughness: swatClamp01(float64(m.Roughness)),
+		metallic:  swatClamp01(metallic),
+		roughness: swatClamp01(roughness),
 		emissive:  em,
 	}
+}
+
+// swatAverageGB returns the mean green and blue of a linear image, the roughness and the metalness of a glTF metallic-roughness map.
+func swatAverageGB(img image.Image) (g, b float64) {
+	r := img.Bounds()
+	if r.Empty() {
+		return 1, 1
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			g += float64(c.G) / 255
+			b += float64(c.B) / 255
+		}
+	}
+	n := float64(r.Dx() * r.Dy())
+	return g / n, b / n
+}
+
+// swatLostTextures names m's maps whose content a swatch cannot hold: all but those that are one color throughout, which the palette takes over whole or, for a normal or an occlusion map, change nothing.
+func swatLostTextures(m *scenemodel.Material) []string {
+	var lost []string
+	for _, t := range sceneuvsets.AllTextures(m) {
+		if tex := *t.Field; tex.Image == nil || !swatOneColor(tex.Image) {
+			lost = append(lost, t.Name+" map")
+		}
+	}
+	return lost
+}
+
+func swatOneColor(img image.Image) bool {
+	r := img.Bounds()
+	if r.Empty() {
+		return true
+	}
+	first := color.NRGBAModel.Convert(img.At(r.Min.X, r.Min.Y))
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if color.NRGBAModel.Convert(img.At(x, y)) != first {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func swatAverageSRGBImageLinear(img image.Image) math3d.Vec4 {

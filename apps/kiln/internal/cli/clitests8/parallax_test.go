@@ -11,11 +11,13 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -283,6 +285,96 @@ layers:
 		if len(l.Objects) != 0 {
 			t.Errorf("depth split lists objects %v", l.Objects)
 		}
+	}
+}
+
+// TestParallaxSplitDefaultsAndWarnings draws a scene of one deep object, which -split object puts whole into one layer, and the same object as a model file.
+func TestParallaxSplitDefaultsAndWarnings(t *testing.T) {
+	dir := t.TempDir()
+	scene := filepath.Join(dir, "block.scene.yaml")
+	if err := os.WriteFile(scene, []byte(`version: 4
+name: Block
+layers:
+  - name: main
+    objects:
+      - id: sun
+        "y": 3
+        rotX: -0.9
+        light: {kind: directional}
+      - id: block
+        scaleZ: 3
+        rotY: 0.5
+        mesh: box
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	model := filepath.Join(dir, "block.glb")
+	if code, stdout, stderr := clitest1.RunCapture(t, "export", "-o", model, scene); code != clicore.ExitOK {
+		t.Fatalf("export: exit %d\n%s%s", code, stdout, stderr)
+	}
+	run := func(args ...string) (clicore.ParallaxResult, parallax.Manifest) {
+		return runParallax(t, append([]string{"-size", "64x32", "-tile", "none", "-preview-steps", "0", "-o", filepath.Join(t.TempDir(), "o")}, args...)...)
+	}
+
+	doc, m := run(scene)
+	if m.Split != clicore.ParallaxSplitObject {
+		t.Errorf("a scene is split by %q", m.Split)
+	}
+	if !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
+		return d.Code == diag.CodeParallaxLayerEmpty && d.Severity == diag.Warning && strings.Contains(d.Message, "3 of 4") && strings.Contains(d.Fix, "-split depth")
+	}) {
+		t.Errorf("no warning of the three empty layers: %+v", doc.Diagnostics)
+	}
+
+	doc, m = run(model)
+	if m.Split != clicore.ParallaxSplitDepth {
+		t.Errorf("a model file is split by %q", m.Split)
+	}
+	if len(doc.Diagnostics) != 0 {
+		t.Errorf("diagnostics %+v", doc.Diagnostics)
+	}
+	for i, l := range m.Layers {
+		if l.Coverage == 0 || l.MeanDepth < l.Near || l.MeanDepth > l.Far || i > 0 && l.ScrollFactor >= m.Layers[i-1].ScrollFactor {
+			t.Errorf("layer %d: %+v", i, l)
+		}
+	}
+	if _, m = run("-split", "object", model); m.Split != clicore.ParallaxSplitObject {
+		t.Errorf("-split object of a model file splits by %q", m.Split)
+	}
+}
+
+// TestParallaxWarnsOfAFasterFartherLayer puts a deep object, whose front is nearer than all else, in a band behind a small one.
+func TestParallaxWarnsOfAFasterFartherLayer(t *testing.T) {
+	scene := filepath.Join(t.TempDir(), "deep.scene.yaml")
+	if err := os.WriteFile(scene, []byte(`version: 4
+name: Deep
+layers:
+  - name: main
+    objects:
+      - id: sun
+        "y": 3
+        rotX: -0.9
+        light: {kind: directional}
+      - id: deep
+        x: -2
+        posZ: -10
+        scaleZ: 20
+        mesh: box
+      - id: small
+        x: 2
+        posZ: -4
+        mesh: box
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc, m := runParallax(t, "-size", "64x32", "-distance", "20", "-bands", "15", "-tile", "none", "-preview-steps", "0", "-o", filepath.Join(t.TempDir(), "o"), scene)
+	if len(m.Layers) != 2 || m.Layers[1].ScrollFactor <= m.Layers[0].ScrollFactor {
+		t.Fatalf("layers %+v do not show the case", m.Layers)
+	}
+	if !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
+		return d.Code == diag.CodeParallaxLayerFaster && strings.Contains(d.Message, "layer-1.png")
+	}) {
+		t.Errorf("no warning: %+v", doc.Diagnostics)
 	}
 }
 

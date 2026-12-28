@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -375,5 +376,41 @@ func TestSwatchDeterminism(t *testing.T) {
 	}
 	if !bytes.Equal(png1, png2) {
 		t.Fatal("BakeSwatchGLBFile palette PNG output is not byte-deterministic")
+	}
+}
+
+func TestSwatchAveragesTexturesAndReportsThem(t *testing.T) {
+	built, _ := swatBuildFourMaterialScene()
+	checker := func(a, b color.NRGBA) *scenemodel.Texture {
+		img := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+		img.SetNRGBA(0, 0, a)
+		img.SetNRGBA(1, 0, b)
+		return &scenemodel.Texture{Name: "checker", Image: img}
+	}
+	flat := color.NRGBA{R: 128, G: 128, B: 255, A: 255}
+	m := &built.Drawables[0].Parts[0].Material
+	m.Name = "crate"
+	m.Metallic, m.Roughness = 1, 1
+	m.Emissive = math3d.Vec3{X: 1, Y: 1, Z: 1}
+	m.MetallicRoughnessTexture = checker(color.NRGBA{G: 255, A: 255}, color.NRGBA{G: 153, A: 255})
+	m.EmissiveTexture = checker(color.NRGBA{A: 255}, color.NRGBA{R: 255, A: 255})
+	m.NormalTexture = checker(flat, flat)
+
+	entry := swatExtractEntry(*m)
+	if entry.metallic != 0 || math.Abs(entry.roughness-0.8) > 1e-6 {
+		t.Errorf("metallic %v, roughness %v, want the map's means 0 and 0.8", entry.metallic, entry.roughness)
+	}
+	if entry.emissive != (math3d.Vec3{X: 0.5}) {
+		t.Errorf("emissive %v, want half red", entry.emissive)
+	}
+
+	_, _, rep, err := BakePBRSwatchBuilt(built, DefaultPBRSwatchOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The normal map is flat, so nothing of it is lost.
+	want := []SwatchFlattened{{Material: "crate", Textures: []string{"metallic-roughness map", "emissive map"}}}
+	if !reflect.DeepEqual(rep.Flattened, want) {
+		t.Errorf("flattened %+v, want %+v", rep.Flattened, want)
 	}
 }

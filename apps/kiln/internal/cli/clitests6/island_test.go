@@ -29,7 +29,6 @@ func TestIslandCLIJSONAndDeterminism(t *testing.T) {
 			"-height", "12",
 			"-resolution", "32",
 			"-islets", "2",
-			"-foliage", "0.5",
 			"-seed", "42",
 			"-o", outPath,
 			"-json",
@@ -56,8 +55,8 @@ func TestIslandCLIJSONAndDeterminism(t *testing.T) {
 	if resA.PeakHeight <= 0 || resA.Radius != 35 || resA.Islets != 2 || resA.Seed != 42 || resA.Output != outA {
 		t.Fatalf("unexpected island stats: %+v", resA)
 	}
-	if resA.PropCount <= 0 {
-		t.Fatalf("expected prop_count > 0, got %d", resA.PropCount)
+	if resA.PropCount != 0 {
+		t.Fatalf("prop_count = %d without -scene, though the .glb holds no props", resA.PropCount)
 	}
 	if resB.Vertices != resA.Vertices || resB.Triangles != resA.Triangles || resB.PeakHeight != resA.PeakHeight || resB.PropCount != resA.PropCount {
 		t.Fatalf("stats mismatch across deterministic runs: %+v vs %+v", resA, resB)
@@ -105,6 +104,9 @@ func TestIslandCLISceneBundleAndRender(t *testing.T) {
 	var doc climatops.IslandResult
 	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 		t.Fatalf("decode json: %v\n%s", err, out.String())
+	}
+	if doc.PropCount <= 0 {
+		t.Fatalf("expected prop_count > 0, got %d", doc.PropCount)
 	}
 	if doc.Scene != scenePath || len(doc.PropAssets) == 0 {
 		t.Fatalf("expected scene and prop assets, got scene=%q props=%v", doc.Scene, doc.PropAssets)
@@ -177,6 +179,7 @@ func TestIslandCLIUsageErrors(t *testing.T) {
 		{"gen", "kit", "island", "-o", validOut, "-height", "0"},
 		{"gen", "kit", "island", "-o", validOut, "-islets", "-1"},
 		{"gen", "kit", "island", "-o", validOut, "-foliage", "1.5"},
+		{"gen", "kit", "island", "-o", validOut, "-foliage", "0.5"},
 		{"gen", "kit", "island", "-o", validOut, "-scene", filepath.Join(dir, "bad.txt")},
 		{"gen", "kit", "island", "-o", validOut, "extra-arg"},
 	}
@@ -192,6 +195,52 @@ func TestIslandCLIUsageErrors(t *testing.T) {
 		}
 		if env.OK || env.Command != "gen" || env.Generator != "kit/island" || env.Error == "" {
 			t.Fatalf("args %v: unexpected JSON envelope %+v", args, env)
+		}
+	}
+}
+
+func TestIslandCLIScenesInOneFolderKeepTheirProps(t *testing.T) {
+	dir := t.TempDir()
+	generate := func(name, preset string) []string {
+		var out, errBuf bytes.Buffer
+		code := cliassetgraph.Run([]string{
+			"gen", "kit", "island", "-type", preset, "-resolution", "24", "-json",
+			"-o", filepath.Join(dir, name+".glb"), "-scene", filepath.Join(dir, name+".scene.yaml"),
+		}, bytes.NewReader(nil), &out, &errBuf)
+		if code != clicore.ExitOK {
+			t.Fatalf("island %s exited %d: %s", preset, code, errBuf.String())
+		}
+		var doc climatops.IslandResult
+		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc.PropAssets
+	}
+
+	props := generate("a", "tropical")
+	before := map[string][]byte{}
+	for _, p := range props {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[p] = b
+		if !strings.HasPrefix(filepath.Base(p), "a_") {
+			t.Errorf("prop file %s of a.scene.yaml does not start with a_", filepath.Base(p))
+		}
+	}
+	scene, err := os.ReadFile(filepath.Join(dir, "a.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(scene, []byte("a_tree_0.glb")) {
+		t.Error("a.scene.yaml does not use a_tree_0.glb")
+	}
+
+	generate("b", "nordic")
+	for p, want := range before {
+		if got, err := os.ReadFile(p); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("a second island changed %s of the first (%v)", filepath.Base(p), err)
 		}
 	}
 }
