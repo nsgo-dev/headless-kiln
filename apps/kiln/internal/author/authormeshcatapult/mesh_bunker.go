@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1102,12 +1103,12 @@ func (b *mbnkBuilder) GroundAndScaleY(shiftY, scaleY float64) {
 }
 
 func (b *mbnkBuilder) ToMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
-	}
+	})
 }
 
 // -----------------------------------------------------------------------------

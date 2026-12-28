@@ -277,7 +277,7 @@ func (b *bushMeshBuilder) AddVertex(pos, nrm [3]float64, uv [2]float64, sway, fl
 	})
 	b.uvs = append(b.uvs, math3d.Vec2{
 		X: float32(scenecore1.Clamp01(uv[0])),
-		Y: float32(scenecore1.Clamp01(uv[1])),
+		Y: float32(1 - scenecore1.Clamp01(uv[1])), // builders run V from a leaf's base to its tip, and an image has its base at the bottom, V = 1
 	})
 	b.colors = append(b.colors, math3d.Vec4{
 		X: float32(scenecore1.Clamp01(sway)),

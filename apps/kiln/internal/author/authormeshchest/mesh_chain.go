@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -224,12 +225,12 @@ func BuildMeshChain(opts MeshChainOptions) (*scenemodel.Built, MeshChainReport, 
 
 	parts := []scenemodel.Part{
 		{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: chainBuf.positions,
 				Normals:   chainBuf.normals,
 				UVs:       chainBuf.uvs,
 				Indices:   chainBuf.indices,
-			},
+			}),
 			MeshID:     0,
 			MaterialID: 0,
 			Material:   chainMat,
@@ -237,12 +238,12 @@ func BuildMeshChain(opts MeshChainOptions) (*scenemodel.Built, MeshChainReport, 
 	}
 	if len(mountBuf.positions) > 0 {
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: mountBuf.positions,
 				Normals:   mountBuf.normals,
 				UVs:       mountBuf.uvs,
 				Indices:   mountBuf.indices,
-			},
+			}),
 			MeshID:     1,
 			MaterialID: 1,
 			Material:   mountMat,

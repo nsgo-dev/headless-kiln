@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -374,19 +375,19 @@ func BuildMeshBeacon(opts MeshBeaconOptions) (*scenemodel.Built, MeshBeaconRepor
 			continue
 		}
 		matID := uint32(len(parts))
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.builder.positions,
 			Normals:   sp.builder.normals,
 			UVs:       sp.builder.uvs,
 			Indices:   sp.builder.indices,
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   sp.mat,
 		})
-		totalVerts += len(sp.builder.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(sp.builder.indices) / 3
 		pMin, pMax := mbcnComputeBounds(sp.builder.positions)
 		for k := 0; k < 3; k++ {

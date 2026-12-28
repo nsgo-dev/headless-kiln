@@ -595,7 +595,8 @@ func buildRiverWaterbody(norm normalizedWaterbodyOptions) ([]wbPartSpec, float64
 
 			idx := r*nCols + c
 			positions[idx] = math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}
-			uvs[idx] = math3d.Vec2{X: float32(u), Y: float32(vCoord)}
+			// V runs downstream and columns from the left bank to the right, so U runs from the right bank for the river to read unmirrored from above.
+			uvs[idx] = math3d.Vec2{X: float32(1 - u), Y: float32(vCoord)}
 			uv2s[idx] = math3d.Vec2{X: flowU, Y: flowV}
 			vcolors[idx] = math3d.Vec4{
 				X: float32(foam),
@@ -678,7 +679,7 @@ func buildRiverWaterbody(norm normalizedWaterbodyOptions) ([]wbPartSpec, float64
 
 				idx := r*bedNCols + c
 				bPos[idx] = math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}
-				bUV[idx] = math3d.Vec2{X: float32(u), Y: float32(vCoord)}
+				bUV[idx] = math3d.Vec2{X: float32(1 - u), Y: float32(vCoord)}
 				bUV2[idx] = math3d.Vec2{X: flowU, Y: flowV}
 				bCol[idx] = math3d.Vec4{
 					X: 0,

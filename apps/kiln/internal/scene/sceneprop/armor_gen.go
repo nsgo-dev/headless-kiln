@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -708,12 +709,11 @@ func BuildArmor(spec ArmorSpec) (*sceneclothedit1.Scene, ArmorStats, error) {
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
 		}
-		var vcols []math3d.Vec4
 		if spec.WindColors && len(sl.builder.vcol) == len(sl.builder.Pos) {
-			vcols = sl.builder.vcol
-			mesh.LinearColors = vcols
+			mesh.LinearColors = sl.builder.vcol
 			hasVertexColors = true
 		}
+		mesh = sceneuvupright.Mesh(mesh)
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, ArmorStats{}, fmt.Errorf("scene: armor %s %s tangents: %w", norm.piece, sl.name, err)
 		}
@@ -742,7 +742,7 @@ func BuildArmor(spec ArmorSpec) (*sceneclothedit1.Scene, ArmorStats, error) {
 			MeshID:       nextID,
 			MaterialID:   nextID,
 			Material:     mat,
-			VertexColors: vcols,
+			VertexColors: mesh.LinearColors,
 		})
 		matNames[nextID] = sl.name
 		usedMats = append(usedMats, sl.name)

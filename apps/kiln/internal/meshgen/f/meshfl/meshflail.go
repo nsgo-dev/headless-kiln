@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1381,18 +1382,18 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 		id := uint32(len(parts))
 		mat := mats[sub.name]
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,
 		})
 		matNames = append(matNames, mat.Name)
-		totalVerts += len(sub.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range sub.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

@@ -990,11 +990,15 @@ func (j *junctionMesh) sweepCurb(a, b *rnArm, path []rnPathPoint) []math3d.Vec3 
 		cum[i] = cum[i-1] + rnDist(pts[i], pts[i-1])
 	}
 	total := max(cum[len(cum)-1], 1e-9)
-	v0 := float64(a.ring().uv[colsA[0]].Y)
+	// V goes on from arm a's mouth the way its ribbon runs: back along an arm that starts here, whose columns on this side have U falling outward.
+	v0, dv := float64(a.ring().uv[colsA[0]].Y), ea.norm.uvScale/ea.norm.width
+	if ea.profile[colsA[nc-1]].U < ea.profile[colsA[0]].U {
+		dv = -dv
+	}
 	rows := make([][]uint32, len(pts))
 	for i := range pts {
 		row := make([]uint32, nc)
-		v := float32(v0 + cum[i]/ea.norm.width*ea.norm.uvScale)
+		v := float32(v0 + cum[i]*dv)
 		for c := range nc {
 			ppA, ppB := ea.profile[colsA[c]], eb.profile[colsB[c]]
 			uv := math3d.Vec2{X: float32(ppA.U), Y: v}

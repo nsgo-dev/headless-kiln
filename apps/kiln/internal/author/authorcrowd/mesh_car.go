@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1331,12 +1332,12 @@ func BuildMeshCar(opts MeshCarOptions) (*scenemodel.Built, MeshCarReport, error)
 		if len(sl.builder.pos) == 0 || len(sl.builder.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
 			Indices:   sl.builder.idx,
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

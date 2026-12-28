@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -393,12 +394,12 @@ func BuildMeshFactory(opts MeshFactoryOptions) (*scenemodel.Built, MeshFactoryRe
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.WithArea(sub.positions, sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   matDefs[s],

@@ -21,6 +21,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshhalberdCommand = &clikit.Command{
@@ -681,12 +682,12 @@ func mhlbBuildHalberd(opts mhlbOptions) (*scenemodel.Built, mhlbReport, error) {
 		}
 		id := uint32(len(sceneParts))
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: item.sm.positions,
 				Normals:   item.sm.normals,
 				UVs:       item.sm.uvs,
 				Indices:   authorwinding.FaceOutward(item.sm.positions, item.sm.normals, item.sm.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   item.mat,

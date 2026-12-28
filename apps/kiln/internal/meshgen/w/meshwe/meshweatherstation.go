@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -399,18 +400,18 @@ func mwstBuild(opts mwstOptions) (*scenemodel.Built, mwstReport, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.FaceOutward(sub.positions, sub.normals, sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mats[i],
 		})
 		matNames = append(matNames, mats[i].Name)
-		totalVerts += len(sub.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

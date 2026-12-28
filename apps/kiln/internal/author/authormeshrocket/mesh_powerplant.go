@@ -15,6 +15,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -436,18 +437,18 @@ func BuildPowerplant(opts MeshPowerplantOptions) (*scenemodel.Built, MeshPowerpl
 			Emissive:  spec.emissive,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   authorwinding.WithArea(sub.positions, sub.indices),
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   mat,
 		})
 		usedMats = append(usedMats, spec.name)
-		totalVerts += len(sub.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -456,19 +457,19 @@ func BuildMeshProjector(opts MeshProjectorOptions) (*scenemodel.Built, MeshProje
 		}
 		matID := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.sm.positions,
 				Normals:   sl.sm.normals,
 				UVs:       sl.sm.uvs,
 				Indices:   sl.sm.indices,
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   sl.mat,
 		})
 		matNames[matID] = sl.name
 		usedMats = append(usedMats, sl.name)
-		totalVerts += len(sl.sm.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sl.sm.indices) / 3
 		for _, v := range sl.sm.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

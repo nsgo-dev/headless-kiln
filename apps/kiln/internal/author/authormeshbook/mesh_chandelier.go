@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1556,12 +1557,12 @@ func BuildMeshChandelier(opts MeshChandelierOptions) (*scenemodel.Built, MeshCha
 		if len(sl.positions) == 0 || len(sl.indices) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.positions,
 			Normals:   sl.normals,
 			UVs:       sl.uvs,
 			Indices:   authorwinding.FaceOutward(sl.positions, sl.normals, sl.indices),
-		}
+		})
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
 			if px < bMin[0] {

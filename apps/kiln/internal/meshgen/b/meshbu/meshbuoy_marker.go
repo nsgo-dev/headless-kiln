@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1197,12 +1198,12 @@ type mbuymSubmesh struct {
 }
 
 func (m *mbuymSubmesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
 		Indices:   authorwinding.FaceOutward(m.pos, m.nrm, m.idx),
-	}
+	})
 }
 
 func (m *mbuymSubmesh) addVertex(p, n mbuymVec3, u, v float64) uint32 {

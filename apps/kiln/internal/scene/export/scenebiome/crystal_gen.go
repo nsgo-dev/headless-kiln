@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -878,12 +879,12 @@ func BuildCrystal(spec CrystalSpec) (*sceneclothedit1.Scene, CrystalStats, error
 		if len(sl.mesh.Pos) == 0 || len(sl.mesh.Idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.mesh.Pos,
 			Normals:   sl.mesh.Nrm,
 			UVs:       sl.mesh.Uv,
 			Indices:   sl.mesh.Idx,
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

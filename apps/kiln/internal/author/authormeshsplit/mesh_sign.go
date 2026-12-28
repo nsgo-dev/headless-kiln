@@ -14,6 +14,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -981,12 +982,12 @@ func (b *msgnBuilder) ToMesh() render3d.Mesh {
 		norm[i] = math3d.Vec3{X: float32(un[0]), Y: float32(un[1]), Z: float32(un[2])}
 		uv[i] = math3d.Vec2{X: float32(b.uvs[i][0]), Y: float32(b.uvs[i][1])}
 	}
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: pos,
 		Normals:   norm,
 		UVs:       uv,
 		Indices:   b.indices,
-	}
+	})
 }
 
 // --- Math, RNG, color & IO helpers ---

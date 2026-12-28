@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mtckgCommand builds the flap-gate, tripod and canopy-fullheight styles of kiln gen mesh turnstile, the models kiln gen mesh ticketgate made before it was merged into turnstile.
@@ -1223,12 +1224,12 @@ func mtckgBuild(opts mtckgOptions) (*scenemodel.Built, mtckgReport, error) {
 			Metallic:  spec.metallic,
 		}
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mat,

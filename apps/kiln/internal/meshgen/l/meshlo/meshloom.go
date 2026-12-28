@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1585,12 +1586,12 @@ func mlomBuild(opts mlomOptions) (*scenemodel.Built, mlomReport, error) {
 		}
 		id := uint32(len(sceneParts))
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(sp.mesh.positions, sp.mesh.normals, sp.mesh.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   sp.mat,

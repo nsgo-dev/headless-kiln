@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1342,12 +1343,12 @@ func mprgtBuildScene(opts mprgtOptions) (*scenemodel.Built, mprgtReport, error) 
 			continue
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
 				Indices:   sm.indices,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   mats[i],
@@ -1355,7 +1356,7 @@ func mprgtBuildScene(opts mprgtOptions) (*scenemodel.Built, mprgtReport, error) 
 		matNames = append(matNames, mats[i].Name)
 		nextID++
 
-		totalVerts += len(sm.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sm.indices) / 3
 		for _, v := range sm.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

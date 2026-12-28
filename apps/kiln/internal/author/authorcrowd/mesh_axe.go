@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1308,19 +1309,19 @@ func BuildMeshAxe(opts MeshAxeOptions) (*scenemodel.Built, MeshAxeReport, error)
 			bounds.Max[2] = math.Max(bounds.Max[2], float64(p.Z))
 		}
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.mesh.pos,
 				Normals:   sl.mesh.nrm,
 				UVs:       sl.mesh.uv,
 				Indices:   sl.mesh.idx,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
 		matNames[nextID] = sl.name
 		usedMats = append(usedMats, sl.name)
-		totalVerts += len(sl.mesh.pos)
+		totalVerts += len(sceneParts[len(sceneParts)-1].Mesh.Positions)
 		totalTris += len(sl.mesh.idx) / 3
 		nextID++
 	}

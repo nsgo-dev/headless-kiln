@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -273,19 +274,17 @@ func BuildMeshRock(opts MeshRockOptions) (*scenemodel.Built, MeshRockReport, err
 		AlphaMode: render3d.AlphaOpaque,
 	}
 
-	mesh := render3d.Mesh{
-		Positions: positions,
-		Normals:   normals,
-		UVs:       uvs,
-		Indices:   indices,
-	}
-	if cfg.moss > 0 {
-		mesh.LinearColors = slices.Clone(vcolors)
-	}
+	mesh := sceneuvupright.Mesh(render3d.Mesh{
+		Positions:    positions,
+		Normals:      normals,
+		UVs:          uvs,
+		Indices:      indices,
+		LinearColors: vcolors,
+	})
 
 	part := scenemodel.Part{
 		Mesh:         mesh,
-		VertexColors: vcolors,
+		VertexColors: slices.Clone(mesh.LinearColors),
 		MeshID:       0,
 		MaterialID:   0,
 		Material:     mat,
@@ -315,7 +314,7 @@ func BuildMeshRock(opts MeshRockOptions) (*scenemodel.Built, MeshRockReport, err
 		Detail:    cfg.detail,
 		Seed:      cfg.seed,
 		FlatShade: cfg.flatShade,
-		Vertices:  len(positions),
+		Vertices:  len(mesh.Positions),
 		Triangles: len(indices) / 3,
 		BoundsMin: mrckCleanVec3(bMin),
 		BoundsMax: mrckCleanVec3(bMax),

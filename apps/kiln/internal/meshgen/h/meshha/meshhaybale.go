@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -361,7 +362,7 @@ func mhybBuild(opts mhybOptions) (*scenemodel.Built, mhybReport, error) {
 			MaterialID: nextID,
 			Material:   mat,
 		})
-		totalVerts += len(s.builder.pos)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
@@ -1386,12 +1387,12 @@ func (b *mhybBuilder) groundAndScale(shiftY, scale float64) {
 }
 
 func (b *mhybBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   authorwinding.FaceOutward(b.pos, b.nrm, b.idx),
-	}
+	})
 }
 
 func (b *mhybBuilder) addBox(center, size [3]float64) {

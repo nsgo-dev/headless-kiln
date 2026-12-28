@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshbumpercarCommand = &clikit.Command{
@@ -597,18 +598,18 @@ func mbpcBuildBuilt(opts mbpcOptions) (*scenemodel.Built, mbpcReport, error) {
 			continue
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
 				Indices:   authorwinding.WithArea(sm.positions, sm.indices),
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   matDefs[i],
 		})
 		matNames = append(matNames, matDefs[i].Name)
-		totalVerts += len(sm.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

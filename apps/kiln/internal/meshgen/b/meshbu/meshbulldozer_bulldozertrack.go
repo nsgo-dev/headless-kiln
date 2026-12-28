@@ -22,6 +22,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mbldzCommand builds the high-drive, forestry and armored styles of kiln gen mesh bulldozer, the models kiln gen mesh bulldozertrack made before it was merged into bulldozer.
@@ -1655,12 +1656,12 @@ func mbldzBuildScene(opts mbldzOptions) (*scenemodel.Built, mbldzReport, error) 
 		if len(sp.mesh.pos) == 0 || len(sp.mesh.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.mesh.pos,
 			Normals:   sp.mesh.nrm,
 			UVs:       sp.mesh.uv,
 			Indices:   authorwinding.FaceOutward(sp.mesh.pos, sp.mesh.nrm, sp.mesh.idx),
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // macmpCommand builds the horizontal, belt-vertical and trailer styles of kiln gen mesh compressor, the models kiln gen mesh aircompressor made before it was merged into compressor.
@@ -1675,18 +1676,18 @@ func macmpBuild(opts macmpOptions) (*scenemodel.Built, macmpReport, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
 				Indices:   authorwinding.FaceOutward(e.mesh.positions, e.mesh.normals, e.mesh.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   e.mat,
 		})
 		matNames = append(matNames, e.mat.Name)
-		totalVerts += len(e.mesh.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

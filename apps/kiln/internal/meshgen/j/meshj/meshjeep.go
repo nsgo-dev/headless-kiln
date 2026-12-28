@@ -22,6 +22,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshjeepCommand = &clikit.Command{
@@ -2051,12 +2052,12 @@ func mjeepBuildScene(opts mjeepOptions) (*scenemodel.Built, mjeepReport, error) 
 		if len(sp.mesh.pos) == 0 || len(sp.mesh.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.mesh.pos,
 			Normals:   sp.mesh.nrm,
 			UVs:       sp.mesh.uv,
 			Indices:   authorwinding.WithArea(sp.mesh.pos, sp.mesh.idx),
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

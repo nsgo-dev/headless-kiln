@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -453,19 +454,19 @@ func BuildMeshBookshelf(opts MeshBookshelfOptions) (*scenemodel.Built, MeshBooks
 			Roughness: s.roughness,
 			Metallic:  s.metallic,
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: s.builder.positions,
 			Normals:   s.builder.normals,
 			UVs:       s.builder.uvs,
 			Indices:   s.builder.indices,
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   mat,
 		})
-		totalVerts += len(s.builder.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(s.builder.indices) / 3
 
 		pMin, pMax := mbksComputeBounds(s.builder.positions)

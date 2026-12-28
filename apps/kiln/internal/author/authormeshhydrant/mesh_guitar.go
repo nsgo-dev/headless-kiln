@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -375,12 +376,12 @@ func BuildMeshGuitar(opts MeshGuitarOptions) (*scenemodel.Built, MeshGuitarRepor
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: ms.sm.positions,
 				Normals:   ms.sm.normals,
 				UVs:       ms.sm.uvs,
 				Indices:   ms.sm.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material: scenemodel.Material{

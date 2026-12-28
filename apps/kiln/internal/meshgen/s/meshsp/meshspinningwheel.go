@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshspinningwheelCommand = &clikit.Command{
@@ -437,12 +438,12 @@ func mspwBuild(opts mspwOptions) (*scenemodel.Built, mspwReport, error) {
 			hasEmissive = true
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
 				Indices:   authorwinding.WithArea(s.mesh.positions, s.mesh.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material: scenemodel.Material{

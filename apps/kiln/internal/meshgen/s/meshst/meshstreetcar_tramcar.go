@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mtrmcCommand builds the modern-lowfloor, lisbon and doubledeck-pantograph styles of kiln gen mesh streetcar, the models kiln gen mesh tramcar made before it was merged into streetcar.
@@ -499,12 +500,12 @@ func mtrmcBuild(opts mtrmcOptions) (*scenemodel.Built, mtrmcReport, error) {
 		}
 		matNames = append(matNames, g.mat.Name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
 				Indices:   authorwinding.WithArea(g.mesh.positions, g.mesh.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   g.mat,

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -348,19 +349,19 @@ func BuildMeshCabinet(opts MeshCabinetOptions) (*scenemodel.Built, MeshCabinetRe
 				}
 			}
 			parts = append(parts, scenemodel.Part{
-				Mesh: render3d.Mesh{
+				Mesh: sceneuvupright.Mesh(render3d.Mesh{
 					Positions: b.pos,
 					Normals:   b.nrm,
 					UVs:       b.uv,
 					Indices:   b.idx,
-				},
+				}),
 				MeshID:     nextMeshID,
 				MaterialID: uint32(mi),
 				Material:   mats[mi],
 			})
 			nextMeshID++
 			usedMatFlags[mi] = true
-			totalVerts += len(b.pos)
+			totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 			totalTris += len(b.idx) / 3
 			totalParts++
 		}

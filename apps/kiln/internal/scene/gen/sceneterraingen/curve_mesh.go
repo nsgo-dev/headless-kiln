@@ -82,7 +82,8 @@ func BuildCurveMesh(spec scenescatter.CurveMeshSpec) (*sceneclothedit1.Scene, sc
 
 			positions = append(positions, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
 			normals = append(normals, math3d.Vec3{X: float32(n3[0]), Y: float32(n3[1]), Z: float32(n3[2])})
-			uvs = append(uvs, math3d.Vec2{X: float32(rv.U), Y: vCoord})
+			// V follows the curve and the profile runs counter-clockwise about it, so U runs against the profile for the faces to read unmirrored.
+			uvs = append(uvs, math3d.Vec2{X: float32(1 - rv.U), Y: vCoord})
 			if norm.VertexColorT {
 				vcolors = append(vcolors, math3d.Vec4{X: float32(t), Y: float32(rv.U), Z: 0, W: 1})
 			}

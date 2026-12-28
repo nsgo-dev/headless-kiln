@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -490,18 +491,18 @@ func mjskxBuild(opts mjskxOptions) (*scenemodel.Built, mjskxReport, error) {
 		}
 
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sm.positions,
 				Normals:   sm.normals,
 				UVs:       sm.uvs,
 				Indices:   sm.indices,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sm.material,
 		})
 		matNames = append(matNames, sm.material.Name)
-		totalVerts += len(sm.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sm.indices) / 3
 		nextID++
 	}

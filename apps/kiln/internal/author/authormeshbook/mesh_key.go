@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1295,12 +1296,12 @@ func BuildMeshKey(opts MeshKeyOptions) (*scenemodel.Built, MeshKeyReport, error)
 				finalMax[2] = nz
 			}
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
 			Indices:   sl.builder.idx,
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     uint32(i),

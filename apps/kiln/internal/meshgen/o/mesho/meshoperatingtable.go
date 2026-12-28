@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshoperatingtableCommand = &clikit.Command{
@@ -1266,17 +1267,17 @@ func moptBuild(opts moptOptions) (*scenemodel.Built, moptTblResult, error) {
 		}
 		id := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
 				Indices:   sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   mats[i],
 		})
-		totalVerts += len(sub.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(sub.indices) / 3
 		for _, v := range sub.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

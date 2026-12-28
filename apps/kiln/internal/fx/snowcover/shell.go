@@ -313,7 +313,7 @@ func (c *cover) assemble(owner int32, verts []vert, tris [][3]int32, next []int3
 		st.MaxThickness = math.Max(st.MaxThickness, depth)
 		sh.Positions[v] = c.world(vt.u, vt.v, vt.h+depth)
 		sh.Positions[n+v] = c.world(vt.u, vt.v, vt.h-sink)
-		sh.UVs[v] = [2]float64{vt.u, vt.v}
+		sh.UVs[v] = [2]float64{vt.u, -vt.v}
 		sh.UVs[n+v] = sh.UVs[v]
 	}
 	idx := make([]uint32, 0, 6*len(tris))

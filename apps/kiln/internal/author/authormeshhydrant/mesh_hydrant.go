@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -198,12 +199,12 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 	parts := make([]scenemodel.Part, 0, 2)
 	if len(body.positions) > 0 {
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: body.positions,
 				Normals:   body.normals,
 				UVs:       body.uvs,
 				Indices:   authorwinding.FaceOutward(body.positions, body.normals, body.indices),
-			},
+			}),
 			MeshID:     0,
 			MaterialID: 0,
 			Material:   bodyMat,
@@ -212,12 +213,12 @@ func BuildMeshHydrant(opts MeshHydrantOptions) (*scenemodel.Built, MeshHydrantRe
 	if len(caps.positions) > 0 {
 		matID := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: caps.positions,
 				Normals:   caps.normals,
 				UVs:       caps.uvs,
 				Indices:   authorwinding.FaceOutward(caps.positions, caps.normals, caps.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   capMat,

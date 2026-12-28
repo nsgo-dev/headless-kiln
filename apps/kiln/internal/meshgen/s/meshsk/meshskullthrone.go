@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -956,12 +957,12 @@ func msktBuildScene(opts msktOptions) (*scenemodel.Built, msktReport, error) {
 			hasEmissive = true
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: g.mesh.positions,
 				Normals:   g.mesh.normals,
 				UVs:       g.mesh.uvs,
 				Indices:   g.mesh.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   g.mat,

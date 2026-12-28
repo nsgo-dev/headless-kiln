@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshclimbingframeCommand = &clikit.Command{
@@ -287,12 +288,12 @@ func mclmfBuild(opts mclmfOptions) (*scenemodel.Built, mclmfReport, error) {
 			Metallic:  s.metal,
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: s.mesh.positions,
 				Normals:   s.mesh.normals,
 				UVs:       s.mesh.uvs,
 				Indices:   s.mesh.indices,
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   mat,

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -208,12 +209,12 @@ func BuildMeshPillar(opts MeshPillarOptions) (*scenemodel.Built, MeshPillarRepor
 	parts := make([]scenemodel.Part, 0, 2)
 	if len(shaft.positions) > 0 {
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: shaft.positions,
 				Normals:   shaft.normals,
 				UVs:       shaft.uvs,
 				Indices:   shaft.indices,
-			},
+			}),
 			MeshID:     0,
 			MaterialID: 0,
 			Material:   shaftMat,
@@ -222,12 +223,12 @@ func BuildMeshPillar(opts MeshPillarOptions) (*scenemodel.Built, MeshPillarRepor
 	if len(trim.positions) > 0 {
 		matID := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: trim.positions,
 				Normals:   trim.normals,
 				UVs:       trim.uvs,
 				Indices:   trim.indices,
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   trimMat,

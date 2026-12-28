@@ -20,6 +20,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshcementmixerCommand = &clikit.Command{
@@ -528,12 +529,12 @@ func mcmxrBuild(opts mcmxrOptions) (*scenemodel.Built, mcmxrReport, error) {
 			hasEmissive = true
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
 				Indices:   authorwinding.FaceOutward(def.sub.positions, def.sub.normals, def.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   def.mat,

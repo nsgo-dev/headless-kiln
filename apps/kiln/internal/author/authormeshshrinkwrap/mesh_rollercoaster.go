@@ -15,6 +15,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -383,12 +384,12 @@ func BuildMeshRollercoaster(opts MeshRollercoasterOptions) (*scenemodel.Built, M
 			hasEmissive = true
 		}
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: b.sub.positions,
 				Normals:   b.sub.normals,
 				UVs:       b.sub.uvs,
 				Indices:   authorwinding.FaceOutward(b.sub.positions, b.sub.normals, b.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   b.mat,

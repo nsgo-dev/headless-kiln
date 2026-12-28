@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1342,12 +1343,12 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 			Metallic:  spec.metallic,
 			Emissive:  spec.emissive,
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: buf.positions,
 			Normals:   buf.normals,
 			UVs:       buf.uvs,
 			Indices:   authorwinding.FaceOutward(buf.positions, buf.normals, buf.indices),
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     nextID,
@@ -1356,7 +1357,7 @@ func BuildMeshTower(opts MeshTowerOptions) (*scenemodel.Built, MeshTowerReport, 
 		})
 		matNames[nextID] = spec.name
 		usedMats = append(usedMats, spec.name)
-		totalVerts += len(buf.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

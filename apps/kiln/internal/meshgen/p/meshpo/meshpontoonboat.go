@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1439,12 +1440,12 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 		if spec.emissive.X > 0 || spec.emissive.Y > 0 || spec.emissive.Z > 0 {
 			hasEmissive = true
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sm.positions,
 			Normals:   sm.normals,
 			UVs:       sm.uvs,
 			Indices:   authorwinding.FaceOutward(sm.positions, sm.normals, sm.indices),
-		}
+		})
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
@@ -1459,7 +1460,7 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 			},
 		})
 		matNames = append(matNames, spec.name)
-		totalVerts += len(sm.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 

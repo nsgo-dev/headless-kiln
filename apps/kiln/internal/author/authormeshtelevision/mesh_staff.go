@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1253,12 +1254,12 @@ func BuildMeshStaff(opts MeshStaffOptions) (*scenemodel.Built, MeshStaffReport, 
 			bounds.Max[1] = max(bounds.Max[1], float64(p.Y))
 			bounds.Max[2] = max(bounds.Max[2], float64(p.Z))
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.buf.positions,
 			Normals:   sl.buf.normals,
 			UVs:       sl.buf.uvs,
 			Indices:   sl.buf.indices,
-		}
+		})
 		mat := scenemodel.Material{
 			Name:      sl.name,
 			BaseColor: sl.baseColor,

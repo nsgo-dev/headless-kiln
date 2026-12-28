@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mprsbCommand builds the brake, stamping-flywheel and hframe styles of kiln gen mesh press, the models kiln gen mesh pressbrake made before it was merged into press.
@@ -1914,12 +1915,12 @@ func mprsbBuild(opts mprsbOptions) (*scenemodel.Built, mprsbReport, error) {
 			hasEmissive = true
 		}
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
 				Indices:   e.sub.indices,
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   e.mat,

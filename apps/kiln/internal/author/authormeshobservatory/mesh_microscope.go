@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -485,19 +486,19 @@ func BuildMeshMicroscope(opts MeshMicroscopeOptions) (*scenemodel.Built, MeshMic
 		if len(bk.sm.indices) == 0 {
 			continue
 		}
-		totalVerts += len(bk.sm.positions)
 		matNames[nextID] = bk.name
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: bk.sm.positions,
 				Normals:   bk.sm.normals,
 				UVs:       bk.sm.uvs,
 				Indices:   authorwinding.FaceOutward(bk.sm.positions, bk.sm.normals, bk.sm.indices),
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   bk.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}

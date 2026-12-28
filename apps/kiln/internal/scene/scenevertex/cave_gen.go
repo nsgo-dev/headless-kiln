@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1266,12 +1267,12 @@ func buildTriplanarCaveMesh(rawPos []math3d.Vec3, rawIdx []uint32, uvScale float
 		}
 	}
 
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: positions,
 		Normals:   normals,
 		UVs:       uvs,
 		Indices:   indices,
-	}
+	})
 }
 
 // addOrientedBox adds a 6-face box centered at center with local orthonormal axes (right, up, fwd)
@@ -1641,12 +1642,12 @@ func BuildCave(spec CaveSpec) (*sceneclothedit1.Scene, CaveMetadata, error) {
 	if norm.cfg.hasTimber {
 		timberB := buildMineshaftTimbers(cf)
 		if len(timberB.Pos) > 0 && len(timberB.Idx) > 0 {
-			timberMesh := render3d.Mesh{
+			timberMesh := sceneuvupright.Mesh(render3d.Mesh{
 				Positions: timberB.Pos,
 				Normals:   timberB.Nrm,
 				UVs:       timberB.Uv,
 				Indices:   timberB.Idx,
-			}
+			})
 			if err := sceneuvpack.RegeneratePartTangents(&timberMesh); err != nil {
 				return nil, CaveMetadata{}, fmt.Errorf("scene: mineshaft timber tangents: %w", err)
 			}
@@ -1663,12 +1664,12 @@ func BuildCave(spec CaveSpec) (*sceneclothedit1.Scene, CaveMetadata, error) {
 	if norm.cfg.hasLavaStream {
 		lavaB := buildLavaChannel(cf)
 		if len(lavaB.Pos) > 0 && len(lavaB.Idx) > 0 {
-			lavaMesh := render3d.Mesh{
+			lavaMesh := sceneuvupright.Mesh(render3d.Mesh{
 				Positions: lavaB.Pos,
 				Normals:   lavaB.Nrm,
 				UVs:       lavaB.Uv,
 				Indices:   lavaB.Idx,
-			}
+			})
 			if err := sceneuvpack.RegeneratePartTangents(&lavaMesh); err != nil {
 				return nil, CaveMetadata{}, fmt.Errorf("scene: lava channel tangents: %w", err)
 			}

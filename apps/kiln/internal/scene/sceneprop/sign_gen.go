@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -549,12 +550,11 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 			UVs:       sl.builder.Uv,
 			Indices:   sl.builder.Idx,
 		}
-		var vcols []math3d.Vec4
 		if spec.WindColors && len(sl.builder.colors) == len(sl.builder.Pos) {
 			mesh.LinearColors = sl.builder.colors
-			vcols = sl.builder.colors
 			hasWindColors = true
 		}
+		mesh = sceneuvupright.Mesh(mesh)
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, SignStats{}, fmt.Errorf("scene: sign %s %s tangents: %w", norm.signType, sl.name, err)
 		}
@@ -575,7 +575,7 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 			MeshID:       nextID,
 			MaterialID:   nextID,
 			Material:     sl.mat,
-			VertexColors: vcols,
+			VertexColors: mesh.LinearColors,
 		})
 		matNames[nextID] = sl.name
 		usedMats = append(usedMats, sl.name)

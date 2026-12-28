@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -616,12 +617,12 @@ type mskiSubmesh struct {
 }
 
 func (m *mskiSubmesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: m.pos,
 		Normals:   m.norm,
 		UVs:       m.uv,
 		Indices:   m.idx,
-	}
+	})
 }
 
 func (m *mskiSubmesh) addVertex(p, n mskiVec3, u, v float64) uint32 {

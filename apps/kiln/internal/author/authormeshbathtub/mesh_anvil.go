@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1171,12 +1172,12 @@ func BuildMeshAnvil(opts MeshAnvilOptions) (*scenemodel.Built, MeshAnvilReport, 
 			bMax[2] = math.Max(bMax[2], float64(v.Z))
 		}
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.builder.pos,
 				Normals:   sl.builder.nrm,
 				UVs:       sl.builder.uv,
 				Indices:   sl.builder.idx,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material: scenemodel.Material{
@@ -1188,7 +1189,7 @@ func BuildMeshAnvil(opts MeshAnvilOptions) (*scenemodel.Built, MeshAnvilReport, 
 			},
 		})
 		usedMats = append(usedMats, sl.name)
-		totalVerts += len(sl.builder.pos)
+		totalVerts += len(sceneParts[len(sceneParts)-1].Mesh.Positions)
 		totalTris += len(sl.builder.idx) / 3
 		nextID++
 	}

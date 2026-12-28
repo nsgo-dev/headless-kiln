@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -793,12 +794,12 @@ func screwBuildMesh(cfg screwNormalizedOpts) (render3d.Mesh, ScrewReport) {
 		}
 	}
 
-	mesh := render3d.Mesh{
+	mesh := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: pos,
 		Normals:   nrm,
 		UVs:       uvs,
 		Indices:   b.indices,
-	}
+	})
 	screwEnsureTangents(&mesh)
 
 	rep := ScrewReport{

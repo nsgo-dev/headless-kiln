@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -240,7 +241,6 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 	totalVerts := 0
 	totalTris := 0
 	for _, b := range builders {
-		totalVerts += len(b.pos)
 		totalTris += len(b.idx) / 3
 		for _, p := range b.pos {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
@@ -279,6 +279,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 			MaterialID: meshID,
 			Material:   mats[i],
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		matNames = append(matNames, mats[i].Name)
 		meshID++
 	}
@@ -1059,12 +1060,12 @@ func (b *morrBuilder) scaleUniform(s float64) {
 }
 
 func (b *morrBuilder) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
 		Indices:   b.idx,
-	}
+	})
 }
 
 func (b *morrBuilder) addSphere(center [3]float64, radius float64, slices, stacks int) {

@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1436,18 +1437,18 @@ func mdblBuild(opts mdblOptions) (*scenemodel.Built, mdblBellResult, error) {
 		}
 		id := uint32(len(sceneParts))
 		sceneParts = append(sceneParts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sd.sub.positions,
 				Normals:   sd.sub.normals,
 				UVs:       sd.sub.uvs,
 				Indices:   authorwinding.FaceOutward(sd.sub.positions, sd.sub.normals, sd.sub.indices),
-			},
+			}),
 			MeshID:     id,
 			MaterialID: id,
 			Material:   sd.mat,
 		})
 		matNames = append(matNames, sd.mat.Name)
-		totalVerts += len(sd.sub.positions)
+		totalVerts += len(sceneParts[len(sceneParts)-1].Mesh.Positions)
 		totalTris += len(sceneParts[len(sceneParts)-1].Mesh.Indices) / 3
 	}
 

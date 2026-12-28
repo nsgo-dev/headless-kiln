@@ -931,7 +931,10 @@ func AddCurveCap(
 		wy := center3[1] + (fr.Right[1]*px2+fr.Up[1]*py2)*scale
 		wz := center3[2] + (fr.Right[2]*px2+fr.Up[2]*py2)*scale
 		u := (px2 - minX) / spanX
-		v := (py2 - minY) / spanY
+		if isStart {
+			u = (maxX - px2) / spanX // the start is seen from behind, with the profile's right on the left
+		}
+		v := (maxY - py2) / spanY
 		*positions = append(*positions, math3d.Vec3{X: float32(wx), Y: float32(wy), Z: float32(wz)})
 		*normals = append(*normals, capN32)
 		*uvs = append(*uvs, math3d.Vec2{X: float32(u), Y: float32(v)})

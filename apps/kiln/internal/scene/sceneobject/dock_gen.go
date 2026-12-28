@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1492,12 +1493,12 @@ func BuildDock(spec DockSpec) (*sceneclothedit1.Scene, DockStats, error) {
 			if len(sl.Pos) == 0 || len(sl.Idx) == 0 {
 				continue
 			}
-			mesh := render3d.Mesh{
+			mesh := sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.Pos,
 				Normals:   sl.Nrm,
 				UVs:       sl.Uv,
 				Indices:   sl.Idx,
-			}
+			})
 			if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 				return nil, DockStats{}, fmt.Errorf("scene: dock %s %s tangents: %w", norm.dockType, matDefs[sIdx].name, err)
 			}

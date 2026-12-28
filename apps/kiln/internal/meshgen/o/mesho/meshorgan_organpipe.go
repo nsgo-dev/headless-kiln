@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1755,12 +1756,12 @@ func morgpBuild(opts morgpOptions) (*scenemodel.Built, morgpReport, error) {
 			hasEmissive = true
 		}
 
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sl.mesh.positions,
 			Normals:   sl.mesh.normals,
 			UVs:       sl.mesh.uvs,
 			Indices:   sl.mesh.indices,
-		}
+		})
 		idx := uint32(len(parts))
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,

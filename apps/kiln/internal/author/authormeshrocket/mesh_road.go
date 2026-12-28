@@ -437,7 +437,7 @@ func mrodSweepStrip(buf *mrodMeshBuf, samples []mrodSample, profile []mrodProfil
 			pv := profile[k]
 			pos := s.pos.Add(s.right.Scale(pv.x)).Add(s.up.Scale(pv.y))
 			norm := s.right.Scale(pv.nx).Add(s.up.Scale(pv.ny)).Normalize(s.up)
-			buf.AddVertex(pos, norm, pv.u, vCoord)
+			buf.AddVertex(pos, norm, 1-pv.u, vCoord) // with V along the road, U runs against the profile for the faces to read unmirrored
 		}
 	}
 
@@ -470,8 +470,12 @@ func mrodAddRoadEndCaps(buf *mrodMeshBuf, samples []mrodSample, topProfile []mro
 		for k, pv := range topProfile {
 			pBot := s.pos.Add(s.right.Scale(pv.x)).Add(s.up.Scale(-thickness))
 			pTop := s.pos.Add(s.right.Scale(pv.x)).Add(s.up.Scale(pv.y))
-			botIdx[k] = buf.AddVertex(pBot, norm, pv.u, 0)
-			topIdx[k] = buf.AddVertex(pTop, norm, pv.u, 1)
+			u := pv.u
+			if isEnd {
+				u = 1 - u // the end is seen with the road's right on the left
+			}
+			botIdx[k] = buf.AddVertex(pBot, norm, u, 1)
+			topIdx[k] = buf.AddVertex(pTop, norm, u, 0)
 		}
 		for k := 0; k < nTop-1; k++ {
 			if !isEnd {
@@ -515,13 +519,15 @@ func mrodSweepBox(buf *mrodMeshBuf, samples []mrodSample, xMin, xMax, yMin, yMax
 	if !closed {
 		addBoxCap := func(s mrodSample, isEnd bool) {
 			norm := s.tangent.Scale(-1)
+			left, right := 0.0, 1.0
 			if isEnd {
 				norm = s.tangent
+				left, right = 1, 0 // the end is seen with the road's right on the left
 			}
-			bl := buf.AddVertex(s.pos.Add(s.right.Scale(xMin)).Add(s.up.Scale(yMin)), norm, 0, 0)
-			br := buf.AddVertex(s.pos.Add(s.right.Scale(xMax)).Add(s.up.Scale(yMin)), norm, 1, 0)
-			tr := buf.AddVertex(s.pos.Add(s.right.Scale(xMax)).Add(s.up.Scale(yMax)), norm, 1, 1)
-			tl := buf.AddVertex(s.pos.Add(s.right.Scale(xMin)).Add(s.up.Scale(yMax)), norm, 0, 1)
+			bl := buf.AddVertex(s.pos.Add(s.right.Scale(xMin)).Add(s.up.Scale(yMin)), norm, left, 1)
+			br := buf.AddVertex(s.pos.Add(s.right.Scale(xMax)).Add(s.up.Scale(yMin)), norm, right, 1)
+			tr := buf.AddVertex(s.pos.Add(s.right.Scale(xMax)).Add(s.up.Scale(yMax)), norm, right, 0)
+			tl := buf.AddVertex(s.pos.Add(s.right.Scale(xMin)).Add(s.up.Scale(yMax)), norm, left, 0)
 			if !isEnd {
 				buf.AddTri(bl, br, tr)
 				buf.AddTri(bl, tr, tl)
@@ -658,7 +664,7 @@ func BuildMeshRoad(opts MeshRoadOptions) (*scenemodel.Built, MeshRoadReport, err
 			Material:   curbMat,
 		})
 
-		totalVerts += len(curbBuf.positions)
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		totalTris += len(curbBuf.indices) / 3
 		cMin, cMax := mrodComputeBounds(curbBuf.positions)
 		bMin, bMax = mrodMergeBounds(bMin, bMax, cMin, cMax)

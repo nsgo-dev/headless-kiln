@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1283,12 +1284,12 @@ func mwnpBuild(opts mwnpOptions) (*scenemodel.Built, mwnpReport, error) {
 		}
 		e.sub.transform(offset, scale)
 		id := uint32(len(parts))
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: e.sub.positions,
 			Normals:   e.sub.normals,
 			UVs:       e.sub.uvs,
 			Indices:   authorwinding.FaceOutward(e.sub.positions, e.sub.normals, e.sub.indices),
-		}
+		})
 		mat := scenemodel.Material{
 			Name: e.spec.name,
 			BaseColor: math3d.Vec4{

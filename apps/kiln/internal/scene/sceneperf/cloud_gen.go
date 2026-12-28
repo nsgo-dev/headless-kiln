@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -674,13 +675,13 @@ func (b *cloudMeshBuilder) toRenderMesh() render3d.Mesh {
 	}
 	idx := make([]uint32, len(b.indices))
 	copy(idx, b.indices)
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions:    pos,
 		Normals:      nrm,
 		UVs:          uv,
 		LinearColors: col,
 		Indices:      idx,
-	}
+	})
 }
 
 // -----------------------------------------------------------------------------

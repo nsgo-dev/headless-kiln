@@ -23,6 +23,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshbandsawCommand = &clikit.Command{
@@ -1973,12 +1974,12 @@ func mbndsBuildScene(opts mbndsOptions) (*scenemodel.Built, mbndsReport, error) 
 		if len(sp.builder.pos) == 0 || len(sp.builder.idx) == 0 {
 			continue
 		}
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: sp.builder.pos,
 			Normals:   sp.builder.nrm,
 			UVs:       sp.builder.uv,
 			Indices:   authorwinding.FaceOutward(sp.builder.pos, sp.builder.nrm, sp.builder.idx),
-		}
+		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}

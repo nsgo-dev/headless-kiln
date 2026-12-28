@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshcheckoutCommand = &clikit.Command{
@@ -1367,21 +1368,21 @@ func mchkBuild(opts mchkOptions) (*scenemodel.Built, mchkReport, error) {
 		if len(sl.sm.indices) == 0 {
 			continue
 		}
-		totalVerts += len(sl.sm.positions)
 		totalTris += len(sl.sm.indices) / 3
 		matNames[nextID] = sl.name
 		matList = append(matList, sl.name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.sm.positions,
 				Normals:   sl.sm.normals,
 				UVs:       sl.sm.uvs,
 				Indices:   sl.sm.indices,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		nextID++
 	}
 

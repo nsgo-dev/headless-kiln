@@ -165,7 +165,8 @@ func TestArchCLIUVScale(t *testing.T) {
 		t.Error("-uv-scale 1 changed the output")
 	}
 	run("two.glb", "-uv-scale", "2")
-	uvs := func(name string) []math3d.Vec2 {
+	// Turning a face's UVs the right way round moves them by whole repeats of the texture, so the scale is that of the steps along its edges.
+	steps := func(name string) []math3d.Vec2 {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -177,18 +178,20 @@ func TestArchCLIUVScale(t *testing.T) {
 		var all []math3d.Vec2
 		for _, m := range doc.Meshes {
 			for _, p := range m.Primitives {
-				all = append(all, p.TexCoords0...)
+				for i := range p.Indices {
+					all = append(all, p.TexCoords0[p.Indices[i/3*3+(i+1)%3]].Sub(p.TexCoords0[p.Indices[i]]))
+				}
 			}
 		}
 		return all
 	}
-	a, b := uvs("plain.glb"), uvs("two.glb")
+	a, b := steps("plain.glb"), steps("two.glb")
 	if len(a) == 0 || len(a) != len(b) {
-		t.Fatalf("UV counts %d and %d", len(a), len(b))
+		t.Fatalf("edge counts %d and %d", len(a), len(b))
 	}
 	for i := range a {
 		if math.Abs(float64(a[i].X/2-b[i].X)) > 1e-5 || math.Abs(float64(a[i].Y/2-b[i].Y)) > 1e-5 {
-			t.Fatalf("UV %d = %v with -uv-scale 2, want half of %v", i, b[i], a[i])
+			t.Fatalf("edge %d steps %v in UV with -uv-scale 2, want half of %v", i, b[i], a[i])
 		}
 	}
 	var stdout, stderr bytes.Buffer

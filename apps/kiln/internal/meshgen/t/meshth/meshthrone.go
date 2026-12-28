@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 var MeshthroneCommand = clikit.WithStyles(&clikit.Command{
@@ -547,20 +548,20 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 				bMax[2] = z
 			}
 		}
-		totalVerts += len(sl.mesh.positions)
 		totalTris += len(sl.mesh.indices) / 3
 		matNames = append(matNames, sl.name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
 				Indices:   sl.mesh.indices,
-			},
+			}),
 			MeshID:     nextID,
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
+		totalVerts += len(parts[len(parts)-1].Mesh.Positions)
 		nextID++
 	}
 

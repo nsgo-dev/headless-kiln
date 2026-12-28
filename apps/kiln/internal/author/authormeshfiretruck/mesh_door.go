@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -203,19 +204,19 @@ func BuildMeshDoor(opts MeshDoorOptions) (*scenemodel.Built, MeshDoorReport, err
 	var bMin, bMax [3]float64
 
 	for i, e := range entries {
-		mesh := render3d.Mesh{
+		mesh := sceneuvupright.Mesh(render3d.Mesh{
 			Positions: e.mb.positions,
 			Normals:   e.mb.normals,
 			UVs:       e.mb.uvs,
 			Indices:   e.mb.indices,
-		}
+		})
 		parts = append(parts, scenemodel.Part{
 			Mesh:       mesh,
 			MeshID:     uint32(i),
 			MaterialID: uint32(i),
 			Material:   e.mat,
 		})
-		totalVerts += len(e.mb.positions)
+		totalVerts += len(mesh.Positions)
 		totalTris += len(e.mb.indices) / 3
 		pMin, pMax := mdorComputeBounds(e.mb.positions)
 		if !hasBounds {

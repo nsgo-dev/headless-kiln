@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 // mstsvCommand builds the biopod, cloning and hazmat styles of kiln gen mesh stasis, the models kiln gen mesh stasisvat made before it was merged into stasis.
@@ -524,12 +525,12 @@ func mstsvBuild(opts mstsvOptions) (*scenemodel.Built, mstsvReport, error) {
 		matID := uint32(len(parts))
 		matNames = append(matNames, e.mat.Name)
 		parts = append(parts, scenemodel.Part{
-			Mesh: render3d.Mesh{
+			Mesh: sceneuvupright.Mesh(render3d.Mesh{
 				Positions: e.sub.positions,
 				Normals:   e.sub.normals,
 				UVs:       e.sub.uvs,
 				Indices:   authorwinding.WithArea(e.sub.positions, e.sub.indices),
-			},
+			}),
 			MeshID:     matID,
 			MaterialID: matID,
 			Material:   e.mat,

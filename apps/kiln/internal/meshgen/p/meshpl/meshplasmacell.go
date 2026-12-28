@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
 
 const (
@@ -1045,12 +1046,12 @@ func (m *mplcSubmesh) addQuad(p0, p1, p2, p3 mplcVec3, u0, v0, u1, v1 float64) {
 }
 
 func (m *mplcSubmesh) toMesh() render3d.Mesh {
-	return render3d.Mesh{
+	return sceneuvupright.Mesh(render3d.Mesh{
 		Positions: m.pos,
 		Normals:   m.nrm,
 		UVs:       m.uv,
 		Indices:   m.idx,
-	}
+	})
 }
 
 func mplcAddYawBox(m *mplcSubmesh, center, size mplcVec3, yaw float64) {

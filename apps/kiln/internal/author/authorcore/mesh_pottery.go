@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1098,12 +1099,12 @@ func (b *mpotMeshBuilder) ToMesh() render3d.Mesh {
 		nrm[i] = math3d.Vec3{X: float32(n[0]), Y: float32(n[1]), Z: float32(n[2])}
 		uvs[i] = math3d.Vec2{X: float32(uv[0]), Y: float32(uv[1])}
 	}
-	m := render3d.Mesh{
+	m := sceneuvupright.Mesh(render3d.Mesh{
 		Positions: pos,
 		Normals:   nrm,
 		UVs:       uvs,
 		Indices:   b.indices,
-	}
+	})
 	mpotComputeTangents(&m)
 	return m
 }
