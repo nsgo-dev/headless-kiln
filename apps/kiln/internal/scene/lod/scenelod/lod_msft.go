@@ -18,7 +18,7 @@ type GLBLODChain struct {
 	Levels []string `json:"levels,omitempty"`
 	// Dropped is the first level the node draws nothing at, or 0 when it draws at every level.
 	Dropped int `json:"dropped,omitempty"`
-	// Under is the node of the file's first drawable chain whose levels hold this chain's as children, so an MSFT_lod importer switches the two together: face decals lying on the body. Such a chain has no MSFT_lod of its own, and NSGo Game, which draws no child of an alternate, draws its finest level at every distance.
+	// Under is the node of the file's first drawable chain whose levels hold this chain's as children, so an importer of MSFT_lod, NSGo Game among them, switches the two together: face decals lying on the body. Such a chain has no MSFT_lod of its own.
 	Under string `json:"under,omitempty"`
 }
 

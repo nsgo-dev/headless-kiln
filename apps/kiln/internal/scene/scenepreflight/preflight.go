@@ -124,7 +124,7 @@ func RunPreflight(b *scenemodel.Built, profile PreflightProfile) (PreflightRepor
 	matReport := scenelod.ListMaterials(b)
 	var visibleMeshes []render3d.Mesh
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -383,7 +383,7 @@ func checkPreflightTextureSize(b *scenemodel.Built, budget PreflightBudget) Pref
 		}
 	}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -432,7 +432,7 @@ func checkPreflightUnappliedTransforms(b *scenemodel.Built) PreflightCheck {
 	negDetNodes := 0
 
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		hasRigid := false
@@ -507,7 +507,7 @@ func checkPreflightUV0Present(b *scenemodel.Built) PreflightCheck {
 	totalParts := 0
 	missingParts := 0
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -543,7 +543,7 @@ func checkPreflightUV0Bounds(b *scenemodel.Built) PreflightCheck {
 	oobTris := 0
 	hasAnyUV := false
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -663,7 +663,7 @@ func checkPreflightSkinWeights(b *scenemodel.Built, budget PreflightBudget) Pref
 	badJointIdxVerts := 0
 
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || d.Skin == nil {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || d.Skin == nil {
 			continue
 		}
 		jointCount := len(d.Skin.Joints)
@@ -750,7 +750,7 @@ func checkPreflightBoneCount(b *scenemodel.Built, budget PreflightBudget) Prefli
 	bones := 0
 	seenSkin := map[*scenemodel.Skin]bool{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || d.Skin == nil {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || d.Skin == nil {
 			continue
 		}
 		if !seenSkin[d.Skin] {

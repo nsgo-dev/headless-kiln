@@ -859,7 +859,7 @@ func variantsKey(p *scenemodel.Part) string {
 }
 
 // joinPartsByMaterial concatenates compatible rigid parts sharing a MaterialID:
-// first within each drawable, then across static un-animated rigid drawables.
+// first within each drawable, then across static un-animated rigid drawables, leaving out those that switch level with another node (LODGroupDrawables).
 func JoinPartsByMaterial(b *scenemodel.Built) {
 	if b == nil {
 		return
@@ -923,13 +923,14 @@ func JoinPartsByMaterial(b *scenemodel.Built) {
 		pi int
 	}
 
+	grouped := LODGroupDrawables(b)
 	groups := map[crossKey][]partRef{}
 	var groupOrder []crossKey
 	for di, d := range b.Drawables {
 		if d == nil || d.Node == nil || !d.Node.EffectiveVisible() || !d.Node.EffectiveEnabled() {
 			continue
 		}
-		if d.Skin != nil || d.MorphTargetNames() != nil || HasAnimatedAncestor(d.Node, anim) {
+		if d.Skin != nil || d.MorphTargetNames() != nil || grouped[d] || HasAnimatedAncestor(d.Node, anim) {
 			continue
 		}
 		ds := drawSettingsKey{d.Shadow, d.VisibilityRange, d.ExtraCullMargin, d.SkipOcclusion}

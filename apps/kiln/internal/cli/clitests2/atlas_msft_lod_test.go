@@ -78,7 +78,7 @@ func TestAtlasCLIKeepsMSFTLODs(t *testing.T) {
 				t.Fatalf("atlas wrote chains %v coverage %v (MSFT_lod %v), want Board's 2 levels as MSFT_lod at [0.4 0]", tris, cov, isMSFT)
 			}
 
-			sc, ds, _, err := cliuv.LoadAtlasInput(out)
+			sc, ds, err := cliuv.LoadAtlasInput(out)
 			if err != nil || sc == nil {
 				t.Fatalf("load %s: %v %v", out, err, ds)
 			}

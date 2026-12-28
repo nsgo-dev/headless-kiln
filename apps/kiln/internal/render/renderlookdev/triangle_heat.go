@@ -41,7 +41,7 @@ func RenderTriangleHeat(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 	const nearEps = float32(1e-4)
 	drewAny := false
 	for di, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

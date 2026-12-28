@@ -25,7 +25,7 @@ type FbxGroup struct {
 func FbxGroups(b *scenemodel.Built) []FbxGroup {
 	var out []FbxGroup
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		rigid := FbxGroup{D: d}

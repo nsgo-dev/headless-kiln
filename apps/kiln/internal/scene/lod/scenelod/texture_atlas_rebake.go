@@ -61,6 +61,7 @@ func JoinSkinnedParts(b *scenemodel.Built) {
 	joints := map[*scene3d.Node]bool{}
 	groups := map[key][]partRef{}
 	var order []key
+	grouped := LODGroupDrawables(b)
 	for di, d := range b.Drawables {
 		if d == nil || d.Skin == nil {
 			continue
@@ -68,7 +69,7 @@ func JoinSkinnedParts(b *scenemodel.Built) {
 		for _, j := range d.Skin.Joints {
 			joints[j] = true
 		}
-		if d.Node == nil || d.Skin.WorldSpace || d.Skin.Drawable != nil || d.MorphTargetNames() != nil || !d.Node.EffectiveVisible() || !d.Node.EffectiveEnabled() {
+		if grouped[d] || d.Node == nil || d.Skin.WorldSpace || d.Skin.Drawable != nil || d.MorphTargetNames() != nil || !d.Node.EffectiveVisible() || !d.Node.EffectiveEnabled() {
 			continue
 		}
 		rep := d.Skin

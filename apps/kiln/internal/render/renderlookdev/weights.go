@@ -63,7 +63,7 @@ func RenderSkinWeights(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH in
 	drewAny := false
 
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

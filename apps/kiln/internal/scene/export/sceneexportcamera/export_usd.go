@@ -136,7 +136,7 @@ func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir s
 		return x
 	}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		var rigid, skinned []int

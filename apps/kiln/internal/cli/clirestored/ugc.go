@@ -117,7 +117,7 @@ func defineUGC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		data := fixed
 		if strings.EqualFold(filepath.Ext(out), ".fbx") {
-			sc, lds, err := climesh.LoadUnpackedGLB(strings.TrimSuffix(out, filepath.Ext(out))+".glb", fixed)
+			sc, lds, err := climesh.LoadGLBAt(strings.TrimSuffix(out, filepath.Ext(out))+".glb", fixed)
 			if err != nil || sc == nil || sc.Built == nil || diag.HasErrors(lds) {
 				doc.Diagnostics = append(doc.Diagnostics, lds...)
 				if err == nil {

@@ -367,7 +367,7 @@ type scBVH struct {
 func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 	var tris []scTri
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {

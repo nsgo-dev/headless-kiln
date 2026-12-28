@@ -126,6 +126,7 @@ func TestTakeLODLevelsKeepsLevelMaterialAndMorphs(t *testing.T) {
 	if err := d.SetMorphWeights([]float32{0.5}); err != nil {
 		t.Fatal(err)
 	}
+	ratios := scenelod.LODRatios(b.Drawables[0])
 	chain := takeChain(t, b, 2)
 	lv := chain[1]
 	if p := lv.Parts[0]; p.MaterialID != 2 || p.Material.Name != "Card" {
@@ -141,7 +142,7 @@ func TestTakeLODLevelsKeepsLevelMaterialAndMorphs(t *testing.T) {
 	if w := d.MorphWeights(); !slices.Equal(w, []float32{0.5}) {
 		t.Errorf("finest weights %v, want [0.5] kept", w)
 	}
-	if err := scenelod.PutLODLevels(b, chain); err != nil {
+	if err := scenelod.PutLODLevels(b, chain, ratios); err != nil {
 		t.Fatal(err)
 	}
 	lods := d.Parts[0].LODs
@@ -200,11 +201,12 @@ func TestTakeLODLevelsSplit(t *testing.T) {
 	}}}}
 	d := b.Drawables[0]
 	before := partLevels(d)
+	ratios := scenelod.LODRatios(b.Drawables[0])
 	chain := takeChain(t, b, 3)
 	if got, want := levelParts(chain), []string{"Board 1:16 2:14", "Board_LOD1 2:8 1:6 1:4", "Board_LOD2 2:2"}; !slices.Equal(got, want) {
 		t.Errorf("took out %q, want %q", got, want)
 	}
-	if err := scenelod.PutLODLevels(b, chain); err != nil {
+	if err := scenelod.PutLODLevels(b, chain, ratios); err != nil {
 		t.Fatal(err)
 	}
 	if got := partLevels(d); !slices.Equal(got, before) {
@@ -251,6 +253,7 @@ func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 		{Mesh: fine, MeshID: 1, Skin: weigh(fine, 1)},
 		{Mesh: coarse, MeshID: 2, Skin: weigh(coarse, 2), SkinJoints: []int{0, 2}},
 	}}}}}}
+	ratios := scenelod.LODRatios(b.Drawables[0])
 	chain := takeChain(t, b, 2)
 	lv := chain[1]
 	if b.Drawables[0].Skin != skin || !slices.Equal(lv.Skin.Joints, []*scene3d.Node{joints[0], joints[2]}) || lv.Skin.Name != "rig_LOD1" {
@@ -259,7 +262,7 @@ func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 	if js := lv.Parts[0].Skin.Joints[0]; js[0] != 1 {
 		t.Errorf("the level is weighted to joint %d of its skin, want 1", js[0])
 	}
-	if err := scenelod.PutLODLevels(b, chain); err != nil {
+	if err := scenelod.PutLODLevels(b, chain, ratios); err != nil {
 		t.Fatal(err)
 	}
 	if l := b.Drawables[0].Parts[0].LODs[1]; !slices.Equal(l.SkinJoints, []int{0, 2}) || l.Skin.Joints[0][0] != 2 {
@@ -304,10 +307,84 @@ func TestTakeLODLevelsKeepsExtraMorphs(t *testing.T) {
 		}
 	}
 	// Taken out again, the extra part still has them.
-	if err := scenelod.PutLODLevels(b, taken); err != nil {
+	if err := scenelod.PutLODLevels(b, taken, nil); err != nil {
 		t.Fatal(err)
 	}
 	if again := takeChain(t, b, 2)[1]; len(again.Parts) != 2 || len(again.MorphTargets(1)) != 1 || again.MorphTargets(1)[0].Positions[0].Z != 3 {
 		t.Errorf("put back and took out %q, want the extra part with its lift by 3", levelParts([]*scenemodel.Drawable{again}))
+	}
+}
+
+// TestTakeLODLevelsKeepsOwn checks that what a level has of its own survives a round trip through TakeLODLevels and PutLODLevels: the node it stands at, its material variants, the weights it is posed with, its thresholds and what LODNodes says of it.
+func TestTakeLODLevelsKeepsOwn(t *testing.T) {
+	root := scene3d.NewNode("root")
+	n, own := scene3d.NewNode("Board"), scene3d.NewNode("Board_LOD1")
+	own.SetPosition(math3d.Vec3{X: 3})
+	for _, c := range []*scene3d.Node{n, own} {
+		if err := root.AddChild(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	red := scenemodel.Material{Name: "Red"}
+	fine, coarse, card := gridMesh(4, 1, 1, 1), gridMesh(2, 1, 1, 1), gridMesh(1, 1, 1, 1)
+	shared := []scenemodel.PartVariant{{Variant: 0, Material: red, MaterialID: 3}}
+	mine := []scenemodel.PartVariant{{Variant: 1, Material: red, MaterialID: 3}}
+	d := &scenemodel.Drawable{Node: n, Object: "Board", Parts: []scenemodel.Part{{Mesh: fine, MeshID: 1, MaterialID: 1, Material: scenemodel.Material{Name: "Wood"}, Variants: shared, LODs: []scenemodel.PartLOD{
+		{Mesh: fine, MeshID: 1, MinScreenRatio: 0.5},
+		{Mesh: coarse, MeshID: 2, MinScreenRatio: 0.2, Variants: mine},
+		{Mesh: card, MeshID: 3, Variants: []scenemodel.PartVariant{}},
+	}}}}
+	d.LODNodes = []scenemodel.LODNode{{}, {Node: own, Extras: []byte(`{"tag":1}`), MeshName: "Cube.003"}, {}}
+	b := &scenemodel.Built{Objects: map[string]*scene3d.Node{"Board": n}, Drawables: []*scenemodel.Drawable{d}}
+	for k, m := range []render3d.Mesh{fine, coarse, card} {
+		targets := []scenemodel.MorphTarget{{Name: "lift", Positions: slices.Repeat([]math3d.Vec3{{Z: 1}}, len(m.Positions))}}
+		var err error
+		if k == 0 {
+			err = d.SetMorphTargets(0, targets)
+		} else {
+			err = d.SetLODMorphTargets(0, k, targets)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.SetMorphWeights([]float32{0.25}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetLODMorphWeights(1, []float32{0.75}); err != nil {
+		t.Fatal(err)
+	}
+	ratios := scenelod.LODRatios(d)
+	if !slices.Equal(ratios, []float32{0.5, 0.2, 0}) {
+		t.Fatalf("ratios %v, want those of the levels", ratios)
+	}
+	chain := takeChain(t, b, 3)
+	if chain[1].Node != own || chain[2].Node == own || chain[2].Node == n {
+		t.Errorf("levels stand at %q and %q, want the one with a node of its own there", chain[1].Node.Name, chain[2].Node.Name)
+	}
+	if w := chain[1].MorphWeights(); !slices.Equal(w, []float32{0.75}) {
+		t.Errorf("level 1 is posed with %v, want its own [0.75]", w)
+	}
+	if v := chain[1].Parts[0].Variants; len(v) != 1 || v[0].Variant != 1 || len(chain[2].Parts[0].Variants) != 0 {
+		t.Errorf("levels have variants %+v and %+v, want variant 1 and none", v, chain[2].Parts[0].Variants)
+	}
+	if err := scenelod.PutLODLevels(b, chain, ratios); err != nil {
+		t.Fatal(err)
+	}
+	lods := d.Parts[0].LODs
+	if got := scenelod.LODRatios(d); !slices.Equal(got, ratios) {
+		t.Errorf("put back ratios %v, want %v", got, ratios)
+	}
+	if len(lods) != 3 || len(lods[1].Variants) != 1 || lods[1].Variants[0].Variant != 1 || lods[2].Variants == nil || len(lods[2].Variants) != 0 {
+		t.Fatalf("put back %+v, want level 1 with its variant and level 2 without any", lods)
+	}
+	if ln := d.LODNodes; len(ln) != 3 || ln[1].Node != own || string(ln[1].Extras) != `{"tag":1}` || ln[1].MeshName != "Cube.003" {
+		t.Errorf("put back nodes %+v, want level 1's own", ln)
+	}
+	if w := d.LODMorphWeights(1); !slices.Equal(w, []float32{0.75}) {
+		t.Errorf("put back weights %v, want level 1's own [0.75]", w)
+	}
+	if w := d.MorphWeights(); !slices.Equal(w, []float32{0.25}) {
+		t.Errorf("finest weights %v, want [0.25] kept", w)
 	}
 }
