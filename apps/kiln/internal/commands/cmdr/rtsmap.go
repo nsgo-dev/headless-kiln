@@ -25,7 +25,7 @@ import (
 // RtsmapCommand writes the NSGo Game RTS grid, fog and minimap of a 3D level.
 var RtsmapCommand = &clikit.Command{
 	Name:    "rtsmap",
-	Args:    "<level.glb|scene.yaml>",
+	Args:    "<level.glb|.gltf|.obj|.stl|scene.yaml>",
 	Summary: "Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels and ramps, start and resource locations and vision blockers, written as an rts.Map, its pkg/fog snapshot, a top-down minimap and optionally a Tiled map",
 	Define:  rtsmapDefine,
 }

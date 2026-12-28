@@ -24,7 +24,7 @@ import (
 
 var WireCommand = &cliassemble2.Command{
 	Name:    "wire",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Convert mesh edges into 3D wireframe struts, trusses and cages",
 	Define:  defineWire,
 }

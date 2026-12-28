@@ -23,7 +23,7 @@ import (
 
 var MatopsCommand = &cliassemble2.Command{
 	Name:    "matops",
-	Args:    "merge <model.glb> | assign <model.glb>",
+	Args:    "merge|assign <model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Merge duplicate GLB material slots, or assign parts another material; to join parts that share a material into fewer draw calls use kiln glbopt, and to bake different materials into one use kiln swatch for flat colors or kiln atlas for textures",
 	Define:  defineMatOps,
 }

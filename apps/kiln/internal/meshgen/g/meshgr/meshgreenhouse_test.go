@@ -113,7 +113,7 @@ func TestMeshGreenhouseCLIUsageErrors(t *testing.T) {
 		{"bad-width", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-width", "0"}, ExitUsage},
 		{"bad-depth", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-depth", "-2"}, ExitUsage},
 		{"bad-height", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"bad-style", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad-style", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-style", "unknown"}, ExitUsage},
 		{"bad-color", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-frame-color", "nothex"}, ExitFailed},
 	}
 	for _, tc := range cases {

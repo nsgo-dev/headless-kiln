@@ -13,7 +13,7 @@ import (
 
 var MeshshadowCommand = &clikit.Command{
 	Name:    "meshshadow",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Generate a single-draw-call GPU shadow-caster and depth-prepass proxy GLB",
 	Define:  mshdwDefine,
 }

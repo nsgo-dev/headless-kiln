@@ -24,7 +24,7 @@ import (
 
 var bisectCommand = &cliassemble2.Command{
 	Name:    "bisect",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping",
 	Define:  defineBisect,
 }

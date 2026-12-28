@@ -25,7 +25,7 @@ import (
 
 var QuadremeshCommand = &cliassemble2.Command{
 	Name:    "quadremesh",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Retopologize a mesh into quad-dominant faces along a smooth cross field (Blender QuadriFlow remesh)",
 	Define:  defineQuadRemesh,
 }

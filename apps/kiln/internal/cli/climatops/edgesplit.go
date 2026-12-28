@@ -24,7 +24,7 @@ import (
 
 var EdgesplitCommand = &cliassemble2.Command{
 	Name:    "edgesplit",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents",
 	Define:  defineEdgeSplit,
 }

@@ -24,7 +24,7 @@ import (
 
 var SmoothCommand = &cliassemble2.Command{
 	Name:    "smooth",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams",
 	Define:  defineSmooth,
 }

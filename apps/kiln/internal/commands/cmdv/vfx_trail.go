@@ -109,7 +109,7 @@ func vfxRunTrail(a *clikit.IO, set map[string]bool, vfxType string, arcDeg, twis
 	if strings.TrimSpace(t.points) != "" {
 		pts, err := scenevfx.ParseTrailPoints(t.points)
 		if err != nil {
-			return err
+			return clikit.Usagef("-points: %v", err)
 		}
 		spec.Points = pts
 	}

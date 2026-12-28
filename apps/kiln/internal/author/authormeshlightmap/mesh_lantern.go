@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -174,7 +175,7 @@ func mlntNormalizeOptions(opts MeshLanternOptions) (mlntNormalizedOpts, error) {
 	switch style {
 	case MeshLanternMedieval, MeshLanternPaper, MeshLanternStone, MeshLanternHurricane, MeshLanternWall:
 	default:
-		return mlntNormalizedOpts{}, fmt.Errorf("gen mesh lantern: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshLanternStyleNames(), ", "))
+		return mlntNormalizedOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshLanternStyleNames(), ", "), opts.Style)
 	}
 
 	h := opts.Height

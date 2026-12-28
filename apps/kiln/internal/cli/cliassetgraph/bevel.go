@@ -24,7 +24,7 @@ import (
 
 var bevelCommand = &cliassemble2.Command{
 	Name:    "bevel",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals",
 	Define:  defineBevel,
 }

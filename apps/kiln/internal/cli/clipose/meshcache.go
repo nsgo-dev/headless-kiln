@@ -20,7 +20,7 @@ import (
 var MeshcacheCommand = &cliassemble2.Command{
 	Name:    "meshcache",
 	OutExts: []string{".glb", ".pc2", ".mdd"},
-	Args:    "apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "apply|export <model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD",
 	Define:  defineMeshCache,
 }

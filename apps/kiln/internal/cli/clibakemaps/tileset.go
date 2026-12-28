@@ -179,7 +179,7 @@ func LoadTilesetKit(dir string, cellMetres float64) (*TilesetKit, []diag.Diagnos
 	for _, p := range tileset.Pieces {
 		path := tilesetPiecePath(dir, p.String())
 		if path == "" {
-			return nil, nil, clicore.Usagef("%s has no %s piece: add %s.glb (or .gltf, .cad.yaml, .sculpt.yaml, .obj, .stl)", dir, p, p)
+			return nil, nil, clicore.Usagef("%s has no %s piece: add %s.glb (or .gltf, .cad.yaml, .sculpt.yaml, .obj, .stl), which has %s", dir, p, p, tilesetFacing[p])
 		}
 		parts, clip, ok, err := load(path, p)
 		if err != nil {
@@ -419,6 +419,23 @@ func TilesetPlace(parts []scenemodel.Part, pl tileset.Placement, cellMetres floa
 		}
 	}
 	return out, nil
+}
+
+// tilesetFacing is how each piece of a kit is turned: the sides of its cell the terrain ends on.
+var tilesetFacing = map[tileset.Piece]string{
+	tileset.Center: "no border",
+	tileset.Edge:   "its border along the north side",
+	tileset.Outer:  "the convex corner with borders along north and east",
+	tileset.Inner:  "the concave notch at the north-east corner",
+}
+
+// TilesetFacings lists the pieces of a kit with their facings for the help of kiln tileset.
+func TilesetFacings() string {
+	var list []string
+	for _, p := range tileset.Pieces {
+		list = append(list, p.String()+" has "+tilesetFacing[p])
+	}
+	return strings.Join(list, ", ")
 }
 
 // tilesetOpenSides returns parts without the faces a piece has on the sides of its cell where the terrain carries on into the neighbouring cell. A kit modelled as closed blocks has them, and once pieces are turned and moved onto each other's quarters they would stand as walls across open ground; the sides the piece borders keep theirs, which are the cliffs.

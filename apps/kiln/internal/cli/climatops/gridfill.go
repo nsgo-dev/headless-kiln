@@ -13,7 +13,7 @@ import (
 
 var GridfillCommand = &cliassemble2.Command{
 	Name:    "gridfill",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Fill open boundary loops with quad grids (Blender Grid Fill: span, offset)",
 	Define:  gfillDefine,
 }

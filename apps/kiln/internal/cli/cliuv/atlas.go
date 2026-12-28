@@ -26,7 +26,7 @@ import (
 
 var AtlasCommand = &cliassemble2.Command{
 	Name:    "atlas",
-	Args:    "<model.glb>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Combine multiple GLB materials into a single packed PBR texture atlas and merge static parts into one draw call; for materials that are flat colors alone, kiln swatch writes a much smaller palette",
 	Define:  defineAtlas,
 }

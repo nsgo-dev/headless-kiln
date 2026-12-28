@@ -29,7 +29,7 @@ import (
 
 var LatticeCommand = &cliassemble2.Command{
 	Name:    "lattice",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Deform a model with a fitted u,v,w control-point lattice (Blender Lattice modifier)",
 	Define:  defineLattice,
 }

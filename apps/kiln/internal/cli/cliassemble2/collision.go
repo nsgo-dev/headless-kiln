@@ -23,7 +23,7 @@ import (
 
 var CollisionCommand = &Command{
 	Name:    "collision",
-	Args:    "<model.glb|.gltf|.obj|.stl>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model and write them into a copy of it; kiln hull writes colliders without the model, and kiln navcollide makes one collision mesh of a whole level",
 	Define:  defineCollision,
 }

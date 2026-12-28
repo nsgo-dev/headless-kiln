@@ -23,7 +23,7 @@ import (
 
 var OptimizeCommand = &cliassemble2.Command{
 	Name:    "optimize",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR",
 	Define:  defineOptimize,
 }

@@ -21,7 +21,7 @@ import (
 
 var MaskCommand = &cliassemble2.Command{
 	Name:    "mask",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children), a vertex color channel or a bit of a bitmask attribute such as kiln hidemask's _HIDE, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes",
 	Define:  defineMask,
 }

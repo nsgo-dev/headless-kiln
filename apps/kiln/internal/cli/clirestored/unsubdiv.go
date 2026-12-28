@@ -23,7 +23,7 @@ import (
 
 var UnsubdivCommand = &cliassemble2.Command{
 	Name:    "unsubdiv",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Reverse grid-like subdivision by dissolving checkerboard quad-grid vertices (Blender Un-Subdivide Decimate)",
 	Define:  defineUnsubdiv,
 }

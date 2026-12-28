@@ -198,9 +198,11 @@ func NormalizeLatticeDeformOptions(o *LatticeDeformOptions) error {
 	if o.Preset, err = ParseLatticePreset(o.Preset); err != nil {
 		return err
 	}
-	if o.Axis, err = authorcore.ParseMeshSpherizeAxis(o.Axis); err != nil {
+	axis, err := authorcore.ParseMeshSpherizeAxis(o.Axis)
+	if err != nil {
 		return fmt.Errorf("lattice: axis %q must be x, y or z", o.Axis)
 	}
+	o.Axis = axis
 	if math.IsNaN(o.Strength) || math.IsInf(o.Strength, 0) || math.Abs(o.Strength) > latdMaxStrength {
 		return fmt.Errorf("lattice: strength must be finite and in [-%g, %g], got %v", latdMaxStrength, latdMaxStrength, o.Strength)
 	}

@@ -12,7 +12,7 @@ import (
 
 var MeshskirtCommand = &clikit.Command{
 	Name:    "meshskirt",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Extrude a downward grounding skirt along open mesh boundary edges",
 	Define:  mskrDefine,
 }

@@ -21,7 +21,7 @@ import (
 
 var LightmapuvCommand = &cliassemble2.Command{
 	Name:    "lightmapuv",
-	Args:    "<input.glb>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD_1 (UV2) lightmap coordinates while keeping TEXCOORD_0 untouched",
 	Define:  defineLightmapUV,
 }

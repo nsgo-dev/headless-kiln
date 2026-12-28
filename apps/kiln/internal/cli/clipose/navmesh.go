@@ -29,7 +29,7 @@ import (
 
 var NavmeshCommand = &cliassemble2.Command{
 	Name:    "navmesh",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation",
 	Define:  defineNavmesh,
 }

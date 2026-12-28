@@ -45,6 +45,7 @@ var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
 	Args:    "<scene.yaml|model>",
 	Summary: "Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Note:    "To turn a model file into one .glb, with a report of what its format left out, use kiln convert.",
 	Define:  defineExport,
 }
 

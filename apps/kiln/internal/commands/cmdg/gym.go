@@ -58,7 +58,7 @@ func gymkDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&gymType, "type", sceneproject.DefaultGymType,
-		fmt.Sprintf("gym `preset`: %s", strings.Join(sceneproject.GymTypes(), ", ")))
+		fmt.Sprintf("gym `preset`: %s; kiln gen kit boxing makes a boxing gym, with a ring, heavy and speed bags and a bell desk", strings.Join(sceneproject.GymTypes(), ", ")))
 	fs.StringVar(&style, "finish", sceneproject.DefaultGymStyle,
 		fmt.Sprintf("visual `finish`: %s", strings.Join(sceneproject.GymStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

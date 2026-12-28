@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
@@ -58,7 +59,7 @@ func splineikDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&curveFile, "curve", "", "world-space curve `file` in kiln curve's YAML (points with pos, tilt, radius and handles, spline, closed, sag, twist)")
 	fs.StringVar(&points, "points", "", "world-space curve control `points` as x,y,z;x,y,z;..., instead of -curve")
 	fs.StringVar(&hooks, "hooks", "", "comma-separated `nodes`, one per curve point, whose positions in the clip move the points as Blender's hooks do; alone they make the points")
-	fs.StringVar(&spline, "spline", "", "curve interpolation `type`: catmull-rom (default), bezier or polyline")
+	fs.StringVar(&spline, "spline", "", "curve interpolation `type`: catmull-rom (default), bezier, polyline or nurbs")
 	fs.StringVar(&twist, "twist", "", "per-point tilt in `degrees`, comma-separated, rolling the bones about the curve")
 	fs.StringVar(&radius, "radius", "", "per-point radius `factors`, comma-separated, for -use-curve-radius")
 	fs.StringVar(&fit, "fit", animrootmotion.SplineIKFitCurve, "`mode`: curve scales the chain to span the whole curve, chain keeps its length")
@@ -142,6 +143,9 @@ func splineikDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			}
 		}
 		if spline != "" {
+			if err := clikit.CheckValue("spline", spline, curveSplines...); err != nil {
+				return err
+			}
 			spec.Spline = spline
 		}
 		if twist != "" {

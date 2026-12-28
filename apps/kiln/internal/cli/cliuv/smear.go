@@ -20,7 +20,7 @@ import (
 
 var SmearCommand = &cliassemble2.Command{
 	Name:    "smear",
-	Args:    "<rig.glb|.gltf|scene.yaml>",
+	Args:    "<rig" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite",
 	Define:  defineSmear,
 }

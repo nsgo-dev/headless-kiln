@@ -12,7 +12,7 @@ import (
 var SchemaCommand = &cliassemble2.Command{
 	Name:    "schema",
 	Args:    clibakemaps.FormatArgs,
-	Summary: "Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's *.cad.yaml, *.sculpt.yaml, *.assembly.yaml, *.reference.yaml, *.texture.yaml or kiln batch files",
+	Summary: "Write the JSON Schema of any YAML format kiln reads to stdout, such as NSGo Game's scene (the default), material or animation files or kiln's *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or *.texture.yaml; kiln spec lists them",
 	Define:  defineSchema,
 }
 

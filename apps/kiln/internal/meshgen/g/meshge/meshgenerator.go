@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshglobe"
@@ -66,6 +67,12 @@ func mgnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < 0.5 || scale > 2.0 {
 			return clikit.Usagef("-scale must be finite and in [0.5, 2.0], got %v", scale)
+		}
+
+		if podStyle != "" {
+			if err := clikit.CheckValue("style", podStyle, slices.Concat(authormeshglobe.MeshGeneratorStyleNames(), []string{"skid-diesel", "outrigger-fusion", "roll-cage"})...); err != nil {
+				return err
+			}
 		}
 
 		opts := authormeshglobe.MeshGeneratorOptions{

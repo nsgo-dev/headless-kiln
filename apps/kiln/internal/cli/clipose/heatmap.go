@@ -27,7 +27,7 @@ import (
 
 var HeatmapCommand = &cliassemble2.Command{
 	Name:    "heatmap",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml|minimap.png>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml|minimap.png>",
 	Summary: "Draw playtest heatmaps of death, idle or pickup events from a CSV or JSON Lines log over a level's minimap, with per-type layers, session paths and a JSON list of the hotspots",
 	Define:  defineHeatmap,
 }

@@ -27,7 +27,7 @@ import (
 
 var NormaleditCommand = &cliassemble2.Command{
 	Name:    "normaledit",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Run Blender's Normal Edit modifier: radial (ellipsoid around a center), directional (toward a target) or hemisphere (dome-like foliage) custom normals, mixed with the existing ones by factor, angle limit and vertex group",
 	Define:  defineNormalEdit,
 }

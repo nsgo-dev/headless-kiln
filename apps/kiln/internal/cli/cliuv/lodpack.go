@@ -47,7 +47,7 @@ const (
 
 var LodpackCommand = &cliassemble2.Command{
 	Name:    "lodpack",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Package a game-engine asset shipping bundle with repaired LODs, physics collider, 2D icon and asset.json manifest; for the LOD chain alone, with far cards, skeleton and material LODs, use kiln lodgen, and for one .glb holding every level, kiln mesh -lods",
 	Define:  defineLODPack,
 }

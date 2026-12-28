@@ -30,7 +30,7 @@ import (
 
 var acousticsCommand = &cliassemble2.Command{
 	Name:    "acoustics",
-	Args:    "<level.scene.yaml|model.glb>",
+	Args:    "<level.scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal, and NSGo Game sound zones in the level scene",
 	Define:  defineAcoustics,
 }

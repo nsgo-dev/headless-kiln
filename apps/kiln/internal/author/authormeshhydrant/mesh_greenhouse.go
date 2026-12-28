@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -254,7 +255,7 @@ func mgrhNormalizeOptions(opts MeshGreenhouseOptions) (mgrhNormalizedOpts, error
 	switch style {
 	case MeshGreenhouseGarden, MeshGreenhouseVictorian, MeshGreenhouseBiodome, MeshGreenhouseHoop, MeshGreenhouseLeanto:
 	default:
-		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: unknown style %q (want garden, victorian, biodome, hoop, or leanto)", opts.Style)
+		return mgrhNormalizedOpts{}, diag.Usagef("-style must be garden, victorian, biodome, hoop, or leanto, got %q", opts.Style)
 	}
 	if !mgrhIsFinite(opts.Width) || opts.Width <= 0 {
 		return mgrhNormalizedOpts{}, fmt.Errorf("gen mesh greenhouse: width must be finite and > 0, got %v", opts.Width)

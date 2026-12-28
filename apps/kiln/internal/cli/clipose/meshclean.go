@@ -26,7 +26,7 @@ import (
 
 var MeshcleanCommand = &cliassemble2.Command{
 	Name:    "meshclean",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across hard edges, fills holes, orients every face outward and computes face-weighted normals",
 	Define:  defineMeshClean,
 }

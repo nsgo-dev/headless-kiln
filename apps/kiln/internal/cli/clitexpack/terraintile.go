@@ -105,8 +105,12 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			return clicore.Usagef("-skirt must be finite and >= 0, got %v", skirt)
 		}
 
+		noise, err := noiseControls()
+		if err != nil {
+			return err
+		}
 		opts := sceneterraingen.TerrainTileOptions{
-			Noise:        noiseControls(),
+			Noise:        noise,
 			Name:         "terrain",
 			Preset:       sceneterraingen.TerrainPreset(preset),
 			TilesX:       tilesX,

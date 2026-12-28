@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -226,7 +227,7 @@ func mtwrNormalizeOptions(opts MeshTowerOptions) (mtwrNormalizedOpts, error) {
 	switch style {
 	case MeshTowerCastle, MeshTowerWatchtower, MeshTowerWizard, MeshTowerLighthouse, MeshTowerScifi:
 	default:
-		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: unknown style %q (want castle, watchtower, wizard, lighthouse, or scifi)", opts.Style)
+		return mtwrNormalizedOpts{}, diag.Usagef("-style must be castle, watchtower, wizard, lighthouse, or scifi, got %q", opts.Style)
 	}
 	if !mtwrIsFinite(opts.Height) || opts.Height <= 0 {
 		return mtwrNormalizedOpts{}, fmt.Errorf("gen mesh tower: height must be finite and > 0, got %v", opts.Height)

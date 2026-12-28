@@ -21,7 +21,7 @@ import (
 
 var VweightCommand = &cliassemble2.Command{
 	Name:    "vweight",
-	Args:    "<edit|mix|proximity> <input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<edit|mix|proximity> <input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Run Blender's Vertex Weight Edit, Mix or Proximity modifier on a joint's skin weights or a COLOR_0 channel, renormalizing skins to at most 4 influences",
 	Define:  defineVWeight,
 }

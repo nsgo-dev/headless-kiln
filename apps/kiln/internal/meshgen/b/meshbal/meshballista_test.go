@@ -129,10 +129,10 @@ func TestMeshBallistaCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Unknown style returns ExitFailed from author validation.
+	// Unknown style is a wrong call.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "mesh", "ballista", "-o", outPath, "-style", "catapult"}, nil, &stdout, &stderr)
-	if code != ExitFailed {
-		t.Fatalf("unknown style exit = %d, want ExitFailed (%d)", code, ExitFailed)
+	if code != ExitUsage {
+		t.Fatalf("unknown style exit = %d, want ExitUsage (%d)", code, ExitUsage)
 	}
 }

@@ -22,7 +22,7 @@ import (
 
 var SoundscapeCommand = &cliassemble2.Command{
 	Name:    "soundscape",
-	Args:    "<level.scene.yaml|model.glb>",
+	Args:    "<level.scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Place a level's ambient sound emitters: a looping bed per acoustic room sized to the room, and point emitters on water, fire, lamps, machinery and foliage found by object name, material and surface type, held apart by a minimum spacing; it reports the placement, and -write-scene adds it to a scene file (a model is only reported on)",
 	Define:  defineSoundscape,
 }

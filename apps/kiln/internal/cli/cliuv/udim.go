@@ -19,7 +19,7 @@ import (
 
 var UdimCommand = &cliassemble2.Command{
 	Name:    "udim",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Pack multi-tile UDIM UV layouts (1001..100N) by material or island area, audit UDIM integer boundary crossings, collapse a single tile or split multi-UDIM geometry into per-tile meshes",
 	Define:  defineUDIM,
 }

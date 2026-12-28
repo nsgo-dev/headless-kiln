@@ -24,7 +24,7 @@ import (
 
 var PlanarCommand = &cliassemble2.Command{
 	Name:    "planar",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Dissolve coplanar interior edges and collinear boundary vertices (Blender Planar Decimate)",
 	Define:  definePlanar,
 }

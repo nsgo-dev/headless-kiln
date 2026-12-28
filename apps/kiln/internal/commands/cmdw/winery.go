@@ -62,7 +62,7 @@ func wnryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&wineryType, "type", scenewrinkle.DefaultWineryType,
-		fmt.Sprintf("winery `preset`: %s", strings.Join(scenewrinkle.WineryTypes(), ", ")))
+		fmt.Sprintf("winery `preset`: %s; kiln gen kit distillery makes a copper still and a tasting bar among whisky-making props", strings.Join(scenewrinkle.WineryTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenewrinkle.DefaultWineryStyle,
 		fmt.Sprintf("material `finish`: %s", strings.Join(scenewrinkle.WineryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

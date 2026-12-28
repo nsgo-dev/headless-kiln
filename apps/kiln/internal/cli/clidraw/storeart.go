@@ -36,7 +36,7 @@ import (
 // StoreartCommand renders the store capsule art Steam, itch.io and Google Play require, and Steam's Community items, from a scene or model and a logo.
 var StoreartCommand = &cliassemble2.Command{
 	Name:    "storeart",
-	Args:    "<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
 	Summary: "Render store capsule art: Steam's header, small, main and vertical capsules, page background, library capsule, hero and logo, Steam Community trading cards, profile backgrounds, emoticons, badges and icons, itch.io's cover and Google Play's feature graphic, at their exact sizes with the logo inside each safe area, a manifest and store rule warnings",
 	Define:  defineStoreart,
 }

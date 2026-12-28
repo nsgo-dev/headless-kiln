@@ -29,7 +29,7 @@ import (
 
 var VcolorCommand = &cliassemble2.Command{
 	Name:    "vcolor",
-	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake geometric fields (AO, curvature, dirt in the crevices, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending",
 	Define:  defineVColor,
 }

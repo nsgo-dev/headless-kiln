@@ -88,7 +88,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso, isometric, dimetric)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
-	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw")
 	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
@@ -116,7 +116,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return clicore.Usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
 			}
 		} else if _, err := rendercore.ParseShading(shading); err != nil {
-			return clicore.Usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", shading)
+			return clicore.Usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw, got %q", shading)
 		}
 		matcap = strings.TrimSpace(matcap)
 		if renderlookdev.IsMatcapPreset(matcap) {

@@ -39,7 +39,7 @@ import (
 // PortraitCommand draws a visual novel cast's expression portraits.
 var PortraitCommand = &cliassemble2.Command{
 	Name:    "portrait",
-	Args:    "<model.glb | scene.yaml | file.sculpt.yaml | file.assembly.yaml | cast.portrait.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + " | scene.yaml | file.sculpt.yaml | file.assembly.yaml | cast.portrait.yaml>",
 	Summary: "Draw a rigged character's expression portraits, neutral, smile, angry, sad, surprised and blink or your own morph weights and head and eye turns, all through one camera framed on the head, bust or whole model, into a packed atlas with its JSON sidecar, an NSGo Game visual novel cast file and a contact sheet; a *.portrait.yaml puts several characters in one atlas and cast",
 	Define:  definePortrait,
 }

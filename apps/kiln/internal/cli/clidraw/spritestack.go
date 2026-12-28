@@ -28,7 +28,7 @@ import (
 
 var SpritestackCommand = &cliassemble2.Command{
 	Name:    "spritestack",
-	Args:    "<model.glb|scene.yaml|model.vox>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Slice a model into the top-down layers of a stacked sprite (pseudo-3D drawn layer by layer, bottom to top) with a sidecar, a Godot 4 scene and a GameMaker draw snippet",
 	Define:  defineSpritestack,
 }

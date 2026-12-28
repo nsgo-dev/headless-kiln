@@ -134,7 +134,7 @@ func TestMeshRocketCLIErrors(t *testing.T) {
 		{"neg_height", []string{"gen", "mesh", "rocket", "-o", outPath, "-height", "-3"}, ExitUsage},
 		{"fins_too_low", []string{"gen", "mesh", "rocket", "-o", outPath, "-fins", "2"}, ExitUsage},
 		{"fins_too_high", []string{"gen", "mesh", "rocket", "-o", outPath, "-fins", "7"}, ExitUsage},
-		{"bad_style", []string{"gen", "mesh", "rocket", "-o", outPath, "-style", "saucer"}, ExitFailed},
+		{"bad_style", []string{"gen", "mesh", "rocket", "-o", outPath, "-style", "saucer"}, ExitUsage},
 		{"bad_hull_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-hull-color", "nope"}, ExitFailed},
 		{"bad_trim_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-trim-color", "#12"}, ExitFailed},
 		{"bad_glow_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-glow-color", "gggggg"}, ExitFailed},

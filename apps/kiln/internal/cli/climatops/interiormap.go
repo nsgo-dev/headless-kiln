@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/interiormap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -108,6 +109,9 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 		}
 		if engine != "" && (atlasOut == "" || facadeIn == "") {
 			return clicore.Usagef("-engine nsgo needs both -atlas and -facade")
+		}
+		if err := clikit.CheckValue("style", style, sceneobject.FurnitureStyles()...); err != nil {
+			return err
 		}
 		pw, ph, err := parsePreviewSize(prevSize)
 		if err != nil {

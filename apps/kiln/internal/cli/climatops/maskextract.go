@@ -29,7 +29,7 @@ import (
 
 var MaskextractCommand = &cliassemble2.Command{
 	Name:    "maskextract",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Extract a masked region of a sculpt as a new mesh, smoothing its border and solidifying it into a closed shell (Blender Mask Extract)",
 	Define:  defineMaskExtract,
 }

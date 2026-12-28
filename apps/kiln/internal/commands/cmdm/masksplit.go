@@ -16,7 +16,7 @@ import (
 
 var MasksplitCommand = &clikit.Command{
 	Name:    "slopemat",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Split a GLB mesh's triangles into procedural slope and height PBR material slots using a biome preset",
 	Define:  mskpDefine,
 }

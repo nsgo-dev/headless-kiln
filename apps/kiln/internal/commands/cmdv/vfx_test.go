@@ -121,8 +121,8 @@ func TestVFXCLIUsageErrors(t *testing.T) {
 
 	// Unknown type fails cleanly with -json envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"vfx", "-type", "unknown", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("expected ExitFailed, got %d", code)
+	if code := Run([]string{"vfx", "-type", "unknown", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("expected ExitUsage, got %d", code)
 	}
 	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {

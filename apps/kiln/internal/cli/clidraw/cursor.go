@@ -29,7 +29,7 @@ import (
 // CursorCommand makes a mouse cursor set.
 var CursorCommand = &cliassemble2.Command{
 	Name:    "cursor",
-	Args:    "[image.png | file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml]",
+	Args:    "[image.png | model" + clicore.ModelArgExts + " | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml]",
 	Summary: "Make a PC game's mouse cursor set at several scales with hotspots, from built-in arrow, hand, grab, crosshair, attack, text, busy and resize shapes in one style, a PNG or a rendered model: PNGs with a JSON sidecar, Windows .cur and animated .ani files and an NSGo Go file of core.CustomCursor values",
 	Define:  defineCursor,
 }

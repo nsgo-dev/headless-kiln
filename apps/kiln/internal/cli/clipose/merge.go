@@ -22,7 +22,7 @@ import (
 
 var MergeCommand = &cliassemble2.Command{
 	Name:    "merge",
-	Args:    "<a.glb> [more.glb...]",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml> [more...]",
 	Summary: "Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt, and to put a weapon in an animated character's hand kiln socket -attach, which keeps its clips",
 	Define:  defineMerge,
 }

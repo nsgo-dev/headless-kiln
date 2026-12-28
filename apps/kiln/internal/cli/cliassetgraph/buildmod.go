@@ -18,7 +18,7 @@ import (
 
 var buildmodCommand = &cliassemble2.Command{
 	Name:    "buildmod",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip",
 	Define:  defineBuildMod,
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
@@ -111,6 +112,10 @@ func defineCardface(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if atlasMax < 64 || atlasMax > 16384 {
 			return clicore.Usagef("-atlas-max-size must be from 64 to 16384, got %d", atlasMax)
 		}
+		if err := clikit.CheckValue("paper", paper, cardface.PaperNames()...); err != nil {
+			return err
+		}
+		paper = strings.ToLower(strings.TrimSpace(paper))
 		deckPath := args[0]
 		doc := CardfaceResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "cardface", Diagnostics: []diag.Diagnostic{}},

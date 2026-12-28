@@ -20,7 +20,7 @@ import (
 
 var HitboxCommand = &cliassemble2.Command{
 	Name:    "hitbox",
-	Args:    "<model.glb|.gltf|.obj|.stl>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Generate combat hurtbox/hitbox capsule, sphere and OBB volumes for characters, weapons and props",
 	Define:  defineHitbox,
 }

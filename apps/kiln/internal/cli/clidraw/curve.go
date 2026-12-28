@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -17,6 +18,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 )
+
+// curveSplines are the interpolations -spline takes, of kiln curve and of kiln splineik.
+var curveSplines = []string{scenescatter.CurveSplineCatmullRom, scenescatter.CurveSplineBezier, scenescatter.CurveSplinePolyline, scenescatter.CurveSplineNURBS}
 
 // curveCommand sweeps a 3D spline with a bevel profile or deforms/arrays a mesh along a spline into a game-ready GLB.
 var CurveCommand = &cliassemble2.Command{
@@ -161,6 +165,12 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				spec.Height = height
 			}
 			return section.run(a, set, args, spec, out, asJSON)
+		}
+		if err := clikit.CheckValue("profile", profile, append([]string{scenescatter.CurveProfileCircle, scenescatter.CurveProfileRect, scenescatter.CurveProfileRibbon, scenescatter.CurveProfileCustom}, curveSections...)...); err != nil {
+			return err
+		}
+		if err := clikit.CheckValue("spline", spline, curveSplines...); err != nil {
+			return err
 		}
 		if set["bank"] {
 			return clicore.Usagef("-bank rolls -profile %s or a profile of -profile-points; -twist turns the others", strings.Join(curveSections, ", "))

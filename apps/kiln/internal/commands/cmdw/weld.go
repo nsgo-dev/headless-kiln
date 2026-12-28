@@ -13,7 +13,7 @@ import (
 
 var WeldCommand = &clikit.Command{
 	Name:    "weld",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Weld coincident vertices by distance while preserving hard-edge normals and UV seams",
 	Define:  mwldDefine,
 }

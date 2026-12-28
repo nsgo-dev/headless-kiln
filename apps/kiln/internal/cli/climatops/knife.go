@@ -25,7 +25,7 @@ import (
 
 var KnifeCommand = &cliassemble2.Command{
 	Name:    "knife",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Project closed outlines along an axis and cut them into the faces as edges, optionally punching holes or keeping only the cut piece (Blender Knife Project)",
 	Define:  defineKnife,
 }

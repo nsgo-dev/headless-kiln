@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -159,7 +160,7 @@ func mgnrNormalizeOptions(opts MeshGeneratorOptions) (mgnrNormalizedOpts, error)
 	switch style {
 	case MeshGeneratorDiesel, MeshGeneratorPortable, MeshGeneratorTransformer, MeshGeneratorSteam, MeshGeneratorFusion:
 	default:
-		return mgnrNormalizedOpts{}, fmt.Errorf("gen mesh generator: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshGeneratorStyleNames(), ", "))
+		return mgnrNormalizedOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshGeneratorStyleNames(), ", "), opts.Style)
 	}
 
 	sc := opts.Scale

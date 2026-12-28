@@ -35,7 +35,7 @@ import (
 var SnowCommand = &clikit.Command{
 	Name:    "snow",
 	OutExts: []string{".glb", ".scene.yaml"},
-	Args:    "<model.glb|scene.yaml>",
+	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
 	Summary: "Lay a closed shell of snow, moss, sand or ash on the surfaces of a model or scene that face the sky, tapering at its edges and hanging a lip over them",
 	Define:  snowDefine,
 }

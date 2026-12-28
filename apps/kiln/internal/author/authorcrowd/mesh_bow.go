@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -197,7 +198,7 @@ func mbowNormalizeStyle(s MeshBowStyle) (MeshBowStyle, error) {
 	case MeshBowStyleRecurve, MeshBowStyleLongbow, MeshBowStyleCompound, MeshBowStyleCrossbow, MeshBowStyleSciFi:
 		return MeshBowStyle(raw), nil
 	default:
-		return "", fmt.Errorf("gen mesh bow: unknown style %q (want recurve, longbow, compound, crossbow, or scifi)", s)
+		return "", diag.Usagef("-style must be recurve, longbow, compound, crossbow, or scifi, got %q", s)
 	}
 }
 

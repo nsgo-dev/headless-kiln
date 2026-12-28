@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -239,7 +240,7 @@ func mbrnNormalizeOptions(opts MeshBarnOptions) (mbrnNormalizedOpts, error) {
 	switch style {
 	case MeshBarnGambrel, MeshBarnSilo, MeshBarnStable, MeshBarnShed, MeshBarnGranary:
 	default:
-		return mbrnNormalizedOpts{}, fmt.Errorf("gen mesh barn: unknown style %q (want gambrel, silo, stable, shed, or granary)", opts.Style)
+		return mbrnNormalizedOpts{}, diag.Usagef("-style must be gambrel, silo, stable, shed, or granary, got %q", opts.Style)
 	}
 
 	defW, defD, defH := mbrnDefaultDims(style)

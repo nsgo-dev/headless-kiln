@@ -26,7 +26,7 @@ import (
 
 var LipCommand = &cliassemble2.Command{
 	Name:    "lip",
-	Args:    "<model.glb>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake procedural lip-sync viseme morph-target and jaw animation from dialogue text, timed cues or a voice-over recording into a GLB",
 	Define:  defineLip,
 }

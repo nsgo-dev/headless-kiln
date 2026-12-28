@@ -12,7 +12,7 @@ import (
 
 var MeshflattenCommand = &clikit.Command{
 	Name:    "meshflatten",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Flatten GLB mesh regions onto a plane along X, Y or Z with optional falloff and grounding",
 	Define:  mfltDefine,
 }

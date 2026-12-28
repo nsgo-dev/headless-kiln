@@ -209,7 +209,7 @@ func McpError(err error) *mcp.CallToolResult {
 }
 
 // mcpInstructions points agents at the skill and the format resources, which cost no context until read.
-const McpInstructions = "Before authoring a model, read the prompt " + McpSkillPrompt + " or the resource " + McpSkillURI + "SKILL.md, the Kiln workflow. Before writing a *.<format>.yaml file, where format is cad, sculpt, assembly, reference, scene, material, animation or cutscene, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
+const McpInstructions = "Before authoring a model, read the prompt " + McpSkillPrompt + " or the resource " + McpSkillURI + "SKILL.md, the Kiln workflow. Before writing a *.<format>.yaml file, where format is one the kiln://spec/ resources list, such as cad, sculpt, assembly, texture, character, scene, material or animation, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
 
 // addMCPFormatResources serves kiln spec and kiln schema of every authoring format as resources rather than tools, so they add nothing to the tool list an agent pays for on every turn; schemas come without indentation.
 func AddMCPFormatResources(s *mcp.Server) {

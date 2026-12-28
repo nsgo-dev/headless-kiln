@@ -24,7 +24,7 @@ import (
 
 var SolidifyCommand = &cliassemble2.Command{
 	Name:    "solidify",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Thicken open or thin surface meshes into watertight 3D shells (Blender Solidify modifier)",
 	Define:  defineSolidify,
 }

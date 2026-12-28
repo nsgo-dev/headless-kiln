@@ -24,7 +24,7 @@ import (
 
 var SubdivCommand = &cliassemble2.Command{
 	Name:    "subdiv",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Subdivide meshes with Loop, Catmull-Clark or Simple subdivision or poke every face around its centre, with crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing",
 	Define:  defineSubdiv,
 }

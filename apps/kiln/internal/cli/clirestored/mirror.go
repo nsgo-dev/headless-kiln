@@ -25,7 +25,7 @@ import (
 
 var MirrorCommand = &cliassemble2.Command{
 	Name:    "mirror",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry",
 	Define:  defineMirror,
 }

@@ -31,7 +31,7 @@ import (
 
 var TransferCommand = &cliassemble2.Command{
 	Name:    "transfer",
-	Args:    "<target.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<target" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh onto a target mesh",
 	Define:  defineTransfer,
 }

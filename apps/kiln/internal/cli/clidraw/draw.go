@@ -26,7 +26,7 @@ import (
 
 var DrawCommand = &cliassemble2.Command{
 	Name:    "draw",
-	Args:    "<file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb>",
+	Args:    "<file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block",
 	Define:  defineDraw,
 }

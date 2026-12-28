@@ -23,7 +23,7 @@ import (
 
 var DismemberCommand = &cliassemble2.Command{
 	Name:    "dismember",
-	Args:    "<rigged.glb|.gltf|scene.yaml>",
+	Args:    "<rigged" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Cut a skinned character into severable limb pieces at chosen joints: split the skin where each limb's weights take over, cap both sides with a domed stump in its own material, keep each piece on its own node skinned to the same skeleton with hidden caps, and write a manifest of the nodes to toggle, the limb's bones and suggested physics, plus optional standalone pieces re-rooted at the cut",
 	Define:  defineDismember,
 }

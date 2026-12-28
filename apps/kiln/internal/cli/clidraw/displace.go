@@ -25,7 +25,7 @@ import (
 
 var DisplaceCommand = &cliassemble2.Command{
 	Name:    "displace",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Displace mesh vertices with procedural 3D noise (fbm, ridged, voronoi, wave, cellular) or a PNG heightmap texture while keeping UV seams watertight",
 	Define:  defineDisplace,
 }

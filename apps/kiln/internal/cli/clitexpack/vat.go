@@ -21,7 +21,7 @@ import (
 
 var VatCommand = &cliassemble2.Command{
 	Name:    "vat",
-	Args:    "<rig.glb|.gltf|scene.yaml>",
+	Args:    "<rig" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex, per-piece or per-bone PNG/EXR textures, a static rest-pose GLB with lookup UVs or skin weights, and shader metadata JSON with the decoding math)",
 	Define:  defineVAT,
 }

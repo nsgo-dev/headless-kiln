@@ -23,7 +23,7 @@ import (
 
 var UgcCommand = &cliassemble2.Command{
 	Name:    "ugc",
-	Args:    "<model.glb|.gltf|.fbx|.obj|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Check a model against Roblox's avatar, accessory and layered clothing specifications or VRChat's avatar rules and Performance Ranks, and with -fix write an export with what can be fixed safely fixed: R15 joints and attachments, studs, viseme names, T-pose, merged materials and smaller textures",
 	Define:  defineUGC,
 }

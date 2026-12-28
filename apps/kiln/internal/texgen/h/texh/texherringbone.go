@@ -156,7 +156,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		spec, err := thrrgLookupStyle(style)
 		if err != nil {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(thrrgStyleNames, tbrkhVariant), ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(thrrgStyleNames, thrrgVariants...), ", "), style)
 		}
 		if err := size.Check(); err != nil {
 			return err

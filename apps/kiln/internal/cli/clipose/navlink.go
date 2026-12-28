@@ -27,7 +27,7 @@ import (
 
 var NavlinkCommand = &cliassemble2.Command{
 	Name:    "navlink",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Extract Recast/Unity/Unreal off-mesh AI traversal links (jump-gap, drop-down, vault, climb-up) with an optional debug arc .glb, and write them as NSGo Game nav_link objects, Godot NavigationLink3D nodes, Unity NavMeshLinks or Unreal NavLinkProxies",
 	Define:  defineNavlink,
 }

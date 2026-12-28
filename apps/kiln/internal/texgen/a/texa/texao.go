@@ -14,6 +14,7 @@ var TexaoCommand = &clikit.Command{
 	Name:    "texao",
 	Args:    "<heightmap-image>",
 	Summary: "Bake a Horizon-Based Ambient Occlusion (HBAO) or inverted cavity map from a grayscale heightmap",
+	Note:    "For normal, ambient-occlusion and curvature maps in one run use kiln texheightbake.",
 	Define:  clikit.OneInput(txaoDefine),
 }
 

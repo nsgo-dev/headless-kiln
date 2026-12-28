@@ -29,7 +29,7 @@ import (
 
 var RigidbodyCommand = &cliassemble2.Command{
 	Name:    "rigidbody",
-	Args:    "<scene.yaml|model.glb|scene.blend>",
+	Args:    "<scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Simulate a Blender-style rigid body world and bake every active body's motion into an animation clip",
 	Define:  defineRigidbody,
 }

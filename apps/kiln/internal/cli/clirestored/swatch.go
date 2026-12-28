@@ -19,7 +19,7 @@ import (
 
 var SwatchCommand = &cliassemble2.Command{
 	Name:    "swatch",
-	Args:    "<input.glb>",
+	Args:    "<input" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs, each material reduced to one flat color; to keep textures use kiln atlas",
 	Define:  defineSwatch,
 }

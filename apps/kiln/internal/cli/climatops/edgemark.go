@@ -24,7 +24,7 @@ import (
 
 var EdgemarkCommand = &cliassemble2.Command{
 	Name:    "edgemark",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Mark edges picked by edge list, material or vertex group boundary, UV seam or angle range with crease, bevel weight and sharp marks in an <output>.edgemarks.json sidecar that subdiv, bevel and edgesplit read",
 	Define:  defineEdgemark,
 }

@@ -12,7 +12,7 @@ import (
 
 var MeshjitterCommand = &clikit.Command{
 	Name:    "meshjitter",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Apply deterministic seam-welded organic vertex jitter to GLB meshes",
 	Define:  mjtrDefine,
 }

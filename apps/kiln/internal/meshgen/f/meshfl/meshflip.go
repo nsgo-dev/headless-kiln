@@ -12,7 +12,7 @@ import (
 
 var MeshflipCommand = &clikit.Command{
 	Name:    "meshflip",
-	Args:    "<input.glb>",
+	Args:    "<input.glb|.gltf|.obj|.stl>",
 	Summary: "Flip triangle winding, auto-orient connected shells outward or inward, and optionally recompute crease-aware vertex normals",
 	Define:  mflpDefine,
 }

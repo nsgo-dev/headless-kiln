@@ -24,7 +24,7 @@ import (
 
 var MinimapCommand = &cliassemble2.Command{
 	Name:    "minimap",
-	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
+	Args:    "<level" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake an orthographic top-down game minimap, elevation contour map, walkable mask and world-to-pixel HUD metadata",
 	Define:  defineMinimap,
 }

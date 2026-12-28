@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -210,7 +211,7 @@ func mcarNormalizeOptions(opts MeshCarOptions) (mcarNormalizedOpts, error) {
 	}
 	pal, ok := mcarPaletteForStyle(style)
 	if !ok {
-		return mcarNormalizedOpts{}, fmt.Errorf("gen mesh car: unknown style %q (want one of: %s)", opts.Style, strings.Join(MeshCarStyleNames(), ", "))
+		return mcarNormalizedOpts{}, diag.Usagef("-style must be one of %s, got %q", strings.Join(MeshCarStyleNames(), ", "), opts.Style)
 	}
 
 	length := opts.Length

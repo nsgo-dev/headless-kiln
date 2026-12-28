@@ -210,7 +210,7 @@ func TestRoadCLIErrors(t *testing.T) {
 		{"slab uv scale", []string{"road", "-style", "loop", "-mode", "slab", "-uv-scale", "0", "-o", out}, clicore.ExitUsage},
 		{"slab loop of two points", []string{"road", "-points", "0,0,0;10,0,0", "-closed", "-mode", "slab", "-o", out}, clicore.ExitUsage},
 		{"slab color", []string{"road", "-style", "loop", "-mode", "slab", "-color", "gray", "-o", out}, clicore.ExitFailed},
-		{"invalid mode", []string{"road", "-points", "0,0;10,0", "-mode", "highway", "-o", out}, clicore.ExitFailed},
+		{"invalid mode", []string{"road", "-points", "0,0;10,0", "-mode", "highway", "-o", out}, clicore.ExitUsage},
 	}
 
 	for _, tc := range cases {

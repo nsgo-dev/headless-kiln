@@ -14,6 +14,7 @@ var Texheight2normalCommand = &clikit.Command{
 	Name:    "texheight2normal",
 	Args:    "<heightmap.png>",
 	Summary: "Convert a grayscale heightmap into a tangent-space normal map",
+	Note:    "For normal, ambient-occlusion and curvature maps in one run use kiln texheightbake.",
 	Define:  clikit.OneInput(th2nDefine),
 }
 

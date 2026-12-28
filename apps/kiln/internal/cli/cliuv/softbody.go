@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -24,7 +25,7 @@ import (
 
 var SoftbodyCommand = &cliassemble2.Command{
 	Name:    "softbody",
-	Args:    "<model.glb|.gltf|.obj|.stl|.blend|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Bake a Blender-style soft body (jelly, slimes, bouncy props, flesh jiggle) that follows the model's clip into a morph-target GLB or VAT bundle",
 	Define:  defineSoftBody,
 }
@@ -105,6 +106,16 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if o.GoalVColor != "" && o.GoalGradient != "" {
 			return clicore.Usagef("-goal-vcolor and -goal-gradient are exclusive")
+		}
+		if o.GoalVColor != "" {
+			if err := clikit.CheckValue("goal-vcolor", o.GoalVColor, "r", "g", "b", "a"); err != nil {
+				return err
+			}
+		}
+		if o.GoalGradient != "" {
+			if err := clikit.CheckValue("goal-gradient", o.GoalGradient, "x", "+x", "-x", "y", "+y", "-y", "z", "+z", "-z"); err != nil {
+				return err
+			}
 		}
 		switch g := strings.ToLower(strings.TrimSpace(ground)); g {
 		case string(authormorph.SoftBodyGroundAuto), string(authormorph.SoftBodyGroundNone):

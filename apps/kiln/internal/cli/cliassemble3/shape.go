@@ -31,7 +31,7 @@ import (
 
 var ShapeCommand = &cliassemble2.Command{
 	Name:    "shape",
-	Args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model.glb>",
+	Args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape, bake a pose library into the ARKit or viseme set and store morph deltas as sparse, optionally quantized, accessors",
 	Define:  defineShape,
 }

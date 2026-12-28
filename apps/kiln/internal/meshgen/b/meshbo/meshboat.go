@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
@@ -86,6 +87,9 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		normStyle := strings.ToLower(strings.TrimSpace(style))
 		if normStyle == "" {
 			normStyle = defaults.Style
+		}
+		if err := clikit.CheckValue("style", normStyle, slices.Concat(authorcrowd.MeshBoatStyles, mrwbtStyleNames)...); err != nil {
+			return err
 		}
 		resolvedSail := sail
 		if !sailExplicit && normStyle == "longboat" {

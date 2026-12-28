@@ -115,7 +115,7 @@ func TestMeshBarnCLIUsageErrors(t *testing.T) {
 		{"neg-width", []string{"gen", "mesh", "barn", "-o", outPath, "-width", "-1"}, ExitUsage},
 		{"neg-depth", []string{"gen", "mesh", "barn", "-o", outPath, "-depth", "-1"}, ExitUsage},
 		{"neg-height", []string{"gen", "mesh", "barn", "-o", outPath, "-height", "-1"}, ExitUsage},
-		{"bad-style", []string{"gen", "mesh", "barn", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad-style", []string{"gen", "mesh", "barn", "-o", outPath, "-style", "unknown"}, ExitUsage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

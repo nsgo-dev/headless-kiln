@@ -25,7 +25,7 @@ import (
 
 var WaveCommand = &cliassemble2.Command{
 	Name:    "wave",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, steepened Gerstner ocean waves, or crossed waves) while keeping UV seams watertight",
 	Define:  defineWave,
 }

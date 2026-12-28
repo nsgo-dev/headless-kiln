@@ -28,7 +28,7 @@ import (
 
 var MultiresCommand = &cliassemble2.Command{
 	Name:    "multires",
-	Args:    "<cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculpt.yaml>",
+	Args:    "<cage" + clicore.ModelArgExts + "|scene.yaml|.cad.yaml|.sculpt.yaml>",
 	Summary: "Capture sculpted detail from a high-poly target as multiresolution displacement layers over a Loop subdivision cage, rebuild any level from the cage and its layer, and bake or apply vector displacement maps",
 	Define:  defineMultires,
 }

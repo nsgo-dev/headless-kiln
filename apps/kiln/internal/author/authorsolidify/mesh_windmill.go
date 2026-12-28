@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -209,7 +210,7 @@ func mwmlNormalizeOptions(opts MeshWindmillOptions) (mwmlNormalizedOpts, error) 
 	}
 	pal, ok := mwmlPaletteForStyle(style)
 	if !ok {
-		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: unsupported style %q (want dutch, stone, farm, mediterranean, or turbine)", opts.Style)
+		return mwmlNormalizedOpts{}, diag.Usagef("-style must be dutch, stone, farm, mediterranean, or turbine, got %q", opts.Style)
 	}
 	if !mwmlIsFinite(opts.Height) || opts.Height <= 0 {
 		return mwmlNormalizedOpts{}, fmt.Errorf("gen mesh windmill: height must be finite and > 0, got %v", opts.Height)

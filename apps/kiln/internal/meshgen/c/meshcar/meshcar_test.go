@@ -130,7 +130,7 @@ func TestMeshCarCLIErrors(t *testing.T) {
 		{"missing_o", []string{"gen", "mesh", "car"}, ExitUsage},
 		{"extra_arg", []string{"gen", "mesh", "car", "-o", outPath, "extra"}, ExitUsage},
 		{"neg_length", []string{"gen", "mesh", "car", "-o", outPath, "-length", "-1"}, ExitUsage},
-		{"bad_style", []string{"gen", "mesh", "car", "-o", outPath, "-style", "tank"}, ExitFailed},
+		{"bad_style", []string{"gen", "mesh", "car", "-o", outPath, "-style", "tank"}, ExitUsage},
 		{"bad_body_color", []string{"gen", "mesh", "car", "-o", outPath, "-body-color", "nope"}, ExitFailed},
 		{"bad_glass_color", []string{"gen", "mesh", "car", "-o", outPath, "-glass-color", "#123"}, ExitFailed},
 		{"bad_wheel_color", []string{"gen", "mesh", "car", "-o", outPath, "-wheel-color", "zzzzzz"}, ExitFailed},

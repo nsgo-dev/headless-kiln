@@ -37,7 +37,7 @@ import (
 
 var UvCommand = &cliassemble2.Command{
 	Name:    "uv",
-	Args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
+	Args:    "<scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix",
 	Define:  defineUV,
 }

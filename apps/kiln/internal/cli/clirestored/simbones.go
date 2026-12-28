@@ -16,7 +16,7 @@ import (
 
 var SimbonesCommand = &cliassemble2.Command{
 	Name:    "simbones",
-	Args:    "<animated.glb|.gltf|scene.yaml>",
+	Args:    "<animated" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "Convert vertex animation, such as a clothsim, softbody or meshcache morph-target bake, into a skinned mesh driven by N fitted rigid bones (skinning decomposition, as Houdini's Skinning Converter and Dem Bones) for engines that play skeletons but not vertex animation",
 	Define:  defineSimBones,
 }

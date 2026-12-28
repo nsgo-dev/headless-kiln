@@ -133,7 +133,7 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 		{"missing-o", []string{"gen", "mesh", "lantern"}, ExitUsage},
 		{"positional-arg", []string{"gen", "mesh", "lantern", "-o", outPath, "extra"}, ExitUsage},
 		{"negative-height", []string{"gen", "mesh", "lantern", "-o", outPath, "-height", "-1"}, ExitUsage},
-		{"unknown-style", []string{"gen", "mesh", "lantern", "-o", outPath, "-style", "laser"}, ExitFailed},
+		{"unknown-style", []string{"gen", "mesh", "lantern", "-o", outPath, "-style", "laser"}, ExitUsage},
 		{"bad-color", []string{"gen", "mesh", "lantern", "-o", outPath, "-frame-color", "nope"}, ExitFailed},
 	}
 	for _, tc := range cases {
@@ -149,8 +149,8 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 	// JSON failure envelope
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "mesh", "lantern", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
-	if code != ExitFailed {
-		t.Fatalf("json failure exit %d, want %d", code, ExitFailed)
+	if code != ExitUsage {
+		t.Fatalf("json failure exit %d, want %d", code, ExitUsage)
 	}
 	var failDoc struct {
 		OK      bool   `json:"ok"`
