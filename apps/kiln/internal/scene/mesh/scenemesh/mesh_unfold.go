@@ -25,6 +25,8 @@ const (
 type unfoldUnwrapper struct {
 	// flat has three vertices per triangle of the source mesh, in its order: the corners of that triangle in its flattened chart.
 	Flat render3d.Mesh `json:"-" yaml:"-" xml:"-"`
+	// mirrored is set when the source mesh's world mirrors it, so that its winding faces inwards.
+	mirrored bool
 }
 
 // newUnfoldUnwrapper unfolds m, positioned by world.
@@ -274,14 +276,17 @@ func NewUnfoldUnwrapper(m render3d.Mesh, world math3d.Mat4) *unfoldUnwrapper {
 		}
 		planes += pieces
 	}
-	return &unfoldUnwrapper{Flat: flat}
+	return &unfoldUnwrapper{Flat: flat, mirrored: world.Det() < 0}
 }
 
-// unwrap packs the unfolded charts as lightbake.UnwrapMesh packs its own, texelsPerUnit, padding and maxSize meaning what they do there, and returns UVs per corner of the source mesh.
+// unwrap packs the unfolded charts as UnwrapMesh packs its own, texelsPerUnit, padding and maxSize meaning what they do there, and returns UVs per corner of the source mesh.
 func (u *unfoldUnwrapper) Unwrap(texelsPerUnit float32, padding, maxSize int) (lightbake.UnwrapResult, error) {
-	res, err := lightbake.UnwrapMesh(u.Flat, math3d.Mat4Identity(), texelsPerUnit, padding, maxSize)
+	res, err := UnwrapMesh(u.Flat, math3d.Mat4Identity(), texelsPerUnit, padding, maxSize)
 	if err != nil {
 		return res, err
+	}
+	if u.mirrored {
+		turnUnwrapV(&res)
 	}
 	res.PerCorner = true
 	return res, nil

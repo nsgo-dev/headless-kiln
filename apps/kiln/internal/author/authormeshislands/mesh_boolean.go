@@ -947,28 +947,28 @@ func buildBooleanResultScene(
 }
 
 // triplanarUV projects world-space point p onto the dominant cardinal plane of face normal n
-// with right-handed UV orientation and uniform world-scale tiling (uvScale UV units per metre).
+// with uniform world-scale tiling (uvScale UV units per metre), reading unmirrored from outside with V down in the image.
 func triplanarUV(p, n cadcore.Vec3, uvScale float64) math3d.Vec2 {
 	ax, ay, az := math.Abs(n.X), math.Abs(n.Y), math.Abs(n.Z)
 	var u, v float64
 	switch {
 	case ax >= ay && ax >= az:
 		if n.X >= 0 {
-			u, v = -p.Z, p.Y
+			u, v = -p.Z, -p.Y
 		} else {
-			u, v = p.Z, p.Y
+			u, v = p.Z, -p.Y
 		}
 	case ay >= ax && ay >= az:
 		if n.Y >= 0 {
-			u, v = p.X, -p.Z
-		} else {
 			u, v = p.X, p.Z
+		} else {
+			u, v = p.X, -p.Z
 		}
 	default:
 		if n.Z >= 0 {
-			u, v = p.X, p.Y
+			u, v = p.X, -p.Y
 		} else {
-			u, v = -p.X, p.Y
+			u, v = -p.X, -p.Y
 		}
 	}
 	return math3d.Vec2{X: float32(u * uvScale), Y: float32(v * uvScale)}

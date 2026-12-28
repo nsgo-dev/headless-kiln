@@ -349,7 +349,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 					}
 					rep.UVAtlasSize = max(rep.UVAtlasSize, size)
 				} else {
-					res, err = lightbake.UnwrapMesh(src, srcWM, 16, 2, 1024)
+					res, err = scenemesh.UnwrapMesh(src, srcWM, 16, 2, 1024)
 					if err == nil && opts.UnwrapUnfold {
 						var ures lightbake.UnwrapResult
 						if ures, err = scenemesh.NewUnfoldUnwrapper(src, srcWM).Unwrap(16, 2, 1024); err == nil {

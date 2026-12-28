@@ -172,7 +172,7 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 			if m != ident {
 				wm = m
 				hasWM = true
-				mirrored = m.Det() < 0
+				mirrored = m.Det() < 0 && d.Skin == nil // a skinned mesh follows its joints and not its node
 			}
 		}
 

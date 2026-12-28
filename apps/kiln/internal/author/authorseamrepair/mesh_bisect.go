@@ -1045,7 +1045,7 @@ func bisectCapCutLoops(sm *authormeshchair.SeamMesh, planePoint, planeNormal, ca
 		node := nodeByKey[k]
 		uv := math3d.Vec2{
 			X: float32((node.uv2D[0] - uMin) / span),
-			Y: float32((node.uv2D[1] - vMin) / span),
+			Y: float32((vMax - node.uv2D[1]) / span), // V points down in the image
 		}
 		idx := bisectAppendCapVertex(sm, node.repIdx, node.pos, capNormal, uAxis, uv)
 		capVertByKey[k] = idx

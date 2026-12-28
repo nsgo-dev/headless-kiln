@@ -137,10 +137,10 @@ func (fb *mvxlFaceBuilder) AddQuad(p0, p1, p2, p3, n [3]float64) {
 	nv := math3d.Vec3{X: mvxlCleanZero32(float32(n[0])), Y: mvxlCleanZero32(float32(n[1])), Z: mvxlCleanZero32(float32(n[2]))}
 	fb.normals = append(fb.normals, nv, nv, nv, nv)
 	fb.uvs = append(fb.uvs,
-		math3d.Vec2{X: 0, Y: 0},
-		math3d.Vec2{X: 1, Y: 0},
+		math3d.Vec2{X: 0, Y: 1}, // V points down in the image
 		math3d.Vec2{X: 1, Y: 1},
-		math3d.Vec2{X: 0, Y: 1},
+		math3d.Vec2{X: 1, Y: 0},
+		math3d.Vec2{X: 0, Y: 0},
 	)
 	fb.indices = append(fb.indices,
 		base, base+1, base+2,

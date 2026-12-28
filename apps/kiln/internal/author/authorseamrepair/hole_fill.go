@@ -538,9 +538,17 @@ func hfillCapLoop(parts []*hfillPart, loop []hfillLoopVert, mode string, flip bo
 	n32 := math3d.Vec3{X: float32(normal[0]), Y: float32(normal[1]), Z: float32(normal[2])}
 	t32 := math3d.Vec4{X: float32(tangentU[0]), Y: float32(tangentU[1]), Z: float32(tangentU[2]), W: 1}
 	if flip {
-		// The cap faces into the mesh: its normal turns round, and the tangent's handedness with it so the UVs still map the same way.
+		// The cap faces into the mesh: its normal turns round, and U and the tangent with it so that it reads unmirrored from there.
 		n32 = n32.Neg()
-		t32.W = -1
+		t32.X, t32.Y, t32.Z = -t32.X, -t32.Y, -t32.Z
+	}
+	// V points down in the image.
+	capUV := func(u, v float64) math3d.Vec2 {
+		u -= minU
+		if flip {
+			u = maxU - minU - u
+		}
+		return math3d.Vec2{X: float32(u / span), Y: float32((maxV - v) / span)}
 	}
 	vertsBefore, trisBefore := len(sm.Positions), len(sm.Tris)
 
@@ -552,11 +560,7 @@ func hfillCapLoop(parts []*hfillPart, loop []hfillLoopVert, mode string, flip bo
 		if lv.part != owner {
 			origVerts[i] = hfillNearestOwn(loop, pts, owner, i)
 		}
-		uv := math3d.Vec2{
-			X: float32((uv2d[i][0] - minU) / span),
-			Y: float32((uv2d[i][1] - minV) / span),
-		}
-		capVerts[i] = hfillAppendCapVertex(sm, origVerts[i], pts[i], n32, uv, t32)
+		capVerts[i] = hfillAppendCapVertex(sm, origVerts[i], pts[i], n32, capUV(uv2d[i][0], uv2d[i][1]), t32)
 		// A vertex of another part of the same skinned object has joints and weights of its own to follow.
 		if from := parts[lv.part]; lv.part != owner && from.d == part.d && sm.Skin != nil && from.sm.Skin != nil {
 			sm.Skin.Joints[capVerts[i]] = from.sm.Skin.Joints[lv.origIdx]
@@ -566,11 +570,7 @@ func hfillCapLoop(parts []*hfillPart, loop []hfillLoopVert, mode string, flip bo
 
 	switch mode {
 	case HoleFillModeFan:
-		centerUV := math3d.Vec2{
-			X: float32((0 - minU) / span),
-			Y: float32((0 - minV) / span),
-		}
-		centerIdx := hfillAppendCentroidVertex(sm, origVerts, center, n32, centerUV, t32)
+		centerIdx := hfillAppendCentroidVertex(sm, origVerts, center, n32, capUV(0, 0), t32)
 		for i := range k {
 			a := capVerts[i]
 			b := capVerts[(i+1)%k]
