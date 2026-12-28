@@ -152,9 +152,9 @@ func destructLevelSeed(seed int64, level, parent int) int64 {
 	return int64(x)
 }
 
-// fractureDestructLevels fractures m with cad.Fracture, then every chunk of each level again for the next.
-func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces []int) ([]destructPiece, *cadcore.FractureResult, error) {
-	fres, err := cadcore.Fracture(m, cadcore.FractureOptions{
+// fractureDestructLevels fractures the prop's solids with cad.FractureSolids, then every chunk of each level again for the next.
+func fractureDestructLevels(solids []*cadcore.PolyMesh, opts DestructKitOptions, pieces []int) ([]destructPiece, *cadcore.FractureResult, error) {
+	fres, err := cadcore.FractureSolids(solids, cadcore.FractureOptions{
 		Pieces:        pieces[0],
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
@@ -173,9 +173,16 @@ func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces
 	for level := 2; level <= len(pieces); level++ {
 		end := len(out)
 		for pi := start; pi < end; pi++ {
-			src := out[pi].shard.Mesh.Clone()
-			src.Translate(out[pi].shard.CenterOfMass)
-			sub, err := cadcore.Fracture(src, cadcore.FractureOptions{
+			parent := out[pi].shard
+			src := []*cadcore.PolyMesh{parent.Mesh}
+			if parent.Solids != nil {
+				src = slices.Clone(parent.Solids)
+			}
+			for i := range src {
+				src[i] = src[i].Clone()
+				src[i].Translate(parent.CenterOfMass)
+			}
+			sub, err := cadcore.FractureSolids(src, cadcore.FractureOptions{
 				Pieces:        pieces[level-1],
 				Seed:          destructLevelSeed(opts.Seed, level, pi),
 				Margin:        opts.Margin,
@@ -194,7 +201,7 @@ func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces
 	return out, fres, nil
 }
 
-func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks destructLooks) (*DestructKitResult, error) {
+func buildDestructHierarchy(solids []*cadcore.PolyMesh, opts DestructKitOptions, looks destructLooks) (*DestructKitResult, error) {
 	pieces, err := destructLevelPieces(opts)
 	if err != nil {
 		return nil, err
@@ -220,11 +227,12 @@ func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks 
 		return nil, fmt.Errorf("destruct: anchor node %q has no bounds", a.Node)
 	}
 
-	ps, fres, err := fractureDestructLevels(m, opts, pieces)
+	ps, fres, err := fractureDestructLevels(solids, opts, pieces)
 	if err != nil {
 		return nil, err
 	}
 
+	m := joinSolids(solids)
 	intactBounds := fres.InputBounds
 	intactCOM := destructPolyMeshCOM(m, intactBounds.Center())
 	uvOrigin := intactBounds.Center()

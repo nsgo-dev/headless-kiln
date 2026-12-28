@@ -211,8 +211,10 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 	CodeExportNotSolid          = "export-not-solid"
 	CodeExportAnimDropped       = "export-anim-dropped"
-	// kiln boolean of a base with surfaces that enclose nothing
+	// kiln boolean of a base, or kiln destruct of a prop, with surfaces that enclose nothing
 	CodeBooleanSurfaceDropped = "boolean-surface-dropped"
+	// kiln destruct of a prop whose overlapping parts could not be fractured as one solid
+	CodeDestructPartsOverlap = "destruct-parts-overlap"
 	// kiln chip found no edge to chip
 	CodeChipNone = "chip-none"
 	// kiln sprite of a model whose clips no flag plays

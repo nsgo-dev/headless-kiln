@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 func TestDestructCLIBundleAndJSON(t *testing.T) {
@@ -329,5 +330,53 @@ func TestDestructCLILevelsAndExports(t *testing.T) {
 	}
 	if code, _, _ := clitest1.RunCapture(t, "destruct", inPath, "-anchor", "node=missing", "-out-dir", filepath.Join(dir, "missing-kit")); code == clicore.ExitOK {
 		t.Error("an anchor node the input lacks was accepted")
+	}
+}
+
+// TestDestructPropsOfSeveralParts fractures the props kiln gen mesh builds of planks, hoops and fittings that touch or overlap, which welded together are no closed surface.
+func TestDestructPropsOfSeveralParts(t *testing.T) {
+	dir := t.TempDir()
+	for name, gen := range map[string][]string{
+		"crate":       {"crate"},
+		"crate-scifi": {"crate", "-style", "scifi"},
+		"barrel":      {"barrel"},
+		"chest":       {"chest"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := func(res any, args ...string) {
+				t.Helper()
+				var stdout, stderr bytes.Buffer
+				if code := cliassetgraph.Run(append(args, "-json"), nil, &stdout, &stderr); code != clicore.ExitOK {
+					t.Fatalf("%v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+				}
+				if err := json.Unmarshal(stdout.Bytes(), res); err != nil {
+					t.Fatal(err)
+				}
+			}
+			in := filepath.Join(dir, name+".glb")
+			var made clicore.JSONResult
+			run(&made, append(append([]string{"gen", "mesh"}, gen...), "-o", in)...)
+			var res clicore.DestructResult
+			run(&res, "destruct", in, "-levels", "2", "-level-pieces", "6,3", "-out-dir", filepath.Join(dir, name))
+			counts := res.Manifest.LevelChunkCounts
+			if !res.Watertight || len(counts) != 2 || counts[0] < 6 || counts[1] <= counts[0] {
+				t.Errorf("watertight %v, chunks per level %v", res.Watertight, counts)
+			}
+			sums := [3]float64{}
+			for _, c := range res.Manifest.Chunks {
+				sums[c.Level] += c.Volume
+			}
+			for level, sum := range sums[1:] {
+				if math.Abs(sum-res.TotalVolume) > 1e-3*res.TotalVolume {
+					t.Errorf("level %d chunks hold %v m^3 of the prop's %v", level+1, sum, res.TotalVolume)
+				}
+			}
+			// Whether the many parts of the barrel and the chest can be fractured as one solid depends on the rounding of each architecture.
+			for _, d := range res.Diagnostics {
+				if d.Code != diag.CodeDestructPartsOverlap || strings.HasPrefix(name, "crate") {
+					t.Errorf("diagnostics %+v", res.Diagnostics)
+				}
+			}
+		})
 	}
 }

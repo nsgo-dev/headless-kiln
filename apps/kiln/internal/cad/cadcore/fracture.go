@@ -48,6 +48,8 @@ type FractureShard struct {
 	Triangles    int
 	Vertices     int
 	Watertight   bool
+	// Solids are the closed solids Mesh joins, in Mesh's space, when the shard is made of more than one, as a cell of a crate of touching planks is; nil when Mesh is a single solid. FractureSolids fractures them again.
+	Solids []*PolyMesh
 }
 
 // FractureResult holds all generated shards and aggregate metrics from Fracture.
@@ -64,7 +66,15 @@ type FractureResult struct {
 // concave and multi-genus meshes produce watertight pieces with interior cut faces tagged
 // with opts.InnerMaterial.
 func Fracture(m *PolyMesh, opts FractureOptions) (*FractureResult, error) {
-	if m == nil || len(m.Faces) == 0 {
+	if m == nil {
+		return nil, fmt.Errorf("fracture: input mesh is empty")
+	}
+	return FractureSolids([]*PolyMesh{m}, opts)
+}
+
+// FractureSolids is Fracture for a prop built of several closed solids that touch or overlap, such as the planks of a crate, which welded together are no closed surface: one set of Voronoi cells cuts each solid on its own, and the pieces a cell holds that touch each other are one shard. Solids that overlap count their common volume twice, so unite those first.
+func FractureSolids(solids []*PolyMesh, opts FractureOptions) (*FractureResult, error) {
+	if len(solids) == 0 || slices.ContainsFunc(solids, func(m *PolyMesh) bool { return m == nil || len(m.Faces) == 0 }) {
 		return nil, fmt.Errorf("fracture: input mesh is empty")
 	}
 	if opts.Pieces == 0 {
@@ -88,38 +98,39 @@ func Fracture(m *PolyMesh, opts FractureOptions) (*FractureResult, error) {
 		innerMat = FractureInnerMaterialName
 	}
 
-	topo := m.CheckTopology()
-	if !topo.Watertight || topo.NonManifoldEdges > 0 || topo.OrientationErrors > 0 || topo.Volume <= 0 {
-		return nil, fmt.Errorf("fracture: input mesh is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
-			topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+	var solidVol float64
+	shells := 0
+	inputBounds := EmptyBBox()
+	solidBounds := make([]BBox, len(solids))
+	for i, m := range solids {
+		topo := m.CheckTopology()
+		if !topo.Watertight || topo.NonManifoldEdges > 0 || topo.OrientationErrors > 0 || topo.Volume <= 0 {
+			return nil, fmt.Errorf("fracture: input mesh is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
+				topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+		}
+		solidVol += topo.Volume
+		shells += topo.Shells
+		solidBounds[i] = m.Bounds()
+		inputBounds.ExpandBox(solidBounds[i])
 	}
+	m := mergeSolids(solids)
 
-	inputBounds := m.Bounds()
 	inputCenter, inputVol := meshCenterOfMass(m)
 	if inputVol <= 0 {
-		inputVol = topo.Volume
+		inputVol = solidVol
 		inputCenter = inputBounds.Center()
 	}
 
 	// Single-piece fast path: no Voronoi cuts required.
 	if opts.Pieces == 1 {
-		sh := m.Clone()
-		sh.Translate(inputCenter.Neg())
-		wb := sh.Bounds()
-		wb.Min = wb.Min.Add(inputCenter)
-		wb.Max = wb.Max.Add(inputCenter)
-		shard := FractureShard{
-			Name:         "shard_000",
-			Mesh:         sh,
-			CenterOfMass: inputCenter,
-			Position:     inputCenter,
-			Volume:       inputVol,
-			SurfaceArea:  topo.SurfaceArea,
-			Bounds:       wb,
-			Triangles:    topo.Triangles,
-			Vertices:     topo.Vertices,
-			Watertight:   topo.Watertight,
+		pieces := make([]*PolyMesh, len(solids))
+		for i, p := range solids {
+			pieces[i] = p.Clone()
 		}
+		shard := newFractureShard(pieces, inputCenter, inputVol)
+		shard.Name, shard.Position = "shard_000", inputCenter
+		shard.Bounds.Min = shard.Bounds.Min.Add(inputCenter)
+		shard.Bounds.Max = shard.Bounds.Max.Add(inputCenter)
 		return &FractureResult{
 			Shards:      []FractureShard{shard},
 			Seeds:       []Vec3{inputCenter},
@@ -155,31 +166,49 @@ func Fracture(m *PolyMesh, opts FractureOptions) (*FractureResult, error) {
 		if cell == nil {
 			continue
 		}
-		if !BoxesOverlap(inputBounds, cell.Bounds(), 1e-6) {
-			continue
-		}
-		piece, err := Boolean(m, cell, BoolIntersect)
-		if err != nil {
-			// Skip cells that do not intersect a concave solid or vanished due to margin.
-			msg := err.Error()
-			if strings.Contains(msg, "empty geometry") || strings.Contains(msg, "disjoint") {
+		cellBounds := cell.Bounds()
+		var pieces []*PolyMesh
+		for si, solid := range solids {
+			if !BoxesOverlap(solidBounds[si], cellBounds, 1e-6) {
 				continue
 			}
-			return nil, fmt.Errorf("fracture cell %d: %w", i, err)
+			piece, err := Boolean(solid, cell, BoolIntersect)
+			for try := 1; try <= fractureCellRetries && err != nil && !fractureCellMissed(err); try++ {
+				// A side that passes almost exactly through a vertex or a sliver of the solid can leave the cut open, and one moved in by less than anyone can see does not.
+				nudged := buildVoronoiCell(seeds, i, paddedBounds, opts.Margin+float64(try)*2e-5*diag, innerMat)
+				if nudged == nil {
+					break
+				}
+				piece, err = Boolean(solid, nudged, BoolIntersect)
+			}
+			if err != nil {
+				// Skip cells that do not intersect a concave solid or vanished due to margin.
+				if fractureCellMissed(err) {
+					continue
+				}
+				return nil, fmt.Errorf("fracture cell %d: %w", i, err)
+			}
+			// Split disconnected shells (possible on concave meshes) so every shard is a single rigid body.
+			for _, sh := range splitConnectedShells(piece) {
+				if st := sh.CheckTopology(); st.Watertight && st.Volume > minShardVol {
+					pieces = append(pieces, sh)
+				}
+			}
 		}
 
-		// Split disconnected shells (possible on concave meshes) so every shard is a single rigid body.
-		shells := splitConnectedShells(piece)
-		for _, sh := range shells {
-			st := sh.CheckTopology()
-			if !st.Watertight || st.Volume <= minShardVol {
-				continue
+		groups := make([][]*PolyMesh, 0, len(pieces))
+		if shells == 1 {
+			for _, sh := range pieces {
+				groups = append(groups, []*PolyMesh{sh})
 			}
-			com, vol := meshCenterOfMass(sh)
+		} else {
+			groups = touchingSolids(pieces, 1e-6*diag)
+		}
+		for _, g := range groups {
+			com, vol := meshCenterOfMass(mergeSolids(g))
 			if vol <= minShardVol {
 				continue
 			}
-			sh.Translate(com.Neg())
 
 			pos := com
 			if opts.Explode > 0 {
@@ -192,22 +221,11 @@ func Fracture(m *PolyMesh, opts FractureOptions) (*FractureResult, error) {
 				pos = com.Add(dir.Scale(opts.Explode))
 			}
 
-			wb := sh.Bounds()
-			wb.Min = wb.Min.Add(pos)
-			wb.Max = wb.Max.Add(pos)
-
-			shards = append(shards, FractureShard{
-				Name:         fmt.Sprintf("shard_%03d", len(shards)),
-				Mesh:         sh,
-				CenterOfMass: com,
-				Position:     pos,
-				Volume:       vol,
-				SurfaceArea:  st.SurfaceArea,
-				Bounds:       wb,
-				Triangles:    st.Triangles,
-				Vertices:     st.Vertices,
-				Watertight:   st.Watertight,
-			})
+			shard := newFractureShard(g, com, vol)
+			shard.Name, shard.Position = fmt.Sprintf("shard_%03d", len(shards)), pos
+			shard.Bounds.Min = shard.Bounds.Min.Add(pos)
+			shard.Bounds.Max = shard.Bounds.Max.Add(pos)
+			shards = append(shards, shard)
 			totalVol += vol
 		}
 	}
@@ -223,6 +241,80 @@ func Fracture(m *PolyMesh, opts FractureOptions) (*FractureResult, error) {
 		TotalVolume: totalVol,
 		InputBounds: inputBounds,
 	}, nil
+}
+
+// fractureCellRetries is how many times a Voronoi cell that fails to cut a solid is moved in a little and tried again.
+const fractureCellRetries = 6
+
+// fractureCellMissed reports whether err is that of a cell with none of the solid in it.
+func fractureCellMissed(err error) bool {
+	return strings.Contains(err.Error(), "empty geometry") || strings.Contains(err.Error(), "disjoint")
+}
+
+// mergeSolids joins solids into one mesh with a shell each, or returns the only one itself.
+func mergeSolids(solids []*PolyMesh) *PolyMesh {
+	if len(solids) == 1 {
+		return solids[0]
+	}
+	m := NewPolyMesh()
+	for _, s := range solids {
+		m.Merge(s)
+	}
+	return m
+}
+
+// newFractureShard makes the shard of the closed solids pieces, which it moves so com, their common center of mass, is the origin; Bounds is left around that origin.
+func newFractureShard(pieces []*PolyMesh, com Vec3, vol float64) FractureShard {
+	sh := FractureShard{CenterOfMass: com, Volume: vol, Watertight: true}
+	for _, p := range pieces {
+		t := p.CheckTopology()
+		p.Translate(com.Neg())
+		sh.SurfaceArea += t.SurfaceArea
+		sh.Triangles += t.Triangles
+		sh.Vertices += t.Vertices
+		sh.Watertight = sh.Watertight && t.Watertight
+	}
+	sh.Mesh = mergeSolids(pieces)
+	sh.Bounds = sh.Mesh.Bounds()
+	if len(pieces) > 1 {
+		sh.Solids = pieces
+	}
+	return sh
+}
+
+// touchingSolids groups the solids that come within tol of each other, directly or through others between them, each group in the order of solids.
+func touchingSolids(solids []*PolyMesh, tol float64) [][]*PolyMesh {
+	bvhs := make([]*TriBVH, len(solids))
+	bounds := make([]BBox, len(solids))
+	group := make([]int, len(solids))
+	for i, m := range solids {
+		bvhs[i], bounds[i], group[i] = BuildMeshBVH(m), m.Bounds(), i
+	}
+	for i := range solids {
+		for j := range i {
+			gi, gj := group[i], group[j]
+			if gi == gj || !BoxesOverlap(bounds[i], bounds[j], tol) || bvhs[i].MinDistance(bvhs[j]) > tol && !bvhs[i].Inside(solids[j].Verts[0]) && !bvhs[j].Inside(solids[i].Verts[0]) {
+				continue
+			}
+			for k := range i + 1 {
+				if group[k] == max(gi, gj) {
+					group[k] = min(gi, gj)
+				}
+			}
+		}
+	}
+	var out [][]*PolyMesh
+	at := map[int]int{}
+	for i, g := range group {
+		k, ok := at[g]
+		if !ok {
+			k = len(out)
+			at[g] = k
+			out = append(out, nil)
+		}
+		out[k] = append(out[k], solids[i])
+	}
+	return out
 }
 
 // meshCenterOfMass computes the exact volumetric center of mass and signed volume of a closed

@@ -264,12 +264,26 @@ type DestructKitResult struct {
 	Manifest       DestructManifest
 	// Exports holds the engine import files Exports asked for, named relative to the kit's directory.
 	Exports []DestructExportFile
+	// OpenSurfacesLost counts the surfaces of the input that enclose no volume, such as a flat card, which cannot be fractured and are in neither mesh.
+	OpenSurfacesLost int
+	// PartsNotUnited is set when the parts of the input that overlap could not be fractured as one solid and were fractured one by one, so the volume and mass of the chunks count the overlaps once for each part.
+	PartsNotUnited bool
+}
+
+// DestructSolids are the closed outward solids a prop is made of.
+type DestructSolids struct {
+	// United holds the solids with those that overlap made one where they can be.
+	United []*cadcore.PolyMesh
+	// Parts holds them as they were modelled, when that is different: the way to fracture a prop whose union is too intricate to cut.
+	Parts []*cadcore.PolyMesh
+	// SurfacesLost counts the surfaces that enclose no volume, such as a flat card, and are left out.
+	SurfacesLost int
 }
 
 // BuildDestructibleKitFromFile loads a prop mesh file (.glb, .gltf, .obj, .stl),
 // repairs it if needed when opts.Repair is true, and builds the complete destructible kit.
 func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*DestructKitResult, error) {
-	mesh, err := LoadDestructPolyMesh(inPath, opts.Repair)
+	solids, err := LoadDestructSolids(inPath, opts.Repair)
 	if err != nil {
 		return nil, err
 	}
@@ -287,42 +301,60 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 		}
 		opts.Anchor.NodeBounds = &bb
 	}
-	return BuildDestructibleKit(mesh, opts)
+	kit, err := buildDestructibleKit(solids.United, opts)
+	if err != nil && solids.Parts != nil {
+		if kit, err = buildDestructibleKit(solids.Parts, opts); err == nil {
+			kit.PartsNotUnited = true
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w; if its parts overlap or fold into themselves, rebuild it as one solid with kiln remesh first", err)
+	}
+	kit.OpenSurfacesLost = solids.SurfacesLost
+	return kit, nil
 }
 
-// LoadDestructPolyMesh loads a triangle mesh file into a watertight outward cad.PolyMesh.
-func LoadDestructPolyMesh(path string, repair bool) (*cadcore.PolyMesh, error) {
+// LoadDestructSolids loads a triangle mesh file as the closed outward solids it is made of: one, or for a prop whose parts touch or overlap, such as the planks of a crate, its parts. With repair an open part is closed first, and a surface that encloses no volume even then is left out; without it the whole file must be closed.
+func LoadDestructSolids(path string, repair bool) (*DestructSolids, error) {
 	verts, tris, err := sceneclothedit3.LoadMeshTriangles(path)
 	if err != nil {
 		return nil, err
 	}
+	closed := func(t cadcore.TopologyReport) bool {
+		return t.Watertight && t.NonManifoldEdges == 0 && t.OrientationErrors == 0 && t.Volume > 0
+	}
 	m := destructTrianglesToPolyMesh(verts, tris)
 	topo := m.CheckTopology()
-	if topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0 {
-		return m, nil
+	if closed(topo) && topo.Shells == 1 {
+		return &DestructSolids{United: []*cadcore.PolyMesh{m}}, nil
 	}
-	if repair {
-		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-		hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-		for _, v := range verts {
-			for k := range 3 {
-				lo[k], hi[k] = min(lo[k], v[k]), max(hi[k], v[k])
-			}
-		}
-		diagLen := cadcore.Vec3{X: hi[0] - lo[0], Y: hi[1] - lo[1], Z: hi[2] - lo[2]}.Len()
-		res := meshrepair.Repair(verts, tris, meshrepair.Tolerance(diagLen))
-		repairedTris := make([][3]int32, len(res.Tris))
-		for i, t := range res.Tris {
-			repairedTris[i] = t.V
-		}
-		m = destructTrianglesToPolyMesh(res.Verts, repairedTris)
-		topo = m.CheckTopology()
-		if topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0 {
-			return m, nil
+	if !closed(topo) && !repair {
+		return nil, fmt.Errorf("%s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g); leave out -repair=false to have it closed",
+			path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+	}
+	soup := booleanSoup{verts: verts, tris: tris, mats: make([]string, len(tris)), diag: m.Bounds().Size().Len()}
+	if !closed(topo) {
+		res := meshrepair.Repair(verts, tris, meshrepair.Tolerance(soup.diag))
+		fixed := destructTrianglesToPolyMesh(res.Verts, repairedTris(res))
+		if t := fixed.CheckTopology(); closed(t) && t.Shells == 1 {
+			return &DestructSolids{United: []*cadcore.PolyMesh{fixed}}, nil
 		}
 	}
-	return nil, fmt.Errorf("%s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
-		path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+	shells, sheets := soup.split("")
+	if len(shells) == 0 {
+		return nil, fmt.Errorf("%s encloses no volume (boundary=%d, nonManifold=%d, orientErr=%d); rebuild it as a solid with kiln remesh, or give it thickness with kiln solidify, first",
+			path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors)
+	}
+	for _, s := range shells {
+		for i := range s.Faces {
+			s.Faces[i].Material = ""
+		}
+	}
+	out := &DestructSolids{United: uniteShells(nil, shells), SurfacesLost: len(sheets)}
+	if len(out.United) < len(shells) {
+		out.Parts = shells
+	}
+	return out, nil
 }
 
 func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cadcore.PolyMesh {
@@ -343,6 +375,11 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	if m == nil || len(m.Faces) == 0 {
 		return nil, fmt.Errorf("destruct: input mesh is empty")
 	}
+	return buildDestructibleKit([]*cadcore.PolyMesh{m}, opts)
+}
+
+// buildDestructibleKit is BuildDestructibleKit for a prop of one or more closed solids.
+func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (*DestructKitResult, error) {
 	if opts.Chunks == 0 {
 		opts.Chunks = DefaultDestructChunks
 	}
@@ -403,7 +440,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	}
 
 	if opts.hierarchical() {
-		return buildDestructHierarchy(m, opts, destructLooks{
+		return buildDestructHierarchy(solids, opts, destructLooks{
 			name:           name,
 			preset:         preset,
 			outerMat:       outerMat,
@@ -415,7 +452,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 
 	// Fracture with Explode=0 so each shard's Position starts at its rest-pose CenterOfMass;
 	// we compute explosion directions relative to Impact (or intact COM) and apply ExplodePreview ourselves.
-	fres, err := cadcore.Fracture(m, cadcore.FractureOptions{
+	fres, err := cadcore.FractureSolids(solids, cadcore.FractureOptions{
 		Pieces:        opts.Chunks,
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
@@ -427,6 +464,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 		return nil, err
 	}
 
+	m := joinSolids(solids)
 	intactBounds := fres.InputBounds
 	intactCOM := destructPolyMeshCOM(m, intactBounds.Center())
 	uvOrigin := intactBounds.Center()
@@ -551,6 +589,18 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 		ManifestJSON:   manifestJSON,
 		Manifest:       manifest,
 	}, nil
+}
+
+// joinSolids returns the solids as one mesh.
+func joinSolids(solids []*cadcore.PolyMesh) *cadcore.PolyMesh {
+	if len(solids) == 1 {
+		return solids[0]
+	}
+	m := cadcore.NewPolyMesh()
+	for _, s := range solids {
+		m.Merge(s)
+	}
+	return m
 }
 
 // meshExt returns the extension of the kit's mesh files, glb by default.

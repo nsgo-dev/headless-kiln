@@ -70,7 +70,7 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&damage, "damage-thresholds", "", "per-level damage `thresholds` d1,d2,... for Unreal's Geometry Collection")
 	fs.Float64Var(&margin, "margin", 0, "gap between neighbouring chunks in `metres` (>= 0), at every level, so rigid bodies do not interpenetrate on spawn")
 	fs.Float64Var(&density, "density", 0, "material density in `kg/m^3` (> 0) for every chunk's mass, in place of the -material preset's (0 keeps the preset's)")
-	fs.BoolVar(&repair, "repair", true, "weld, orient and close a non-watertight input before fracturing; with -repair=false such an input fails")
+	fs.BoolVar(&repair, "repair", true, "weld, orient and close a non-watertight input before fracturing, and take parts that touch or overlap as solids of their own, united where they overlap; with -repair=false such an input fails")
 	fs.StringVar(&meshFormat, "format", "glb", "mesh `format` of the intact and fractured files, which the manifest names: "+strings.ReplaceAll(clibakemaps.MeshFormatExts, ".", "")+"; the -engine files stay .glb")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&export, "engine", "", "write import files for the `engines` "+strings.Join(authormeshislands.DestructExportEngines, ", ")+" (comma-separated)")
@@ -219,6 +219,22 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		var diags []diag.Diagnostic
+		if kit.OpenSurfacesLost > 0 {
+			diags = append(diags, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeBooleanSurfaceDropped, Stage: diag.StageMesh, File: inPath,
+				Message: fmt.Sprintf("%d open surfaces of the prop have no volume to fracture and were left out", kit.OpenSurfacesLost),
+				Fix:     "give them a thickness with kiln solidify, or make the model one closed mesh with kiln remesh",
+			})
+		}
+		if kit.PartsNotUnited {
+			diags = append(diags, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeDestructPartsOverlap, Stage: diag.StageMesh, File: inPath,
+				Message: "the prop's overlapping parts could not be fractured as one solid and were fractured one by one, so the volume and mass of the chunks count each overlap twice",
+				Fix:     "make the model one closed mesh with kiln remesh first, or accept the heavier chunks",
+			})
+		}
+
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
@@ -227,7 +243,6 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 		manifestPath := filepath.Join(outDir, "destruct.json")
 
 		intactBytes, fracturedBytes := kit.IntactGLB, kit.FracturedGLB
-		var diags []diag.Diagnostic
 		var sidecars []string
 		if format != "glb" {
 			// Each mesh is encoded from its scene in the chosen format, with any sidecar files (an .obj's .mtl) beside it.
