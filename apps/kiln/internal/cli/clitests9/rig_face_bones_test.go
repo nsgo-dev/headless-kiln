@@ -3,6 +3,7 @@ package clitests9
 import (
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -235,6 +236,68 @@ func TestRigFaceShapes(t *testing.T) {
 	_, lr := clitest4.RigModel(t, t.TempDir(), plain, "-face-shapes", "arkit")
 	if len(lr.Shapes) != 52 || lr.Shapes[17].Name != "jawOpen" || lr.Shapes[17].Vertices == 0 {
 		t.Errorf("arkit on the rigged model: %+v", lr.Shapes)
+	}
+}
+
+// TestFaceShapesOnTemplateHead gives the skinned template of kiln init, whose head sits on its shoulders without a neck, a face and the ARKit shapes with both commands that add them: the eyes and mouth lie on the head bone, from 1.46 m up, on the side the skeleton faces, and kiln shape check finds no shape off the head. On the template's own bare head some shapes move nothing, and both commands and the check warn of them.
+func TestFaceShapesOnTemplateHead(t *testing.T) {
+	dir := t.TempDir()
+	run := func(doc any, args ...string) {
+		t.Helper()
+		code, st, stderr := clitest1.RunCapture(t, append(args, "-json")...)
+		if doc == nil && code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", args, code, st, stderr)
+		}
+		if doc != nil {
+			if err := json.Unmarshal([]byte(st), doc); err != nil {
+				t.Fatalf("%v: exit %d: %v\n%s\n%s", args, code, err, st, stderr)
+			}
+		}
+	}
+	type shape struct {
+		Name     string
+		Vertices int
+	}
+	type result struct {
+		Shapes      []shape
+		Face        sceneface.FaceLandmarks
+		Diagnostics []diag.Diagnostic
+	}
+	has := func(ds []diag.Diagnostic, code string) bool {
+		return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == code })
+	}
+	run(nil, "init", "-template", "skinned", dir)
+	bare := string(clitest3.ReadFile(t, filepath.Join(dir, "rig.sculpt.yaml")))
+	// The face is sampled finer than the template so that its nose and lips survive.
+	face := strings.Replace(bare, "resolution: 64", "resolution: 160", 1) + `
+  - {shape: ellipsoid, pos: [0, 1.6, 0.14], radii: [0.018, 0.03, 0.03], k: 0.012, bone: head}
+  - {shape: ellipsoid, pos: [0, 1.545, 0.13], radii: [0.045, 0.008, 0.02], k: 0.006, op: subtract, bone: head}
+`
+	for _, m := range []struct {
+		name, src string
+		still     bool
+	}{{"face", face, false}, {"bare", bare, true}} {
+		src, model := filepath.Join(dir, m.name+".sculpt.yaml"), filepath.Join(dir, m.name+".glb")
+		if err := os.WriteFile(src, []byte(m.src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(nil, "sculpt", src, "-o", model)
+		for _, cmd := range [][]string{{"mesh", "-add-shapes", "arkit"}, {"rig", "-face-shapes", "arkit"}} {
+			out := filepath.Join(dir, m.name+"-"+cmd[0]+".glb")
+			var r, c result
+			run(&r, append(cmd, "-o", out, model)...)
+			if len(r.Shapes) != 52 || r.Face.Front != "+z" || r.Face.Mouth < 1.46 || r.Face.Eyes < r.Face.Mouth || r.Face.Brows > 1.74 || has(r.Diagnostics, diag.CodeShapeOffHead) {
+				t.Errorf("%s %s: %d shapes on face %+v, %+v; want 52 on the head", cmd[0], m.name, len(r.Shapes), r.Face, r.Diagnostics)
+			}
+			still := slices.ContainsFunc(r.Shapes, func(s shape) bool { return s.Vertices == 0 })
+			if still != m.still || has(r.Diagnostics, diag.CodeShapeDeltas) != still {
+				t.Errorf("%s %s: some shape moves nothing: %v, want %v, with a warning: %+v", cmd[0], m.name, still, m.still, r.Diagnostics)
+			}
+			run(&c, "shape", "check", out, "-set", "arkit")
+			if has(c.Diagnostics, diag.CodeShapeOffHead) || has(c.Diagnostics, diag.CodeShapeDeltas) != still {
+				t.Errorf("shape check of %s %s: %+v", cmd[0], m.name, c.Diagnostics)
+			}
+		}
 	}
 }
 
