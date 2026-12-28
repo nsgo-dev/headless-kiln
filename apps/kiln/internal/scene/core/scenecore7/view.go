@@ -26,7 +26,7 @@ func VisitPositions(b *scenemodel.Built, objectID string, fn func(math3d.Vec3)) 
 	}
 	var jm []math3d.Mat4
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || (root != nil && !scenecore4.IsDescendantOrSelf(d.Node, root)) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || (root != nil && !scenecore4.IsDescendantOrSelf(d.Node, root)) {
 			continue
 		}
 		for pi := range d.Parts {

@@ -71,7 +71,7 @@ func BuildScatteredScene(name string, surface *Scene, instances []*Scene, points
 		nodeMap := map[*scene3d.Node]*scene3d.Node{}
 		scenescatter.CloneSceneLayersInto(surface.Built, surfWrapper, nodeMap)
 		for _, d := range surface.Built.Drawables {
-			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 				continue
 			}
 			cloned := nodeMap[d.Node]
@@ -101,7 +101,7 @@ func BuildScatteredScene(name string, surface *Scene, instances []*Scene, points
 	for i, inst := range instances {
 		tpl := instTemplate{sc: inst}
 		for _, d := range inst.Built.Drawables {
-			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 				continue
 			}
 			tpl.drawables = append(tpl.drawables, d)

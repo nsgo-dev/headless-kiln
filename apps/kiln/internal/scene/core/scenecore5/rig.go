@@ -64,7 +64,7 @@ func SceneSkins(b *scenemodel.Built) []*scenecore3.SkinRec {
 	var out []*scenecore3.SkinRec
 	by := map[*scenemodel.Skin]*scenecore3.SkinRec{}
 	for _, d := range b.Drawables {
-		if d == nil || d.Skin == nil {
+		if d == nil || d.LODLevel() > 0 || d.Skin == nil {
 			continue
 		}
 		r := by[d.Skin]

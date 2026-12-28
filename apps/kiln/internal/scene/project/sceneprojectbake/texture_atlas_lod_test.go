@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -215,6 +216,29 @@ func TestMaterialAtlasRebakeCarriesLODs(t *testing.T) {
 		if atlasAbsDiffU8(fine.R, got.R) > 3 || atlasAbsDiffU8(fine.G, got.G) > 3 || atlasAbsDiffU8(fine.B, got.B) > 3 {
 			t.Errorf("at %v the finest level samples %v but the coarser one %v", pt, fine, got)
 		}
+	}
+}
+
+// TestMaterialAtlasRebakeKeepsCard checks that a rigid level of a skinned part, a far card with an image of its own, keeps its material and UVs through a rebake, which bakes the part's surface alone.
+func TestMaterialAtlasRebakeKeepsCard(t *testing.T) {
+	b := lodPlankScene()
+	d := b.Drawables[0]
+	p := &d.Parts[0]
+	d.Skin = &scenemodel.Skin{Name: "rig", Joints: []*scene3d.Node{d.Node}, InverseBind: []math3d.Mat4{math3d.Mat4Identity()}}
+	p.Skin = &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: slices.Repeat([]math3d.Vec4{{X: 1}}, len(p.Mesh.Positions))}
+	p.LODs[0].Skin = p.Skin
+	card := scenemodel.Material{Name: "Card", BaseColor: math3d.Vec4{X: 1, W: 1}}
+	p.LODs[1].Material, p.LODs[1].MaterialID = &card, p.MaterialID+1
+	want := slices.Clone(p.LODs[1].Mesh.UVs)
+	if _, err := sceneperf.BuildMaterialAtlas(b, scenelod.MaterialAtlasOptions{Size: 64, Margin: 2, Mode: scenelod.MaterialAtlasRebake}); err != nil {
+		t.Fatal(err)
+	}
+	p = &b.Drawables[0].Parts[0]
+	if len(p.LODs) != 2 {
+		t.Fatalf("the plank has %d levels, want 2", len(p.LODs))
+	}
+	if lv := p.LODs[1]; lv.Material == nil || lv.Material.Name != "Card" || lv.MaterialID == p.MaterialID || !slices.Equal(lv.Mesh.UVs, want) {
+		t.Errorf("card draws %v with UVs %v, want its own Card and %v", lv.Material, lv.Mesh.UVs, want)
 	}
 }
 

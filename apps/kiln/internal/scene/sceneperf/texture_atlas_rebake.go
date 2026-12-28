@@ -57,6 +57,9 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 			drawCalls++
 			seenMatIDs[p.MaterialID] = true
 			maxMatID = max(maxMatID, p.MaterialID)
+			for _, lv := range p.LODs {
+				maxMatID = max(maxMatID, lv.MaterialID)
+			}
 			if !visible {
 				continue
 			}

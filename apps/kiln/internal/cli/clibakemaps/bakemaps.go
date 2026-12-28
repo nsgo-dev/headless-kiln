@@ -76,8 +76,15 @@ func IsSculptFile(path string) bool {
 	return strings.HasSuffix(l, ".sculpt.yaml") || strings.HasSuffix(l, ".sculpt.yml")
 }
 
-// loadBakeInput loads any supported 3D input (.glb, .gltf, .obj, .stl, .fbx, *.scene.yaml, *.cad.yaml, *.sculpt.yaml) into a *scene.Scene.
+// LoadBakeInput loads any supported 3D input (.glb, .gltf, .obj, .stl, .fbx, *.scene.yaml, *.cad.yaml, *.sculpt.yaml) into a *scene.Scene for a command that takes its geometry once: without the drawables of a coarser LOD level alone, as climesh.LoadMeshInput.
 func LoadBakeInput(inPath string) (*sceneclothedit1.Scene, []diag.Diagnostic, string, error) {
+	sc, ds, stem, err := loadBakeInput(inPath)
+	sc, ds, err = climesh.FinestLevels(sc, ds, err)
+	return sc, ds, stem, err
+}
+
+// loadBakeInput is LoadBakeInput keeping every drawable, for a command that draws the scene.
+func loadBakeInput(inPath string) (*sceneclothedit1.Scene, []diag.Diagnostic, string, error) {
 	switch {
 	case clicore.IsCADFile(inPath):
 		sc, _, ds, err := clicore.CompileCADFile(inPath, clicore.CadOverrides{})

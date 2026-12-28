@@ -43,6 +43,11 @@ func TestAttachLODLevels(t *testing.T) {
 	board.Parts[0].Skin = weigh(board.Parts[0].Mesh, 2)
 	own := []scenemodel.PartLOD{{Mesh: board.Parts[0].Mesh}, {Mesh: gridMesh(4, 1, 1, 1)}}
 	board.Parts[0].LODs = own
+	place := scene3d.NewNode("Board_LOD1")
+	if err := root.AddChild(place); err != nil {
+		t.Fatal(err)
+	}
+	board.LODNodes = []scenemodel.LODNode{{}, {Node: place, MeshName: "Old"}}
 
 	level := func(d *scenemodel.Drawable, m render3d.Mesh, dz float32) []scenemodel.Part {
 		c := *d
@@ -75,6 +80,13 @@ func TestAttachLODLevels(t *testing.T) {
 	if !slices.Equal(att.Nodes, []string{"Board", "Lids"}) || len(att.Skipped) != 2 || !slices.Equal(att.Replaced, []string{"Board"}) {
 		t.Errorf("attached %+v, want Board and Lids, the Twins skipped and Board's own level replaced", att)
 	}
+	if board.LODNodes != nil || place.Parent() != nil {
+		t.Errorf("Board's new levels have what the replaced ones had of their own, %+v", board.LODNodes)
+	}
+	anims := []scenemodel.GLBAnimation{{Name: "nod", Channels: []scenemodel.GLBChannel{{Node: place, Path: scenemodel.GLBPathWeights}, {Node: board.Node, Path: scenemodel.GLBPathWeights}}}}
+	if kept := att.KeptAnimations(anims); len(kept) != 1 || len(kept[0].Channels) != 1 || kept[0].Channels[0].Node != board.Node || len(anims[0].Channels) != 2 {
+		t.Errorf("kept %+v of %+v, want the clip on Board alone", kept, anims)
+	}
 	lods := board.Parts[0].LODs
 	if len(lods) != 3 || lods[1].Triangles != 6 || lods[2].Triangles != 4 {
 		t.Fatalf("Board has levels %+v, want 3", lods)
@@ -100,6 +112,9 @@ func TestAttachLODLevels(t *testing.T) {
 	detach()
 	if got := board.Parts[0].LODs; len(got) != 2 || &got[0] != &own[0] || lids.Parts[0].LODs != nil {
 		t.Errorf("detached levels %+v, want the scene's own", got)
+	}
+	if ln := board.LODNodes; len(ln) != 2 || ln[1].MeshName != "Old" || place.Parent() != root {
+		t.Errorf("detached level nodes %+v, want the scene's own", ln)
 	}
 }
 
@@ -236,7 +251,7 @@ func partLevels(d *scenemodel.Drawable) []string {
 	return out
 }
 
-// TestTakeLODLevelsNarrowsSkins checks that a level limited to some of its drawable's joints (PartLOD.SkinJoints) comes out with a skin of those joints alone.
+// TestTakeLODLevelsNarrowsSkins checks that a level limited to some of its drawable's joints (PartLOD.SkinJoints) comes out with a skin of those joints alone, and a rigid one without a skin.
 func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 	root := scene3d.NewNode("root")
 	n := scene3d.NewNode("Body")
@@ -247,14 +262,15 @@ func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 	weigh := func(m render3d.Mesh, j uint16) *scenemodel.PartSkin {
 		return &scenemodel.PartSkin{Joints: slices.Repeat([][4]uint16{{j}}, len(m.Positions)), Weights: slices.Repeat([]math3d.Vec4{{X: 1}}, len(m.Positions))}
 	}
-	fine, coarse := gridMesh(4, 1, 1, 1), gridMesh(1, 1, 1, 1)
+	fine, coarse, card := gridMesh(4, 1, 1, 1), gridMesh(1, 1, 1, 1), gridMesh(1, 1, 1, 1)
 	skin := &scenemodel.Skin{Name: "rig", Joints: joints}
 	b := &scenemodel.Built{Objects: map[string]*scene3d.Node{"Body": n}, Drawables: []*scenemodel.Drawable{{Node: n, Object: "Body", Skin: skin, Parts: []scenemodel.Part{{Mesh: fine, MeshID: 1, Skin: weigh(fine, 1), LODs: []scenemodel.PartLOD{
 		{Mesh: fine, MeshID: 1, Skin: weigh(fine, 1)},
 		{Mesh: coarse, MeshID: 2, Skin: weigh(coarse, 2), SkinJoints: []int{0, 2}},
+		{Mesh: card, MeshID: 3},
 	}}}}}}
 	ratios := scenelod.LODRatios(b.Drawables[0])
-	chain := takeChain(t, b, 2)
+	chain := takeChain(t, b, 3)
 	lv := chain[1]
 	if b.Drawables[0].Skin != skin || !slices.Equal(lv.Skin.Joints, []*scene3d.Node{joints[0], joints[2]}) || lv.Skin.Name != "rig_LOD1" {
 		t.Errorf("the level is skinned to %d joints as %q, want hip and arm as rig_LOD1", len(lv.Skin.Joints), lv.Skin.Name)
@@ -262,11 +278,17 @@ func TestTakeLODLevelsNarrowsSkins(t *testing.T) {
 	if js := lv.Parts[0].Skin.Joints[0]; js[0] != 1 {
 		t.Errorf("the level is weighted to joint %d of its skin, want 1", js[0])
 	}
+	if far := chain[2]; far.Skin != nil || far.Parts[0].Skin != nil {
+		t.Errorf("the rigid level has skin %v", far.Skin)
+	}
 	if err := scenelod.PutLODLevels(b, chain, ratios); err != nil {
 		t.Fatal(err)
 	}
 	if l := b.Drawables[0].Parts[0].LODs[1]; !slices.Equal(l.SkinJoints, []int{0, 2}) || l.Skin.Joints[0][0] != 2 {
 		t.Errorf("put back joints %v weighted to joint %d, want [0 2] and 2", l.SkinJoints, l.Skin.Joints[0][0])
+	}
+	if l := b.Drawables[0].Parts[0].LODs[2]; l.Skin != nil || len(l.SkinJoints) != 0 || len(l.Mesh.Positions) != len(card.Positions) {
+		t.Errorf("put back rigid level %+v, want its card without influences", l)
 	}
 }
 

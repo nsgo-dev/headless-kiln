@@ -190,7 +190,7 @@ func buildWireframeVertices(b *scenemodel.Built) []lineVertex {
 	wireCol := [4]float32{0.10, 0.12, 0.16, 0.85}
 	var verts []lineVertex
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !d.Node.EffectiveVisible() {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !d.Node.EffectiveVisible() {
 			continue
 		}
 		world := d.Node.WorldMatrix()
@@ -323,7 +323,7 @@ func buildSkeletonVertices(b *scenemodel.Built) []lineVertex {
 		addSkin(sk)
 	}
 	for _, d := range b.Drawables {
-		if d != nil && d.Skin != nil {
+		if d != nil && d.LODLevel() == 0 && d.Skin != nil {
 			addSkin(d.Skin)
 		}
 	}
@@ -541,7 +541,7 @@ func drawWireframeSoftware(dst *image.RGBA, b *scenemodel.Built, cam *scene3d.Ca
 	}
 
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !d.Node.EffectiveVisible() {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !d.Node.EffectiveVisible() {
 			continue
 		}
 		mvp := vp.Mul(d.Node.WorldMatrix())

@@ -25,7 +25,7 @@ func ScatterSurfaceWithDensity(sc *Scene, attr scenescatter.ScatterDensityAttr) 
 	var tris [][3]int32
 	found := false
 	for _, d := range sc.Built.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		joint := -1

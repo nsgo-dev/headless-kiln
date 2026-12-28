@@ -256,6 +256,42 @@ func TestGLBOptMaxVertsKeepsLODChains(t *testing.T) {
 	}
 }
 
+// TestGLBOptMaxJointsKeepsLevelPlace checks that each palette -max-joints splits off a chain draws a coarser level that has a transform of its own there, and that only the first keeps its extras.
+func TestGLBOptMaxJointsKeepsLevelPlace(t *testing.T) {
+	const joints = 8
+	levels := []lodTestLevel{skinnedStripLevel(8, 1, joints), skinnedStripLevel(4, 2, joints), skinnedStripLevel(2, 4, joints)}
+	for _, layout := range []string{"msft", "siblings"} {
+		t.Run(layout, func(t *testing.T) {
+			dir := t.TempDir()
+			in, out := filepath.Join(dir, "chain.glb"), filepath.Join(dir, "out.glb")
+			writeLODChainGLB(t, in, layout, joints, levels)
+			editGLB(t, in, func(n map[string]map[string]any, _ map[string]any) {
+				n["body_LOD1"]["translation"] = []float64{3, 0, 0}
+				n["body_LOD1"]["extras"] = map[string]any{"tag": 1}
+			})
+			clitest1.RunGLBOpt(t, in, "-o", out, "-max-joints", "6")
+			moved, tagged := 0, 0
+			for _, l := range lodLevelLines(t, out) {
+				if !strings.HasPrefix(l, "body") {
+					continue
+				}
+				if strings.Contains(l, "moved (3 0 0)") != strings.Contains(l, "_LOD1 in") {
+					t.Errorf("%s: want level 1 of each palette, and no other, moved by 3", l)
+				}
+				if strings.Contains(l, "moved") {
+					moved++
+				}
+				if strings.Contains(l, `"tag"`) {
+					tagged++
+				}
+			}
+			if chains, _ := readLODChains(t, out); moved != len(chains) || moved < 2 || tagged != 1 {
+				t.Errorf("%d palettes, %d with level 1 moved and %d with its extras, want all and one", len(chains), moved, tagged)
+			}
+		})
+	}
+}
+
 // TestGLBOptMaxJointsKeepsLODChains splits a skinned LOD chain into joint palettes under -max-joints and checks that every palette is a chain of its own with every level, each level's skin within the limit and the same as its finest level's, every level drawing all its triangles across the palettes, NSGo Game reading each palette's levels back, and a limit the levels cannot share palettes under being refused.
 func TestGLBOptMaxJointsKeepsLODChains(t *testing.T) {
 	const joints, maxJoints = 8, 6

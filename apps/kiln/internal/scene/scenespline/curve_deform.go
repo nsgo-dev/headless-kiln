@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -41,6 +42,10 @@ func LoadDeformMesh(modelPath string) (*sceneclothedit1.Scene, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("scene: load deform mesh %q: %w", modelPath, err)
+	}
+	// The mesh is taken once, at its finest level.
+	if sc != nil && sc.Built != nil {
+		sc.Built.Drawables = slices.DeleteFunc(sc.Built.Drawables, func(d *scenemodel.Drawable) bool { return d.LODLevel() > 0 })
 	}
 	return sc, nil
 }

@@ -3,6 +3,7 @@ package sceneexportcamera
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
@@ -66,6 +67,19 @@ func TestUnpackLODDecals(t *testing.T) {
 	}
 	if roots, families := tree(apart); !slices.Equal(roots, []string{"FaceDecals", "FaceDecals_LOD1", "FaceDecals_LOD2", "body"}) || !slices.Equal(families, []string{"body_LOD1/hat"}) {
 		t.Errorf("roots %v and children %v, want the decals' levels beside the body and the hat where it was", roots, families)
+	}
+	js, err := json.Marshal(glbJSON(t, msft))
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := strings.Replace(string(js), `"name":"body_LOD1"`, `"name":"body_LOD1","translation":[1,0,0]`, 1)
+	if moved == string(js) {
+		t.Fatalf("no body_LOD1 in %s", js)
+	}
+	if out, err := scenelod.UnpackLODDecals(toonTestGLB(t, moved)); err != nil {
+		t.Error(err)
+	} else if _, families := tree(out); !slices.Contains(families, "body_LOD1/FaceDecals_LOD1") {
+		t.Errorf("children %v, want the decals to stay below a level with a transform", families)
 	}
 	if out, err := scenelod.UnpackLODDecals(src); err != nil || string(out) != string(src) {
 		t.Errorf("a file without alternates: changed %v, %v", string(out) != string(src), err)

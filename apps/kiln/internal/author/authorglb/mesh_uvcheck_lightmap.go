@@ -50,7 +50,7 @@ func lmqaCollectMeshes(b *scenemodel.Built, ch int, objects map[string]bool) []l
 	var out []lmqaMesh
 	seen := map[string]bool{}
 	for _, d := range b.Drawables {
-		if d == nil || len(d.Parts) == 0 || (objects != nil && !objects[d.Object]) {
+		if d == nil || d.LODLevel() > 0 || len(d.Parts) == 0 || (objects != nil && !objects[d.Object]) {
 			continue
 		}
 		key := fmt.Sprint(len(d.Parts))

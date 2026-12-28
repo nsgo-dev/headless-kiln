@@ -38,7 +38,7 @@ func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, erro
 	}
 
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		if root != nil && !scenecore4.IsDescendantOrSelf(d.Node, root) {

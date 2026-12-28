@@ -45,7 +45,7 @@ func WorldMeshesParts(s *sceneclothedit1.Scene, only string, parts bool) ([]scen
 	var order []string
 	byObj := make(map[string]*sceneworldmesh.WorldMeshBuilder)
 	for _, d := range s.Built.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		id := d.Object
@@ -90,7 +90,7 @@ func SubtreeMesh(s *sceneclothedit1.Scene, id string) (sceneworldmesh.WorldMesh,
 	}
 	b := sceneworldmesh.WorldMeshBuilder{M: sceneworldmesh.WorldMesh{Object: id}}
 	for _, d := range s.Built.Drawables {
-		if d != nil && d.Node != nil && scenecore4.NodeChainVisible(d.Node) && scenecore4.IsDescendantOrSelf(d.Node, root) {
+		if d != nil && d.LODLevel() == 0 && d.Node != nil && scenecore4.NodeChainVisible(d.Node) && scenecore4.IsDescendantOrSelf(d.Node, root) {
 			b.Add(d)
 		}
 	}

@@ -173,7 +173,9 @@ func lodLevelLines(t *testing.T, path string) []string {
 			}
 			fmt.Fprintf(&s, " %s:%d/%d", mat, len(p.Indices)/3, len(p.Positions))
 			if len(p.VariantMappings) > 0 {
-				fmt.Fprintf(&s, " variants %v", p.VariantMappings)
+				for _, v := range slices.Sorted(maps.Keys(p.VariantMappings)) {
+					fmt.Fprintf(&s, " variant %d draws %s", v, g.Materials[p.VariantMappings[v]].Name)
+				}
 			}
 			for _, v := range p.Positions {
 				at = at.Add(v)
@@ -315,6 +317,53 @@ func TestLODToolsKeepCharacter(t *testing.T) {
 			}
 		}
 		check(t, lods, out)
+	})
+	t.Run("lodgen far card", func(t *testing.T) {
+		dir := t.TempDir()
+		in, lods, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "lods.glb"), filepath.Join(dir, "out.glb")
+		writeLODCharacter(t, in, "siblings", 1)
+		if code, stdout, stderr := clitest1.RunCapture(t, "lodgen", in, "-ratios", "1,0.5", "-far-lod", "tri", "-far-size", "64", "-o", lods, "-json"); code != clicore.ExitOK {
+			t.Fatalf("lodgen: exit %d\n%s\n%s", code, stdout, stderr)
+		}
+		// The card is a level of the body, alone at its distance, and NSGo Game draws it although the body is skinned and it is not.
+		sc, _, chains, err := climesh.LoadLODInput(lods, nil, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if chains.Levels != 3 {
+			t.Fatalf("NSGo Game loads chains %+v, want 3 levels", chains)
+		}
+		cards := 0
+		for _, d := range sc.Built.Drawables {
+			for pi := range d.Parts {
+				if lvs := d.Parts[pi].LODs; len(lvs) == 3 && len(lvs[2].Mesh.Positions) > 0 {
+					cards++
+					if d.Skin == nil || lvs[2].Skin != nil || lvs[2].Material == nil || lvs[2].Triangles != 6 {
+						t.Errorf("%s has card %+v, want 6 rigid triangles in a material of their own on a skinned drawable", d.Node.Name, lvs[2])
+					}
+				}
+			}
+		}
+		if cards != 1 {
+			t.Errorf("%d parts have a card, want 1", cards)
+		}
+		check(t, lods, out)
+		// The levels the model came with leave it, so the card alone follows the finest one.
+		alone := filepath.Join(dir, "alone.glb")
+		if code, stdout, stderr := clitest1.RunCapture(t, "lodgen", lods, "-ratios", "1", "-far-lod", "tri", "-far-size", "64", "-o", alone, "-json"); code != clicore.ExitOK {
+			t.Fatalf("lodgen with levels: exit %d\n%s\n%s", code, stdout, stderr)
+		}
+		if _, _, chains, err = climesh.LoadLODInput(alone, nil, true); err != nil || chains.Levels != 2 {
+			t.Fatalf("NSGo Game loads chains %+v, %v, want the finest level and the card", chains, err)
+		}
+	})
+	t.Run("check", func(t *testing.T) {
+		in := filepath.Join(t.TempDir(), "in.glb")
+		writeLODCharacter(t, in, "msft", 3)
+		// The decals of the coarser bodies lie where the finest one's do, and are never drawn beside them.
+		if code, stdout, stderr := clitest1.RunCapture(t, "check", in, "-json"); code != clicore.ExitOK || strings.Contains(stdout, "coplanar-overlap") {
+			t.Errorf("check: exit %d\n%s\n%s", code, stdout, stderr)
+		}
 	})
 	t.Run("lodpack", func(t *testing.T) {
 		dir := t.TempDir()

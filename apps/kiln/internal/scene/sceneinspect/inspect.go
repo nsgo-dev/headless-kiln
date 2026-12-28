@@ -62,17 +62,19 @@ func NoLightsDiagnostic(s *sceneclothedit1.Scene) (diag.Diagnostic, bool) {
 
 // inspector holds the scene's objects and drawables with the measurements the checks share.
 type Inspector struct {
-	S       *sceneclothedit1.Scene `json:"-" yaml:"-" xml:"-"`
-	o       scenescatter.InspectOptions
-	objs    []*scenescatter.ObjInfo          // document order
-	ByID    map[string]*scenescatter.ObjInfo `json:"-" yaml:"-" xml:"-"`
-	draws   []scenescatter.DrawInfo          // visible drawables, in Built.Drawables order
-	camObj  *scenemodel.Camera               // nil without a camera, or when the camera is a cutscene's
-	cam     *scene3d.Camera                  // nil without a camera
-	camRef  string                           // the camera as messages name it: camera "id", or cutscene camera "track"
-	frustum math3d.Frustum
-	view    math3d.Mat4
-	Ds      []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
+	S     *sceneclothedit1.Scene `json:"-" yaml:"-" xml:"-"`
+	o     scenescatter.InspectOptions
+	objs  []*scenescatter.ObjInfo          // document order
+	ByID  map[string]*scenescatter.ObjInfo `json:"-" yaml:"-" xml:"-"`
+	draws []scenescatter.DrawInfo          // visible drawables, in Built.Drawables order
+	// drawables counts the scene's drawables without those of coarser LOD levels.
+	drawables int
+	camObj    *scenemodel.Camera // nil without a camera, or when the camera is a cutscene's
+	cam       *scene3d.Camera    // nil without a camera
+	camRef    string             // the camera as messages name it: camera "id", or cutscene camera "track"
+	frustum   math3d.Frustum
+	view      math3d.Mat4
+	Ds        []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
 func newInspector(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) *Inspector {
@@ -97,6 +99,11 @@ func newInspector(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) *Insp
 		}
 	}
 	for _, d := range s.Built.Drawables {
+		// What a model draws only at a coarser LOD level stands in for geometry its finest level draws.
+		if d.LODLevel() > 0 {
+			continue
+		}
+		in.drawables++
 		owner := in.ByID[d.Object]
 		if owner == nil {
 			continue
@@ -202,7 +209,7 @@ func (in *Inspector) Add(id, field, severity, code, msg, fix string) *diag.Diagn
 func (in *Inspector) counts() scenescatter.Counts {
 	c := scenescatter.Counts{
 		Objects:   len(in.objs),
-		Drawables: len(in.S.Built.Drawables),
+		Drawables: in.drawables,
 		Lights:    len(in.S.Built.Lights),
 		Cameras:   len(in.S.Built.Cameras),
 		Emitters:  len(in.S.Built.Emitters3D),
