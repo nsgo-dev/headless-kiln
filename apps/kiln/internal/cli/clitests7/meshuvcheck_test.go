@@ -29,10 +29,10 @@ func muvcCleanQuadMesh() render3d.Mesh {
 			{Z: 1}, {Z: 1}, {Z: 1}, {Z: 1},
 		},
 		UVs: []math3d.Vec2{
-			{X: 0, Y: 0},
-			{X: 1, Y: 0},
-			{X: 1, Y: 1},
 			{X: 0, Y: 1},
+			{X: 1, Y: 1},
+			{X: 1, Y: 0},
+			{X: 0, Y: 0},
 		},
 		Indices: []uint32{0, 1, 2, 0, 2, 3},
 	}

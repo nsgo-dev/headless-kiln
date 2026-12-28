@@ -44,7 +44,7 @@ type MeshUVCheckOptions struct {
 	RequireUnitBox bool
 	// NoOverlaps fails the check when OverlappingPairs > 0.
 	NoOverlaps bool
-	// NoFlipped fails the check when FlippedTriangles > 0.
+	// NoFlipped fails the check when FlippedTriangles, the triangles whose UVs are mirrored on the surface so that text reads backwards, is > 0.
 	NoFlipped bool
 	// NoDegenerate fails the check when DegenerateUVTris > 0.
 	NoDegenerate bool
@@ -166,12 +166,13 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 			continue
 		}
 		var wm math3d.Mat4
-		hasWM := false
+		hasWM, mirrored := false, false
 		if d.Node != nil {
 			m := d.Node.WorldMatrix()
 			if m != ident {
 				wm = m
 				hasWM = true
+				mirrored = m.Det() < 0
 			}
 		}
 
@@ -282,7 +283,8 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 					continue
 				}
 
-				if signedArea < 0 {
+				// glTF's V points down the image, so a face whose texture reads as it should has a negative area here and a mirrored one a positive area; a node that mirrors its mesh turns that round.
+				if (signedArea > 0) != mirrored {
 					rep.FlippedTriangles++
 				}
 				rep.TotalUVArea += absArea
@@ -411,7 +413,7 @@ func muvcEvaluateGates(rep *MeshUVCheckReport, opts MeshUVCheckOptions) {
 		violations = append(violations, fmt.Sprintf("%d overlapping UV triangle pairs", rep.OverlappingPairs))
 	}
 	if opts.NoFlipped && rep.FlippedTriangles > 0 {
-		violations = append(violations, fmt.Sprintf("%d flipped UV triangles", rep.FlippedTriangles))
+		violations = append(violations, fmt.Sprintf("%d flipped UV triangles, mirrored on the surface", rep.FlippedTriangles))
 	}
 	if opts.NoDegenerate && rep.DegenerateUVTris > 0 {
 		violations = append(violations, fmt.Sprintf("%d degenerate UV triangles", rep.DegenerateUVTris))
