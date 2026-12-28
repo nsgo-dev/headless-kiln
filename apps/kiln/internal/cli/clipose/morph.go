@@ -174,6 +174,9 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Seed = rep.Seed
 			doc.Generated = rep.Generated
 			doc.Face = rep.Face
+			if rep.Face != nil && rep.Face.Doubt != "" {
+				doc.Diagnostics = append(doc.Diagnostics, climesh.FaceDoubtDiagnostic(inputPath, "", rep.Face))
+			}
 			for _, st := range rep.Targets {
 				if st.AffectedVertices == 0 {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{

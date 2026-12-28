@@ -32,6 +32,10 @@ type FaceLandmarks struct {
 	Measured  []string   `json:"measured,omitempty"`
 	// Painted is where the eyes and mouth painted on the face are: those the vrm preset moves, or, without it, those the other sets leave painted, moving only the surface under them.
 	Painted *PaintedFace `json:"painted,omitempty"`
+	// HeadBone is the head bone whose vertices alone the face was looked for on and the shapes move, when the whole surface shows a face elsewhere, as on a body with no neck.
+	HeadBone string `json:"headBone,omitempty"`
+	// Doubt is why the face is likely the wrong place, empty when nothing says so.
+	Doubt string `json:"doubt,omitempty"`
 }
 
 // RegionShapeDelta returns the displacement field of regions, which add where they overlap.
@@ -61,6 +65,8 @@ type ShapeDelta struct {
 	Exact map[*scenemodel.Part][][3]float64
 	// TurnExact turns the normals of the Exact parts as the moved surface turns, as Delta's are, for displacements given per vertex because they depend on more than the rest position, such as skin weights.
 	TurnExact bool
+	// Share scales Delta at each vertex of the parts it names by the vertex's share of weight on the head bone (headGain), so a shape of the head leaves the body it runs into still.
+	Share map[*scenemodel.Part][]float64
 }
 
 // AddShapeDeltas adds to b one morph target per shape, moving every visible vertex by the shape's displacement of its rest world position, carried into the part's own space as AddMorphShape carries a deformed copy's, with normals turned as the moved surface turns. Every drawable a shape moves gets all the shapes, in order, those that leave it still at zero, so one rig drives every part; a drawable none moves gets none. A shape may move nothing when allowEmpty is set, as viseme_sil does by definition.
@@ -102,12 +108,16 @@ func AddShapeDeltas(b *scenemodel.Built, shapes []ShapeDelta, allowEmpty bool) (
 			t := scenemodel.MorphTarget{Name: s.Name, Positions: make([]math3d.Vec3, n)}
 			any := false
 			exact, isExact := s.Exact[p]
+			share, shared := s.Share[p]
 			for v := range n {
 				var dw [3]float64
 				if isExact {
 					dw = exact[v]
 				} else {
 					dw = s.Delta(frames[i].world[v])
+					if shared {
+						dw = scenesculpt.Scale3(dw, headGain(share[v]))
+					}
 				}
 				l := scenesculpt.Norm3(dw)
 				if !(l > eps) {
@@ -244,7 +254,7 @@ func ParseShapePresets(s string) ([]string, error) {
 	return out, nil
 }
 
-// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). Given with vrm, visemes and arkit move vrm's decal too, so they close the painted eyes and open the painted mouth. They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
+// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). Given with vrm, visemes and arkit move vrm's decal too, so they close the painted eyes and open the painted mouth. On a skinned character with a head bone the skeleton tells which way it faces, and a face the whole surface shows off the vertices that bone carries is looked for on those alone (see settleFace). They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
 func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
 	return addFaceShapes(b, sets, 0)
 }
@@ -266,10 +276,18 @@ func addFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]sceneco
 		decal  *scenemodel.Part
 		shapes []ShapeDelta
 	)
-	if slices.ContainsFunc(sets, func(s string) bool { return s != "vrm" }) {
-		var err error
-		if f, err = findFace(b, front); err != nil {
-			return nil, nil, err
+	facial := slices.ContainsFunc(sets, func(s string) bool { return s != "vrm" })
+	var (
+		hb   *headBone
+		ferr error
+	)
+	if facial {
+		hb = findHeadBone(b)
+		if front == 0 && hb != nil {
+			front = hb.front
+		}
+		if f, ferr = sliceFace(b, front, nil); f == nil && hb == nil {
+			return nil, nil, ferr
 		}
 	}
 	// The vrm preset draws a painted face's expressions on a decal, which the other sets then move too.
@@ -282,19 +300,18 @@ func addFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]sceneco
 		if decal, err = pf.addDecals(b, dec); err != nil {
 			return nil, nil, fmt.Errorf("vrm: %w", err)
 		}
-		if f != nil && !f.eyesOn(pf) {
-			// Hair standing round a face, bangs over its brow and a bob as wide as the shoulders, misleads the silhouette; the painted eyes, where the silhouette puts none, place the face the other sets move under the decal.
-			f.seatOnPainted(pf)
-		}
 	}
 	// painted is the face painted on the surface when only arkit and visemes are given, which the report names so the caller can point to vrm.
 	var painted *paintedFace
-	if pf == nil && f != nil {
-		if p, err := FindPaintedFace(b); err == nil {
-			painted = p
-			if !f.eyesOn(p) {
-				f.seatOnPainted(p)
+	if facial {
+		seat := pf
+		if pf == nil {
+			if p, err := FindPaintedFace(b); err == nil {
+				painted, seat = p, p
 			}
+		}
+		if f, ferr = settleFace(b, hb, f, ferr, front, seat); ferr != nil {
+			return nil, nil, ferr
 		}
 	}
 	for _, set := range sets {
@@ -303,7 +320,7 @@ func addFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]sceneco
 			shapes = append(shapes, dec.vrmShapes(decal)...)
 		case "arkit":
 			for _, name := range scenecore1.ARKitShapeNames {
-				s := ShapeDelta{Name: name, Delta: f.delta(arkitMoves(f, name))}
+				s := ShapeDelta{Name: name, Delta: f.delta(arkitMoves(f, name)), Share: f.share}
 				if dec != nil {
 					s = dec.faceShapeDelta(decal, s, dec.arkitDelta(name))
 				}
@@ -326,7 +343,7 @@ func addFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]sceneco
 						}
 					}
 				}
-				s := ShapeDelta{Name: name, Delta: f.delta(mix)}
+				s := ShapeDelta{Name: name, Delta: f.delta(mix), Share: f.share}
 				if dec != nil {
 					s = dec.faceShapeDelta(decal, s, own)
 				}
@@ -400,6 +417,10 @@ type Face struct {
 	Mouth, Nose  float64 `json:"-" yaml:"-" xml:"-"` // in v
 	Eyes, Brows  float64 `json:"-" yaml:"-" xml:"-"` // in v
 	measured     []string
+	// bone and share are the head bone and its share of each vertex's weight when the face was found on its vertices alone, and doubt is why the face is likely misplaced.
+	bone  string
+	share map[*scenemodel.Part][]float64
+	doubt string
 }
 
 func (f *Face) Coords(p [3]float64) (u, v, w float64) {
@@ -429,6 +450,8 @@ func (f *Face) Landmarks() *FaceLandmarks {
 		HalfWidth: r(f.halfW),
 		HalfDepth: r(f.halfD),
 		Measured:  f.measured,
+		HeadBone:  f.bone,
+		Doubt:     f.doubt,
 	}
 }
 
@@ -643,20 +666,37 @@ func (s *faceSlices) Y(i int) float64 { return s.lo + (float64(i)+0.5)*s.step }
 // minHeadShare is the least share of the model's height a head found above a neck spans: a figure eight heads tall has one an eighth of it, so anything under a sixteenth that narrows and widens again is a protrusion above the head.
 const minHeadShare = 1.0 / 16
 
-// findFace locates the head in b's visible meshes at rest and the face on it. It slices the model horizontally; from the top down the head widens and then, on a model with a neck, narrows into it before the shoulders widen again. The face side is the one whose central profile has a nose standing out of it (+Z without one), the chin is where that profile falls back toward the neck, the mouth is the deepest notch of the profile between the lips, and eyes and brows sit at a head's usual proportions above the chin.
+// FindFace locates the head in b's visible meshes at rest and the face on it: the one the whole surface shows (sliceFace), looking the way the skeleton faces when it tells, or, when that lies off the vertices a head bone carries, the one on those vertices (settleFace).
 func FindFace(b *scenemodel.Built) (*Face, error) {
-	return findFace(b, 0)
+	hb := findHeadBone(b)
+	front := 0.0
+	if hb != nil {
+		front = hb.front
+	}
+	f, err := sliceFace(b, front, nil)
+	return settleFace(b, hb, f, err, front, nil)
 }
 
-// findFace is FindFace with the face's side fixed by front, +1 for +Z or -1 for -Z, or found when it is 0.
-func findFace(b *scenemodel.Built, front float64) (*Face, error) {
+// sliceFace finds the head and the face on it from slices of b's visible meshes at rest, or of the triangles h carries alone when h is given, with the face's side fixed by front, +1 for +Z or -1 for -Z, or found when it is 0. It slices the model horizontally; from the top down the head widens and then, on a model with a neck, narrows into it before the shoulders widen again. The face side is the one whose central profile has a nose standing out of it (+Z without one), the chin is where that profile falls back toward the neck, the mouth is the deepest notch of the profile between the lips, and eyes and brows sit at a head's usual proportions above the chin.
+func sliceFace(b *scenemodel.Built, front float64, h *headBone) (*Face, error) {
 	box, ok := scenemesh.RestWorldBounds(b)
 	if !ok {
 		return nil, fmt.Errorf("the model has no visible vertices")
 	}
 	lo, hi := float64(box.Min.Y), float64(box.Max.Y)
+	if h != nil {
+		if !h.found {
+			return nil, fmt.Errorf("the head bone %q carries no vertices", h.name)
+		}
+		lo, hi = h.lo[1], h.hi[1]
+	}
 	if !(hi > lo) {
 		return nil, fmt.Errorf("the model is flat; a face needs a head with height")
+	}
+	// Among the head's own vertices only the neck under it is not the head, so a narrowing in their upper half is a bun or a hat's pompom.
+	minHead := minHeadShare * (hi - lo)
+	if h != nil {
+		minHead = (hi - lo) / 2
 	}
 	const nb = 160
 	sl := &faceSlices{lo: lo, step: (hi - lo) / nb, xs: make([][]float64, nb), zs: make([][]float64, nb)}
@@ -668,6 +708,13 @@ func findFace(b *scenemodel.Built, front float64) (*Face, error) {
 		for v, pos := range p.Mesh.Positions {
 			q := m(v).TransformPoint(pos)
 			w[v] = [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+		}
+		onHead := func(a, b, c int) bool {
+			if h == nil {
+				return true
+			}
+			s := h.share[p]
+			return min(s[a], s[b], s[c]) >= headCarried
 		}
 		tri := func(a, b, c [3]float64) {
 			ylo, yhi := min(a[1], b[1], c[1]), max(a[1], b[1], c[1])
@@ -689,13 +736,15 @@ func findFace(b *scenemodel.Built, front float64) (*Face, error) {
 		idx := p.Mesh.Indices
 		if len(idx) >= 3 {
 			for i := 0; i+2 < len(idx); i += 3 {
-				if int(max(idx[i], idx[i+1], idx[i+2])) < len(w) {
+				if int(max(idx[i], idx[i+1], idx[i+2])) < len(w) && onHead(int(idx[i]), int(idx[i+1]), int(idx[i+2])) {
 					tri(w[idx[i]], w[idx[i+1]], w[idx[i+2]])
 				}
 			}
 		} else {
 			for i := 0; i+2 < len(w); i += 3 {
-				tri(w[i], w[i+1], w[i+2])
+				if onHead(i, i+1, i+2) {
+					tri(w[i], w[i+1], w[i+2])
+				}
 			}
 		}
 	}
@@ -732,7 +781,7 @@ func findFace(b *scenemodel.Built, front float64) (*Face, error) {
 			wmin, neck = w, i
 		}
 		if wmin < 0.8*wmax && w > 1.3*wmin {
-			if sl.Y(top)-sl.Y(neck) < minHeadShare*(hi-lo) {
+			if sl.Y(top)-sl.Y(neck) < minHead {
 				// Too short to be a head: a thin lock standing off the crown, as an ahoge does, or a pompom on a hat. The head starts where the model widens again.
 				top, wmax, widest, neck, wmin = i, w, i, -1, math.Inf(1)
 				continue

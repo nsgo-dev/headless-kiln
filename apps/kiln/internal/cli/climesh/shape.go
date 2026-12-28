@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 )
@@ -184,7 +185,46 @@ func ShapeSetDiagnostics(file string, rep sceneface.ShapeSetReport) []diag.Diagn
 			Fix:     "author them, carry them from another face with kiln shape transfer, or start from kiln mesh -add-shapes " + rep.Set,
 		})
 	}
+	if off := rep.OffHead; off != nil {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeShapeOffHead, Stage: diag.StageInspect, File: file,
+			Message: fmt.Sprintf("%d of the %s shapes move mostly vertices the head bone %q does not carry: %s", len(off.Shapes), rep.Set, off.Bone, strings.Join(off.Shapes, ", ")),
+			Fix:     "drop them with kiln shape prune -drop and add them again with kiln mesh -add-shapes " + rep.Set + ", or weight the head to that bone with kiln rig",
+		})
+	}
 	return ds
+}
+
+// FaceShapeDiagnostics warns of what flag, the option of a command that generated the face shapes added on face, should not pass in silence: a face likely found in the wrong place, and shapes that move nothing, but for viseme_sil, which is still by definition.
+func FaceShapeDiagnostics(file, flag string, added []scenecore3.AddedShape, face *sceneface.FaceLandmarks) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	field := strings.TrimPrefix(flag, "-")
+	if face != nil && face.Doubt != "" {
+		ds = append(ds, FaceDoubtDiagnostic(file, field, face))
+	}
+	var still []string
+	for _, s := range added {
+		if s.Vertices == 0 && s.Name != "viseme_sil" {
+			still = append(still, s.Name)
+		}
+	}
+	if len(still) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeShapeDeltas, Stage: diag.StageMesh, File: file, Field: field,
+			Message: fmt.Sprintf("%d of the %d shapes %s added move no vertex: %s", len(still), len(added), flag, strings.Join(still, ", ")),
+			Fix:     "give the face more vertices there first, such as with kiln subdiv, and check with -json where the face was found",
+		})
+	}
+	return ds
+}
+
+// FaceDoubtDiagnostic warns that face was likely found in the wrong place.
+func FaceDoubtDiagnostic(file, field string, face *sceneface.FaceLandmarks) diag.Diagnostic {
+	return diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeShapeOffHead, Stage: diag.StageMesh, File: file, Field: field,
+		Message: fmt.Sprintf("the face found, its eyes at %.4g m and its mouth at %.4g m, is likely misplaced: %s", face.Eyes, face.Mouth, face.Doubt),
+		Fix:     "stand the character along +Y facing +Z or -Z, with its head weighted to its head bone, and check with -json where the face was found",
+	}
 }
 
 // ShapeAuditDiagnostics reports what kiln shape check found wrong with the deltas of a model's morph targets: a delta that is not finite is an error, one that moves nothing or reaches farther than the model is long a warning.

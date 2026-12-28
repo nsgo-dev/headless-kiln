@@ -20,6 +20,8 @@ type ShapeSetReport struct {
 	Extra    []string      `json:"extra,omitempty"`
 	// Map is the -map value of kiln shape rename that gives Misnamed their set names.
 	Map string `json:"map,omitempty"`
+	// OffHead are the set's shapes that move mostly what the model's head bone does not carry.
+	OffHead *ShapesOffHead `json:"offHead,omitempty"`
 }
 
 // ShapeSetNames returns the names of shape set set: arkit or visemes.
@@ -72,6 +74,11 @@ func CheckShapeSet(b *scenemodel.Built, set string) (ShapeSetReport, error) {
 		}
 	}
 	rep.Map = strings.Join(maps, ",")
+	matched := slices.Clone(rep.Present)
+	for _, m := range rep.Misnamed {
+		matched = append(matched, m.Old)
+	}
+	rep.OffHead = findShapesOffHead(b, matched)
 	return rep, nil
 }
 

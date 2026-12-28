@@ -531,6 +531,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				doc.Shapes = append(doc.Shapes, added...)
 				doc.Face = face
 				doc.Diagnostics = append(doc.Diagnostics, paintedFaceWarning(inPath, presets, face)...)
+				doc.Diagnostics = append(doc.Diagnostics, climesh.FaceShapeDiagnostics(inPath, "-add-shapes", added, face)...)
 			}
 		} else if concept != nil {
 			added, parts, err := sceneproject.AddFaceParts(sc.Built, concept, presets, faceBlush)
@@ -566,6 +567,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			doc.Shapes = append(doc.Shapes, added...)
 			doc.Face = face
 			doc.Diagnostics = append(doc.Diagnostics, paintedFaceWarning(inPath, presets, face)...)
+			doc.Diagnostics = append(doc.Diagnostics, climesh.FaceShapeDiagnostics(inPath, "-add-shapes", added, face)...)
 		}
 		if bodyShapes {
 			added, rep, err := climesh.AddBodyShapes(sc, inPath)

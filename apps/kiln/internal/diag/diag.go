@@ -274,6 +274,7 @@ const (
 	CodeShapePoseUnused   = "shape-pose-unused"
 	CodeShapeNoOffsets    = "shape-no-offsets"
 	CodeShapePaintedFace  = "shape-painted-face"
+	CodeShapeOffHead      = "shape-off-head"
 
 	// toon parts
 	CodeToonMaterialUnsure = "toon-material-unsure"

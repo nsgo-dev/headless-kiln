@@ -155,7 +155,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
 	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
 	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin), lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes), brows (LeftInnerBrow, LeftOuterBrow, RightInnerBrow and RightOuterBrow over the eyes), cheeks (LeftCheek and RightCheek below and outside the eyes, toward the mouth line) and lips (UpperLip and LowerLip either side of the mouth line, the lower under Jaw when there is one, and LeftLipCorner and RightLipCorner at its ends); each brow, cheek and lip joint takes a soft region of the face's front on its own side, and the brows and cheeks are placed from the eyeballs or by a head's usual proportions. What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
-	fs.StringVar(&faceShapes, "face-shapes", "", "add preset morph target `sets` to a humanoid's face, comma-separated: arkit (ARKit's 52 blend shapes) and visemes (the 15 Oculus viseme_ shapes), generated on the face found on the head as kiln mesh -add-shapes generates them, rigging the model or on one already rigged, whose face is looked for on the side -front names, +z or -z, as it stands along +Y")
+	fs.StringVar(&faceShapes, "face-shapes", "", "add preset morph target `sets` to a humanoid's face, comma-separated: arkit (ARKit's 52 blend shapes) and visemes (the 15 Oculus viseme_ shapes), generated on the face found on the head as kiln mesh -add-shapes generates them, rigging the model or on one already rigged, whose face is looked for on the side -front names, +z or -z, or without -front the side its skeleton faces, as it stands along +Y")
 	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
@@ -594,11 +594,15 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		if len(shapeSets) > 0 {
-			// kiln rig turns the characters it rigs to face +Z, but a model that came skinned keeps its own facing, which -front names.
+			// kiln rig turns the characters it rigs to face +Z, but a model that came skinned keeps its own facing, which -front or else its skeleton names.
 			faceFront := 1.0
 			if !ranAutoRig {
 				switch strings.ToLower(front) {
 				case "+z", "":
+					// Without -front the skeleton tells, when it does.
+					if f := sceneface.SkeletonFront(sc.Built); f != 0 && !clicore.FlagSet(fs, "front") {
+						faceFront = f
+					}
 				case "-z":
 					faceFront = -1
 				default:
@@ -612,6 +616,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 			doc.Shapes, doc.Face = added, face
+			doc.Diagnostics = append(doc.Diagnostics, climesh.FaceShapeDiagnostics(inPath, "-face-shapes", added, face)...)
 			if !ranAutoRig && doc.Bones == nil {
 				doc.Bones = sceneskinweights.SkinBonesSummary(sc.Built)
 			}

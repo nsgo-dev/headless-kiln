@@ -20,15 +20,21 @@ type FaceShapeWeight struct {
 
 // MixFaceShapes returns the displacement of each mix on the face AddFaceShapes finds in b, scaled by strength, and where that face is. Eyes and a mouth painted on the face place it as they do there.
 func MixFaceShapes(b *scenemodel.Built, mixes []FaceShapeMix, strength float64) ([]ShapeDelta, *FaceLandmarks, error) {
-	f, err := FindFace(b)
-	if err != nil {
+	hb := findHeadBone(b)
+	front := 0.0
+	if hb != nil {
+		front = hb.front
+	}
+	f, err := sliceFace(b, front, nil)
+	if f == nil && hb == nil {
 		return nil, nil, err
 	}
-	pf, err := FindPaintedFace(b)
-	if err != nil {
+	pf, perr := FindPaintedFace(b)
+	if perr != nil {
 		pf = nil
-	} else if !f.eyesOn(pf) {
-		f.seatOnPainted(pf)
+	}
+	if f, err = settleFace(b, hb, f, err, front, pf); err != nil {
+		return nil, nil, err
 	}
 	out := make([]ShapeDelta, len(mixes))
 	for i, m := range mixes {
@@ -42,7 +48,7 @@ func MixFaceShapes(b *scenemodel.Built, mixes []FaceShapeMix, strength float64) 
 				moves = append(moves, mv.Scaled(c.W*strength))
 			}
 		}
-		out[i] = ShapeDelta{Name: m.Name, Delta: f.delta(moves)}
+		out[i] = ShapeDelta{Name: m.Name, Delta: f.delta(moves), Share: f.share}
 	}
 	lm := f.Landmarks()
 	if pf != nil {
