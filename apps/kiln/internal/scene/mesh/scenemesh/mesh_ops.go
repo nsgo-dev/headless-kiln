@@ -1,6 +1,7 @@
 package scenemesh
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -18,6 +19,14 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+// TriangleShare shares the triangles a decimation keeps among the parts of a model (scenemeshops.ShareByError).
+type TriangleShare struct {
+	// Targets returns the triangles each part of b, decimated as opts has it, keeps when they keep budget together, or nil for one ratio of every part.
+	Targets func(ctx context.Context, b *scenemodel.Built, opts MeshProcessOptions, budget int) (map[*scenemodel.Part]int, error)
+	// Whole are the drawables that keep every triangle, on top of the budget.
+	Whole map[*scenemodel.Drawable]bool
+}
+
 // MeshProcessOptions configures ApplyMeshModifiers.
 type MeshProcessOptions struct {
 	// Repair welds, cleans, orients and closes each object's surface (repairMeshes) before any other modifier runs.
@@ -31,7 +40,9 @@ type MeshProcessOptions struct {
 	WholeModel bool
 	// PartTargets, when not nil, gives each part the triangles it keeps, in place of DecimateRatio and TargetTriangles; a part it leaves out, or gives as many triangles as it has, stays as it is.
 	PartTargets map[*scenemodel.Part]int
-	MaxError    float32 // optional QEM error bound
+	// Share, when not nil, shares the triangles DecimateRatio or, with WholeModel, TargetTriangles keeps of the model among its parts, in place of one ratio for every part, unless one ratio turns out clearly closer to the source. Only ApplyMeshModifiersProtected reads it, and JoinParts goes before it.
+	Share    *TriangleShare
+	MaxError float32 // optional QEM error bound
 	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as kiln lodgen -pin-boundaries locking open borders; skinned parts keep Kiln's QEM simplifier, which carries their joint influences.
 	Simplify SimplifyFunc
 	// FreeSeams decimates parts with UVs across their UV seams and maps the result back into the source's charts (reprojectUVs), so a part cut into many charts reaches small budgets with the texture it has.

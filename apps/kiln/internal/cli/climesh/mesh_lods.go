@@ -45,7 +45,7 @@ func ParseLODRatios(s string) ([]float64, error) {
 	return out, nil
 }
 
-// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. Face decals keep their parts at every level (scene.CaptureFaceDecalParts), and the seams check below measures the rest. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
+// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. The parts of a level share its triangles by the error each suffers. Face decals keep their parts at every level (scene.CaptureFaceDecalParts), and the seams check below measures the rest. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
 func DecimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scenemesh.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *LodMeasure) ([]scenelod.LODParts, []clicore.LodLevelResult, func(), error) {
 	restore := scenemesh.SnapshotDrawableMeshes(b)
 	coarse := make([]scenelod.LODParts, len(ratios)-1)
@@ -57,12 +57,14 @@ func DecimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 	}
 	decals := sceneface.CaptureFaceDecalParts(b)
 	decalTris, _ := CountLODParts(decals)
+	// The levels share what the decimation measures, once with the UV seams held and once across them.
+	shares := map[bool]*scenemesh.TriangleShare{false: ShareBesides(decals), true: ShareBesides(decals)}
 	decimate := func(i int, free bool) (int, int, error) {
 		restore()
 		if ratios[i] >= 1 {
 			return baseTris, baseVerts, nil
 		}
-		rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts}, protect)
+		rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts, Share: shares[free]}, protect)
 		if err != nil {
 			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
 		}
@@ -136,6 +138,15 @@ func mixFreedParts(b *scenemodel.Built, base, held scenelod.LODParts, ratio floa
 		d.Parts = mixed
 	}
 	return dTris, dVerts, freed
+}
+
+// ShareBesides shares the triangles of a decimation among the parts of a model by the error each suffers, leaving the drawables of decals, which keep theirs, out of it.
+func ShareBesides(decals scenelod.LODParts) *scenemesh.TriangleShare {
+	whole := make(map[*scenemodel.Drawable]bool, len(decals))
+	for d := range decals {
+		whole[d] = true
+	}
+	return scenemeshops.ShareByError(whole)
 }
 
 // restoreFaceDecals gives the face decals of b, which a decimation just cut, back their parts in decals, as every level draws them whole (see scene.CaptureFaceDecalParts), and returns how many triangles and vertices that adds back.

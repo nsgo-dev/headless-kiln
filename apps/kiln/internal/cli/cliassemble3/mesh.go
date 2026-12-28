@@ -126,7 +126,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&repair, "repair", false, "before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts; kiln meshclean cleans a whole model and picks the passes")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
-	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` for the whole model, shared among its mesh parts by their triangles (excludes -decimate and -lods)")
+	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` for the whole model, shared among its mesh parts by the error each would suffer (excludes -decimate and -lods)")
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated `levels` of a LOD chain, finest first, each a triangle ratio in (0, 1] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as <node>_LOD<n> nodes (see -lod-layout) sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
 	fs.IntVar(&lodShapes, "lod-shapes", 0, "keep morph targets on the `N` finest levels of -lods only, so a face's expressions, which only show up close, do not multiply the file by the level count; face decals keep theirs on every level, so a painted face still blinks and speaks at a distance (0 keeps them on every level)")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
@@ -883,6 +883,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
 			decals := sceneface.CaptureFaceDecalParts(sc.Built)
 			decalTris, _ := climesh.CountLODParts(decals)
+			share := climesh.ShareBesides(decals)
 			for i, ratio := range lodRatios {
 				restoreBase()
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
@@ -892,6 +893,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 						MaxError:      float32(maxError),
 						FreeSeams:     freeSeams,
 						JoinParts:     toon,
+						Share:         share,
 					}, protect)
 					if lerr != nil {
 						if done, ferr := refuse(lerr); done {
@@ -961,6 +963,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			MaxError:        float32(maxError),
 			FreeSeams:       freeSeams,
 			JoinParts:       toon,
+			Share:           scenemeshops.ShareByError(nil),
 			Organic:         orgOpts,
 			Modifiers:       modOpts,
 			UnwrapUV:        unwrapUV,

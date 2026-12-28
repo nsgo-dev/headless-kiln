@@ -804,7 +804,7 @@ func (f *budgetFitter) decimate(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", BfStepDecimate, err)
 	}
-	mr, err := scenemeshops.ApplyMeshModifiersCtx(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio)})
+	mr, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio), Share: scenemeshops.ShareByError(nil)}, nil)
 	if err != nil {
 		f.mark(BfStepDecimate, why)
 		for _, m := range why {

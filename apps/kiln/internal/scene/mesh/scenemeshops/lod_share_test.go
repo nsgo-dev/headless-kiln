@@ -134,57 +134,95 @@ func TestLODGenSharesTrianglesByError(t *testing.T) {
 	}
 }
 
-// TestLODGenStopsAtEachPartsFewest asks for fewer triangles than the studs' pieces can come down to, which must not cost the legs more than their own share of the ratio.
-func TestLODGenStopsAtEachPartsFewest(t *testing.T) {
-	b := makeStudStand()
-	legs, studs := &b.Drawables[0].Parts[0], &b.Drawables[0].Parts[1]
-	total := partTriangles(legs) + partTriangles(studs)
-	s := newLODShares(b, scenemesh.MeshProcessOptions{}, 2)
-	fewest, err := s.at(context.Background(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	budget := fewest[1] / 2
-	targets, err := s.targets(context.Background(), budget)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if targets[studs] != fewest[1] {
-		t.Errorf("the studs keep %d triangles, want the %d they cannot go below", targets[studs], fewest[1])
-	}
-	if share := budget * partTriangles(legs) / total; targets[legs] > max(share, fewest[0]) {
-		t.Errorf("the legs keep %d triangles, more than their share %d and their fewest %d", targets[legs], share, fewest[0])
-	}
-
-	// A budget the model is within already leaves every part whole.
-	if targets, err = s.targets(context.Background(), total); err != nil {
-		t.Fatal(err)
-	}
-	if targets[legs] != partTriangles(legs) || targets[studs] != partTriangles(studs) {
-		t.Errorf("a budget of all %d triangles gives %v", total, targets)
-	}
-}
-
-// TestLODGenKeepsSharesOutOfReach adds a ball to the stand and asks for fewer triangles than the studs' pieces can come down to: the ball gives up what its share of the ratio asks and no more, since that would not reach the budget either and would cost it its shape.
-func TestLODGenKeepsSharesOutOfReach(t *testing.T) {
+// TestLODSharesOutOfReach asks for fewer triangles than the studs' pieces can come down to, which the other parts must not try to make up for: one ratio of every part serves the model better. Just within reach, the ball beside them still keeps its share of the ratio, where only a large error would free more.
+func TestLODSharesOutOfReach(t *testing.T) {
 	b := makeStudStand()
 	ball := makeTestUVSphereMesh(20, 32, 0.5)
 	ball.UVs = nil
 	b.Drawables[0].Parts = append(b.Drawables[0].Parts, scenemodel.Part{MeshID: 3, MaterialID: 3, Mesh: ball, Material: scenemodel.Material{Name: "ball"}})
-	s := newLODShares(b, scenemesh.MeshProcessOptions{}, 2)
+	s := newLODShares(b, scenemesh.MeshProcessOptions{}, 2, nil)
 	fewest, err := s.at(context.Background(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, budget := range []int{fewest[1] / 2, fewest[1] * 2 / 3, fewest[1] * 9 / 10} {
+	for _, budget := range []int{fewest[1] / 2, fewest[1] * 9 / 10} {
 		targets, err := s.targets(context.Background(), budget)
 		if err != nil {
 			t.Fatal(err)
 		}
-		share := int(math.Round(float64(budget) * float64(s.parts[2].tris) / float64(s.total)))
-		if got := targets[&b.Drawables[0].Parts[2]]; got != share {
-			t.Errorf("of %d triangles the ball keeps %d, want its share %d", budget, got, share)
+		if targets != nil {
+			t.Errorf("of %d triangles, fewer than the studs' %d, the parts keep %v, want one ratio", budget, fewest[1], targets)
 		}
+	}
+	for budget := fewest[1]; budget < s.total; budget += 100 {
+		targets, err := s.targets(context.Background(), budget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if targets == nil {
+			continue
+		}
+		share := float64(budget) * float64(s.parts[2].tris) / float64(s.total)
+		if got := float64(targets[&b.Drawables[0].Parts[2]]); got < share*0.4 {
+			t.Errorf("of %d triangles the ball keeps %g, want near its share %.0f", budget, got, share)
+		}
+	}
+
+	// A budget the model is within already leaves every part whole.
+	targets, err := s.targets(context.Background(), s.total)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range s.parts {
+		if got := targets[&p.d.Parts[p.pi]]; got != p.tris {
+			t.Errorf("a budget of all triangles leaves %s part %d with %d of %d", p.d.Object, p.pi, got, p.tris)
+		}
+	}
+}
+
+// TestDecimationSharesByError holds a decimation that shares by error to keeping the stand's legs thick at the triangles asked, by ratio and by count, with a region protected, and with a drawable that stays whole on top of the budget.
+func TestDecimationSharesByError(t *testing.T) {
+	const ratio = 0.18
+	whole := thinnestLeg(makeStudStand().Drawables[0].Parts[0].Mesh)
+	for name, tc := range map[string]struct {
+		opts    scenemesh.MeshProcessOptions
+		regions []scenemesh.ProtectRegion
+		ball    bool
+	}{
+		"ratio":   {opts: scenemesh.MeshProcessOptions{DecimateRatio: ratio}},
+		"count":   {opts: scenemesh.MeshProcessOptions{TargetTriangles: 2180, WholeModel: true}},
+		"protect": {opts: scenemesh.MeshProcessOptions{DecimateRatio: ratio}, regions: []scenemesh.ProtectRegion{{Name: "foot", Center: math3d.Vec3{X: 0.5, Z: 0.5}, Radius: 0.2, Weight: 2}}},
+		"whole":   {opts: scenemesh.MeshProcessOptions{DecimateRatio: ratio}, ball: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := makeStudStand()
+			free := partTriangles(&b.Drawables[0].Parts[0]) + partTriangles(&b.Drawables[0].Parts[1])
+			kept := 0
+			var stays map[*scenemodel.Drawable]bool
+			if tc.ball {
+				ball := makeLODGenBuiltMesh("ball", makeTestUVSphereMesh(20, 32, 0.5)).Drawables[0]
+				b.Drawables = append(b.Drawables, ball)
+				kept, stays = partTriangles(&ball.Parts[0]), map[*scenemodel.Drawable]bool{ball: true}
+			}
+			tc.opts.Share = ShareByError(stays)
+			rep, err := ApplyMeshModifiersProtected(context.Background(), b, tc.opts, tc.regions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := float64(kept) + ratio*float64(free)
+			if got := float64(rep.AfterTriangles); got > 1.02*want || got < 0.9*want {
+				t.Errorf("the model keeps %g triangles, want about %.0f", got, want)
+			}
+			if d := rep.Decimation; d == nil || math.Abs(float64(d.TargetTriangles)-want) > 1 || d.Triangles != rep.AfterTriangles {
+				t.Errorf("the report has %+v, want a target of %.0f and %d triangles", d, want, rep.AfterTriangles)
+			}
+			if got := thinnestLeg(b.Drawables[0].Parts[0].Mesh); got < 0.8*whole {
+				t.Errorf("a leg is %.4f wide of %.4f, want at least 80%%", got, whole)
+			}
+			if tc.ball && partTriangles(&b.Drawables[1].Parts[0]) != kept {
+				t.Errorf("the ball keeps %d of %d triangles", partTriangles(&b.Drawables[1].Parts[0]), kept)
+			}
+		})
 	}
 }
 
@@ -194,7 +232,7 @@ func TestLODSharesFollowNodeScale(t *testing.T) {
 	small := makeLODGenBuiltMesh("small", makeTestUVSphereMesh(20, 32, 1)).Drawables[0]
 	small.Node.SetScale(math3d.Vec3{X: 0.1, Y: 0.1, Z: 0.1})
 	b.Drawables = append(b.Drawables, small)
-	s := newLODShares(b, scenemesh.MeshProcessOptions{}, 3.5)
+	s := newLODShares(b, scenemesh.MeshProcessOptions{}, 3.5, nil)
 	tris := partTriangles(&small.Parts[0])
 	targets, err := s.targets(context.Background(), tris)
 	if err != nil {
