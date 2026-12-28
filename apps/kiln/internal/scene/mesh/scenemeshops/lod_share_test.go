@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -134,7 +135,7 @@ func TestLODGenSharesTrianglesByError(t *testing.T) {
 	}
 }
 
-// TestLODSharesOutOfReach asks for fewer triangles than the studs' pieces can come down to, which the other parts must not try to make up for: one ratio of every part serves the model better. Just within reach, the ball beside them still keeps its share of the ratio, where only a large error would free more.
+// TestLODSharesOutOfReach asks for fewer triangles than the studs' pieces can come down to, which the ball beside them must not try to make up for: it keeps its share of the ratio, or what it has within an error no one sees. Just within reach it still keeps most of its share, where only a large error would free more.
 func TestLODSharesOutOfReach(t *testing.T) {
 	b := makeStudStand()
 	ball := makeTestUVSphereMesh(20, 32, 0.5)
@@ -150,17 +151,22 @@ func TestLODSharesOutOfReach(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if targets != nil {
-			t.Errorf("of %d triangles, fewer than the studs' %d, the parts keep %v, want one ratio", budget, fewest[1], targets)
+		if got := targets[&b.Drawables[0].Parts[1]]; got != fewest[1] {
+			t.Errorf("of %d triangles the studs keep %d, want the %d they cannot go below", budget, got, fewest[1])
+		}
+		share := int(math.Round(float64(budget) * float64(s.parts[2].tris) / float64(s.total)))
+		within, err := s.at(context.Background(), slices.IndexFunc(s.errors, func(e float64) bool { return e <= lodShareFinest*s.diag }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := targets[&b.Drawables[0].Parts[2]], max(fewest[2], min(share, within[2])); got != want {
+			t.Errorf("of %d triangles the ball keeps %d, want %d: its share is %d", budget, got, want, share)
 		}
 	}
 	for budget := fewest[1]; budget < s.total; budget += 100 {
 		targets, err := s.targets(context.Background(), budget)
 		if err != nil {
 			t.Fatal(err)
-		}
-		if targets == nil {
-			continue
 		}
 		share := float64(budget) * float64(s.parts[2].tris) / float64(s.total)
 		if got := float64(targets[&b.Drawables[0].Parts[2]]); got < share*0.4 {

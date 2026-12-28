@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-const ProtectUsage = "semicolon-separated `regions` whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15"
+const ProtectUsage = "semicolon-separated `regions` whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after the modifiers that move or add geometry, such as -mirror, -bend and -array, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15"
 
 // parseProtectFlag parses the -protect value of kiln mesh.
 func ParseProtectFlag(s string) ([]scenemesh.ProtectRegion, error) {
