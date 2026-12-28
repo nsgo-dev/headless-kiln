@@ -17,10 +17,8 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	if (len(regions) == 0 && opts.Share == nil) || !decimates {
 		return ApplyMeshModifiersCtx(ctx, b, opts)
 	}
-	pre := scenemesh.MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
+	pre, post := opts.SplitAtDecimation()
 	mid := scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: opts.TargetTriangles, WholeModel: opts.WholeModel, MaxError: opts.MaxError, FreeSeams: opts.FreeSeams, JoinParts: opts.JoinParts, Simplify: opts.Simplify}
-	post := opts
-	post.Repair, post.Cleanup, post.SubdivideLevels, post.Organic = false, scenemesh.CleanupOptions{}, 0, scenemesh.OrganicDeformOptions{}
 	post.DecimateRatio, post.TargetTriangles, post.MaxError, post.FreeSeams = 0, 0, 0, false
 	post.WholeModel, post.Share = false, nil
 

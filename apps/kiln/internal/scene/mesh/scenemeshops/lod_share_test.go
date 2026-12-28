@@ -226,6 +226,32 @@ func TestDecimationSharesByError(t *testing.T) {
 	}
 }
 
+// TestDecimationFollowsModifiers holds the modifiers that move or add geometry to running before a decimation that shares by error or protects a region, so its budget covers what they make, as it does without either.
+func TestDecimationFollowsModifiers(t *testing.T) {
+	const budget = 9000
+	for name, regions := range map[string][]scenemesh.ProtectRegion{
+		"share":   nil,
+		"protect": {{Name: "foot", Center: math3d.Vec3{X: 0.5, Z: 0.5}, Radius: 0.2, Weight: 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := makeStudStand()
+			rep, err := ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{
+				TargetTriangles: budget, WholeModel: true, Share: ShareByError(nil),
+				Modifiers: scenemesh.MeshModifiersOptions{ArrayCount: 3, ArrayOffset: math3d.Vec3{X: 3}, ArrayOffsetSet: true, WeightedNormal: true},
+			}, regions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := 3 * (4*28 + standStuds*80); rep.Decimation == nil || rep.Decimation.SourceTriangles != want {
+				t.Errorf("the decimation starts from %+v, want the %d triangles of the array", rep.Decimation, want)
+			}
+			if rep.AfterTriangles > budget*102/100 || rep.AfterTriangles < budget*9/10 {
+				t.Errorf("the array keeps %d triangles, want about %d", rep.AfterTriangles, budget)
+			}
+		})
+	}
+}
+
 // TestLODSharesFollowNodeScale gives two copies of one mesh to nodes of different scale: the smaller one, whose errors come out smaller in the world, gives up more.
 func TestLODSharesFollowNodeScale(t *testing.T) {
 	b := makeLODGenBuiltMesh("big", makeTestUVSphereMesh(20, 32, 1))
