@@ -459,29 +459,48 @@ func TestGLBOptKeepsOddLODChains(t *testing.T) {
 	}
 }
 
-// TestGLBOptWarnsOfLODLevel checks that kiln glbopt says which level it leaves out of a chain when NSGo Game cannot pose the level with the finest one's skin.
+// TestGLBOptWarnsOfLODLevel checks that kiln glbopt says what it leaves out of a chain: a level NSGo Game cannot pose with the finest one's skin, and the morph targets of a level that has another number of them.
 func TestGLBOptWarnsOfLODLevel(t *testing.T) {
-	dir := t.TempDir()
-	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
-	writeLODCharacter(t, in, "siblings", 3)
-	editGLB(t, in, func(n map[string]map[string]any, doc map[string]any) {
-		nodes := doc["nodes"].([]any)
-		n["hips"]["children"] = append(n["hips"]["children"].([]any), len(nodes))
-		doc["nodes"] = append(nodes, map[string]any{"name": "tail"})
-		skins := doc["skins"].([]any)
-		skin := maps.Clone(skins[int(n["body"]["skin"].(float64))].(map[string]any))
-		joints := slices.Clone(skin["joints"].([]any))
-		joints[2] = len(nodes)
-		skin["name"], skin["joints"] = "tail rig", joints
-		n["body_LOD1"]["skin"] = len(skins)
-		doc["skins"] = append(skins, skin)
-	})
-	code, stdout, stderr := clitest1.RunCapture(t, "glbopt", in, "-o", out, "-json")
-	if code != clicore.ExitOK {
-		t.Fatalf("glbopt: exit %d\n%s\n%s", code, stdout, stderr)
-	}
-	if !strings.Contains(stdout, string(diag.CodeLODSkipped)) || !strings.Contains(stdout, "body_LOD1") {
-		t.Errorf("glbopt reports\n%s\nwant a warning that body_LOD1 is left out", stdout)
+	for name, tc := range map[string]struct {
+		edit func(n map[string]map[string]any, doc map[string]any)
+		want string
+	}{
+		"skin": {func(n map[string]map[string]any, doc map[string]any) {
+			nodes := doc["nodes"].([]any)
+			n["hips"]["children"] = append(n["hips"]["children"].([]any), len(nodes))
+			doc["nodes"] = append(nodes, map[string]any{"name": "tail"})
+			skins := doc["skins"].([]any)
+			skin := maps.Clone(skins[int(n["body"]["skin"].(float64))].(map[string]any))
+			joints := slices.Clone(skin["joints"].([]any))
+			joints[2] = len(nodes)
+			skin["name"], skin["joints"] = "tail rig", joints
+			n["body_LOD1"]["skin"] = len(skins)
+			doc["skins"] = append(skins, skin)
+		}, "so it is left out"},
+		"morph targets": {func(n map[string]map[string]any, doc map[string]any) {
+			mesh := glbMesh(n["body_LOD1"], doc)
+			delete(mesh, "weights")
+			delete(mesh, "extras")
+			for _, p := range mesh["primitives"].([]any) {
+				p := p.(map[string]any)
+				targets := p["targets"].([]any)
+				p["targets"] = append(slices.Clone(targets), targets[0])
+			}
+		}, "so they are left out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+			writeLODCharacter(t, in, "siblings", 3)
+			editGLB(t, in, tc.edit)
+			code, stdout, stderr := clitest1.RunCapture(t, "glbopt", in, "-o", out, "-json")
+			if code != clicore.ExitOK {
+				t.Fatalf("glbopt: exit %d\n%s\n%s", code, stdout, stderr)
+			}
+			if !strings.Contains(stdout, string(diag.CodeLODSkipped)) || !strings.Contains(stdout, "body_LOD1") || !strings.Contains(stdout, tc.want) || strings.Contains(stdout, "body_LOD2") {
+				t.Errorf("glbopt reports\n%s\nwant a warning about body_LOD1 alone, %s", stdout, tc.want)
+			}
+		})
 	}
 }
 

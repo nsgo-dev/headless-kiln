@@ -541,7 +541,7 @@ func PartLODChains(b *scenemodel.Built) GLBLODChains {
 	return c
 }
 
-// LODProblems describes what NSGo Game leaves out of the coarser levels of b's models, and so what a file written from b lacks: what Model.LODProblems lists, and the levels it cannot pose with their finest level's skin (LODSkinProblem).
+// LODProblems describes what NSGo Game leaves out of the coarser levels of b's models, and so what a file written from b lacks: what Model.LODProblems lists, the levels it cannot pose with their finest level's skin (LODSkinProblem), and the morph targets of a level that has another number of them than its finest one, whose weights do not drive them.
 func LODProblems(b *scenemodel.Built) []string {
 	if b == nil {
 		return nil
@@ -553,19 +553,31 @@ func LODProblems(b *scenemodel.Built) []string {
 			continue
 		}
 		for ni, n := range m.Nodes {
-			if n == nil || m.Doc.Nodes[ni].Skin < 0 {
+			if n == nil {
 				continue
 			}
 			_, nodes := levelNodes(b, n)
 			for _, lod := range nodes {
+				level := fmt.Sprintf("LOD level %q of node %q", m.Doc.Nodes[lod].Name, m.Doc.Nodes[ni].Name)
 				if p := scenemodel.LODSkinProblem(m.Doc, ni, lod); p != "" {
-					out = append(out, fmt.Sprintf("LOD level %q of node %q %s, so it is left out", m.Doc.Nodes[lod].Name, m.Doc.Nodes[ni].Name, p))
+					out = append(out, fmt.Sprintf("%s %s, so it is left out", level, p))
+				} else if have, want := morphTargetCount(m.Doc, lod), morphTargetCount(m.Doc, ni); have > 0 && have != want {
+					out = append(out, fmt.Sprintf("%s has another number of morph targets than the finest level (%d, not %d), so they are left out", level, have, want))
 				}
 			}
 		}
 		out = append(out, m.LODProblems...)
 	}
 	return out
+}
+
+// morphTargetCount is the number of morph targets of the mesh of node ni of doc, which is the same for each of its primitives.
+func morphTargetCount(doc *gltf.Document, ni int) int {
+	mi := doc.Nodes[ni].Mesh
+	if mi < 0 || mi >= len(doc.Meshes) || len(doc.Meshes[mi].Primitives) == 0 {
+		return 0
+	}
+	return len(doc.Meshes[mi].Primitives[0].Targets)
 }
 
 // LODGroupDrawables returns the drawables of b that are drawn at one level of another node's LOD chain only, so that joining one with a drawable elsewhere would draw it at the wrong distances: those below a coarser level (Drawable.LODLevel), such as the face decals of a coarser body, and those below the finest node of such a chain, which its coarser levels replace.
