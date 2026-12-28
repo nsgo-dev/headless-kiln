@@ -16,7 +16,7 @@ import (
 var MeshuvcheckCommand = &cliassemble2.Command{
 	Name:    "meshuvcheck",
 	Args:    "<input.glb|.gltf|.obj|.stl>",
-	Summary: "Validate GLB UV maps for out-of-bounds islands, flipped winding, degenerate faces, overlaps, coverage, and texel density",
+	Summary: "Validate GLB UV maps for out-of-bounds islands, mirrored faces, degenerate faces, overlaps, coverage, and texel density",
 	Define:  muvcDefine,
 }
 
@@ -47,7 +47,7 @@ func muvcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&checkOverlaps, "check-overlaps", true, "detect strictly interior-overlapping UV triangle pairs")
 	fs.BoolVar(&requireUnitBox, "require-unit-box", false, "fail if UVs are missing or any UV falls outside [0,1]x[0,1]")
 	fs.BoolVar(&noOverlaps, "no-overlaps", false, "fail if any overlapping UV triangle pairs are detected")
-	fs.BoolVar(&noFlipped, "no-flipped", false, "fail if any UV triangles have negative signed area")
+	fs.BoolVar(&noFlipped, "no-flipped", false, "fail if any UV triangles are mirrored on the surface, where text in a texture would read backwards")
 	fs.BoolVar(&noDegenerate, "no-degenerate", false, "fail if any UV triangles have near-zero area")
 	fs.Float64Var(&minCoverage, "min-coverage", 0, "fail if UV coverage ratio is below this `fraction` in [0, 1] (0 disables)")
 	fs.IntVar(&lightmapRes, "lightmap-res", 0, "measure each mesh's UVs as a lightmap of `N` texels per side (8-4096): gutters, overlaps, small charts, charts outside [0,1] and the smallest resolution that keeps -min-gutter-px; -channel defaults to 1 (0 disables)")

@@ -59,10 +59,10 @@ func muvcTestUnitQuad() render3d.Mesh {
 			{X: 0, Y: 0, Z: 1},
 		},
 		UVs: []math3d.Vec2{
-			{X: 0, Y: 0},
-			{X: 1, Y: 0},
-			{X: 1, Y: 1},
 			{X: 0, Y: 1},
+			{X: 1, Y: 1},
+			{X: 1, Y: 0},
+			{X: 0, Y: 0},
 		},
 		Indices: []uint32{0, 1, 2, 0, 2, 3},
 	}
@@ -160,11 +160,11 @@ func TestMeshUVCheckFlippedTriangle(t *testing.T) {
 			{X: 0, Y: 1, Z: 0},
 		},
 		Normals: []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
-		// Clockwise in UV space -> negative signed 2D area.
+		// V rises with the face although it points down in the image, so the texture stands on its head and reads mirrored.
 		UVs: []math3d.Vec2{
 			{X: 0, Y: 0},
-			{X: 0, Y: 1},
 			{X: 1, Y: 0},
+			{X: 0, Y: 1},
 		},
 		Indices: []uint32{0, 1, 2},
 	}
@@ -181,6 +181,19 @@ func TestMeshUVCheckFlippedTriangle(t *testing.T) {
 	}
 	if rep.Pass {
 		t.Fatal("Pass = true, want false when NoFlipped is enabled")
+	}
+}
+
+// TestMeshUVCheckMirroringNode checks a node that mirrors its mesh, which turns round what reads mirrored.
+func TestMeshUVCheckMirroringNode(t *testing.T) {
+	built := muvcTestBuiltFromMesh(muvcTestUnitQuad())
+	built.Drawables[0].Node.SetScale(math3d.Vec3{X: -1, Y: 1, Z: 1})
+	rep, err := CheckMeshUVBuilt(built, DefaultMeshUVCheckOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FlippedTriangles != 2 {
+		t.Errorf("FlippedTriangles = %d, want 2", rep.FlippedTriangles)
 	}
 }
 
