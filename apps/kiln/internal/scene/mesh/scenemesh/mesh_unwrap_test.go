@@ -46,3 +46,39 @@ func TestExpandUnwrappedCornersWeldsInsideCharts(t *testing.T) {
 		})
 	}
 }
+
+// TestUnwrapReadsUnmirrored counts triangles whose UVs, V pointing down, show a texture mirrored on a tetrahedron seen from outside, under a plain world and one that mirrors it, which turns its winding inwards.
+func TestUnwrapReadsUnmirrored(t *testing.T) {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}, {Z: 1}},
+		Indices:   []uint32{0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3},
+	}
+	for _, x := range []float32{1, -1} {
+		world := math3d.Scale(math3d.Vec3{X: x, Y: 1, Z: 1})
+		for _, unfold := range []bool{false, true} {
+			unwrap := func() (lightbake.UnwrapResult, error) { return UnwrapMesh(m, world, 64, 2, 1024) }
+			if unfold {
+				unwrap = func() (lightbake.UnwrapResult, error) { return NewUnfoldUnwrapper(m, world).Unwrap(64, 2, 1024) }
+			}
+			res, err := unwrap()
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, _, err := ApplyUnwrappedUV(m, res, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < len(out.Indices); i += 3 {
+				a, p, q := out.UVs[out.Indices[i]], out.UVs[out.Indices[i+1]], out.UVs[out.Indices[i+2]]
+				if area := ((p.X-a.X)*(q.Y-a.Y) - (p.Y-a.Y)*(q.X-a.X)) * x; area >= 0 {
+					t.Errorf("world scaled %v along X, unfolded %v: triangle %d has UV area %v as seen, want it below 0", x, unfold, i/3, area)
+				}
+			}
+			for i, c := range res.Charts {
+				if c.Rect.Y < 0 || c.Rect.Y+c.Rect.H > res.Height {
+					t.Errorf("chart %d at %+v leaves the atlas, %d tall", i, c.Rect, res.Height)
+				}
+			}
+		}
+	}
+}

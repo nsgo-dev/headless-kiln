@@ -465,6 +465,26 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult, weld bo
 	return out, srcIdx
 }
 
+// UnwrapMesh is lightbake.UnwrapMesh with its V, which it lets rise with a chart, turned to point down as glTF's does, so that a texture reads unmirrored on every chart. Under a mirroring world, whose winding faces inwards, V reads right as it is.
+func UnwrapMesh(m render3d.Mesh, world math3d.Mat4, texelsPerUnit float32, padding, maxSize int) (lightbake.UnwrapResult, error) {
+	res, err := lightbake.UnwrapMesh(m, world, texelsPerUnit, padding, maxSize)
+	if err == nil && world.Det() >= 0 {
+		turnUnwrapV(&res)
+	}
+	return res, err
+}
+
+// turnUnwrapV turns res upside down, its charts with it.
+func turnUnwrapV(res *lightbake.UnwrapResult) {
+	for i := range res.UV2 {
+		res.UV2[i].Y = 1 - res.UV2[i].Y
+	}
+	for i := range res.Charts {
+		r := &res.Charts[i].Rect
+		r.Y = res.Height - r.Y - r.H
+	}
+}
+
 // AtlasTooSmallError reports that a part's UV charts, each at least two texels wide with atlasPadding texels between them, do not fit a texture of Size texels per side.
 type AtlasTooSmallError struct {
 	Object string
@@ -493,7 +513,7 @@ func UnwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDe
 		if area > 0 {
 			tpu = float32(2 * float64(size) / math.Sqrt(area))
 		}
-		res, err := lightbake.UnwrapMesh(m, world, tpu, atlasPadding, size)
+		res, err := UnwrapMesh(m, world, tpu, atlasPadding, size)
 		if err != nil {
 			return lightbake.UnwrapResult{}, 0, err
 		}

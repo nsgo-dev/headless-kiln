@@ -195,6 +195,13 @@ func TestMeshUVCheckMirroringNode(t *testing.T) {
 	if rep.FlippedTriangles != 2 {
 		t.Errorf("FlippedTriangles = %d, want 2", rep.FlippedTriangles)
 	}
+	built.Drawables[0].Skin = &scenemodel.Skin{}
+	if rep, err = CheckMeshUVBuilt(built, DefaultMeshUVCheckOptions()); err != nil {
+		t.Fatal(err)
+	}
+	if rep.FlippedTriangles != 0 {
+		t.Errorf("a skinned mesh under a mirroring node has FlippedTriangles = %d, want 0", rep.FlippedTriangles)
+	}
 }
 
 func TestMeshUVCheckOutOfUnitBox(t *testing.T) {

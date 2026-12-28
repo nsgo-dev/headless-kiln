@@ -850,7 +850,7 @@ func BuildDirtSkirt(objects []sceneworldmesh.WorldMesh, ground DirtSkirtGround, 
 				if opts.UV == "world" {
 					uvs = append(uvs, math3d.Vec2{X: float32(q.x), Y: float32(q.z)})
 				} else {
-					uvs = append(uvs, math3d.Vec2{X: float32(us[j]), Y: float32(dist)})
+					uvs = append(uvs, math3d.Vec2{X: float32(us[n-1] - us[j]), Y: float32(dist)}) // against the contact line, so that the skirt reads unmirrored from above
 				}
 				colors = append(colors, math3d.Vec4{X: 1, Y: 1, Z: 1, W: float32(mgndClamp(1-dist/w, 0, 1))})
 			}

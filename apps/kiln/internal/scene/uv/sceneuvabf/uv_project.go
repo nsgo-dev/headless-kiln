@@ -113,6 +113,12 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 		case sceneuvproject.UVProjectSphere:
 			u.cornerUV = sceneuvproject.SphereProjectUV(src, srcWM, axis)
 		}
+		if u.triChart != nil && srcWM.Det() < 0 {
+			// The charts are laid out as seen from the side their winding faces, which a mirroring node turns to the inside.
+			for i := range u.cornerUV {
+				u.cornerUV[i][0] = -u.cornerUV[i][0]
+			}
+		}
 		return u
 	}
 	// orient turns a follow-quads chart for packing: quad grids keep their axis-aligned orientation; only the LSCM charts of leftover triangles turn to their smallest rectangle.

@@ -1137,8 +1137,9 @@ func buildVoxelMesh(g *voxelArtGrid, palette []voxelRGB, greedy, bakedAO bool) (
 
 		uMin := float32(u0) * float32(g.cell)
 		uMax := float32(u0+w) * float32(g.cell)
-		vMin := float32(v0) * float32(g.cell)
-		vMax := float32(v0+h) * float32(g.cell)
+		// The axes of a face turn counter-clockwise seen from outside and V points down in the image, so V runs against its axis.
+		vMin := float32(-v0) * float32(g.cell)
+		vMax := float32(-v0-h) * float32(g.cell)
 		uvs = append(uvs,
 			math3d.Vec2{X: uMin, Y: vMin},
 			math3d.Vec2{X: uMax, Y: vMin},

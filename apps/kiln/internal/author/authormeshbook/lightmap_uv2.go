@@ -118,6 +118,7 @@ type lmuvPartWork struct {
 	drawable *scenemodel.Drawable
 	partIdx  int
 	worldPos []math3d.Vec3
+	mirrored bool // by its node, so that its world normals, taken from the winding, point inwards
 	tris     [][3]int
 	normals  []math3d.Vec3
 	areas    []float64
@@ -198,7 +199,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 				continue
 			}
 
-			w := lmuvPartWork{drawable: d, partIdx: pi, worldPos: make([]math3d.Vec3, nOrig)}
+			w := lmuvPartWork{drawable: d, partIdx: pi, worldPos: make([]math3d.Vec3, nOrig), mirrored: wm.Det() < 0}
 			for i, pos := range p.Mesh.Positions {
 				w.worldPos[i] = wm.TransformPoint(pos)
 			}
@@ -229,7 +230,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		triChart, numCharts = lmuvDissolveCharts(worldPos, tris, adj, triNormals, triAreas, triChart, numCharts, smallSide/lmuvSmallChartTexels)
 		triChart, numCharts = lmuvMergeCharts(worldPos, tris, adj, triNormals, triAreas, triChart, numCharts, cosLimit, cosRelax, smallSide)
 
-		chartMeta := lmuvProjectCharts(worldPos, tris, triNormals, triAreas, triChart, numCharts)
+		chartMeta := lmuvProjectCharts(worldPos, tris, triNormals, triAreas, triChart, numCharts, w.mirrored)
 
 		outMesh, srcIdx, vertLocalChart, hadUV0 := lmuvSplitVerticesForCharts(&p.Mesh, tris, triChart, opts.UV0)
 		p.Mesh = outMesh
@@ -1094,7 +1095,7 @@ func lmuvProjectPoint(p math3d.Vec3, proj lmuvChartProj) [2]float64 {
 	return [2]float64{ru, rv}
 }
 
-func lmuvProjectCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3, areas []float64, triChart []int, numCharts int) []lmuvChartProj {
+func lmuvProjectCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3, areas []float64, triChart []int, numCharts int, mirrored bool) []lmuvChartProj {
 	sumN := make([][3]float64, numCharts)
 	chartArea := make([]float64, numCharts)
 	chartVertSets := make([]map[int]struct{}, numCharts)
@@ -1117,6 +1118,9 @@ func lmuvProjectCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3, 
 	for cid := range numCharts {
 		// Orthonormal basis (uAxis, vAxis) on the plane perpendicular to avgN.
 		uAxis, vAxis := lmuvPlaneBasis(sumN[cid])
+		if mirrored {
+			uAxis = [3]float64{-uAxis[0], -uAxis[1], -uAxis[2]}
+		}
 		ux, uy, uz := uAxis[0], uAxis[1], uAxis[2]
 		vx, vy, vz := vAxis[0], vAxis[1], vAxis[2]
 
