@@ -301,7 +301,7 @@ const (
 )
 
 // lodLayoutUsage is the help of -lod-layout, shared by kiln mesh and kiln bakemaps.
-const LodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft, and NSGo Game draws their finest level"
+const LodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft"
 
 // parseLODLayout checks a -lod-layout value.
 func ParseLODLayout(s string) error {
