@@ -22,7 +22,7 @@ mods=$(for m in kiln:./cmd/kiln preview:./cmd/kiln-preview; do
 	(cd "apps/${m%%:*}" && go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' "${m#*:}")
 done | grep -v '^github.com/nsgo-dev/headless-kiln/' | LC_ALL=C sort -u)
 while read -r mod dir; do
-	files=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) | LC_ALL=C sort)
+	files=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'UNLICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) | LC_ALL=C sort)
 	if [ -z "$files" ]; then
 		echo "third-party-notices: $mod has no license file at its root" >&2
 		exit 1
