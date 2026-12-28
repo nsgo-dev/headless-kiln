@@ -10,7 +10,7 @@ import (
 
 // This file evaluates the Bevel modifier's miters, Blender 5.2's Outer Miter (Sharp, Patch or Arc), Inner Miter (Sharp or Arc) and Spread, as Blender's evaluated meshes show them: every rule was found by beveling prisms, sheared corners, frustums and open fans of three to six edges in Blender through its Python API, varying widths, angles, spreads, profiles and the order of the mesh's elements, and comparing the vertices and faces; no Blender code was read.
 //
-// About a vertex where two or more bevelled edges meet, the bevelled edges split the faces into groups, each running in winding order (each face entering the vertex by the edge the one before leaves it by) from a bevelled edge ea to a bevelled edge eb, over one face, or two with an edge that is not bevelled between them. Each group has a point, where the offsets of ea and eb meet in its face or where they cross the edge between its two faces, and the angle from ea to eb about the group is its miter's kind: reflex when ea x eb points along the normal of the group's last face, so that an inner miter's angle is under 180 degrees and an outer one's over (in line is neither, and ea x eb exactly across the normal counts as not reflex). A miter replaces the group's point by a chain of points; the ring of every group's chain and the profiles across the bevelled edges between the groups then bounds the vertex's patch.
+// About a vertex where two or more bevelled edges meet, the bevelled edges split the faces into groups, each running in winding order (each face entering the vertex by the edge the one before leaves it by) from a bevelled edge ea to a bevelled edge eb, over one face, or two with an edge that is not bevelled between them. Each group has a point, where the offsets of ea and eb meet in its face or where they cross the edge between its two faces, and the angle from ea to eb about the group is its miter's kind: reflex when ea x eb points along the normal of the group's last face, so that an inner miter's angle is under 180 degrees and an outer one's over (within miterFlat of a line is neither, and ea x eb exactly across the normal counts as not reflex). A miter replaces the group's point by a chain of points; the ring of every group's chain and the profiles across the bevelled edges between the groups then bounds the vertex's patch.
 
 // Bevel miter settings, as BevelModifierData's miter_outer and miter_inner store them.
 const (
@@ -45,8 +45,6 @@ type mitreGroup struct {
 // mitreVertex is a vertex whose miters add points.
 type mitreVertex struct {
 	groups []*mitreGroup
-	// start is the group the walk that chooses the outer miter starts at, whose face a patch of one segment takes.
-	start int
 }
 
 // groupFace is the face of b.m the i-th point of group g lies in: a group of two faces' first face for its points before the edge between them, its last for the rest.
@@ -172,9 +170,10 @@ func (b *beveller) mitre(v int32, cs []int32, fn []vec3) error {
 			th = 2*math.Pi - th
 		}
 		switch {
-		case th < math.Pi-1e-6:
+		case math.Abs(math.Sin(th)) < math.Sin(miterFlat*math.Pi/180):
+		case th < math.Pi:
 			g.kind = mitreInner
-		case th > math.Pi+1e-6:
+		default:
 			g.kind = mitreOuter
 		}
 		g.pts = []int32{b.at[g.corners[0]]}
@@ -222,7 +221,7 @@ func (b *beveller) mitre(v int32, cs []int32, fn []vec3) error {
 			prev, next := gs[(chosen-1+nb)%nb], gs[(chosen+1)%nb]
 			first, last := g.corners[0], g.corners[len(g.corners)-1]
 			ua, ub := unit(g.ea), unit(g.eb)
-			inA, inB := cross3(ua, fn[b.face[first]]), cross3(fn[b.face[last]], ub)
+			inA, inB := norm3(cross3(ua, b.cornerPlane(first))), norm3(cross3(b.cornerPlane(last), ub))
 			wa, _ := b.offset(b.prev[first], v)
 			wb, _ := b.offset(last, v)
 			xa, xb := b.position(prev.pts[len(prev.pts)-1]), b.position(next.pts[0])
@@ -259,14 +258,31 @@ func (b *beveller) mitre(v int32, cs []int32, fn []vec3) error {
 	if b.mitres == nil {
 		b.mitres = map[int32]*mitreVertex{}
 	}
-	mv := &mitreVertex{groups: gs, start: x}
-	b.mitres[v] = mv
+	b.mitres[v] = &mitreVertex{groups: gs}
 	if b.opts.Segments == 1 {
 		for _, g := range gs {
 			b.setChain(g, g.pts)
 		}
 	}
 	return nil
+}
+
+// miterFlat is how many degrees from a straight line the edges of a group may be for it to count as one, or from lying on each other, to take no miter, and cornerFlat those within which the first and last points of an outer miter lie in the plane of the face rather than of its corner. Both switched there as the angle of a corner was swept.
+const miterFlat, cornerFlat = 2, 10
+
+// cornerPlane is the unit normal, on the side its face's is, of the plane of the two edges of face corner c, or the face's own where they are within cornerFlat of a line.
+func (b *beveller) cornerPlane(c int32) vec3 {
+	v := b.vert(c)
+	face := b.normals()[b.face[c]]
+	x, y := b.unit(v, b.vert(b.next[c])), b.unit(v, b.vert(b.prev[c]))
+	n := norm3(cross3(x, y))
+	switch {
+	case dot3(x, y) < -math.Cos(cornerFlat*math.Pi/180):
+		return face
+	case dot3(n, face) < 0:
+		return scale3(n, -1)
+	}
+	return n
 }
 
 // setChain gives group g's corners their part of its chain ch: a group of one face all of it, of two faces the first face the points up to the one on the edge between them, the end of the first straight line of a Patch or the middle of an Arc, and the last face the rest.
@@ -289,7 +305,7 @@ func (b *beveller) setChain(g *mitreGroup, ch []int32) {
 	b.chains[g.corners[1]] = ch[g.split:]
 }
 
-// mitrePatch closes vertex v, whose miters add points, in one segment by a face through its ring of points, wound against the faces about it. It takes its attributes, as Blender's do on boxes, L-shaped and star prisms, from the face of the group the walk that chooses the outer miter starts at (mitre), its first for a group of two, and each corner its values from its point's ringFace.
+// mitrePatch closes vertex v, whose miters add points, in one segment by a face through its ring of points, wound against the faces about it. Each corner takes its values from its point's ringFace, and the face its attributes from that of the last point of the group a plain corner's face takes them from (gonGroup), as at each of 1300 vertices of 230 shuffled prisms and boxes.
 func (b *beveller) mitrePatch(v int32, mv *mitreVertex, emit func([]int32, int32, int, []vec3, []int32)) {
 	var ring, from []int32
 	for k, g := range mv.groups {
@@ -299,7 +315,10 @@ func (b *beveller) mitrePatch(v int32, mv *mitreVertex, emit func([]int32, int32
 	}
 	slices.Reverse(ring)
 	slices.Reverse(from)
-	emit(ring, b.face[mv.groups[mv.start].corners[0]], BevelVertexFace, nil, from)
+	bv := b.about[v]
+	ea := bv.groups[b.gonGroup(v, bv)].ea
+	k := slices.IndexFunc(mv.groups, func(g *mitreGroup) bool { return g.ea == ea })
+	emit(ring, b.ringFace(mv, k, len(mv.groups[k].pts)-1), BevelVertexFace, nil, from)
 }
 
 // buildMitrePatch makes the patch of two or more segments that closes vertex v, whose miters add points, before any face is made: its corners are the ring of every group's points, wound against the faces about the vertex, and its runs each group's arcs and lines and the profiles across the bevelled edges between the groups, each with its corner where the middle of its ends projects onto its edge. Blender fills this ring as it fills any other corner of more than three edges (vmeshFallback), which matched its patches of two and four segments on prisms, frustums and open fans to 1e-5. The group chains and the bevels' profiles then take the patch's boundary.

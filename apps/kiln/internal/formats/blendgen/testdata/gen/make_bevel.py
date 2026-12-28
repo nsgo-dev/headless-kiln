@@ -460,8 +460,7 @@ for seg in (1, 2, 3):
     obj("IcoEnd%d" % seg, weigh(me, [me.edges[7].vertices]), limit_method="WEIGHT", segments=seg, width=0.15)
     me = built("HalfEdge%d" % seg, lambda bm: (bmesh.ops.create_cube(bm, size=2), bmesh.ops.subdivide_edges(bm, edges=bm.edges[:1], cuts=1)))
     new = [e for e in me.edges if 8 in e.vertices]
-    if seg > 1:  # In one segment the UVs at the seam the bevel ends on differ.
-        obj("HalfEdge%d" % seg, weigh(me, [new[0].vertices]), limit_method="WEIGHT", segments=seg)
+    obj("HalfEdge%d" % seg, weigh(me, [new[0].vertices]), limit_method="WEIGHT", segments=seg)
 # An open grid, whose bevels run out at its border.
 for seg in (1, 2):
     obj("OpenGrid%d" % seg, built("OpenGrid%d" % seg, lambda bm: bmesh.ops.create_grid(bm, x_segments=3, y_segments=3, size=1.5), 0, (1, 1)), limit_method="WEIGHT", segments=seg, width=0.1)
@@ -572,6 +571,14 @@ for name, seg, width, clamp, verts, faces, edges in (
      [(-0.667, 2, -0.8), (0.667, -0.667, -0.8), (2, -0.667, -0.8), (-2, 0.667, 0), (-0.667, 2, 0), (-2, -2, -0.8), (0.667, 2, 0), (0.667, -0.667, 0), (0.667, 0.667, -0.8), (0.667, -2, 0), (2, -2, -0.8), (2, 0.667, 0), (2, -0.667, 0), (-2, -0.667, 0), (2, -2, 0), (-0.667, 0.667, -0.8), (0.667, 0.667, 0), (-2, -2, 0), (-2, -0.667, -0.8), (-0.667, -2, 0), (-2, 2, 0), (2, 2, 0), (2, 2, -0.8), (-0.667, -0.667, -0.8), (-0.667, 0.667, 0), (0.667, 2, -0.8), (-2, 2, -0.8), (-2, 0.667, -0.8), (0.667, -2, -0.8), (2, 0.667, -0.8), (-0.667, -0.667, 0), (-0.667, -2, -0.8)],
      [(29, 11, 12, 2), (15, 23, 27), (18, 31, 5), (25, 29, 8), (12, 16, 7), (23, 1, 28), (0, 25, 8), (1, 23, 15), (27, 23, 18), (10, 28, 1), (14, 9, 28, 10), (22, 21, 11, 29), (8, 29, 2), (14, 7, 9), (16, 6, 4), (19, 31, 28, 9), (24, 20, 3), (25, 22, 29), (17, 19, 13), (2, 12, 14, 10), (15, 27, 26), (4, 6, 25, 0), (31, 18, 23), (7, 16, 24), (0, 26, 20, 4), (25, 6, 21, 22), (3, 20, 26, 27), (6, 16, 11), (13, 3, 27, 18), (14, 12, 7), (19, 9, 30), (31, 19, 17, 5), (7, 30, 9), (24, 3, 30), (13, 30, 3), (0, 15, 26), (8, 2, 1), (11, 21, 6), (12, 11, 16), (7, 24, 30), (4, 24, 16), (24, 4, 20), (31, 23, 28), (8, 1, 15), (13, 18, 5, 17), (15, 0, 8), (2, 10, 1)],
      [(2, 29), (11, 29), (11, 12), (2, 12), (15, 27), (15, 23), (23, 27), (5, 18), (18, 31), (5, 31), (8, 25), (25, 29), (8, 29), (7, 12), (12, 16), (7, 16), (23, 28), (1, 23), (1, 28), (0, 8), (0, 25), (1, 15), (18, 27), (18, 23), (1, 10), (10, 28), (10, 14), (9, 14), (9, 28), (22, 29), (21, 22), (11, 21), (2, 8), (7, 14), (7, 9), (4, 16), (6, 16), (4, 6), (9, 19), (19, 31), (28, 31), (3, 24), (20, 24), (3, 20), (22, 25), (13, 17), (17, 19), (2, 10), (12, 14), (15, 26), (26, 27), (0, 4), (6, 25), (23, 31), (7, 24), (16, 24), (0, 26), (20, 26), (4, 20), (6, 21), (3, 27), (6, 11), (11, 16), (13, 18), (3, 13), (9, 30), (5, 17), (7, 30), (24, 30), (3, 30), (0, 15), (1, 8), (1, 2), (4, 24), (8, 15)]),
+    ("CornerBlunt", 3, 0.05, False,
+     [(0.164, -0.001, -0.09), (0.804, 1.889, 0.245), (2.228, 0.968, 1.436), (0.217, 2.012, -0.246), (1.839, 1.183, 0.027), (0.927, 2.059, 1.497), (-0.02, -0.108, 1.736), (2.02, 0.206, 1.33), (1.018, 1.034, 1.502), (0.767, 0.943, -0.065), (2.053, 0.063, -0.087), (0.127, 2.2, 1.714)],
+     [(5, 11, 6, 7, 2, 8), (7, 10, 4, 2), (9, 1, 5, 8), (4, 10, 0, 3, 1, 9), (9, 8, 2, 4), (6, 11, 3, 0), (5, 1, 3, 11), (6, 0, 10, 7)],
+     [(5, 8), (5, 11), (6, 11), (6, 7), (2, 7), (2, 8), (7, 10), (4, 10), (2, 4), (8, 9), (1, 9), (1, 5), (4, 9), (0, 10), (0, 3), (1, 3), (0, 6), (3, 11)]),
+    ("CornerReflexSlide", 1, 0.05, False,
+     [(0.239, -0.098, 1.624), (0.757, 1.161, -0.085), (1.851, 0.124, 1.605), (0.002, -0.05, 0.21), (1.203, 0.845, 1.327), (2.204, 0.856, -0.035), (-0.065, 1.895, -0.109), (1.926, 0.195, -0.004), (0.979, 2.104, 1.725), (1.892, 0.978, 1.617), (0.864, 1.966, 0.214), (-0.053, 1.893, 1.261)],
+     [(9, 5, 1, 4), (6, 11, 8, 10), (9, 2, 7, 5), (8, 11, 0, 2, 9, 4), (3, 7, 2, 0), (1, 10, 8, 4), (11, 6, 3, 0), (6, 10, 1, 5, 7, 3)],
+     [(1, 4), (4, 8)]),
     ("ClampFlat", 1, 1.971, True,
      [(1.093, 2.01, -0.118), (0.155, -0.063, 1.382), (0.813, 0.824, -0.108), (-0.012, 0.106, -0.144), (2.085, 0.856, 0.193), (-0.049, 1.834, 1.512), (0.824, 0.821, 1.372), (2.09, 0.967, 1.565), (0.037, 1.847, 0.108), (0.854, 1.859, 1.618), (1.817, 0.18, 0.014), (1.957, 0.039, 1.399)],
      [(0, 2, 4, 10, 3, 8), (9, 6, 2, 0), (4, 7, 11, 10), (7, 4, 2, 6), (8, 3, 1, 5), (11, 1, 3, 10), (5, 9, 0, 8), (7, 6, 9, 5, 1, 11)],
@@ -621,6 +628,58 @@ for name, seg, width, (verts, faces), edges, unsupported in (
     me.from_pydata(verts, [], faces)
     me.update()
     obj(name + str(seg), weigh(me, edges), unsupported=unsupported, limit_method="WEIGHT", segments=seg, width=width, use_clamp_overlap=False)
+def torn(ob, whole):
+    """Gives ob's UV map seams at random: the corners of two faces agree across the share whole of the edges."""
+    rnd, me = random.Random(ob.name + "UV"), ob.data
+    piece = {(v, p.index): {(v, p.index)} for p in me.polygons for v in p.vertices}
+    for e in me.edge_keys:
+        faces = [p.index for p in me.polygons if e in p.edge_keys]
+        if len(faces) == 2 and rnd.random() < whole:
+            for v in e:
+                a, b = piece[(v, faces[0])], piece[(v, faces[1])]
+                if a is not b:
+                    a |= b
+                    piece.update({c: a for c in b})
+    at = {}
+    for p in me.polygons:
+        for i in p.loop_indices:
+            key = id(piece[(me.loops[i].vertex_index, p.index)])
+            at.setdefault(key, (rnd.random(), rnd.random()))
+            me.uv_layers["UVMap"].data[i].uv = at[key]
+    return ob
+
+
+# A bevelled edge that meets another in the middle of a straight edge of a box, the rest of which is not bevelled and folds the faces between the two, on either side; in more than one segment kiln reports it.
+for seg in (1, 3):
+    for name, side in (("RunOn", -1), ("RunOnLast", 1)):
+        me = built("%s%d" % (name, seg), lambda bm: (bmesh.ops.create_cube(bm, size=2), bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)))
+        at = {tuple(round(x) for x in v.co): v.index for v in me.vertices}
+        obj("%s%d" % (name, seg), weigh(me, [(at[(1, 0, 1)], at[(1, side, 1)]), (at[(1, 0, 1)], at[(0, 0, 1)])]), unsupported=seg > 1, limit_method="WEIGHT", segments=seg, width=0.1)
+# Values where faces have an equal claim to them: the points of patches, which follow the last face made, bevels that end at an open border or where a UV seam does, and vertices of two faces, whose UVs only one segment averages.
+for seg, name, build, density in ((4, "ValuesTri", tricube, 0.6), (4, "ValuesOpen", opened, 0.5), (5, "ValuesOpen", opened, 0.5), (1, "ValuesL", lshape, 0.5)):
+    obj("%s%d" % (name, seg), shuffled("%s%d" % (name, seg), build, density, 0.1), limit_method="WEIGHT", segments=seg, width=0.05, use_clamp_overlap=False)
+for name, seg in (("ValuesSeamsC3", 3), ("ValuesSeamsE3", 3), ("ValuesSeamsF4", 4)):
+    torn(obj(name, shuffled(name, tricube, 0.4, 0.1), limit_method="WEIGHT", segments=seg, width=0.05, use_clamp_overlap=False), 0.7)
+
+
+def fan(turn, lift):
+    """A corner of three edges, two in the top face at an angle in degrees, whose far vertex is lifted by lift."""
+    a = math.radians(turn)
+    v = [(0, 0, 0), (1.5, 0, 0), (1.5 * math.cos(a), 1.5 * math.sin(a), 0), (2 * math.cos(a / 2), 2 * math.sin(a / 2), lift), (0.6 * math.cos(a / 2), 0.6 * math.sin(a / 2), -1.5)]
+    return v, [(0, 1, 3, 2), (1, 0, 4), (0, 2, 4), (3, 1, 4), (2, 3, 4)]
+
+
+# Miters at corners that are not square, on faces that are not flat, and at angles that count as a straight line or nearly do.
+for outer, inner in (("ARC", "SHARP"), ("PATCH", "SHARP"), ("SHARP", "ARC")):
+    name = "MiterSkew%s%s1" % (outer.title(), inner.title())
+    obj(name, shuffled(name, lshape, 1, 0.12), limit_method="WEIGHT", width=0.05, miter_outer="MITER_" + outer, miter_inner="MITER_" + inner, spread=0.05, use_clamp_overlap=False)
+for turn in (179, 181, 186, 200):
+    name = "MiterTurn%d" % turn
+    me = bpy.data.meshes.new(name)
+    verts, faces = fan(turn, 0.4)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    obj(name, weigh(me, [(0, 1), (0, 2), (0, 4)]), limit_method="WEIGHT", width=0.05, miter_outer="MITER_ARC", miter_inner="MITER_ARC", spread=0.05, use_clamp_overlap=False)
 # Marks across corners where some of the marked edges are not bevelled.
 for seg in (1, 2, 3):
     if seg > 1:

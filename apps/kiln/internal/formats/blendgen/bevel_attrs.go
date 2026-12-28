@@ -11,9 +11,9 @@ import (
 //
 // Each face takes the face attributes of the face it comes from. Each corner takes the corner values of the face of m beveller.cornerFace names, interpolated by mean value coordinates (Floater, "Mean value coordinates", 2003) at the point beveller.cornerAt holds, projected onto that face's plane: a corner of an original face at its own vertex, a strip's corner in the face on its side of the profile's middle at its own vertex, and at the middle in the strip's face at the nearest point of the edge, a one-segment patch's corners in the faces their points lie in, and a two-segment patch's corners in the patch quad's face, its profile middles on their edges and its middle on the edge the face comes to the vertex by. A UV map is then made whole again at each new vertex: its corners in one island of the map take their mean, as Blender's do.
 //
-// A new vertex takes its point values as its corner in an original face takes its corner values, from the face of those whose first bevelled vertex comes last, and of several from the one that leaves it by the edge of the highest index (which Blender itself follows but in one of eight such ties); one no original face uses as its corner along the bevel of the edge of the highest index, and a patch's middle in the face that leaves the vertex by the edge of the middle index, on the edge that face comes to the vertex by. With BevelOptions.CopyPoints each takes those of the vertex it is made from instead.
+// A new vertex takes its point values as its corner in the face Blender makes last of those that use it takes its corner values, whatever kind of face that is. With BevelOptions.CopyPoints each takes those of the vertex it is made from instead.
 //
-// Integers round, booleans are true where any value with weight is, byte colours mix in their sRGB bytes, and 8-bit and 2D integers, quaternions and matrices are copied from the vertex the new one is made from or the corner with the greatest weight. An edge along an original face takes the attributes of the edge of m it lies along, and a profile across a face those of the edge the face leaves the vertex by, with a seam or sharp mark only where the edge the face comes to the vertex by has one too, and a profile two bevels in line share as inlineEdges describes; the other new edges have none. Custom normals are left out.
+// Integers round, booleans are true where one with a positive weight is (it held at 174431 of 174448 points, the others hanging on weights of a millionth; mean value weights outside a face may be negative), byte colours mix in their sRGB bytes, and 8-bit and 2D integers, quaternions and matrices are copied from the vertex the new one is made from or the corner with the greatest weight. An edge along an original face takes the attributes of the edge of m it lies along, and a profile across a face those of the edge the face leaves the vertex by, with a seam or sharp mark only where the edge the face comes to the vertex by has one too, and a profile two bevels in line share as inlineEdges describes; the other new edges have none. Custom normals are left out.
 func (b *beveller) carry() *blend.Mesh {
 	m, out := b.m, b.out
 	d := blend.Derived{Positions: out.Positions, Edges: out.Edges, FaceOffsets: out.FaceOffsets, FaceSource: b.srcFace, CornerVerts: out.CornerVerts}
@@ -40,15 +40,26 @@ func (b *beveller) carry() *blend.Mesh {
 			ring = b.faceRing(int(f))
 			planes[f] = ring
 		}
-		w := meanValueWeights(ring[1:], onPlane(ring, f64(f32(p))))
+		at := onPlane(ring, f64(f32(p)))
+		w := meanValueWeights(ring[1:], at)
+		// In a face so thin or folded that a step of a millionth of its size changes the weights by more, Blender's single precision does too.
+		if !b.rounded {
+			step := scale3(sub3(ring[2], ring[1]), 1e-6)
+			step = add3(step, cross3(ring[0], step))
+			for i, x := range meanValueWeights(ring[1:], add3(at, step)) {
+				b.rounded = b.rounded || math.Abs(x-w[i]) > 5e-5
+			}
+		}
 		sum := 0.0
+		for i := range w {
+			if math.Abs(w[i]) >= 1e-6 {
+				sum += w[i]
+			}
+		}
 		for i := range w {
 			if math.Abs(w[i]) < 1e-6 {
 				w[i] = 0
 			}
-			sum += w[i]
-		}
-		for i := range w {
 			w[i] /= sum
 		}
 		return w
@@ -60,57 +71,71 @@ func (b *beveller) carry() *blend.Mesh {
 		weights[c] = weigh(src, b.cornerAt[c])
 		d.CornerSource[c] = int32(lo + argmax(weights[c]))
 	}
-	// Each new vertex takes its point values as its corner in an original face takes its corner values, the last made if several do; one no original face uses as vertFrom says, else as its corner along the bevel of the edge of the highest index.
-	vertFace := make([]int32, len(out.Positions))
-	vertWeights := make([][]float64, len(out.Positions))
-	best := make([]int32, len(out.Positions))
-	for i := range best {
-		best[i] = -1
-	}
-	// Blender evidently remakes the original faces vertex by vertex, each at its first bevelled vertex and in the order of the edges they leave it by, and a vertex keeps the values of the last.
+	// Each new vertex takes its point values as its corner in the face Blender makes last of those that use it takes its corner values: the faces it closes a vertex with come first, by vertex and as emitCornerPatch adds them, then the bevels, by edge, and last the original faces, each at its first bevelled vertex, about which they start at firstFace and go on by the index of the edge each leaves it by. It held for each of 189,000 new vertices of 1974 bevels, and each face's place in that order can be read off the evaluated mesh.
 	made := make([][2]int32, m.Faces())
+	bevelled := make([]bool, len(m.Positions))
+	for e := range b.width {
+		bevelled[e[0]], bevelled[e[1]] = true, true
+	}
+	for e := range b.opts.VertexSlides {
+		bevelled[e[0]] = true
+	}
+	firsts := map[int32]int32{}
 	for f := range made {
 		lo, hi := m.Face(f)
 		first := int32(-1)
 		for c := lo; c < hi; c++ {
-			if v := m.CornerVerts[c]; b.about[v] != nil && (first < 0 || v < m.CornerVerts[first]) {
+			if v := m.CornerVerts[c]; bevelled[v] && (first < 0 || v < m.CornerVerts[first]) {
 				first = int32(c)
 			}
 		}
-		if first >= 0 {
-			made[f] = [2]int32{b.vert(first), b.edgeIndex[edgeKey(b.vert(first), b.vert(b.next[first]))]}
+		if first < 0 {
+			continue
+		}
+		leaves := func(c int32) int32 { return b.edgeIndex[edgeKey(b.vert(c), b.vert(b.next[c]))] }
+		v := b.vert(first)
+		start, ok := firsts[v]
+		if !ok {
+			lo, hi := m.Face(int(b.firstFace(v)))
+			start = leaves(int32(lo + slices.Index(m.CornerVerts[lo:hi], v)))
+			firsts[v] = start
+		}
+		if made[f] = [2]int32{v, leaves(first)}; made[f][1] < start {
+			made[f][1] += int32(len(b.edges))
 		}
 	}
 	rank := func(c int32) [3]int32 {
 		f := faceOf(out.FaceOffsets, c)
-		if b.kinds[f] == BevelOriginal {
+		switch b.kinds[f] {
+		case BevelOriginal:
 			k := made[b.srcFace[f]]
-			return [3]int32{0, -k[0], -k[1]}
+			return [3]int32{2, k[0], k[1]}
+		case BevelEdgeFace:
+			return [3]int32{1, b.stripEdge[f], int32(f)}
 		}
-		return [3]int32{1, -b.stripEdge[f]}
+		return [3]int32{0, int32(f)}
 	}
-	before := func(x, y [3]int32) bool { return slices.Compare(x[:], y[:]) < 0 }
+	vertFace := make([]int32, len(out.Positions))
+	vertWeights := make([][]float64, len(out.Positions))
+	last := make([]int32, len(out.Positions))
+	for i := range last {
+		last[i] = -1
+	}
 	for c, v := range out.CornerVerts {
 		if int(v) < len(b.keep) {
 			continue
 		}
-		if k := best[v]; k < 0 || before(rank(int32(c)), rank(k)) {
-			best[v] = int32(c)
+		x := rank(int32(c))
+		if k := last[v]; k >= 0 {
+			if y := rank(k); slices.Compare(x[:], y[:]) < 0 {
+				continue
+			}
 		}
+		last[v] = int32(c)
 	}
-	for c, v := range out.CornerVerts {
-		if k := best[v]; int(v) >= len(b.keep) && int32(c) != k {
-			x, y := rank(int32(c)), rank(k)
-			b.tied = b.tied || x[0] == 0 && y[0] == 0 && x[1] == y[1] && b.cornerFace[c] != b.cornerFace[k]
-		}
-	}
-	for v, c := range best {
-		if c < 0 {
-			continue
-		}
-		vertFace[v], vertWeights[v] = b.cornerFace[c], weights[c]
-		if src, ok := b.vertFrom[int32(v)]; ok && b.kinds[faceOf(out.FaceOffsets, c)] != BevelOriginal {
-			vertFace[v], vertWeights[v] = src.face, weigh(src.face, src.at)
+	for v, c := range last {
+		if c >= 0 {
+			vertFace[v], vertWeights[v] = b.cornerFace[c], weights[c]
 		}
 	}
 	res := m.Derive(d)
@@ -138,7 +163,7 @@ func (b *beveller) carry() *blend.Mesh {
 			return
 		}
 		for v := len(b.keep); v < len(out.Positions); v++ {
-			if best[v] >= 0 && !yield(v) {
+			if last[v] >= 0 && !yield(v) {
 				return
 			}
 		}
@@ -226,11 +251,21 @@ func (b *beveller) carry() *blend.Mesh {
 		case a.Domain == "corner":
 			k := a.Components
 			for c := range len(a.Values) / k {
+				if a.Type == "bool" {
+					lo, _ := m.Face(int(b.cornerFace[c]))
+					a.Values[c] = b.anyTrue(weights[c], func(i int) bool { return src.Values[lo+i] != 0 })
+					continue
+				}
 				copy32(a.Values[c*k:], finishValues(mixCorner(c, k, srgbGet(func(s, j int) float64 { return float64(src.Values[s*k+j]) }, a.Type)), a.Type))
 			}
 		case a.Domain == "point":
 			k := a.Components
 			for v := range newVerts {
+				if a.Type == "bool" {
+					lo, _ := m.Face(int(vertFace[v]))
+					a.Values[v] = b.anyTrue(vertWeights[v], func(i int) bool { return src.Values[m.CornerVerts[lo+i]] != 0 })
+					continue
+				}
 				copy32(a.Values[v*k:], finishValues(mixVert(v, k, srgbGet(func(s, j int) float64 { return float64(src.Values[s*k+j]) }, a.Type)), a.Type))
 			}
 		case a.Domain == "face" && a.Name == "material_index" && b.opts.Material >= 0:
@@ -242,6 +277,24 @@ func (b *beveller) carry() *blend.Mesh {
 		}
 	}
 	return res
+}
+
+// leastTrue is the weight up to which a true value does not make a boolean true: of the values that hung on weights of a few millionths Blender's agreed with the most at this bound.
+const leastTrue = 1.5e-6
+
+// anyTrue says, as 1 or 0, whether one of the values get returns with a weight of w above leastTrue is true, and marks the bevel's booleans as uncertain where that hangs on a weight of next to nothing, which Blender's rounding decides.
+func (b *beveller) anyTrue(w []float64, get func(int) bool) float32 {
+	most, near := 0.0, false
+	for i, x := range w {
+		if get(i) {
+			most, near = max(most, x), near || math.Abs(x) < 1e-5
+		}
+	}
+	b.rounded = b.rounded || near && most < 1e-5
+	if most > leastTrue {
+		return 1
+	}
+	return 0
 }
 
 // faceRing returns face f of b.m projected onto its plane, its unit normal first and then its corners' positions.
@@ -268,7 +321,7 @@ func onPlane(ring []vec3, p vec3) vec3 {
 	return sub3(p, scale3(n, dot3(sub3(p, ring[1]), n)))
 }
 
-// weldUVs makes the UV map uv carried onto b.out as dst whole again at each new vertex, as Blender does: its corners whose source faces hang together about the vertex it is made from, across edges the map does not break at, all take the mean of their values.
+// weldUVs makes the UV map uv carried onto b.out as dst whole again at each new vertex, as Blender does: its corners whose source faces hang together about the vertex it is made from, across edges the map does not break at, all take the mean of their values. At a vertex a fan of triangles closes (beveller.fans) only the first triangle's first corner and the point the fan runs to are made whole, the latter without the other triangles' corners, and every other corner keeps its own: it held at 214 of 216 vertices of four edges.
 func (b *beveller) weldUVs(uv, dst [][2]float32) {
 	// The corners of the mesh, each joined to the one beside it at its vertex across an edge the map does not break at.
 	corners := newNumberSets(len(b.m.CornerVerts))
@@ -276,6 +329,14 @@ func (b *beveller) weldUVs(uv, dst [][2]float32) {
 		if len(cs) == 2 && b.vert(cs[0]) != b.vert(cs[1]) && !b.breaks(uv, cs) {
 			corners.join(cs[0], b.next[cs[1]])
 			corners.join(b.next[cs[0]], cs[1])
+		}
+	}
+	// first holds the first corner a face that closes a vertex has at each new vertex.
+	first := map[int32]int{}
+	closes := func(c int) bool { return b.kinds[faceOf(b.out.FaceOffsets, int32(c))] == BevelVertexFace }
+	for c, v := range b.out.CornerVerts {
+		if _, ok := first[v]; !ok && len(b.fans) > 0 && int(v) >= len(b.keep) && closes(c) {
+			first[v] = c
 		}
 	}
 	type key struct{ v, piece int32 }
@@ -286,7 +347,7 @@ func (b *beveller) weldUVs(uv, dst [][2]float32) {
 				continue
 			}
 			from := b.source[int(v)-len(b.keep)]
-			if b.unwelded[from] {
+			if fan, ok := b.fans[from]; ok && v != fan.first && (v != fan.apex || c != first[v] && closes(c)) {
 				continue
 			}
 			do(c, key{v, corners.find(b.cornerIn(from, b.cornerFace[c]))})

@@ -158,8 +158,8 @@ func TestBevelMatchesBlender(t *testing.T) {
 						}
 					}
 				}
-				// The middle face of a corner patch of an odd number of segments takes one of its vertex's faces' slots, and its face attributes, by a rule of Blender's not reproduced.
-				if !odd || res.Faces[found] != BevelVertexFace {
+				// The middle face of a vertex bevel's patch of an odd number of segments takes one of its vertex's faces' slots, and its face attributes, by a rule of Blender's not reproduced.
+				if !patchValues || !odd || res.Faces[found] != BevelVertexFace {
 					if mat := at(m.MaterialIndex, found); mat != w.Materials[i] {
 						t.Errorf("face %v has material %d, want %d", p, mat, w.Materials[i])
 					}
