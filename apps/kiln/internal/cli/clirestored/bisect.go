@@ -61,7 +61,7 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&normalStr, "normal", "", "arbitrary 3D `nx,ny,nz` cutting plane normal vector (normalized automatically)")
 	fs.StringVar(&keepStr, "keep", string(authorseamrepair.BisectKeepInner), "kept `side` of the plane: inner (d <= 0), outer (d >= 0), or both")
 	fs.Float64Var(&gap, "gap", 0, "separation `distance` in metres along the plane normal between halves when -keep both")
-	fs.BoolVar(&fill, "fill", true, "cap newly created cross-section boundary loops on the cutting plane")
+	fs.BoolVar(&fill, "fill", true, "close the cut with flat caps on the cutting plane, each in the part whose outline it closes, or in the one with most of it when it runs along several parts")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after slicing and capping")
 	fs.BoolVar(&recompute, "recalc-normals", false, "recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-bisected.glb)")

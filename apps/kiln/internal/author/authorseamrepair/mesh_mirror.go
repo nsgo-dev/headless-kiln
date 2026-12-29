@@ -23,7 +23,7 @@ func MirrorMesh(m render3d.Mesh, opts authormeshchair.MirrorOptions) (render3d.M
 	return out, rep, nil
 }
 
-// MirrorBuilt mirrors (and optionally bisects and seam-welds) every visible drawable part of b in place.
+// MirrorBuilt mirrors (and optionally bisects and seam-welds) every visible drawable part of b in place, and drops the parts a bisect leaves nothing of.
 func MirrorBuilt(b *scenemodel.Built, opts authormeshchair.MirrorOptions) (authormeshchair.MirrorReport, error) {
 	if b == nil {
 		return authormeshchair.MirrorReport{}, errors.New("mirror: nil built scene")
@@ -38,6 +38,7 @@ func MirrorBuilt(b *scenemodel.Built, opts authormeshchair.MirrorOptions) (autho
 	for i, a := range axes {
 		axisIdxs[i] = authormeshchair.MirrorAxisIndex(a)
 	}
+	emptied := map[*scenemodel.Drawable][]int{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
@@ -55,6 +56,9 @@ func MirrorBuilt(b *scenemodel.Built, opts authormeshchair.MirrorOptions) (autho
 			sm := NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 			rep := mirrorSeamMeshAxes(&sm, opts, jointMap, space)
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+			if len(p.Mesh.Positions) == 0 {
+				emptied[d] = append(emptied[d], pi)
+			}
 			// Each detail level is mirrored like the base part, so coarser levels do not keep the unmirrored half.
 			for li := range p.LODs {
 				lod := &p.LODs[li]
@@ -80,6 +84,7 @@ func MirrorBuilt(b *scenemodel.Built, opts authormeshchair.MirrorOptions) (autho
 			total.RemappedVertices += rep.RemappedVertices
 		}
 	}
+	dropParts(b, emptied)
 	return total, nil
 }
 

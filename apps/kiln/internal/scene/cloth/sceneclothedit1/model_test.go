@@ -9,20 +9,24 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
-// countingFS wraps an fs.FS and counts Open calls per path.
+// countingFS wraps an fs.FS and counts Open calls per path. NSGo Game loads a scene's models in parallel, so mu guards opens while a load runs.
 type countingFS struct {
 	base  fs.FS
+	mu    sync.Mutex
 	opens map[string]int
 }
 
 func (c *countingFS) Open(name string) (fs.File, error) {
+	c.mu.Lock()
 	c.opens[name]++
+	c.mu.Unlock()
 	return c.base.Open(name)
 }
 

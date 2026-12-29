@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -204,4 +205,70 @@ func TestBisectCLIRecomputeNormals(t *testing.T) {
 	if got := faceAgreement(true); got < 0.999 {
 		t.Fatalf("-recalc-normals left a normal off its face, worst dot %v", got)
 	}
+}
+
+// TestBisectCLIParts cuts models of several materials across every axis: a barrel, whose bung lies wholly on one side of the plane x=0, and a closed cube with a material on each face, whose halves are closed as well.
+func TestBisectCLIParts(t *testing.T) {
+	dir := t.TempDir()
+	barrel, cube, out := filepath.Join(dir, "barrel.glb"), filepath.Join(dir, "cube.obj"), filepath.Join(dir, "half.glb")
+	run := func(args ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v: exit %d\n%s", args, code, stderr.String())
+		}
+		return stdout.String()
+	}
+	openEdges := func(path string) int {
+		t.Helper()
+		var doc clirestored.CapResult
+		if err := json.Unmarshal([]byte(run("cap", path, "-o", filepath.Join(dir, "capped.glb"), "-json")), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc.BoundaryEdgesBefore
+	}
+	run("gen", "mesh", "barrel", "-o", barrel)
+	files := map[string]string{
+		"cube.obj": `mtllib cube.mtl
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 1
+v 1 0 1
+v 1 1 1
+v 0 1 1
+usemtl back
+f 1 4 3 2
+usemtl front
+f 5 6 7 8
+usemtl bottom
+f 1 2 6 5
+usemtl top
+f 4 8 7 3
+usemtl left
+f 1 5 8 4
+usemtl right
+f 2 3 7 6
+`,
+		"cube.mtl": "newmtl back\nKd 1 0 0\nnewmtl front\nKd 0 1 0\nnewmtl bottom\nKd 0 0 1\nnewmtl top\nKd 1 1 0\nnewmtl left\nKd 1 0 1\nnewmtl right\nKd 0 1 1\n",
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := openEdges(cube); n != 0 {
+		t.Fatalf("the cube has %d open edges", n)
+	}
+	for _, plane := range []string{"x", "y", "z"} {
+		for _, keep := range []string{"inner", "outer", "both"} {
+			run("bisect", barrel, "-plane", plane, "-keep", keep, "-o", out)
+			run("bisect", cube, "-plane", plane, "-keep", keep, "-gap", "0.1", "-o", out)
+			if n := openEdges(out); n != 0 {
+				t.Errorf("the cube cut with -plane %s -keep %s has %d open edges", plane, keep, n)
+			}
+		}
+	}
+	run("mirror", barrel, "-axis", "y", "-plane-offset", "0.2", "-side", "-", "-bisect", "-o", out)
 }

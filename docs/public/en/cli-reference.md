@@ -8722,7 +8722,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
+| `-fill` | `true` | close the cut with flat caps on the cutting plane, each in the part whose outline it closes, or in the one with most of it when it runs along several parts |
 | `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
