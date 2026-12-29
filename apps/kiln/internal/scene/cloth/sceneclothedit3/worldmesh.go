@@ -42,6 +42,20 @@ func WorldMeshesParts(s *sceneclothedit1.Scene, only string, parts bool) ([]scen
 	if s == nil || s.Built == nil {
 		return nil, nil
 	}
+	builders := worldMeshBuilders(s, only, parts)
+	out := make([]sceneworldmesh.WorldMesh, 0, len(builders))
+	var outParts [][]*scenemodel.Part
+	for _, b := range builders {
+		out = append(out, b.M)
+		if parts {
+			outParts = append(outParts, *b.TriParts)
+		}
+	}
+	return out, outParts
+}
+
+// worldMeshBuilders welds the meshes of WorldMeshes, tracing where each triangle comes from when trace is set.
+func worldMeshBuilders(s *sceneclothedit1.Scene, only string, trace bool) []*sceneworldmesh.WorldMeshBuilder {
 	var order []string
 	byObj := make(map[string]*sceneworldmesh.WorldMeshBuilder)
 	for _, d := range s.Built.Drawables {
@@ -58,25 +72,21 @@ func WorldMeshesParts(s *sceneclothedit1.Scene, only string, parts bool) ([]scen
 		b := byObj[id]
 		if b == nil {
 			b = &sceneworldmesh.WorldMeshBuilder{M: sceneworldmesh.WorldMesh{Object: id}}
-			if parts {
-				b.TriParts = new([]*scenemodel.Part)
+			if trace {
+				b.TriParts, b.TriVerts = new([]*scenemodel.Part), new([][3]int32)
 			}
 			byObj[id] = b
 			order = append(order, id)
 		}
 		b.Add(d)
 	}
-	out := make([]sceneworldmesh.WorldMesh, 0, len(order))
-	var outParts [][]*scenemodel.Part
+	var out []*sceneworldmesh.WorldMeshBuilder
 	for _, id := range order {
-		if m := byObj[id].M; len(m.Tris) > 0 {
-			out = append(out, m)
-			if parts {
-				outParts = append(outParts, *byObj[id].TriParts)
-			}
+		if b := byObj[id]; len(b.M.Tris) > 0 {
+			out = append(out, b)
 		}
 	}
-	return out, outParts
+	return out
 }
 
 // SubtreeMesh returns the visible triangles of object id and every object under it, and the object's world position, which stands in for an empty pivot that draws nothing.
@@ -109,26 +119,48 @@ func LoadMeshTriangles(modelPath string) ([][3]float64, [][3]int32, error) {
 
 // LoadMeshTrianglesFS is LoadMeshTriangles reading the standalone model name from fsys.
 func LoadMeshTrianglesFS(fsys fs.FS, name string) ([][3]float64, [][3]int32, error) {
-	sc, ds, err := sceneclothedit1.LoadModelFS(fsys, name, scenecore2.ImportOptions{})
+	m, err := LoadMeshSurfaceFS(fsys, name)
 	if err != nil {
 		return nil, nil, err
 	}
+	return m.Verts, m.Tris, nil
+}
+
+// MeshSurface is the triangles LoadMeshTriangles returns, with the part of Scene that draws each and the vertices of that part it joins, to read its material, UVs and colours from.
+type MeshSurface struct {
+	Verts   [][3]float64
+	Tris    [][3]int32
+	Parts   []*scenemodel.Part
+	Corners [][3]int32
+	Scene   *sceneclothedit1.Scene
+}
+
+// LoadMeshSurfaceFS is LoadMeshTrianglesFS that also tells where each triangle comes from.
+func LoadMeshSurfaceFS(fsys fs.FS, name string) (*MeshSurface, error) {
+	sc, ds, err := sceneclothedit1.LoadModelFS(fsys, name, scenecore2.ImportOptions{})
+	if err != nil {
+		return nil, err
+	}
 	for _, d := range ds {
 		if d.Severity == diag.Error {
-			return nil, nil, errors.New(d.Message)
+			return nil, errors.New(d.Message)
 		}
 	}
-	var verts [][3]float64
-	var tris [][3]int32
-	for _, m := range WorldMeshes(sc) {
-		base := int32(len(verts))
-		verts = append(verts, m.Verts...)
-		for _, t := range m.Tris {
-			tris = append(tris, [3]int32{t[0] + base, t[1] + base, t[2] + base})
-		}
+	if sc == nil || sc.Built == nil {
+		return nil, fmt.Errorf("%s has no visible triangles", path.Base(filepath.ToSlash(name)))
 	}
-	if len(tris) == 0 {
-		return nil, nil, fmt.Errorf("%s has no visible triangles", path.Base(filepath.ToSlash(name)))
+	out := &MeshSurface{Scene: sc}
+	for _, b := range worldMeshBuilders(sc, "", true) {
+		base := int32(len(out.Verts))
+		out.Verts = append(out.Verts, b.M.Verts...)
+		for _, t := range b.M.Tris {
+			out.Tris = append(out.Tris, [3]int32{t[0] + base, t[1] + base, t[2] + base})
+		}
+		out.Parts, out.Corners = append(out.Parts, *b.TriParts...), append(out.Corners, *b.TriVerts...)
+	}
+	verts := out.Verts
+	if len(out.Tris) == 0 {
+		return nil, fmt.Errorf("%s has no visible triangles", path.Base(filepath.ToSlash(name)))
 	}
 	lo, hi := verts[0], verts[0]
 	for _, v := range verts {
@@ -146,5 +178,5 @@ func LoadMeshTrianglesFS(fsys fs.FS, name string) ([][3]float64, [][3]int32, err
 			}
 		}
 	}
-	return verts, tris, nil
+	return out, nil
 }

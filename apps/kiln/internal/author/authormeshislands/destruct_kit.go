@@ -1,7 +1,6 @@
 package authormeshislands
 
 import (
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"image/color"
@@ -170,7 +169,7 @@ type DestructKitOptions struct {
 	InnerColor *color.RGBA
 	// InnerRoughness overrides the interior cross-section PBR roughness in [0, 1] when non-nil.
 	InnerRoughness *float64
-	// OuterMaterial overrides the exterior PBR material when non-nil.
+	// OuterMaterial overrides the exterior PBR material when non-nil. Otherwise the outer faces keep the materials, UVs and vertex colours of the prop file, and those of a prop without any take the preset's.
 	OuterMaterial *scenemodel.Material
 	// Seed controls deterministic Voronoi point placement.
 	Seed int64
@@ -278,21 +277,20 @@ type DestructSolids struct {
 	Parts []*cadcore.PolyMesh
 	// SurfacesLost counts the surfaces that enclose no volume, such as a flat card, and are left out.
 	SurfacesLost int
+
+	source *destructSource
 }
 
 // BuildDestructibleKitFromFile loads a prop mesh file (.glb, .gltf, .obj, .stl),
 // repairs it if needed when opts.Repair is true, and builds the complete destructible kit.
 func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*DestructKitResult, error) {
-	solids, err := LoadDestructSolids(inPath, opts.Repair)
+	solids, err := loadDestructSolids(inPath, opts.Repair, opts.OuterMaterial == nil)
 	if err != nil {
 		return nil, err
 	}
 	if opts.Name == "" {
 		base := filepath.Base(inPath)
 		opts.Name = strings.TrimSuffix(base, filepath.Ext(base))
-	}
-	if opts.OuterMaterial == nil && strings.EqualFold(filepath.Ext(inPath), ".glb") {
-		opts.OuterMaterial = extractPrimaryGLBMaterial(inPath)
 	}
 	if opts.Anchor != nil && opts.Anchor.Node != "" && opts.Anchor.NodeBounds == nil {
 		bb, err := destructNodeBounds(inPath, opts.Anchor.Node)
@@ -301,9 +299,9 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 		}
 		opts.Anchor.NodeBounds = &bb
 	}
-	kit, err := buildDestructibleKit(solids.United, opts)
+	kit, err := buildDestructibleKit(solids.United, solids.source, opts)
 	if err != nil && solids.Parts != nil {
-		if kit, err = buildDestructibleKit(solids.Parts, opts); err == nil {
+		if kit, err = buildDestructibleKit(solids.Parts, solids.source, opts); err == nil {
 			kit.PartsNotUnited = true
 		}
 	}
@@ -316,28 +314,50 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 
 // LoadDestructSolids loads a triangle mesh file as the closed outward solids it is made of: one, or for a prop whose parts touch or overlap, such as the planks of a crate, its parts. With repair an open part is closed first, and a surface that encloses no volume even then is left out; without it the whole file must be closed.
 func LoadDestructSolids(path string, repair bool) (*DestructSolids, error) {
-	verts, tris, err := sceneclothedit3.LoadMeshTriangles(path)
+	return loadDestructSolids(path, repair, false)
+}
+
+// loadDestructSolids is LoadDestructSolids that with look also reads what the prop looks like into source, naming the material of every face after its chart there.
+func loadDestructSolids(path string, repair, look bool) (*DestructSolids, error) {
+	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
+	}
+	surface, err := sceneclothedit3.LoadMeshSurfaceFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs))
+	if err != nil {
+		return nil, err
+	}
+	verts, tris := surface.Verts, surface.Tris
+	var source *destructSource
+	var charts []string
+	if look {
+		source, charts = newDestructSource(surface)
 	}
 	closed := func(t cadcore.TopologyReport) bool {
 		return t.Watertight && t.NonManifoldEdges == 0 && t.OrientationErrors == 0 && t.Volume > 0
 	}
-	m := destructTrianglesToPolyMesh(verts, tris)
+	m := destructTrianglesToPolyMesh(verts, tris, charts)
 	topo := m.CheckTopology()
 	if closed(topo) && topo.Shells == 1 {
-		return &DestructSolids{United: []*cadcore.PolyMesh{m}}, nil
+		return &DestructSolids{United: []*cadcore.PolyMesh{m}, source: source}, nil
 	}
 	if !closed(topo) && !repair {
 		return nil, fmt.Errorf("%s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g); leave out -repair=false to have it closed",
 			path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
 	}
-	soup := booleanSoup{verts: verts, tris: tris, mats: make([]string, len(tris)), diag: m.Bounds().Size().Len()}
+	soup := booleanSoup{verts: verts, tris: tris, mats: charts, diag: m.Bounds().Size().Len()}
+	if charts == nil {
+		soup.mats = make([]string, len(tris))
+	}
 	if !closed(topo) {
 		res := meshrepair.Repair(verts, tris, meshrepair.Tolerance(soup.diag))
-		fixed := destructTrianglesToPolyMesh(res.Verts, repairedTris(res))
+		var fixedCharts []string
+		if charts != nil {
+			fixedCharts = repairedMats(res, charts)
+		}
+		fixed := destructTrianglesToPolyMesh(res.Verts, repairedTris(res), fixedCharts)
 		if t := fixed.CheckTopology(); closed(t) && t.Shells == 1 {
-			return &DestructSolids{United: []*cadcore.PolyMesh{fixed}}, nil
+			return &DestructSolids{United: []*cadcore.PolyMesh{fixed}, source: source}, nil
 		}
 	}
 	shells, sheets := soup.split("")
@@ -345,25 +365,31 @@ func LoadDestructSolids(path string, repair bool) (*DestructSolids, error) {
 		return nil, fmt.Errorf("%s encloses no volume (boundary=%d, nonManifold=%d, orientErr=%d); rebuild it as a solid with kiln remesh, or give it thickness with kiln solidify, first",
 			path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors)
 	}
-	for _, s := range shells {
-		for i := range s.Faces {
-			s.Faces[i].Material = ""
+	if charts == nil {
+		for _, s := range shells {
+			for i := range s.Faces {
+				s.Faces[i].Material = ""
+			}
 		}
 	}
-	out := &DestructSolids{United: uniteShells(nil, shells), SurfacesLost: len(sheets)}
+	out := &DestructSolids{United: uniteShells(nil, shells), SurfacesLost: len(sheets), source: source}
 	if len(out.United) < len(shells) {
 		out.Parts = shells
 	}
 	return out, nil
 }
 
-func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cadcore.PolyMesh {
+// destructTrianglesToPolyMesh makes a mesh of tris, whose faces' materials mats names when it is not nil.
+func destructTrianglesToPolyMesh(verts [][3]float64, tris [][3]int32, mats []string) *cadcore.PolyMesh {
 	m := cadcore.NewPolyMesh()
 	for _, v := range verts {
 		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
-	for _, t := range tris {
-		m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, "", false)
+	for i, t := range tris {
+		fi := m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, "", false)
+		if mats != nil {
+			m.Faces[fi].Material = mats[i]
+		}
 	}
 	return m
 }
@@ -375,11 +401,11 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	if m == nil || len(m.Faces) == 0 {
 		return nil, fmt.Errorf("destruct: input mesh is empty")
 	}
-	return buildDestructibleKit([]*cadcore.PolyMesh{m}, opts)
+	return buildDestructibleKit([]*cadcore.PolyMesh{m}, nil, opts)
 }
 
-// buildDestructibleKit is BuildDestructibleKit for a prop of one or more closed solids.
-func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (*DestructKitResult, error) {
+// buildDestructibleKit is BuildDestructibleKit for a prop of one or more closed solids, whose outer faces look as source says when it is not nil.
+func buildDestructibleKit(solids []*cadcore.PolyMesh, source *destructSource, opts DestructKitOptions) (*DestructKitResult, error) {
 	if opts.Chunks == 0 {
 		opts.Chunks = DefaultDestructChunks
 	}
@@ -427,6 +453,8 @@ func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (
 	}
 	if opts.OuterMaterial != nil {
 		outerMat = *opts.OuterMaterial
+	} else if source != nil && len(source.materials) > 0 {
+		outerMat = source.materials[0].mat
 	}
 	innerMat := scenemodel.Material{
 		BaseColor: DestructSRGBToLinear(innerColor),
@@ -439,15 +467,17 @@ func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (
 		name = "prop"
 	}
 
+	looks := destructLooks{
+		name:           name,
+		preset:         preset,
+		outerMat:       outerMat,
+		source:         source,
+		innerMat:       innerMat,
+		innerColor:     innerColor,
+		innerRoughness: innerRoughness,
+	}
 	if opts.hierarchical() {
-		return buildDestructHierarchy(solids, opts, destructLooks{
-			name:           name,
-			preset:         preset,
-			outerMat:       outerMat,
-			innerMat:       innerMat,
-			innerColor:     innerColor,
-			innerRoughness: innerRoughness,
-		})
+		return buildDestructHierarchy(solids, opts, looks)
 	}
 
 	// Fracture with Explode=0 so each shard's Position starts at its rest-pose CenterOfMass;
@@ -475,7 +505,7 @@ func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (
 	uvScale := 1.0 / propDiag
 
 	// 1. Build intact.glb preserving the input mesh origin (0, 0, 0).
-	intactScene := buildIntactDestructScene(name, m, outerMat, uvOrigin, uvScale)
+	intactScene := buildIntactDestructScene(looks, m, uvOrigin, uvScale)
 	intactGLB, err := sceneexportglb.EncodeGLBFull(intactScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode intact.glb: %w", err)
@@ -535,7 +565,7 @@ func buildDestructibleKit(solids []*cadcore.PolyMesh, opts DestructKitOptions) (
 	}
 
 	// 3. Build fractured.glb with COM-centered chunk_000..chunk_NNN nodes, outer/inner slots, and planar UVs.
-	fracturedScene := buildFracturedDestructScene(name, fres.Shards, chunks, nodePositions, outerMat, innerMat, uvOrigin, uvScale)
+	fracturedScene := buildFracturedDestructScene(looks, fres.Shards, chunks, nodePositions, uvOrigin, uvScale)
 	fracturedGLB, err := sceneexportglb.EncodeGLBFull(fracturedScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode fractured.glb: %w", err)
@@ -611,32 +641,17 @@ func (o DestructKitOptions) meshExt() string {
 	return o.MeshExt
 }
 
-func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemodel.Material, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {
+func buildIntactDestructScene(looks destructLooks, m *cadcore.PolyMesh, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("intact")
 	_ = root.AddChild(n)
 
-	parts := TriangulateWithPlanarUVs(m, cadcore.Vec3{}, uvOrigin, uvScale, DestructOuterMaterialName)
-	const outerMatID uint32 = 1
-
+	var meshID uint32
+	matNames := map[uint32]string{}
 	d := &scenemodel.Drawable{
 		Node:   n,
 		Object: "intact",
-		Parts:  make([]scenemodel.Part, 0, len(parts)),
-	}
-	var meshID uint32
-	for _, tp := range parts {
-		meshID++
-		d.Parts = append(d.Parts, scenemodel.Part{
-			Mesh:       tp.Mesh,
-			MeshID:     meshID,
-			Material:   outerMat,
-			MaterialID: outerMatID,
-		})
-	}
-
-	matNames := map[uint32]string{
-		outerMatID: DestructOuterMaterialName,
+		Parts:  looks.parts(m, cadcore.Vec3{}, uvOrigin, uvScale, &meshID, matNames),
 	}
 	b := &scenemodel.Built{
 		Layers:    map[string]*scene3d.Node{"main": root},
@@ -647,34 +662,26 @@ func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemo
 	}
 	scenelod.NameMaterials(b, matNames)
 	return &sceneclothedit1.Scene{
-		Path:          name + "-intact.glb",
+		Path:          looks.name + "-intact.glb",
 		Built:         b,
 		MaterialNames: matNames,
 	}
 }
 
 func buildFracturedDestructScene(
-	name string,
+	looks destructLooks,
 	shards []cadcore.FractureShard,
 	chunks []DestructChunkRecord,
 	nodePositions []cadcore.Vec3,
-	outerMat, innerMat scenemodel.Material,
 	uvOrigin cadcore.Vec3,
 	uvScale float64,
 ) *sceneclothedit1.Scene {
 	root := scene3d.NewNode("main")
 
-	const (
-		outerMatID uint32 = 1
-		innerMatID uint32 = 2
-	)
-
 	objects := make(map[string]*scene3d.Node, len(shards))
 	drawables := make([]*scenemodel.Drawable, 0, len(shards))
 	matNames := make(map[uint32]string, 2)
 	var meshID uint32
-	hasOuter := false
-	hasInner := false
 
 	for i, sh := range shards {
 		chunkName := chunks[i].Name
@@ -690,38 +697,11 @@ func buildFracturedDestructScene(
 
 		// Project UVs in rest-pose world space (local vertex + COM) so opposing cut faces
 		// across neighboring chunks share seamless planar UV coordinates.
-		tris := TriangulateWithPlanarUVs(sh.Mesh, sh.CenterOfMass, uvOrigin, uvScale, DestructOuterMaterialName)
-		d := &scenemodel.Drawable{
+		drawables = append(drawables, &scenemodel.Drawable{
 			Node:   n,
 			Object: chunkName,
-			Parts:  make([]scenemodel.Part, 0, len(tris)),
-		}
-		for _, tp := range tris {
-			meshID++
-			mat := outerMat
-			matID := outerMatID
-			if tp.Material == DestructInnerMaterialName {
-				mat = innerMat
-				matID = innerMatID
-				hasInner = true
-			} else {
-				hasOuter = true
-			}
-			d.Parts = append(d.Parts, scenemodel.Part{
-				Mesh:       tp.Mesh,
-				MeshID:     meshID,
-				Material:   mat,
-				MaterialID: matID,
-			})
-		}
-		drawables = append(drawables, d)
-	}
-
-	if hasOuter {
-		matNames[outerMatID] = DestructOuterMaterialName
-	}
-	if hasInner {
-		matNames[innerMatID] = DestructInnerMaterialName
+			Parts:  looks.parts(sh.Mesh, sh.CenterOfMass, uvOrigin, uvScale, &meshID, matNames),
+		})
 	}
 
 	b := &scenemodel.Built{
@@ -733,7 +713,7 @@ func buildFracturedDestructScene(
 	}
 	scenelod.NameMaterials(b, matNames)
 	return &sceneclothedit1.Scene{
-		Path:          name + "-fractured.glb",
+		Path:          looks.name + "-fractured.glb",
 		Built:         b,
 		MaterialNames: matNames,
 	}
@@ -880,57 +860,4 @@ func DestructSRGBToLinear(c color.RGBA) math3d.Vec4 {
 
 func Vec3Arr6(v cadcore.Vec3) [3]float64 {
 	return [3]float64{authormeshchest.R6(v.X), authormeshchest.R6(v.Y), authormeshchest.R6(v.Z)}
-}
-
-// extractPrimaryGLBMaterial reads the first PBR material from a .glb file's JSON chunk,
-// returning nil if the file cannot be parsed or defines no materials.
-func extractPrimaryGLBMaterial(path string) *scenemodel.Material {
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) < 20 {
-		return nil
-	}
-	if binary.LittleEndian.Uint32(data[0:4]) != 0x46546C67 {
-		return nil
-	}
-	chunkLen := int(binary.LittleEndian.Uint32(data[12:16]))
-	chunkType := binary.LittleEndian.Uint32(data[16:20])
-	if chunkType != 0x4E4F534A || 20+chunkLen > len(data) {
-		return nil
-	}
-	var doc struct {
-		Materials []struct {
-			PBR *struct {
-				BaseColorFactor []float64 `json:"baseColorFactor"`
-				MetallicFactor  *float64  `json:"metallicFactor"`
-				RoughnessFactor *float64  `json:"roughnessFactor"`
-			} `json:"pbrMetallicRoughness"`
-		} `json:"materials"`
-	}
-	if err := json.Unmarshal(data[20:20+chunkLen], &doc); err != nil || len(doc.Materials) == 0 {
-		return nil
-	}
-	pbr := doc.Materials[0].PBR
-	if pbr == nil {
-		return nil
-	}
-	mat := scenemodel.Material{
-		BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
-		Roughness: 1.0,
-		Metallic:  1.0,
-	}
-	if len(pbr.BaseColorFactor) >= 4 {
-		mat.BaseColor = math3d.Vec4{
-			X: float32(pbr.BaseColorFactor[0]),
-			Y: float32(pbr.BaseColorFactor[1]),
-			Z: float32(pbr.BaseColorFactor[2]),
-			W: float32(pbr.BaseColorFactor[3]),
-		}
-	}
-	if pbr.RoughnessFactor != nil {
-		mat.Roughness = float32(*pbr.RoughnessFactor)
-	}
-	if pbr.MetallicFactor != nil {
-		mat.Metallic = float32(*pbr.MetallicFactor)
-	}
-	return &mat
 }

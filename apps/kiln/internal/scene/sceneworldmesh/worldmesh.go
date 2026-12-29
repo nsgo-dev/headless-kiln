@@ -22,6 +22,8 @@ type WorldMeshBuilder struct {
 	index map[scenecore3.QuantVert]int32
 	// triParts, when non-nil, receives the part each triangle of m comes from.
 	TriParts *[]*scenemodel.Part `json:"-" yaml:"-" xml:"-"`
+	// TriVerts, when non-nil, receives the vertices of that part each triangle of m joins.
+	TriVerts *[][3]int32 `json:"-" yaml:"-" xml:"-"`
 }
 
 func (b *WorldMeshBuilder) Add(d *scenemodel.Drawable) {
@@ -61,6 +63,9 @@ func (b *WorldMeshBuilder) Add(d *scenemodel.Drawable) {
 			b.M.Tris = append(b.M.Tris, [3]int32{v0, v1, v2})
 			if b.TriParts != nil {
 				*b.TriParts = append(*b.TriParts, &d.Parts[pi])
+			}
+			if b.TriVerts != nil {
+				*b.TriVerts = append(*b.TriVerts, [3]int32{int32(i0), int32(i1), int32(i2)})
 			}
 		}
 	}

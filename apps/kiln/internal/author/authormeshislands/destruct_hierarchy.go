@@ -95,6 +95,7 @@ type destructLooks struct {
 	name           string
 	preset         DestructMaterialPreset
 	outerMat       scenemodel.Material
+	source         *destructSource
 	innerMat       scenemodel.Material
 	innerColor     color.RGBA
 	innerRoughness float64
@@ -242,7 +243,7 @@ func buildDestructHierarchy(solids []*cadcore.PolyMesh, opts DestructKitOptions,
 	}
 	uvScale := 1.0 / propDiag
 
-	intactScene := buildIntactDestructScene(looks.name, m, looks.outerMat, uvOrigin, uvScale)
+	intactScene := buildIntactDestructScene(looks, m, uvOrigin, uvScale)
 	intactGLB, err := sceneexportglb.EncodeGLBFull(intactScene.Built, nil)
 	if err != nil {
 		return nil, fmt.Errorf("destruct: encode intact.glb: %w", err)
@@ -582,10 +583,6 @@ func polyArea2(p [][2]float64) float64 {
 
 // buildHierarchyDestructScene lays the chunks out as nodes under one root named after the prop: each chunk under its parent, and only the deepest level drawing, so a parent draws as its children. rest places every chunk at its center of mass; otherwise the exploded node positions are used.
 func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest bool, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {
-	const (
-		outerMatID uint32 = 1
-		innerMatID uint32 = 2
-	)
 	main := scene3d.NewNode("main")
 	root := scene3d.NewNode(looks.name)
 	_ = main.AddChild(root)
@@ -616,19 +613,7 @@ func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest b
 		if len(p.children) > 0 {
 			continue
 		}
-		d := &scenemodel.Drawable{Node: n, Object: p.name}
-		for _, tp := range TriangulateWithPlanarUVs(p.shard.Mesh, p.shard.CenterOfMass, uvOrigin, uvScale, DestructOuterMaterialName) {
-			meshID++
-			mat, matID := looks.outerMat, outerMatID
-			if tp.Material == DestructInnerMaterialName {
-				mat, matID = looks.innerMat, innerMatID
-				matNames[innerMatID] = DestructInnerMaterialName
-			} else {
-				matNames[outerMatID] = DestructOuterMaterialName
-			}
-			d.Parts = append(d.Parts, scenemodel.Part{Mesh: tp.Mesh, MeshID: meshID, Material: mat, MaterialID: matID})
-		}
-		drawables = append(drawables, d)
+		drawables = append(drawables, &scenemodel.Drawable{Node: n, Object: p.name, Parts: looks.parts(p.shard.Mesh, p.shard.CenterOfMass, uvOrigin, uvScale, &meshID, matNames)})
 	}
 	b := &scenemodel.Built{
 		Layers:    map[string]*scene3d.Node{"main": main},

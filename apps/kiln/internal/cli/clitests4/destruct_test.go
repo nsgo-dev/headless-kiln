@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -361,6 +362,28 @@ func TestDestructPropsOfSeveralParts(t *testing.T) {
 			counts := res.Manifest.LevelChunkCounts
 			if !res.Watertight || len(counts) != 2 || counts[0] < 6 || counts[1] <= counts[0] {
 				t.Errorf("watertight %v, chunks per level %v", res.Watertight, counts)
+			}
+			materials := func(path string) []string {
+				t.Helper()
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var names []string
+				for _, m := range clitest4.ParseGLBJSONChunk(t, data).Materials {
+					names = append(names, m.Name)
+				}
+				slices.Sort(names)
+				return names
+			}
+			own := materials(in)
+			if got := materials(res.IntactFile); !slices.Equal(got, own) {
+				t.Errorf("intact.glb has the materials %v, want the prop's %v", got, own)
+			}
+			own = append(own, authormeshislands.DestructInnerMaterialName)
+			slices.Sort(own)
+			if got := materials(res.FracturedFile); !slices.Equal(got, own) {
+				t.Errorf("fractured.glb has the materials %v, want %v", got, own)
 			}
 			sums := [3]float64{}
 			for _, c := range res.Manifest.Chunks {
