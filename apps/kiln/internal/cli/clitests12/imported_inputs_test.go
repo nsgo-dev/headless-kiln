@@ -277,6 +277,14 @@ func TestSceneCommandsConvertImportedModels(t *testing.T) {
 	ms := columnModels(t)
 	for _, cmd := range []string{"lighting", "camera"} {
 		forEach(t, cmd, ms, func(t *testing.T, m importedModel, in, out string) map[string]any {
+			if in == m.glb {
+				// The scene of a .glb names the file itself, so it goes beside it.
+				raw, err := os.ReadFile(in)
+				if err != nil {
+					t.Fatal(err)
+				}
+				in = clitest1.WriteTestFile(t, filepath.Join(out, filepath.Base(in)), string(raw))
+			}
 			return jsonOf(t, kiln(t, cmd, in, "-o", filepath.Join(out, "stage.scene.yaml"), "-json"), in, out)
 		}, func(t *testing.T, m importedModel, src, glb map[string]any, srcOut, glbOut string) {
 			// lighting names the scene after the model file it draws, column.dae.glb or column.glb.
@@ -295,8 +303,8 @@ func TestSceneCommandsConvertImportedModels(t *testing.T) {
 			if glb["converted"] != nil {
 				t.Errorf("%s of a .glb: converted %v, want none", cmd, glb["converted"])
 			}
-			if entries, _ := os.ReadDir(glbOut); len(entries) != 1 {
-				t.Errorf("%s of a .glb wrote %d files, want the scene alone", cmd, len(entries))
+			if entries, _ := os.ReadDir(glbOut); len(entries) != 2 {
+				t.Errorf("%s of a .glb leaves %d files, want the scene beside the model alone", cmd, len(entries))
 			}
 			sameFile(t, cmd, converted, m.glb)
 			kiln(t, "check", filepath.Join(srcOut, "stage.scene.yaml"), "-json")

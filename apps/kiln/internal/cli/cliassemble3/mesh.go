@@ -613,7 +613,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		// dropped records each export-attribute-dropped warning once, however many LOD files repeat it.
 		dropped := map[string]bool{}
-		warnDropped := func(object, what, fix string) {
+		dropWarned := func(severity, object, what, fix string) {
 			msg := fmt.Sprintf("the %s output drops %s", format, what)
 			if object != "" {
 				msg = fmt.Sprintf("%s: %s", object, msg)
@@ -623,7 +623,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			dropped[msg] = true
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
+				Severity: severity,
 				Code:     diag.CodeExportAttributeDropped,
 				Stage:    diag.StageExport,
 				Object:   object,
@@ -631,9 +631,11 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				Fix:      fix,
 			})
 		}
+		warnDropped := func(object, what, fix string) { dropWarned(diag.Warning, object, what, fix) }
 		// encodeCurrent encodes the meshes for the output file encodePath, leaving in encodedFiles the files to write beside it.
 		var encodePath string
 		var encodedFiles []sceneexportmesh.MeshFile
+		modelDropsTold := false
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
@@ -665,12 +667,16 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return out, nil
 			default:
 				for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format, "") {
-					warnDropped(dr.Object, dr.What, clibakemaps.MeshDropFix(format))
+					dropWarned(clibakemaps.MeshDropSeverity(dr), dr.Object, dr.What, clibakemaps.MeshDropFix(format))
+				}
+				if !modelDropsTold {
+					modelDropsTold = true
+					doc.Diagnostics = append(doc.Diagnostics, clibakemaps.ModelDrops(sc, format, inPath, onlyIDs, false)...)
 				}
 				b, _, files, eds, err := clibakemaps.EncodeClipMeshFile(sc.Built, modelAnims, 30, format, inPath, encodePath, axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: sceneobject.MaterialNames(sc)}))
 				for _, d := range eds {
 					// Every LOD file loses the same skins and clips.
-					if d.Code == diag.CodeModelDroppedContent {
+					if d.Code == diag.CodeModelDroppedContent || d.Code == diag.CodeExportAnimDropped {
 						if dropped[d.Message] {
 							continue
 						}

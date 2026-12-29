@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -36,7 +37,7 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	)
 	presetNames := strings.Join(scenelighting.MoodPresetNames(), ", ")
 	fs.StringVar(&preset, "preset", "", "atmosphere `preset`: "+presetNames)
-	fs.StringVar(&out, "o", "", "output scene YAML `file` (default out/<name>-<preset>.scene.yaml; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite)")
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<name>-<preset>.scene.yaml beside the input; another directory must be above the scene's files, whose paths are rewritten; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite)")
 	fs.Float64Var(&intensity, "intensity", 1.0, "light and ambient intensity `multiplier` (>= 0)")
 	fs.Float64Var(&fog, "fog", 1.0, "fog strength `multiplier` (>= 0; 0 disables fog)")
 	fs.StringVar(&post, "post", "none", "post-processing `level`: none keeps the scene's own, preset writes the preset's calibrated profile (colour grade LUT, glow, vignette, lens), subtle and strong scale it ("+strings.Join(scenelighting.MoodPostNames(), ", ")+")")
@@ -87,7 +88,7 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		scenePath := args[0]
 		out = strings.TrimSpace(out)
 		if out == "" {
-			out = filepath.Join("out", clicore.MoodSceneStem(scenePath)+"-"+resolvedPreset.Name+".scene.yaml")
+			out = climesh.SceneOutputBeside(scenePath, resolvedPreset.Name)
 		}
 		if out == "-" && asJSON {
 			return clicore.Usagef("-o - cannot be combined with -json")
@@ -111,6 +112,9 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		doc, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: scenePath})
 		if err != nil {
 			return fmt.Errorf("parse scene %s: %w", scenePath, err)
+		}
+		if err := climesh.MoveSceneRefs(doc, scenePath, out); err != nil {
+			return err
 		}
 
 		report, err := scenelighting.ApplyMood(doc, resolvedPreset.Name, scenelighting.MoodOptions{

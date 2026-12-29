@@ -165,7 +165,11 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return clicore.Usagef("%v", err)
 			}
 			areas = m.Areas
-			doc = vcams.NewScene2D(name, relativeRef(outPath, inPath), level, o.ViewWidth, o.ViewHeight, m.Pixel)
+			ref, err := climesh.SceneRef(outPath, inPath)
+			if err != nil {
+				return err
+			}
+			doc = vcams.NewScene2D(name, ref, level, o.ViewWidth, o.ViewHeight, m.Pixel)
 		default:
 			var (
 				sc  *sceneclothedit1.Scene
@@ -210,11 +214,18 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if isModel {
 				doc = vcams.NewScene3D(name, "")
 				if e := strings.ToLower(filepath.Ext(inPath)); e == ".glb" || e == ".gltf" {
-					doc.Layers[0].Objects[0].Model = relativeRef(outPath, inPath)
+					if doc.Layers[0].Objects[0].Model, err = climesh.SceneRef(outPath, inPath); err != nil {
+						return err
+					}
 				} else {
 					doc.Layers[0].Objects = nil
 				}
 			} else {
+				if assetRoot == "" {
+					if err := climesh.MoveSceneRefs(doc, inPath, outPath); err != nil {
+						return err
+					}
+				}
 				vcams.Prune(doc)
 				areas = vcams.AreasFromScene(doc, o.ZoneGroups)
 				if existing, err = vcams.ExistingTriggers(doc, vcams.Dim3D); err != nil {

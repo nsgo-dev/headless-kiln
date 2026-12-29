@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles element per part, bound to its material, with normals, both UV sets and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document, each read at its own UV set and transform (collada.Placement) unless all maps of a part are read at one place of the first set, which the texture coordinates then hold; metallic and the other maps have no common-profile slot and are left out. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
+// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles element per part, bound to its material, with normals, both UV sets and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document, each read at its own UV set and transform (collada.Placement) unless all maps of a part are read at one place of the first set, which the texture coordinates then hold; metallic and the other maps have no common-profile slot and are left out, the mean of a roughness map scaling the roughness. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
 // Returns the document, those files and the exported triangle count.
 func EncodeDAE(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error) {
 	if b == nil {
@@ -356,11 +356,12 @@ func (e *encoder) material(p *scenemodel.Part) (int, error) {
 	}
 	e.names[name] = true
 	src := p.Material
+	_, roughness := sceneexportmesh.WrittenFactors(&src, sceneexportmesh.WrittenMaps("dae", "")(&src))
 	m := &collada.Material{
 		Name:        name,
 		BaseColor:   [4]float64{float64(src.BaseColor.X), float64(src.BaseColor.Y), float64(src.BaseColor.Z), 1},
 		Emissive:    vec3(src.Emissive),
-		Roughness:   float64(src.Roughness),
+		Roughness:   float64(roughness),
 		Unlit:       src.Unlit,
 		DoubleSided: src.DoubleSided,
 	}

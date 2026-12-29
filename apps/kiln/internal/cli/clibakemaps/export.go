@@ -16,6 +16,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -125,7 +127,7 @@ func MeshDropDiagnostics(b *scenemodel.Built, format, usdMaterial, file string) 
 	var ds []diag.Diagnostic
 	for _, dr := range sceneexportmesh.MeshFormatDrops(b, format, usdMaterial) {
 		ds = append(ds, diag.Diagnostic{
-			Severity: diag.Warning,
+			Severity: MeshDropSeverity(dr),
 			Code:     diag.CodeExportAttributeDropped,
 			Stage:    diag.StageExport,
 			File:     file,
@@ -136,6 +138,132 @@ func MeshDropDiagnostics(b *scenemodel.Built, format, usdMaterial, file string) 
 	}
 	return ds
 }
+
+// MeshDropSeverity is warning, or info for what a format has no place for by design.
+func MeshDropSeverity(dr sceneexportmesh.MeshDrop) string {
+	if dr.Info {
+		return diag.Info
+	}
+	return diag.Warning
+}
+
+// ModelDrops is the export-attribute-dropped warnings for what a format output, any but .glb, leaves out of the models of sc's objects, those onlyIDs names when it names any: material variants, unless variants says the output has them, and nodes KHR_node_visibility hides, which only a .glb can hold for a game to show later.
+func ModelDrops(sc *sceneclothedit1.Scene, format, file string, onlyIDs []string, variants bool) []diag.Diagnostic {
+	if sc == nil || sc.Doc == nil || sc.Built == nil {
+		return nil
+	}
+	var ds []diag.Diagnostic
+	add := func(object, what, fix string) {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			File:     file,
+			Object:   object,
+			Message:  fmt.Sprintf("%s: the %s output drops %s", object, format, what),
+			Fix:      fix,
+		})
+	}
+	variantsFix := "write .glb to keep the variants"
+	if IsUSD(format) {
+		variantsFix = "write them as a USD variant set with kiln export -usd-variants, or write .glb"
+	}
+	seen := map[string]bool{}
+	var walk func(objs []sceneformat.ObjectDoc)
+	walk = func(objs []sceneformat.ObjectDoc) {
+		for i := range objs {
+			o := &objs[i]
+			walk(o.Children)
+			if o.Model == "" || seen[o.Model] || !scenecore5.WithinObjects(sc.Built, o.ID, onlyIDs) {
+				continue
+			}
+			seen[o.Model] = true
+			doc, err := sc.Assets.Model(o.Model)
+			if err != nil {
+				continue
+			}
+			if len(doc.Variants) > 0 && !variants {
+				names := make([]string, len(doc.Variants))
+				for vi, v := range doc.Variants {
+					names[vi] = v.Name
+				}
+				add(o.ID, "the material variants "+strings.Join(names, ", ")+" and writes the model's own materials", variantsFix)
+			}
+			if hidden := HiddenMeshNodes(doc); len(hidden) > 0 {
+				add(o.ID, "the hidden nodes "+strings.Join(hidden, ", "), "write .glb to keep them for the game to show")
+			}
+		}
+	}
+	for _, l := range sc.Doc.Layers {
+		walk(l.Objects)
+	}
+	return ds
+}
+
+// HiddenNodes names the mesh nodes the models of sc hide (HiddenMeshNodes).
+func HiddenNodes(sc *sceneclothedit1.Scene) []string {
+	var names []string
+	var walk func(objs []sceneformat.ObjectDoc)
+	walk = func(objs []sceneformat.ObjectDoc) {
+		for i := range objs {
+			if objs[i].Model != "" {
+				if doc, err := sc.Assets.Model(objs[i].Model); err == nil {
+					names = append(names, HiddenMeshNodes(doc)...)
+				}
+			}
+			walk(objs[i].Children)
+		}
+	}
+	if sc.Doc != nil {
+		for _, l := range sc.Doc.Layers {
+			walk(l.Objects)
+		}
+	}
+	return names
+}
+
+// HiddenMeshNodes names the nodes of doc with a mesh that KHR_node_visibility hides, on themselves or a node above.
+func HiddenMeshNodes(doc *gltf.Document) []string {
+	var names []string
+	for i := range doc.Nodes {
+		if doc.Nodes[i].Mesh < 0 {
+			continue
+		}
+		for n := i; n >= 0; n = doc.Nodes[n].Parent {
+			if doc.Nodes[n].Hidden {
+				names = append(names, doc.Nodes[i].Name)
+				break
+			}
+		}
+	}
+	return names
+}
+
+// EventsDropped is the export-anim-dropped warning for the events of anims, which no format but .glb holds; fix says how to get them into the engine. It is empty when the clips have none.
+func EventsDropped(anims []scenemodel.GLBAnimation, format, file, fix string) []diag.Diagnostic {
+	n := 0
+	var clips []string
+	for _, a := range anims {
+		if len(a.Events) > 0 {
+			n += len(a.Events)
+			clips = append(clips, a.Name)
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Warning,
+		Code:     diag.CodeExportAnimDropped,
+		Stage:    diag.StageExport,
+		File:     file,
+		Message:  fmt.Sprintf("the .%s output drops the clip events of %s (%d in all), which it has no place for", format, strings.Join(clips, ", "), n),
+		Fix:      fix,
+	}}
+}
+
+// EventsFix is the fix of EventsDropped for a command without -events-sidecar.
+const EventsFix = "write the events in a file the engine reads with kiln clip events -engine, or write .glb to keep them"
 
 // camerasFix is the fix for the cutscene camera an .fbx or USD export drops without -cameras.
 const CamerasFix = "pass -cameras to write the cutscene's cameras as animated camera nodes with their lens"

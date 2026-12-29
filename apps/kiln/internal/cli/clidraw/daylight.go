@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametime"
@@ -251,6 +252,9 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				if err != nil {
 					return fmt.Errorf("parse scene %s: %w", sceneIn, err)
 				}
+				if err := climesh.MoveSceneRefs(doc, sceneIn, sceneOut); err != nil {
+					return err
+				}
 				report, err := scenelighting.StampDaylightScene(doc, targetKF)
 				if err != nil {
 					return err
@@ -280,6 +284,10 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 					if err != nil {
 						return fmt.Errorf("parse scene %s: %w", sceneIn, err)
 					}
+					snapPath := filepath.Join(scenesDir, daylightSnapshotFilename(kf.Hour))
+					if err := climesh.MoveSceneRefs(doc, sceneIn, snapPath); err != nil {
+						return err
+					}
 					if _, err := scenelighting.StampDaylightScene(doc, kf); err != nil {
 						return err
 					}
@@ -287,7 +295,6 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 					if err != nil {
 						return fmt.Errorf("encode scene snapshot: %w", err)
 					}
-					snapPath := filepath.Join(scenesDir, daylightSnapshotFilename(kf.Hour))
 					if err := mediaexr.WriteFile(snapPath, encodedScene); err != nil {
 						return err
 					}

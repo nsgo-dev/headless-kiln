@@ -164,6 +164,7 @@ func loadMeshInput(path string, variants bool) (*sceneclothedit1.Scene, []diag.D
 	}
 	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
 	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys, MaterialVariants: variants})
+	sc.MatteWithoutMaterial()
 	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 

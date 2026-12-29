@@ -634,6 +634,8 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	id := w.Id()
 	w.mats[p.MaterialID] = &sceneexportfbx.FbxMaterial{Id: id, Name: name}
 	m := p.Material
+	written := sceneexportmesh.WrittenMaps("fbx", "")(&m)
+	metallic, roughness := sceneexportmesh.WrittenFactors(&m, written)
 	node := w.Object("Material", id, scenefbx.FbxName(name, "Material"), "")
 	node.Add("Version", int32(102))
 	node.Add("ShadingModel", "Phong")
@@ -658,12 +660,12 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	pr.Double("BumpFactor", bump)
 	pr.Color("SpecularColor", [3]float64{1, 1, 1})
 	pr.Number("SpecularFactor", 0.25)
-	shininess := (1 - float64(m.Roughness)) * 10
+	shininess := (1 - float64(roughness)) * 10
 	pr.Number("Shininess", shininess*shininess)
 	pr.Number("ShininessExponent", shininess*shininess)
 	pr.Color("ReflectionColor", base)
-	pr.Number("ReflectionFactor", float64(m.Metallic))
-	second, written := false, sceneexportmesh.WrittenMaps("fbx", "")(&m)
+	pr.Number("ReflectionFactor", float64(metallic))
+	second := false
 	for _, mp := range fbxMaps {
 		second = second || slices.Contains(written, mp.tex(&m)) && sceneuvsets.FileUV(&m, mp.uv, false).UVSet == 1
 	}

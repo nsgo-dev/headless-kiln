@@ -62,7 +62,7 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 	)
 	presetNames := strings.Join(scenelighting.CameraPresetNames(), ", ")
 	fs.StringVar(&preset, "preset", scenelighting.CameraPresetThirdPerson, "game-genre camera `preset`: "+presetNames)
-	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<preset>.scene.yaml for assets, out/<stem>-<preset>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<preset>.scene.yaml beside the input; another directory must be above the model or the scene's files, whose paths are rewritten; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
 	fs.StringVar(&specPath, "spec", "", "optional engine-ready camera controller manifest JSON `file` (position, target, FOV, clamps, damping, frustum corners, screen-fill)")
 	fs.Float64Var(&distance, "distance", 0, "override camera boom/framing distance in `metres` (0 auto-frames from target bounds)")
 	fs.Float64Var(&fov, "fov", 0, "override vertical field of view in `degrees` (0 uses preset default)")
@@ -142,17 +142,12 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .3mf, .blend, .vox, .ply or .map) or a .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)
 		if out == "" {
-			if isAsset {
-				stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
-				out = filepath.Join(filepath.Dir(inPath), stem+"-"+resolvedPreset.Name+".scene.yaml")
-			} else {
-				out = filepath.Join("out", clicore.MoodSceneStem(inPath)+"-"+resolvedPreset.Name+".scene.yaml")
-			}
+			out = climesh.SceneOutputBeside(inPath, resolvedPreset.Name)
 		}
 		if out == "-" && asJSON {
 			return clicore.Usagef("-o - cannot be combined with -json")
@@ -200,6 +195,9 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: inPath})
 			if err != nil {
 				return fmt.Errorf("parse scene %s: %w", inPath, err)
+			}
+			if err := climesh.MoveSceneRefs(doc, inPath, out); err != nil {
+				return err
 			}
 			// Measure world bounds when the scene can be built so auto-framing matches its geometry.
 			if sc, _, loadErr := sceneclothedit1.Load(inPath, scenecore2.LoadOptions{SkipAutoLightmaps: true}); loadErr == nil && sc != nil && sc.Built != nil {

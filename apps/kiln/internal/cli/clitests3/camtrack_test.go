@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 )
@@ -191,9 +192,5 @@ func TestCamTrackCLIUsageErrors(t *testing.T) {
 // copyPelicanScene copies the pelican example into a temporary directory and returns its scene. A cutscene names its scene by a path relative to its own directory, which cannot cross volumes, and these tests write their cutscenes to temporary directories: on Windows runners the checkout and the temporary directory are on different drives.
 func copyPelicanScene(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "pelican")
-	if err := os.CopyFS(dir, os.DirFS(filepath.Join("..", "..", "examples", "pelican"))); err != nil {
-		t.Fatalf("copy the pelican example: %v", err)
-	}
-	return filepath.Join(dir, "pelican.scene.yaml")
+	return filepath.Join(clitest1.CopyExample(t, "pelican"), "pelican.scene.yaml")
 }

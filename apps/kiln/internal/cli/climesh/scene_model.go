@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -35,10 +34,8 @@ func OpenSceneModel(path, out string) (*SceneModel, error) {
 	if !clicore.IsConvertedModel(abs) {
 		ref := base
 		if out != "-" {
-			if absOut, err := filepath.Abs(out); err == nil {
-				if rel, err := filepath.Rel(filepath.Dir(absOut), abs); err == nil && !strings.HasPrefix(rel, "..") {
-					ref = filepath.ToSlash(rel)
-				}
+			if ref, err = SceneRef(out, path); err != nil {
+				return nil, err
 			}
 		}
 		return &SceneModel{FS: os.DirFS(dir), Name: base, Ref: ref}, nil

@@ -34,7 +34,7 @@ type objMaterial struct {
 	mat  *scenemodel.Material
 }
 
-// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs, in opts.Unit (metres by default) with opts.Up up (Y by default); skinned parts are written at their rest pose. With opts.MTL set it also writes the material library opts.MTL+".mtl", which the OBJ names in mtllib and its faces in usemtl, with each material's Kd, Ke, d, Pr and Pm and its base colour map as a PNG named after the library and the material; the library and maps are returned as the files to write beside the OBJ.
+// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs, in opts.Unit (metres by default) with opts.Up up (Y by default); skinned parts are written at their rest pose. With opts.MTL set it also writes the material library opts.MTL+".mtl", which the OBJ names in mtllib and its faces in usemtl, with each material's Kd, Ke, d, Pr and Pm (WrittenFactors) and its base colour map as a PNG named after the library and the material; the library and maps are returned as the files to write beside the OBJ.
 // Returns the OBJ bytes, those files and the total exported triangle count.
 func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte, []MeshFile, int, error) {
 	if b == nil {
@@ -206,7 +206,8 @@ func encodeMTL(lib string, mats []objMaterial) ([]MeshFile, error) {
 			fmt.Fprintf(&buf, "Ke %.6g %.6g %.6g\n", m.Emissive.X, m.Emissive.Y, m.Emissive.Z)
 		}
 		fmt.Fprintf(&buf, "d %.6g\n", m.BaseColor.W)
-		fmt.Fprintf(&buf, "Pr %.6g\nPm %.6g\n", m.Roughness, m.Metallic)
+		metallic, roughness := WrittenFactors(m, nil)
+		fmt.Fprintf(&buf, "Pr %.6g\nPm %.6g\n", roughness, metallic)
 		if t := m.BaseColorTexture; t != nil && t.Image != nil {
 			var img bytes.Buffer
 			if err := png.Encode(&img, t.Image); err != nil {
@@ -397,9 +398,18 @@ func FormatKeepsORMMaps(format string) bool {
 type MeshDrop struct {
 	Object string
 	What   string
+	// Info says What is a surface a format for shapes, such as .stl, has no place for by design, rather than something one expects to survive.
+	Info bool
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. The fbx, dae and USD formats keep skins and vertex colours and drop the maps WrittenMaps does not give for them and usdMaterial, the USD material mode, which are those they have no slot for and those without a decoded image, such as KTX2 textures.
+const (
+	// minDroppedMetallic is the metalness above which a surface looks different without it.
+	minDroppedMetallic = 0.01
+	// readRoughness is the roughness Kiln gives a surface it reads from a format that holds none.
+	readRoughness = 0.8
+)
+
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. The fbx, dae and USD formats keep skins and vertex colours and drop the maps WrittenMaps does not give for them and usdMaterial, the USD material mode, which are those they have no slot for and those without a decoded image, such as KTX2 textures. Collada has no slot for metalness either. The materials an .stl leaves out, and the metalness and roughness a .ply, .3mf or .step does, are Info.
 func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop {
 	if b == nil {
 		return nil
@@ -409,13 +419,33 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 	case "fbx", "dae", "usda", "usdz":
 		written = WrittenMaps(format, usdMaterial)
 	}
+	// factors are the metallic and roughness factors written per material, whose maps are averaged once.
+	factors := map[uint32][2]float32{}
+	factorsOf := func(p *scenemodel.Part, fields []**scenemodel.Texture) (metallic, roughness float32) {
+		f, ok := factors[p.MaterialID]
+		if !ok {
+			f[0], f[1] = WrittenFactors(&p.Material, fields)
+			factors[p.MaterialID] = f
+		}
+		return f[0], f[1]
+	}
 	var out []MeshDrop
 	for _, d := range b.Drawables {
 		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
 		}
 		var skin, colours bool
-		var maps []string
+		var maps, metals, looks []string
+		addName := func(list []string, p *scenemodel.Part) []string {
+			name := MaterialName(p, nil)
+			if name == "" {
+				name = fmt.Sprintf("material %d", p.MaterialID)
+			}
+			if slices.Contains(list, name) {
+				return list
+			}
+			return append(list, name)
+		}
 		addMap := func(name string, t *scenemodel.Texture) {
 			if t != nil && !slices.Contains(maps, name) {
 				maps = append(maps, name)
@@ -426,6 +456,11 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 			m := &p.Material
 			if written != nil {
 				fields := written(m)
+				if format == "dae" {
+					if metallic, _ := factorsOf(p, fields); metallic > minDroppedMetallic {
+						metals = addName(metals, p)
+					}
+				}
 				for _, t := range sceneuvsets.AllTextures(m) {
 					if !slices.Contains(fields, t.Field) {
 						addMap(t.Name, *t.Field)
@@ -444,6 +479,15 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 			addMap("occlusion", m.OcclusionTexture)
 			addMap("emissive", m.EmissiveTexture)
 			addMap("transmission", m.TransmissionTexture)
+			if format == "stl" {
+				if c := m.BaseColor; len(d.Parts) > 1 || c.X != 1 || c.Y != 1 || c.Z != 1 {
+					looks = addName(looks, p)
+				}
+			} else if format != "obj" {
+				if metallic, roughness := factorsOf(p, nil); metallic > minDroppedMetallic || math.Abs(float64(roughness)-readRoughness) > 0.01 {
+					looks = addName(looks, p)
+				}
+			}
 		}
 		if skin {
 			out = append(out, MeshDrop{Object: d.Object, What: "the skin (joints, weights and inverse bind matrices); the rest pose is written"})
@@ -457,6 +501,16 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 				what = "the " + strings.Join(maps, ", ") + " maps"
 			}
 			out = append(out, MeshDrop{Object: d.Object, What: what})
+		}
+		if len(metals) > 0 {
+			out = append(out, MeshDrop{Object: d.Object, What: "the metalness of " + strings.Join(metals, ", ")})
+		}
+		if len(looks) > 0 {
+			what := "the metalness and roughness of " + strings.Join(looks, ", ")
+			if format == "stl" {
+				what = "the colours and materials of " + strings.Join(looks, ", ")
+			}
+			out = append(out, MeshDrop{Object: d.Object, What: what, Info: true})
 		}
 	}
 	return out

@@ -64,7 +64,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&outPath, "o", "", "output `.glb` with the markers as socket empty nodes (default out/<name>-spawns.glb)")
 	fs.StringVar(&reportPath, "report-out", "", "placement report JSON `file` (default <-o stem>.spawns.json)")
-	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects), unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (<input>.spawns.scene.yaml beside the input: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives)")
+	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects), unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (<input>.spawns.scene.yaml beside the input, or beside -o for a model NSGo Game cannot load, which it draws from -o: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives)")
 	fs.BoolVar(&writeScene, "write-scene", false, "-engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo)")
 	fs.StringVar(&previewPath, "preview", "", "write a top-down PNG `file` of the walkable floor with spawns and respawns in team colours, pickups and objectives")
 	unity.Define(fs, "-engine unity: also pack the Unity markers and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
@@ -288,8 +288,13 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				model := inPath
 				if e := strings.ToLower(filepath.Ext(inPath)); e != ".glb" && e != ".gltf" {
 					model = outPath
+					scenePath = filepath.Join(filepath.Dir(outPath), filepath.Base(scenePath))
 				}
-				nsgoDoc = spawns.NewNSGoScene(stem, sceneRelative(scenePath, model))
+				ref, err := climesh.SceneRef(scenePath, model)
+				if err != nil {
+					return err
+				}
+				nsgoDoc = spawns.NewNSGoScene(stem, ref)
 			}
 			n, err := spawns.ApplyNSGo(nsgoDoc, res)
 			if err != nil {
@@ -345,16 +350,4 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		})
 	}
-}
-
-// sceneRelative is the slash-separated path to target from the directory of the scene at scene.
-func sceneRelative(scene, target string) string {
-	sd, err1 := filepath.Abs(filepath.Dir(scene))
-	at, err2 := filepath.Abs(target)
-	if err1 == nil && err2 == nil {
-		if rel, err := filepath.Rel(sd, at); err == nil {
-			return filepath.ToSlash(rel)
-		}
-	}
-	return filepath.ToSlash(filepath.Base(target))
 }

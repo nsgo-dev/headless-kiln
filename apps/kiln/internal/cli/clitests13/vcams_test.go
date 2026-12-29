@@ -140,7 +140,11 @@ func TestVcamsWriteScene(t *testing.T) {
 func TestVcamsMap(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "td.vcams.scene.yaml")
-	res := runVcams(t, spawnwavesTD, "-o", out)
+	raw, err := os.ReadFile(spawnwavesTD)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := runVcams(t, clitest1.WriteTestFile(t, filepath.Join(dir, "td.tmx"), string(raw)), "-o", out)
 	if res.Vcams.Dimension != vcams.Dim2D || len(res.Vcams.Zones) == 0 {
 		t.Fatalf("result %+v", res.Vcams)
 	}
@@ -152,7 +156,7 @@ func TestVcamsMap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, data)
 	}
-	if doc.Has3D() || doc.Layers[0].Tilemap == nil || !strings.HasSuffix(doc.Layers[0].Tilemap.Source, "td.tmx") {
+	if doc.Has3D() || doc.Layers[0].Tilemap == nil || doc.Layers[0].Tilemap.Source != "td.tmx" {
 		t.Fatalf("2D scene:\n%s", data)
 	}
 }

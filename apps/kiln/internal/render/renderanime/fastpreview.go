@@ -23,6 +23,20 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
+// ndcViewDepth returns the function from a normalized depth of p to the view depth in metres it stands for.
+func ndcViewDepth(p scene3d.Projection) func(z float32) float32 {
+	m := p.Matrix()
+	zNear := m.TransformPoint(math3d.Vec3{Z: -p.Near}).Z
+	zFar := m.TransformPoint(math3d.Vec3{Z: -p.Far}).Z
+	return func(z float32) float32 {
+		t := (z - zNear) / (zFar - zNear)
+		if p.Kind == scene3d.ProjectionPerspective {
+			return 1 / (1/p.Near + t*(1/p.Far-1/p.Near))
+		}
+		return p.Near + t*(p.Far-p.Near)
+	}
+}
+
 // FastPreview renders b through cam using a pure-Go multi-core deferred visibility-buffer
 // tile rasterizer. Output pixels are strictly deterministic within a GOARCH regardless of
 // goroutine scheduling. Returns ErrEmptyRender alongside the cleared image when no geometry
@@ -847,6 +861,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 	}
 
 	// Both passes use the same material evaluation at the fragment's own depth.
+	viewDepth := ndcViewDepth(cam.Projection)
 	shade := func(t *renderlookdev.FpTri, z, w0, w1 float32, x, y int, ray *renderlookdev.SceneSample) (color.RGBA, math3d.Vec3, float32) {
 		alpha := parts[t.PartIdx].Alpha
 		w2 := 1 - w0 - w1
@@ -859,6 +874,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 			c = color.RGBA{R: 232, G: 236, B: 244, A: 255}
 		} else if shading == rendercore.ShadingDepth {
 			// Invert NDC depth [0..1] so nearer surfaces are brighter.
+			if opts.DepthFar > opts.DepthNear {
+				z = (viewDepth(z) - opts.DepthNear) / (opts.DepthFar - opts.DepthNear)
+			}
 			g := renderlookdev.ClampByte(float64(1-z) * 255)
 			c = color.RGBA{R: g, G: g, B: g, A: 255}
 		} else {

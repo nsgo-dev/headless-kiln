@@ -49,8 +49,8 @@ func TestCameraListTextAndJSON(t *testing.T) {
 }
 
 func TestCameraFromGLBAssetAndSpecManifest(t *testing.T) {
-	dir := t.TempDir()
-	glbIn := filepath.Join("..", "..", "examples", "modelview", "assets", "goggles.glb")
+	dir := clitest1.CopyExample(t, "modelview/assets")
+	glbIn := filepath.Join(dir, "goggles.glb")
 	outPath := filepath.Join(dir, "goggles-third-person.scene.yaml")
 	specPath := filepath.Join(dir, "camera_rig.json")
 
@@ -113,8 +113,8 @@ func TestCameraFromGLBAssetAndSpecManifest(t *testing.T) {
 }
 
 func TestCameraAllEightPresetsOnSceneYAML(t *testing.T) {
-	dir := t.TempDir()
-	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	dir := clitest1.CopyExample(t, "pelican")
+	pelicanIn := filepath.Join(dir, "pelican.scene.yaml")
 
 	for _, preset := range scenelighting.CameraPresetNames() {
 		t.Run(preset, func(t *testing.T) {
@@ -147,8 +147,8 @@ func TestCameraAllEightPresetsOnSceneYAML(t *testing.T) {
 }
 
 func TestCameraCustomOverridesAndDeterminism(t *testing.T) {
-	dir := t.TempDir()
-	glbIn := filepath.Join("..", "..", "examples", "modelview", "assets", "goggles.glb")
+	dir := clitest1.CopyExample(t, "modelview/assets")
+	glbIn := filepath.Join(dir, "goggles.glb")
 	out1 := filepath.Join(dir, "run1.scene.yaml")
 	out2 := filepath.Join(dir, "run2.scene.yaml")
 	spec1 := filepath.Join(dir, "spec1.json")

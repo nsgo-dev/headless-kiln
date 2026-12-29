@@ -500,6 +500,11 @@ const (
 
 	// palette swatches, kiln swatch
 	CodeSwatchTextureFlattened = "swatch-texture-flattened"
+	// material atlases, kiln atlas
+	CodeAtlasTilingSmeared = "atlas-tiling-smeared"
+	// crowd variants, kiln crowd
+	CodeCrowdColorsKept    = "crowd-colors-kept"
+	CodeCrowdLockUnmatched = "crowd-lock-unmatched"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

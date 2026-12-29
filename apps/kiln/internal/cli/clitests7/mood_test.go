@@ -43,8 +43,8 @@ func TestMoodListTextAndJSON(t *testing.T) {
 }
 
 func TestMoodApplyToExampleScenes(t *testing.T) {
-	dir := t.TempDir()
-	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	dir := clitest1.CopyExample(t, "pelican")
+	pelicanIn := filepath.Join(dir, "pelican.scene.yaml")
 	outPath := filepath.Join(dir, "pelican-cyberpunk.scene.yaml")
 
 	code, stdout, stderr := clitest1.RunCapture(t, "mood", pelicanIn, "-preset", "cyberpunk", "-intensity", "1.25", "-fog", "0.8", "-o", outPath, "-json")
@@ -86,8 +86,9 @@ func TestMoodApplyToExampleScenes(t *testing.T) {
 	}
 
 	// Verify Deathwing practical point lights survive mood application.
-	deathwingIn := filepath.Join("..", "..", "examples", "deathwing", "deathwing.scene.yaml")
-	dwOut := filepath.Join(dir, "deathwing-horror.scene.yaml")
+	dwDir := clitest1.CopyExample(t, "deathwing")
+	deathwingIn := filepath.Join(dwDir, "deathwing.scene.yaml")
+	dwOut := filepath.Join(dwDir, "deathwing-horror.scene.yaml")
 	code, _, stderr = clitest1.RunCapture(t, "mood", deathwingIn, "-preset", "horror", "-o", dwOut)
 	if code != clicore.ExitOK {
 		t.Fatalf("mood deathwing exit %d: %s", code, stderr)

@@ -20,7 +20,7 @@ import (
 var CrowdCommand = &cliassemble2.Command{
 	Name:    "crowd",
 	Args:    "<model.glb>",
-	Summary: "Generate deterministic NPC and prop crowd variants with material/palette shifts, grounded proportion jitter, optional node toggling and a shared-rig crowd.json manifest",
+	Summary: "Generate deterministic NPC and prop crowd variants with material/palette shifts, per distinct colour on a vertex-coloured model, grounded proportion jitter, optional node toggling and a shared-rig crowd.json manifest",
 	Define:  defineCrowd,
 }
 
@@ -68,7 +68,7 @@ func defineCrowd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&roughJitter, "rough-jitter", authorcrowd.DefaultCrowdRoughJitter, "max +/- PBR roughness `delta` (0-1)")
 	fs.Float64Var(&metalJitter, "metal-jitter", authorcrowd.DefaultCrowdMetalJitter, "max +/- PBR metallic `delta` (0-1)")
 	fs.StringVar(&paletteStr, "palette", "", "named faction `palette` ("+strings.Join(authorcrowd.CrowdPalettes, "|")+")")
-	fs.StringVar(&lockMaterials, "lock-materials", "", "comma-separated material `names` or globs to keep untouched (such as \"skin,eyes\")")
+	fs.StringVar(&lockMaterials, "lock-materials", "", "comma-separated material `names` or globs to keep untouched (such as \"skin,eyes\"), or #rrggbb for one colour of a vertex-coloured model, which has its skin and clothes in one material (crowd prints them)")
 	fs.StringVar(&heightRangeStr, "height-range", "0.92,1.08", "uniform height scale `min,max` (feet stay grounded at y=0)")
 	fs.StringVar(&widthRangeStr, "width-range", "0.94,1.06", "width/bulk XZ scale `min,max`")
 	fs.StringVar(&optionalNodes, "optional-nodes", "", "comma-separated optional node `names` or globs to toggle per variant (such as \"hat,cape,backpack\")")
@@ -189,6 +189,21 @@ func defineCrowd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Variants:           manifest.Variants,
 		}
 
+		if len(manifest.Variants) > 0 {
+			for _, m := range manifest.Variants[0].Materials {
+				if m.VertexColorsKept != "" {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeCrowdColorsKept, Stage: diag.StageMesh, File: inPath,
+						Message: fmt.Sprintf("the vertex colours of material %q are the same in every variant: %s", m.Name, m.VertexColorsKept),
+						Fix:     "write the model uncompressed first, or name the material in -lock-materials to keep it as it is"})
+				}
+			}
+		}
+		for _, l := range manifest.UnmatchedColorLocks() {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeCrowdLockUnmatched, Stage: diag.StageMesh, File: inPath,
+				Message: fmt.Sprintf("-lock-materials %s is none of the model's vertex colours, so it locks nothing", l),
+				Fix:     "use one of the vertex colours crowd prints and writes to crowd.json"})
+		}
+
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			palSuffix := ""
 			if manifest.Palette != "" {
@@ -200,6 +215,22 @@ func defineCrowd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			fmt.Fprintf(w, "generated %d crowd variants in %s (manifest: %s%s%s)\n",
 				manifest.Count, outDir, manifestPath, palSuffix, rigSuffix)
+			if len(manifest.Variants) == 0 {
+				return
+			}
+			for _, m := range manifest.Variants[0].Materials {
+				if len(m.VertexColors) == 0 {
+					continue
+				}
+				colors := make([]string, len(m.VertexColors))
+				for i, c := range m.VertexColors {
+					colors[i] = fmt.Sprintf("%s %.0f%%", c.From, c.Share*100)
+					if c.Locked {
+						colors[i] += " locked"
+					}
+				}
+				fmt.Fprintf(w, "  vertex colours of %s: %s\n", m.Name, strings.Join(colors, ", "))
+			}
 		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
@@ -238,8 +239,12 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 	}
 
 	// Remap UV0 on every part, regenerate tangents, and assign the combined material.
+	split := make([]int, len(slots))
 	remap := func(m *render3d.Mesh, slot int) error {
 		pt := packed[slot]
+		if slots[slot].Textured {
+			split[slot] += scenelod.TileSplitTriangles(m)
+		}
 		scenelod.RemapPartUVsToTile(m, float64(pt.X)/fs, float64(pt.Y)/fs, float64(pt.X+pt.W)/fs, float64(pt.Y+pt.H)/fs)
 		return sceneuvpack.RegeneratePartTangents(m)
 	}
@@ -307,6 +312,18 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		Opacity:   opImg,
 
 		Diagnostics: sceneuvsets.Diagnostics("", left),
+	}
+	for i, n := range split {
+		if n == 0 {
+			continue
+		}
+		res.Diagnostics = append(res.Diagnostics, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeAtlasTilingSmeared,
+			Stage:    diag.StageMesh,
+			Message:  fmt.Sprintf("material %q repeats its texture across %d triangle(s), which one copy of it in the atlas cannot: they show it stretched", slots[i].Name, n),
+			Fix:      "bake the repeats into an atlas of their own with -mode rebake, or keep the texture tiling and join the parts with kiln glbopt",
+		})
 	}
 	return res, nil
 }

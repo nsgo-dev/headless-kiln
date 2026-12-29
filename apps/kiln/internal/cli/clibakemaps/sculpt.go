@@ -121,7 +121,10 @@ func SculptFormatDrops(sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptF
 		})
 	}
 	for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format, "") {
-		add(dr.Object, dr.What)
+		// The sculpt's materials are reported below by the names it gives them.
+		if !dr.Info {
+			add(dr.Object, dr.What)
+		}
 	}
 	if len(paint.Materials) > 1 && (!sceneexportmesh.FormatKeepsMaterials(format) || SculptMaterialNames(sc, paint) == nil) {
 		names := make([]string, len(paint.Materials))

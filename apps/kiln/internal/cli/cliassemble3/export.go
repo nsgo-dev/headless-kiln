@@ -337,7 +337,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if usdVars {
 			comp = &clibakemaps.UsdCompositionInput{}
 		}
-		sc, ds, err := clibakemaps.LoadExportScene(scenePath, comp)
+		sc, ds, err := clibakemaps.LoadExportScene(scenePath, comp, format == "glb")
 		if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 			return err
 		}
@@ -563,6 +563,14 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					materials = nil
 				}
 				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, usdMat, scenePath)...)
+				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.ModelDrops(sc, format, scenePath, onlyIDs, false)...)
+				if eventsFor == "" {
+					fix := clibakemaps.EventsFix
+					if format == "fbx" {
+						fix = "add -events-sidecar unity, unreal or godot to write them for the engine's importer, or write .glb to keep them"
+					}
+					doc.Diagnostics = append(doc.Diagnostics, clibakemaps.EventsDropped(anims, format, scenePath, fix)...)
+				}
 				for _, a := range anims {
 					for _, ch := range a.Channels {
 						if ch.Node == nil && !(camerasWritten && ch.NodeName == cutscene.CutsceneCameraNodeName) {
@@ -689,6 +697,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 				if len(anims) > 0 {
 					opts.Animation, opts.FPS = &anims[pick], fps
+					doc.Diagnostics = append(doc.Diagnostics, clibakemaps.EventsDropped(anims[pick:pick+1], format, scenePath, clibakemaps.EventsFix)...)
 					doc.AnimationNames = []string{anims[pick].Name}
 					doc.Animations = 1
 					var left []string
@@ -722,6 +731,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			opts.MaterialNames = materials
 			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, usdMat, scenePath)...)
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.ModelDrops(sc, format, scenePath, onlyIDs, usdVars)...)
 			var eds []diag.Diagnostic
 			outBytes, doc.Triangles, sidecars, eds, err = clibakemaps.EncodeStillMeshFile(built, format, scenePath, out, opts)
 			if err != nil {

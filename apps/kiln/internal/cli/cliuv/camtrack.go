@@ -172,6 +172,7 @@ func defineCamTrack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 		if len(args) == 1 {
 			inPath := args[0]
+			opts.Scene = relativeSceneRef(out, inPath)
 			if clispatial.IsModelFile(inPath) {
 				var err error
 				sc, allDiags, _, err = cliassemble2.LoadModelGLB(inPath, clicore.ModelVars{})
@@ -193,7 +194,6 @@ func defineCamTrack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 					return a.Finish(asJSON, &doc, &doc.JSONResult)
 				}
 				isSceneArg = true
-				opts.Scene = relativeSceneRef(out, inPath)
 			}
 
 			if focusOn != "" && sc.LookupNode(focusOn).Node == nil {

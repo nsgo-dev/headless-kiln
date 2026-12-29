@@ -69,7 +69,7 @@ layers:
 		mr := run(out)
 		var got []string
 		for _, d := range mr.Diagnostics {
-			if d.Code == diag.CodeExportAttributeDropped {
+			if d.Code == diag.CodeExportAttributeDropped && d.Severity == diag.Warning {
 				got = append(got, d.Object+": "+d.Message)
 			}
 		}

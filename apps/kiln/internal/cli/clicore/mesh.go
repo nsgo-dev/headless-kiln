@@ -32,16 +32,16 @@ type LodLevelResult struct {
 	FreeSeams bool `json:"freeSeams,omitempty"`
 }
 
-// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file is converted as it loads (climesh.LoadMeshInput).
+// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF, .blend or VRM file is converted as it loads (climesh.LoadMeshInput).
 func IsMeshModel(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox", ".ply", ".map", ".usda", ".usdz", ".usd", ".dae", ".abc", ".3mf", ".blend":
+	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox", ".ply", ".map", ".usda", ".usdz", ".usd", ".dae", ".abc", ".3mf", ".blend", ".vrm":
 		return true
 	}
 	return false
 }
 
-// IsConvertedModel reports whether path names a model file IsMeshModel takes that a scene's model: cannot load, which kiln converts to a .glb as it reads it: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file.
+// IsConvertedModel reports whether path names a model file IsMeshModel takes that a scene's model: cannot load, which kiln converts to a .glb as it reads it: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF, .blend or VRM file.
 func IsConvertedModel(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".glb", ".gltf", ".obj", ".stl":

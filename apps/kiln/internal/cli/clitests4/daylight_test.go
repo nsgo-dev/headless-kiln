@@ -93,8 +93,8 @@ func TestDaylightCurveOutputAndDeterminism(t *testing.T) {
 }
 
 func TestDaylightSceneStampAndMultiHourSnapshots(t *testing.T) {
-	dir := t.TempDir()
-	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	dir := clitest1.CopyExample(t, "pelican")
+	pelicanIn := filepath.Join(dir, "pelican.scene.yaml")
 	goldenOut := filepath.Join(dir, "golden.scene.yaml")
 
 	code, stdout, stderr := clitest1.RunCapture(t, "daylight",
@@ -128,7 +128,7 @@ func TestDaylightSceneStampAndMultiHourSnapshots(t *testing.T) {
 	}
 
 	// Multi-hour snapshots directory (6 steps -> 0h, 4h, 8h, 12h, 16h, 20h).
-	snapsDir := filepath.Join(dir, "snapshots")
+	snapsDir := filepath.Dir(dir)
 	code, stdout, stderr = clitest1.RunCapture(t, "daylight",
 		"-scene-in", pelicanIn,
 		"-steps", "6",

@@ -66,7 +66,7 @@ type RenderResult struct {
 	MotionPath []string `json:"motionPath,omitempty"`
 	// Region records [x, y, w, h] when -region crops the render.
 	Region []int `json:"region,omitempty"`
-	// DepthRange records [near, far] when -depth-range is set.
+	// DepthRange is the [near, far] view depths a depth picture spreads its levels over: those of -depth-range, or fitted to the view.
 	DepthRange []float32 `json:"depthRange,omitempty"`
 	// Passes maps each written pass name (beauty, unlit, depth, normal, id) to its output file when -passes is set.
 	Passes map[string]string `json:"passes,omitempty"`

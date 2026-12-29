@@ -203,6 +203,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		for _, af := range clip.Anims {
 			m.AnimFiles = append(m.AnimFiles, mediacore.InputFile{File: af.File, SHA256: mediacore.SHA256(af.Data)})
 		}
+		o.FitDepthRange(in.Sc, clip, c, climesh.DepthFitTimes(clip), false)
 		outW, outH := o.OutputSize(c)
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 		m.Width, m.Height, m.SS = outW, outH, c.Ss

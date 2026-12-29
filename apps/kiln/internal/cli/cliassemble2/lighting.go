@@ -48,7 +48,7 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&azimuth, "azimuth", 0, "rotate the entire light rig around the subject in `degrees`")
 	fs.Float64Var(&elevation, "elevation", 0, "offset light elevation angles in `degrees`")
 	fs.Float64Var(&intensity, "intensity", 1.0, "overall rig intensity `multiplier` (>= 0)")
-	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<style>.scene.yaml for assets, out/<stem>-<style>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<style>.scene.yaml beside the input; another directory must be above the model or the scene's files, whose paths are rewritten; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
 	fs.BoolVar(&list, "list", false, "list available studio light-rig styles and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -123,17 +123,12 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .3mf, .blend, .vox, .ply or .map) or a .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)
 		if out == "" {
-			if isAsset {
-				stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
-				out = filepath.Join(filepath.Dir(inPath), stem+"-"+resolvedStyle.Name+".scene.yaml")
-			} else {
-				out = filepath.Join("out", clicore.MoodSceneStem(inPath)+"-"+resolvedStyle.Name+".scene.yaml")
-			}
+			out = climesh.SceneOutputBeside(inPath, resolvedStyle.Name)
 		}
 		if out == "-" && asJSON {
 			return clicore.Usagef("-o - cannot be combined with -json")
@@ -183,6 +178,9 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: inPath})
 			if err != nil {
 				return fmt.Errorf("parse scene %s: %w", inPath, err)
+			}
+			if err := climesh.MoveSceneRefs(doc, inPath, out); err != nil {
+				return err
 			}
 			report, err = scenelighting.ApplyLightingRig(doc, opts)
 			if err != nil {

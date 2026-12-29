@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -20,7 +22,7 @@ import (
 // lava tube, or ice grotto with walkable floor clearance and portal/socket metadata.
 var CaveCommand = &clikit.Command{
 	Name:    "cave",
-	Summary: "Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto",
+	Summary: "Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto, with torch and prop sockets as empty nodes",
 	Define:  defineCave,
 }
 
@@ -130,6 +132,18 @@ func defineCave(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
+			return err
+		}
+		specs := make([]authormeshislands.SocketSpec, 0, len(meta.Sockets))
+		for _, s := range meta.Sockets {
+			forward := s.Normal
+			if s.Kind == "prop" {
+				// A prop stands on the floor the normal points up from.
+				forward = [3]float64{0, 0, 1}
+			}
+			specs = append(specs, facingSocket("socket_"+s.ID, s.Position, forward))
+		}
+		if glbBytes, _, err = authorcrowd.UpsertSockets(glbBytes, specs); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {

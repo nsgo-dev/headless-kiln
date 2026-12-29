@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -165,11 +166,11 @@ func defineDungeon(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
 				return err
 			}
-			relGLB, err := filepath.Rel(filepath.Dir(sceneOut), out)
+			relGLB, err := climesh.SceneRef(sceneOut, out)
 			if err != nil {
-				relGLB = out
+				return err
 			}
-			yamlStr := scenespline.BuildDungeonSceneYAML(filepath.ToSlash(relGLB), meta)
+			yamlStr := scenespline.BuildDungeonSceneYAML(relGLB, meta)
 			if err := mediaexr.WriteFile(sceneOut, []byte(yamlStr)); err != nil {
 				return err
 			}
