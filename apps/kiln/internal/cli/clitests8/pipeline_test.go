@@ -242,8 +242,18 @@ func TestPipelineWarnings(t *testing.T) {
 	if code != clicore.ExitOK || len(lines) < 3 || !strings.HasPrefix(lines[0], "ran") || !strings.HasPrefix(lines[1], "    ") || !strings.Contains(lines[1], "cad-no-effect") {
 		t.Errorf("exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	if got := clicore.StepWarnings("kiln frames: a.png (1/8) 12 ms\nkiln fit: sweep 2  evals 3/9\nkiln tilemap: 3 wall cell(s) fit no tile\n"); len(got) != 1 || !strings.Contains(got[0], "tilemap") {
-		t.Errorf("warnings without progress lines: %q", got)
+
+	// Commands whose findings are their output list warnings on stdout, in text or in the -json document.
+	for _, asJSON := range []string{"", ", -json"} {
+		clitest1.WriteTestFile(t, "assets.pipeline.yaml", "steps:\n  nav:\n    command: navmesh\n    args: [plate.glb, -agent-height, 0, -engine, nsgo, -o, nav.json"+asJSON+"]\n    inputs: [plate.glb]\n    outputs: [nav.json]\n")
+		doc := buildPipeline(t, clicore.ExitOK)
+		if w := doc.Steps[0].Warnings; len(w) != 1 || !strings.Contains(w[0], "warning navmesh-nsgo: ") {
+			t.Errorf("kiln navmesh%s warns of an agent height of 0, the build reports %q", asJSON, w)
+		}
+	}
+	const progress = "kiln frames: a.png (1/8) 12 ms\nkiln fit: sweep 2  evals 3/9\nkiln tripo: task 1a running 40%\nnote: Godot has no hover pictures\n"
+	if got := clicore.StepWarnings("out.glb (warning light, 12 triangles)\n", progress+"kiln tilemap: 3 wall cell(s) fit no tile\n"); len(got) != 1 || !strings.Contains(got[0], "tilemap") {
+		t.Errorf("warnings without progress lines and notes: %q", got)
 	}
 }
 

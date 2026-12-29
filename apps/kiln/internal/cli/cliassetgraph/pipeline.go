@@ -368,7 +368,7 @@ func (b *pipelineBuild) runStep(idx int, s *clicore.PipelineStep, prev clicore.P
 	return o
 }
 
-// exec runs s's command: inside this process when the working directory is the pipeline's, else as a kiln process started there. It returns what a command that succeeded warned of on stderr.
+// exec runs s's command: inside this process when the working directory is the pipeline's, else as a kiln process started there. It returns what a command that succeeded warned of.
 func (b *pipelineBuild) exec(s *clicore.PipelineStep) ([]string, error) {
 	args := append(strings.Fields(s.Command), s.Args...)
 	var stdout, stderr []byte
@@ -387,7 +387,7 @@ func (b *pipelineBuild) exec(s *clicore.PipelineStep) ([]string, error) {
 		}
 	}
 	if code == clicore.ExitOK {
-		return clicore.StepWarnings(string(stderr)), nil
+		return clicore.StepWarnings(string(stdout), string(stderr)), nil
 	}
 	msg := clicore.LastLines(string(stderr), 8)
 	if msg == "" {

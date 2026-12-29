@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaflash"
 )
 
 // Image is one PNG to check and the sprites on it.
@@ -42,7 +43,7 @@ type atlas struct {
 	} `json:"frames"`
 }
 
-// Load reads what path names: a PNG, a sprite sheet's atlas JSON whose image it checks frame by frame, or a directory whose PNGs, at any depth and in lexical order, it checks each. A cell of non-zero size splits every PNG into a grid of cells of that size instead, leaving out the clear ones.
+// Load reads what path names: a PNG, a sprite sheet's atlas JSON whose image it checks frame by frame, or a directory whose PNGs, at any depth and in lexical order, it checks each, without the contact sheet and passes of a kiln frames directory. A cell of non-zero size splits every PNG into a grid of cells of that size instead, leaving out the clear ones.
 func Load(path string, cell image.Point) ([]Image, error) {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -50,6 +51,7 @@ func Load(path string, cell image.Point) ([]Image, error) {
 	}
 	if st.IsDir() {
 		var out []Image
+		skip := map[string]map[string]bool{}
 		err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -57,7 +59,11 @@ func Load(path string, cell image.Point) ([]Image, error) {
 			if d.IsDir() && p != path && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
-			if d.IsDir() || !strings.EqualFold(filepath.Ext(p), ".png") {
+			if d.IsDir() {
+				skip[p] = mediaflash.NotFrames(p)
+				return nil
+			}
+			if !strings.EqualFold(filepath.Ext(p), ".png") || skip[filepath.Dir(p)][d.Name()] {
 				return nil
 			}
 			im, err := loadPNG(p, cell)
