@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -84,6 +85,9 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !clicore.IsMeshModel(modelPath) && !climesh.IsVRM(modelPath) {
 			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm", modelPath)
+		}
+		if err := clikit.OnlyWith(fs, preview != "", "-preview", "size"); err != nil {
+			return err
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
 		if err != nil {

@@ -158,6 +158,9 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			name = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		}
 		wantPreview := previewPath != "" || gifPath != ""
+		if err := clikit.OnlyWith(fs, wantPreview, "-preview or -preview-gif", "preview-frames", "light-color", "light-z", "light-radius", "ambient", "occluder"); err != nil {
+			return err
+		}
 		if wantPreview {
 			if po.Frames < 1 || po.Frames > 64 {
 				return clicore.Usagef("-preview-frames must be between 1 and 64, got %d", po.Frames)
