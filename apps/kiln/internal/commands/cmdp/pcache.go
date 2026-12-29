@@ -209,18 +209,15 @@ func pcacheDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 // loadPcacheMesh loads the model or scene at in and collects its visible triangles.
 func loadPcacheMesh(in string, doc *PcacheResult) (*pointcache.Mesh, error) {
-	lower := strings.ToLower(in)
-	for _, suffix := range []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml"} {
-		if strings.HasSuffix(lower, suffix) {
-			return nil, clikit.Usagef("pcache reads models and scenes; export %s to a .glb first with kiln export", in)
-		}
+	if err := sceneclothedit1.ModelSourceError(in); err != nil {
+		return nil, err
 	}
 	var (
 		sc  *sceneclothedit1.Scene
 		ds  []diag.Diagnostic
 		err error
 	)
-	if ext := filepath.Ext(lower); ext == ".yaml" || ext == ".yml" {
+	if ext := strings.ToLower(filepath.Ext(in)); ext == ".yaml" || ext == ".yml" {
 		sc, ds, err = sceneclothedit1.Load(in, scenecore2.LoadOptions{})
 	} else {
 		abs, aerr := filepath.Abs(in)

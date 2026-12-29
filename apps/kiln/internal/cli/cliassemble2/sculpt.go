@@ -90,6 +90,10 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("sculpt takes one *.sculpt.yaml file, got %d arguments", len(args))
 		}
+		// A sculpt file may have any name but that of another kind of file, whose keys would all be called unknown.
+		if l := strings.ToLower(args[0]); clicore.IsCADFile(l) || clicore.IsAssemblyFile(l) || strings.HasSuffix(l, ".scene.yaml") || clicore.IsMeshModel(l) {
+			return clicore.Usagef("%q is not a sculpt file: kiln sculpt reads *.sculpt.yaml", args[0])
+		}
 		opts := clicore.SculptOptions{
 			Resolution: resolution, Smooth: smoothIters, Decimate: decimate, TargetTris: targetTris,
 			UnwrapUV: unwrapUV, Center: center, Ground: ground, NormalizeSize: normalizeSize,

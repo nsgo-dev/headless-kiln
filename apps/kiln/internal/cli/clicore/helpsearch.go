@@ -182,6 +182,9 @@ var helpTasks = []struct{ words, name string }{
 	{"glb obj", "export"},
 	{"glb fbx", "export"},
 	{"glb stl", "export"},
+	{"hex bolt", "cad"},
+	{"nut bolt", "cad"},
+	{"bolt thread", "cad"},
 	{"box", "cad"},
 	{"cube", "cad"},
 	{"cylinder", "cad"},
@@ -287,6 +290,13 @@ func NewHelpIndex(topics []HelpTopic) *HelpIndex {
 	x.said = NewSaidIndex(names)
 	x.length = float64(total) / float64(max(len(topics), 1))
 	return x
+}
+
+// Called reports whether a word of query is in the name of the topic at i or in one of its everyday phrases, rather than only in its summary or flags.
+func (x *HelpIndex) Called(i int, query string) bool {
+	return slices.ContainsFunc(helpWords(query), func(w string) bool {
+		return len(w) >= 3 && strings.Contains(x.docs[i].name, w) || x.said.HoldsAt(i, w)
+	})
 }
 
 // idf weighs the stem s by how few topics hold it.

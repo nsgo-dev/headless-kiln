@@ -83,12 +83,30 @@ type Scene struct {
 //  4. build: scenemodel.BuildWith; when an object fails, it is reported, left out, and the rest is built again, up to maxBuildAttempts times.
 //
 // The diagnostics are sorted. The error is non-nil only when the file cannot be read, or when nothing could be built (ErrNotBuilt); a Scene is returned in the second case too, for its diagnostics' context.
+//
+// A CAD, sculpt or assembly file is refused with the command that builds it: checked as a scene, every key it has would be called unknown.
 func Load(path string, o scenecore2.LoadOptions) (*Scene, []diag.Diagnostic, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := ModelSourceError(path); err != nil {
+		return nil, nil, err
+	}
 	return LoadBytes(path, data, o)
+}
+
+// ModelSourceError returns the usage error for a path named as a file kiln builds a model from, with the command that builds it, or nil for any other. A command that parses a scene file itself, rather than by Load, asks it first.
+func ModelSourceError(path string) error {
+	name := strings.ToLower(filepath.Base(path))
+	for _, f := range []struct{ kind, what, command string }{{"cad", "a CAD file", "cad"}, {"sculpt", "a sculpt file", "sculpt"}, {"assembly", "an assembly file", "assemble"}} {
+		for _, ext := range []string{".yaml", ".yml"} {
+			if suffix := "." + f.kind + ext; strings.HasSuffix(name, suffix) {
+				return diag.Usagef("%q is %s, not a scene or a model: build it first with kiln %s %s -o %s.glb", path, f.what, f.command, path, path[:len(path)-len(suffix)])
+			}
+		}
+	}
+	return nil
 }
 
 // LoadBytes parses, lints and builds an in-memory scene YAML document whose logical file path is path.

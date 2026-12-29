@@ -33,7 +33,7 @@ var RenderCommand = &cliassemble2.Command{
 	Name:    "render",
 	OutExts: []string{".png", ".hdr", ".exr", ""},
 	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
-	Summary: "Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG",
+	Summary: "Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG, with -passes also its depth, normal and other AOV passes",
 	Define:  defineRender,
 }
 

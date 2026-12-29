@@ -442,6 +442,19 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"把这张图去掉背景", []string{"texchroma"}},
 		{"把椅子降到地面", []string{"meshground"}},
 		{"缩小模型", []string{"pivot"}},
+		{"make a bolt with threads", []string{"cad"}},
+		{"hex bolt M8", []string{"cad"}},
+		{"nut and bolt", []string{"cad"}},
+		{"screw thread", []string{"cad"}},
+		{"threaded hole", []string{"cad"}},
+		{"螺丝", []string{"cad"}},
+		{"螺纹孔", []string{"cad"}},
+		{"depth map", []string{"render", "frames"}},
+		{"depth pass", []string{"render", "frames"}},
+		{"AOV", []string{"render", "frames"}},
+		{"深度图", []string{"render", "frames"}},
+		{"print the version", []string{"version"}},
+		{"查看版本", []string{"version"}},
 	} {
 		got := helpSearchMatches(t, c.task)
 		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {

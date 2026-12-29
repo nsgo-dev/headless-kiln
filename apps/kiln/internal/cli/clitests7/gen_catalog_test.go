@@ -428,6 +428,10 @@ func TestUnknownNameJSON(t *testing.T) {
 		{[]string{"meshbarel", "-json"}, "meshbarel", "", "gen mesh barrel", "did you mean kiln gen mesh barrel"},
 		{[]string{"turntabel", "-json"}, "turntabel", "", "turntable", "did you mean kiln turntable"},
 		{[]string{"decimate", "-json"}, "decimate", "", "meshdecimate", "kiln meshdecimate"},
+		{[]string{"build", "a.cad.yaml", "-json"}, "build", "", "cad", `unknown command "build"; did you mean kiln cad, kiln sculpt, kiln assemble?`},
+		// These words are in summaries and in no name or everyday phrase, so they suggest nothing.
+		{[]string{"provenance", "-json"}, "provenance", "", "", `unknown command "provenance"; find one with kiln help -search`},
+		{[]string{"sidecar", "-json"}, "sidecar", "", "", `unknown command "sidecar"; find one with kiln help -search`},
 		{[]string{"marble", "-json"}, "marble", "gen tex marble", "", "did you mean kiln gen tex marble?"},
 		{[]string{"help", "barrel", "-json"}, "help", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
 		{[]string{"help", "gen", "barrel", "-json"}, "help", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},

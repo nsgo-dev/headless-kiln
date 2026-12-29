@@ -295,6 +295,9 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 	if err != nil {
 		return err
 	}
+	if err := sceneclothedit1.ModelSourceError(in); err != nil {
+		return err
+	}
 	sdoc, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: in})
 	if err != nil {
 		return fmt.Errorf("snow: parse scene %s: %w", in, err)

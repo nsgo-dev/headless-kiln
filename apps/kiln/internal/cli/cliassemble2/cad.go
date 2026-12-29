@@ -42,7 +42,7 @@ import (
 var CadCommand = &Command{
 	Name:    "cad",
 	Args:    "<file.cad.yaml>",
-	Summary: "Build a watertight parametric hard-surface part or assembly from boxes, cylinders, cones, spheres and other shapes in a *.cad.yaml file, with booleans, bevels and patterns, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD",
+	Summary: "Build a watertight parametric hard-surface part or assembly from boxes, cylinders, cones, spheres, ISO screw threads, gears and other shapes in a *.cad.yaml file, with booleans, bevels and patterns, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD",
 	Define:  defineCAD,
 }
 
