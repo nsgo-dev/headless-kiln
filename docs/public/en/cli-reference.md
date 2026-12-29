@@ -8824,7 +8824,7 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 | `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
 | `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
 | `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-max-hull-verts N` | `64` | maximum vertices N of each convex hull for decompose mode (4-256; PhysX, Jolt and Bullet take 64) |
+| `-max-hull-verts N` | `64` | maximum vertices N of each convex hull for decompose mode, and for convex mode, which keeps every vertex unless this is given (4-256; PhysX, Jolt and Bullet take 64); a reduced hull lies inside the exact one |
 | `-max-hulls N` | `8` | maximum number of colliders N for decompose, oriented-boxes and capsules modes (1-64), of each part with -per-part |
 | `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), decompose (up to -max-hulls convex hulls that follow a concave mesh), boxes (greedy-merged voxel grid of axis-aligned boxes), oriented-boxes (up to -max-hulls boxes turned to fit the pieces of a concave mesh), capsules (up to -max-hulls capsules and spheres on those pieces), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX\_ as a convex mesh) or sphere (tight bounding sphere) |
 | `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
