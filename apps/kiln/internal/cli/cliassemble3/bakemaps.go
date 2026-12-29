@@ -636,6 +636,9 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if len(bakeRes.Sets) == 0 && bakeRes.Covered > 0 && doc.UVCoverage < clibakemaps.MinBakeUVCoverage {
 			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.LowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
 		}
+		if bakeRes.Covered > 0 && doc.RayHitRate < clibakemaps.MinBakeHitRate {
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.RaysMissed(doc.RayHitRate, doc.Misses, lowPath))
+		}
 
 		// writeMaps writes one map set's PNGs to -maps-dir as <prefix>_<map>.png.
 		writeMaps := func(prefix string, images map[string]*image.NRGBA, images16 map[string]*image.NRGBA64) (map[string]string, error) {
