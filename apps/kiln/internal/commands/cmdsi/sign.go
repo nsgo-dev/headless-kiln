@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 )
 
@@ -140,6 +141,15 @@ func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("-font: %v", err)
 			} else if st.IsDir() {
 				return clikit.Usagef("-font %s is not a font file", font)
+			}
+		}
+
+		for _, c := range []struct{ flag, value string }{{"bg-color", bgColor}, {"fg-color", fgColor}} {
+			if strings.TrimSpace(c.value) == "" {
+				continue
+			}
+			if _, err := scenescatter.ParseCurveColor(c.value); err != nil {
+				return clikit.Usagef("-%s must be #rrggbb, got %q", c.flag, c.value)
 			}
 		}
 

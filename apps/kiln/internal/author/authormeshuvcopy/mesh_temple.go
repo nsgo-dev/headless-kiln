@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -260,7 +261,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	stoneColor, err := mtmpParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: stone-color: %w", err)
+		return mtmpNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	rawRoof := strings.TrimSpace(opts.RoofColor)
@@ -269,7 +270,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	roofColor, err := mtmpParseHexRGBLinear(rawRoof)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: roof-color: %w", err)
+		return mtmpNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -278,7 +279,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	trimColor, err := mtmpParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: trim-color: %w", err)
+		return mtmpNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -287,7 +288,7 @@ func mtmpNormalizeOptions(opts MeshTempleOptions) (mtmpNormalizedOpts, error) {
 	}
 	accentColor, err := mtmpParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mtmpNormalizedOpts{}, fmt.Errorf("gen mesh temple: accent-color: %w", err)
+		return mtmpNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mtmpNormalizedOpts{

@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -1091,15 +1092,15 @@ func msgnBuild(opts msgnOptions) (*scenemodel.Built, msgnReport, error) {
 
 	armorLin, err := msgnParseHexLinear(opts.ArmorColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -armor-color: %w", err)
+		return nil, msgnReport{}, diag.Usagef("-armor-color: %v", err)
 	}
 	coilLin, err := msgnParseHexLinear(opts.CoilColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -coil-color: %w", err)
+		return nil, msgnReport{}, diag.Usagef("-coil-color: %v", err)
 	}
 	coreLin, err := msgnParseHexLinear(opts.CoreColor)
 	if err != nil {
-		return nil, msgnReport{}, fmt.Errorf("gen mesh shieldgen: -core-color: %w", err)
+		return nil, msgnReport{}, diag.Usagef("-core-color: %v", err)
 	}
 
 	var slots [msgnSlotCount]*msgnSubmesh

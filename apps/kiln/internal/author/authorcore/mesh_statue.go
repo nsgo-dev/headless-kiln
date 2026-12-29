@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -152,11 +153,11 @@ func msttSRGBToLinear(c float64) float64 {
 func msttParseHexColor(name, raw string) ([3]float32, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return [3]float32{}, fmt.Errorf("gen mesh statue: %s %q must be #RRGGBB", name, raw)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", name, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("gen mesh statue: invalid hex %s %q", name, raw)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", name, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

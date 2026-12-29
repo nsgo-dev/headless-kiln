@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -212,7 +213,7 @@ func mfntResolveOptions(opts MeshFountainOptions) (mfntResolvedOpts, error) {
 	}
 	stoneCol, stoneHex, err := mfntParseHexColor(stoneRaw, 1.0)
 	if err != nil {
-		return mfntResolvedOpts{}, fmt.Errorf("author: stone-color: %w", err)
+		return mfntResolvedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	waterRaw := strings.TrimSpace(opts.WaterColor)
@@ -221,7 +222,7 @@ func mfntResolveOptions(opts MeshFountainOptions) (mfntResolvedOpts, error) {
 	}
 	waterCol, waterHex, err := mfntParseHexColor(waterRaw, 0.72)
 	if err != nil {
-		return mfntResolvedOpts{}, fmt.Errorf("author: water-color: %w", err)
+		return mfntResolvedOpts{}, diag.Usagef("-water-color: %v", err)
 	}
 
 	accentRaw := strings.TrimSpace(opts.AccentColor)
@@ -230,7 +231,7 @@ func mfntResolveOptions(opts MeshFountainOptions) (mfntResolvedOpts, error) {
 	}
 	accentCol, accentHex, err := mfntParseHexColor(accentRaw, 1.0)
 	if err != nil {
-		return mfntResolvedOpts{}, fmt.Errorf("author: accent-color: %w", err)
+		return mfntResolvedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	seed := opts.Seed

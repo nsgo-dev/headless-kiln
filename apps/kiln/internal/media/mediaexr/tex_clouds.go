@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCloudsMode names a procedural cloud, smoke, or nebula synthesis mode.
@@ -300,7 +302,7 @@ func tcldResolve(opts TexCloudsOptions) (tcldParams, error) {
 	}
 	skyCol, err := tcldParseHexRGB(skyStr)
 	if err != nil {
-		return tcldParams{}, fmt.Errorf("media: sky: %w", err)
+		return tcldParams{}, diag.Usagef("-sky: %v", err)
 	}
 
 	cloudStr := strings.TrimSpace(opts.CloudColor)
@@ -309,7 +311,7 @@ func tcldResolve(opts TexCloudsOptions) (tcldParams, error) {
 	}
 	cloudCol, err := tcldParseHexRGB(cloudStr)
 	if err != nil {
-		return tcldParams{}, fmt.Errorf("media: cloud: %w", err)
+		return tcldParams{}, diag.Usagef("-cloud: %v", err)
 	}
 
 	shadowStr := strings.TrimSpace(opts.ShadowColor)
@@ -318,7 +320,7 @@ func tcldResolve(opts TexCloudsOptions) (tcldParams, error) {
 	}
 	shadowCol, err := tcldParseHexRGB(shadowStr)
 	if err != nil {
-		return tcldParams{}, fmt.Errorf("media: shadow: %w", err)
+		return tcldParams{}, diag.Usagef("-shadow: %v", err)
 	}
 
 	seed := opts.Seed

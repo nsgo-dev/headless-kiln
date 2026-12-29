@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -180,15 +181,15 @@ func mpgdNormalizeOptions(opts MeshPagodaOptions) (mpgdNormalizedOpts, error) {
 
 	wallCol, err := mpgdParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: wall-color: %w", err)
+		return mpgdNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 	roofCol, err := mpgdParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: roof-color: %w", err)
+		return mpgdNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 	trimCol, err := mpgdParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mpgdNormalizedOpts{}, fmt.Errorf("gen mesh pagoda: trim-color: %w", err)
+		return mpgdNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mpgdNormalizedOpts{

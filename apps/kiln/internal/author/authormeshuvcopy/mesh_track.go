@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -198,15 +199,15 @@ func mtrkNormalizeOptions(opts MeshTrackOptions) (mtrkNormalizedOpts, error) {
 
 	railCol, err := mtrkParseHexRGBLinear(railHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: rail-color: %w", err)
+		return mtrkNormalizedOpts{}, diag.Usagef("-rail-color: %v", err)
 	}
 	tieCol, err := mtrkParseHexRGBLinear(tieHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: tie-color: %w", err)
+		return mtrkNormalizedOpts{}, diag.Usagef("-tie-color: %v", err)
 	}
 	ballastCol, err := mtrkParseHexRGBLinear(ballastHex)
 	if err != nil {
-		return mtrkNormalizedOpts{}, fmt.Errorf("gen mesh track: ballast-color: %w", err)
+		return mtrkNormalizedOpts{}, diag.Usagef("-ballast-color: %v", err)
 	}
 
 	return mtrkNormalizedOpts{

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -241,7 +242,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	woodColor, err := mjbkParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: wood-color: %w", err)
+		return mjbkNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	chromeHex := strings.TrimSpace(opts.ChromeColor)
@@ -250,7 +251,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	chromeColor, err := mjbkParseHexRGBLinear(chromeHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: chrome-color: %w", err)
+		return mjbkNormalizedOpts{}, diag.Usagef("-chrome-color: %v", err)
 	}
 
 	grilleHex := strings.TrimSpace(opts.GrilleColor)
@@ -259,7 +260,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	grilleColor, err := mjbkParseHexRGBLinear(grilleHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: grille-color: %w", err)
+		return mjbkNormalizedOpts{}, diag.Usagef("-grille-color: %v", err)
 	}
 
 	neonAHex := strings.TrimSpace(opts.NeonAColor)
@@ -268,7 +269,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	neonAColor, err := mjbkParseHexRGBLinear(neonAHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: neon-a-color: %w", err)
+		return mjbkNormalizedOpts{}, diag.Usagef("-neon-a-color: %v", err)
 	}
 
 	neonBHex := strings.TrimSpace(opts.NeonBColor)
@@ -277,7 +278,7 @@ func mjbkNormalizeOptions(opts MeshJukeboxOptions) (mjbkNormalizedOpts, error) {
 	}
 	neonBColor, err := mjbkParseHexRGBLinear(neonBHex)
 	if err != nil {
-		return mjbkNormalizedOpts{}, fmt.Errorf("gen mesh jukebox: neon-b-color: %w", err)
+		return mjbkNormalizedOpts{}, diag.Usagef("-neon-b-color: %v", err)
 	}
 
 	return mjbkNormalizedOpts{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -280,7 +281,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	wallCol, err := mpstParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: wall-color: %w", err)
+		return mpstNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -289,7 +290,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	roofCol, err := mpstParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: roof-color: %w", err)
+		return mpstNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -298,7 +299,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	trimCol, err := mpstParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: trim-color: %w", err)
+		return mpstNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -307,7 +308,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	accentCol, err := mpstParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: accent-color: %w", err)
+		return mpstNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -316,7 +317,7 @@ func mpstNormalizeOptions(opts MeshPostofficeOptions) (mpstNormalizedOpts, error
 	}
 	glassCol, err := mpstParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mpstNormalizedOpts{}, fmt.Errorf("gen mesh postoffice: glass-color: %w", err)
+		return mpstNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	doorCol, _ := mpstParseHexRGBLinear(spec.doorHex)

@@ -11,6 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const (
@@ -164,7 +166,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	roadColor, err := mrodParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("road: color: %w", err)
+		return mrodNormalizedOpts{}, diag.Usagef("-color: %v", err)
 	}
 
 	hexCurb := strings.TrimSpace(opts.CurbColor)
@@ -173,7 +175,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	curbColor, err := mrodParseHexRGBLinear(hexCurb)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("road: curb-color: %w", err)
+		return mrodNormalizedOpts{}, diag.Usagef("-curb-color: %v", err)
 	}
 
 	minPts := 2

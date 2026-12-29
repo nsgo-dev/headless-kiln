@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -169,11 +170,11 @@ func GenerateTexHairCard(o TexHairCardOptions) (TexHairCardMaps, TexHairCardRepo
 	}
 	rr, rg, rb, err := ParseHexColor(o.RootColor)
 	if err != nil {
-		return TexHairCardMaps{}, TexHairCardReport{}, fmt.Errorf("root-color: %w", err)
+		return TexHairCardMaps{}, TexHairCardReport{}, diag.Usagef("-root-color: %v", err)
 	}
 	tr, tg, tb, err := ParseHexColor(o.TipColor)
 	if err != nil {
-		return TexHairCardMaps{}, TexHairCardReport{}, fmt.Errorf("tip-color: %w", err)
+		return TexHairCardMaps{}, TexHairCardReport{}, diag.Usagef("-tip-color: %v", err)
 	}
 	root := [3]float64{SrgbToLinear(rr), SrgbToLinear(rg), SrgbToLinear(rb)}
 	tip := [3]float64{SrgbToLinear(tr), SrgbToLinear(tg), SrgbToLinear(tb)}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -249,7 +250,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	hullColor, err := mychParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: hull-color: %w", err)
+		return mychNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	deckHex := strings.TrimSpace(opts.DeckColor)
@@ -258,7 +259,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	deckColor, err := mychParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: deck-color: %w", err)
+		return mychNormalizedOpts{}, diag.Usagef("-deck-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -267,7 +268,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	glassColor, err := mychParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: glass-color: %w", err)
+		return mychNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -276,7 +277,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	trimColor, err := mychParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: trim-color: %w", err)
+		return mychNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -285,7 +286,7 @@ func mychNormalizeOptions(opts MeshYachtOptions) (mychNormalizedOpts, error) {
 	}
 	accentColor, err := mychParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mychNormalizedOpts{}, fmt.Errorf("gen mesh yacht: accent-color: %w", err)
+		return mychNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	sailColor, err := mychParseHexRGBLinear(def.sailColor)

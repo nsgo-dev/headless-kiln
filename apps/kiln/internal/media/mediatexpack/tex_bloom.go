@@ -373,7 +373,7 @@ func tblmResolveOptions(opts TexBloomOptions) (tblmResolved, error) {
 
 	tintHex, tr, tg, tb, err := tblmParseHexColor(opts.Tint)
 	if err != nil {
-		return tblmResolved{}, err
+		return tblmResolved{}, diag.Usagef("-tint: %v", err)
 	}
 
 	return tblmResolved{

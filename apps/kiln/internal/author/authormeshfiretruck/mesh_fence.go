@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -125,7 +126,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	}
 	panelColor, err := mfncParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: panel-color: %w", err)
+		return mfncNormalizedOpts{}, diag.Usagef("-panel-color: %v", err)
 	}
 
 	rawPostColor := strings.TrimSpace(opts.PostColor)
@@ -134,7 +135,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	}
 	postColor, err := mfncParseHexRGBLinear(rawPostColor)
 	if err != nil {
-		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: post-color: %w", err)
+		return mfncNormalizedOpts{}, diag.Usagef("-post-color: %v", err)
 	}
 
 	return mfncNormalizedOpts{

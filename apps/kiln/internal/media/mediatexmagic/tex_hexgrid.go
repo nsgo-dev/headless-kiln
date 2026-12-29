@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -275,14 +276,14 @@ func thxgResolveParams(opts TexHexGridOptions) (thxgParams, error) {
 	if strings.TrimSpace(opts.LineColor) != "" {
 		parsed, err := thxgParseHex(opts.LineColor)
 		if err != nil {
-			return thxgParams{}, fmt.Errorf("gen tex hexgrid: line-color: %w", err)
+			return thxgParams{}, diag.Usagef("-line-color: %v", err)
 		}
 		lineCol = parsed
 	}
 	if strings.TrimSpace(opts.CellColor) != "" {
 		parsed, err := thxgParseHex(opts.CellColor)
 		if err != nil {
-			return thxgParams{}, fmt.Errorf("gen tex hexgrid: cell-color: %w", err)
+			return thxgParams{}, diag.Usagef("-cell-color: %v", err)
 		}
 		cellCol = parsed
 	}

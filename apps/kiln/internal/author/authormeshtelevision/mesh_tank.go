@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -178,7 +179,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	armorColor, err := mtnkParseHexRGBLinear(rawArmor)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: armor-color: %w", err)
+		return mtnkNormalizedOpts{}, diag.Usagef("-armor-color: %v", err)
 	}
 
 	rawTrack := strings.TrimSpace(opts.TrackColor)
@@ -187,7 +188,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	trackColor, err := mtnkParseHexRGBLinear(rawTrack)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: track-color: %w", err)
+		return mtnkNormalizedOpts{}, diag.Usagef("-track-color: %v", err)
 	}
 
 	rawGun := strings.TrimSpace(opts.GunColor)
@@ -196,7 +197,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	gunColor, err := mtnkParseHexRGBLinear(rawGun)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: gun-color: %w", err)
+		return mtnkNormalizedOpts{}, diag.Usagef("-gun-color: %v", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -205,7 +206,7 @@ func mtnkNormalizeOptions(opts MeshTankOptions) (mtnkNormalizedOpts, error) {
 	}
 	accentColor, err := mtnkParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mtnkNormalizedOpts{}, fmt.Errorf("gen mesh tank: accent-color: %w", err)
+		return mtnkNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mtnkNormalizedOpts{

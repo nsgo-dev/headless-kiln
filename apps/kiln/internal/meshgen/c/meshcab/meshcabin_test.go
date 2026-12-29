@@ -124,9 +124,9 @@ func TestMeshCabinCLIErrors(t *testing.T) {
 		{"depth too small", []string{"gen", "mesh", "cabin", "-o", outPath, "-depth", "1.0"}, ExitUsage},
 		{"height too small", []string{"gen", "mesh", "cabin", "-o", outPath, "-height", "1.0"}, ExitUsage},
 		{"bad style", []string{"gen", "mesh", "cabin", "-o", outPath, "-style", "igloo"}, ExitUsage},
-		{"bad wall color", []string{"gen", "mesh", "cabin", "-o", outPath, "-wall-color", "zzzz"}, ExitFailed},
-		{"bad roof color", []string{"gen", "mesh", "cabin", "-o", outPath, "-roof-color", "#12"}, ExitFailed},
-		{"bad window color", []string{"gen", "mesh", "cabin", "-o", outPath, "-window-color", "#XYZ123"}, ExitFailed},
+		{"bad wall color", []string{"gen", "mesh", "cabin", "-o", outPath, "-wall-color", "zzzz"}, ExitUsage},
+		{"bad roof color", []string{"gen", "mesh", "cabin", "-o", outPath, "-roof-color", "#12"}, ExitUsage},
+		{"bad window color", []string{"gen", "mesh", "cabin", "-o", outPath, "-window-color", "#XYZ123"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

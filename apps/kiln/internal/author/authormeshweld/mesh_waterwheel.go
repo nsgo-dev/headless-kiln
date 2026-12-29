@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -154,11 +155,11 @@ func mwwlNormalizeOptions(opts MeshWaterwheelOptions) (mwwlNormalizedOpts, error
 
 	woodCol, err := mwwlParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: wood-color: %w", err)
+		return mwwlNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 	metalCol, err := mwwlParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mwwlNormalizedOpts{}, fmt.Errorf("gen mesh waterwheel: metal-color: %w", err)
+		return mwwlNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	return mwwlNormalizedOpts{

@@ -112,7 +112,7 @@ func TestMeshBarrelCLIValidationErrors(t *testing.T) {
 		{"bulge too large", []string{"gen", "mesh", "barrel", "-bulge", "0.5", "-o", outPath}, ExitUsage},
 		{"hoops too many", []string{"gen", "mesh", "barrel", "-hoops", "20", "-o", outPath}, ExitUsage},
 		{"segments too few", []string{"gen", "mesh", "barrel", "-segments", "4", "-o", outPath}, ExitUsage},
-		{"bad body color", []string{"gen", "mesh", "barrel", "-body-color", "nope", "-o", outPath}, ExitFailed},
+		{"bad body color", []string{"gen", "mesh", "barrel", "-body-color", "nope", "-o", outPath}, ExitUsage},
 	}
 
 	for _, tc := range cases {

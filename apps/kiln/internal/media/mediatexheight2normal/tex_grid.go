@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -324,7 +325,7 @@ func tgrdGridResolve(opts TexGridOptions) (tgrdGridParams, error) {
 		}
 		bg, err = tgrdGridParseHex(bgStr)
 		if err != nil {
-			return tgrdGridParams{}, fmt.Errorf("media: bg: %w", err)
+			return tgrdGridParams{}, diag.Usagef("-bg-color: %v", err)
 		}
 	}
 
@@ -334,7 +335,7 @@ func tgrdGridResolve(opts TexGridOptions) (tgrdGridParams, error) {
 	}
 	major, err := tgrdGridParseHex(majorStr)
 	if err != nil {
-		return tgrdGridParams{}, fmt.Errorf("media: major: %w", err)
+		return tgrdGridParams{}, diag.Usagef("-major: %v", err)
 	}
 
 	minorStr := strings.TrimSpace(opts.MinorColor)
@@ -343,7 +344,7 @@ func tgrdGridResolve(opts TexGridOptions) (tgrdGridParams, error) {
 	}
 	minor, err := tgrdGridParseHex(minorStr)
 	if err != nil {
-		return tgrdGridParams{}, fmt.Errorf("media: minor: %w", err)
+		return tgrdGridParams{}, diag.Usagef("-minor: %v", err)
 	}
 
 	return tgrdGridParams{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -154,15 +155,15 @@ func mtnlNormalizeOptions(opts MeshTunnelOptions) (mtnlNormalizedOpts, error) {
 
 	wallCol, err := mtnlParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: wall-color: %w", err)
+		return mtnlNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 	ribCol, err := mtnlParseHexRGBLinear(ribHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: rib-color: %w", err)
+		return mtnlNormalizedOpts{}, diag.Usagef("-rib-color: %v", err)
 	}
 	glowCol, err := mtnlParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mtnlNormalizedOpts{}, fmt.Errorf("gen mesh tunnel: glow-color: %w", err)
+		return mtnlNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mtnlNormalizedOpts{

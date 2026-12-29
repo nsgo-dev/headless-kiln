@@ -115,10 +115,10 @@ func TestTexWarningStripeStylesCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
+	// Invalid hex color fails with ExitUsage and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "warning", "-style", "hazard", "-color1", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "tex", "warning", "-style", "hazard", "-color1", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid color exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {

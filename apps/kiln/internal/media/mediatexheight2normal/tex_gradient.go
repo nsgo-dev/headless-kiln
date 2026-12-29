@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -243,7 +244,7 @@ func GenerateTexGradient(opts TexGradientOptions) (*image.NRGBA, TexGradientRepo
 	}
 	stops, err := tgrdParseStops(stopsSpec)
 	if err != nil {
-		return nil, TexGradientReport{}, fmt.Errorf("media: stops: %w", err)
+		return nil, TexGradientReport{}, diag.Usagef("-stops: %v", err)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

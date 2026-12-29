@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -103,7 +104,7 @@ func mblcNormalizeOptions(opts MeshBalconyOptions) (mblcNormalizedOpts, error) {
 	}
 	deckColor, err := mblcParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: deck-color: %w", err)
+		return mblcNormalizedOpts{}, diag.Usagef("-deck-color: %v", err)
 	}
 
 	railHex := strings.TrimSpace(opts.RailColor)
@@ -112,7 +113,7 @@ func mblcNormalizeOptions(opts MeshBalconyOptions) (mblcNormalizedOpts, error) {
 	}
 	railColor, err := mblcParseHexRGBLinear(railHex)
 	if err != nil {
-		return mblcNormalizedOpts{}, fmt.Errorf("gen mesh balcony: rail-color: %w", err)
+		return mblcNormalizedOpts{}, diag.Usagef("-rail-color: %v", err)
 	}
 
 	return mblcNormalizedOpts{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -132,7 +133,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	bodyColor, bodyCanon, err := mphbParseHexColor(bodyHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: body-color: %w", err)
+		return mphbNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -141,7 +142,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	glassColor, glassCanon, err := mphbParseHexColor(glassHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: glass-color: %w", err)
+		return mphbNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -150,7 +151,7 @@ func mphbNormalizeOptions(opts MeshPhoneboothOptions) (mphbNormalizedOpts, error
 	}
 	glowColor, glowCanon, err := mphbParseHexColor(glowHex)
 	if err != nil {
-		return mphbNormalizedOpts{}, fmt.Errorf("gen mesh phonebooth: glow-color: %w", err)
+		return mphbNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mphbNormalizedOpts{

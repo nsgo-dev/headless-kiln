@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -203,7 +204,7 @@ func GenerateTexFoliageCard(opts TexFoliageCardOptions) (TexFoliageCardMaps, Tex
 	}
 	c1, c1Norm, err := tfgcParseHexColor(c1Str)
 	if err != nil {
-		return TexFoliageCardMaps{}, TexFoliageCardReport{}, fmt.Errorf("media: color1: %w", err)
+		return TexFoliageCardMaps{}, TexFoliageCardReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Str := strings.TrimSpace(opts.Color2)
@@ -212,7 +213,7 @@ func GenerateTexFoliageCard(opts TexFoliageCardOptions) (TexFoliageCardMaps, Tex
 	}
 	c2, c2Norm, err := tfgcParseHexColor(c2Str)
 	if err != nil {
-		return TexFoliageCardMaps{}, TexFoliageCardReport{}, fmt.Errorf("media: color2: %w", err)
+		return TexFoliageCardMaps{}, TexFoliageCardReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	stemStr := strings.TrimSpace(opts.StemColor)
@@ -221,7 +222,7 @@ func GenerateTexFoliageCard(opts TexFoliageCardOptions) (TexFoliageCardMaps, Tex
 	}
 	stemCol, stemNorm, err := tfgcParseHexColor(stemStr)
 	if err != nil {
-		return TexFoliageCardMaps{}, TexFoliageCardReport{}, fmt.Errorf("media: stem-color: %w", err)
+		return TexFoliageCardMaps{}, TexFoliageCardReport{}, diag.Usagef("-stem-color: %v", err)
 	}
 
 	pal := tfgcPalette{

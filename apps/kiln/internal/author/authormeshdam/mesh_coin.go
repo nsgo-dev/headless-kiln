@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -121,7 +122,7 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 	}
 	metalColor, err := mcinParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: metal-color: %w", err)
+		return mcinNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -130,7 +131,7 @@ func mcinNormalizeOptions(opts MeshCoinOptions) (mcinNormalizedOpts, error) {
 	}
 	accentColor, err := mcinParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mcinNormalizedOpts{}, fmt.Errorf("gen mesh coin: accent-color: %w", err)
+		return mcinNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mcinNormalizedOpts{

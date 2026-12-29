@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -178,7 +179,7 @@ func mswgNormalizeOptions(opts MeshSwingOptions) (mswgNormalizedOpts, error) {
 	}
 	frameRGB, err := mswgParseHexColor(frameHex)
 	if err != nil {
-		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: frame-color: %w", err)
+		return mswgNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	seatHex := strings.TrimSpace(opts.SeatColor)
@@ -187,7 +188,7 @@ func mswgNormalizeOptions(opts MeshSwingOptions) (mswgNormalizedOpts, error) {
 	}
 	seatRGB, err := mswgParseHexColor(seatHex)
 	if err != nil {
-		return mswgNormalizedOpts{}, fmt.Errorf("gen mesh swing: seat-color: %w", err)
+		return mswgNormalizedOpts{}, diag.Usagef("-seat-color: %v", err)
 	}
 
 	hwRGB, _ := mswgParseHexColor(preset.hwHex)

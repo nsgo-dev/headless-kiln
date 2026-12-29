@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -363,7 +364,7 @@ func ttilResolveParams(opts TexTileOptions) (ttilParams, error) {
 	}
 	tileRGB, err := ttilParseHexRGB(tileHex)
 	if err != nil {
-		return ttilParams{}, fmt.Errorf("media: tile-color: %w", err)
+		return ttilParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	var altRGB [3]float64
@@ -382,7 +383,7 @@ func ttilResolveParams(opts TexTileOptions) (ttilParams, error) {
 	}
 	groutRGB, err := ttilParseHexRGB(groutHex)
 	if err != nil {
-		return ttilParams{}, fmt.Errorf("media: grout-color: %w", err)
+		return ttilParams{}, diag.Usagef("-grout-color: %v", err)
 	}
 
 	minDim := float64(w)

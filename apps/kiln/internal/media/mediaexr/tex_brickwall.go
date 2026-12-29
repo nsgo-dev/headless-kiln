@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexBrickWallBond names a seamless masonry bond pattern.
@@ -361,7 +363,7 @@ func tbkwValidateParams(opts TexBrickWallOptions) (tbkwParams, error) {
 	}
 	col1, err := tbkwParseHexRGB(col1Str)
 	if err != nil {
-		return tbkwParams{}, fmt.Errorf("media: -color1: %w", err)
+		return tbkwParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	col2Str := strings.TrimSpace(opts.Color2)
@@ -370,7 +372,7 @@ func tbkwValidateParams(opts TexBrickWallOptions) (tbkwParams, error) {
 	}
 	col2, err := tbkwParseHexRGB(col2Str)
 	if err != nil {
-		return tbkwParams{}, fmt.Errorf("media: -color2: %w", err)
+		return tbkwParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	mortarStr := strings.TrimSpace(opts.MortarColor)
@@ -379,7 +381,7 @@ func tbkwValidateParams(opts TexBrickWallOptions) (tbkwParams, error) {
 	}
 	mortarCol, err := tbkwParseHexRGB(mortarStr)
 	if err != nil {
-		return tbkwParams{}, fmt.Errorf("media: -mortar-color: %w", err)
+		return tbkwParams{}, diag.Usagef("-mortar-color: %v", err)
 	}
 
 	p := tbkwParams{

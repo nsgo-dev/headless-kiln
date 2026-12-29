@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -130,7 +131,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	stoneColor, err := mfplParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: stone-color: %w", err)
+		return mfplNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -139,7 +140,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	trimColor, err := mfplParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: trim-color: %w", err)
+		return mfplNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	fireHex := strings.TrimSpace(opts.FireColor)
@@ -148,7 +149,7 @@ func mfplNormalizeOptions(opts MeshFireplaceOptions) (mfplNormalizedOpts, error)
 	}
 	fireColor, err := mfplParseHexRGBLinear(fireHex)
 	if err != nil {
-		return mfplNormalizedOpts{}, fmt.Errorf("gen mesh fireplace: fire-color: %w", err)
+		return mfplNormalizedOpts{}, diag.Usagef("-fire-color: %v", err)
 	}
 
 	return mfplNormalizedOpts{

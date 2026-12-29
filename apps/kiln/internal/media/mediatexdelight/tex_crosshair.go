@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -129,7 +130,7 @@ func TexCrosshair(opts TexCrosshairOptions) (*image.NRGBA, TexCrosshairReport, e
 	}
 	fillRGB, normColor, err := tcrhParseHexRGB(colorStr)
 	if err != nil {
-		return nil, TexCrosshairReport{}, fmt.Errorf("media: color: %w", err)
+		return nil, TexCrosshairReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	outlineColorStr := strings.TrimSpace(opts.OutlineColor)
@@ -138,7 +139,7 @@ func TexCrosshair(opts TexCrosshairOptions) (*image.NRGBA, TexCrosshairReport, e
 	}
 	outRGB, normOutColor, err := tcrhParseHexRGB(outlineColorStr)
 	if err != nil {
-		return nil, TexCrosshairReport{}, fmt.Errorf("media: outline-color: %w", err)
+		return nil, TexCrosshairReport{}, diag.Usagef("-outline-color: %v", err)
 	}
 
 	if math.IsNaN(opts.Thickness) || math.IsInf(opts.Thickness, 0) || opts.Thickness <= 0 {

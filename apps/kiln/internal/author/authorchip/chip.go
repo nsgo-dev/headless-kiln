@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -237,7 +238,7 @@ func (o *Options) Validate() error {
 	}
 	if c := o.ChipColor; c != "auto" && c != "none" {
 		if _, err := authormeshislands.ParseBooleanHexColor(c); err != nil {
-			return fmt.Errorf("chip color: want auto, none or #rrggbb: %w", err)
+			return diag.Usagef("-chip-color must be auto, none or #rrggbb, got %q", c)
 		}
 	}
 	return nil

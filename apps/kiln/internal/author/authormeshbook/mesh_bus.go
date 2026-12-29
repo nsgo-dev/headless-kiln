@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -120,19 +121,19 @@ func mbusStyleDefaults(style string) (length float64, bodyHex, glassHex, trimHex
 func mbusParseHexColor(raw, field string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: %s %q must be #RRGGBB", field, raw)
+		return "", math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return "", math3d.Vec4{}, fmt.Errorf("gen mesh bus: invalid hex %s %q: %w", field, raw, err)
+		return "", math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,

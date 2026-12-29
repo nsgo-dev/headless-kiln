@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -477,7 +478,7 @@ func ResolveMaterialPreset(preset MaterialPreset, adj MaterialAdjustOptions) (sc
 	if strings.TrimSpace(adj.Tint) != "" {
 		tr, tg, tb, ta, hasA, err := scenelod.ParseHexColorRGBA(adj.Tint)
 		if err != nil {
-			return scenemodel.Material{}, fmt.Errorf("tint: %w", err)
+			return scenemodel.Material{}, diag.Usagef("-tint: %v", err)
 		}
 		r = authormorph.Clamp01(r * srgbChannelToLinear(tr))
 		g = authormorph.Clamp01(g * srgbChannelToLinear(tg))

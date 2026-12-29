@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCeramicStyle names a seamless procedural glazed ceramic tile pattern.
@@ -328,7 +330,7 @@ func tcrmValidateParams(opts TexCeramicOptions) (tcrmParams, error) {
 	}
 	col1, err := tcrmParseHexRGB(col1Str)
 	if err != nil {
-		return tcrmParams{}, fmt.Errorf("media: -color1: %w", err)
+		return tcrmParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	col2Str := strings.TrimSpace(opts.Color2)
@@ -337,7 +339,7 @@ func tcrmValidateParams(opts TexCeramicOptions) (tcrmParams, error) {
 	}
 	col2, err := tcrmParseHexRGB(col2Str)
 	if err != nil {
-		return tcrmParams{}, fmt.Errorf("media: -color2: %w", err)
+		return tcrmParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	groutStr := strings.TrimSpace(opts.GroutColor)
@@ -346,7 +348,7 @@ func tcrmValidateParams(opts TexCeramicOptions) (tcrmParams, error) {
 	}
 	groutCol, err := tcrmParseHexRGB(groutStr)
 	if err != nil {
-		return tcrmParams{}, fmt.Errorf("media: -grout-color: %w", err)
+		return tcrmParams{}, diag.Usagef("-grout-color: %v", err)
 	}
 
 	return tcrmParams{

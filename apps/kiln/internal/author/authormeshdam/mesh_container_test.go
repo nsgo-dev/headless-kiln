@@ -267,8 +267,9 @@ func TestMeshContainerValidationErrors(t *testing.T) {
 			if err == nil {
 				t.Fatalf("%s: expected error, got nil", tc.name)
 			}
-			if !strings.HasPrefix(err.Error(), "gen mesh container:") {
-				t.Fatalf("%s: expected gen mesh container: prefix, got %q", tc.name, err.Error())
+			// A malformed color is a wrong call, whose error starts with the flag.
+			if !strings.HasPrefix(err.Error(), "gen mesh container:") && !(strings.HasSuffix(tc.name, "color") && strings.HasPrefix(err.Error(), "-")) {
+				t.Fatalf("%s: expected gen mesh container: prefix, or the flag for a color, got %q", tc.name, err.Error())
 			}
 		})
 	}

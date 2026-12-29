@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -199,7 +200,7 @@ func mhngNormalizeOptions(opts MeshHangarOptions) (mhngNormalizedOpts, error) {
 		}
 		lin, canon, err := mhngParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, "", fmt.Errorf("gen mesh hangar: %s: %w", flagName, err)
+			return [3]float64{}, "", diag.Usagef("-%s: %v", flagName, err)
 		}
 		return lin, canon, nil
 	}

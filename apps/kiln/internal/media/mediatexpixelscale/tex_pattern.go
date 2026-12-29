@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -187,7 +188,7 @@ func GenerateTexPattern(opts TexPatternOptions) (albedo, height *image.NRGBA, re
 	}
 	colA, err := tpatParseHexRGB(colAStr)
 	if err != nil {
-		return nil, nil, TexPatternReport{}, fmt.Errorf("media: color-a: %w", err)
+		return nil, nil, TexPatternReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	colBStr := strings.TrimSpace(opts.ColorB)
@@ -196,7 +197,7 @@ func GenerateTexPattern(opts TexPatternOptions) (albedo, height *image.NRGBA, re
 	}
 	colB, err := tpatParseHexRGB(colBStr)
 	if err != nil {
-		return nil, nil, TexPatternReport{}, fmt.Errorf("media: color-b: %w", err)
+		return nil, nil, TexPatternReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	groutColStr := strings.TrimSpace(opts.GroutColor)
@@ -205,7 +206,7 @@ func GenerateTexPattern(opts TexPatternOptions) (albedo, height *image.NRGBA, re
 	}
 	groutCol, err := tpatParseHexRGB(groutColStr)
 	if err != nil {
-		return nil, nil, TexPatternReport{}, fmt.Errorf("media: grout-color: %w", err)
+		return nil, nil, TexPatternReport{}, diag.Usagef("-grout-color: %v", err)
 	}
 
 	albedo = image.NewNRGBA(image.Rect(0, 0, w, h))

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -131,11 +132,11 @@ func mbrcNormalizeOptions(opts MeshBarricadeOptions) (mbrcNormalizedOpts, error)
 
 	bodyLin, bodyNorm, err := mbrcParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: body color: %w", err)
+		return mbrcNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	accentLin, accentNorm, err := mbrcParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mbrcNormalizedOpts{}, fmt.Errorf("gen mesh barricade: accent color: %w", err)
+		return mbrcNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mbrcNormalizedOpts{

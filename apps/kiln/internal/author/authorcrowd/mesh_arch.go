@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -131,7 +132,7 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	}
 	bodyRGB, err := marcParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: body-color: %w", err)
+		return marcNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -140,7 +141,7 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	}
 	trimRGB, err := marcParseHexRGBLinear(trimHex)
 	if err != nil {
-		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: trim-color: %w", err)
+		return marcNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return marcNormalizedOpts{

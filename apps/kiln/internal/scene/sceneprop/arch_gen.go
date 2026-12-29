@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -271,7 +272,7 @@ func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
 	}
 	wallCol, err := scenescatter.ParseCurveColor(wallColStr)
 	if err != nil {
-		return resolvedArchSpec{}, fmt.Errorf("scene: wall-color: %w", err)
+		return resolvedArchSpec{}, diag.Usagef("-wall-color: %v", err)
 	}
 
 	trimColStr := strings.TrimSpace(spec.TrimColor)
@@ -280,7 +281,7 @@ func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
 	}
 	trimCol, err := scenescatter.ParseCurveColor(trimColStr)
 	if err != nil {
-		return resolvedArchSpec{}, fmt.Errorf("scene: trim-color: %w", err)
+		return resolvedArchSpec{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	floorColStr := strings.TrimSpace(spec.FloorColor)
@@ -289,7 +290,7 @@ func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
 	}
 	floorCol, err := scenescatter.ParseCurveColor(floorColStr)
 	if err != nil {
-		return resolvedArchSpec{}, fmt.Errorf("scene: floor-color: %w", err)
+		return resolvedArchSpec{}, diag.Usagef("-floor-color: %v", err)
 	}
 
 	return resolvedArchSpec{

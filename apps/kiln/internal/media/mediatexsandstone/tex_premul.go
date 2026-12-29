@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -356,7 +357,7 @@ func tprmParseHexColor(raw string) (uint8, uint8, uint8, error) {
 	}
 	v, err := strconv.ParseUint(s[1:], 16, 32)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("media: invalid bg-color %q: %w", raw, err)
+		return 0, 0, 0, diag.Usagef("-bg-color: %v", err)
 	}
 	return uint8((v >> 16) & 0xff), uint8((v >> 8) & 0xff), uint8(v & 0xff), nil
 }

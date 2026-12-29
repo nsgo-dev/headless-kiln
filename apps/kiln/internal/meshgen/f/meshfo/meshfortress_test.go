@@ -106,7 +106,7 @@ func TestMeshFortressCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "fortress", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "fortress", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad wall-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

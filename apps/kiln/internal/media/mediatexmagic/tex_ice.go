@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -292,7 +293,7 @@ func ticeResolve(opts TexIceOptions) (ticeParams, error) {
 	}
 	depthCol, err := ticeParseHexRGB(depthStr)
 	if err != nil {
-		return ticeParams{}, fmt.Errorf("media: depth-color: %w", err)
+		return ticeParams{}, diag.Usagef("-depth-color: %v", err)
 	}
 
 	surfaceStr := strings.TrimSpace(opts.SurfaceColor)
@@ -301,7 +302,7 @@ func ticeResolve(opts TexIceOptions) (ticeParams, error) {
 	}
 	surfaceCol, err := ticeParseHexRGB(surfaceStr)
 	if err != nil {
-		return ticeParams{}, fmt.Errorf("media: surface-color: %w", err)
+		return ticeParams{}, diag.Usagef("-surface-color: %v", err)
 	}
 
 	seed := opts.Seed

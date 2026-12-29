@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -249,7 +250,7 @@ func GenerateTexVoronoi(opts TexVoronoiOptions) (*image.NRGBA, TexVoronoiReport,
 	}
 	colA, err := tvorParseHexRGB(colAStr)
 	if err != nil {
-		return nil, TexVoronoiReport{}, fmt.Errorf("media: color-a: %w", err)
+		return nil, TexVoronoiReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	colBStr := strings.TrimSpace(opts.ColorB)
@@ -258,7 +259,7 @@ func GenerateTexVoronoi(opts TexVoronoiOptions) (*image.NRGBA, TexVoronoiReport,
 	}
 	colB, err := tvorParseHexRGB(colBStr)
 	if err != nil {
-		return nil, TexVoronoiReport{}, fmt.Errorf("media: color-b: %w", err)
+		return nil, TexVoronoiReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	octaves := opts.Octaves

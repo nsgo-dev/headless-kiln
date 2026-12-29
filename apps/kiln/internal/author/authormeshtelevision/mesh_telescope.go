@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -142,7 +143,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	tubeColor, tubeCanonHex, err := mtlsParseHexColor(tubeHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid tube-color %q: %w", opts.TubeColor, err)
+		return mtlsNormalizedOpts{}, diag.Usagef("-tube-color: %v", err)
 	}
 
 	standHex := strings.TrimSpace(opts.StandColor)
@@ -151,7 +152,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	standColor, standCanonHex, err := mtlsParseHexColor(standHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid stand-color %q: %w", opts.StandColor, err)
+		return mtlsNormalizedOpts{}, diag.Usagef("-stand-color: %v", err)
 	}
 
 	lensHex := strings.TrimSpace(opts.LensColor)
@@ -160,7 +161,7 @@ func mtlsNormalizeOptions(opts MeshTelescopeOptions) (mtlsNormalizedOpts, error)
 	}
 	lensColor, lensCanonHex, err := mtlsParseHexColor(lensHex)
 	if err != nil {
-		return mtlsNormalizedOpts{}, fmt.Errorf("gen mesh telescope: invalid lens-color %q: %w", opts.LensColor, err)
+		return mtlsNormalizedOpts{}, diag.Usagef("-lens-color: %v", err)
 	}
 
 	return mtlsNormalizedOpts{

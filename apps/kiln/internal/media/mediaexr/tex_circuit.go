@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCircuitPreset names a built-in PCB / sci-fi circuit palette preset.
@@ -597,21 +599,21 @@ func tcrcResolve(opts TexCircuitOptions) (tcrcParams, error) {
 	if strings.TrimSpace(opts.BgColor) != "" {
 		c, err := tcrcParseHex(opts.BgColor)
 		if err != nil {
-			return tcrcParams{}, fmt.Errorf("media: invalid bg color: %w", err)
+			return tcrcParams{}, diag.Usagef("-bg-color: %v", err)
 		}
 		pal.bg = c
 	}
 	if strings.TrimSpace(opts.TraceColor) != "" {
 		c, err := tcrcParseHex(opts.TraceColor)
 		if err != nil {
-			return tcrcParams{}, fmt.Errorf("media: invalid trace color: %w", err)
+			return tcrcParams{}, diag.Usagef("-trace-color: %v", err)
 		}
 		pal.trace = c
 	}
 	if strings.TrimSpace(opts.PadColor) != "" {
 		c, err := tcrcParseHex(opts.PadColor)
 		if err != nil {
-			return tcrcParams{}, fmt.Errorf("media: invalid pad color: %w", err)
+			return tcrcParams{}, diag.Usagef("-pad-color: %v", err)
 		}
 		pal.pad = c
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -132,7 +133,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	frameColor, frameCanon, err := mbstParseHexColor(frameHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid frame-color %q: %w", opts.FrameColor, err)
+		return mbstNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -141,7 +142,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	roofColor, roofCanon, err := mbstParseHexColor(roofHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid roof-color %q: %w", opts.RoofColor, err)
+		return mbstNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -150,7 +151,7 @@ func mbstNormalizeOptions(opts MeshBusstopOptions) (mbstNormalizedOpts, error) {
 	}
 	glowColor, glowCanon, err := mbstParseHexColor(glowHex)
 	if err != nil {
-		return mbstNormalizedOpts{}, fmt.Errorf("gen mesh busstop: invalid glow-color %q: %w", opts.GlowColor, err)
+		return mbstNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mbstNormalizedOpts{

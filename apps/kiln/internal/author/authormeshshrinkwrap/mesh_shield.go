@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -138,7 +139,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	faceColor, err := mshlParseHexRGBLinear(faceHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: face-color: %w", err)
+		return mshlNormalizedOpts{}, diag.Usagef("-face-color: %v", err)
 	}
 
 	rimHex := strings.TrimSpace(opts.RimColor)
@@ -147,7 +148,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	rimColor, err := mshlParseHexRGBLinear(rimHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: rim-color: %w", err)
+		return mshlNormalizedOpts{}, diag.Usagef("-rim-color: %v", err)
 	}
 
 	gripHex := strings.TrimSpace(opts.GripColor)
@@ -156,7 +157,7 @@ func mshlNormalizeOptions(opts MeshShieldOptions) (mshlNormalizedOpts, error) {
 	}
 	gripColor, err := mshlParseHexRGBLinear(gripHex)
 	if err != nil {
-		return mshlNormalizedOpts{}, fmt.Errorf("gen mesh shield: grip-color: %w", err)
+		return mshlNormalizedOpts{}, diag.Usagef("-grip-color: %v", err)
 	}
 
 	return mshlNormalizedOpts{

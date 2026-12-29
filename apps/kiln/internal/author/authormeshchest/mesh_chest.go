@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -189,15 +190,15 @@ func mchsNormalizeOptions(opts MeshChestOptions) (mchsNormalizedOpts, error) {
 
 	bodyRGB, err := mchsParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: body-color: %w", err)
+		return mchsNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	trimRGB, err := mchsParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: trim-color: %w", err)
+		return mchsNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 	lockRGB, err := mchsParseHexRGBLinear(lockHex)
 	if err != nil {
-		return mchsNormalizedOpts{}, fmt.Errorf("gen mesh chest: lock-color: %w", err)
+		return mchsNormalizedOpts{}, diag.Usagef("-lock-color: %v", err)
 	}
 
 	makeMat := func(spec mchsMatSpec, rgb [3]float64) scenemodel.Material {

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -158,7 +159,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	bodyColor, err := mktnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: body-color: %w", err)
+		return mktnNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	topHex := strings.TrimSpace(opts.TopColor)
@@ -167,7 +168,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	topColor, err := mktnParseHexRGBLinear(topHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: top-color: %w", err)
+		return mktnNormalizedOpts{}, diag.Usagef("-top-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -176,7 +177,7 @@ func mktnNormalizeOptions(opts MeshKitchenOptions) (mktnNormalizedOpts, error) {
 	}
 	metalColor, err := mktnParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mktnNormalizedOpts{}, fmt.Errorf("gen mesh kitchen: metal-color: %w", err)
+		return mktnNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	return mktnNormalizedOpts{

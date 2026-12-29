@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -318,7 +319,7 @@ func resolveRockSpec(spec RockSpec) (resolvedRockSpec, error) {
 		col = cfg.baseColor
 	}
 	if _, err := scenescatter.ParseCurveColor(col); err != nil {
-		return resolvedRockSpec{}, fmt.Errorf("rock color: %w", err)
+		return resolvedRockSpec{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	return resolvedRockSpec{

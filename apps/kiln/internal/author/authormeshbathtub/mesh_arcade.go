@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -116,7 +117,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	bodyColor, err := macdParseHexRGBLinear(rawBody)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: body-color: %w", err)
+		return macdNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -125,7 +126,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	trimColor, err := macdParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: trim-color: %w", err)
+		return macdNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawScreen := strings.TrimSpace(opts.ScreenColor)
@@ -134,7 +135,7 @@ func macdNormalizeOptions(opts MeshArcadeOptions) (macdNormalizedOpts, error) {
 	}
 	screenColor, err := macdParseHexRGBLinear(rawScreen)
 	if err != nil {
-		return macdNormalizedOpts{}, fmt.Errorf("gen mesh arcade: screen-color: %w", err)
+		return macdNormalizedOpts{}, diag.Usagef("-screen-color: %v", err)
 	}
 
 	return macdNormalizedOpts{

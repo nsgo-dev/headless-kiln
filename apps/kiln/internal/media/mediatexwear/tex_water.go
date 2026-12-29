@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -289,7 +290,7 @@ func twtrResolve(opts TexWaterOptions) (twtrParams, error) {
 	}
 	deepColor, err := twtrParseHexRGB(deepStr)
 	if err != nil {
-		return twtrParams{}, fmt.Errorf("media: deep-color: %w", err)
+		return twtrParams{}, diag.Usagef("-deep-color: %v", err)
 	}
 
 	shallowStr := strings.TrimSpace(opts.ShallowColor)
@@ -298,7 +299,7 @@ func twtrResolve(opts TexWaterOptions) (twtrParams, error) {
 	}
 	shallowColor, err := twtrParseHexRGB(shallowStr)
 	if err != nil {
-		return twtrParams{}, fmt.Errorf("media: shallow-color: %w", err)
+		return twtrParams{}, diag.Usagef("-shallow-color: %v", err)
 	}
 
 	seed := opts.Seed

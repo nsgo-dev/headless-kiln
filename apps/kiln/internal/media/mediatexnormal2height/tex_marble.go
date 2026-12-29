@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -326,7 +327,7 @@ func tmrbResolve(opts TexMarbleOptions) (tmrbParams, error) {
 	if strings.TrimSpace(opts.BaseColor) != "" {
 		c, err := tmrbParseHexRGB(opts.BaseColor)
 		if err != nil {
-			return tmrbParams{}, fmt.Errorf("media: base color: %w", err)
+			return tmrbParams{}, diag.Usagef("-base: %v", err)
 		}
 		pal.base = c
 		pal.secondary = tmrbMixRGB(c, pal.vein, 0.14)
@@ -334,7 +335,7 @@ func tmrbResolve(opts TexMarbleOptions) (tmrbParams, error) {
 	if strings.TrimSpace(opts.VeinColor) != "" {
 		c, err := tmrbParseHexRGB(opts.VeinColor)
 		if err != nil {
-			return tmrbParams{}, fmt.Errorf("media: vein color: %w", err)
+			return tmrbParams{}, diag.Usagef("-vein: %v", err)
 		}
 		pal.vein = c
 		pal.accent = tmrbMixRGB(c, pal.base, 0.35)

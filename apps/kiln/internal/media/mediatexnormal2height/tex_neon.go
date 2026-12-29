@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -375,14 +376,14 @@ func tnonResolve(opts TexNeonOptions) (tnonParams, error) {
 	if strings.TrimSpace(opts.PrimaryColor) != "" {
 		c, err := tnonParseHexRGB(opts.PrimaryColor)
 		if err != nil {
-			return tnonParams{}, fmt.Errorf("media: primary color: %w", err)
+			return tnonParams{}, diag.Usagef("-primary: %v", err)
 		}
 		primary = c
 	}
 	if strings.TrimSpace(opts.SecondaryColor) != "" {
 		c, err := tnonParseHexRGB(opts.SecondaryColor)
 		if err != nil {
-			return tnonParams{}, fmt.Errorf("media: secondary color: %w", err)
+			return tnonParams{}, diag.Usagef("-secondary: %v", err)
 		}
 		secondary = c
 	}

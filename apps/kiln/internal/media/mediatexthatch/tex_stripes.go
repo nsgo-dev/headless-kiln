@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -323,7 +324,7 @@ func tstrResolve(opts TexStripesOptions) (tstrParams, error) {
 	}
 	colA, err := tstrParseHex(colAStr)
 	if err != nil {
-		return tstrParams{}, fmt.Errorf("media: color-a: %w", err)
+		return tstrParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	var colB tstrRGBA
@@ -336,7 +337,7 @@ func tstrResolve(opts TexStripesOptions) (tstrParams, error) {
 		}
 		colB, err = tstrParseHex(colBStr)
 		if err != nil {
-			return tstrParams{}, fmt.Errorf("media: color-b: %w", err)
+			return tstrParams{}, diag.Usagef("-color2: %v", err)
 		}
 	}
 

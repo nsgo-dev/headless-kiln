@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -166,7 +167,7 @@ func mstdNormalizeOptions(opts MeshStadiumOptions) (mstdNormalizedOpts, error) {
 		}
 		c, err := mstdParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh stadium: %s: %w", name, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", name, err)
 		}
 		return c, nil
 	}

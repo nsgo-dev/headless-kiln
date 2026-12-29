@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -427,7 +428,7 @@ func tdrtResolveParams(opts TexDirtOptions) (tdrtParams, error) {
 	}
 	c1, err := tdrtParseHexRGB(c1Str)
 	if err != nil {
-		return tdrtParams{}, fmt.Errorf("media: color1: %w", err)
+		return tdrtParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Str := opts.Color2
@@ -436,7 +437,7 @@ func tdrtResolveParams(opts TexDirtOptions) (tdrtParams, error) {
 	}
 	c2, err := tdrtParseHexRGB(c2Str)
 	if err != nil {
-		return tdrtParams{}, fmt.Errorf("media: color2: %w", err)
+		return tdrtParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	baseP := max(1, int(math.Round(scale)))

@@ -116,15 +116,15 @@ func TestMeshGemCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex colors fail in author layer (ExitFailed).
+	// Invalid hex colors fail as a wrong call (ExitUsage).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "gem", "-gem-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad gem-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "gem", "-gem-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad gem-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "gem", "-metal-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad metal-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "gem", "-metal-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad metal-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

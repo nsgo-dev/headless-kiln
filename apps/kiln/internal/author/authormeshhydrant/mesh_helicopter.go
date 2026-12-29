@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -190,7 +191,7 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	hullCol, err := mhlcParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: hull-color: %w", err)
+		return mhlcNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -199,7 +200,7 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	glassCol, err := mhlcParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: glass-color: %w", err)
+		return mhlcNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -208,7 +209,7 @@ func mhlcNormalizeOptions(opts MeshHelicopterOptions) (mhlcNormalizedOpts, error
 	}
 	trimCol, err := mhlcParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mhlcNormalizedOpts{}, fmt.Errorf("gen mesh helicopter: trim-color: %w", err)
+		return mhlcNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	glowCol, err := mhlcParseHexRGBLinear(pal.glowHex)

@@ -120,10 +120,10 @@ func TestTexSkyCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex ground color fails with ExitFailed and valid JSON failure envelope when -json is set.
+	// Invalid hex ground color fails with ExitUsage and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "sky", "-ground", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("invalid ground color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "tex", "sky", "-ground", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid ground color exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {

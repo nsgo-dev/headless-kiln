@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -405,7 +406,7 @@ func tkntResolveParams(opts TexKnitOptions) (tkntParams, error) {
 	}
 	c1, c1Hex, err := tkntParseHexColor(c1Str)
 	if err != nil {
-		return tkntParams{}, fmt.Errorf("media: color1: %w", err)
+		return tkntParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Str := strings.TrimSpace(opts.Color2)
@@ -414,7 +415,7 @@ func tkntResolveParams(opts TexKnitOptions) (tkntParams, error) {
 	}
 	c2, c2Hex, err := tkntParseHexColor(c2Str)
 	if err != nil {
-		return tkntParams{}, fmt.Errorf("media: color2: %w", err)
+		return tkntParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	return tkntParams{

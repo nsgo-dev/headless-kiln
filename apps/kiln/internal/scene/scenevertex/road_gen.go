@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -143,7 +144,7 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 
 	baseColor, err := scenescatter.ParseCurveColor(norm.color)
 	if err != nil {
-		return nil, err
+		return nil, diag.Usagef("-color: %v", err)
 	}
 	roadMat := scenemodel.Material{
 		BaseColor:   baseColor,

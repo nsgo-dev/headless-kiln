@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -195,7 +196,7 @@ func mbzrNormalizeOptions(opts MeshBazaarOptions) (mbzrNormalizedOpts, error) {
 		}
 		c, err := mbzrParseHexRGBLinear(v)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh bazaar: %s: %w", flagName, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", flagName, err)
 		}
 		return c, nil
 	}

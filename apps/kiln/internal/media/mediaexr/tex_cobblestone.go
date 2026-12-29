@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCobblestonePattern names a built-in procedural stone paving pattern.
@@ -371,7 +373,7 @@ func tcblsResolve(opts TexCobblestoneOptions) (tcblsParams, error) {
 	}
 	c1, err := tcblsParseHexColor(c1Str)
 	if err != nil {
-		return tcblsParams{}, fmt.Errorf("media: color1: %w", err)
+		return tcblsParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Str := opts.Color2
@@ -380,7 +382,7 @@ func tcblsResolve(opts TexCobblestoneOptions) (tcblsParams, error) {
 	}
 	c2, err := tcblsParseHexColor(c2Str)
 	if err != nil {
-		return tcblsParams{}, fmt.Errorf("media: color2: %w", err)
+		return tcblsParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	mcStr := opts.MortarColor
@@ -389,7 +391,7 @@ func tcblsResolve(opts TexCobblestoneOptions) (tcblsParams, error) {
 	}
 	mc, err := tcblsParseHexColor(mcStr)
 	if err != nil {
-		return tcblsParams{}, fmt.Errorf("media: mortar-color: %w", err)
+		return tcblsParams{}, diag.Usagef("-mortar-color: %v", err)
 	}
 
 	p := tcblsParams{

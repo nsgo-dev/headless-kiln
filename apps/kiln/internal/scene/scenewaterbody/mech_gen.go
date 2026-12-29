@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
@@ -302,12 +303,16 @@ func mechResolveSpec(spec MechSpec) (mechResolvedSpec, error) {
 		return mechResolvedSpec{}, err
 	}
 	for _, c := range []struct {
-		color string
-		hex   *string
-	}{{spec.ArmorColor, &palSpec.armorHex}, {spec.FrameColor, &palSpec.frameHex}, {spec.VisorColor, &palSpec.emissiveHex}, {spec.AccentColor, &palSpec.trimHex}} {
-		if c.color != "" {
-			*c.hex = c.color
+		flag, color string
+		hex         *string
+	}{{"armor-color", spec.ArmorColor, &palSpec.armorHex}, {"frame-color", spec.FrameColor, &palSpec.frameHex}, {"visor-color", spec.VisorColor, &palSpec.emissiveHex}, {"accent-color", spec.AccentColor, &palSpec.trimHex}} {
+		if c.color == "" {
+			continue
 		}
+		if _, err := scenescatter.ParseCurveColor(c.color); err != nil {
+			return mechResolvedSpec{}, diag.Usagef("-%s must be #RRGGBB, got %q", c.flag, c.color)
+		}
+		*c.hex = c.color
 	}
 
 	return mechResolvedSpec{

@@ -126,9 +126,9 @@ func TestMeshDockCLIErrors(t *testing.T) {
 		{"width too small", []string{"gen", "mesh", "pier", "-o", outPath, "-width", "0.1"}, ExitUsage},
 		{"deck-height too small", []string{"gen", "mesh", "pier", "-o", outPath, "-deck-height", "0.1"}, ExitUsage},
 		{"bad style", []string{"gen", "mesh", "pier", "-o", outPath, "-style", "unknown"}, ExitFailed},
-		{"bad wood color", []string{"gen", "mesh", "pier", "-o", outPath, "-wood-color", "zzzz"}, ExitFailed},
-		{"bad piling color", []string{"gen", "mesh", "pier", "-o", outPath, "-piling-color", "#12"}, ExitFailed},
-		{"bad accent color", []string{"gen", "mesh", "pier", "-o", outPath, "-accent-color", "#XYZ123"}, ExitFailed},
+		{"bad wood color", []string{"gen", "mesh", "pier", "-o", outPath, "-wood-color", "zzzz"}, ExitUsage},
+		{"bad piling color", []string{"gen", "mesh", "pier", "-o", outPath, "-piling-color", "#12"}, ExitUsage},
+		{"bad accent color", []string{"gen", "mesh", "pier", "-o", outPath, "-accent-color", "#XYZ123"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

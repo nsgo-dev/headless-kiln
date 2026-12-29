@@ -445,7 +445,7 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 	}
 	outlineColor, err := ParseTexOutlineColor(outlineColorStr)
 	if err != nil {
-		return toutResolved{}, fmt.Errorf("media: outline-color: %w", err)
+		return toutResolved{}, diag.Usagef("-outline-color: %v", err)
 	}
 
 	if err := toutCheckRange("glow-radius", opts.GlowRadius, 0.0, 64.0); err != nil {
@@ -457,7 +457,7 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 	}
 	glowColor, err := ParseTexOutlineColor(glowColorStr)
 	if err != nil {
-		return toutResolved{}, fmt.Errorf("media: glow-color: %w", err)
+		return toutResolved{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	glowIntensity := opts.GlowIntensity
@@ -480,7 +480,7 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 	}
 	shadowColor, err := ParseTexOutlineColor(shadowColorStr)
 	if err != nil {
-		return toutResolved{}, fmt.Errorf("media: shadow-color: %w", err)
+		return toutResolved{}, diag.Usagef("-shadow-color: %v", err)
 	}
 
 	shadowOpacity := opts.ShadowOpacity

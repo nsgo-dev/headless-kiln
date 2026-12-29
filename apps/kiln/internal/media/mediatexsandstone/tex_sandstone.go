@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -302,7 +303,7 @@ func tsndsResolveParams(opts TexSandstoneOptions) (tsndsParams, error) {
 	}
 	c1, c1Hex, err := tsndsParseHexRGB(c1Raw)
 	if err != nil {
-		return tsndsParams{}, fmt.Errorf("media: invalid color1: %w", err)
+		return tsndsParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Raw := strings.TrimSpace(opts.Color2)
@@ -311,7 +312,7 @@ func tsndsResolveParams(opts TexSandstoneOptions) (tsndsParams, error) {
 	}
 	c2, c2Hex, err := tsndsParseHexRGB(c2Raw)
 	if err != nil {
-		return tsndsParams{}, fmt.Errorf("media: invalid color2: %w", err)
+		return tsndsParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	bands := make([]tsndsBand, strata)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -224,7 +225,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	fabricColor, err := msfaParseHexRGBLinear(fabricHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: fabric-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-fabric-color: %v", err)
 	}
 
 	pillowHex := strings.TrimSpace(opts.PillowColor)
@@ -233,7 +234,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	pillowColor, err := msfaParseHexRGBLinear(pillowHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: pillow-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-pillow-color: %v", err)
 	}
 
 	legHex := strings.TrimSpace(opts.LegColor)
@@ -242,7 +243,7 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	}
 	legColor, err := msfaParseHexRGBLinear(legHex)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, fmt.Errorf("gen mesh sofa: leg-color: %w", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-leg-color: %v", err)
 	}
 
 	return msfaNormalizedOpts{

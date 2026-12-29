@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -196,7 +197,7 @@ func resolveDungeonSpec(spec DungeonSpec) (resolvedDungeonSpec, error) {
 	}
 	floorCol, err := scenescatter.ParseCurveColor(floorColStr)
 	if err != nil {
-		return resolvedDungeonSpec{}, fmt.Errorf("scene: floor-color: %w", err)
+		return resolvedDungeonSpec{}, diag.Usagef("-floor-color: %v", err)
 	}
 
 	wallColStr := strings.TrimSpace(spec.WallColor)
@@ -205,7 +206,7 @@ func resolveDungeonSpec(spec DungeonSpec) (resolvedDungeonSpec, error) {
 	}
 	wallCol, err := scenescatter.ParseCurveColor(wallColStr)
 	if err != nil {
-		return resolvedDungeonSpec{}, fmt.Errorf("scene: wall-color: %w", err)
+		return resolvedDungeonSpec{}, diag.Usagef("-wall-color: %v", err)
 	}
 
 	trimColStr := strings.TrimSpace(spec.TrimColor)
@@ -214,7 +215,7 @@ func resolveDungeonSpec(spec DungeonSpec) (resolvedDungeonSpec, error) {
 	}
 	trimCol, err := scenescatter.ParseCurveColor(trimColStr)
 	if err != nil {
-		return resolvedDungeonSpec{}, fmt.Errorf("scene: trim-color: %w", err)
+		return resolvedDungeonSpec{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	ceilColStr := strings.TrimSpace(spec.CeilingColor)
@@ -223,7 +224,7 @@ func resolveDungeonSpec(spec DungeonSpec) (resolvedDungeonSpec, error) {
 	}
 	ceilCol, err := scenescatter.ParseCurveColor(ceilColStr)
 	if err != nil {
-		return resolvedDungeonSpec{}, fmt.Errorf("scene: ceiling-color: %w", err)
+		return resolvedDungeonSpec{}, diag.Usagef("-ceiling-color: %v", err)
 	}
 
 	return resolvedDungeonSpec{

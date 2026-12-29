@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -154,19 +155,19 @@ func mvlcNormalizeOptions(opts MeshVolcanoOptions) (mvlcNormalizedOpts, error) {
 
 	rockColor, err := mvlcParseColorOrDefault(opts.RockColor, mvlcDefaultRockColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: rock-color: %w", err)
+		return mvlcNormalizedOpts{}, diag.Usagef("-rock-color: %v", err)
 	}
 	ashColor, err := mvlcParseColorOrDefault(opts.AshColor, mvlcDefaultAshColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: ash-color: %w", err)
+		return mvlcNormalizedOpts{}, diag.Usagef("-ash-color: %v", err)
 	}
 	lavaColor, err := mvlcParseColorOrDefault(opts.LavaColor, mvlcDefaultLavaColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: lava-color: %w", err)
+		return mvlcNormalizedOpts{}, diag.Usagef("-lava-color: %v", err)
 	}
 	waterColor, err := mvlcParseColorOrDefault(opts.WaterColor, mvlcDefaultWaterColor)
 	if err != nil {
-		return mvlcNormalizedOpts{}, fmt.Errorf("gen mesh volcano: water-color: %w", err)
+		return mvlcNormalizedOpts{}, diag.Usagef("-water-color: %v", err)
 	}
 
 	return mvlcNormalizedOpts{

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -374,7 +375,7 @@ func normalizeWeatherFXSpec(spec WeatherFXSpec) (weatherFXNorm, error) {
 	}
 	cr, cg, cb, _, _, err := scenelod.ParseHexColorRGBA(colorHex)
 	if err != nil {
-		return weatherFXNorm{}, fmt.Errorf("scene: weather color: %w", err)
+		return weatherFXNorm{}, diag.Usagef("-color: %v", err)
 	}
 
 	emissive := defEmissive

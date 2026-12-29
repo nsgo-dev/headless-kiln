@@ -99,9 +99,9 @@ func TestMeshFenceCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in author layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "fence", "-panel-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad color exit %d, want ExitFailed (stderr=%s)", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "fence", "-panel-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad color exit %d, want ExitUsage (stderr=%s)", code, stderr.String())
 	}
 }

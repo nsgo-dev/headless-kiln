@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -250,15 +251,15 @@ func mtntValidateOptions(o *MeshTentOptions) (mtntColors, error) {
 
 	fabricRGB, err := mtntParseHexColor(o.FabricColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("gen mesh tent: fabric-color: %w", err)
+		return mtntColors{}, diag.Usagef("-fabric-color: %v", err)
 	}
 	woodRGB, err := mtntParseHexColor(o.WoodColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("gen mesh tent: wood-color: %w", err)
+		return mtntColors{}, diag.Usagef("-wood-color: %v", err)
 	}
 	stripeRGB, err := mtntParseHexColor(o.StripeColor)
 	if err != nil {
-		return mtntColors{}, fmt.Errorf("gen mesh tent: stripe-color: %w", err)
+		return mtntColors{}, diag.Usagef("-stripe-color: %v", err)
 	}
 	ropeRGB, _ := mtntParseHexColor(mtntDefaultRopeColor)
 	metalRGB, _ := mtntParseHexColor(mtntDefaultMetalColor)

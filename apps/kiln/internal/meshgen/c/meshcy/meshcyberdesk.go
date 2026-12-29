@@ -386,7 +386,7 @@ func mcdkBuildPalette(style, accentHex string) (mcdkPalette, error) {
 	if accentHex != "" {
 		col, err := mcdkParseHexColor(accentHex)
 		if err != nil {
-			return mcdkPalette{}, err
+			return mcdkPalette{}, clikit.Usagef("-accent: %v", err)
 		}
 		p.screenPrimColor = col
 		p.rgbColor = col
@@ -419,7 +419,7 @@ func mcdkBuild(opts mcdkOptions) (*scenemodel.Built, mcdkReport, error) {
 
 	pal, err := mcdkBuildPalette(opts.Style, opts.Accent)
 	if err != nil {
-		return nil, mcdkReport{}, fmt.Errorf("gen mesh cyberdesk: %w", err)
+		return nil, mcdkReport{}, err
 	}
 
 	monCount := opts.Monitors

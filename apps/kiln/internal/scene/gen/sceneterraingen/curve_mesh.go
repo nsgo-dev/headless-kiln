@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -137,7 +138,7 @@ func BuildCurveMesh(spec scenescatter.CurveMeshSpec) (*sceneclothedit1.Scene, sc
 
 	baseColor, err := scenescatter.ParseCurveColor(norm.Color)
 	if err != nil {
-		return nil, scenescatter.CurveMeshStats{}, err
+		return nil, scenescatter.CurveMeshStats{}, diag.Usagef("-color: %v", err)
 	}
 	mat := scenemodel.Material{
 		Name:        norm.Material,

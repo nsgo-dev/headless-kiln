@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -251,23 +252,23 @@ func mslgNormalizeOptions(opts MeshSleighOptions) (mslgNormalizedOpts, error) {
 
 	bodyCol, err := mslgParseHexRGBLinear(pickHex(opts.BodyColor, defBody))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: body-color: %w", err)
+		return mslgNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	trimCol, err := mslgParseHexRGBLinear(pickHex(opts.TrimColor, defTrim))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: trim-color: %w", err)
+		return mslgNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 	runnerCol, err := mslgParseHexRGBLinear(pickHex(opts.RunnerColor, defRunner))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: runner-color: %w", err)
+		return mslgNormalizedOpts{}, diag.Usagef("-runner-color: %v", err)
 	}
 	seatCol, err := mslgParseHexRGBLinear(pickHex(opts.SeatColor, defSeat))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: seat-color: %w", err)
+		return mslgNormalizedOpts{}, diag.Usagef("-seat-color: %v", err)
 	}
 	lightCol, err := mslgParseHexRGBLinear(pickHex(opts.LightColor, defLight))
 	if err != nil {
-		return mslgNormalizedOpts{}, fmt.Errorf("gen mesh sleigh: light-color: %w", err)
+		return mslgNormalizedOpts{}, diag.Usagef("-light-color: %v", err)
 	}
 
 	return mslgNormalizedOpts{

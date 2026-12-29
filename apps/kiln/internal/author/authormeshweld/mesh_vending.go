@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -118,7 +119,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	bodyColor, err := mvndParseHexRGBLinear(rawBody)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: body-color: %w", err)
+		return mvndNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -127,7 +128,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	trimColor, err := mvndParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: trim-color: %w", err)
+		return mvndNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -136,7 +137,7 @@ func mvndNormalizeOptions(opts MeshVendingOptions) (mvndNormalizedOpts, error) {
 	}
 	glowColor, err := mvndParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mvndNormalizedOpts{}, fmt.Errorf("gen mesh vending: glow-color: %w", err)
+		return mvndNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mvndNormalizedOpts{

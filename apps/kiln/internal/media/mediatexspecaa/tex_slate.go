@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -428,11 +429,11 @@ func tsltResolveParams(opts TexSlateOptions) (tsltParams, error) {
 
 	c1, c1Hex, err := tsltParseHexColor(c1Raw)
 	if err != nil {
-		return tsltParams{}, fmt.Errorf("media: -color1: %w", err)
+		return tsltParams{}, diag.Usagef("-color1: %v", err)
 	}
 	c2, c2Hex, err := tsltParseHexColor(c2Raw)
 	if err != nil {
-		return tsltParams{}, fmt.Errorf("media: -color2: %w", err)
+		return tsltParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	seed := opts.Seed

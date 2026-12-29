@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -194,19 +195,19 @@ func mthkCleanZero(v float64) float64 {
 func mthkParseHexColor(label, raw string) (math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
 	if len(s) != 7 || s[0] != '#' {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh truck: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	rv, err := strconv.ParseUint(s[1:3], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh truck: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	gv, err := strconv.ParseUint(s[3:5], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh truck: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	bv, err := strconv.ParseUint(s[5:7], 16, 8)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh truck: invalid %s %q: %w", label, raw, err)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	lin := SRGBToLinearRGB([3]float64{
 		float64(rv) / 255.0,

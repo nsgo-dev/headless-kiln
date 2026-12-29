@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -143,7 +144,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	stoneColor, err := mshrnParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: stone-color: %w", err)
+		return mshrnNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	rawWood := strings.TrimSpace(opts.WoodColor)
@@ -152,7 +153,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	woodColor, err := mshrnParseHexRGBLinear(rawWood)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: wood-color: %w", err)
+		return mshrnNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	rawRoof := strings.TrimSpace(opts.RoofColor)
@@ -161,7 +162,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	roofColor, err := mshrnParseHexRGBLinear(rawRoof)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: roof-color: %w", err)
+		return mshrnNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -170,7 +171,7 @@ func mshrnNormalizeOptions(opts MeshShrineOptions) (mshrnNormalizedOpts, error) 
 	}
 	glowColor, err := mshrnParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mshrnNormalizedOpts{}, fmt.Errorf("gen mesh shrine: glow-color: %w", err)
+		return mshrnNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mshrnNormalizedOpts{

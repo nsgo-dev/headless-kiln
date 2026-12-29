@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -338,11 +339,11 @@ func normalizeVFXTrailSpec(spec VFXTrailSpec) (vfxTrailNorm, error) {
 	}
 	hr, hg, hb, _, _, err := scenelod.ParseHexColorRGBA(headColor)
 	if err != nil {
-		return vfxTrailNorm{}, fmt.Errorf("scene: vfxtrail head-color: %w", err)
+		return vfxTrailNorm{}, diag.Usagef("-head-color: %v", err)
 	}
 	tr, tg, tb, _, _, err := scenelod.ParseHexColorRGBA(tailColor)
 	if err != nil {
-		return vfxTrailNorm{}, fmt.Errorf("scene: vfxtrail tail-color: %w", err)
+		return vfxTrailNorm{}, diag.Usagef("-tail-color: %v", err)
 	}
 
 	emissive := DefaultVFXTrailEmissive

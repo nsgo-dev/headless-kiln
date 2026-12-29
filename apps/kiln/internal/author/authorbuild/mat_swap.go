@@ -370,7 +370,7 @@ func mswapApply(mats []map[string]json.RawMessage, opts MatSwapOptions) (MatSwap
 		var hasAlpha bool
 		explicitColor, alpha, hasAlpha, err = mswapParseHexLinearAlpha(opts.Color)
 		if err != nil {
-			return MatSwapReport{}, false, fmt.Errorf("matswap: -color: %w", err)
+			return MatSwapReport{}, false, diag.Usagef("-color: %v", err)
 		}
 		// The alpha of a #RRGGBBAA colour sets the base colour alpha unless -alpha does.
 		if hasAlpha && !opts.HasAlpha {
@@ -380,13 +380,13 @@ func mswapApply(mats []map[string]json.RawMessage, opts MatSwapOptions) (MatSwap
 	if opts.Tint != "" {
 		explicitTint, err = mswapParseHexLinear(opts.Tint)
 		if err != nil {
-			return MatSwapReport{}, false, fmt.Errorf("matswap: -tint: %w", err)
+			return MatSwapReport{}, false, diag.Usagef("-tint: %v", err)
 		}
 	}
 	if opts.Emissive != "" {
 		explicitEmissive, err = mswapParseHexLinear(opts.Emissive)
 		if err != nil {
-			return MatSwapReport{}, false, fmt.Errorf("matswap: -emissive: %w", err)
+			return MatSwapReport{}, false, diag.Usagef("-emissive: %v", err)
 		}
 	}
 

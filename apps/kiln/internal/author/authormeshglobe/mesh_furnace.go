@@ -195,11 +195,11 @@ func mfrnSRGBToLinear(c float64) float64 {
 func mfrnParseHexColor(raw, label string) (math3d.Vec4, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(s) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh furnace: %s %q must be #RRGGBB", label, raw)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh furnace: invalid %s %q", label, raw)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

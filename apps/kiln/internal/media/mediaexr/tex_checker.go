@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCheckerStyle names a geometric tiling pattern for the procedural checker synthesizer.
@@ -250,7 +252,7 @@ func GenerateTexChecker(opts TexCheckerOptions) (*image.NRGBA, TexCheckerReport,
 	}
 	col1, err := tchkParseHexRGB(col1Str)
 	if err != nil {
-		return nil, TexCheckerReport{}, fmt.Errorf("media: color-1: %w", err)
+		return nil, TexCheckerReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	col2Str := strings.TrimSpace(opts.Color2)
@@ -259,7 +261,7 @@ func GenerateTexChecker(opts TexCheckerOptions) (*image.NRGBA, TexCheckerReport,
 	}
 	col2, err := tchkParseHexRGB(col2Str)
 	if err != nil {
-		return nil, TexCheckerReport{}, fmt.Errorf("media: color-2: %w", err)
+		return nil, TexCheckerReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	gColStr := strings.TrimSpace(opts.GroutColor)
@@ -268,7 +270,7 @@ func GenerateTexChecker(opts TexCheckerOptions) (*image.NRGBA, TexCheckerReport,
 	}
 	gCol, err := tchkParseHexRGB(gColStr)
 	if err != nil {
-		return nil, TexCheckerReport{}, fmt.Errorf("media: grout-color: %w", err)
+		return nil, TexCheckerReport{}, diag.Usagef("-grout-color: %v", err)
 	}
 
 	params := tchkParams{

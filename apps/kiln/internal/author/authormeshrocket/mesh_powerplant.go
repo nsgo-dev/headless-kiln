@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -264,7 +265,7 @@ func mpwpNormalizeOptions(opts MeshPowerplantOptions) (mpwpNormalizedOpts, error
 		}
 		lin, err := mpwpParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float32{}, fmt.Errorf("gen mesh powerplant: %s: %w", label, err)
+			return [3]float32{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return [3]float32{float32(lin[0]), float32(lin[1]), float32(lin[2])}, nil
 	}

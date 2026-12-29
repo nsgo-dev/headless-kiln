@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -304,7 +305,7 @@ func tsclResolveParams(opts TexScalesOptions) (tsclParams, error) {
 	}
 	colorA, err := tsclParseHexRGB(hexA)
 	if err != nil {
-		return tsclParams{}, fmt.Errorf("media: color-a: %w", err)
+		return tsclParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	hexB := strings.TrimSpace(opts.ColorB)
@@ -313,7 +314,7 @@ func tsclResolveParams(opts TexScalesOptions) (tsclParams, error) {
 	}
 	colorB, err := tsclParseHexRGB(hexB)
 	if err != nil {
-		return tsclParams{}, fmt.Errorf("media: color-b: %w", err)
+		return tsclParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	// Anti-aliasing width in cell units, clamped for stability across resolutions.

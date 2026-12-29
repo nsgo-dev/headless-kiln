@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -211,11 +212,11 @@ func manvParseHexColor(raw, def, label string) (math3d.Vec4, error) {
 	}
 	hex := strings.TrimPrefix(s, "#")
 	if len(hex) != 6 {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh anvil: %s %q must be #RRGGBB", label, s)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, s)
 	}
 	v, err := strconv.ParseUint(hex, 16, 32)
 	if err != nil {
-		return math3d.Vec4{}, fmt.Errorf("gen mesh anvil: invalid %s %q", label, s)
+		return math3d.Vec4{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

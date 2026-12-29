@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -149,7 +150,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	rockColor, err := mwflParseHexRGBLinear(rawRock)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: rock-color: %w", err)
+		return mwflNormalizedOpts{}, diag.Usagef("-rock-color: %v", err)
 	}
 
 	rawWater := strings.TrimSpace(opts.WaterColor)
@@ -158,7 +159,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	waterColor, err := mwflParseHexRGBLinear(rawWater)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: water-color: %w", err)
+		return mwflNormalizedOpts{}, diag.Usagef("-water-color: %v", err)
 	}
 
 	rawFoam := strings.TrimSpace(opts.FoamColor)
@@ -167,7 +168,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	foamColor, err := mwflParseHexRGBLinear(rawFoam)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: foam-color: %w", err)
+		return mwflNormalizedOpts{}, diag.Usagef("-foam-color: %v", err)
 	}
 
 	rawMoss := strings.TrimSpace(opts.MossColor)
@@ -176,7 +177,7 @@ func mwflNormalizeOptions(opts MeshWaterfallOptions) (mwflNormalizedOpts, error)
 	}
 	mossColor, err := mwflParseHexRGBLinear(rawMoss)
 	if err != nil {
-		return mwflNormalizedOpts{}, fmt.Errorf("gen mesh waterfall: moss-color: %w", err)
+		return mwflNormalizedOpts{}, diag.Usagef("-moss-color: %v", err)
 	}
 
 	return mwflNormalizedOpts{

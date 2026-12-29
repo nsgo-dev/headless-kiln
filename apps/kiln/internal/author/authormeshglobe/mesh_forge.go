@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -131,15 +132,15 @@ func mfrgNormalizeOptions(opts MeshForgeOptions) (mfrgNormalizedOpts, error) {
 
 	woodCol, err := mfrgParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: wood-color: %w", err)
+		return mfrgNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 	metalCol, err := mfrgParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: metal-color: %w", err)
+		return mfrgNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 	accentCol, err := mfrgParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mfrgNormalizedOpts{}, fmt.Errorf("gen mesh forge: accent-color: %w", err)
+		return mfrgNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mfrgNormalizedOpts{

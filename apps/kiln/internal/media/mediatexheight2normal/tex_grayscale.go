@@ -267,7 +267,7 @@ func tgryResolveOptions(opts TexGrayscaleOptions) (tgryResolved, error) {
 		var err error
 		tr, tg, tb, err = tgryParseHexRRGGBB(tintStr)
 		if err != nil {
-			return tgryResolved{}, fmt.Errorf("media: tint %w", err)
+			return tgryResolved{}, diag.Usagef("-tint: %v", err)
 		}
 		hasTint = true
 	}

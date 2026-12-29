@@ -94,14 +94,14 @@ func TestMeshLampCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in author layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	for _, badFlag := range [][]string{
 		{"gen", "mesh", "lantern", "-body-color", "invalid", "-o", outPath},
 		{"gen", "mesh", "lantern", "-glow-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := clikit.Run([]*clikit.Command{LampCommand}, badFlag, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", badFlag, code, ExitFailed, stderr.String())
+		if code := clikit.Run([]*clikit.Command{LampCommand}, badFlag, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", badFlag, code, ExitUsage, stderr.String())
 		}
 	}
 }

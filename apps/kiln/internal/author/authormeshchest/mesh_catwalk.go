@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -149,7 +150,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	steelColor, err := mctwParseHexRGBLinear(rawSteel)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: steel-color: %w", err)
+		return mctwNormalizedOpts{}, diag.Usagef("-steel-color: %v", err)
 	}
 
 	rawGrate := strings.TrimSpace(opts.GrateColor)
@@ -158,7 +159,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	grateColor, err := mctwParseHexRGBLinear(rawGrate)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: grate-color: %w", err)
+		return mctwNormalizedOpts{}, diag.Usagef("-grate-color: %v", err)
 	}
 
 	rawRail := strings.TrimSpace(opts.RailColor)
@@ -167,7 +168,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	railColor, err := mctwParseHexRGBLinear(rawRail)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: rail-color: %w", err)
+		return mctwNormalizedOpts{}, diag.Usagef("-rail-color: %v", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -176,7 +177,7 @@ func mctwNormalizeOptions(opts MeshCatwalkOptions) (mctwNormalizedOpts, error) {
 	}
 	accentColor, err := mctwParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mctwNormalizedOpts{}, fmt.Errorf("gen mesh catwalk: accent-color: %w", err)
+		return mctwNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mctwNormalizedOpts{

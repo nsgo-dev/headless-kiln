@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -90,7 +91,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	bladeColor, err := msprParseHexRGBLinear(rawBlade)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: blade-color: %w", err)
+		return msprNormalizedOpts{}, diag.Usagef("-blade-color: %v", err)
 	}
 
 	rawShaft := strings.TrimSpace(opts.ShaftColor)
@@ -99,7 +100,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	shaftColor, err := msprParseHexRGBLinear(rawShaft)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: shaft-color: %w", err)
+		return msprNormalizedOpts{}, diag.Usagef("-shaft-color: %v", err)
 	}
 
 	rawGrip := strings.TrimSpace(opts.GripColor)
@@ -108,7 +109,7 @@ func msprNormalizeOptions(opts MeshSpearOptions) (msprNormalizedOpts, error) {
 	}
 	gripColor, err := msprParseHexRGBLinear(rawGrip)
 	if err != nil {
-		return msprNormalizedOpts{}, fmt.Errorf("gen mesh spear: grip-color: %w", err)
+		return msprNormalizedOpts{}, diag.Usagef("-grip-color: %v", err)
 	}
 
 	return msprNormalizedOpts{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -192,15 +193,15 @@ func mchtNormalizeOptions(opts MeshChariotOptions) (mchtNormalizedOpts, error) {
 
 	bodyCol, err := mchtParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: body-color: %w", err)
+		return mchtNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	trimCol, err := mchtParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: trim-color: %w", err)
+		return mchtNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 	wheelCol, err := mchtParseHexRGBLinear(wheelHex)
 	if err != nil {
-		return mchtNormalizedOpts{}, fmt.Errorf("gen mesh chariot: wheel-color: %w", err)
+		return mchtNormalizedOpts{}, diag.Usagef("-wheel-color: %v", err)
 	}
 
 	return mchtNormalizedOpts{

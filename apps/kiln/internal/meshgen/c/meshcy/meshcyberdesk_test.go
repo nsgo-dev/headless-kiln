@@ -213,9 +213,9 @@ func TestMeshCyberDeskCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex accent fails during build (ExitFailed).
+	// Invalid hex accent fails as a wrong call (ExitUsage).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "cyberdesk", "-accent", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad accent: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "cyberdesk", "-accent", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad accent: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

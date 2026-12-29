@@ -123,7 +123,7 @@ func TestTexCeramicPresetCLIUsageErrors(t *testing.T) {
 
 	// Bad hex override fails cleanly.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "ceramic", "-style", "white-subway", "-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad color1: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "tex", "ceramic", "-style", "white-subway", "-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad color1: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

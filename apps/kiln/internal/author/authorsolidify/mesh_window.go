@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -122,7 +123,7 @@ func mwndNormalizeOptions(opts MeshWindowOptions) (mwndNormalizedOpts, error) {
 	}
 	frameColor, err := mwndParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: frame-color: %w", err)
+		return mwndNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -131,7 +132,7 @@ func mwndNormalizeOptions(opts MeshWindowOptions) (mwndNormalizedOpts, error) {
 	}
 	glassColor, err := mwndParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mwndNormalizedOpts{}, fmt.Errorf("gen mesh window: glass-color: %w", err)
+		return mwndNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	return mwndNormalizedOpts{

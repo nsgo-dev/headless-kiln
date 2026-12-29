@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -189,7 +190,7 @@ func mvdcNormalizeOptions(opts MeshViaductOptions) (mvdcNormalizedOpts, error) {
 		}
 		c, err := mvdcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh viaduct: %s: %w", label, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return c, nil
 	}

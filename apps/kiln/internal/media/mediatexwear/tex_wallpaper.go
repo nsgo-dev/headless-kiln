@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -413,7 +414,7 @@ func twlpResolveParams(opts TexWallpaperOptions) (twlpParams, error) {
 	}
 	bgColor, err := twlpParseHexRGB(bgHex)
 	if err != nil {
-		return twlpParams{}, fmt.Errorf("media: bg-color: %w", err)
+		return twlpParams{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	patHex := strings.TrimSpace(opts.PatternColor)
@@ -422,7 +423,7 @@ func twlpResolveParams(opts TexWallpaperOptions) (twlpParams, error) {
 	}
 	patternColor, err := twlpParseHexRGB(patHex)
 	if err != nil {
-		return twlpParams{}, fmt.Errorf("media: pattern-color: %w", err)
+		return twlpParams{}, diag.Usagef("-pattern-color: %v", err)
 	}
 
 	return twlpParams{

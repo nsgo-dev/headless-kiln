@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -201,7 +202,7 @@ func maltResolveOptions(opts MeshAltarOptions) (maltResolvedOpts, error) {
 	}
 	stoneHex, stoneCol, err := maltParseHexColor(stoneRaw)
 	if err != nil {
-		return maltResolvedOpts{}, fmt.Errorf("author: stone-color: %w", err)
+		return maltResolvedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	clothRaw := strings.TrimSpace(opts.ClothColor)
@@ -210,7 +211,7 @@ func maltResolveOptions(opts MeshAltarOptions) (maltResolvedOpts, error) {
 	}
 	clothHex, clothCol, err := maltParseHexColor(clothRaw)
 	if err != nil {
-		return maltResolvedOpts{}, fmt.Errorf("author: cloth-color: %w", err)
+		return maltResolvedOpts{}, diag.Usagef("-cloth-color: %v", err)
 	}
 
 	accentRaw := strings.TrimSpace(opts.AccentColor)
@@ -219,7 +220,7 @@ func maltResolveOptions(opts MeshAltarOptions) (maltResolvedOpts, error) {
 	}
 	accentHex, accentCol, err := maltParseHexColor(accentRaw)
 	if err != nil {
-		return maltResolvedOpts{}, fmt.Errorf("author: accent-color: %w", err)
+		return maltResolvedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	seed := opts.Seed

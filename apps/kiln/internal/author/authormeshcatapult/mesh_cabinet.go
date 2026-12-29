@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -218,15 +219,15 @@ func mcbnNormalizeOptions(opts MeshCabinetOptions) (mcbnNormalizedOpts, error) {
 
 	bodyRGB, err := mcbnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: body-color: %w", err)
+		return mcbnNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	trimRGB, err := mcbnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: trim-color: %w", err)
+		return mcbnNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 	handleRGB, err := mcbnParseHexRGBLinear(handleHex)
 	if err != nil {
-		return mcbnNormalizedOpts{}, fmt.Errorf("gen mesh cabinet: handle-color: %w", err)
+		return mcbnNormalizedOpts{}, diag.Usagef("-handle-color: %v", err)
 	}
 	interiorRGB, err := mcbnParseHexRGBLinear(def.interior.colorHex)
 	if err != nil {

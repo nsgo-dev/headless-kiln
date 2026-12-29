@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexChainmailPattern names a procedural seamless armor weave pattern.
@@ -555,7 +557,7 @@ func tchmResolveParams(opts TexChainmailOptions) (tchmParams, error) {
 	}
 	metalRGB, err := tchmParseHexRGB(metalHex)
 	if err != nil {
-		return tchmParams{}, fmt.Errorf("media: metal color: %w", err)
+		return tchmParams{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	bgHex := strings.TrimSpace(opts.BgColor)
@@ -564,7 +566,7 @@ func tchmResolveParams(opts TexChainmailOptions) (tchmParams, error) {
 	}
 	bgRGB, err := tchmParseHexRGB(bgHex)
 	if err != nil {
-		return tchmParams{}, fmt.Errorf("media: bg color: %w", err)
+		return tchmParams{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	rustHex := strings.TrimSpace(opts.RustColor)
@@ -573,7 +575,7 @@ func tchmResolveParams(opts TexChainmailOptions) (tchmParams, error) {
 	}
 	rustRGB, err := tchmParseHexRGB(rustHex)
 	if err != nil {
-		return tchmParams{}, fmt.Errorf("media: rust color: %w", err)
+		return tchmParams{}, diag.Usagef("-rust-color: %v", err)
 	}
 
 	return tchmParams{

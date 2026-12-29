@@ -371,7 +371,7 @@ func thlfResolveOptions(opts TexHalftoneOptions) (thlfResolved, error) {
 	}
 	ink, err := thlfParseHexRGB(inkSpec)
 	if err != nil {
-		return thlfResolved{}, fmt.Errorf("media: invalid ink color: %w", err)
+		return thlfResolved{}, diag.Usagef("-ink: %v", err)
 	}
 
 	paperSpec := strings.TrimSpace(opts.PaperColor)
@@ -380,7 +380,7 @@ func thlfResolveOptions(opts TexHalftoneOptions) (thlfResolved, error) {
 	}
 	paper, err := thlfParseHexRGB(paperSpec)
 	if err != nil {
-		return thlfResolved{}, fmt.Errorf("media: invalid paper color: %w", err)
+		return thlfResolved{}, diag.Usagef("-paper: %v", err)
 	}
 
 	return thlfResolved{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -366,7 +367,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 	}
 	paintLin, err := ParseMeshExcavatorColor(paintHex)
 	if err != nil {
-		return mexcConfig{}, fmt.Errorf("paint-color: %w", err)
+		return mexcConfig{}, diag.Usagef("-paint-color: %v", err)
 	}
 
 	trackHex := strings.TrimSpace(opts.TrackColor)
@@ -375,7 +376,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 	}
 	trackLin, err := ParseMeshExcavatorColor(trackHex)
 	if err != nil {
-		return mexcConfig{}, fmt.Errorf("track-color: %w", err)
+		return mexcConfig{}, diag.Usagef("-track-color: %v", err)
 	}
 
 	steelHex := strings.TrimSpace(opts.SteelColor)
@@ -384,7 +385,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 	}
 	steelLin, err := ParseMeshExcavatorColor(steelHex)
 	if err != nil {
-		return mexcConfig{}, fmt.Errorf("steel-color: %w", err)
+		return mexcConfig{}, diag.Usagef("-steel-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -393,7 +394,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 	}
 	glassLin, err := ParseMeshExcavatorColor(glassHex)
 	if err != nil {
-		return mexcConfig{}, fmt.Errorf("glass-color: %w", err)
+		return mexcConfig{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	lightHex := strings.TrimSpace(opts.LightColor)
@@ -402,7 +403,7 @@ func mexcNormalizeOptions(opts MeshExcavatorOptions) (mexcConfig, error) {
 	}
 	lightLin, err := ParseMeshExcavatorColor(lightHex)
 	if err != nil {
-		return mexcConfig{}, fmt.Errorf("light-color: %w", err)
+		return mexcConfig{}, diag.Usagef("-light-color: %v", err)
 	}
 
 	return mexcConfig{

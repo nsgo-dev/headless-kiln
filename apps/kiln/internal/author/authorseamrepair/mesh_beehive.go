@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -171,7 +172,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	bodyColor, err := mbhvParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: body-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -180,7 +181,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	roofColor, err := mbhvParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: roof-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	honeyHex := strings.TrimSpace(opts.HoneyColor)
@@ -189,7 +190,7 @@ func mbhvNormalizeOptions(opts MeshBeehiveOptions) (mbhvNormalizedOpts, mbhvStyl
 	}
 	honeyColor, err := mbhvParseHexRGBLinear(honeyHex)
 	if err != nil {
-		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, fmt.Errorf("gen mesh beehive: honey-color: %w", err)
+		return mbhvNormalizedOpts{}, mbhvStyleSpec{}, diag.Usagef("-honey-color: %v", err)
 	}
 
 	return mbhvNormalizedOpts{

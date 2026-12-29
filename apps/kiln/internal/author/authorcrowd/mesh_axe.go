@@ -220,15 +220,15 @@ func maxeNormalizeOptions(opts MeshAxeOptions) (maxeNormalizedOpts, error) {
 
 	bladeHex, bladeLin, err := maxeParseColor(opts.BladeColor, bladeDef)
 	if err != nil {
-		return maxeNormalizedOpts{}, err
+		return maxeNormalizedOpts{}, diag.Usagef("-blade-color: %v", err)
 	}
 	haftHex, haftLin, err := maxeParseColor(opts.HaftColor, haftDef)
 	if err != nil {
-		return maxeNormalizedOpts{}, err
+		return maxeNormalizedOpts{}, diag.Usagef("-haft-color: %v", err)
 	}
 	gripHex, gripLin, err := maxeParseColor(opts.GripColor, gripDef)
 	if err != nil {
-		return maxeNormalizedOpts{}, err
+		return maxeNormalizedOpts{}, diag.Usagef("-grip-color: %v", err)
 	}
 	_, collarLin, err := maxeParseColor("", collarDef)
 	if err != nil {

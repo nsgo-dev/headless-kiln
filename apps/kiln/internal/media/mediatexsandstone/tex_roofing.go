@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -500,7 +501,7 @@ func trfgResolveParams(opts TexRoofingOptions) (trfgParams, error) {
 	}
 	c1, c1Hex, err := trfgParseHexColor(c1Raw)
 	if err != nil {
-		return trfgParams{}, fmt.Errorf("media: color1: %w", err)
+		return trfgParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Raw := strings.TrimSpace(opts.Color2)
@@ -509,7 +510,7 @@ func trfgResolveParams(opts TexRoofingOptions) (trfgParams, error) {
 	}
 	c2, c2Hex, err := trfgParseHexColor(c2Raw)
 	if err != nil {
-		return trfgParams{}, fmt.Errorf("media: color2: %w", err)
+		return trfgParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	mossRaw := strings.TrimSpace(opts.MossColor)
@@ -518,7 +519,7 @@ func trfgResolveParams(opts TexRoofingOptions) (trfgParams, error) {
 	}
 	mc, mcHex, err := trfgParseHexColor(mossRaw)
 	if err != nil {
-		return trfgParams{}, fmt.Errorf("media: moss-color: %w", err)
+		return trfgParams{}, diag.Usagef("-moss-color: %v", err)
 	}
 
 	return trfgParams{

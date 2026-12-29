@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -149,19 +150,19 @@ func mfrtNormalizeOptions(opts MeshFortressOptions) (mfrtNormalizedOpts, error) 
 	defWall, defTrim, defRoof, defAccent := mfrtDefaultPalette(preset)
 	wallHex, wallLin, err := mfrtResolveColor(opts.WallColor, defWall)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: wall-color: %w", err)
+		return mfrtNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 	trimHex, trimLin, err := mfrtResolveColor(opts.TrimColor, defTrim)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: trim-color: %w", err)
+		return mfrtNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 	roofHex, roofLin, err := mfrtResolveColor(opts.RoofColor, defRoof)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: roof-color: %w", err)
+		return mfrtNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 	accentHex, accentLin, err := mfrtResolveColor(opts.AccentColor, defAccent)
 	if err != nil {
-		return mfrtNormalizedOpts{}, fmt.Errorf("gen mesh fortress: accent-color: %w", err)
+		return mfrtNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mfrtNormalizedOpts{

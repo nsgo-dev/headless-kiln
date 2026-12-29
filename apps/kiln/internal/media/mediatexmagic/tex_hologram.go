@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -464,7 +465,7 @@ func thlgResolveParams(opts TexHologramOptions) (thlgParams, error) {
 	}
 	colorRGB, colorNorm, err := thlgParseHexRGB(colorHex)
 	if err != nil {
-		return thlgParams{}, fmt.Errorf("media: invalid color %q: %w", opts.Color, err)
+		return thlgParams{}, diag.Usagef("-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -473,7 +474,7 @@ func thlgResolveParams(opts TexHologramOptions) (thlgParams, error) {
 	}
 	accentRGB, accentNorm, err := thlgParseHexRGB(accentHex)
 	if err != nil {
-		return thlgParams{}, fmt.Errorf("media: invalid accent-color %q: %w", opts.AccentColor, err)
+		return thlgParams{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	// Precompute deterministic impact ripple centers for shield style.

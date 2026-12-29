@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCausticMode names a procedural water or glass caustics synthesis mode.
@@ -309,7 +311,7 @@ func tcstResolve(opts TexCausticOptions) (tcstParams, error) {
 	}
 	col, err := tcstParseHexRGB(colStr)
 	if err != nil {
-		return tcstParams{}, fmt.Errorf("media: color: %w", err)
+		return tcstParams{}, diag.Usagef("-color: %v", err)
 	}
 
 	bgStr := strings.TrimSpace(opts.BgColor)
@@ -318,7 +320,7 @@ func tcstResolve(opts TexCausticOptions) (tcstParams, error) {
 	}
 	bg, err := tcstParseHexRGB(bgStr)
 	if err != nil {
-		return tcstParams{}, fmt.Errorf("media: bg: %w", err)
+		return tcstParams{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	seed := opts.Seed

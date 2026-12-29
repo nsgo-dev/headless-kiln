@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -205,7 +206,7 @@ func mbncNormalizeOptions(opts MeshBenchOptions) (mbncNormalizedOpts, mbncStyleS
 	}
 	woodColor, err := mbncParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: wood-color: %w", err)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	frameHex := strings.TrimSpace(opts.FrameColor)
@@ -214,7 +215,7 @@ func mbncNormalizeOptions(opts MeshBenchOptions) (mbncNormalizedOpts, mbncStyleS
 	}
 	frameColor, err := mbncParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mbncNormalizedOpts{}, mbncStyleSpec{}, fmt.Errorf("gen mesh bench: frame-color: %w", err)
+		return mbncNormalizedOpts{}, mbncStyleSpec{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	return mbncNormalizedOpts{

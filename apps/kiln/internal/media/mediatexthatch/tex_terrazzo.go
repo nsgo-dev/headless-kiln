@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -377,7 +378,7 @@ func ttrzResolve(opts TexTerrazzoOptions) (*ttrzParams, error) {
 	if strings.TrimSpace(opts.BaseColor) != "" {
 		bc, err := ttrzParseHexColor(opts.BaseColor)
 		if err != nil {
-			return nil, fmt.Errorf("media: base-color: %w", err)
+			return nil, diag.Usagef("-base-color: %v", err)
 		}
 		binderColor = bc
 	}

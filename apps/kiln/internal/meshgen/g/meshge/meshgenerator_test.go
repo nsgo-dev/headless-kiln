@@ -123,7 +123,7 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 		{"scale-too-low", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "0.25"}, ExitUsage},
 		{"scale-too-high", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "2.5"}, ExitUsage},
 		{"unknown-style", []string{"gen", "mesh", "generator", "-o", outPath, "-style", "solar"}, ExitUsage},
-		{"bad-color", []string{"gen", "mesh", "generator", "-o", outPath, "-body-color", "nope"}, ExitFailed},
+		{"bad-color", []string{"gen", "mesh", "generator", "-o", outPath, "-body-color", "nope"}, ExitUsage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

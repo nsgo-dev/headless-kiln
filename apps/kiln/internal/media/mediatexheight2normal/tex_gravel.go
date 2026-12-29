@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -564,7 +565,7 @@ func tgrvResolveParams(opts TexGravelOptions) (tgrvParams, error) {
 	if strings.TrimSpace(opts.Color1) != "" {
 		color1, err = tgrvParseHexRGB(opts.Color1)
 		if err != nil {
-			return tgrvParams{}, fmt.Errorf("media: color1: %w", err)
+			return tgrvParams{}, diag.Usagef("-color1: %v", err)
 		}
 	}
 
@@ -572,7 +573,7 @@ func tgrvResolveParams(opts TexGravelOptions) (tgrvParams, error) {
 	if strings.TrimSpace(opts.Color2) != "" {
 		color2, err = tgrvParseHexRGB(opts.Color2)
 		if err != nil {
-			return tgrvParams{}, fmt.Errorf("media: color2: %w", err)
+			return tgrvParams{}, diag.Usagef("-color2: %v", err)
 		}
 	}
 
@@ -580,7 +581,7 @@ func tgrvResolveParams(opts TexGravelOptions) (tgrvParams, error) {
 	if strings.TrimSpace(opts.SoilColor) != "" {
 		soilColor, err = tgrvParseHexRGB(opts.SoilColor)
 		if err != nil {
-			return tgrvParams{}, fmt.Errorf("media: soil-color: %w", err)
+			return tgrvParams{}, diag.Usagef("-soil-color: %v", err)
 		}
 	}
 

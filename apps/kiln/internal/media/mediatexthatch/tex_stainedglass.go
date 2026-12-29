@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -464,7 +465,7 @@ func tsglResolveParams(opts TexStainedGlassOptions) (tsglParams, error) {
 	}
 	leadRGB, normHex, err := tsglParseHexRGB(leadHex)
 	if err != nil {
-		return tsglParams{}, fmt.Errorf("media: invalid lead color %q: %w", leadHex, err)
+		return tsglParams{}, diag.Usagef("-lead-color: %v", err)
 	}
 
 	minDim := float64(w)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -321,7 +322,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	}
 	baseColor, err := tmcpParseHexLinear(baseHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("gen tex shader: base-color: %w", err)
+		return nil, TexMatcapReport{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	rimHex := spec.rimHex
@@ -330,7 +331,7 @@ func TexMatcap(opts TexMatcapOptions) (*image.NRGBA, TexMatcapReport, error) {
 	}
 	rimColor, err := tmcpParseHexLinear(rimHex)
 	if err != nil {
-		return nil, TexMatcapReport{}, fmt.Errorf("gen tex shader: rim-color: %w", err)
+		return nil, TexMatcapReport{}, diag.Usagef("-rim-color: %v", err)
 	}
 
 	fillColor, err := tmcpParseHexLinear(spec.fillHex)

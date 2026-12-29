@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
@@ -186,7 +187,7 @@ func mffdBuildMaterials(style, energyHex, frameHex string) ([mffdMatCount]scenem
 	if strings.TrimSpace(frameHex) != "" {
 		parsed, err := mffdParseHexColor(frameHex)
 		if err != nil {
-			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("gen mesh forcefield: invalid -frame-color %q: %w", frameHex, err)
+			return [mffdMatCount]scenemodel.Material{}, diag.Usagef("-frame-color: %v", err)
 		}
 		armorCol = parsed
 	}
@@ -203,7 +204,7 @@ func mffdBuildMaterials(style, energyHex, frameHex string) ([mffdMatCount]scenem
 	if strings.TrimSpace(energyHex) != "" {
 		parsed, err := mffdParseHexColor(energyHex)
 		if err != nil {
-			return [mffdMatCount]scenemodel.Material{}, fmt.Errorf("gen mesh forcefield: invalid -energy-color %q: %w", energyHex, err)
+			return [mffdMatCount]scenemodel.Material{}, diag.Usagef("-energy-color: %v", err)
 		}
 		energyCol = parsed
 	}

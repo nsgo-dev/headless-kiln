@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -157,7 +158,7 @@ func mgemNormalizeOptions(opts MeshGemOptions) (mgemNormalizedOpts, mgemCutPalet
 	}
 	gemColor, err := mgemParseHexRGBLinear(gemHex)
 	if err != nil {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: gem-color: %w", err)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, diag.Usagef("-gem-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -166,7 +167,7 @@ func mgemNormalizeOptions(opts MeshGemOptions) (mgemNormalizedOpts, mgemCutPalet
 	}
 	metalColor, err := mgemParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mgemNormalizedOpts{}, mgemCutPalette{}, fmt.Errorf("gen mesh gem: metal-color: %w", err)
+		return mgemNormalizedOpts{}, mgemCutPalette{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	return mgemNormalizedOpts{

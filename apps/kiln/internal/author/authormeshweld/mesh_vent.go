@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -140,7 +141,7 @@ func mvntNormalizeOptions(opts MeshVentOptions) (mvntNormalizedOpts, error) {
 	}
 	bodyColor, err := mvntParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: body-color: %w", err)
+		return mvntNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -149,7 +150,7 @@ func mvntNormalizeOptions(opts MeshVentOptions) (mvntNormalizedOpts, error) {
 	}
 	trimColor, err := mvntParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mvntNormalizedOpts{}, fmt.Errorf("gen mesh vent: trim-color: %w", err)
+		return mvntNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mvntNormalizedOpts{

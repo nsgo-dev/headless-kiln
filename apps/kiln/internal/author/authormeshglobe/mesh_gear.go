@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -137,7 +138,7 @@ func mgerNormalizeOptions(opts MeshGearOptions) (mgerNormalizedOpts, error) {
 	}
 	gearColor, err := mgerParseHexRGBLinear(gearHex)
 	if err != nil {
-		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: gear-color: %w", err)
+		return mgerNormalizedOpts{}, diag.Usagef("-gear-color: %v", err)
 	}
 
 	hubHex := strings.TrimSpace(opts.HubColor)
@@ -146,7 +147,7 @@ func mgerNormalizeOptions(opts MeshGearOptions) (mgerNormalizedOpts, error) {
 	}
 	hubColor, err := mgerParseHexRGBLinear(hubHex)
 	if err != nil {
-		return mgerNormalizedOpts{}, fmt.Errorf("gen mesh gear: hub-color: %w", err)
+		return mgerNormalizedOpts{}, diag.Usagef("-hub-color: %v", err)
 	}
 
 	return mgerNormalizedOpts{

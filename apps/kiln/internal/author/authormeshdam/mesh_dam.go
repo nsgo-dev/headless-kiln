@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -172,7 +173,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	concreteRGB, err := mdamParseHexRGBLinear(rawConcrete)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: concrete-color: %w", err)
+		return mdamNormalizedOpts{}, diag.Usagef("-concrete-color: %v", err)
 	}
 
 	rawSteel := strings.TrimSpace(opts.SteelColor)
@@ -181,7 +182,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	steelRGB, err := mdamParseHexRGBLinear(rawSteel)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: steel-color: %w", err)
+		return mdamNormalizedOpts{}, diag.Usagef("-steel-color: %v", err)
 	}
 
 	rawWater := strings.TrimSpace(opts.WaterColor)
@@ -190,7 +191,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	waterRGB, err := mdamParseHexRGBLinear(rawWater)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: water-color: %w", err)
+		return mdamNormalizedOpts{}, diag.Usagef("-water-color: %v", err)
 	}
 
 	rawFoam := strings.TrimSpace(opts.FoamColor)
@@ -199,7 +200,7 @@ func mdamNormalizeOptions(opts MeshDamOptions) (mdamNormalizedOpts, error) {
 	}
 	foamRGB, err := mdamParseHexRGBLinear(rawFoam)
 	if err != nil {
-		return mdamNormalizedOpts{}, fmt.Errorf("gen mesh dam: foam-color: %w", err)
+		return mdamNormalizedOpts{}, diag.Usagef("-foam-color: %v", err)
 	}
 
 	return mdamNormalizedOpts{
