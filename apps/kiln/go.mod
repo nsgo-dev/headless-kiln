@@ -8,7 +8,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mrjoshuak/go-openexr v1.4.38
 	github.com/nsgo-dev/nsgo v0.8.0
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261229075746-792e86b9f22a
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261229161124-dc8e8df6536f
 	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
@@ -27,7 +27,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/hschendel/stl v1.0.5 // indirect
 	github.com/icza/bitio v1.1.0 // indirect
-	github.com/klauspost/compress v1.18.2 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/makiuchi-d/gozxing v0.1.1 // indirect
 	github.com/mewkiz/flac v1.0.14 // indirect

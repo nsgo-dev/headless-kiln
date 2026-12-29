@@ -174,6 +174,25 @@ func LowUVCoverage(coverage float64, lowPath string, size, packedSize int) diag.
 	}
 }
 
+// MinBakeHitRate is the share of the low-poly texels whose rays must reach the high-poly mesh before kiln bakemaps warns that the two do not match. A cage that wraps the high-poly mesh hits with all but a few texels, at grazing edges and open borders.
+const MinBakeHitRate = 0.9
+
+// RaysMissed reports that hitRate of the covered texels found the high-poly mesh and misses did not, with the fix that fits how the low-poly mesh was made.
+func RaysMissed(hitRate float64, misses int, lowPath string) diag.Diagnostic {
+	fix := "raise -target-tris or -decimate so the low-poly mesh stays closer to the surface, pass one that does as -low, or raise -cage-offset and -max-ray-dist"
+	if lowPath != "" {
+		fix = "check that the -low mesh lies on the high-poly one, at the same place and scale, then raise -cage-offset and -max-ray-dist or pass a -cage that wraps the high-poly mesh (kiln cage makes one)"
+	}
+	return diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeBakeRaysMissed,
+		Stage:    diag.StageBake,
+		File:     lowPath,
+		Message:  fmt.Sprintf("the rays of %d texels, %.1f%% of the low-poly surface, do not reach the high-poly mesh, so the maps hold no detail there", misses, (1-hitRate)*100),
+		Fix:      fix,
+	}
+}
+
 // builtSkinned reports whether a visible part of b deforms with a skin.
 func BuiltSkinned(b *scenemodel.Built) bool {
 	if b == nil {

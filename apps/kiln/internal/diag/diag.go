@@ -142,6 +142,7 @@ const (
 	// kiln bakemaps, kiln lightbake
 	CodeBakeInputIgnored     = "bake-input-ignored"
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
+	CodeBakeRaysMissed       = "bake-rays-missed"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
 	// kiln tintmask
 	CodeTintNoUV           = "tint-part-no-uv"
