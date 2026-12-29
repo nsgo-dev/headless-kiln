@@ -143,7 +143,7 @@ kiln meshclean [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cleaned.glb) |
 | `-orient` |  | give the faces of each connected shell one winding, turn closed shells outward and recompute smooth normals, where -fix-winding only flips shells that are inside out as a whole |
 | `-recalc-normals` |  | recompute unit vertex normals and glTF tangents on all primitives |
-| `-remove-degenerate` | `true` | remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false |
+| `-remove-degenerate` | `true` | remove triangles without area or with corners at one place, and exact duplicate triangles unless -remove-duplicates=false; a closed surface stays closed, since a triangle without area is merged along its short edge or folded into its neighbour, and one that allows neither stays and is counted as degen-kept |
 | `-remove-duplicates` | `true` | remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate) |
 | `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
 | `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |

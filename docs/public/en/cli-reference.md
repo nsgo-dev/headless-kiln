@@ -4836,7 +4836,7 @@ kiln glbopt [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |
-| `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
+| `-strip-degen` | `true` | remove triangles without area or with corners at one place, keeping a closed surface closed, and unreferenced vertices |
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
 | `-strip-uv1` |  | strip secondary UV channel (TEXCOORD\_1) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at -jpeg-quality and keeps normal maps and images with alpha PNG; auto, which writes opaque base colour and emissive maps as JPEG and every other map as PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
