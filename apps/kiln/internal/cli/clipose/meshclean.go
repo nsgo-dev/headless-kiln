@@ -78,7 +78,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.Float64Var(&uvEps, "uv-tol", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
 	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld-tol")
 	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld-tol distance even across hard edges and UV seams")
-	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false")
+	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove triangles without area or with corners at one place, and exact duplicate triangles unless -remove-duplicates=false; a closed surface stays closed, since a triangle without area is merged along its short edge or folded into its neighbour, and one that allows neither stays and is counted as degen-kept")
 	fs.BoolVar(&removeDuplicates, "remove-duplicates", true, "remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate)")
 	fs.Float64Var(&minArea, "min-area", authornormal.DefaultMeshCleanMinArea, "minimum triangle area in `m^2` kept by -remove-degenerate")
 	fs.BoolVar(&removeLoose, "remove-loose", true, "remove unreferenced loose vertices and compact vertex buffers")
@@ -205,11 +205,16 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			WeightPower:     weightPower,
 		}
 		if all {
-			// The repair welds and cleans itself.
+			// The repair welds and cleans itself, but would cut the triangles without area out of a closed surface, so those go before it.
 			repair.Weld, repair.WeldEpsilon, repair.KeepUVSeams, repair.Clean = weld > 0, weld, !ignoreSeams, removeDegenerate
-			opts.Weld, opts.RemoveDegenerate, opts.RemoveDuplicates, opts.RemoveLoose, opts.FixWinding = 0, false, false, false, false
+			repair.CleanAreaEps = math.SmallestNonzeroFloat64
+			opts.WeldLater, opts.NormalAngleDeg, opts.Weld, opts.RemoveDuplicates, opts.RemoveLoose, opts.FixWinding = weld, 180, 0, false, false, false
 		}
 
+		var before authormeshchair.SeamMetrics
+		if all {
+			before = authorseamrepair.MeasureBuiltSeams(sc.Built)
+		}
 		rep, err := authornormal.CleanBuiltMesh(sc.Built, opts)
 		if err != nil {
 			return err
@@ -226,6 +231,10 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			rep.LooseVerticesRemoved += r.LooseVerticesRemoved
 			rep.DegenerateRemoved += r.DegenerateRemoved
 			rep.DuplicatesRemoved += r.DuplicateFacesRemoved
+			if all {
+				// The triangles without area that went ahead of the repair are part of it.
+				r.Before, r.DegenerateRemoved = before, rep.DegenerateRemoved
+			}
 			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshclean")...)
 		}
 
@@ -262,8 +271,11 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 		if !asJSON {
 			fixNote := ""
+			if rep.DegenerateKept > 0 {
+				fixNote = fmt.Sprintf(", degen-kept=%d", rep.DegenerateKept)
+			}
 			if fixNormals {
-				fixNote = fmt.Sprintf(", normals-fixed=%d", rep.NormalsFixed)
+				fixNote += fmt.Sprintf(", normals-fixed=%d", rep.NormalsFixed)
 			}
 			if fixNaN {
 				fixNote += fmt.Sprintf(", nans-fixed=%d", rep.NaNsFixed)

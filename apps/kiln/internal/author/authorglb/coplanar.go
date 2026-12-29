@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -131,6 +132,10 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 				cp := coplanarPart{object: m.Object, material: p.Material.Name}
 				if g, ok := fromGLTF[p]; ok {
 					cp.material, cp.layer = g.name, g.layer
+				}
+				if cp.material == "" {
+					// The names a CAD file, a sculpt or an assembly gives its materials, or those of the model a part came from.
+					cp.material = sceneexportmesh.MaterialName(p, sc.MaterialNames)
 				}
 				if cp.material == "" {
 					cp.material = fmt.Sprintf("material_%d", p.MaterialID)

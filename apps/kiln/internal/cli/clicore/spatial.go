@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -73,6 +74,8 @@ type CompiledSculpt struct {
 	Raw        []byte                       `json:"-" yaml:"-" xml:"-"`
 	Shells     []scenesculpt.SculptShellInfo
 	Extraction scenesculpt.SculptExtraction `json:"-" yaml:"-" xml:"-"`
+	// Shapes are the file's morph targets, compiled but not yet applied to the surface.
+	Shapes []*scenestable.SculptShapeField `json:"-" yaml:"-" xml:"-"`
 }
 
 // compileSculptFile parses and compiles a *.sculpt.yaml file with vars and extracts its surface, unpainted, into a scene. The result is nil when a diagnostic is an error.
@@ -92,7 +95,11 @@ func CompileSculptFile(path string, vars scenecore3.Vars) (*CompiledSculpt, []di
 	if err != nil {
 		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 	}
-	cs := &CompiledSculpt{Field: field, Raw: raw}
+	shapes, err := scenestable.CompileSculptShapes(sdoc, 0, field)
+	if err != nil {
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
+	}
+	cs := &CompiledSculpt{Field: field, Raw: raw, Shapes: shapes}
 	if field.HasShells() {
 		var surf scenesculpt.SculptSurfaces
 		if cs.Sc, surf, err = scenefloristry.BuildSculptShellScene(sdoc.Name, field, scenesculpt.SculptSurfaceOptions{}); err != nil {

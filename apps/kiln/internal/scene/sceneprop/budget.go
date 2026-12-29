@@ -262,19 +262,29 @@ func wholeMeshFindings(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diag
 			fixes = append(fixes, "make the winding consistent with kiln meshclean -orient")
 		}
 		fail(diag.CodeAssetNotWatertight, fmt.Sprintf("the meshes welded together are not watertight (boundary=%d, non-manifold=%d, inconsistent=%d, triangles=%d)", t.BoundaryEdges, t.NonManifoldEdges, t.InconsistentEdges, t.Triangles),
-			strings.Join(append(fixes, "kiln inspect -topology measures each object"), "; "))
+			fixInModel(s.Path, strings.Join(append(fixes, "kiln inspect -topology measures each object"), "; ")))
 	}
 	if opts.NoNonManifold && t.NonManifoldEdges > 0 {
 		fail(diag.CodeAssetTopology, fmt.Sprintf("%d edges of the meshes welded together are shared by more than two triangles", t.NonManifoldEdges),
-			"remove doubled and internal faces with kiln meshclean, or separate parts that only touch; kiln inspect -topology measures each object")
+			fixInModel(s.Path, "remove doubled and internal faces with kiln meshclean, or separate parts that only touch; kiln inspect -topology measures each object"))
 	}
 	if opts.NoDegenerate {
 		ds = append(ds, degenerateFindings(s.Path, t, diag.Error)...)
 	}
 	if opts.RequireUnitUV && t.UVsOutsideUnit > 0 {
-		fail(diag.CodeAssetUVBounds, fmt.Sprintf("%d vertices have a UV0 outside [0,1]", t.UVsOutsideUnit), "pack the UVs into the unit square with kiln uv -pack, or leave the rule out for a tiling texture")
+		fail(diag.CodeAssetUVBounds, fmt.Sprintf("%d vertices have a UV0 outside [0,1]", t.UVsOutsideUnit), fixInModel(s.Path, "pack the UVs into the unit square with kiln uv -pack, or leave the rule out for a tiling texture"))
 	}
 	return ds
+}
+
+// fixInModel is fix, which names commands that edit a model, for the model at path: a file that Kiln builds a model from is built first, since those commands cannot edit it.
+func fixInModel(path, fix string) string {
+	for _, k := range [][2]string{{".cad", "cad"}, {".sculpt", "sculpt"}, {".assembly", "assemble"}} {
+		if strings.HasSuffix(path, k[0]+".yaml") || strings.HasSuffix(path, k[0]+".yml") {
+			return "build the file with kiln " + k[1] + " and work on the model it writes: " + fix
+		}
+	}
+	return fix
 }
 
 // DegenerateFindings reports at severity what NoDegenerate fails a model for: triangles without area and vertices that are not finite in the visible meshes of s.
@@ -293,7 +303,7 @@ func degenerateFindings(path string, t *scenetopology.ModelTopology, severity st
 	return []diag.Diagnostic{{
 		Severity: severity, Code: diag.CodeAssetTopology, Stage: diag.StageScene, File: path,
 		Message: fmt.Sprintf("%d of %d triangles have no area, corners at one place or a vertex that is not finite, and %d of %d vertices are not finite", t.DegenerateTriangles, t.Triangles, t.NonFiniteVertices, t.Vertices),
-		Fix:     "remove them with kiln meshclean, adding -ignore-seams for corners at one place that differ in UV or normal",
+		Fix:     fixInModel(path, "remove them with kiln meshclean, which keeps a closed surface closed"),
 	}}
 }
 

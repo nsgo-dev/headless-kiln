@@ -250,9 +250,11 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 				srcPath := resolvePartPath(part.Model)
 				sc, pdiags, _, err = clibakemaps.LoadBakeInput(srcPath)
 				if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
-					if _, herr := sceneprop.FilterModelMaterials(sc, srcPath, part.HideMaterials); herr != nil {
+					unmatched, herr := sceneprop.FilterModelMaterials(sc, srcPath, part.HideMaterials)
+					if herr != nil {
 						return fmt.Errorf("part %q (%s): %w", part.ID, srcRel, herr)
 					}
+					pdiags = append(pdiags, unmatched.Diagnostics(inPath, raw, i, part.ID, srcRel, part.HideMaterials)...)
 				}
 			}
 			if len(pdiags) > 0 {

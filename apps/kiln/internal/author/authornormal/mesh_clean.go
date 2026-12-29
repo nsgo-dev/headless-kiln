@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -23,7 +25,7 @@ const (
 	DefaultMeshCleanUVEps = 1e-4
 	// DefaultMeshCleanNormalAngleDeg is the default normal angle threshold in degrees when welding.
 	DefaultMeshCleanNormalAngleDeg = 30.0
-	// DefaultMeshCleanMinArea is the default minimum triangle area in square metres kept by degenerate removal.
+	// DefaultMeshCleanMinArea is the default minimum triangle area in square metres kept by degenerate removal, the one kiln check counts as no area.
 	DefaultMeshCleanMinArea = 1e-10
 
 	mcleanAttrEps = 1e-4
@@ -46,6 +48,8 @@ type MeshCleanOptions struct {
 	RecalcNormals        bool
 	StripUnusedMaterials bool
 	DropEmpty            bool
+	// WeldLater is the weld distance of a pass the caller runs afterwards, for whose surface RemoveDegenerate counts corners at one place as joined.
+	WeldLater float64
 	// RemoveDuplicates removes exact duplicate triangles sharing an unordered vertex triple.
 	RemoveDuplicates bool
 	// FixNormals replaces missing, NaN, Inf and near-zero normals with smooth face normals and normalizes the rest.
@@ -76,13 +80,15 @@ func DefaultMeshCleanOptions() MeshCleanOptions {
 
 // MeshCleanReport summarizes before/after geometry, topology and material cleanup metrics.
 type MeshCleanReport struct {
-	VerticesBefore         int `json:"verticesBefore"`
-	VerticesAfter          int `json:"verticesAfter"`
-	VerticesWelded         int `json:"verticesWelded"`
-	LooseVerticesRemoved   int `json:"looseVerticesRemoved"`
-	TrianglesBefore        int `json:"trianglesBefore"`
-	TrianglesAfter         int `json:"trianglesAfter"`
-	DegenerateRemoved      int `json:"degenerateRemoved"`
+	VerticesBefore       int `json:"verticesBefore"`
+	VerticesAfter        int `json:"verticesAfter"`
+	VerticesWelded       int `json:"verticesWelded"`
+	LooseVerticesRemoved int `json:"looseVerticesRemoved"`
+	TrianglesBefore      int `json:"trianglesBefore"`
+	TrianglesAfter       int `json:"trianglesAfter"`
+	DegenerateRemoved    int `json:"degenerateRemoved"`
+	// DegenerateKept counts the triangles without area that stay because the surface would open without them.
+	DegenerateKept         int `json:"degenerateKept,omitempty"`
 	DuplicatesRemoved      int `json:"duplicatesRemoved"`
 	ShellsFlipped          int `json:"shellsFlipped"`
 	MaterialsBefore        int `json:"materialsBefore"`
@@ -121,11 +127,39 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 	var rep MeshCleanReport
 	rep.VerticesBefore, rep.TrianglesBefore, rep.MaterialsBefore = mcleanMeasureBefore(b)
 
+	if near := max(opts.Weld, opts.WeldLater); near > 0 {
+		for _, d := range b.Drawables {
+			if d == nil {
+				continue
+			}
+			parts := make([]mcleanWeldMesh, len(d.Parts))
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				parts[pi] = mcleanWeldMesh{mesh: &p.Mesh, match: mcleanAttrsMatch(&p.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: p.VertexColors, Skin: p.Skin, MorphTargets: d.MorphTargets(pi)}, opts)}
+			}
+			near := near / mcleanDrawableSpace(d).scale()
+			mcleanWeldPlaces(parts, near)
+			for pi := range d.Parts {
+				for li := range d.Parts[pi].LODs {
+					lod := &d.Parts[pi].LODs[li]
+					mcleanWeldPlaces([]mcleanWeldMesh{{mesh: &lod.Mesh, match: mcleanAttrsMatch(&lod.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: lod.VertexColors, Skin: lod.Skin}, opts)}}, near)
+				}
+			}
+		}
+	}
+
+	var edges map[[2]scenecore3.QuantVert]int32
+	if opts.RemoveDegenerate {
+		edges = mcleanModelEdges(b)
+	}
+
 	// Run per-primitive geometry passes: weld, degenerate/duplicate removal, loose vertex removal, winding & normals.
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
+		space := mcleanDrawableSpace(d)
+		space.edges = edges
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			morphs := d.MorphTargets(pi)
@@ -134,7 +168,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 				Skin:         p.Skin,
 				MorphTargets: morphs,
 			}
-			mcleanPart(&p.Mesh, att, opts, &rep)
+			mcleanPart(&p.Mesh, att, opts, space, &rep)
 			p.VertexColors = att.VertexColors
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors
@@ -154,7 +188,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 					Skin:         lod.Skin,
 				}
 				var lodRep MeshCleanReport
-				mcleanPart(&lod.Mesh, lodAtt, opts, &lodRep)
+				mcleanPart(&lod.Mesh, lodAtt, opts, mcleanSpace{world: space.world}, &lodRep)
 				lod.VertexColors = lodAtt.VertexColors
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
@@ -258,7 +292,8 @@ func mcleanCountUnusedDocMaterials(b *scenemodel.Built) int {
 	return unused
 }
 
-func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions, rep *MeshCleanReport) {
+// mcleanPart runs opts' passes on one part's mesh, whose vertices stand in space.
+func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions, space mcleanSpace, rep *MeshCleanReport) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -283,10 +318,13 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	}
 
 	// Pass 2: Remove Degenerate & Duplicate Triangles.
-	if opts.RemoveDegenerate || opts.RemoveDuplicates {
-		degen, dups := mcleanRemoveDegenerateAndDuplicateTriangles(m, opts.MinArea, opts.RemoveDegenerate, opts.RemoveDuplicates)
-		rep.DegenerateRemoved += degen
-		rep.DuplicatesRemoved += dups
+	if opts.RemoveDegenerate {
+		removed, kept := mcleanDissolveSlivers(m, att, opts, space)
+		rep.DegenerateRemoved += removed
+		rep.DegenerateKept += kept
+	}
+	if opts.RemoveDuplicates {
+		rep.DuplicatesRemoved += mcleanRemoveDuplicateTriangles(m)
 	}
 
 	// Pass 3: Remove Loose / Unreferenced Vertices.
@@ -297,7 +335,7 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	// Pass 4: Fix inside-out shell winding and/or recalculate normals & tangents.
 	flipped := 0
 	if opts.FixWinding && len(m.Indices) >= 3 {
-		flipped = mcleanFixShellWinding(m, opts.Weld)
+		flipped = mcleanFixShellWinding(m, opts.Weld/space.scale())
 		rep.ShellsFlipped += flipped
 	}
 	if (opts.RecalcNormals || flipped > 0) && len(m.Positions) > 0 && len(m.Indices) >= 3 {
@@ -430,13 +468,9 @@ func mcleanFixTangents(m *render3d.Mesh) int {
 	return fixed
 }
 
-// mcleanWeldVertices spatially hashes vertices within opts.Weld distance and merges duplicates
-// while respecting UV, normal-angle, color, skinning and morph thresholds unless opts.IgnoreSeams is set.
-func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions) int {
+// mcleanAttrsMatch reports whether two vertices of m may become one: always with IgnoreSeams, else when their normals, UVs, colours, skin weights and morphs agree within the options' tolerances.
+func mcleanAttrsMatch(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions) func(a, b int) bool {
 	n := len(m.Positions)
-	if n == 0 {
-		return 0
-	}
 	hasNorm := len(m.Normals) == n
 	hasUV := len(m.UVs) == n
 	hasUV2 := len(m.UV2s) == n
@@ -449,12 +483,11 @@ func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments,
 		morphs = att.MorphTargets
 	}
 
-	epsSq := opts.Weld * opts.Weld
 	uvEpsSq := opts.UVEps * opts.UVEps
 	attrEpsSq := mcleanAttrEps * mcleanAttrEps
 	minNormDot := math.Cos(opts.NormalAngleDeg*math.Pi/180.0) - 1e-6
 
-	attrsMatch := func(a, b int) bool {
+	return func(a, b int) bool {
 		if !opts.IgnoreSeams {
 			if hasNorm {
 				na := mcleanNorm64(m.Normals[a])
@@ -505,51 +538,29 @@ func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments,
 		}
 		return true
 	}
+}
 
-	cellOf := func(p math3d.Vec3) [3]int64 {
-		return [3]int64{
-			int64(math.Floor(float64(p.X) / opts.Weld)),
-			int64(math.Floor(float64(p.Y) / opts.Weld)),
-			int64(math.Floor(float64(p.Z) / opts.Weld)),
-		}
+// mcleanWeldVertices merges the vertices of m at one position whose attributes match, which mcleanWeldPlaces has brought together from the weld distance around, and returns how many went.
+func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions) int {
+	n := len(m.Positions)
+	if n == 0 {
+		return 0
 	}
-
-	grid := make(map[[3]int64][]uint32, n)
+	match := mcleanAttrsMatch(m, att, opts)
+	at := make(map[math3d.Vec3][]uint32, n)
 	remap := make([]uint32, n)
 	keepOrder := make([]uint32, 0, n)
 	welded := 0
-
-	for i := range n {
-		p := m.Positions[i]
-		c := cellOf(p)
-		best := -1
-		for dx := int64(-1); dx <= 1; dx++ {
-			for dy := int64(-1); dy <= 1; dy++ {
-				for dz := int64(-1); dz <= 1; dz++ {
-					for _, outIdx := range grid[[3]int64{c[0] + dx, c[1] + dy, c[2] + dz}] {
-						if best >= 0 && int(outIdx) >= best {
-							continue
-						}
-						srcIdx := int(keepOrder[outIdx])
-						if mcleanVec3DistSq(m.Positions[srcIdx], p) > epsSq {
-							continue
-						}
-						if attrsMatch(srcIdx, i) {
-							best = int(outIdx)
-						}
-					}
-				}
-			}
-		}
-		if best >= 0 {
-			remap[i] = uint32(best)
+	for i, p := range m.Positions {
+		same := at[p]
+		if k := slices.IndexFunc(same, func(out uint32) bool { return match(int(keepOrder[out]), i) }); k >= 0 {
+			remap[i] = same[k]
 			welded++
 			continue
 		}
-		outIdx := uint32(len(keepOrder))
-		remap[i] = outIdx
+		remap[i] = uint32(len(keepOrder))
+		at[p] = append(same, remap[i])
 		keepOrder = append(keepOrder, uint32(i))
-		grid[c] = append(grid[c], outIdx)
 	}
 
 	if welded == 0 {
@@ -565,8 +576,8 @@ func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments,
 	return welded
 }
 
-// mcleanRemoveDegenerateAndDuplicateTriangles drops out-of-range triangles, the repeated-index and near-zero-area ones when degenerate is set, and exact unordered duplicates when duplicates is set.
-func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float64, degenerate, duplicates bool) (degen, dups int) {
+// mcleanRemoveDuplicateTriangles drops the triangles whose vertices an earlier one has, in any order, and those with an index out of range.
+func mcleanRemoveDuplicateTriangles(m *render3d.Mesh) (dups int) {
 	n := uint32(len(m.Positions))
 	triCount := len(m.Indices) / 3
 	kept := make([]uint32, 0, len(m.Indices))
@@ -574,29 +585,19 @@ func mcleanRemoveDegenerateAndDuplicateTriangles(m *render3d.Mesh, minArea float
 
 	for t := range triCount {
 		a, b, c := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
-		if a >= n || b >= n || c >= n || degenerate && (a == b || b == c || c == a) {
-			degen++
+		if a >= n || b >= n || c >= n {
 			continue
 		}
-		if degenerate {
-			area := mcleanTriArea(m.Positions[a], m.Positions[b], m.Positions[c])
-			if math.IsNaN(area) || math.IsInf(area, 0) || area < minArea {
-				degen++
-				continue
-			}
+		key := mcleanSortTriple(a, b, c)
+		if _, exists := seen[key]; exists {
+			dups++
+			continue
 		}
-		if duplicates {
-			key := mcleanSortTriple(a, b, c)
-			if _, exists := seen[key]; exists {
-				dups++
-				continue
-			}
-			seen[key] = struct{}{}
-		}
+		seen[key] = struct{}{}
 		kept = append(kept, a, b, c)
 	}
 	m.Indices = kept
-	return degen, dups
+	return dups
 }
 
 // mcleanRemoveLooseVertices compacts vertex buffers and remaps indices so zero unreferenced vertices remain.

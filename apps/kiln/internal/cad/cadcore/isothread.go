@@ -29,6 +29,8 @@ type ISOThreadOptions struct {
 	// Chamfer bevels an external thread's ends at 45 degrees down to the minor diameter, or countersinks an internal one's out to past the major diameter.
 	Chamfer bool
 	Segs    int // columns per turn
+	// MinEdge is the length of the edges the cut to length may leave no triangle under, in the thread's units; 0 is a fortieth of the pitch.
+	MinEdge float64
 }
 
 // ISOThread builds a metric thread along Y, centred on the origin. Its surface follows the basic profile exactly: one row of vertices at each corner of the profile, every row a helix, so flanks are flat and crests and roots keep their ISO widths (P/8 and P/4). A helical sheet longer than the thread is closed at its ends and cut to length by an intersect, so the result is a watertight solid ready for booleans.
@@ -147,6 +149,13 @@ func ISOThread(o ISOThreadOptions) (*PolyMesh, error) {
 			}
 		}
 	}
+	// The cuts graze the helix's edges and leave triangles far thinner than the exported mesh can tell apart.
+	minEdge := p / 40
+	if o.MinEdge > 0 {
+		minEdge = min(o.MinEdge, p/20)
+	}
+	out = out.withoutSlivers(minEdge)
+	// The mirror comes last, so a left-hand thread is the exact image of the right-hand one.
 	if o.LeftHand {
 		out.Transform(Mat4Scale(Vec3{-1, 1, 1}))
 	}

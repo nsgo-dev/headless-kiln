@@ -279,13 +279,11 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 			}
 			sc, pdiags, err = authorbuild.LoadRawModelWithEnv(env, partPath)
 			if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
-				mRaw, rerr := env.ReadFile(partPath)
-				if rerr != nil {
-					return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, rerr)
-				}
-				if _, herr := sceneprop.FilterModelMaterialsBytes(sc, partPath, mRaw, part.HideMaterials); herr != nil {
+				hds, herr := hidePartMaterials(env, sc, inPath, raw, i, part, partPath)
+				if herr != nil {
 					return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, herr)
 				}
+				pdiags = append(pdiags, hds...)
 			}
 		}
 		if len(pdiags) > 0 {
@@ -329,4 +327,17 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 	}
 	sceneassembly.MergeAssemblyByMaterial(mergedSc, specs)
 	return mergedSc, ds, nil
+}
+
+// hidePartMaterials drops from sc, the model at partPath of the assembly's parts[index], the primitives its hideMaterials names, and warns of the entries that name none.
+func hidePartMaterials(env *authorbuild.SourceEnv, sc *sceneclothedit1.Scene, inPath string, raw []byte, index int, part sceneassembly.AssemblyPart, partPath string) ([]diag.Diagnostic, error) {
+	mRaw, err := env.ReadFile(partPath)
+	if err != nil {
+		return nil, err
+	}
+	unmatched, err := sceneprop.FilterModelMaterialsBytes(sc, partPath, mRaw, part.HideMaterials)
+	if err != nil {
+		return nil, err
+	}
+	return unmatched.Diagnostics(inPath, raw, index, part.ID, part.Model, part.HideMaterials), nil
 }

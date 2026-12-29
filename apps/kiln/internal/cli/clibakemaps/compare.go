@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -35,6 +36,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -738,7 +740,13 @@ func LoadAssemblyGeometry(inPath string, vars scenecore3.Vars) (*sceneclothedit1
 		case part.CAD != "":
 			sc, _, pdiags, err = clicore.LoadAssemblyCAD(resolvePartPath(part.CAD), clicore.PartOverrides(inPath, raw, i, part))
 		default:
-			sc, pdiags, _, err = LoadBakeInput(resolvePartPath(part.Model))
+			src := resolvePartPath(part.Model)
+			sc, pdiags, _, err = LoadBakeInput(src)
+			if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
+				var unmatched *sceneprop.UnmatchedHide
+				unmatched, err = sceneprop.FilterModelMaterials(sc, src, part.HideMaterials)
+				pdiags = append(pdiags, unmatched.Diagnostics(inPath, raw, i, part.ID, part.Model, part.HideMaterials)...)
+			}
 		}
 		ds = append(ds, pdiags...)
 		if err != nil {
@@ -766,18 +774,7 @@ func LoadAssemblyGeometry(inPath string, vars scenecore3.Vars) (*sceneclothedit1
 	if err != nil {
 		return nil, nil, raw, ds, err
 	}
-	SyncBuiltMeshIDs(mergedSc.Built)
-	var nextMat uint32
-	for _, d := range mergedSc.Built.Drawables {
-		if d == nil {
-			continue
-		}
-		for pi := range d.Parts {
-			d.Parts[pi].MaterialID = nextMat
-			nextMat++
-		}
-	}
-	mergedSc.Built.Materials = int(nextMat)
+	authorbuild.SyncSceneIDs(mergedSc)
 	return mergedSc, asmDoc, raw, ds, nil
 }
 

@@ -586,6 +586,7 @@ func sculptBuildFindings(path string, cs *clicore.CompiledSculpt, ds []diag.Diag
 		Raw:        cs.Raw,
 		Shells:     cs.Shells,
 		Extraction: cs.Extraction,
+		Shapes:     cs.Shapes,
 	}, ds)
 }
 

@@ -784,6 +784,26 @@ func SyncBuiltIDs(b *scenemodel.Built) {
 	b.Materials = int(nextMat)
 }
 
+// SyncSceneIDs is SyncBuiltIDs on sc's meshes, with sc's material names carried over to the new ids.
+func SyncSceneIDs(sc *sceneclothedit1.Scene) {
+	var names []string
+	for _, d := range sc.Built.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			names = append(names, sc.MaterialNames[d.Parts[pi].MaterialID])
+		}
+	}
+	SyncBuiltIDs(sc.Built)
+	sc.MaterialNames = map[uint32]string{}
+	for id, n := range names {
+		if n != "" {
+			sc.MaterialNames[uint32(id)] = n
+		}
+	}
+}
+
 func SanitizeAssetID(s string) string {
 	var b strings.Builder
 	for _, r := range s {

@@ -78,7 +78,9 @@ func loadProjectAssembly(inPath string) (*sceneclothedit1.Scene, []diag.Diagnost
 			src := resolve(part.Model)
 			sc, pdiags, _, err = clibakemaps.LoadBakeInput(src)
 			if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
-				_, err = sceneprop.FilterModelMaterials(sc, src, part.HideMaterials)
+				var unmatched *sceneprop.UnmatchedHide
+				unmatched, err = sceneprop.FilterModelMaterials(sc, src, part.HideMaterials)
+				pdiags = append(pdiags, unmatched.Diagnostics(inPath, raw, i, part.ID, part.Model, part.HideMaterials)...)
 			}
 		}
 		ds = append(ds, pdiags...)

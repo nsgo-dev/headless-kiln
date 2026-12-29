@@ -23,6 +23,7 @@ func AnalyzeCraftsmanship(asm *CompiledAssembly, opts cadcore.CraftsmanshipOptio
 		rep.Parts[i] = cadcore.PartCraftsmanship{
 			Name:            p.Name,
 			WallThickness:   wt,
+			Shelled:         p.Shelled,
 			MidSectionArea:  cs.Area,
 			MidSectionLoops: cs.LoopCount,
 		}

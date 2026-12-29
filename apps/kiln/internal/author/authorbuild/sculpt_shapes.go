@@ -1,10 +1,17 @@
 package authorbuild
 
 import (
+	"context"
+	"slices"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // shapeCrossings counts, for every shape of m, the triangle pairs of sc's mesh that cross with the shape at full weight but not at rest, and records a point where two do. Only triangles the shape moves are tested, against every other; triangles sharing a vertex, welded by position across the parts' seams, are not compared.
@@ -102,4 +109,23 @@ func shareVertex(a, b [3]int32) bool {
 		}
 	}
 	return false
+}
+
+// SculptShapeFindings morphs sc, the surface of f without mesh modifiers, by each of shapes and returns what kiln sculpt reports of them. sc keeps no morph targets, so it still measures as the sculpt at rest.
+func SculptShapeFindings(ctx context.Context, file string, raw []byte, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, shapes []*scenestable.SculptShapeField) ([]diag.Diagnostic, error) {
+	if len(shapes) == 0 {
+		return nil, nil
+	}
+	probe := *sc.Built.Drawables[0]
+	probe.Parts = slices.Clone(probe.Parts)
+	built := *sc.Built
+	built.Drawables = []*scenemodel.Drawable{&probe}
+	morphed := *sc
+	morphed.Built = &built
+	m, err := scenestable.MorphSculptCtx(ctx, &morphed, f, shapes, math3d.Mat4Identity(), raw)
+	if err != nil {
+		return nil, err
+	}
+	shapeCrossings(&morphed, m)
+	return scenesculpt.SculptShapeDiagnostics(file, raw, m.Shapes), nil
 }

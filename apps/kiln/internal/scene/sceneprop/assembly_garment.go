@@ -3,44 +3,95 @@ package sceneprop
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // FilterModelMaterials drops primitives from a loaded glTF/GLB model scene
 // whose source glTF material name matches any entry in hidePatterns (case-insensitive
-// substring match). Node hierarchies and skeleton joints are preserved intact.
-func FilterModelMaterials(sc *sceneclothedit1.Scene, modelPath string, hidePatterns []string) (int, error) {
+// substring match), and returns the entries that match no material the model has.
+// Node hierarchies and skeleton joints are preserved intact.
+func FilterModelMaterials(sc *sceneclothedit1.Scene, modelPath string, hidePatterns []string) (*UnmatchedHide, error) {
 	if sc == nil || sc.Built == nil || len(hidePatterns) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	raw, err := os.ReadFile(modelPath)
 	if err != nil {
-		return 0, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
+		return nil, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
 	}
 	return FilterModelMaterialsBytes(sc, modelPath, raw, hidePatterns)
 }
 
+// UnmatchedHide is the hideMaterials entries of an assembly part that match none of its model's materials.
+type UnmatchedHide struct {
+	// Entries are the entries' indices in the list, and Materials the model's material names, in file order.
+	Entries   []int
+	Materials []string
+}
+
+// Diagnostics warns of each entry on its own place in the assembly file, where part is parts[index].
+func (u *UnmatchedHide) Diagnostics(file string, raw []byte, index int, part, model string, hidePatterns []string) []diag.Diagnostic {
+	if u == nil {
+		return nil
+	}
+	ds := make([]diag.Diagnostic, 0, len(u.Entries))
+	for _, i := range u.Entries {
+		field := loaderr.Path("parts", index, "hideMaterials", i)
+		line, col := loaderr.FindField(raw, field)
+		has, fix := "none with a name", "drop the entry"
+		if len(u.Materials) > 0 {
+			has = strings.Join(u.Materials, ", ")
+			fix = "name one of the model's materials, or a part of its name, or drop the entry"
+		}
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeAssemblyHideUnmatched,
+			Stage:    diag.StageScene,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Object:   part,
+			Message:  fmt.Sprintf("part %q: hideMaterials entry %q matches no material of %s, so it hides nothing; its materials are %s", part, hidePatterns[i], model, has),
+			Fix:      fix,
+		})
+	}
+	return ds
+}
+
 // FilterModelMaterialsBytes is FilterModelMaterials reading the glTF/GLB bytes from raw.
-func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw []byte, hidePatterns []string) (int, error) {
+func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw []byte, hidePatterns []string) (*UnmatchedHide, error) {
 	if sc == nil || sc.Built == nil || len(hidePatterns) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
-		return 0, fmt.Errorf("hideMaterials parse %s: %w", modelPath, err)
+		return nil, fmt.Errorf("hideMaterials parse %s: %w", modelPath, err)
+	}
+	unmatched := &UnmatchedHide{}
+	for i := range doc.Materials {
+		if n := doc.Materials[i].Name; n != "" && !slices.Contains(unmatched.Materials, n) {
+			unmatched.Materials = append(unmatched.Materials, n)
+		}
 	}
 	lowerPats := make([]string, 0, len(hidePatterns))
-	for _, pat := range hidePatterns {
-		if t := strings.ToLower(strings.TrimSpace(pat)); t != "" {
+	for i, pat := range hidePatterns {
+		t := strings.ToLower(strings.TrimSpace(pat))
+		if t != "" {
 			lowerPats = append(lowerPats, t)
+		}
+		if t == "" || !slices.ContainsFunc(unmatched.Materials, func(n string) bool { return strings.Contains(strings.ToLower(n), t) }) {
+			unmatched.Entries = append(unmatched.Entries, i)
 		}
 	}
 	if len(lowerPats) == 0 {
-		return 0, nil
+		return unmatched, nil
 	}
 	matchesHide := func(matName string) bool {
 		lm := strings.ToLower(matName)
@@ -83,7 +134,6 @@ func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw 
 		}
 	}
 
-	hidden := 0
 	keptDrawables := make([]*scenemodel.Drawable, 0, len(sc.Built.Drawables))
 	for _, d := range sc.Built.Drawables {
 		if d == nil {
@@ -100,7 +150,6 @@ func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw 
 		keptParts := make([]scenemodel.Part, 0, len(d.Parts))
 		for pi := range d.Parts {
 			if matchesHide(matNames[pi]) {
-				hidden++
 				continue
 			}
 			keptParts = append(keptParts, d.Parts[pi])
@@ -111,5 +160,5 @@ func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw 
 		}
 	}
 	sc.Built.Drawables = keptDrawables
-	return hidden, nil
+	return unmatched, nil
 }

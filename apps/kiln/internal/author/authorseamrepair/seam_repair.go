@@ -81,6 +81,17 @@ func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOption
 	if err := opts.Normalize(); err != nil {
 		return authormeshchair.SeamRepairReport{}, err
 	}
+	parts := seamParts(b)
+	rep := repairSeamParts(parts, opts)
+	for _, hp := range parts {
+		p := &hp.d.Parts[hp.pi]
+		p.Mesh, p.VertexColors, p.Skin = hp.sm.ToMesh()
+	}
+	return rep, nil
+}
+
+// seamParts returns the meshes of b's visible parts for a repair.
+func seamParts(b *scenemodel.Built) []*hfillPart {
 	var parts []*hfillPart
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
@@ -95,28 +106,33 @@ func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOption
 			parts = append(parts, newHFillPart(&sm, d, pi))
 		}
 	}
-	rep := repairSeamParts(parts, opts)
-	for _, hp := range parts {
-		p := &hp.d.Parts[hp.pi]
-		p.Mesh, p.VertexColors, p.Skin = hp.sm.ToMesh()
+	return parts
+}
+
+// MeasureBuiltSeams counts what RepairBuiltSeams reports as Before, for a caller that edits b ahead of the repair.
+func MeasureBuiltSeams(b *scenemodel.Built) authormeshchair.SeamMetrics {
+	var m authormeshchair.SeamMetrics
+	for _, p := range seamParts(b) {
+		addSeamMetrics(&m, p.sm)
 	}
-	return rep, nil
+	return m
+}
+
+func addSeamMetrics(m *authormeshchair.SeamMetrics, sm *authormeshchair.SeamMesh) {
+	n := measureSeamMetrics(sm)
+	m.Vertices += n.Vertices
+	m.Triangles += n.Triangles
+	m.BoundaryEdges += n.BoundaryEdges
+	m.NonManifoldEdges += n.NonManifoldEdges
 }
 
 func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions) authormeshchair.SeamRepairReport {
 	rep := authormeshchair.SeamRepairReport{Parts: len(parts)}
-	add := func(m *authormeshchair.SeamMetrics, sm *authormeshchair.SeamMesh) {
-		n := measureSeamMetrics(sm)
-		m.Vertices += n.Vertices
-		m.Triangles += n.Triangles
-		m.BoundaryEdges += n.BoundaryEdges
-		m.NonManifoldEdges += n.NonManifoldEdges
-	}
 	// preWinding holds the triangles before the winding passes, so FlippedFaces counts the net flips of the faces that were there.
 	preWinding := make([][][3]uint32, len(parts))
 	for i, p := range parts {
 		sm := p.sm
-		add(&rep.Before, sm)
+		addSeamMetrics(&rep.Before, sm)
 		if opts.Weld {
 			welded, collapsed := weldSeamVertices(sm, opts.WeldEpsilon, opts.KeepUVSeams)
 			rep.WeldedVertices += welded
@@ -175,7 +191,7 @@ func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions)
 				sm.Tangents = nil
 			}
 		}
-		add(&rep.After, sm)
+		addSeamMetrics(&rep.After, sm)
 	}
 	return rep
 }

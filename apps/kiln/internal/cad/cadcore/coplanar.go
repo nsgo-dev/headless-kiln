@@ -19,7 +19,19 @@ const coplanarApexEps = 1e-9
 // boolean engine come back as the faces a modeller would have drawn, so later
 // modifiers see one face per flat region and no slivers. The result is
 // deterministic for a given input.
-func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
+func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh { return mergeCoplanar(m, nil) }
+
+// mergeCoplanar is mergeCoplanarTriangles, except that when thin is not nil it merges no triangles into a polygon that TriangulateFace makes a thin triangle of, as it does of corners almost on one line. A polygon is judged wound both ways, since a mirrored one is cut from its other end.
+func mergeCoplanar(m *PolyMesh, thin func(a, b, c Vec3) bool) *PolyMesh {
+	thinTri := func(t [3]int) bool { return thin(m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]) }
+	sound := func(ring []int) bool {
+		if thin == nil {
+			return true
+		}
+		back := slices.Clone(ring)
+		slices.Reverse(back)
+		return !slices.ContainsFunc(m.TriangulateFace(ring), thinTri) && !slices.ContainsFunc(m.TriangulateFace(back), thinTri)
+	}
 	type halfEdge struct{ a, b int }
 	heFace := make(map[halfEdge]int, len(m.Faces)*3)
 	normals := make([]Vec3, len(m.Faces))
@@ -76,7 +88,7 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 			continue
 		}
 		used[seed] = true
-		ring := slices.Clone(m.Faces[seed].Verts)
+		ring, from := slices.Clone(m.Faces[seed].Verts), []int{seed}
 		n := normals[seed]
 		for grown := true; grown; {
 			grown = false
@@ -97,8 +109,15 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 				}
 				ring = slices.Insert(ring, i+1, z)
 				used[g] = true
+				from = append(from, g)
 				grown = true
 			}
+		}
+		if len(from) > 1 && !sound(ring) {
+			for _, f := range from {
+				polys = append(polys, poly{verts: slices.Clone(m.Faces[f].Verts), src: f})
+			}
+			continue
 		}
 		polys = append(polys, poly{verts: ring, src: seed})
 	}
@@ -134,8 +153,11 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 		if t <= 0 || t >= 1 || pu.Add(uw.Scale(t)).Sub(pv).LenSq() > coplanarApexEps*coplanarApexEps {
 			continue
 		}
-		p.verts = slices.Delete(p.verts, ip, ip+1)
-		q.verts = slices.Delete(q.verts, iq, iq+1)
+		pr, qr := slices.Delete(slices.Clone(p.verts), ip, ip+1), slices.Delete(slices.Clone(q.verts), iq, iq+1)
+		if !sound(pr) || !sound(qr) {
+			continue
+		}
+		p.verts, q.verts = pr, qr
 		occ[v] = nil
 		if wt := max(sharp[MakeEdgeKey(u, v)], sharp[MakeEdgeKey(v, w)]); wt > 0 {
 			sharp[MakeEdgeKey(u, w)] = wt

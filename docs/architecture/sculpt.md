@@ -35,7 +35,7 @@
 - `BakeSculptColors`, `BakeSculptNormals` and `BakeSculptPBR` share one UV atlas and its chart padding, and sample the field per texel, so colour edges, normal detail, occlusion, curvature and packed ORM stay crisp on decimated and skinned meshes.
 - `PaintSculpt` splits by material, since materials can differ in more than the maps that bake; `MergeSculptMaterials` then rejoins identical parts before skinning, shapes and ownership read them.
   - Rejoining concatenates parts without welding their seams, so the triangles drawn and the pixels rendered are unchanged.
-- `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.
+- `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-cut-unused`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.
 
 ## Reference silhouettes and fitting
 
