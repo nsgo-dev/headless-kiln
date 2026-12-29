@@ -802,8 +802,8 @@ func mswbAddBoard(b *mswbBuckets, xf mswbTransform, spec mswbBoardSpec, topsheet
 
 		// Continuous deck segment: left edge bevel, topsheet, center accent stripe, right edge bevel.
 		w0, w1 := s0.hw, s1.hw
-		in0 := math.Max(0.01, w0-edgeW)
-		in1 := math.Max(0.01, w1-edgeW)
+		in0 := math.Max(w0*0.5, w0-edgeW)
+		in1 := math.Max(w1*0.5, w1-edgeW)
 
 		// Top deck surface
 		topsheetMesh.addQuad(
@@ -1163,12 +1163,18 @@ func mswbBuildRail(b *mswbBuckets, opts mswbOptions, rng *mswbRNG) {
 		)
 		// Bottom cap
 		b.snow.addQuad(
-			id.point(w0, 0, z0),
 			id.point(-w0, 0, z0),
-			id.point(-w1, 0, z1),
+			id.point(w0, 0, z0),
 			id.point(w1, 0, z1),
+			id.point(-w1, 0, z1),
 			0, 0, 1, 1,
 		)
+		// Snow faces at the two ends
+		if i == 0 {
+			b.snow.addQuad(id.point(w0, 0, z0), id.point(-w0, 0, z0), id.point(-w0*0.45, h0, z0), id.point(w0*0.45, h0, z0), 0, 0, 1, 1)
+		} else if i == snowSegs-1 {
+			b.snow.addQuad(id.point(-w1, 0, z1), id.point(w1, 0, z1), id.point(w1*0.45, h1, z1), id.point(-w1*0.45, h1, z1), 0, 0, 1, 1)
+		}
 	}
 
 	// Arched rainbow flat-bar grind rail beam
@@ -1190,10 +1196,10 @@ func mswbBuildRail(b *mswbBuckets, opts mswbOptions, rng *mswbRNG) {
 	for _, lu := range []float64{-0.82, 0.0, 0.82} {
 		lz := lu * span * 0.5
 		ly := railYAt(lu)
-		// Vertical steel post
-		mswbAddBox(b.rail, id, 0, ly*0.5, lz, 0.065, ly, 0.065)
-		// Wide steel T-foot plate grounded at y=0
-		mswbAddBox(b.steel, id, 0, 0.015, lz, 0.56, 0.030, 0.14)
+		// Vertical steel post, on its foot
+		mswbAddBox(b.rail, id, 0, ly*0.5+0.002, lz, 0.065, ly-0.004, 0.065)
+		// Wide steel T-foot plate, just clear of the underside of the snow it is buried in
+		mswbAddBox(b.steel, id, 0, 0.016, lz, 0.56, 0.028, 0.14)
 		// Diagonal stability gussets
 		mswbAddBeamBetween(b.rail, id, [3]float64{-0.22, 0.03, lz}, [3]float64{0, ly * 0.45, lz}, 0.04, 0.04)
 		mswbAddBeamBetween(b.rail, id, [3]float64{0.22, 0.03, lz}, [3]float64{0, ly * 0.45, lz}, 0.04, 0.04)

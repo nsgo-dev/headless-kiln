@@ -632,7 +632,7 @@ func (s *mlbcfSubmesh) addRecessedDeckWithHole(cx, cz, yTop, yBot, w, d, holeR f
 		p1 := inner[i+1]
 		b0 := mlbcfVec3{p0.x, yBot, p0.z}
 		b1 := mlbcfVec3{p1.x, yBot, p1.z}
-		s.addQuad(p0, p1, b1, b0)
+		s.addQuad(p1, p0, b0, b1)
 	}
 }
 

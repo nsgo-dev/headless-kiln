@@ -701,10 +701,11 @@ func (m *mplnSubmesh) addSymmetricWing(sp mplnWingSpec) {
 		tipCenter = tipCenter.Mul(1.0 / float64(len(tip)))
 		for pi := 0; pi < nProf; pi++ {
 			pn := (pi + 1) % nProf
+			// Seen from +X, prof runs clockwise: from +Z on the left over the top to -Z.
 			if side > 0 {
-				m.AddTri(tipCenter, tip[pi], tip[pn], [2]float64{0.5, 0.5}, [2]float64{0, 1}, [2]float64{1, 1})
-			} else {
 				m.AddTri(tipCenter, tip[pn], tip[pi], [2]float64{0.5, 0.5}, [2]float64{1, 1}, [2]float64{0, 1})
+			} else {
+				m.AddTri(tipCenter, tip[pi], tip[pn], [2]float64{0.5, 0.5}, [2]float64{0, 1}, [2]float64{1, 1})
 			}
 		}
 	}
@@ -776,7 +777,7 @@ func (m *mplnSubmesh) addTailFin(sp mplnFinSpec) {
 	center = center.Mul(1.0 / float64(len(top)))
 	for pi := 0; pi < nProf; pi++ {
 		pn := (pi + 1) % nProf
-		m.AddTri(center, top[pn], top[pi], [2]float64{0.5, 0.5}, [2]float64{1, 1}, [2]float64{0, 1})
+		m.AddTri(center, top[pi], top[pn], [2]float64{0.5, 0.5}, [2]float64{0, 1}, [2]float64{1, 1})
 	}
 }
 

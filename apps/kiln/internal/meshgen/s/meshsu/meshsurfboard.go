@@ -1393,7 +1393,7 @@ func msrfAddSUPPaddle(mats *msrfMatSet, spec msrfBoardSpec, boardXF msrfTransfor
 		}
 	}
 	// Cap blade bottom tip.
-	msrfAddCapLocal(mats.carbon, pXF, bladeRings[0], [3]float64{0, 0, 0.045}, true)
+	msrfAddCapLocal(mats.carbon, pXF, bladeRings[0], [3]float64{0, 0, 0.045}, false)
 }
 
 // msrfAddWindsurfRig adds the mast foot, curved carbon mast, arched wishbone boom, battens, and translucent monofilm sail.

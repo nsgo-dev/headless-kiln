@@ -1400,7 +1400,7 @@ func (s *mcybkSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 	}
 	prev := ring(0)
 	// Start cap.
-	s.addQuad(prev[0], prev[3], prev[2], prev[1])
+	s.addQuad(prev[0], prev[1], prev[2], prev[3])
 	for i := 1; i <= segs; i++ {
 		curr := ring(float64(i) / float64(segs))
 		for j := 0; j < 4; j++ {
@@ -1410,7 +1410,7 @@ func (s *mcybkSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 		prev = curr
 	}
 	// End cap.
-	s.addQuad(prev[0], prev[1], prev[2], prev[3])
+	s.addQuad(prev[0], prev[3], prev[2], prev[1])
 }
 
 // addDiscY creates a horizontal ring or solid cylinder (when innerR <= 0) around the Y axis.
@@ -1440,11 +1440,11 @@ func (s *mcybkSubmesh) addDiscY(cx, cy, cz, innerR, outerR, height float64, segs
 		// Outer wall.
 		s.addQuad(pt(i, outerR, -hy), pt(i, outerR, hy), pt(in, outerR, hy), pt(in, outerR, -hy))
 		// Inner wall.
-		s.addQuad(pt(in, innerR, -hy), pt(i, innerR, -hy), pt(i, innerR, hy), pt(in, innerR, hy))
+		s.addQuad(pt(i, innerR, -hy), pt(in, innerR, -hy), pt(in, innerR, hy), pt(i, innerR, hy))
 		// Top ring.
 		s.addQuad(pt(i, outerR, hy), pt(i, innerR, hy), pt(in, innerR, hy), pt(in, outerR, hy))
 		// Bottom ring.
-		s.addQuad(pt(in, outerR, -hy), pt(i, outerR, -hy), pt(i, innerR, -hy), pt(in, innerR, -hy))
+		s.addQuad(pt(i, outerR, -hy), pt(in, outerR, -hy), pt(in, innerR, -hy), pt(i, innerR, -hy))
 	}
 }
 

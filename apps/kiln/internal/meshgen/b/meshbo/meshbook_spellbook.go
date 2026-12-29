@@ -556,9 +556,9 @@ func (m *mspbSubmesh) addRibbonStrip(xf mspbXform, pts []mspbVec3, width, thickn
 		b1l := xf.point(p1.add(mspbVec3{-hw, 0, 0}).add(nrm.scale(-ht)))
 
 		m.addQuad(t0r, t0l, t1l, t1r, 1, u0, 0, u1)
-		m.addQuad(b0r, b0l, b1l, b1r, 0, u0, 1, u1)
+		m.addQuad(b0l, b0r, b1r, b1l, 1, u0, 0, u1)
 		m.addQuad(b1r, b0r, t0r, t1r, 1, u0, 0, u1)
-		m.addQuad(b1l, b0l, t0l, t1l, 0, u0, 1, u1)
+		m.addQuad(b0l, b1l, t1l, t0l, 1, u0, 0, u1)
 	}
 }
 

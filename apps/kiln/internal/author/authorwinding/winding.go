@@ -3,29 +3,29 @@ package authorwinding
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// FaceOutward winds the triangles of a mesh so that its closed parts face outwards and its open sheets face the way their vertex normals point. Normals of a closed part that point into it are turned too. It changes the indices and normals in place and returns the indices of the triangles that have an area (WithArea).
+// FaceOutward winds the triangles of a mesh so that its closed parts face outwards and its open sheets face the way their vertex normals point. Triangles that meet at an edge no other shares are wound alike, a sheet turning as one to the side most of its area has its normals on: a normal shared across a sharp edge, as at the rim of a plate, points away from one of the faces it is between, and says nothing about how that face is wound. Normals of a closed part that point into it are turned too, as are those of a sheet behind faces the sheet turned against them. It changes the indices and normals in place and returns the indices of the triangles that have an area (WithArea).
 //
 // It is for generators whose helpers build parts along any axis or in either direction, where the winding would have to depend on the arguments.
 func FaceOutward(positions, normals []math3d.Vec3, indices []uint32) []uint32 {
 	if len(normals) != len(positions) {
 		return WithArea(positions, indices)
 	}
-	closed := faceClosedParts(positions, indices)
-	facing := make([]math3d.Vec3, len(positions)) // sum of the face normals of closed parts at each vertex
-	for i := range closed {
-		t := indices[i*3 : i*3+3]
-		n := faceNormal(positions, t)
-		if closed[i] {
+	turned := faceClosedParts(positions, indices)
+	faceSheets(positions, normals, indices, turned)
+	facing := make([]math3d.Vec3, len(positions)) // sum of the face normals at each vertex of the parts whose normals follow their faces
+	for i := range turned {
+		if turned[i] {
+			t := indices[i*3 : i*3+3]
+			n := faceNormal(positions, t)
 			for _, v := range t {
 				facing[v] = facing[v].Add(n)
 			}
-		} else if n.Dot(normals[t[0]].Add(normals[t[1]]).Add(normals[t[2]])) < 0 {
-			t[1], t[2] = t[2], t[1]
 		}
 	}
 	for v, n := range facing {
@@ -34,6 +34,59 @@ func FaceOutward(positions, normals []math3d.Vec3, indices []uint32) []uint32 {
 		}
 	}
 	return WithArea(positions, indices)
+}
+
+// faceSheets winds the triangles that faceClosedParts left, those of open sheets, and adds to follow those of the sheets with a triangle that ends up against its vertex normals. Only an edge of exactly two triangles joins them, since where more meet, as where a fin stands on a deck, which two are one sheet is not known. A sheet that cannot be wound alike throughout, such as a Moebius strip, has each triangle follow its normals.
+func faceSheets(positions, normals []math3d.Vec3, indices []uint32, follow []bool) {
+	n := len(indices) / 3
+	beside := neighbours(positions, indices, true)
+	along := make([]float64, n) // how far each triangle, by its winding, goes with its vertex normals, times its area
+	for i := range n {
+		t := indices[i*3 : i*3+3]
+		along[i] = float64(faceNormal(positions, t).Dot(normals[t[0]].Add(normals[t[1]]).Add(normals[t[2]])))
+	}
+	turn := func(i int) { indices[i*3+1], indices[i*3+2] = indices[i*3+2], indices[i*3+1] }
+	seen := slices.Clone(follow)
+	flipped := make([]bool, n)
+	for first := range n {
+		if seen[first] {
+			continue
+		}
+		seen[first] = true
+		sheet := []int{first}
+		alike, sum := true, 0.0
+		for at := 0; at < len(sheet); at++ {
+			i := sheet[at]
+			if flipped[i] {
+				sum -= along[i]
+			} else {
+				sum += along[i]
+			}
+			for _, b := range beside[i*3 : i*3+3] {
+				if b < 0 || follow[b>>1] {
+					continue
+				}
+				j, want := int(b>>1), flipped[i] != (b&1 != 0)
+				if !seen[j] {
+					seen[j], flipped[j] = true, want
+					sheet = append(sheet, j)
+				} else if flipped[j] != want {
+					alike = false
+				}
+			}
+		}
+		against := false
+		for _, i := range sheet {
+			if alike && flipped[i] != (sum < 0) || !alike && along[i] < 0 {
+				turn(i)
+				along[i] = -along[i]
+			}
+			against = against || along[i] < 0
+		}
+		for _, i := range sheet {
+			follow[i] = against
+		}
+	}
 }
 
 // WithArea returns the indices of the triangles that have an area, in their order, and leaves indices as it is. Helpers that revolve a profile or build a sphere make quads throughout, so where the profile meets the axis one triangle of each quad has two corners at one place; its other two sides lie on each other, so the mesh stays closed without it.
@@ -66,7 +119,7 @@ func faceNormal(positions []math3d.Vec3, t []uint32) math3d.Vec3 {
 func faceClosedParts(positions []math3d.Vec3, indices []uint32) []bool {
 	n := len(indices) / 3
 	closed := make([]bool, n)
-	beside := neighbours(positions, indices)
+	beside := neighbours(positions, indices, false)
 	const (
 		unseen = iota
 		kept
@@ -132,8 +185,8 @@ const (
 	flat = -2 // a triangle without an area, as at the pole of a sphere
 )
 
-// neighbours returns for each edge of each triangle twice the number of the triangle on its other side, plus one when the two are wound opposite ways. Vertices at the same place count as one.
-func neighbours(positions []math3d.Vec3, indices []uint32) []int32 {
+// neighbours returns for each edge of each triangle twice the number of the triangle on its other side, plus one when the two are wound opposite ways. Vertices at the same place count as one. Where more than two triangles share an edge they pair up in the order they were made, unless pairs is set, which leaves such an edge without neighbours.
+func neighbours(positions []math3d.Vec3, indices []uint32, pairs bool) []int32 {
 	lo, hi := math3d.Vec3{}, math3d.Vec3{}
 	for i, p := range positions {
 		if i == 0 {
@@ -160,6 +213,18 @@ func neighbours(positions []math3d.Vec3, indices []uint32) []int32 {
 	// Triangles on an edge pair up in the order they were made, so that boxes that touch along an edge stay apart. waiting holds the one without a partner.
 	waiting := make(map[[2]int32]side, len(indices)/2)
 	beside := make([]int32, len(indices))
+	var uses map[[2]int32]int
+	if pairs {
+		uses = make(map[[2]int32]int, len(indices)/2)
+		for i := 0; i+2 < len(indices); i += 3 {
+			a, b, c := place[indices[i]], place[indices[i+1]], place[indices[i+2]]
+			if a != b && b != c && c != a {
+				uses[[2]int32{min(a, b), max(a, b)}]++
+				uses[[2]int32{min(b, c), max(b, c)}]++
+				uses[[2]int32{min(c, a), max(c, a)}]++
+			}
+		}
+	}
 	for i := 0; i+2 < len(indices); i += 3 {
 		p := [3]int32{place[indices[i]], place[indices[i+1]], place[indices[i+2]]}
 		if p[0] == p[1] || p[1] == p[2] || p[2] == p[0] {
@@ -170,6 +235,10 @@ func neighbours(positions []math3d.Vec3, indices []uint32) []int32 {
 			a, b := p[e], p[(e+1)%3]
 			self := side{int32(i) + e, a < b}
 			edge := [2]int32{min(a, b), max(a, b)}
+			if pairs && uses[edge] != 2 {
+				beside[self.at] = none
+				continue
+			}
 			other, ok := waiting[edge]
 			if !ok {
 				waiting[edge] = self

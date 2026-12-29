@@ -1630,6 +1630,10 @@ func (m *mtrbjSubmesh) addLoftDirected(rings [][]math3d.Vec3, inward bool) {
 		inv := 1.0 / float64(len(ring))
 		return mtrbjV3(sx*inv, sy*inv, sz*inv)
 	}
+	// The rings make one skin, so one side of it is decided for all its faces: a flat step between two rings and the inside of a lip that turns back on itself have no outward direction of their own.
+	type face struct{ a, b, c, d, n math3d.Vec3 }
+	faces := make([]face, 0, (len(rings)-1)*ringLen)
+	var outwardness float64
 	for i := 0; i < len(rings)-1; i++ {
 		r0 := rings[i]
 		r1 := rings[i+1]
@@ -1637,22 +1641,21 @@ func (m *mtrbjSubmesh) addLoftDirected(rings [][]math3d.Vec3, inward bool) {
 		for j := 0; j < ringLen; j++ {
 			jn := (j + 1) % ringLen
 			a, b, c, d := r0[j], r0[jn], r1[jn], r1[j]
-			n := mtrbjCross(mtrbjSub(b, a), mtrbjSub(c, a))
-			if mtrbjLenVec3(n) < 1e-9 {
-				n = mtrbjCross(mtrbjSub(c, a), mtrbjSub(d, a))
-			}
+			n := mtrbjAdd(mtrbjCross(mtrbjSub(b, a), mtrbjSub(c, a)), mtrbjCross(mtrbjSub(c, a), mtrbjSub(d, a)))
 			if mtrbjLenVec3(n) < 1e-9 {
 				continue
 			}
-			n = mtrbjNormalizeVec3(n)
 			faceCenter := mtrbjScale(mtrbjAdd(mtrbjAdd(a, b), mtrbjAdd(c, d)), 0.25)
-			outward := mtrbjSub(faceCenter, cMid)
-			dot := mtrbjDot(n, outward)
-			if (!inward && dot < 0) || (inward && dot > 0) {
-				n = mtrbjScale(n, -1)
-			}
-			m.addQuad(a, b, c, d, n)
+			outwardness += mtrbjDot(n, mtrbjSub(faceCenter, cMid))
+			faces = append(faces, face{a, b, c, d, mtrbjNormalizeVec3(n)})
 		}
+	}
+	side := 1.0
+	if (outwardness < 0) != inward {
+		side = -1
+	}
+	for _, q := range faces {
+		m.addQuad(q.a, q.b, q.c, q.d, mtrbjScale(q.n, side))
 	}
 }
 

@@ -642,7 +642,7 @@ func (m *mmceSubmesh) addFlange(angle float64, profile []mmceFlangePoint) {
 			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 0, Y: v1},
 			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 1, Y: v0})
 		// Inner root face (-radial).
-		m.addFlatQuad(in0R, in0L, in1L, in1R,
+		m.addFlatQuad(in0L, in0R, in1R, in1L,
 			math3d.Vec2{X: 0, Y: v0}, math3d.Vec2{X: 1, Y: v0},
 			math3d.Vec2{X: 1, Y: v1}, math3d.Vec2{X: 0, Y: v1})
 	}
@@ -651,20 +651,20 @@ func (m *mmceSubmesh) addFlange(angle float64, profile []mmceFlangePoint) {
 	pb := profile[0]
 	eb := pb.halfThick * 0.22
 	m.addFlatQuad(
-		pt(pb.rInner, pb.y, pb.halfThick),
-		pt(pb.rOuter, pb.y, eb),
-		pt(pb.rOuter, pb.y, -eb),
 		pt(pb.rInner, pb.y, -pb.halfThick),
+		pt(pb.rOuter, pb.y, -eb),
+		pt(pb.rOuter, pb.y, eb),
+		pt(pb.rInner, pb.y, pb.halfThick),
 		math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: 1, Y: 0},
 		math3d.Vec2{X: 1, Y: 1}, math3d.Vec2{X: 0, Y: 1},
 	)
 	ptop := profile[n-1]
 	et := ptop.halfThick * 0.22
 	m.addFlatQuad(
-		pt(ptop.rInner, ptop.y, -ptop.halfThick),
-		pt(ptop.rOuter, ptop.y, -et),
-		pt(ptop.rOuter, ptop.y, et),
 		pt(ptop.rInner, ptop.y, ptop.halfThick),
+		pt(ptop.rOuter, ptop.y, et),
+		pt(ptop.rOuter, ptop.y, -et),
+		pt(ptop.rInner, ptop.y, -ptop.halfThick),
 		math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: 1, Y: 0},
 		math3d.Vec2{X: 1, Y: 1}, math3d.Vec2{X: 0, Y: 1},
 	)

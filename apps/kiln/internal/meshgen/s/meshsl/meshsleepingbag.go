@@ -858,7 +858,7 @@ func (b *mslbBuilder) addBagBody(baseY, length, shoulderW, footW, maxH float64, 
 		// Upper surface of folded-back flap shows inner lining.
 		b.lining.addFlatQuad(mslbAdd(pBR, thick), mslbAdd(pBL, thick), mslbAdd(pFL, thick), mslbAdd(pFR, thick), 1, 0, 0, 1)
 		// Underside and edge thickness.
-		b.shell.addFlatQuad(pFL, pFR, pBR, pBL, 0, 0, 1, 1)
+		b.shell.addFlatQuad(pBL, pBR, pFR, pFL, 0, 0, 1, 1)
 		b.lining.addFlatQuad(pFL, pFR, mslbAdd(pFR, thick), mslbAdd(pFL, thick), 0, 0, 1, 1)
 		b.lining.addFlatQuad(pBR, pBL, mslbAdd(pBL, thick), mslbAdd(pBR, thick), 0, 0, 1, 1)
 		b.lining.addFlatQuad(pBL, pFL, mslbAdd(pFL, thick), mslbAdd(pBL, thick), 0, 0, 1, 1)

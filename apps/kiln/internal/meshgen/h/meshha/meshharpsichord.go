@@ -803,10 +803,10 @@ func mhrpsAddWallRibbon(s *mhrpsSubmesh, x0, z0, x1, z1, yBot, yTop, thick float
 	// Outer face
 	if inwardSign > 0 {
 		s.addQuadFlat(
-			[3]float64{ox0, yBot, oz0},
 			[3]float64{ox1, yBot, oz1},
-			[3]float64{ox1, yTop, oz1},
+			[3]float64{ox0, yBot, oz0},
 			[3]float64{ox0, yTop, oz0},
+			[3]float64{ox1, yTop, oz1},
 		)
 		// Inner face
 		s.addQuadFlat(
@@ -824,10 +824,10 @@ func mhrpsAddWallRibbon(s *mhrpsSubmesh, x0, z0, x1, z1, yBot, yTop, thick float
 		)
 		// Bottom rim
 		s.addQuadFlat(
-			[3]float64{ix0, yBot, iz0},
-			[3]float64{ix1, yBot, iz1},
-			[3]float64{ox1, yBot, oz1},
 			[3]float64{ox0, yBot, oz0},
+			[3]float64{ox1, yBot, oz1},
+			[3]float64{ix1, yBot, iz1},
+			[3]float64{ix0, yBot, iz0},
 		)
 	} else {
 		s.addQuadFlat(
@@ -849,10 +849,10 @@ func mhrpsAddWallRibbon(s *mhrpsSubmesh, x0, z0, x1, z1, yBot, yTop, thick float
 			[3]float64{ox0, yTop, oz0},
 		)
 		s.addQuadFlat(
-			[3]float64{ix1, yBot, iz1},
-			[3]float64{ix0, yBot, iz0},
-			[3]float64{ox0, yBot, oz0},
 			[3]float64{ox1, yBot, oz1},
+			[3]float64{ox0, yBot, oz0},
+			[3]float64{ix0, yBot, iz0},
+			[3]float64{ix1, yBot, iz1},
 		)
 	}
 }

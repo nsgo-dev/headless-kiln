@@ -1287,7 +1287,7 @@ func miccAddGelatoShowcase(mp *miccParts, cx, topY, cz, dispW, dispD float64, fl
 			a1 := startAng + (endAng-startAng)*float64(i+1)/float64(arcSegs)
 			p0 := miccVec3{gx, topY + 0.02 + math.Sin(a0)*guardH, cz + math.Cos(a0)*guardR}
 			p1 := miccVec3{gx, topY + 0.02 + math.Sin(a1)*guardH, cz + math.Cos(a1)*guardR}
-			if sx > 0 {
+			if sx < 0 {
 				mp.glass.addTri(origin, p0, p1, [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1})
 			} else {
 				mp.glass.addTri(origin, p1, p0, [2]float64{0, 0}, [2]float64{1, 1}, [2]float64{1, 0})

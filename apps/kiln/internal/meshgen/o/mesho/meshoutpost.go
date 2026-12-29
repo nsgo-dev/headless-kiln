@@ -1592,7 +1592,7 @@ func moutpAddCorrugatedQuonset(sm *moutpSubmesh, baseY, halfW, archH, z0, z1 flo
 			in10 := innerPt(s1, t0)
 			in11 := innerPt(s1, t1)
 			in01 := innerPt(s0, t1)
-			moutpAddQuad(sm, in00, in10, in11, in01, 0.25, 0.25)
+			moutpAddQuad(sm, in10, in00, in01, in11, 0.25, 0.25)
 		}
 	}
 

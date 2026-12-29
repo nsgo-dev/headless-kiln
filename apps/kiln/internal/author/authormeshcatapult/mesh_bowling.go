@@ -1399,7 +1399,7 @@ func mbwlAddStarInlay(m *mbwlSubmesh, cx, y, cz, radius, height float64) {
 		v0 := m.AddVertex(x0, y1, z0, 0, 1, 0, 0.5+0.5*math.Cos(a0), 0.5+0.5*math.Sin(a0))
 		m.AddTri(centerTop, v1, v0)
 		// Outer rim wall.
-		m.AddQuad(mbwlVec3{x0, y0, z0}, mbwlVec3{x1, y0, z1}, mbwlVec3{x1, y1, z1}, mbwlVec3{x0, y1, z0}, 0, 0, 1, 1)
+		m.AddQuad(mbwlVec3{x1, y0, z1}, mbwlVec3{x0, y0, z0}, mbwlVec3{x0, y1, z0}, mbwlVec3{x1, y1, z1}, 0, 0, 1, 1)
 	}
 }
 

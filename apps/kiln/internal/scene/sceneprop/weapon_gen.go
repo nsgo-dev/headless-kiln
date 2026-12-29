@@ -1207,7 +1207,7 @@ func buildWeaponShield(metal, guard, grip, wood *weaponMeshBuilder, s float64, r
 	outerB := backRings[radRings-1]
 	for si := range angSegs {
 		sj := (si + 1) % angSegs
-		wood.addFacetedQuad(outerB[si], outerF[si], outerF[sj], outerB[sj])
+		wood.addFacetedQuad(outerB[si], outerB[sj], outerF[sj], outerF[si])
 	}
 
 	// 2. Bevelled metallic rim trim wrapping the shield perimeter.

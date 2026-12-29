@@ -1326,7 +1326,9 @@ func mcnlAddOrientedRail(m *mcnlSubmesh, x0, z0, x1, z1, baseY, height float64, 
 		t := float64(i) / float64(bays)
 		px := x0 + (x1-x0)*t
 		pz := z0 + (z1-z0)*t
-		mcnlAddCylinder(m, mcnlVec3{px, baseY, pz}, mcnlVec3{px, baseY + height, pz}, 0.028, 0.028, 6, 0, false, false, true)
+		if m.addPost(px, baseY, pz) {
+			mcnlAddCylinder(m, mcnlVec3{px, baseY, pz}, mcnlVec3{px, baseY + height, pz}, 0.028, 0.028, 6, 0, false, false, true)
+		}
 	}
 	mcnlAddCylinder(m, mcnlVec3{x0, baseY + height, z0}, mcnlVec3{x1, baseY + height, z1}, 0.030, 0.030, 6, 0, false, true, true)
 	mcnlAddCylinder(m, mcnlVec3{x0, baseY + height*0.52, z0}, mcnlVec3{x1, baseY + height*0.52, z1}, 0.022, 0.022, 6, 0, false, true, true)
@@ -1383,6 +1385,20 @@ type mcnlSubmesh struct {
 	normals   []math3d.Vec3
 	uvs       []math3d.Vec2
 	indices   []uint32
+	posts     map[[3]int64]bool // feet of the rail posts already standing
+}
+
+// addPost reports whether no rail post stands at (x, y, z) yet, and remembers it: two rails that meet share the post between them.
+func (m *mcnlSubmesh) addPost(x, y, z float64) bool {
+	key := [3]int64{int64(math.Round(x * 1e4)), int64(math.Round(y * 1e4)), int64(math.Round(z * 1e4))}
+	if m.posts[key] {
+		return false
+	}
+	if m.posts == nil {
+		m.posts = map[[3]int64]bool{}
+	}
+	m.posts[key] = true
+	return true
 }
 
 func (m *mcnlSubmesh) AddVertex(px, py, pz, nx, ny, nz, u, v float64) uint32 {

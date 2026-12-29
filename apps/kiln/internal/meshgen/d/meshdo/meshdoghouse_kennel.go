@@ -1333,7 +1333,7 @@ func mknlAddCorrugatedCanopy(s *mknlSubmesh, width, zMin, zMax, yRear, yFront fl
 		b10 := mknlV3(x1, yRear+dy1-thick*0.5, zMin)
 		b11 := mknlV3(x1, yFront+dy1-thick*0.5, zMax)
 		b01 := mknlV3(x0, yFront+dy0-thick*0.5, zMax)
-		s.addQuad(b10, b00, b01, b11, u1, 0, u0, 1)
+		s.addQuad(b00, b10, b11, b01, u0, 0, u1, 1)
 
 		// Front and rear thickness caps
 		s.addQuad(t01, b01, b11, t11, u1, 0, u0, 0.1)

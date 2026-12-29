@@ -762,7 +762,7 @@ func mhablBuildStyleEnvelopeDetails(bs *mhablBuffers, opts mhablOptions, rx, rz,
 
 			n := mhablVec3{math.Cos(aMid), -0.15, math.Sin(aMid)}.norm()
 			bs.envPrimary.addQuad(bot0, botMid, top1, top0, n)
-			bs.envPrimary.addQuad(botMid, bot1, top1, top0, n)
+			bs.envPrimary.addTri(bs.envPrimary.addVert(botMid, n, 0, 0), bs.envPrimary.addVert(bot1, n, 1, 0), bs.envPrimary.addVert(top1, n, 1, 1))
 			// Gilded fringe tassel at scalloped tip.
 			bs.brass.addEllipsoid(botMid.x, botMid.y-minR*0.032, botMid.z, minR*0.022, minR*0.038, minR*0.022, 5, 6)
 		}

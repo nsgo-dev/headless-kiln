@@ -973,7 +973,7 @@ func mcnoAddDeckPlates(m *mcnoSubmesh, spec mcnoHullSpec, startU float64, tank b
 				br0 := mcnoVec3{r0.x, r0.y - thick, r0.z}
 				bl1 := mcnoVec3{l1.x, l1.y - thick, l1.z}
 				br1 := mcnoVec3{r1.x, r1.y - thick, r1.z}
-				if endSign > 0 {
+				if endSign < 0 {
 					mcnoAddQuadFlat(m, bl1, br1, br0, bl0)
 				} else {
 					mcnoAddQuadFlat(m, bl0, br0, br1, bl1)
@@ -997,7 +997,7 @@ func mcnoAddDeckPlates(m *mcnoSubmesh, spec mcnoHullSpec, startU float64, tank b
 			thick := 0.016
 			lBot := mcnoVec3{lTop.x, lTop.y - thick, lTop.z}
 			rBot := mcnoVec3{rTop.x, rTop.y - thick, rTop.z}
-			if endSign > 0 {
+			if endSign < 0 {
 				mcnoAddQuadFlat(m, lBot, rBot, rTop, lTop)
 			} else {
 				mcnoAddQuadFlat(m, rBot, lBot, lTop, rTop)

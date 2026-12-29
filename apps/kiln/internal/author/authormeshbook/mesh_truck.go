@@ -1254,6 +1254,16 @@ func mthkBuildMilitary(r *mthkRig, _ mthkResolvedOpts) {
 		return x, y
 	}
 
+	// outerPt is the point of the canopy's outside over archPt(i), square to the arch there, so that the outside of neighbouring segments meets without a crack.
+	outerPt := func(i int) (float64, float64) {
+		const thick = 0.05
+		x, y := archPt(i)
+		x0, y0 := archPt(i - 1)
+		x1, y1 := archPt(i + 1)
+		l := math.Hypot(x1-x0, y1-y0)
+		return x - (y1-y0)/l*thick, y + (x1-x0)/l*thick
+	}
+
 	// Side canvas walls (left and right, vertical from baseY to springY).
 	for _, side := range []float64{-1, 1} {
 		r.cargo.AddBox(side*1.14, (baseY+springY)*0.5, -1.56, 0.07, springY-baseY, 3.72)
@@ -1264,22 +1274,10 @@ func mthkBuildMilitary(r *mthkRig, _ mthkResolvedOpts) {
 	for i := range canopySegs {
 		x0, y0 := archPt(i)
 		x1, y1 := archPt(i + 1)
-		mx := (x0 + x1) * 0.5
-		my := (y0 + y1) * 0.5
 		segW := math.Hypot(x1-x0, y1-y0)
-		// Slightly thick roof panel approximated by 2-triangle quad or rotated box;
-		// use addFlatQuad pair (outer + inner) for clean hollow arched roof!
-		dx := x1 - x0
-		dy := y1 - y0
-		nx := -dy / segW
-		ny := dx / segW
-		// Ensure normal points outward (+Y / away from center).
-		if nx*mx+ny*(my-springY) < 0 {
-			nx, ny = -nx, -ny
-		}
-		thick := 0.05
-		ox0, oy0 := x0+nx*thick, y0+ny*thick
-		ox1, oy1 := x1+nx*thick, y1+ny*thick
+		// A thick roof of an outer and an inner strip, for a clean hollow arched roof.
+		ox0, oy0 := outerPt(i)
+		ox1, oy1 := outerPt(i + 1)
 		zF, zB := 0.30, -3.42
 
 		// Outer roof strip.
@@ -1293,12 +1291,12 @@ func mthkBuildMilitary(r *mthkRig, _ mthkResolvedOpts) {
 		)
 		// Inner roof strip.
 		r.cargo.AddFlatQuad(
-			math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(zF)},
-			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zF)},
-			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zB)},
 			math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(zB)},
-			math3d.Vec2{X: 0, Y: 0}, math3d.Vec2{X: float32(segW), Y: 0},
-			math3d.Vec2{X: float32(segW), Y: 3.72}, math3d.Vec2{X: 0, Y: 3.72},
+			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zB)},
+			math3d.Vec3{X: float32(x1), Y: float32(y1), Z: float32(zF)},
+			math3d.Vec3{X: float32(x0), Y: float32(y0), Z: float32(zF)},
+			math3d.Vec2{X: 0, Y: 3.72}, math3d.Vec2{X: float32(segW), Y: 3.72},
+			math3d.Vec2{X: float32(segW), Y: 0}, math3d.Vec2{X: 0, Y: 0},
 		)
 		// Rear rim edge.
 		r.cargo.AddFlatQuad(

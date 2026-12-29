@@ -499,6 +499,18 @@ func (s *msplSubmesh) addSphere(c msplVec3, r float64, rings, segs int) {
 	}
 }
 
+// addInnerWall builds the open wall addCylinder would, facing its axis instead of away from it.
+func (s *msplSubmesh) addInnerWall(p0, p1 msplVec3, r0, r1 float64, segs int) {
+	verts, tris := len(s.normals), len(s.indices)
+	s.addCylinder(p0, p1, r0, r1, segs, false, false)
+	for i := verts; i < len(s.normals); i++ {
+		s.normals[i] = s.normals[i].Neg()
+	}
+	for i := tris; i+2 < len(s.indices); i += 3 {
+		s.indices[i+1], s.indices[i+2] = s.indices[i+2], s.indices[i+1]
+	}
+}
+
 // addFresnelLens builds a concentric stepped Fresnel lens disk facing +Z in frame f.
 func (s *msplSubmesh) addFresnelLens(f msplFrame, zPos, radius, depth float64, rings, segs int) {
 	if rings < 2 {
@@ -519,8 +531,8 @@ func (s *msplSubmesh) addFresnelLens(f msplFrame, zPos, radius, depth float64, r
 		r1 := radius * float64(r+1) / float64(rings)
 		stepBack := zPos + depth*0.12
 		stepFront := zPos + depth*(0.85-0.12*float64(r)/float64(rings))
-		// Inner riser step
-		s.addCylinder(f.point(0, 0, stepBack), f.point(0, 0, stepFront), r0, r0*1.01, segs, false, false)
+		// Inner riser step, seen from the lens axis.
+		s.addInnerWall(f.point(0, 0, stepBack), f.point(0, 0, stepFront), r0, r0*1.01, segs)
 		// Sloped outer prism face
 		s.addCylinder(f.point(0, 0, stepFront), f.point(0, 0, stepBack), r0*1.01, r1, segs, false, false)
 	}

@@ -636,16 +636,14 @@ func (m *myrtSubmesh) addWavyBanner(anchor myrtVec3, width, height, waveAmp floa
 	for r := 0; r <= rows; r++ {
 		tv := float64(r) / float64(rows)
 		pts[r] = make([]myrtVec3, cols+1)
-		// Taper slight inward and swallowtail notch at the bottom row.
+		// Taper slight inward, down to a swallowtail notch at the bottom row.
 		for c := 0; c <= cols; c++ {
 			tu := float64(c) / float64(cols)
 			xOff := (tu - 0.5) * width * (1.0 - 0.12*tv)
-			notch := 0.0
-			if r == rows {
-				centerDist := math.Abs(tu-0.5) * 2.0 // 0 at center, 1 at edges
-				notch = (1.0 - centerDist) * height * 0.20
-			}
-			yOff := -(tv*height - notch)
+			// The notch is taken up over all the rows, so the bottom row never rises above the one before it.
+			centerDist := math.Abs(tu-0.5) * 2.0 // 0 at center, 1 at edges
+			notch := (1.0 - centerDist) * height * 0.20
+			yOff := -tv * (height - notch)
 			zOff := math.Sin(tv*math.Pi*2.2+phase)*waveAmp*tv + math.Cos(tu*math.Pi+phase)*waveAmp*0.25*tv
 			pts[r][c] = myrtVec3{anchor.x + xOff, anchor.y + yOff, anchor.z + zOff}
 		}

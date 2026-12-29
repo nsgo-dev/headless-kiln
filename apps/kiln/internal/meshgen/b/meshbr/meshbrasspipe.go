@@ -836,7 +836,10 @@ func mbppBuildManifold(mats *mbppMaterials, opts mbppOptions, rng *mbppRNG) {
 		pts := make([]mbppVec3, 0, 24)
 		// Left vertical floor riser up to elbow start.
 		riserLeftX := leftX
-		if py > elbowR+baseH*2 {
+		// Left risers stand side by side; a header the row has no room for ends in a flange stub instead, as the inner headers do on the right, so it never runs down through another riser.
+		shiftX := float64(i) * pipeR * 2.35
+		stubLeft := shiftX >= W*0.18
+		if py > elbowR+baseH*2 && !stubLeft {
 			pts = append(pts, mbppVec3{riserLeftX, baseH, pipeZ})
 			pts = append(pts, mbppVec3{riserLeftX, py - elbowR, pipeZ})
 			arcL := mbppArcPoints(
@@ -874,13 +877,10 @@ func mbppBuildManifold(mats *mbppMaterials, opts mbppOptions, rng *mbppRNG) {
 		}
 
 		// Stagger left riser X slightly per pipe so risers sit cleanly side by side.
-		if i > 0 {
-			shiftX := float64(i) * pipeR * 2.35
-			if shiftX < W*0.18 {
-				for k := range pts {
-					if pts[k].x < leftX+elbowR*1.1 {
-						pts[k].x += shiftX
-					}
+		if i > 0 && !stubLeft {
+			for k := range pts {
+				if pts[k].x < leftX+elbowR*1.1 {
+					pts[k].x += shiftX
 				}
 			}
 		}
@@ -889,6 +889,8 @@ func mbppBuildManifold(mats *mbppMaterials, opts mbppOptions, rng *mbppRNG) {
 		// Floor flange at left riser base.
 		if len(pts) > 0 && pts[0].y <= baseH+0.01 {
 			mbppAddBoltedFlange(mats, mbppVec3{pts[0].x, baseH + pipeR*0.45, pipeZ}, mbppVec3{0, 1, 0}, pipeR, pipeR*1.65, pipeR*0.65, 6, segs, rng)
+		} else if stubLeft {
+			mbppAddBoltedFlange(mats, mbppVec3{riserLeftX, py, pipeZ}, mbppVec3{1, 0, 0}, pipeR, pipeR*1.60, pipeR*0.65, 6, segs, rng)
 		}
 
 		// Cast-iron saddle clamps at left and right stanchions.

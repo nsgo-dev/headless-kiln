@@ -646,7 +646,7 @@ func (b *mcntBuilder) addCorrugatedWallX(xBase, dirX, y0, y1, z0, z1 float64, ri
 			b1Top := math3d.Vec3{X: float32(xBase), Y: fy1, Z: float32(p1.z)}
 			b0Bot := math3d.Vec3{X: float32(xBase), Y: fy0, Z: float32(p0.z)}
 			b1Bot := math3d.Vec3{X: float32(xBase), Y: fy0, Z: float32(p1.z)}
-			if dirX > 0 {
+			if dirX < 0 {
 				b.AddQuad(b0Top, v01, v11, b1Top)
 				b.AddQuad(b1Bot, v10, v00, b0Bot)
 			} else {

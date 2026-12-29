@@ -904,10 +904,10 @@ func mcncrBuildDecks(prof mcncrHullProfile, mats mcncrMaterials) {
 
 			if dir > 0 {
 				mcncrAddQuad(mats.gunwale, aT, dT, cT, bT)
-				mcncrAddQuad(mats.gunwale, dB, cB, bB, aB)
+				mcncrAddQuad(mats.gunwale, aB, bB, cB, dB)
 			} else {
 				mcncrAddQuad(mats.gunwale, dT, aT, bT, cT)
-				mcncrAddQuad(mats.gunwale, aB, bB, cB, dB)
+				mcncrAddQuad(mats.gunwale, dB, cB, bB, aB)
 			}
 
 			// Front coaming edge at uStart.

@@ -1167,10 +1167,10 @@ func mdrlrAddHelicalAuger(sub *mdrlrSubmesh, base math3d.Vec3, height, innerR, o
 		bo0 := mdrlrV3(bx+c0*outerR, y0-thick*0.5, bz+s0*outerR)
 		bo1 := mdrlrV3(bx+c1*outerR, y1-thick*0.5, bz+s1*outerR)
 		bi1 := mdrlrV3(bx+c1*innerR, y1-thick*0.5, bz+s1*innerR)
-		mdrlrAddQuad(sub, bi0, bi1, bo1, bo0, t0, t1)
+		mdrlrAddQuad(sub, bo0, bo1, bi1, bi0, t0, t1)
 
 		// Outer cutting edge quad.
-		mdrlrAddQuad(sub, bo0, bo1, o1, o0, t0, t1)
+		mdrlrAddQuad(sub, bo1, bo0, o0, o1, t1, t0)
 	}
 }
 

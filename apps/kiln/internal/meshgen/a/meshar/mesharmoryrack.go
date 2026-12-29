@@ -932,8 +932,8 @@ func marmAddHeaterShield(b marmBuckets, center, right, up, forward marmVec3, wid
 	for i := 0; i < nPts; i++ {
 		j := (i + 1) % nPts
 		edge := frontPts[j].sub(frontPts[i])
-		outN := edge.cross(f).norm()
-		b.brass.addQuad(backPts[i], backPts[j], frontPts[j], frontPts[i], outN)
+		outN := f.cross(edge).norm() // the outline runs clockwise seen from the front
+		b.brass.addQuad(backPts[j], backPts[i], frontPts[i], frontPts[j], outN)
 		marmAddCylinder(b.brass, frontPts[i], frontPts[j], thickness*0.45, thickness*0.45, 6, true, true)
 	}
 

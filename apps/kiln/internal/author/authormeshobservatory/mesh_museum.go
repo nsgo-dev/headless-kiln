@@ -1600,11 +1600,11 @@ func mmsmAddBarrelVault(sub *mmsmSubmesh, x0, baseY, cz, length, radius float64,
 		a1 := math.Pi * float64(i+1) / float64(segs)
 		p0 := mmsmVec3{x0, baseY + math.Sin(a0)*radius, cz + math.Cos(a0)*radius}
 		p1 := mmsmVec3{x0, baseY + math.Sin(a1)*radius, cz + math.Cos(a1)*radius}
-		mmsmAddTri(sub, cStart, p1, p0, 0.5, 0, float64(i+1)/float64(segs), 1, float64(i)/float64(segs), 1)
+		mmsmAddTri(sub, cStart, p0, p1, 0.5, 0, float64(i)/float64(segs), 1, float64(i+1)/float64(segs), 1)
 
 		q0 := mmsmVec3{x1, baseY + math.Sin(a0)*radius, cz + math.Cos(a0)*radius}
 		q1 := mmsmVec3{x1, baseY + math.Sin(a1)*radius, cz + math.Cos(a1)*radius}
-		mmsmAddTri(sub, cEnd, q0, q1, 0.5, 0, float64(i)/float64(segs), 1, float64(i+1)/float64(segs), 1)
+		mmsmAddTri(sub, cEnd, q1, q0, 0.5, 0, float64(i+1)/float64(segs), 1, float64(i)/float64(segs), 1)
 	}
 }
 

@@ -505,16 +505,21 @@ func (s *mgldpSubmesh) addLoft(rings [][]math3d.Vec3, capStart, capEnd bool) {
 		if rNext >= nRings {
 			rNext = nRings - 1
 		}
+		// The normals of a ring all turn to the same side of the skin, the one most of them face the outside on: under a cambered wing the skin near the trailing edge faces the ring's center.
+		var outward float32
 		for i := 0; i < nPts; i++ {
 			iPrev := (i - 1 + nPts) % nPts
 			iNext := (i + 1) % nPts
 			tRing := mgldpSub(rings[r][iNext], rings[r][iPrev])
 			tLong := mgldpSub(rings[rNext][i], rings[rPrev][i])
 			n := mgldpCross(tLong, tRing)
-			outRef := mgldpSub(rings[r][i], centers[r])
+			outward += mgldpDot(n, mgldpSub(rings[r][i], centers[r]))
+			normals[r][i] = n
+		}
+		for i, n := range normals[r] {
 			if mgldpLen(n) < 1e-8 {
-				n = outRef
-			} else if mgldpDot(n, outRef) < 0 {
+				n = mgldpSub(rings[r][i], centers[r])
+			} else if outward < 0 {
 				n = mgldpScale(n, -1)
 			}
 			normals[r][i] = mgldpNormalize(n)

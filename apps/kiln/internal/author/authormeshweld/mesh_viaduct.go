@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -763,63 +764,30 @@ func mvdcAddProfileSweep(m *mvdcSubmesh, path mvdcPath, s0, s1 float64, profile 
 		}
 	}
 
-	// Cap start (s = s0, normal -T) and end (s = s1, normal +T) using fan from centroid.
-	cw, cy := 0.0, 0.0
-	for _, pt := range profile {
-		cw += pt.w
-		cy += pt.y
-	}
-	cw /= float64(n)
-	cy /= float64(n)
-
-	// Start cap (normal -S): viewing from -S, CCW is reversed relative to +S.
-	cStart := path.mapPt(s0, cy, cw)
-	pS0 := path.mapPt(s0, profile[0].y, profile[0].w)
-	pS1 := path.mapPt(s0, profile[1].y, profile[1].w)
-	nStart := mvdcUnit(mvdcCross(mvdcSub(pS0, cStart), mvdcSub(pS1, cStart)))
-	// Ensure start cap points along -tangent.
-	tStart := mvdcUnit(mvdcSub(path.mapPt(s0+0.1, cy, cw), cStart))
-	if nStart.x*tStart.x+nStart.y*tStart.y+nStart.z*tStart.z > 0 {
-		nStart = mvdcScale(nStart, -1)
-	}
-	icStart := m.AddVertex(cStart, nStart, cw*uvScale, cy*uvScale)
-	ringStart := make([]uint32, n)
+	// Cap both ends. A deck profile can be hollowed, as a box girder or a guideway trough is, so it is triangulated rather than fanned from its middle.
+	outline := make([]cadcore.Vec2, n)
 	for i, pt := range profile {
-		ringStart[i] = m.AddVertex(path.mapPt(s0, pt.y, pt.w), nStart, pt.w*uvScale, pt.y*uvScale)
+		outline[i] = cadcore.Vec2{X: pt.w, Y: pt.y}
 	}
-	for i := 0; i < n; i++ {
-		j := (i + 1) % n
-		// Verify winding matches nStart.
-		pa := path.mapPt(s0, profile[i].y, profile[i].w)
-		pb := path.mapPt(s0, profile[j].y, profile[j].w)
-		triN := mvdcCross(mvdcSub(pa, cStart), mvdcSub(pb, cStart))
-		if triN.x*nStart.x+triN.y*nStart.y+triN.z*nStart.z >= 0 {
-			m.AddTri(icStart, ringStart[i], ringStart[j])
-		} else {
-			m.AddTri(icStart, ringStart[j], ringStart[i])
+	tris, err := cadcore.TriangulatePolygon2D(outline, nil)
+	if err != nil {
+		return
+	}
+	addCap := func(s float64, normal mvdcVec3, flip bool) {
+		ring := make([]uint32, n)
+		for i, pt := range profile {
+			ring[i] = m.AddVertex(path.mapPt(s, pt.y, pt.w), normal, pt.w*uvScale, pt.y*uvScale)
+		}
+		for _, t := range tris {
+			if flip {
+				t[1], t[2] = t[2], t[1]
+			}
+			m.AddTri(ring[t[0]], ring[t[1]], ring[t[2]])
 		}
 	}
-
-	// End cap (normal +S).
-	cEnd := path.mapPt(s1, cy, cw)
-	tEnd := mvdcUnit(mvdcSub(cEnd, path.mapPt(s1-0.1, cy, cw)))
-	nEnd := tEnd
-	icEnd := m.AddVertex(cEnd, nEnd, cw*uvScale, cy*uvScale)
-	ringEnd := make([]uint32, n)
-	for i, pt := range profile {
-		ringEnd[i] = m.AddVertex(path.mapPt(s1, pt.y, pt.w), nEnd, pt.w*uvScale, pt.y*uvScale)
-	}
-	for i := 0; i < n; i++ {
-		j := (i + 1) % n
-		pa := path.mapPt(s1, profile[i].y, profile[i].w)
-		pb := path.mapPt(s1, profile[j].y, profile[j].w)
-		triN := mvdcCross(mvdcSub(pa, cEnd), mvdcSub(pb, cEnd))
-		if triN.x*nEnd.x+triN.y*nEnd.y+triN.z*nEnd.z >= 0 {
-			m.AddTri(icEnd, ringEnd[i], ringEnd[j])
-		} else {
-			m.AddTri(icEnd, ringEnd[j], ringEnd[i])
-		}
-	}
+	// A profile that runs counterclockwise in (w, y) faces -S as it is.
+	addCap(s0, mvdcUnit(mvdcSub(path.mapPt(s0, 0, 0), path.mapPt(s0+0.1, 0, 0))), false)
+	addCap(s1, mvdcUnit(mvdcSub(path.mapPt(s1, 0, 0), path.mapPt(s1-0.1, 0, 0))), true)
 }
 
 // mvdcAddCylinderWorld builds an oriented cylinder/frustum between two world points.

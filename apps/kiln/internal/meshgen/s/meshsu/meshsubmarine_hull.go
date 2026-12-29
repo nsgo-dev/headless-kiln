@@ -1428,10 +1428,10 @@ func msbmhAddSkewedBlade(dst *msbmhSubmesh, cx, cy, cz, baseAng, rInner, rOuter,
 		bot := [3]float64{mid[0] - nVec[0]*0.5*thick, mid[1] - nVec[1]*0.5*thick, mid[2] - nVec[2]*0.5*thick}
 
 		if s > 0 {
-			dst.addFlatQuad(prevLE, le, top, prevMidTop, 1, 1)
-			dst.addFlatQuad(prevMidTop, top, te, prevTE, 1, 1)
-			dst.addFlatQuad(prevTE, te, bot, prevMidBot, 1, 1)
-			dst.addFlatQuad(prevMidBot, bot, le, prevLE, 1, 1)
+			dst.addFlatQuad(le, prevLE, prevMidTop, top, 1, 1)
+			dst.addFlatQuad(top, prevMidTop, prevTE, te, 1, 1)
+			dst.addFlatQuad(te, prevTE, prevMidBot, bot, 1, 1)
+			dst.addFlatQuad(bot, prevMidBot, prevLE, le, 1, 1)
 		}
 		prevLE, prevTE, prevMidTop, prevMidBot = le, te, top, bot
 	}
@@ -1587,9 +1587,9 @@ func msbmhAddHorizontalFin(dst *msbmhSubmesh, rootX, cy, cz, spanX, chord, thick
 	for i := 0; i < n; i++ {
 		j := (i + 1) % n
 		if flip {
-			dst.addFlatQuad(rootPts[j], rootPts[i], tipPts[i], tipPts[j], 1, 1)
-		} else {
 			dst.addFlatQuad(rootPts[i], rootPts[j], tipPts[j], tipPts[i], 1, 1)
+		} else {
+			dst.addFlatQuad(rootPts[j], rootPts[i], tipPts[i], tipPts[j], 1, 1)
 		}
 	}
 	// Tip cap

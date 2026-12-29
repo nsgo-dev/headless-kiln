@@ -479,8 +479,8 @@ func (b *msttMeshBuilder) AddTubeBetween(p0, p1 [3]float64, r0, r1 float64, segs
 		j := (i + 1) % segs
 		b.AddQuad(ring0[j], ring1[j], ring1[i], ring0[i], 1.0)
 		if capped {
-			b.AddTri(p0, ring0[i], ring0[j], 1.0)
-			b.AddTri(p1, ring1[j], ring1[i], 1.0)
+			b.AddTri(p0, ring0[j], ring0[i], 1.0)
+			b.AddTri(p1, ring1[i], ring1[j], 1.0)
 		}
 	}
 }

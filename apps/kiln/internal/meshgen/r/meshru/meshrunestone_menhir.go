@@ -1042,7 +1042,7 @@ func mmnhAddStandingStone(sub *mmnhSubmesh, basePos mmnhVec3, h, rxBot, rzBot, r
 	botRing := rings[0]
 	for j := 0; j < radialSegs; j++ {
 		jn := (j + 1) % radialSegs
-		sub.addTri(botRing[jn], botRing[j], botCenter, [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{0.5, 0.5})
+		sub.addTri(botRing[j], botRing[jn], botCenter, [2]float64{1, 0}, [2]float64{0, 0}, [2]float64{0.5, 0.5})
 	}
 }
 

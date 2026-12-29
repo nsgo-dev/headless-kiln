@@ -1251,8 +1251,8 @@ func (m *mffdSubmesh) addWedge(baseCenter mffdVec3, width, height, depth, dirZ f
 		// Bottom face (-Y).
 		m.addQuad(bl0, br0, br1, bl1, 0, 0, 1, 1)
 		// Side triangles.
-		m.addTri(br0, br1, tr0, 0, 0, 1, 0, 0, 1)
-		m.addTri(bl1, bl0, tl0, 0, 0, 1, 0, 1, 1)
+		m.addTri(br1, br0, tr0, 0, 0, 1, 0, 1, 1)
+		m.addTri(bl0, bl1, tl0, 0, 0, 1, 0, 0, 1)
 	} else {
 		// Sloped top facing -Z/+Y.
 		m.addQuad(br1, bl1, tl0, tr0, 0, 0, 1, 1)
@@ -1261,8 +1261,8 @@ func (m *mffdSubmesh) addWedge(baseCenter mffdVec3, width, height, depth, dirZ f
 		// Bottom face (-Y).
 		m.addQuad(bl1, br1, br0, bl0, 0, 0, 1, 1)
 		// Side triangles.
-		m.addTri(br1, br0, tr0, 0, 0, 1, 0, 1, 1)
-		m.addTri(bl0, bl1, tl0, 0, 0, 1, 0, 0, 1)
+		m.addTri(br0, br1, tr0, 0, 0, 1, 0, 0, 1)
+		m.addTri(bl1, bl0, tl0, 0, 0, 1, 0, 1, 1)
 	}
 }
 

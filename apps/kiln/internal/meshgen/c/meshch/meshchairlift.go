@@ -674,7 +674,7 @@ func (s *mchlfSubmesh) addSurfaceGrid(grid [][]mchlfVec3) {
 			}
 			dr := mchlfSub(grid[rNext][c], grid[rPrev][c])
 			dc := mchlfSub(grid[r][cNext], grid[r][cPrev])
-			n := mchlfNorm(mchlfCross(dc, dr))
+			n := mchlfNorm(mchlfCross(dr, dc))
 			u := float64(c) / float64(cols-1)
 			v := float64(r) / float64(rows-1)
 			s.addVert(grid[r][c], n, u, v)
@@ -686,8 +686,8 @@ func (s *mchlfSubmesh) addSurfaceGrid(grid [][]mchlfVec3) {
 			b := a + 1
 			d := base + uint32((r+1)*cols+c)
 			e := d + 1
-			s.addTriIdx(a, b, e)
-			s.addTriIdx(a, e, d)
+			s.addTriIdx(a, e, b)
+			s.addTriIdx(a, d, e)
 		}
 	}
 }

@@ -918,15 +918,15 @@ func mdktAddDropSeat(b *mdktBuilder, seatMat, trimMat *mdktSubmesh, cx, hingeY, 
 	b.chrome.addOrientedBox(latchC, u, v, w, 0.11, 0.025, 0.04)
 }
 
-// mdktAddWireMeshPanel builds a rectangular protective wire-mesh panel between two horizontal endpoints and y0..y1.
-func mdktAddWireMeshPanel(sub *mdktSubmesh, x0, z0, x1, z1, y0, y1 float64, cols, rows int, wireR float64) {
+// mdktAddWireMeshPanel builds a rectangular protective wire-mesh panel between two horizontal endpoints and y0..y1. Its upright wires start at firstCol, 1 for a panel that joins another at its first corner and shares that one's wire.
+func mdktAddWireMeshPanel(sub *mdktSubmesh, x0, z0, x1, z1, y0, y1 float64, firstCol, cols, rows int, wireR float64) {
 	if cols < 1 {
 		cols = 1
 	}
 	if rows < 1 {
 		rows = 1
 	}
-	for i := 0; i <= cols; i++ {
+	for i := firstCol; i <= cols; i++ {
 		t := float64(i) / float64(cols)
 		x := x0 + (x1-x0)*t
 		z := z0 + (z1-z0)*t
@@ -1111,9 +1111,9 @@ func mdktBuildCarnival(b *mdktBuilder, opts mdktOptions) {
 	b.steelRed.addCylinderAlong(mdktVec3(rx, cageTopY, bz), mdktVec3(rx, cageTopY, fz), postR*0.9, postR*0.9, 8, true, true)
 
 	// Wire-mesh grids on back wall, left side, and right side (protecting dunkee from wild throws).
-	mdktAddWireMeshPanel(b.darkIron, lx+0.02, bz+0.02, rx-0.02, bz+0.02, tankY1+0.05, cageTopY-0.04, 10, 7, 0.007)
-	mdktAddWireMeshPanel(b.darkIron, lx+0.02, bz+0.02, lx+0.02, fz-0.02, tankY1+0.05, cageTopY-0.04, 6, 7, 0.007)
-	mdktAddWireMeshPanel(b.darkIron, rx-0.02, bz+0.02, rx-0.02, fz-0.02, tankY1+0.05, cageTopY-0.04, 6, 7, 0.007)
+	mdktAddWireMeshPanel(b.darkIron, lx+0.02, bz+0.02, rx-0.02, bz+0.02, tankY1+0.05, cageTopY-0.04, 0, 10, 7, 0.007)
+	mdktAddWireMeshPanel(b.darkIron, lx+0.02, bz+0.02, lx+0.02, fz-0.02, tankY1+0.05, cageTopY-0.04, 1, 6, 7, 0.007)
+	mdktAddWireMeshPanel(b.darkIron, rx-0.02, bz+0.02, rx-0.02, fz-0.02, tankY1+0.05, cageTopY-0.04, 1, 6, 7, 0.007)
 
 	// 6. Striped overhead awning header spanning the tank cage.
 	awningW := tankW + 0.24
@@ -1492,9 +1492,9 @@ func mdktBuildBoardwalk(b *mdktBuilder, opts mdktOptions) {
 		b.white.addCylinderAlong(mdktVec3(px, tankY1, bz), mdktVec3(px, cageTopY, bz), 0.026, 0.026, 10, true, true)
 		b.white.addCylinderAlong(mdktVec3(px, tankY1, fz), mdktVec3(px, cageTopY, fz), 0.026, 0.026, 10, true, true)
 	}
-	mdktAddWireMeshPanel(b.chrome, lx+0.02, bz+0.02, rx-0.02, bz+0.02, tankY1+0.06, cageTopY-0.04, 10, 6, 0.007)
-	mdktAddWireMeshPanel(b.chrome, lx+0.02, bz+0.02, lx+0.02, fz-0.02, tankY1+0.06, cageTopY-0.04, 6, 6, 0.007)
-	mdktAddWireMeshPanel(b.chrome, rx-0.02, bz+0.02, rx-0.02, fz-0.02, tankY1+0.06, cageTopY-0.04, 6, 6, 0.007)
+	mdktAddWireMeshPanel(b.chrome, lx+0.02, bz+0.02, rx-0.02, bz+0.02, tankY1+0.06, cageTopY-0.04, 0, 10, 6, 0.007)
+	mdktAddWireMeshPanel(b.chrome, lx+0.02, bz+0.02, lx+0.02, fz-0.02, tankY1+0.06, cageTopY-0.04, 1, 6, 6, 0.007)
+	mdktAddWireMeshPanel(b.chrome, rx-0.02, bz+0.02, rx-0.02, fz-0.02, tankY1+0.06, cageTopY-0.04, 1, 6, 6, 0.007)
 
 	// 6. Glowing boardwalk carnival marquee bulb arch spanning the full booth width.
 	archL := -W * 0.46
