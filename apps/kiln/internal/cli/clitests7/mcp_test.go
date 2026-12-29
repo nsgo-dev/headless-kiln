@@ -174,7 +174,7 @@ func TestMCPInlineOutputs(t *testing.T) {
 		args  map[string]any
 		input string
 	}{
-		{"build", map[string]any{"path": "block.cad.yaml", "text": block, "out": "rel.glb", "preview": "rel.png", "args": []string{"-size", "32x32"}}, "block.cad.yaml"},
+		{"build", map[string]any{"path": "block.cad.yaml", "text": block, "out": "R&D.glb", "preview": "rel.png", "args": []string{"-size", "32x32"}}, "block.cad.yaml"},
 		{"build", map[string]any{"path": "block.cad.yaml", "text": block}, "block.cad.yaml"},
 		{"render", map[string]any{"path": "sub/block.cad.yaml", "text": block, "args": []string{"-size", "32x32"}}, ""},
 	} {

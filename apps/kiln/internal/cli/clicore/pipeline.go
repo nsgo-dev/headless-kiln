@@ -19,6 +19,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -97,7 +98,7 @@ type PipelineStepResult struct {
 	Process bool   `json:"process,omitempty"`
 	MS      int64  `json:"ms"`
 	Error   string `json:"error,omitempty"`
-	// Warnings is what the step's command wrote to stderr though it succeeded, a line each, without progress lines; for a skipped step, what it wrote when it last ran.
+	// Warnings is what the step's command warned of though it succeeded, a line each; for a skipped step, what it warned of when it last ran.
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -255,14 +256,31 @@ func AllDone(names []string, done map[string]bool) bool {
 	return true
 }
 
-// stepProgress matches the lines long commands count their frames or passes with on stderr, which say nothing about the result.
-var stepProgress = regexp.MustCompile(`^kiln \w+: .*\(\d+/\d+\) \d+ ms$|^kiln \w+: sweep \d+ `)
+// stepProgress matches the lines commands count their frames, passes or the percent of an online task with on stderr, and their notes, which say nothing of a fault in the result.
+var stepProgress = regexp.MustCompile(`^kiln \w+: .*\(\d+/\d+\) \d+ ms$|^kiln \w+: sweep \d+ |^kiln tripo: task \S+ \S+ \d+%$|^note: `)
 
-// StepWarnings returns the lines of stderr, what a step that succeeded wrote there, that are not progress.
-func StepWarnings(stderr string) []string {
+// stepWarning matches the warnings in the text a command writes to stdout: a diagnostic, as commands whose findings are their output list them, or a line of its own.
+var stepWarning = regexp.MustCompile(`^(\S.*: )?warning( [a-z][a-z0-9-]*)?: `)
+
+// StepWarnings returns what a step that succeeded warned of: the lines of stderr that are neither progress nor notes, and the warnings in stdout, which is the command's text or, with -json, its document.
+func StepWarnings(stdout, stderr string) []string {
 	var lines []string
-	for _, l := range strings.Split(stderr, "\n") {
+	for l := range strings.SplitSeq(stderr, "\n") {
 		if l = strings.TrimSpace(l); l != "" && !stepProgress.MatchString(l) {
+			lines = append(lines, l)
+		}
+	}
+	var doc JSONResult
+	if strings.HasPrefix(stdout, "{") && json.Unmarshal([]byte(stdout), &doc) == nil {
+		for _, d := range doc.Diagnostics {
+			if d.Severity == diag.Warning {
+				lines = append(lines, d.String())
+			}
+		}
+		return lines
+	}
+	for l := range strings.SplitSeq(stdout, "\n") {
+		if l = strings.TrimSpace(l); stepWarning.MatchString(l) {
 			lines = append(lines, l)
 		}
 	}

@@ -13,7 +13,8 @@
 
 - Every command that writes a file through a temporary one gives it the permissions of a new file instead of making it readable by its owner only (#NUM by @houko)
 - `kiln patrol`, `kiln vcams` and the floor `kiln spawns -preview` draws leave out the tops of walls and furniture that no step or slope leads up to, as `kiln minimap` does (#NUM by @houko)
-- `kiln texsheet`, `texatlas`, `spriteframes`, `flashcheck` and `storeshots` read the frames of a `kiln frames` or `turntable` folder without the contact sheet and passes beside them (#NUM by @houko)
+- `kiln minimap` and `kiln heatmap` keep the ground around pools and trenches less than 1.8 m deep walkable, as in `kiln gen kit arena -type lava-pit` (#NUM by @houko)
+- `kiln texsheet`, `texatlas`, `spriteframes`, `flashcheck`, `pixellint` and `storeshots` read the frames of a `kiln frames` or `turntable` folder without the contact sheet and passes beside them (#NUM by @houko)
 - The bars of a `kiln uikit` preview and a `kiln uiscreens` HUD are tall enough to keep their frame around the fill (#NUM by @houko)
 - The scenes `kiln spawns` and `kiln vcams` write for a level model have a camera and a light, so `kiln check` passes them, and `kiln navmesh -engine nsgo` says that its scene holds only the navigation mesh (#NUM by @houko)
 - `kiln batch` reports the passes of a render job that writes no picture of its own, rather than a file that does not exist (#NUM by @houko)

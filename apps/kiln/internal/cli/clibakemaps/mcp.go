@@ -181,10 +181,11 @@ func WriteInlineText(dir, path, text string, fresh bool) (written, made string, 
 	return filepath.Join(filepath.Dir(path), filepath.Base(f.Name())), made, nil
 }
 
-// jsonString returns s as it appears inside a JSON string, without the quotes.
+// JsonString returns s as it appears inside a JSON string of a kiln report, without the quotes.
 func JsonString(s string) []byte {
-	b, _ := json.Marshal(s)
-	return b[1 : len(b)-1]
+	var b bytes.Buffer
+	_ = clicore.WriteJSON(&b, s) // a string always encodes
+	return bytes.Trim(b.Bytes(), "\n")[1 : b.Len()-2]
 }
 
 // ReportAbsPaths returns the kiln -json report with every relative path in it that names a file under dir made absolute, for a dir the caller of the tool does not know; input, the inline text's own path, stays as the call spelled it.

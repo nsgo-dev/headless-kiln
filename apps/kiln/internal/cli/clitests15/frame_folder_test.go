@@ -34,4 +34,7 @@ func TestFrameFoldersHoldTheirFrames(t *testing.T) {
 	}
 	run("spriteframes turn -loop none -o flip")
 	run("flashcheck turn")
+	if code, stdout, _ := clitest1.RunCapture(t, "pixellint", "turn"); code != clicore.ExitOK && code != clicore.ExitFailed || !strings.Contains(stdout, "frame-000004.png") || strings.Contains(stdout, "contact.png") {
+		t.Errorf("kiln pixellint: exit %d, want findings on the frames alone\n%s", code, stdout)
+	}
 }
