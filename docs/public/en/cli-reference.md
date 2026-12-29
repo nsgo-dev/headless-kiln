@@ -44,7 +44,7 @@ kiln facescore [flags] <character.glb>
 
 ## kiln render
 
-Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG.
+Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG, with -passes also its depth, normal and other AOV passes.
 
 ```sh
 kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
@@ -1541,7 +1541,7 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-debug-lift metres` | `0.02` | -debug-mesh: lift the overlay along +Y by metres so it does not z-fight the level |
 | `-debug-material name` |  | -debug-mesh: draw every polygon in one material of this name (default navmesh with -debug-color) instead of one per region or area |
 | `-debug-mesh .glb` |  | export a translucent visual walkable NavMesh .glb lifted by -debug-lift |
-| `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas), unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) or nsgo (\<stem>.navmesh.yaml as navbake3d.Parse reads it, with each polygon's NavArea id, the areas' names and costs and steps as off-mesh links, and a \<stem>.navmesh.scene.yaml naming it) |
+| `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas), unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) or nsgo (\<stem>.navmesh.yaml as navbake3d.Parse reads it, with each polygon's NavArea id, the areas' names and costs and steps as off-mesh links, and a \<stem>.navmesh.scene.yaml with only the navMesh line to copy into the level's scene) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
 | `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable ledges in metres |
@@ -2035,7 +2035,7 @@ kiln morph [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 
 ## kiln cad
 
-Build a watertight parametric hard-surface part or assembly from boxes, cylinders, cones, spheres and other shapes in a \*.cad.yaml file, with booleans, bevels and patterns, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD.
+Build a watertight parametric hard-surface part or assembly from boxes, cylinders, cones, spheres, ISO screw threads, gears and other shapes in a \*.cad.yaml file, with booleans, bevels and patterns, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD.
 
 ```sh
 kiln cad [flags] <file.cad.yaml>
@@ -3584,7 +3584,7 @@ No flags.
 Write the JSON Schema of any YAML format kiln reads to stdout, such as NSGo Game's scene (the default), material or animation files or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml or \*.texture.yaml; kiln spec lists them.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|cardset|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3594,7 +3594,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|cardset|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3752,7 +3752,7 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-contour-interval metres` | `1` | elevation spacing between iso-contour lines in metres for topo style (0 auto-scales) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
-| `-max-step metres` | `0.5` | tallest walkable step in metres: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable (0 counts every surface under -max-slope) |
+| `-max-step metres` | `0.5` | tallest walkable step in metres: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable, but ground around pools and trenches less than 1.8 m deep is (0 counts every surface under -max-slope) |
 | `-meta file` |  | optional world-to-pixel and pixel-to-world affine transform metadata JSON file |
 | `-o file` |  | output styled minimap PNG file (default out/\<name>-minimap.png when no other output is set) |
 | `-padding float` | `0.05` | fractional margin on each side of the framed level (0-0.45) |
@@ -4302,7 +4302,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-candidate-spacing metres` | `2` | spacing of the candidate positions on the walkable graph in metres |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
-| `-engine engines` |  | comma-separated engines to write marker files for beside -o: godot (\<stem>.spawns.tscn of Marker3D nodes), unity (\<stem>.spawns.unity.json and .cs placing GameObjects), unreal (\<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (\<input>.spawns.scene.yaml beside the input, or beside -o for a model NSGo Game cannot load, which it draws from -o: the input scene, or a new scene of the model, with a grouped object per marker and trigger3d cylinders on pickups and objectives) |
+| `-engine engines` |  | comma-separated engines to write marker files for beside -o: godot (\<stem>.spawns.tscn of Marker3D nodes), unity (\<stem>.spawns.unity.json and .cs placing GameObjects), unreal (\<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) or nsgo (\<input>.spawns.scene.yaml beside the input, or beside -o for a model NSGo Game cannot load, which it draws from -o: the input scene, or a new scene of the model with a camera over it and a sun, with a grouped object per marker and trigger3d cylinders on pickups and objectives) |
 | `-eye-height metres` | `1.6` | height above the floor of the sightlines between enemy spawns, in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope from +Y in degrees (0-89.9) |
@@ -8453,7 +8453,7 @@ kiln cursor [flags] [image.png | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae
 
 ## kiln cardface
 
-Draw a card game's faces from its NSGo Game card set through a \*.cardface.yaml layout: a frame coloured by a field, art from images or rendered models, a title, cost and stat badges and rules text that wraps and shrinks to fit, and a card back, as PNGs named by card id, with an optional packed atlas and print sheets with bleed and crop marks.
+Draw a card game's faces from its NSGo Game card set (kiln spec cardset) through a \*.cardface.yaml layout (kiln spec cardface): a frame coloured by a field, art from images or rendered models, a title, cost and stat badges and rules text that wraps and shrinks to fit, and a card back, as PNGs named by card id, with an optional packed atlas and print sheets with bleed and crop marks.
 
 ```sh
 kiln cardface [flags] <cards.yaml>
@@ -8603,6 +8603,18 @@ kiln skill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-install dirs` |  | install the skill as a directory named kiln in each of the comma-separated skills dirs, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE\_CONFIG\_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX\_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln |
+
+## kiln version
+
+Print which kiln this is: the version and revision it was built from, the NSGo Game version it links and the platform; kiln --version does the same.
+
+```sh
+kiln version [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
 
 ## kiln animadd
 
