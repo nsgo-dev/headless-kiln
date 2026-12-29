@@ -111,7 +111,7 @@ def main():
     body = [
         "## Install",
         "",
-        "Download the archive for your system below; each holds `kiln` and `kiln-preview`, the desktop viewer `kiln preview` opens. `checksums.txt` lists their SHA-256 sums. Or install `kiln` with Go:",
+        "Download `kiln` for your system below. `kiln-preview`, the desktop viewer `kiln preview` opens, is a separate archive: unpack it next to `kiln` or onto your `PATH`. `checksums.txt` lists their SHA-256 sums. Or install `kiln` with Go:",
         "",
         "```sh",
         f"go install github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln@v{version}",
