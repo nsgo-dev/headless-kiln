@@ -1,8 +1,9 @@
 package collision
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // hull is a convex polyhedron: its corners, its triangles wound counterclockwise seen from outside, and its volume.
@@ -122,17 +123,28 @@ func capHull(h hull, maxVerts int) (hull, error) {
 	}
 	for len(sel) < maxVerts {
 		ns, ds := cur.planes()
+		// Each block finds its first farthest corner, and the first of the farthest blocks wins, as in one pass over all corners.
+		const block = 1024
+		bests, bestDs := make([]int, (len(h.verts)+block-1)/block), make([]float64, (len(h.verts)+block-1)/block)
+		Parallel(len(bests), func(b int) {
+			bests[b] = -1
+			for i := b * block; i < min(len(h.verts), (b+1)*block); i++ {
+				if chosen[i] {
+					continue
+				}
+				d := math.Inf(-1)
+				for f, n := range ns {
+					d = max(d, n.Dot(h.verts[i])-ds[f])
+				}
+				if d > bestDs[b] {
+					bests[b], bestDs[b] = i, d
+				}
+			}
+		})
 		best, bestD := -1, 0.0
-		for i, p := range h.verts {
-			if chosen[i] {
-				continue
-			}
-			d := math.Inf(-1)
-			for f, n := range ns {
-				d = max(d, n.Dot(p)-ds[f])
-			}
+		for b, d := range bestDs {
 			if d > bestD {
-				best, bestD = i, d
+				best, bestD = bests[b], d
 			}
 		}
 		if best < 0 {

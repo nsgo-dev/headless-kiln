@@ -6,11 +6,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -374,5 +377,63 @@ func TestBakePhysicsProxy_Deterministic(t *testing.T) {
 	}
 	if !bytes.Equal(g1, g2) {
 		t.Fatalf("non-deterministic GLB bytes (len1=%d len2=%d)", len(g1), len(g2))
+	}
+}
+
+// proxyFourArmTris is a closed smooth body with four thick arms of different directions and lengths, about 4*segs*segs triangles.
+func proxyFourArmTris(segs int) [][3]cadcore.Vec3 {
+	pt := func(i, j int) cadcore.Vec3 {
+		lat, lon := math.Pi*float64(i)/float64(segs), math.Pi*float64(j%(2*segs))/float64(segs)
+		u := cadcore.Vec3{X: math.Sin(lat) * math.Cos(lon), Y: math.Cos(lat), Z: -math.Sin(lat) * math.Sin(lon)}
+		if i == 0 || i == segs {
+			u = cadcore.Vec3{Y: math.Copysign(1, math.Cos(lat))}
+		}
+		r := 0.35
+		for _, arm := range []cadcore.Vec3{{X: 1, Y: 0.1, Z: 0.2}, {X: -0.6, Y: 0.9, Z: 0.1}, {X: -0.3, Y: -0.5, Z: 0.8}, {X: 0.1, Y: -0.8, Z: -0.9}} {
+			r += arm.Len() * math.Exp(14*(u.Dot(arm.Norm())-1))
+		}
+		return u.Scale(r)
+	}
+	var tris [][3]cadcore.Vec3
+	for i := range segs {
+		for j := range 2 * segs {
+			a, b, c, d := pt(i, j), pt(i+1, j), pt(i+1, j+1), pt(i, j+1)
+			if i < segs-1 {
+				tris = append(tris, [3]cadcore.Vec3{a, b, c})
+			}
+			if i > 0 {
+				tris = append(tris, [3]cadcore.Vec3{a, c, d})
+			}
+		}
+	}
+	return tris
+}
+
+// TestBakePhysicsProxy_DenseMesh bakes a smooth body of 20,000 triangles, enough for the search to weigh the cuts by the farthest points of their sides instead of by exact hulls. The hulls must be those of the same body with 3,500 triangles, whose cuts are weighed exactly, and all colliders the same on one CPU core as on several.
+func TestBakePhysicsProxy_DenseMesh(t *testing.T) {
+	coarse, dense := proxyFourArmTris(30), proxyFourArmTris(72)
+	if 3*len(dense) < collision.CutterMinCorners {
+		t.Fatalf("%d triangles are too few to weigh cuts by farthest points", len(dense))
+	}
+	bake := func(tris [][3]cadcore.Vec3, mode authormeshchest.ProxyMode, hulls int) *authormeshchest.PhysicsProxyManifest {
+		t.Helper()
+		m, err := authormeshchest.BakePhysicsProxyTriangles(tris, authormeshchest.ProxyOptions{Mode: mode, MaxHulls: hulls, Concavity: 0.05})
+		if err != nil {
+			t.Fatalf("%s: %v", mode, err)
+		}
+		return m
+	}
+	a, b := bake(coarse, authormeshchest.ProxyModeVHACD, 4), bake(dense, authormeshchest.ProxyModeVHACD, 4)
+	if a.HullCount != b.HullCount || math.Abs(b.TotalColliderVolume/a.TotalColliderVolume-1) > 0.03 {
+		t.Errorf("%d hulls of %g m³ on the dense body, %d of %g m³ on the coarse one", b.HullCount, b.TotalColliderVolume, a.HullCount, a.TotalColliderVolume)
+	}
+	for mode, hulls := range map[authormeshchest.ProxyMode]int{authormeshchest.ProxyModeVHACD: 2, authormeshchest.ProxyModeBoxes: 2, authormeshchest.ProxyModeCapsules: 2} {
+		parallel := bake(dense, mode, hulls)
+		cores := runtime.GOMAXPROCS(1)
+		serial := bake(dense, mode, hulls)
+		runtime.GOMAXPROCS(cores)
+		if !reflect.DeepEqual(serial, parallel) {
+			t.Errorf("%s: the colliders depend on the number of CPU cores", mode)
+		}
 	}
 }

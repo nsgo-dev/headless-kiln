@@ -101,7 +101,7 @@ func Fit(tris [][3]cadcore.Vec3, mode Mode) ([]Shape, error) {
 	case "box":
 		return []Shape{fitBox(h)}, nil
 	case "capsule":
-		return []Shape{fitCapsule(h)}, nil
+		return []Shape{fitCapsule(h, fitBox(h))}, nil
 	case "decompose":
 		return decompose(tris, mode.Pieces, decomposeResolution)
 	}
@@ -110,23 +110,78 @@ func Fit(tris [][3]cadcore.Vec3, mode Mode) ([]Shape, error) {
 
 // FitPoints returns the Capsule, Box or Sphere kind fits around pts, as Fit fits it around a mesh.
 func FitPoints(pts []cadcore.Vec3, kind Kind) (Shape, error) {
-	h, err := makeHull(pts)
+	shapes, err := FitPointsEach(pts, kind)
 	if err != nil {
-		return Shape{}, ErrNoVolume
+		return Shape{}, err
 	}
-	switch kind {
-	case Capsule:
-		return fitCapsule(h), nil
-	case Box:
-		return fitBox(h), nil
-	case Sphere:
-		return fitSphere(h), nil
-	}
-	return Shape{}, fmt.Errorf("collision: cannot fit %q to points", kind)
+	return shapes[0], nil
 }
 
-// fitBox returns a small oriented box around h: the smallest of the world axes, h's principal axes and, for each face of h, the face normal with the tightest rectangle around h's outline seen along it.
+// FitPointsEach returns the shape FitPoints fits around pts for each of kinds, finding the hull and box they share once.
+func FitPointsEach(pts []cadcore.Vec3, kinds ...Kind) ([]Shape, error) {
+	h, err := makeHull(pts)
+	if err != nil {
+		return nil, ErrNoVolume
+	}
+	box := fitBox(h)
+	shapes := make([]Shape, len(kinds))
+	for i, kind := range kinds {
+		switch kind {
+		case Capsule:
+			shapes[i] = fitCapsule(h, box)
+		case Box:
+			shapes[i] = box
+		case Sphere:
+			shapes[i] = fitSphere(h, box)
+		default:
+			return nil, fmt.Errorf("collision: cannot fit %q to points", kind)
+		}
+	}
+	return shapes, nil
+}
+
+const (
+	// fitBoxMaxFaces is the most triangles of a hull whose every face fitBox may line a box up with; the work grows with their square.
+	fitBoxMaxFaces = 2048
+	// outermostPairs is how many pairs of opposite directions outermost looks in.
+	outermostPairs = 256
+)
+
+// outermost returns the points of pts, at least one, farthest out in outermostPairs pairs of directions, some of them more than once.
+func outermost(pts []cadcore.Vec3) []cadcore.Vec3 {
+	out := make([]cadcore.Vec3, 0, 2*outermostPairs)
+	for _, u := range spreadDirections(outermostPairs) {
+		along, against := farthestAlong(pts, u)
+		out = append(out, pts[along.i], pts[against.i])
+	}
+	return out
+}
+
+// fitBox returns a small oriented box around h: the smallest of the world axes, h's principal axes and, for each face of h, the face normal with the tightest rectangle around h's outline seen along it. A hull of more than fitBoxMaxFaces triangles gets the frames of the hull of its outermost points instead, whose faces lie nearly as its own; the box still holds all of h.
 func fitBox(h hull) Shape {
+	frames := h
+	if len(h.tris) > fitBoxMaxFaces {
+		if o, err := makeHull(outermost(h.verts)); err == nil {
+			frames = o
+		}
+	}
+	// crosses are twice the area vectors of the faces of frames: a box along n is no smaller than the outline of frames seen along n, half the sum of the faces' areas seen that way, times its extent along n.
+	crosses := make([]cadcore.Vec3, len(frames.tris))
+	for i, t := range frames.tris {
+		a := frames.verts[t[0]]
+		crosses[i] = frames.verts[t[1]].Sub(a).Cross(frames.verts[t[2]].Sub(a))
+	}
+	least := func(n cadcore.Vec3) float64 {
+		outline, lo, hi := 0.0, math.Inf(1), math.Inf(-1)
+		for _, c := range crosses {
+			outline += math.Abs(c.Dot(n)) / 4
+		}
+		for _, p := range frames.verts {
+			d := p.Dot(n)
+			lo, hi = min(lo, d), max(hi, d)
+		}
+		return outline * (hi - lo)
+	}
 	best := Shape{Kind: Box}
 	bestVol := math.Inf(1)
 	try := func(axes [3]cadcore.Vec3) {
@@ -160,10 +215,14 @@ func fitBox(h hull) Shape {
 	}
 	try([3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}})
 	try(principalAxes(h))
-	for _, n := range faceNormals(h) {
+	for _, n := range faceNormals(frames) {
+		// The margin is far above rounding, so only frames that try would turn down are left out.
+		if least(n)*(1-1e-6) >= bestVol {
+			continue
+		}
 		u, v := perpBasis(n)
-		pts2 := make([]cadcore.Vec2, len(h.verts))
-		for i, p := range h.verts {
+		pts2 := make([]cadcore.Vec2, len(frames.verts))
+		for i, p := range frames.verts {
 			pts2[i] = cadcore.Vec2{X: p.Dot(u), Y: p.Dot(v)}
 		}
 		e := minAreaRectDir(pts2)
@@ -173,9 +232,8 @@ func fitBox(h hull) Shape {
 	return best
 }
 
-// fitCapsule returns a capsule around h along the longest axis of fitBox's box, its radius the smallest circle around h's outline seen along that axis.
-func fitCapsule(h hull) Shape {
-	box := fitBox(h)
+// fitCapsule returns a capsule around h along the longest axis of box, fitBox's box around h, its radius the smallest circle around h's outline seen along that axis.
+func fitCapsule(h hull, box Shape) Shape {
 	half := [3]float64{box.Half.X, box.Half.Y, box.Half.Z}
 	long := 0
 	for a := 1; a < 3; a++ {
@@ -205,9 +263,8 @@ func fitCapsule(h hull) Shape {
 	return Shape{Kind: Capsule, Center: c, Axes: [3]cadcore.Vec3{u, d, u.Cross(d).Norm()}, Radius: r, HalfHeight: hh}
 }
 
-// fitSphere returns a tight enclosing sphere around h: the smaller of Ritter's sphere from h's extreme vertices and the sphere centred at fitBox's centre, expanded so every hull vertex lies inside.
-func fitSphere(h hull) Shape {
-	box := fitBox(h)
+// fitSphere returns a tight enclosing sphere around h: the smaller of Ritter's sphere from h's extreme vertices and the sphere centred at the centre of box, fitBox's box around h, expanded so every hull vertex lies inside.
+func fitSphere(h hull, box Shape) Shape {
 	boxR := 0.0
 	for _, p := range h.verts {
 		boxR = max(boxR, p.Sub(box.Center).Len())

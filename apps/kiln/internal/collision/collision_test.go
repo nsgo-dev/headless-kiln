@@ -1,9 +1,12 @@
 package collision
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"math"
+	"reflect"
+	"runtime"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // lBracket is an L-shaped prism: two 2 x 0.5 arms joined at the origin, 1 deep.
@@ -241,6 +244,91 @@ func TestClose(t *testing.T) {
 		}
 		if out[1+n[0]] {
 			t.Errorf("%d empty cells: closing grew round a convex corner", c.empty)
+		}
+	}
+}
+
+// fourArms is a closed smooth body with four thick arms of different directions and lengths, about 4*segs*segs triangles.
+func fourArms(segs int) [][3]cadcore.Vec3 {
+	pt := func(i, j int) cadcore.Vec3 {
+		lat, lon := math.Pi*float64(i)/float64(segs), math.Pi*float64(j%(2*segs))/float64(segs)
+		u := cadcore.Vec3{X: math.Sin(lat) * math.Cos(lon), Y: math.Cos(lat), Z: -math.Sin(lat) * math.Sin(lon)}
+		if i == 0 || i == segs {
+			u = cadcore.Vec3{Y: math.Copysign(1, math.Cos(lat))}
+		}
+		r := 0.35
+		for _, arm := range []cadcore.Vec3{{X: 1, Y: 0.1, Z: 0.2}, {X: -0.6, Y: 0.9, Z: 0.1}, {X: -0.3, Y: -0.5, Z: 0.8}, {X: 0.1, Y: -0.8, Z: -0.9}} {
+			r += arm.Len() * math.Exp(14*(u.Dot(arm.Norm())-1))
+		}
+		return u.Scale(r)
+	}
+	var tris [][3]cadcore.Vec3
+	for i := range segs {
+		for j := range 2 * segs {
+			a, b, c, d := pt(i, j), pt(i+1, j), pt(i+1, j+1), pt(i, j+1)
+			if i < segs-1 {
+				tris = append(tris, [3]cadcore.Vec3{a, b, c})
+			}
+			if i > 0 {
+				tris = append(tris, [3]cadcore.Vec3{a, c, d})
+			}
+		}
+	}
+	return tris
+}
+
+// TestDecomposeDenseMesh decomposes a smooth body of 20,000 triangles, enough for the search to weigh the cuts by the farthest points of their sides instead of by exact hulls. The pieces must hold the body as those of the same one with 3,500 triangles do, whose cuts are weighed exactly, and be the same on one CPU core as on several.
+func TestDecomposeDenseMesh(t *testing.T) {
+	fit := func(tris [][3]cadcore.Vec3) []Shape {
+		t.Helper()
+		shapes, err := Fit(tris, Mode{Kind: "decompose", Pieces: 6})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return shapes
+	}
+	coarse, dense := fourArms(30), fourArms(72)
+	if 3*len(dense) < CutterMinCorners {
+		t.Fatalf("%d triangles are too few to weigh cuts by farthest points", len(dense))
+	}
+	a, b := fit(coarse), fit(dense)
+	ca, cb := Measure(coarse, a, 48), Measure(dense, b, 48)
+	if len(a) != len(b) || cb.Covered < ca.Covered-0.015 || cb.Excess > ca.Excess+0.02*ca.MeshVolume {
+		t.Errorf("%d pieces cover %g of the dense body with an excess of %g m³, %d cover %g of the coarse one with %g m³", len(b), cb.Covered, cb.Excess, len(a), ca.Covered, ca.Excess)
+	}
+	cores := runtime.GOMAXPROCS(1)
+	serial := fit(dense)
+	runtime.GOMAXPROCS(cores)
+	if !reflect.DeepEqual(serial, b) {
+		t.Error("the pieces depend on the number of CPU cores")
+	}
+}
+
+// TestFitDenseMesh fits the single colliders to a mesh whose hull has more faces than fitBox tries: they must hold every vertex and be of nearly the volume of those around a coarse mesh of the same shape.
+func TestFitDenseMesh(t *testing.T) {
+	for _, kind := range []Kind{Box, Capsule, Sphere} {
+		var volumes []float64
+		for _, segs := range []int{30, 100} {
+			var pts []cadcore.Vec3
+			for _, tr := range fourArms(segs) {
+				pts = append(pts, tr[:]...)
+			}
+			s, err := FitPoints(pts, kind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range pts {
+				if s.Contains(p) {
+					continue
+				}
+				if q := s.Center.Add(p.Sub(s.Center).Scale(1 - 1e-9)); !s.Contains(q) {
+					t.Fatalf("%s around %d segments leaves %v out", kind, segs, p)
+				}
+			}
+			volumes = append(volumes, s.Volume())
+		}
+		if math.Abs(volumes[1]/volumes[0]-1) > 0.05 {
+			t.Errorf("%s: %g m³ around the dense body, %g around the coarse one", kind, volumes[1], volumes[0])
 		}
 	}
 }

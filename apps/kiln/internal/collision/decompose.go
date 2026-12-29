@@ -1,9 +1,11 @@
 package collision
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
+	"sync"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // The decomposition follows V-HACD: the mesh is voxelized, the piece whose hull wastes the most volume is cut by the axis-aligned voxel plane that leaves the least wasted volume in its two halves, and that repeats until the pieces are near convex or there are enough of them; then neighbours whose joint hull wastes little are merged. Each piece's hull is exact, the hull of the mesh's surface clipped to the piece's box and of the box corners inside the mesh, so it hugs the mesh instead of its voxels.
@@ -24,8 +26,10 @@ type piece struct {
 	boxMin, boxMax cadcore.Vec3
 	// polys are the mesh's triangles clipped to the region.
 	polys [][]cadcore.Vec3
-	solid float64
-	h     hull
+	// cutter weighs the cuts of a dense piece while split looks for the best.
+	cutter *Cutter
+	solid  float64
+	h      hull
 	// waste is the volume the piece's hull holds beyond the mesh: hull volume less the voxels inside the mesh.
 	waste float64
 	// done marks a piece no cut can improve, or one made by merging.
@@ -33,9 +37,11 @@ type piece struct {
 }
 
 type decomposer struct {
-	g      *grid
-	bvh    *cadcore.TriBVH
-	bb     cadcore.BBox
+	g   *grid
+	bvh *cadcore.TriBVH
+	bb  cadcore.BBox
+	// inside holds the corners cornerInside has answered for, under mu.
+	mu     sync.Mutex
 	inside map[cadcore.Vec3]bool
 	total  float64
 }
@@ -45,20 +51,20 @@ func (d *decomposer) cornerInside(p cadcore.Vec3) bool {
 	if p.X <= d.bb.Min.X || p.Y <= d.bb.Min.Y || p.Z <= d.bb.Min.Z || p.X >= d.bb.Max.X || p.Y >= d.bb.Max.Y || p.Z >= d.bb.Max.Z {
 		return false
 	}
+	d.mu.Lock()
 	in, ok := d.inside[p]
+	d.mu.Unlock()
 	if !ok {
 		in = math.Abs(d.bvh.WindingNumber(p)) > 0.5
+		d.mu.Lock()
 		d.inside[p] = in
+		d.mu.Unlock()
 	}
 	return in
 }
 
-// points returns the clipped surface's corners and the region corners inside the mesh, the points whose hull is the hull of the piece of the solid in the region.
-func (d *decomposer) points(polys [][]cadcore.Vec3, bmin, bmax cadcore.Vec3) []cadcore.Vec3 {
-	var pts []cadcore.Vec3
-	for _, p := range polys {
-		pts = append(pts, p...)
-	}
+// withCorners adds the region corners inside the mesh to pts, the corners of the surface clipped to the region: the points whose hull is the hull of the piece of the solid in the region.
+func (d *decomposer) withCorners(pts []cadcore.Vec3, bmin, bmax cadcore.Vec3) []cadcore.Vec3 {
 	for i := range 8 {
 		c := cadcore.Vec3{X: pick(i&1, bmin.X, bmax.X), Y: pick(i&2, bmin.Y, bmax.Y), Z: pick(i&4, bmin.Z, bmax.Z)}
 		if d.cornerInside(c) {
@@ -75,10 +81,10 @@ func pick(bit int, lo, hi float64) float64 {
 	return lo
 }
 
-// finish computes the piece's hull and wasted volume; it reports false when the piece's points span no volume.
-func (d *decomposer) finish(p *piece) bool {
+// finish computes the piece's hull and wasted volume from surface, the corners of its polygons or the outermost of them; it reports false when the piece's points span no volume.
+func (d *decomposer) finish(p *piece, surface []cadcore.Vec3) bool {
 	p.solid = float64(d.g.count(p.lo, p.hi)) * d.g.voxelVolume()
-	h, err := makeHull(d.points(p.polys, p.boxMin, p.boxMax))
+	h, err := makeHull(d.withCorners(surface, p.boxMin, p.boxMax))
 	if err != nil {
 		return false
 	}
@@ -135,17 +141,24 @@ func polyNormal(poly []cadcore.Vec3) cadcore.Vec3 {
 	return n
 }
 
-// cut splits p at voxel plane k along axis a; it reports false when either half holds no voxel of the mesh or spans no volume.
-func (d *decomposer) cut(p *piece, a, k int) (*piece, *piece, bool) {
+// halves returns the parts of p's region on either side of voxel plane k along axis a, without their surfaces and hulls; it reports false when either holds no voxel of the mesh.
+func (d *decomposer) halves(p *piece, a, k int) (*piece, *piece, bool) {
 	v := d.g.plane(a, k)
 	l := &piece{lo: p.lo, hi: p.hi, boxMin: p.boxMin, boxMax: p.boxMax}
 	r := &piece{lo: p.lo, hi: p.hi, boxMin: p.boxMin, boxMax: p.boxMax}
 	l.hi[a], r.lo[a] = k, k
 	l.boxMax.SetAxis(a, v)
 	r.boxMin.SetAxis(a, v)
-	if d.g.count(l.lo, l.hi) == 0 || d.g.count(r.lo, r.hi) == 0 {
+	return l, r, d.g.count(l.lo, l.hi) > 0 && d.g.count(r.lo, r.hi) > 0
+}
+
+// cut splits p at voxel plane k along axis a; it reports false when either half holds no voxel of the mesh or spans no volume.
+func (d *decomposer) cut(p *piece, a, k int) (*piece, *piece, bool) {
+	l, r, ok := d.halves(p, a, k)
+	if !ok {
 		return nil, nil, false
 	}
+	v := d.g.plane(a, k)
 	eps := 1e-9 * d.g.cell
 	for _, poly := range p.polys {
 		// A face lying in the cut plane bounds only the side the solid is on, the one its outward normal points away from.
@@ -164,26 +177,64 @@ func (d *decomposer) cut(p *piece, a, k int) (*piece, *piece, bool) {
 			r.polys = append(r.polys, rp)
 		}
 	}
-	if !d.finish(l) || !d.finish(r) {
+	if !d.finish(l, slices.Concat(l.polys...)) || !d.finish(r, slices.Concat(r.polys...)) {
 		return nil, nil, false
 	}
 	return l, r, true
+}
+
+// weigh returns the volume wasted by the halves of p at each voxel plane ks, increasing, along axis a, or +Inf where p cannot be cut.
+func (d *decomposer) weigh(p *piece, a int, ks []int) []float64 {
+	costs := make([]float64, len(ks))
+	var sides []CutSides
+	if p.cutter != nil {
+		ds := make([]float64, len(ks))
+		for i, k := range ks {
+			ds[i] = d.g.plane(a, k)
+		}
+		var normal cadcore.Vec3
+		normal.SetAxis(a, 1)
+		sides = p.cutter.Cut(normal, ds, 1e-9*d.g.cell)
+	}
+	Parallel(len(ks), func(i int) {
+		var l, r *piece
+		var ok bool
+		if sides == nil {
+			l, r, ok = d.cut(p, a, ks[i])
+		} else if l, r, ok = d.halves(p, a, ks[i]); ok {
+			ok = d.finish(l, sides[i].Below) && d.finish(r, sides[i].Above)
+		}
+		costs[i] = math.Inf(1)
+		if ok {
+			costs[i] = l.waste + r.waste
+		}
+	})
+	return costs
 }
 
 // split returns the halves of p at the cut that leaves the least wasted volume, trying candidatesPerAxis planes per axis and then every plane near the best. Cuts within tieTolerance of the best count as equally good, and of those the one across the piece's longest side wins: a ring's waste falls no matter which way it is first cut, and cutting across its height there would only stack rings.
 func (d *decomposer) split(p *piece) (*piece, *piece, bool) {
 	type cand struct {
 		a, k int
-		l, r *piece
 		cost float64
 	}
+	corners := 0
+	for _, poly := range p.polys {
+		corners += len(poly)
+	}
+	if corners >= CutterMinCorners {
+		p.cutter = NewCutter(p.polys)
+		defer func() { p.cutter = nil }()
+	}
 	var cands []cand
-	try := func(a, k int) {
-		if k <= p.lo[a] || k >= p.hi[a] || slices.ContainsFunc(cands, func(c cand) bool { return c.a == a && c.k == k }) {
-			return
-		}
-		if l, r, ok := d.cut(p, a, k); ok {
-			cands = append(cands, cand{a, k, l, r, l.waste + r.waste})
+	try := func(a int, ks []int) {
+		ks = slices.DeleteFunc(ks, func(k int) bool {
+			return k <= p.lo[a] || k >= p.hi[a] || slices.ContainsFunc(cands, func(c cand) bool { return c.a == a && c.k == k })
+		})
+		for i, cost := range d.weigh(p, a, ks) {
+			if !math.IsInf(cost, 1) {
+				cands = append(cands, cand{a, ks[i], cost})
+			}
 		}
 	}
 	choose := func() cand {
@@ -212,19 +263,23 @@ func (d *decomposer) split(p *piece) (*piece, *piece, bool) {
 	stride := [3]int{}
 	for a := range 3 {
 		stride[a] = max(1, (p.hi[a]-p.lo[a])/candidatesPerAxis)
+		var ks []int
 		for k := p.lo[a] + stride[a]; k < p.hi[a]; k += stride[a] {
-			try(a, k)
+			ks = append(ks, k)
 		}
+		try(a, ks)
 	}
 	if len(cands) == 0 {
 		return nil, nil, false
 	}
 	c := choose()
+	var ks []int
 	for k := c.k - stride[c.a] + 1; k < c.k+stride[c.a]; k++ {
-		try(c.a, k)
+		ks = append(ks, k)
 	}
+	try(c.a, ks)
 	c = choose()
-	return c.l, c.r, true
+	return d.cut(p, c.a, c.k)
 }
 
 // decompose cuts the solid tris enclose into at most maxPieces convex hulls.
@@ -249,7 +304,7 @@ func decompose(tris [][3]cadcore.Vec3, maxPieces, res int) ([]Shape, error) {
 	for _, t := range tris {
 		root.polys = append(root.polys, []cadcore.Vec3{t[0], t[1], t[2]})
 	}
-	if !d.finish(root) {
+	if !d.finish(root, slices.Concat(root.polys...)) {
 		return nil, ErrNoVolume
 	}
 	tol := concavityTolerance * d.total
@@ -298,25 +353,48 @@ func (d *decomposer) merge(pieces []*piece, tol float64) []*piece {
 		e := d.g.cell
 		return a.min.X <= b.max.X+e && b.min.X <= a.max.X+e && a.min.Y <= b.max.Y+e && b.min.Y <= a.max.Y+e && a.min.Z <= b.max.Z+e && b.min.Z <= a.max.Z+e
 	}
+	type pair struct{ a, b *piece }
+	join := func(p pair) (hull, error) { return makeHull(append(slices.Clone(p.a.h.verts), p.b.h.verts...)) }
+	// wastes holds what the pairs seen so far would waste, +Inf for those that cannot merge; each round only adds the pairs of the piece the last one made.
+	wastes := map[pair]float64{}
 	for len(pieces) > 1 {
+		var fresh []pair
+		for i := range pieces {
+			for j := i + 1; j < len(pieces); j++ {
+				p := pair{pieces[i], pieces[j]}
+				if _, ok := wastes[p]; !ok {
+					fresh = append(fresh, p)
+				}
+			}
+		}
+		found := make([]float64, len(fresh))
+		Parallel(len(fresh), func(i int) {
+			p := fresh[i]
+			found[i] = math.Inf(1)
+			if !touch(box(p.a), box(p.b)) {
+				return
+			}
+			if h, err := join(p); err == nil {
+				found[i] = h.vol - p.a.solid - p.b.solid
+			}
+		})
+		for i, p := range fresh {
+			wastes[p] = found[i]
+		}
 		bi, bj := -1, -1
-		var best hull
 		bestWaste := tol
 		for i := range pieces {
 			for j := i + 1; j < len(pieces); j++ {
-				if !touch(box(pieces[i]), box(pieces[j])) {
-					continue
-				}
-				h, err := makeHull(append(slices.Clone(pieces[i].h.verts), pieces[j].h.verts...))
-				if err != nil {
-					continue
-				}
-				if w := h.vol - pieces[i].solid - pieces[j].solid; w < bestWaste {
-					bi, bj, best, bestWaste = i, j, h, w
+				if w := wastes[pair{pieces[i], pieces[j]}]; w < bestWaste {
+					bi, bj, bestWaste = i, j, w
 				}
 			}
 		}
 		if bi < 0 {
+			break
+		}
+		best, err := join(pair{pieces[bi], pieces[bj]})
+		if err != nil {
 			break
 		}
 		merged := &piece{h: best, solid: pieces[bi].solid + pieces[bj].solid, waste: max(0, bestWaste), done: true}

@@ -1,6 +1,7 @@
 package cadcompile
 
 import (
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -84,4 +85,99 @@ func hullCorners(tris [][3]int) map[int]bool {
 		c[t[0]], c[t[1]], c[t[2]] = true, true, true
 	}
 	return c
+}
+
+// TestQuickHullDense hulls 40,000 points of an ellipsoid, all of them corners, around 60,000 inside it, which takes over two minutes when each corner looks at every face or each inner point at every face.
+func TestQuickHullDense(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	pts := make([]cadcore.Vec3, 100000)
+	for i := range pts {
+		v := cadcore.Vec3{X: r.NormFloat64(), Y: r.NormFloat64(), Z: r.NormFloat64()}.Norm()
+		if i%5 >= 2 {
+			v = v.Scale(0.999 * math.Cbrt(r.Float64()))
+		}
+		pts[i] = cadcore.Vec3{X: 2 * v.X, Y: v.Y, Z: 0.5 * v.Z}
+	}
+	tris, err := cadcore.QuickHull(pts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corners := hullCorners(tris)
+	volume := 0.0
+	for _, tr := range tris {
+		volume += pts[tr[0]].Dot(pts[tr[1]].Cross(pts[tr[2]])) / 6
+	}
+	within(t, "ellipsoid hull volume", volume, 4*math.Pi/3, 1e-3)
+	if len(tris) != 2*len(corners)-4 {
+		t.Errorf("%d triangles on %d corners do not close the hull", len(tris), len(corners))
+	}
+	if len(corners) < 39900 {
+		t.Errorf("hull has %d corners, want nearly all of the 40000 on the ellipsoid", len(corners))
+	}
+	for k := 0; k < len(tris); k += 50 {
+		a, b, c := pts[tris[k][0]], pts[tris[k][1]], pts[tris[k][2]]
+		n := b.Sub(a).Cross(c.Sub(a)).Norm()
+		for _, p := range pts {
+			if d := n.Dot(p.Sub(a)); d > 1e-9 {
+				t.Fatalf("point %v lies %g outside a face", p, d)
+			}
+		}
+	}
+}
+
+// TestQuickHullObliqueCuts hulls the parts of a slanting torus, in single precision as in a model file, below oblique planes, cut triangle by triangle, so that every rim point comes twice, a rounding apart, and all are on one plane but for theirs. A corner on the wrong side of a sliver between such points once folded the hull over itself, up to twice its volume.
+func TestQuickHullObliqueCuts(t *testing.T) {
+	const around, tube = 60, 20
+	at := func(i, j int) cadcore.Vec3 {
+		a, b := 2*math.Pi*float64(i%around)/around, 2*math.Pi*float64(j%tube)/tube
+		r, y := 1+0.3*math.Cos(b), 0.3*math.Sin(b)
+		sin, cos := math.Sincos(0.35)
+		return cadcore.Vec3{X: float64(float32(r * math.Cos(a))), Y: float64(float32(y*cos - r*math.Sin(a)*sin)), Z: float64(float32(y*sin + r*math.Sin(a)*cos))}
+	}
+	var torus [][3]cadcore.Vec3
+	for i := range around {
+		for j := range tube {
+			a, b, c, d := at(i, j), at(i+1, j), at(i+1, j+1), at(i, j+1)
+			torus = append(torus, [3]cadcore.Vec3{a, b, c}, [3]cadcore.Vec3{a, c, d})
+		}
+	}
+	r := rand.New(rand.NewPCG(5, 6))
+	for range 30 {
+		n := cadcore.Vec3{X: r.NormFloat64(), Y: r.NormFloat64(), Z: r.NormFloat64()}.Norm()
+		d := r.Float64() - 0.5
+		var pts []cadcore.Vec3
+		for _, tr := range torus {
+			for k, q := range tr {
+				p := tr[(k+2)%3]
+				dp, dq := d-p.Dot(n), d-q.Dot(n)
+				if (dp < 0) != (dq < 0) {
+					pts = append(pts, p.Lerp(q, dp/(dp-dq)))
+				}
+				if dq >= 0 {
+					pts = append(pts, q)
+				}
+			}
+		}
+		tris, err := cadcore.QuickHull(pts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if corners := hullCorners(tris); len(tris) != 2*len(corners)-4 {
+			t.Errorf("cut %v at %g: %d triangles on %d corners do not close the hull", n, d, len(tris), len(corners))
+		}
+		above := 0.0
+		for _, tr := range tris {
+			a, b, c := pts[tr[0]], pts[tr[1]], pts[tr[2]]
+			cross := b.Sub(a).Cross(c.Sub(a))
+			if cross.Len() < 1e-6 {
+				continue
+			}
+			for _, p := range pts {
+				above = max(above, cross.Norm().Dot(p.Sub(a)))
+			}
+		}
+		if above > 1e-6 {
+			t.Errorf("cut %v at %g: a point lies %g outside a face of its hull", n, d, above)
+		}
+	}
 }
