@@ -548,7 +548,7 @@ make_brushes()
 
 // ---- NSGo Game ----
 //
-// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field, progress_bar, slider, toggle and scrollbar types, with tab and tooltip variations of button and panel and a switch variation of toggle. Sliders, toggles, progress fills and scrollbars take their sprites as theme parts: a slider's track, fill and thumb, a progress bar's fill, a scrollbar's track and thumb, and a toggle's off picture as its track and on picture as its check, which gameui draws over the track while checked. The toggle type takes the checkbox sprites and its switch variation the toggle sprites, whose pictures hold their knob, so the switch's knob part is an empty box.
+// NSGo Game's theme (resource.Theme, gameui) names each image style box by the project-relative path of one image whose import sidecar gives its nine-slice insets (importsettings Image.NineSlice), and the game's atlas target packs those images. So every sprite is written as its own PNG under nsgo/ with a sidecar, at the kit's smallest scale, whose pixels the insets count, and <name>.theme.yaml styles the button, panel, text_field, progress_bar, slider, toggle and scrollbar types, with tab and tooltip variations of button and panel, a danger_bar variation of progress_bar and a switch variation of toggle. Sliders, toggles, progress fills and scrollbars take their sprites as theme parts: a slider's track, fill and thumb, a progress bar's fill, a scrollbar's track and thumb, and a toggle's off picture as its track and on picture as its check, which gameui draws over the track while checked. The toggle type takes the checkbox sprites and its switch variation the toggle sprites, whose pictures hold their knob, so the switch's knob part is an empty box.
 
 func (k *Kit) nsgoFiles(name, prefix string) ([]File, error) {
 	a := &k.Atlases[0]
@@ -672,6 +672,9 @@ func (k *Kit) nsgoTheme(name, prefix string) ([]byte, error) {
 	}
 	if st := state("tooltip_normal", true); st != nil && t.Types["panel"].Normal != nil {
 		t.Variations["tooltip"] = resource.ThemeVariation{Base: "panel", WidgetStyle: resource.WidgetStyle{Normal: st}}
+	}
+	if p := parts(map[string]string{"fill": "progress_fill_danger"}); p != nil && t.Types["progress_bar"].Normal != nil {
+		t.Variations["danger_bar"] = resource.ThemeVariation{Base: "progress_bar", WidgetStyle: resource.WidgetStyle{Parts: p}}
 	}
 	if p := parts(map[string]string{"track": "toggle_off", "check": "toggle_on"}); p != nil && t.Types["toggle"].Parts != nil {
 		t.StyleBoxes[noKnob] = resource.StyleBox{Kind: "flat"}

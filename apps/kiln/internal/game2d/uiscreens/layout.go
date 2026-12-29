@@ -289,17 +289,21 @@ func (b *builder) hud() []gw.ScreenNodeDoc {
 	if b.portrait {
 		barW, mapSide = b.u(100), b.u(84)
 	}
-	bar := func(id, key, value, path, fill string) gw.ScreenNodeDoc {
+	bar := func(id, key, value, path string) gw.ScreenNodeDoc {
 		tag := b.label(id+"_label", key, value, tagW, barH, textSize)
-		p := gw.ScreenNodeDoc{ID: id, Type: gw.NodeProgressBar, Width: barW, Height: barH, Min: 0, Max: 100, Value: 100, FillColor: fill, Bind: map[string]string{"value": path}, AccessibleName: value}
+		p := gw.ScreenNodeDoc{ID: id, Type: gw.NodeProgressBar, Width: barW, Height: barH, Min: 0, Max: 100, Value: 100, Bind: map[string]string{"value": path}, AccessibleName: value}
 		b.spec.Bindings = append(b.spec.Bindings, Binding{ID: id, Property: "value", Path: path})
 		return b.hbox(id+"_row", tagW+g+barW, barH, tag, p)
 	}
+	health := bar("health", "hud.health", "HP", "player.health")
+	// A colour of the bar's own is a plain rectangle over the whole bar, so it only stands in where the theme pictures no fill.
+	if v, ok := b.theme.File.Variations["danger_bar"]; ok && v.Base == "progress_bar" {
+		health.Children[1].Variation = "danger_bar"
+	} else if b.theme.File.Types["progress_bar"].Parts["fill"].Normal == "" {
+		health.Children[1].FillColor = b.look.Danger
+	}
 	statusW, statusH := tagW+g+barW, 2*barH+g
-	status := b.vbox("status_rows", statusW, statusH,
-		bar("health", "hud.health", "HP", "player.health", b.look.Danger),
-		bar("energy", "hud.energy", "EN", "player.energy", ""),
-	)
+	status := b.vbox("status_rows", statusW, statusH, health, bar("energy", "hud.energy", "EN", "player.energy"))
 	scoreW, scoreH := b.u(120), b.u(20)
 	value := gw.ScreenNodeDoc{ID: "score_value", Type: gw.NodeLabel, Width: scoreW - b.u(48) - g, Height: scoreH, FontSize: b.u(headSize), Bind: map[string]string{"text": "player.score"}}
 	b.spec.Bindings = append(b.spec.Bindings, Binding{ID: "score_value", Property: "text", Path: "player.score"})

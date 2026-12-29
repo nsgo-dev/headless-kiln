@@ -308,6 +308,41 @@ func TestDeterministic(t *testing.T) {
 	}
 }
 
+// TestHUDBarsKeepTheirFrame draws the HUD of every style and checks that the health bar shows the theme's frame around its fill as the energy bar does, with a red fill.
+func TestHUDBarsKeepTheirFrame(t *testing.T) {
+	for _, style := range uikit.Styles {
+		th := kitTheme(t, style)
+		set := generate(t, th, "landscape", 0)
+		i := slices.IndexFunc(set.Screens, func(sc Screen) bool { return sc.Name == "hud" })
+		doc := set.Screens[i].Doc
+		walk(doc.Nodes, func(n gamewidget.ScreenNodeDoc) {
+			if n.ID == "health" && (n.FillColor != "" || n.Variation != "danger_bar") {
+				t.Errorf("%s: health bar has fill colour %q and variation %q", style, n.FillColor, n.Variation)
+			}
+		})
+		built, err := Build(doc, th, nil, doc.DesignWidth, doc.DesignHeight, core.Edges{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := renderAt(doc, th, nil, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Both bars have the same size and are filled at a quarter of their width, so where one shows its frame the other shows the same pixels.
+		health, energy := built.Nodes["health"].Bounds(), built.Nodes["energy"].Bounds()
+		x := int(health.Origin.X + health.Size.Width/4)
+		for dy := range 2 {
+			a, b := img.RGBAAt(x, int(health.Origin.Y)+dy), img.RGBAAt(x, int(energy.Origin.Y)+dy)
+			if a != b {
+				t.Errorf("%s: row %d of the health bar is %v, of the energy bar %v", style, dy, a, b)
+			}
+		}
+		if c := img.RGBAAt(x, int(health.Origin.Y+health.Size.Height/2)); c.R <= c.G || c.R <= c.B {
+			t.Errorf("%s: the health bar's fill is %v, not red", style, c)
+		}
+	}
+}
+
 // TestPreviewGolden draws each landscape screen at 64x36 with NSGo Game's renderer, and checks the portrait previews' size.
 func TestPreviewGolden(t *testing.T) {
 	th := kitTheme(t, "scifi")

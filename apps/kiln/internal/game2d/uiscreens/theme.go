@@ -13,6 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/uikit"
 )
 
 // Theme is an NSGo Game theme file loaded from its project, with what the screens take from it.
@@ -41,7 +43,7 @@ type Look struct {
 	// Text is the colour of text on plates; Title the colour of the logo slot's text on the backdrop.
 	Text  string `json:"text"`
 	Title string `json:"title"`
-	// Danger fills the health bar.
+	// Danger fills the health bar where the theme has no picture for a progress bar's fill.
 	Danger string `json:"danger"`
 }
 
@@ -171,7 +173,7 @@ func (t *Theme) look() (Look, error) {
 	}
 	l.Fill, l.Backdrop, l.Text = hex(fill), hex(backdrop), hex(text)
 	l.Title = hex(readable(text, backdrop))
-	l.Danger = "#d64545"
+	l.Danger = uikit.DangerColor
 	return l, nil
 }
 
