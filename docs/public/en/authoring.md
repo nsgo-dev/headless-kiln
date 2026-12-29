@@ -5838,7 +5838,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
 | `ik-flip` | sweep | warning | Frames where the knee changes side. |
 | `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every ik track is solved. |
-| `loop-seam` | sweep | warning | With `-loop`, an object's pose at t = length differs from t = 0, or the camera the view is rendered through at t = length (the cutscene's or the scene's) is not where frame 1's is. Also from `kiln spring` with `-loop`, when the clip does not bring the bones the chains hang from back upright, as a fall does not: they are then baked once through and end where the swing leaves them. |
+| `loop-seam` | sweep | warning | With `-loop`, an object's pose at t = length differs from t = 0, or the camera the view is rendered through at t = length (the cutscene's or the scene's) is not where frame 1's is. Also from `kiln spring` given `-loop`, when the clip does not bring the bones the chains hang from back upright, as a fall does not: they are then baked once through and end where the swing leaves them. |
 | `cycle-seam` | sweep | warning | A track of a looping animation does not end where it starts, so its value jumps each time the animation repeats inside its clip. |
 | `extrapolate-held` | sweep | warning | A clip plays an animation past its `length` without looping, so a track's `extrapolate` stops there and the value holds. |
 | `anim-intersect` | sweep | warning | With `-anim-contacts`, two objects whose meshes are apart at rest intersect in some frames, with the deepest point; an object and one under it are not compared. |

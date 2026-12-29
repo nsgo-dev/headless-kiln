@@ -46,8 +46,8 @@ func motionStats(t *testing.T, path string) map[string]motionStat {
 	return out
 }
 
-// motionAdult is autorig's adult at factor times its size, its soles on the ground, rigged by kiln rig with the bones along the world axes.
-func motionAdult(t *testing.T, dir, name string, factor float64) string {
+// motionAdult is autorig's adult at factor times its size, its soles on the ground, rigged by kiln rig with flags, by default with the joints along the world axes.
+func motionAdult(t *testing.T, dir, name string, factor float64, flags ...string) string {
 	t.Helper()
 	data, err := os.ReadFile(clitest2.RigHuman)
 	if err != nil {
@@ -71,7 +71,7 @@ func motionAdult(t *testing.T, dir, name string, factor float64) string {
 		lines[i] = fmt.Sprintf("v %.9g %.9g %.9g", p[0]*factor, (p[1]-low)*factor, p[2]*factor)
 	}
 	src := clitest1.WriteTestFile(t, filepath.Join(dir, name+".obj"), strings.Join(lines, "\n"))
-	rig, _ := clitest4.RigModel(t, dir, src)
+	rig, _ := clitest4.RigModel(t, dir, src, flags...)
 	return rig
 }
 
@@ -91,35 +91,35 @@ func TestMotionToolsOnAnAdult(t *testing.T) {
 	}
 
 	t.Run("bvh", func(t *testing.T) {
-		var bvh struct {
-			Frames int
-			End    float64
-		}
-		motionJSON(t, &bvh, "bvh", at("walk.glb"), "-o", at("walk.bvh"))
-		if bvh.Frames != 32 || math.Abs(bvh.End-31./30) > 1e-4 {
-			t.Errorf("a walk of 32 frames, 31/30 s, is %d frames to %g s in the .bvh", bvh.Frames, bvh.End)
-		}
-		// Every foot's End Site is on the floor: the joints' offsets down one leg add up to the height the hips stand at.
-		text, err := os.ReadFile(at("walk.bvh"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if low := bvhLowest(t, string(text)); math.Abs(low) > 0.005 {
-			t.Errorf("the lowest End Site is at %.3f m, want it on the floor", low)
-		}
-		// The end sites carry the leg's whole length, so the walk scales through the .bvh as it does straight from the .glb.
-		motionJSON(t, &ignore, "retarget", "-from", at("walk.glb"), "-to", kid, "-o", at("direct.glb"))
-		motionJSON(t, &ignore, "retarget", "-from", at("walk.bvh"), "-to", kid, "-o", at("through.glb"))
-		travel := func(path string) float64 {
-			for _, c := range motionStats(t, path) {
-				return c.RootDelta[2]
+		bones := motionAdult(t, dir, "bones", 1, "-orient", "bone")
+		motionJSON(t, &ignore, "clip", "walk", bones, "-cadence", "116.13", "-o", at("bones-walk.glb"))
+		for name, src := range map[string]string{"world axes": at("walk.glb"), "along the bones": at("bones-walk.glb")} {
+			var bvh struct {
+				Frames int
+				End    float64
 			}
-			t.Fatalf("%s has no clip", path)
-			return 0
-		}
-		direct, through := travel(at("direct.glb")), travel(at("through.glb"))
-		if math.Abs(through/direct-1) > 0.01 {
-			t.Errorf("the child walks %.4f m through the .bvh and %.4f m straight from the .glb", through, direct)
+			motionJSON(t, &bvh, "bvh", src, "-o", at("walk.bvh"))
+			if bvh.Frames != 32 || math.Abs(bvh.End-31./30) > 1e-4 {
+				t.Errorf("%s: a walk of 32 frames, 31/30 s, is %d frames to %g s in the .bvh", name, bvh.Frames, bvh.End)
+			}
+			// Every foot's End Site is on the floor: the joints' offsets down one leg add up to the height the hips stand at.
+			if low := bvhLowest(t, at("walk.bvh")); math.Abs(low) > 0.005 {
+				t.Errorf("%s: the lowest End Site is at %.3f m, want it on the floor", name, low)
+			}
+			// The end sites carry the leg's whole length, so the walk scales through the .bvh as it does straight from the .glb.
+			motionJSON(t, &ignore, "retarget", "-from", src, "-to", kid, "-o", at("direct.glb"))
+			motionJSON(t, &ignore, "retarget", "-from", at("walk.bvh"), "-to", kid, "-o", at("through.glb"))
+			travel := func(path string) float64 {
+				for _, c := range motionStats(t, path) {
+					return c.RootDelta[2]
+				}
+				t.Fatalf("%s has no clip", path)
+				return 0
+			}
+			direct, through := travel(at("direct.glb")), travel(at("through.glb"))
+			if math.Abs(through/direct-1) > 0.01 {
+				t.Errorf("%s: the child walks %.4f m through the .bvh and %.4f m straight from the .glb", name, through, direct)
+			}
 		}
 	})
 
@@ -164,12 +164,41 @@ func TestMotionToolsOnAnAdult(t *testing.T) {
 		if after.LoopRotErrorDeg > before.LoopRotErrorDeg+0.05 {
 			t.Errorf("rigik opens the loop from %.3f to %.3f degrees", before.LoopRotErrorDeg, after.LoopRotErrorDeg)
 		}
+		// A walk whose feet are already planted keeps its loop, and its soles, which roll from heel to toe, stay out of the floor.
+		motionJSON(t, &ignore, "rigik", at("walk.glb"), "-o", at("kept.glb"))
+		if got := motionStats(t, at("kept.glb"))["walk"]; got.LoopRotErrorDeg > 0.05 {
+			t.Errorf("rigik opens a planted walk's loop to %.3f degrees", got.LoopRotErrorDeg)
+		}
+		for k := range 31 {
+			at30 := fmt.Sprintf("%.4f", float64(k)/30)
+			var posed struct {
+				Scene struct {
+					WorldBounds struct{ Min [3]float64 }
+				}
+			}
+			motionJSON(t, &ignore, "pose", at("kept.glb"), "-clip", "walk", "-t", at30, "-o", at("posed.glb"))
+			motionJSON(t, &posed, "inspect", at("posed.glb"))
+			if low := posed.Scene.WorldBounds.Min[1]; low < -0.005 {
+				t.Errorf("rigik puts the feet of a planted walk %.3f m under the floor at %s s", -low, at30)
+			}
+		}
 		// Feet that never come down are said not to.
 		motionJSON(t, &ik, "rigik", at("slide.glb"), "-floor-y", "-1", "-height-thresh", "0.001", "-speed-thresh", "0.0001", "-o", at("none.glb"))
 		if !slices.ContainsFunc(ik.Diagnostics, func(d diag.Diagnostic) bool {
 			return d.Code == diag.CodeNoFootContact && d.Severity == diag.Warning
 		}) {
 			t.Errorf("rigik that plants no foot = %+v, want a %s warning", ik, diag.CodeNoFootContact)
+		}
+		// Asked only to turn a swimmer's head, rigik has nothing to say of its feet.
+		motionJSON(t, &ignore, "clip", "swim", rig, "-o", at("swim.glb"))
+		motionJSON(t, &ik, "rigik", at("swim.glb"), "-o", at("none.glb"))
+		if len(ik.Diagnostics) != 1 || ik.Diagnostics[0].Code != diag.CodeNoFootContact {
+			t.Errorf("rigik on a swim = %+v, want a %s warning", ik.Diagnostics, diag.CodeNoFootContact)
+		}
+		ik.Diagnostics = nil
+		motionJSON(t, &ik, "rigik", at("swim.glb"), "-look-at", "0,1,5", "-o", at("none.glb"))
+		if len(ik.Diagnostics) != 0 {
+			t.Errorf("rigik -look-at on a swim = %+v, want no warning", ik.Diagnostics)
 		}
 	})
 
@@ -217,16 +246,21 @@ func TestMotionToolsOnAnAdult(t *testing.T) {
 
 	t.Run("spring on a fall", func(t *testing.T) {
 		motionJSON(t, &ignore, "clip", "death", rig, "-o", at("death.glb"))
-		bake := func(loop string) (doc struct {
+		bake := func(loop ...string) (doc struct {
 			Looped      bool
 			OpenDeg     float64
+			LoopProblem string
 			Diagnostics []diag.Diagnostic
 		}) {
-			motionJSON(t, &doc, "spring", at("death.glb"), "-clip", "death", "-joints", "Head", loop, "-o", at("fall.glb"))
+			motionJSON(t, &doc, append([]string{"spring", at("death.glb"), "-clip", "death", "-joints", "Head", "-o", at("fall.glb")}, loop...)...)
 			return doc
 		}
 		if doc := bake("-loop"); doc.Looped || doc.OpenDeg < 1 || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeLoopSeam {
 			t.Errorf("spring -loop on a clip that ends lying down = %+v, want it not looped and a %s warning", doc, diag.CodeLoopSeam)
+		}
+		// A fall plays once, so nothing is wrong with it unless a loop was asked for.
+		if doc := bake(); doc.Looped || doc.LoopProblem == "" || len(doc.Diagnostics) != 0 {
+			t.Errorf("spring without -loop = %+v, want it not looped, the reason and no warning", doc)
 		}
 		if doc := bake("-loop=false"); doc.Looped || len(doc.Diagnostics) != 0 {
 			t.Errorf("spring -loop=false = %+v, want no warning", doc)
@@ -241,13 +275,17 @@ func TestMotionToolsOnAnAdult(t *testing.T) {
 	})
 }
 
-// bvhLowest is the height of the lowest End Site of a .bvh's rest pose.
-func bvhLowest(t *testing.T, text string) float64 {
+// bvhLowest is the height of the lowest End Site of the rest pose of the .bvh at path.
+func bvhLowest(t *testing.T, path string) float64 {
 	t.Helper()
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	low := math.Inf(1)
 	var heights []float64
 	y, end := 0.0, false
-	for line := range strings.Lines(text) {
+	for line := range strings.Lines(string(text)) {
 		f := strings.Fields(line)
 		if len(f) == 0 {
 			continue
@@ -291,6 +329,12 @@ func TestQuadrupedHipsMirror(t *testing.T) {
 	trot := motionStats(t, at("trot.glb"))["trot"]
 	if trot.RootDelta[2] < 0.5 || math.Abs(trot.RootDelta[0]) > 0.01*trot.RootDelta[2] {
 		t.Errorf("the trot travels %v, want straight ahead", trot.RootDelta)
+	}
+
+	// Its legs end in toes, which point forward and not down, and stand on the floor too.
+	motionJSON(t, &ignore, "bvh", at("trot.glb"), "-o", at("trot.bvh"))
+	if low := bvhLowest(t, at("trot.bvh")); math.Abs(low) > 0.01 {
+		t.Errorf("the lowest End Site of the trot is at %.3f m, want it on the floor", low)
 	}
 
 	var spring struct {

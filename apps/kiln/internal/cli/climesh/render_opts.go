@@ -1564,7 +1564,8 @@ func captureFrameVelocity(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess
 	clipLen := clip.Length()
 	if clip.Loop && clipLen > 0 {
 		tSample = tSample % clipLen
-	} else if clipLen > 0 && tSample > clipLen {
+	} else if clipLen > 0 && tSample > clipLen+time.Microsecond {
+		// A glTF clip's length is a float32 of seconds, so the step that ends on it may land just past it; Pose holds the end there.
 		if t >= dt {
 			tSample = t - dt
 			backward = true
