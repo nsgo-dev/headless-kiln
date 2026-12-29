@@ -28,5 +28,5 @@
   - Memory a large sculpt or render took returns to the system when the call ends; a process start is small next to the work itself.
 - Inline `text` is written next to where `path` points, so relative asset paths inside it resolve as they would from that file, and removed after the call.
   - It takes `path`'s own name when no file has it, so default output names follow `path`; otherwise it takes a hidden temporary name that the result reports as `path`.
-  - Without `dir` it goes into a new temporary directory, which stays only when outputs were written there.
+  - Without `dir` it goes into a new temporary directory, which stays only when outputs were written there; the result then names those files by absolute path, since the caller has no other way to find them.
 - Tests run the server over the SDK's in-memory transport, with the test binary standing in for the kiln executable.
