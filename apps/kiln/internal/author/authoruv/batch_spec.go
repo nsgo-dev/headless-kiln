@@ -121,7 +121,7 @@ var batchNotes = map[string]formspec.Note{
 	"BatchJob.matrix":             {Doc: "a variant per combination"},
 	"BatchJob.seeds":              {Doc: "a variant per seed"},
 	"BatchJob.flags":              {Doc: "more build flags, e.g. [-resolution, '32']"},
-	"BatchJob.o":                  {Doc: "output; {name} {variant} {seed} {i} {<param>}, or _<variant> added; default out/<name>.png|.glb"},
+	"BatchJob.o":                  {Doc: "output; a render job fills in {name} {i}, a build job also {variant} {seed} {<param>} or adds _<variant>; default out/<name>.png|.glb"},
 	"BatchJob.seed":               {Doc: "render: path tracer's; build: the file's"},
 	"BatchJob.size":               {Doc: "WxH"},
 	"BatchJob.view":               {Doc: "as kiln render -view"},

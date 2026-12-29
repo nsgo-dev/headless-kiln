@@ -187,6 +187,40 @@ func JsonString(s string) []byte {
 	return b[1 : len(b)-1]
 }
 
+// ReportAbsPaths returns the kiln -json report with every relative path in it that names a file under dir made absolute, for a dir the caller of the tool does not know; input, the inline text's own path, stays as the call spelled it.
+func ReportAbsPaths(dir string, report []byte, input string) []byte {
+	var doc any
+	if json.Unmarshal(report, &doc) != nil {
+		return report
+	}
+	seen := map[string]bool{"": true, input: true}
+	var visit func(v any)
+	visit = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for _, e := range v {
+				visit(e)
+			}
+		case []any:
+			for _, e := range v {
+				visit(e)
+			}
+		case string:
+			if seen[v] || filepath.IsAbs(v) {
+				return
+			}
+			seen[v] = true
+			abs := filepath.Join(dir, v)
+			if st, err := os.Stat(abs); err == nil && st.Mode().IsRegular() {
+				quote := func(s string) []byte { return append(append([]byte{'"'}, JsonString(s)...), '"') }
+				report = bytes.ReplaceAll(report, quote(v), quote(abs))
+			}
+		}
+	}
+	visit(doc)
+	return report
+}
+
 // reportPNG reads the PNG that field of a kiln -json report names, relative to dir.
 func ReportPNG(dir string, report []byte, field string) ([]byte, error) {
 	var doc map[string]any

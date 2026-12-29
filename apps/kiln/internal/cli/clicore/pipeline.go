@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -67,6 +68,8 @@ type PipelineEntry struct {
 	Args    []string          `json:"args"`
 	Inputs  map[string]string `json:"inputs"`
 	Outputs map[string]string `json:"outputs"`
+	// Warnings is what the step's command warned of when it ran, which a build that skips the step still reports.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type PipelineResult struct {
@@ -94,6 +97,8 @@ type PipelineStepResult struct {
 	Process bool   `json:"process,omitempty"`
 	MS      int64  `json:"ms"`
 	Error   string `json:"error,omitempty"`
+	// Warnings is what the step's command wrote to stderr though it succeeded, a line each, without progress lines; for a skipped step, what it wrote when it last ran.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type PipelineGraphResult struct {
@@ -250,6 +255,20 @@ func AllDone(names []string, done map[string]bool) bool {
 	return true
 }
 
+// stepProgress matches the lines long commands count their frames or passes with on stderr, which say nothing about the result.
+var stepProgress = regexp.MustCompile(`^kiln \w+: .*\(\d+/\d+\) \d+ ms$|^kiln \w+: sweep \d+ `)
+
+// StepWarnings returns the lines of stderr, what a step that succeeded wrote there, that are not progress.
+func StepWarnings(stderr string) []string {
+	var lines []string
+	for _, l := range strings.Split(stderr, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !stepProgress.MatchString(l) {
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}
+
 // lastLines returns the last n non-empty lines of s, joined by "; ".
 func LastLines(s string, n int) string {
 	var lines []string
@@ -310,7 +329,8 @@ func hashFile(path string) (string, error) {
 
 // writePipelineReport writes the text form of a build: one line per step with its status, time and reason, then the totals.
 func WritePipelineReport(w io.Writer, doc *PipelineResult) {
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	var lines bytes.Buffer
+	tw := tabwriter.NewWriter(&lines, 0, 0, 2, ' ', 0)
 	for _, s := range doc.Steps {
 		why := s.Reason
 		if s.Detail != "" {
@@ -326,6 +346,14 @@ func WritePipelineReport(w io.Writer, doc *PipelineResult) {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Status, s.Name, took, why)
 	}
 	_ = tw.Flush()
+	// The warnings go in once the columns are laid out, so a long one does not widen them.
+	for _, s := range doc.Steps {
+		line, _ := lines.ReadString('\n')
+		fmt.Fprint(w, line)
+		for _, warn := range s.Warnings {
+			fmt.Fprintf(w, "    %s\n", warn)
+		}
+	}
 	verb := "ran"
 	if doc.DryRun {
 		verb = "would run"

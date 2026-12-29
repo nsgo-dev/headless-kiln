@@ -164,6 +164,47 @@ func TestMCPBuildCAD(t *testing.T) {
 	}
 }
 
+// TestMCPInlineOutputs builds and renders inline text without a dir: the files land in a directory the call never named, so the report must give paths the next call can open, whether the outputs were named or not.
+func TestMCPInlineOutputs(t *testing.T) {
+	cs := clitest4.McpSession(t)
+	t.Setenv("TMPDIR", t.TempDir())
+	const block = "version: 1\nname: block\nparts:\n  - name: body\n    primitive: box\n    size: [1, 1, 1]\n"
+	for _, tc := range []struct {
+		tool  string
+		args  map[string]any
+		input string
+	}{
+		{"build", map[string]any{"path": "block.cad.yaml", "text": block, "out": "rel.glb", "preview": "rel.png", "args": []string{"-size", "32x32"}}, "block.cad.yaml"},
+		{"build", map[string]any{"path": "block.cad.yaml", "text": block}, "block.cad.yaml"},
+		{"render", map[string]any{"path": "sub/block.cad.yaml", "text": block, "args": []string{"-size", "32x32"}}, ""},
+	} {
+		res, text := clitest2.CallTool(t, cs, tc.tool, tc.args)
+		var doc struct{ Input, File, Preview string }
+		if err := json.Unmarshal([]byte(text), &doc); err != nil || res.IsError {
+			t.Fatalf("%s: %v\n%s", tc.tool, err, text)
+		}
+		if tc.input != "" && doc.Input != tc.input {
+			t.Errorf("%s names its input %q, want %q as the call gave it", tc.tool, doc.Input, tc.input)
+		}
+		for _, f := range []string{doc.File, doc.Preview} {
+			if f == "" && tc.args["preview"] == nil {
+				continue
+			}
+			if _, err := os.Stat(f); err != nil || !filepath.IsAbs(f) {
+				t.Errorf("%s reports %q: %v", tc.tool, f, err)
+			}
+		}
+		if doc.File == "" {
+			t.Fatalf("%s reports no file:\n%s", tc.tool, text)
+		}
+		if tc.tool == "build" {
+			if res, text := clitest2.CallTool(t, cs, "inspect", map[string]any{"path": doc.File}); res.IsError {
+				t.Errorf("inspect cannot open the built file: %s", text)
+			}
+		}
+	}
+}
+
 func TestMCPRenderImage(t *testing.T) {
 	cs := clitest4.McpSession(t)
 	scene, err := filepath.Abs(clitest1.SpinScene)

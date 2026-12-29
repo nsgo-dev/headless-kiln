@@ -237,6 +237,9 @@ func (b *pipelineBuild) plan(selected map[string]bool) []clicore.PipelineStepRes
 		case err == nil:
 			prev, ok := b.man.Steps[s.Name]
 			r.Reason, r.Detail = b.outdated(s, st, prev, ok)
+			if r.Reason == clicore.ReasonUpToDate && len(upstream) == 0 {
+				r.Warnings = prev.Warnings
+			}
 		}
 		if r.Reason == clicore.ReasonUpToDate || err != nil {
 			if len(upstream) > 0 {
@@ -331,7 +334,7 @@ func (b *pipelineBuild) runStep(idx int, s *clicore.PipelineStep, prev clicore.P
 	}
 	o.Res.Reason, o.Res.Detail = b.outdated(s, st, prev, ok)
 	if o.Res.Reason == clicore.ReasonUpToDate {
-		o.Res.Status, o.Res.MS = clicore.StepSkipped, time.Since(start).Milliseconds()
+		o.Res.Status, o.Res.MS, o.Res.Warnings = clicore.StepSkipped, time.Since(start).Milliseconds(), prev.Warnings
 		return o
 	}
 	// The outputs go first, so an output the command fails to write is never taken for one it wrote.
@@ -345,10 +348,12 @@ func (b *pipelineBuild) runStep(idx int, s *clicore.PipelineStep, prev clicore.P
 		}
 	}
 	o.Res.Process = !b.inProcess
-	if err := b.exec(s); err != nil {
+	warnings, err := b.exec(s)
+	if err != nil {
 		return fail(err)
 	}
-	entry := clicore.PipelineEntry{Key: st.Key, Kiln: b.kiln, Command: s.Command, Args: clicore.NonNil(s.Args), Inputs: st.Inputs, Outputs: make(map[string]string, len(s.Outputs))}
+	o.Res.Warnings = warnings
+	entry := clicore.PipelineEntry{Key: st.Key, Kiln: b.kiln, Command: s.Command, Args: clicore.NonNil(s.Args), Inputs: st.Inputs, Outputs: make(map[string]string, len(s.Outputs)), Warnings: warnings}
 	for _, out := range s.Outputs {
 		sum, err := clicore.HashPath(b.p.Abs(out))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -363,8 +368,8 @@ func (b *pipelineBuild) runStep(idx int, s *clicore.PipelineStep, prev clicore.P
 	return o
 }
 
-// exec runs s's command: inside this process when the working directory is the pipeline's, else as a kiln process started there.
-func (b *pipelineBuild) exec(s *clicore.PipelineStep) error {
+// exec runs s's command: inside this process when the working directory is the pipeline's, else as a kiln process started there. It returns what a command that succeeded warned of on stderr.
+func (b *pipelineBuild) exec(s *clicore.PipelineStep) ([]string, error) {
 	args := append(strings.Fields(s.Command), s.Args...)
 	var stdout, stderr []byte
 	var code int
@@ -378,11 +383,11 @@ func (b *pipelineBuild) exec(s *clicore.PipelineStep) error {
 		var err error
 		stdout, stderr, code, err = b.a.RunKiln(context.Background(), b.p.Root, args)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if code == clicore.ExitOK {
-		return nil
+		return clicore.StepWarnings(string(stderr)), nil
 	}
 	msg := clicore.LastLines(string(stderr), 8)
 	if msg == "" {
@@ -392,7 +397,7 @@ func (b *pipelineBuild) exec(s *clicore.PipelineStep) error {
 		}
 	}
 	if msg == "" {
-		return fmt.Errorf("kiln %s exited with %d", s.Command, code)
+		return nil, fmt.Errorf("kiln %s exited with %d", s.Command, code)
 	}
-	return fmt.Errorf("kiln %s exited with %d: %s", s.Command, code, msg)
+	return nil, fmt.Errorf("kiln %s exited with %d: %s", s.Command, code, msg)
 }
