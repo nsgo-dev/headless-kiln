@@ -375,3 +375,28 @@ func TestApplyRigIKDeterministic(t *testing.T) {
 		t.Fatal("baked animations differ between identical runs")
 	}
 }
+
+// TestLoopLockWindowsRepeat checks that a contact near either end of a looping clip pins its first and last frames alike, wherever the windows lie.
+func TestLoopLockWindowsRepeat(t *testing.T) {
+	const last = 31
+	times := animcore.FrameTimes(last/30., 30)
+	travel := math3d.Vec3{Z: 1}
+	for start := range 5 {
+		for gap := range 6 {
+			wins := []animcore.FootLockWindow{
+				{StartFrame: start, EndFrame: start + 2, StartTime: times[start], EndTime: times[start+2]},
+				{StartFrame: 15, EndFrame: last - gap, StartTime: times[15], EndTime: times[last-gap], Anchor: [3]float64{0, 0, 1}},
+			}
+			looped := loopLockWindows(wins, times, travel, math3d.Vec3{})
+			w0, i0 := footLockWeight(0, looped, 3)
+			w1, i1 := footLockWeight(last, looped, 3)
+			if math.Abs(w0-w1) > 1e-12 {
+				t.Errorf("contacts from frame %d and to %d: frame 0 is pinned by %g and frame %d by %g", start, last-gap, w0, last, w1)
+				continue
+			}
+			if w0 > 0 && math.Abs(looped[i1].Anchor[2]-looped[i0].Anchor[2]-1) > 1e-6 {
+				t.Errorf("contacts from frame %d and to %d: the anchors of frames 0 and %d are %g and %g m along, want the clip's travel of 1 m between them", start, last-gap, last, looped[i0].Anchor[2], looped[i1].Anchor[2])
+			}
+		}
+	}
+}
