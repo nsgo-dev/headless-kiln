@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -580,5 +581,42 @@ func TestQuadrupedErrors(t *testing.T) {
 	}
 	if _, err := Quadruped(loadOBJ(t, dogOBJ), Options{Landmarks: map[string][3]float64{"crotch": {}}}); err == nil || !strings.Contains(err.Error(), `unknown quadruped landmark "crotch"`) {
 		t.Errorf("err = %v, want unknown quadruped landmark", err)
+	}
+}
+
+// TestQuadrupedPairWarning warns when one hip was fitted higher or nearer the spine than the other, and not when they mirror to a voxel or were placed by hand.
+func TestQuadrupedPairWarning(t *testing.T) {
+	check := func(l, r [3]float64, over map[string][3]float64) []Warning {
+		q := &quadFitter{fitter: &fitter{g: &grid{h: 0.01}, j1: 99, over: over, lm: map[string]Landmark{}}, found: [4]bool{true, true, true, true}}
+		q.set("shoulder.L", [3]float64{0.2, 0.6, 0.3}, Detected)
+		q.set("shoulder.R", [3]float64{-0.2, 0.6, 0.3}, Detected)
+		q.set("hip.L", l, Detected)
+		q.set("hip.R", r, Detected)
+		q.checkPairs()
+		return q.warnings
+	}
+	if w := check([3]float64{0.2, 0.66, -0.3}, [3]float64{-0.21, 0.67, -0.3}, nil); len(w) != 0 {
+		t.Errorf("mirrored hips: %+v", w)
+	}
+	off := [3]float64{0.09, 0.67, -0.34}
+	if w := check(off, [3]float64{-0.22, 0.67, -0.32}, nil); len(w) != 1 || w[0].Kind != Estimated || !slices.Equal(w[0].Landmarks, []string{"hip.L", "hip.R"}) {
+		t.Errorf("one hip 13 cm nearer the spine: %+v, want one warning naming the hips", w)
+	}
+	if w := check(off, [3]float64{-0.22, 0.67, -0.32}, map[string][3]float64{"hip.L": off}); len(w) != 0 {
+		t.Errorf("a hip placed by hand: %+v", w)
+	}
+}
+
+// TestQuadrupedTailAgainstLeg hangs a bushy tail, thicker than the hock, against the dog's left hind leg: the leg is still followed past it up to the belly, so its hip stays where the dog's is.
+func TestQuadrupedTailAgainstLeg(t *testing.T) {
+	var c creature
+	c.add(loadOBJ(t, dogOBJ))
+	c.add(sweep([][3]float64{{0, 0.44, -0.33}, {0.07, 0.10, -0.33}}, func(s float64) float64 { return 0.02 + 0.03*s }))
+	r, err := Quadruped(c.m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hip, want := landmarks(r)["hip.L"].Pos, [3]float64{0.09, 0.42, -0.20}; length(sub(hip, want)) > 0.05 {
+		t.Errorf("hip.L at %.3f, want within 5 cm of %v", hip, want)
 	}
 }

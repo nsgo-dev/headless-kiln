@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -77,11 +78,12 @@ func (q *quadFitter) fit() error {
 			return err
 		}
 	}
+	q.checkPairs()
 	q.checkFacing()
 	return nil
 }
 
-// findLegs splits the body's components just above the ground into four feet, by the side of the body's centre they stand on and whether they stand in front of or behind the middle of all feet, follows each foot up through the components that overlap it in the layer below, as fitLegs follows a humanoid's legs, until it meets the body or another leg, and marks the voxels below that layer as the leg's.
+// findLegs splits the body's components just above the ground into four feet, by the side of the body's centre they stand on and whether they stand in front of or behind the middle of all feet, follows each foot up through the components that overlap it in the layer below, as fitLegs follows a humanoid's legs, until it meets the body, another leg or the belly, and marks the voxels below that layer as the leg's.
 func (q *quadFitter) findLegs() {
 	f := q.fitter
 	jb := min(f.j0+f.frac(0.02), f.j1)
@@ -119,6 +121,44 @@ func (q *quadFitter) findLegs() {
 		}
 		return false
 	}
+	// joined is the layer in which each leg last took in a component that is no leg's, which hangs from the body lower than any leg has reached, and limb is the leg's cross-section just below it: its area, summed depth and back edge. A joint that brings in little over the next few layers is a tuft, a claw or a tail and is forgotten, so a thigh is never held against a hock.
+	near := f.frac(0.03)
+	type section struct{ area, sumK, minK int }
+	var limb [4]section
+	var joined [4]int
+	measure := func(comps []int) section {
+		out := section{minK: f.g.nz}
+		for _, c := range comps {
+			out.area += f.comps[c].area
+			out.sumK += f.comps[c].sumK
+			out.minK = min(out.minK, f.comps[c].minK)
+		}
+		return out
+	}
+	// belly reports that leg l, whose components in layer j-1 are from and in layer j to, has grown into the belly or the rump: what it has taken in is larger than the leg itself, and, for a hind leg, lies no farther back than the leg's back edge, which leaves out a tail that rests against it. No belly hangs within a tenth of the body's height of the ground, where a foot's own parts join it.
+	belly := func(j, l int, from, to []int) bool {
+		if j < f.j0+f.frac(0.1) {
+			return false
+		}
+		if joined[l] == 0 || j-joined[l] > near {
+			joined[l] = 0
+			if !slices.ContainsFunc(f.overlapping(j-1, j, to), func(c int) bool { return !slices.Contains(from, c) }) {
+				return false
+			}
+			joined[l], limb[l] = j, measure(from)
+		}
+		in := measure(to)
+		area := in.area - limb[l].area
+		return area > limb[l].area && (l < legHindLeft || in.sumK-limb[l].sumK >= limb[l].minK*area)
+	}
+	// topOf is the layer leg l, which met the body in layer j, ends at: the first one just below j in which what it took in already made it more than a quarter larger, so the leg's top is its own and not the belly's.
+	topOf := func(j, l int) int {
+		top := j
+		for joined[l] > 0 && top > max(joined[l], j-near) && 4*measure(legs[top-1][l]).area > 5*limb[l].area {
+			top--
+		}
+		return top
+	}
 	// body holds the components, in the layer being tracked, of the legs that have met the body, carried up as the legs are.
 	var body []int
 	top := f.layerOf(f.y(float64(f.j0)) + 0.8*f.height())
@@ -135,7 +175,7 @@ func (q *quadFitter) findLegs() {
 			if !active[l] {
 				continue
 			}
-			met[l] = len(next[l]) == 0 || shares(next[l], body)
+			met[l] = len(next[l]) == 0 || shares(next[l], body) || belly(j, l, cur[l], next[l])
 			for o := range 4 {
 				if o != l && active[o] && shares(next[l], next[o]) {
 					met[l] = true
@@ -147,7 +187,7 @@ func (q *quadFitter) findLegs() {
 			switch {
 			case met[l]:
 				active[l] = false
-				q.legTop[l] = j
+				q.legTop[l] = topOf(j, l)
 				body = append(body, next[l]...)
 			case active[l]:
 				cur[l] = next[l]
@@ -466,6 +506,22 @@ func (q *quadFitter) fitLeg(l int) error {
 	}
 	f.set(names[len(names)-1], toe, Detected)
 	return nil
+}
+
+// checkPairs warns when the two hips or the two shoulders lie at different heights or distances from the spine, by more than two voxels and 5% of the body's height: the legs stand unevenly, or one was followed too far into the body.
+func (q *quadFitter) checkPairs() {
+	limit := math.Max(2*q.g.h, 0.05*q.height())
+	for i, name := range []string{"shoulder", "hip"} {
+		l, r := q.lm[name+".L"], q.lm[name+".R"]
+		if !q.found[2*i] || !q.found[2*i+1] || l.Source == Override || r.Source == Override {
+			continue
+		}
+		up := math.Abs(l.Pos[1] - r.Pos[1])
+		out := math.Abs(math.Abs(l.Pos[0]-q.midX) - math.Abs(r.Pos[0]-q.midX))
+		if up > limit || out > limit {
+			q.warn(Estimated, fmt.Sprintf("the left and right %ss do not mirror each other: they differ by %.3g m in height and %.3g m in distance from the spine; check them, and set their landmarks or change -voxels if they are wrong", name, up, out), name+".L", name+".R")
+		}
+	}
 }
 
 // checkFacing warns when the paws reach backward, the sign of a mesh facing -Z.
