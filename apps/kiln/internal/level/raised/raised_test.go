@@ -132,9 +132,9 @@ func TestArenaFloorIsAroundItsPools(t *testing.T) {
 	}
 }
 
-// TestDungeonFloorIsItsRooms holds the tools that walk a level to the rooms of a dungeon without a roof, whose walls are one solid block with a top larger than all rooms together: nobody patrols or watches from it, and no camera covers it, though the walls be lower than an agent.
+// TestDungeonFloorIsItsRooms holds the tools that walk a level to the rooms of a dungeon without a roof, whose walls are one solid block with a top larger than all rooms together: nobody patrols or watches from it, and no camera covers it, though the walls be lower than an agent. Lower still, the doors do not let one through, and rooms nobody can walk between are no different from pools.
 func TestDungeonFloorIsItsRooms(t *testing.T) {
-	for _, height := range []float64{3, 1.5} {
+	for _, height := range []float64{3, 1.75} {
 		t.Run(fmt.Sprintf("walls %g m high", height), func(t *testing.T) { dungeonFloorIsItsRooms(t, height) })
 	}
 }

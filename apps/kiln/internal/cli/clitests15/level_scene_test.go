@@ -55,13 +55,13 @@ func TestMinimapFloor(t *testing.T) {
 		var doc struct {
 			Meta struct{ WalkablePercent float64 }
 		}
-		clitest1.DecodeOne(t, run("minimap level.glb -size 128 -o map.png -json"), &doc)
+		clitest1.DecodeOne(t, run("minimap level.glb -size 256 -o map.png -json"), &doc)
 		return doc.Meta.WalkablePercent
 	}
 	if got := walkable("gen kit arena -type lava-pit"); got < 60 {
 		t.Errorf("%.1f%% of the lava pit's map is walkable, the pools without the ground around them", got)
 	}
-	low, high := walkable("gen kit dungeon -size 16x16 -rooms 4 -height 1.5"), walkable("gen kit dungeon -size 16x16 -rooms 4")
+	low, high := walkable("gen kit dungeon -size 16x16 -rooms 4 -height 1.75"), walkable("gen kit dungeon -size 16x16 -rooms 4")
 	if low > high+2 {
 		t.Errorf("%.1f%% of a dungeon with low walls is walkable, %.1f%% with high ones", low, high)
 	}
