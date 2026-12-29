@@ -50,5 +50,5 @@ func (a *App) FindPreviewBinary() (string, error) {
 	if sibling != "" {
 		where = "at " + sibling + " or on PATH"
 	}
-	return "", fmt.Errorf("%s is not installed: found no %s %s. Install it next to kiln with `go install ./cmd/kiln-preview` from apps/preview of the kiln repository, or render headless images with kiln views", clicore.PreviewBinary, name, where)
+	return "", fmt.Errorf("%s is not installed: found no %s %s. Download the kiln-preview archive from https://github.com/nsgo-dev/headless-kiln/releases and put the program next to kiln, build it with `go install ./cmd/kiln-preview` from apps/preview of the kiln repository, or render headless images with kiln views", clicore.PreviewBinary, name, where)
 }

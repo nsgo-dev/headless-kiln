@@ -293,7 +293,7 @@ func TestPreviewNotInstalled(t *testing.T) {
 		t.Fatalf("exit %d, want %d\nstdout: %s", code, clicore.ExitFailed, e.stdout)
 	}
 	doc, raw := decodePreview(t, e.stdout.String())
-	if doc.OK || raw["ok"] != false || !strings.Contains(doc.Error, "kiln-preview is not installed") || !strings.Contains(doc.Error, "go install ./cmd/kiln-preview") {
+	if doc.OK || raw["ok"] != false || !strings.Contains(doc.Error, "kiln-preview is not installed") || !strings.Contains(doc.Error, "headless-kiln/releases") || !strings.Contains(doc.Error, "go install ./cmd/kiln-preview") {
 		t.Fatalf("result %+v, want a not-installed failure that says how to install", doc)
 	}
 	if code := e.Run(scene); code != clicore.ExitFailed {
