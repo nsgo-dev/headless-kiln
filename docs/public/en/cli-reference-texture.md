@@ -1857,7 +1857,7 @@ kiln texsheet [flags] [<frame.png>...]
 | `-cell-size WxH` |  | cell size WxH in pixels to scale the frames to, a 0 leaving that side automatic (default the largest frame, unscaled) |
 | `-cols N` |  | grid columns N (0 = auto ceil(sqrt(frames))) |
 | `-fit mode` | `contain` | how a frame of another size fills its cell, by mode: contain keeps its aspect ratio and places it by -align, stretch resizes it to the cell, whose default size is then the first frame's |
-| `-in-dir directory` |  | directory of PNG or JPEG frames, packed in file name order before the frames given as arguments |
+| `-in-dir directory` |  | directory of PNG or JPEG frames, packed in file name order before the frames given as arguments; the contact sheet and passes kiln frames and turntable write among their frames are left out |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin pixels` |  | border in pixels around the grid (>= 0) |
 | `-meta file` |  | optional output JSON manifest file with cell coordinates and normalized UV rects |
