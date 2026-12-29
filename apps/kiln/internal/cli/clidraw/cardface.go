@@ -29,7 +29,7 @@ import (
 var CardfaceCommand = &cliassemble2.Command{
 	Name:    "cardface",
 	Args:    "<cards.yaml>",
-	Summary: "Draw a card game's faces from its NSGo Game card set through a *.cardface.yaml layout: a frame coloured by a field, art from images or rendered models, a title, cost and stat badges and rules text that wraps and shrinks to fit, and a card back, as PNGs named by card id, with an optional packed atlas and print sheets with bleed and crop marks",
+	Summary: "Draw a card game's faces from its NSGo Game card set (kiln spec cardset) through a *.cardface.yaml layout (kiln spec cardface): a frame coloured by a field, art from images or rendered models, a title, cost and stat badges and rules text that wraps and shrinks to fit, and a card back, as PNGs named by card id, with an optional packed atlas and print sheets with bleed and crop marks",
 	Define:  defineCardface,
 }
 
@@ -143,6 +143,11 @@ func defineCardface(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				return err
 			}
 			d.File = deckPath
+			if strings.Contains(d.Message, "unknown field") {
+				if d.Fix, err = cardface.CardSetKeysFix(); err != nil {
+					return err
+				}
+			}
 			doc.Diagnostics = append(doc.Diagnostics, d)
 			return finish()
 		}

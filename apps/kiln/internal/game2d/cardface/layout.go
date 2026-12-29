@@ -524,7 +524,7 @@ func Format() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "cardface",
-		Title: "kiln cardface: *.cardface.yaml, a card face layout filled from an NSGo Game card set; render with kiln cardface <cards.yaml> -layout <file> -o <dir>",
+		Title: "kiln cardface: *.cardface.yaml, a card face layout filled from an NSGo Game card set (kiln spec cardset); render with kiln cardface <cards.yaml> -layout <file> -o <dir>",
 		Notes: []string{
 			"Types: s string, i integer, n number, [t] list, {name:t} mapping. ! required, =default. Paths are relative to the file.",
 			"Templates write {field} or {field|upper}, {field|lower}, {field|title}: id, name, cost, type, rarity, target, keywords, upgrade, rules (from the effects), effects.<op>.<arg> or a cards field. A colour is '#rrggbb', '#rrggbbaa' or frame.",

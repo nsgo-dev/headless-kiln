@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
 )
 
 // cardfaceData is the engine's sample deck, layout, string table and art, read from internal/cli.
@@ -134,6 +135,26 @@ func TestCardfaceFindings(t *testing.T) {
 	doc = runCardface(t, clicore.ExitOK, filepath.Join(cardfaceData, "starter.yaml"), "-cards", "strike,prepare", "-o", filepath.Join(root, "builtin"), "-json")
 	if doc.Layout != "builtin" || len(doc.Cards) != 2 || doc.Cards[0].Boxes[0].Text != "card.strike" || doc.Cards[0].ArtMissing {
 		t.Errorf("built-in layout %+v", doc)
+	}
+
+	// A key the card set does not take is answered with the ones it does, at each level.
+	wrong := filepath.Join(root, "wrong.yaml")
+	clitest1.WriteTestFile(t, wrong, "version: 1\ncards:\n  - {id: strike, name: Strike, effects: [{op: damage, amount: 6}]}\n")
+	doc = runCardface(t, clicore.ExitFailed, wrong, "-o", filepath.Join(root, "wrong"), "-json")
+	if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Line != 3 || !strings.Contains(doc.Diagnostics[0].Fix, "effect: op, args") || !strings.Contains(doc.Diagnostics[0].Fix, "card: id, name, cost") || !strings.Contains(doc.Diagnostics[0].Fix, "kiln spec cardset") {
+		t.Errorf("card set error %+v", doc.Diagnostics)
+	}
+
+	// The example of kiln spec cardset is a card set kiln cardface draws.
+	format, err := cardface.CardSetFormat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := filepath.Join(root, "example.cards.yaml")
+	clitest1.WriteTestFile(t, example, format.Example)
+	doc = runCardface(t, clicore.ExitOK, example, "-o", filepath.Join(root, "example"), "-json")
+	if len(doc.Cards) != 2 {
+		t.Errorf("the example of kiln spec cardset draws %+v", doc.Cards)
 	}
 
 	code, stdout, _ := clitest1.RunCapture(t, "cardface", "-spec")

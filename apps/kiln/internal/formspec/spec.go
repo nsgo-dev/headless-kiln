@@ -192,6 +192,8 @@ func Label(t *Type) string {
 		return "{name:" + Label(t.Elem) + "}"
 	case KObject:
 		return t.Obj.Name
+	case KAny:
+		return "any"
 	case KAnyOf:
 		ls := make([]string, len(t.Alts))
 		for i, a := range t.Alts {
