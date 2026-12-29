@@ -174,6 +174,8 @@ func typeSchema(t *Type, exprs bool) map[string]any {
 			alts[i] = typeSchema(a, exprs)
 		}
 		return map[string]any{"anyOf": alts}
+	case KAny:
+		return map[string]any{}
 	}
 	panic("formspec: unknown kind")
 }

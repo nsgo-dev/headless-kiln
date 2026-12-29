@@ -63,6 +63,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/l/texl"
+	"github.com/nsgo-dev/nsgo-game/pkg/cards/deck"
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 	"github.com/nsgo-dev/nsgo-game/pkg/jsonschema"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -250,6 +251,10 @@ var kilnFormats = []struct {
 	}},
 	{"cardface", ".cardface.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := cardface.ParseLayout(f, d)
+		return errDiag(f, err)
+	}},
+	{"cardset", ".cards.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := deck.ParseCardSet(d)
 		return errDiag(f, err)
 	}},
 	{"palette", ".palette.yaml", func(f string, d []byte) []diag.Diagnostic {
@@ -526,7 +531,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "pattern", "landmarks", "rigremap", "pipeline":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "cardset", "palette", "cuekit", "pattern", "landmarks", "rigremap", "pipeline":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {

@@ -20,6 +20,7 @@ const (
 	KMap                 // a mapping of names to Elem
 	KObject              // a mapping of Obj's keys
 	KAnyOf               // any one of Alts
+	KAny                 // any value, which the format hands on unread
 )
 
 // Type is the value a key takes.
@@ -67,6 +68,9 @@ func Map(e *Type) *Type { return &Type{Kind: KMap, Elem: e} }
 
 // Ref is a mapping with o's keys.
 func Ref(o *Object) *Type { return &Type{Kind: KObject, Obj: o} }
+
+// Any is any value at all.
+func Any() *Type { return &Type{Kind: KAny} }
 
 // AnyOf accepts a value of any of alts.
 func AnyOf(alts ...*Type) *Type { return &Type{Kind: KAnyOf, Alts: alts} }
