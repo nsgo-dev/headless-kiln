@@ -175,7 +175,7 @@ func afcvSteppedWeighted(prev afcvCurve, m FCurveModifier, fps float64) afcvCurv
 	}
 	return func(t float64) []float64 {
 		frame := t * fps
-		held := math.Floor((frame-m.Offset)/m.Step+afcvFrameEps)*m.Step + m.Offset
+		held := math.Floor((frame-m.Offset+afcvKeySlack)/m.Step)*m.Step + m.Offset
 		w := m.afcvWeight(frame)
 		return prev((frame + (held-frame)*w) / fps)
 	}

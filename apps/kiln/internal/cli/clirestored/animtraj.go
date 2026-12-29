@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -39,10 +40,10 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to evaluate (the only clip when omitted; required when the GLB has several)")
 	fs.Float64Var(&fps, "fps", animcore.DefaultAnimTrajFPS, "sampling `rate` in frames per second (1-240)")
 	fs.StringVar(&nodesFlag, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes to track (default all animated or skin joint nodes)")
-	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "Y `threshold` in meters at or below which a tracked node is considered in ground contact")
+	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "`height` in meters at or below which a tracked node is considered in ground contact: above the ground, or for a foot joint, whose ankle stands above it, above its height in the rest pose or its lowest in the clip when that is lower")
 	fs.Float64Var(&contactSpeed, "contact-speed", animcore.DefaultAnimTrajContactSpeed, "maximum linear `speed` in m/s for ground-contact detection")
-	fs.StringVar(&format, "format", "json", "file export `format` used with -o (json or csv)")
-	fs.StringVar(&out, "o", "", "optional output `file` path for trajectory export (.json or .csv)")
+	fs.StringVar(&format, "format", "", "file `format` of -o, json or csv (default the one its extension names, else json)")
+	fs.StringVar(&out, "o", "", "also write the trajectories to `file`: CSV for a .csv name, JSON for .json, else -format's; a -format its extension contradicts is refused")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -65,8 +66,14 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-contact-speed must be finite and >= 0, got %v", contactSpeed)
 		}
 		fmtNorm := strings.ToLower(strings.TrimSpace(format))
-		if fmtNorm != "json" && fmtNorm != "csv" {
+		if fmtNorm != "" && fmtNorm != "json" && fmtNorm != "csv" {
 			return clicore.Usagef("-format must be json or csv, got %q", format)
+		}
+		if ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(out)), "."); ext == "json" || ext == "csv" {
+			if fmtNorm != "" && fmtNorm != ext {
+				return clicore.Usagef("-format %s contradicts -o %s, which names a .%s file; drop -format or rename the file", fmtNorm, out, ext)
+			}
+			fmtNorm = ext
 		}
 
 		var nodeFilter []string

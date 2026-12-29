@@ -29,3 +29,13 @@ func TestVRMRolePrecedence(t *testing.T) {
 		t.Fatalf("explicit map overridden: %v, %v", got, err)
 	}
 }
+
+// TestFrameTimesOfLongClips keys clips whose length float32 rounds up past their last frame by more than a microsecond: the end is keyed once.
+func TestFrameTimesOfLongClips(t *testing.T) {
+	for n := 1; n < 40000; n += 1 + n/40 {
+		times := FrameTimes(float64(float32(float64(n)/30)), 30)
+		if len(times) != n+1 {
+			t.Fatalf("a clip of %d frames has %d keys, the last two %v", n, len(times), times[len(times)-2:])
+		}
+	}
+}

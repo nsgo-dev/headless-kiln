@@ -38,6 +38,9 @@ const (
 	afcvCycleModeOff = "none"
 )
 
+// afcvKeySlack is how many frames a key time rounded to float32 may lie before the frame it stands for.
+const afcvKeySlack = 1e-3
+
 // FCurveModifier is one modifier of a stack applied by ApplyFCurveStackGLB. Parameters follow
 // Blender's: Step and Offset are in frames, Scale is the noise feature size in frames.
 type FCurveModifier struct {
@@ -541,7 +544,7 @@ func afcvApplyStack(curve afcvCurve, mods []FCurveModifier, s afcvSpan, seed fun
 func afcvStepped(prev afcvCurve, m FCurveModifier, fps float64) afcvCurve {
 	return func(t float64) []float64 {
 		frame := t * fps
-		block := math.Floor((frame-m.Offset)/m.Step + afcvFrameEps)
+		block := math.Floor((frame - m.Offset + afcvKeySlack) / m.Step)
 		return prev((block*m.Step + m.Offset) / fps)
 	}
 }

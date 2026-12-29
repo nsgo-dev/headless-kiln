@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/motionvec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // motionStep is the frame of c whose pose frame n moves to: the next one, the first after the last of a looping clip, or the clip's end after the last frame of one that plays once. When a clip that plays once ends before the frame after n, backward is set and it is the frame before n, whose motion into n stands in for n's.
@@ -20,7 +21,7 @@ func motionStep(c *animimport.Clip, loop bool, n int) (to int, backward bool) {
 		return n + 1, false
 	case loop:
 		return 1, false
-	case c.Time(n+1) <= c.Length():
+	case n <= scenecore2.FramesWithin(c.Length().Seconds(), float64(c.FPS)):
 		return n + 1, false
 	case n > 1:
 		return n - 1, true

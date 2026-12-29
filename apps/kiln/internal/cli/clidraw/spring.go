@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -57,7 +58,7 @@ func defineSpring(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxAngle, "max-angle", 45, "maximum angular swing deflection from rest direction in `degrees` (0-180)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("bake sample rate in frames per second `N` (1-%d)", animcore.MaxFPS))
 	fs.IntVar(&substeps, "substeps", 4, "fixed physics substeps per frame `N` (1-64)")
-	fs.BoolVar(&loop, "loop", true, "run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly")
+	fs.BoolVar(&loop, "loop", true, "for a clip that repeats: play it until the swing does too, carrying the bones along with its travel, and turn out the seam that is left, so the last key equals the first; a clip that does not end upright as it starts is baked once through with a loop-seam warning")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -179,14 +180,19 @@ func defineSpring(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		doc.Output = out
 		doc.SpringBakeReport = &rep
+		if rep.LoopProblem != "" {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLoopSeam, Stage: diag.StageAnim, File: in,
+				Message: fmt.Sprintf("clip %q does not loop: %s, and the baked bones end %.3g degrees from their first keys", rep.Clip, rep.LoopProblem, rep.OpenDeg),
+				Fix:     "pass -loop=false for a clip that plays once, or close it first with kiln animloop"})
+		}
 
 		if !asJSON {
 			presetPart := ""
 			if rep.Preset != "" {
 				presetPart = " preset=" + rep.Preset
 			}
-			fmt.Fprintf(a.Stdout, "spring: clip=%q%s chains=%d bones=%d frames=%d@%dfps maxDeflection=%.2fdeg looped=%t\n",
-				rep.Clip, presetPart, len(rep.Chains), rep.BonesBaked, rep.Frames, rep.FPS, rep.MaxDeflectionDeg, rep.Looped)
+			fmt.Fprintf(a.Stdout, "spring: clip=%q%s chains=%d bones=%d frames=%d@%dfps maxDeflection=%.2fdeg looped=%t seam=%.2fdeg\n",
+				rep.Clip, presetPart, len(rep.Chains), rep.BonesBaked, rep.Frames, rep.FPS, rep.MaxDeflectionDeg, rep.Looped, rep.SeamDeg)
 			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

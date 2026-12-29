@@ -108,11 +108,11 @@ func TestAnimEditsRetimeClipEvents(t *testing.T) {
 	t.Run("merge", func(t *testing.T) {
 		o := out("merge")
 		aevrRun(t, "animmerge", filepath.Join(dir, "rig.glb"), "-anim", marked, "-o", o)
-		// The base keeps its own walk, so the merged one is renamed after the file.
-		if a, b := aevrExtras(t, marked, "walk"), aevrExtras(t, o, "marked"); !bytes.Equal(a, b) {
+		// The base keeps its own walk and idle, so the merged ones carry the name of their file.
+		if a, b := aevrExtras(t, marked, "walk"), aevrExtras(t, o, "marked_walk"); !bytes.Equal(a, b) {
 			t.Fatalf("animmerge extras %s, want %s", b, a)
 		}
-		if a, b := aevrExtras(t, marked, "idle"), aevrExtras(t, o, "idle_2"); !bytes.Equal(a, b) {
+		if a, b := aevrExtras(t, marked, "idle"), aevrExtras(t, o, "marked_idle"); !bytes.Equal(a, b) {
 			t.Fatalf("animmerge idle extras %s, want %s", b, a)
 		}
 	})

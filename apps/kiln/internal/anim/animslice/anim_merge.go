@@ -235,8 +235,13 @@ func amergeResolveClipName(rawName, stem string, singleClip, renameFromFile bool
 		candidate = stem
 	default:
 		candidate = strings.TrimSpace(rawName)
-		if used[candidate] && stem != "" && !used[stem] {
-			candidate = stem
+		// A name already taken gives way to the file's own, the clip's name kept behind it when the file holds more than that clip.
+		if used[candidate] && stem != "" {
+			if singleClip {
+				candidate = stem
+			} else {
+				candidate = stem + "_" + candidate
+			}
 		}
 	}
 	name := amergeUniqueName(candidate, used)

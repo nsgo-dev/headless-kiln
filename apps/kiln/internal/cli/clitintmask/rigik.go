@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -56,7 +57,7 @@ func defineRigIK(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&outName, "name", "", "output clip `name`, replacing any clip with that name (default the source clip's name)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("sample rate in frames per second `N` (1-%d)", animcore.MaxFPS))
 	fs.BoolVar(&lockFeet, "lock-feet", true, "detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding")
-	fs.Float64Var(&heightThresh, "height-thresh", 0.08, "maximum foot height above -floor-y in `metres` to detect stance contact")
+	fs.Float64Var(&heightThresh, "height-thresh", 0.08, "how far above its standing height a foot joint may be, in `metres`, and still count as planted: an ankle stands at its height in the rest pose, or its lowest in the clip when that is lower, never under -floor-y")
 	fs.Float64Var(&speedThresh, "speed-thresh", 0.35, "maximum foot speed in `m/s` to detect stance contact")
 	fs.Float64Var(&floorY, "floor-y", 0.0, "floor plane Y coordinate in `metres`")
 	fs.IntVar(&blendFrames, "blend-frames", 3, "Hermite ease-in/out blend width in `frames` around each foot-lock window")
@@ -155,6 +156,11 @@ func defineRigIK(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		doc.Replaced = replaced
 		doc.RigIKReport = &rep
 
+		if rep.NoContact != "" {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeNoFootContact, Stage: diag.StageAnim, File: inPath,
+				Message: fmt.Sprintf("clip %q plants no foot, so -lock-feet changed nothing: %s", rep.Source, rep.NoContact),
+				Fix:     "raise -height-thresh or -speed-thresh past those values, or pass -lock-feet=false for a clip whose feet do not touch the ground"})
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%s: %d frames, lock windows L=%d R=%d, slide %.4g m -> %.4g m (%.1f%% reduction), floor fixes %d)\n",
 				out, an.Name, rep.FramesProcessed, len(rep.LeftLockWindows), len(rep.RightLockWindows),

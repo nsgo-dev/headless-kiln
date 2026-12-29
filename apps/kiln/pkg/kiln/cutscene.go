@@ -118,7 +118,7 @@ func (c *Cutscene) Frames() int {
 	return c.clip.Frames
 }
 
-// FramesExact reports whether Length is an exact integer multiple of 1/FPS.
+// FramesExact reports whether Length is a whole number of frames at FPS, within the float32 rounding of a glTF clip's length.
 func (c *Cutscene) FramesExact() bool {
 	if c == nil || c.clip == nil {
 		return false

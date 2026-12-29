@@ -635,7 +635,7 @@ func sdefClip(bound, target *scenemodel.Built, tgt *SdefTarget, verts []SdefVert
 			break
 		}
 	}
-	frames := int(math.Floor(dur*float64(opts.FPS)+1e-9)) + 1
+	frames := scenecore2.FramesWithin(dur, float64(opts.FPS)) + 1
 	restore := scenecore5.SnapshotNodeLocals(target)
 	defer restore()
 	names := make([]string, frames)

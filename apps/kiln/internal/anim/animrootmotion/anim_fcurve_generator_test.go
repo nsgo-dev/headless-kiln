@@ -116,3 +116,19 @@ func TestFCurveModifierWeightMatchesBlender(t *testing.T) {
 	}
 	t.Logf("max error %.3g", worst)
 }
+
+// TestFCurveSteppedHoldsWholeBlocks steps a curve every 7 frames at key times rounded to float32, whose frames land just before the whole ones: each frame that starts a block takes its own value and not the block's before.
+func TestFCurveSteppedHoldsWholeBlocks(t *testing.T) {
+	line := func(t float64) []float64 { return []float64{t * 30} }
+	m := FCurveModifier{Kind: FCurveStepped, Step: 7}
+	half := m
+	w := 0.999999
+	half.Influence = &w
+	for name, curve := range map[string]afcvCurve{"full": afcvStepped(line, m, 30), "weighted": afcvSteppedWeighted(line, half, 30)} {
+		for f := 0; f <= 14000; f += 7 {
+			if got := curve(float64(float32(float64(f) / 30)))[0]; math.Abs(got-float64(f)) > 0.01 {
+				t.Fatalf("%s: frame %d holds frame %.3f", name, f, got)
+			}
+		}
+	}
+}

@@ -215,7 +215,7 @@ func DrawableBounds(d *scenemodel.Drawable) math3d.AABB {
 	world := d.Node.WorldMatrix()
 	var jm []math3d.Mat4
 	for pi := range d.Parts {
-		if scenecore5.SkinnedPart(d, pi) {
+		if scenecore5.SkinnedPart(d, pi) || len(d.MorphWeights()) > 0 {
 			for _, w := range scenecore6.PartWorldPositions(d, pi, &jm) {
 				b = b.ExpandPoint(w)
 			}

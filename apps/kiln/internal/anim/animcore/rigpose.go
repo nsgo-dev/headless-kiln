@@ -12,12 +12,12 @@ type SampledClip struct {
 	Frames [][]math3d.Transform
 }
 
-// frameTimes returns 0, every 1/fps before d and d itself, the key times of a clip d seconds long sampled at fps; a step within a microsecond of d is left out, so the last two keys stay apart.
+// frameTimes returns 0, every 1/fps before d and d itself, the key times of a clip d seconds long sampled at fps; a step within a microsecond of d, or within the float32 rounding of a longer d, is left out, so the last two keys stay apart.
 func FrameTimes(d float64, fps int) []float64 {
 	times := []float64{0}
 	for k := 1; ; k++ {
 		t := float64(k) / float64(fps)
-		if t >= d-1e-6 {
+		if t >= d-max(1e-6, d*1.2e-7) {
 			break
 		}
 		times = append(times, t)

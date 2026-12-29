@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
 
@@ -500,7 +501,7 @@ func sampleTimes(duration float64, frames int, fps float64, loop bool) ([]float6
 		return []float64{0}, 0
 	}
 	if fps > 0 {
-		n := int(math.Floor(duration*fps+1e-9)) + 1
+		n := scenecore2.FramesWithin(duration, fps) + 1
 		if loop {
 			n = max(1, int(math.Round(duration*fps)))
 		}

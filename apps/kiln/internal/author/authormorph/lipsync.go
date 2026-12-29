@@ -940,7 +940,7 @@ func SampleLipSyncCurves(
 	}
 	duration = Round6(duration)
 
-	nFrames := max(2, int(math.Ceil(duration*float64(fps)))+1)
+	nFrames := max(2, scenecore2.FramesCovering(duration, float64(fps))+1)
 	times = make([]float64, nFrames)
 	for i := range nFrames {
 		t := float64(i) / float64(fps)

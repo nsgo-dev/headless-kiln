@@ -38,7 +38,7 @@ type AnimTrajOptions struct {
 	FPS float64
 	// Nodes optionally restricts tracking to the nodes matching these joint globs (MatchJoint); empty tracks all animated or skin joint nodes.
 	Nodes []string
-	// ContactHeight is the Y threshold in meters at or below which a tracked node is eligible for ground contact (default 0.08).
+	// ContactHeight is the height in meters at or below which a tracked node is eligible for ground contact (default 0.08): above the ground, or for a foot joint above where it stands, its rest height or its lowest in the clip when that is lower.
 	ContactHeight float64
 	// ContactSpeed is the maximum linear speed in m/s for ground-contact detection (default 0.35).
 	ContactSpeed float64
@@ -66,13 +66,15 @@ type AnimTrajContactEvent struct {
 
 // AnimTrajTrack summarizes the full world-space trajectory of one tracked node across the clip.
 type AnimTrajTrack struct {
-	NodeIndex     int              `json:"nodeIndex"`
-	NodeName      string           `json:"nodeName"`
-	TotalDistance float64          `json:"totalDistance"`
-	PeakSpeed     float64          `json:"peakSpeed"`
-	MinY          float64          `json:"minY"`
-	MaxY          float64          `json:"maxY"`
-	Samples       []AnimTrajSample `json:"samples"`
+	NodeIndex     int     `json:"nodeIndex"`
+	NodeName      string  `json:"nodeName"`
+	TotalDistance float64 `json:"totalDistance"`
+	PeakSpeed     float64 `json:"peakSpeed"`
+	MinY          float64 `json:"minY"`
+	MaxY          float64 `json:"maxY"`
+	// ContactBelow is the world height at or below which the node could be in contact, for a foot joint, which stands above the ground.
+	ContactBelow float64          `json:"contactBelow,omitempty"`
+	Samples      []AnimTrajSample `json:"samples"`
 }
 
 // AnimTrajReport summarizes the extracted bone trajectories and contact events for an animated GLB clip.
@@ -182,6 +184,12 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 		}
 	}
 
+	AtrjRestoreRest(doc, rest)
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		return rep, fmt.Errorf("animtraj: compute world matrices at rest: %w", err)
+	}
+	feet := atrjFootNodes(doc)
+
 	tracks := make([]AnimTrajTrack, 0, len(nodeIndices))
 	contacts := make([]AnimTrajContactEvent, 0)
 
@@ -196,6 +204,16 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 			minY      float64
 			maxY      float64
 		)
+
+		below, contactBelow := contactHeight, 0.0
+		if feet[nodeIdx] {
+			stand := float64(doc.Nodes[nodeIdx].WorldMatrix[13])
+			for _, p := range positions {
+				stand = min(stand, p[1])
+			}
+			below += max(0, stand)
+			contactBelow = atrjRound6(below)
+		}
 
 		for fi := range frameCount {
 			p := positions[fi]
@@ -219,7 +237,7 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 			if speed > peakSpeed {
 				peakSpeed = speed
 			}
-			inContact := p[1] <= contactHeight && speed <= contactSpeed
+			inContact := p[1] <= below && speed <= contactSpeed
 
 			samples[fi] = AnimTrajSample{
 				Frame: fi,
@@ -249,6 +267,7 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 			PeakSpeed:     atrjRound6(peakSpeed),
 			MinY:          atrjRound6(minY),
 			MaxY:          atrjRound6(maxY),
+			ContactBelow:  contactBelow,
 			Samples:       samples,
 		})
 	}
@@ -274,6 +293,25 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 		ContactEvents: contacts,
 	}
 	return rep, nil
+}
+
+// atrjFootNodes is the set of doc's foot joints, whose ankles stand above the ground a planted foot rests on: those of its humanoid roles, and any skin joint named for a foot, as a quadruped's are.
+func atrjFootNodes(doc *gltf.Document) map[int]bool {
+	feet := map[int]bool{}
+	names := map[string]bool{}
+	if m, err := DetectRigBoneMap(doc); err == nil {
+		for _, slot := range []string{"foot_l", "foot_r"} {
+			names[m.Bones[slot]] = m.Bones[slot] != ""
+		}
+	}
+	for _, s := range doc.Skins {
+		for _, j := range s.Joints {
+			if j >= 0 && j < len(doc.Nodes) && (names[doc.Nodes[j].Name] || strings.Contains(strings.ToLower(doc.Nodes[j].Name), "foot")) {
+				feet[j] = true
+			}
+		}
+	}
+	return feet
 }
 
 // WriteAnimTrajectoryJSON writes r as a deterministic, pretty-printed JSON file atomically.

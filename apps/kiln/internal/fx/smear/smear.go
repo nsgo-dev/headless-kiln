@@ -242,7 +242,7 @@ func pickClip(clips []scenefbx.ModelClip, name string) (string, error) {
 // frameTimes is every 1/fps second from 0 up to the clip's end, which is always the last frame.
 func frameTimes(dur float64, fps int) []float64 {
 	var out []float64
-	for k := 0; float64(k)/float64(fps) < dur-1e-6; k++ {
+	for k := 0; float64(k)/float64(fps) < dur-max(1e-6, dur*1.2e-7); k++ {
 		out = append(out, float64(k)/float64(fps))
 	}
 	return append(out, dur)

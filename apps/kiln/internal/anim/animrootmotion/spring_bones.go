@@ -41,7 +41,7 @@ type SpringBakeOptions struct {
 	FPS int
 	// Substeps is the number of fixed physics substeps per frame (default 4).
 	Substeps int
-	// Loop runs a 1-cycle warm-up pre-roll and closes any residual seam so cyclic clips loop cleanly.
+	// Loop plays the clip over until the swing repeats, carrying the bones along with the clip's travel, and turns out what is left of the seam, so cyclic clips loop cleanly. A clip that does not bring the chains' parents back to where they started, but for travel and a turn about the vertical, is baked once through instead.
 	Loop bool
 }
 
@@ -66,8 +66,14 @@ type SpringBakeReport struct {
 	Chains           []string `json:"chains"`
 	BonesBaked       int      `json:"bonesBaked"`
 	MaxDeflectionDeg float64  `json:"maxDeflectionDeg"`
-	Looped           bool     `json:"looped"`
-	Preset           string   `json:"preset,omitempty"`
+	// Looped reports that the last key of every baked bone equals its first.
+	Looped bool `json:"looped"`
+	// SeamDeg is the largest angle there was between a bone's last key and its first before the pass turned it out.
+	SeamDeg float64 `json:"seamDeg"`
+	// OpenDeg is the largest angle left between them, and LoopProblem says why a clip baked with Loop does not close.
+	OpenDeg     float64 `json:"openDeg,omitempty"`
+	LoopProblem string  `json:"loopProblem,omitempty"`
+	Preset      string  `json:"preset,omitempty"`
 }
 
 type springBonePreset struct {
@@ -95,6 +101,10 @@ const (
 	springStiffnessScale = 220.0 // maps stiffness in [0,1] to spring constant k (s^-2)
 	springDampingScale   = 18.0  // maps damping in [0,1] to exponential decay rate (s^-1)
 	springDefaultTipLen  = 0.15  // fallback virtual tip length in metres for leaf bones
+	springMaxCycles      = 12    // how many times a looping clip is played for its swing to repeat
+	springSettledDeg     = 0.25  // a swing whose last key is this near its first repeats
+	springLoopTiltDeg    = 2.0   // how far a looping chain's parent may end tilted from its start
+	springClosedDeg      = 0.1   // a seam this small is closed
 )
 
 type springResolvedOpts struct {
@@ -357,17 +367,43 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 		return maxDefl
 	}
 
-	// Run 1-cycle warm-up pre-roll when looping is enabled so periodic clips enter frame 0
-	// already in steady-state swing.
-	if cfg.loop {
-		stepPass(false)
+	seam := func() float64 {
+		worst := 0.0
+		for bi := range nBones {
+			worst = math.Max(worst, springQuatAngleDeg(bakedRot[bi][0], bakedRot[bi][nFrames-1]))
+		}
+		return worst
 	}
 
-	maxDeflDeg := stepPass(true)
+	// A looping clip is played until its swing repeats. Between plays the tips are carried from where the clip left their chain's parent to where it starts, so a clip that travels swings them on and does not throw them back.
+	loop := cfg.loop
+	problem := ""
+	var maxDeflDeg float64
+	if loop {
+		carry, tilt := springLoopCarry(tree, bones, frameWorld0, springComputeGlobals(tree, springSampleFrame(restLocal64, chanByNode, times64[nFrames-1])))
+		if tilt > springLoopTiltDeg {
+			loop = false
+			problem = fmt.Sprintf("the clip leaves the bones the chains hang from tilted %.3g degrees from where it starts them, so it does not repeat", tilt)
+		} else {
+			for i := range springMaxCycles {
+				maxDeflDeg = stepPass(true)
+				if i > 0 && seam() < springSettledDeg {
+					break
+				}
+				for bi := range bones {
+					tipPos[bi] = carry[bi].point(tipPos[bi])
+					tipVel[bi] = carry[bi].turn.Rotate(tipVel[bi])
+				}
+			}
+		}
+	}
+	if !loop {
+		maxDeflDeg = stepPass(true)
+	}
+	seamDeg := seam()
 
-	// When looping is enabled and the parent clip is cyclic, smoothly close any small
-	// residual rotation seam between frame 0 and frame nFrames-1 so the loop has zero pop.
-	if cfg.loop && nFrames >= 2 {
+	// Turn what is left between the last key and the first out over the clip, so the loop has zero pop.
+	if loop {
 		for bi := range nBones {
 			qStart := bakedRot[bi][0]
 			qEnd := bakedRot[bi][nFrames-1]
@@ -375,7 +411,7 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 				qEnd = qEnd.Neg()
 			}
 			seamDeg := springQuatAngleDeg(qStart, qEnd)
-			if seamDeg > 1e-4 && seamDeg < 25.0 {
+			if seamDeg > 1e-4 {
 				qErr := qStart.Mul(qEnd.inv()).Norm()
 				for k := 1; k < nFrames; k++ {
 					u := float64(k) / float64(nFrames-1)
@@ -388,6 +424,16 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 				}
 			}
 		}
+	}
+
+	openDeg := seam()
+	closed := loop && openDeg <= springClosedDeg
+	if closed {
+		openDeg = 0
+	} else if loop {
+		problem = "the clip's own keys turn the bones themselves farther than -max-angle from their first pose by its last, so it does not repeat"
+	} else if !cfg.loop {
+		openDeg = 0
 	}
 
 	// Build replacement animation channels: preserve all non-spring channels verbatim,
@@ -459,10 +505,41 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 		Chains:           chainNames,
 		BonesBaked:       nBones,
 		MaxDeflectionDeg: animcore.R6(maxDeflDeg),
-		Looped:           cfg.loop,
+		Looped:           closed,
+		SeamDeg:          animcore.R6(seamDeg),
+		OpenDeg:          animcore.R6(openDeg),
+		LoopProblem:      problem,
 		Preset:           cfg.preset,
 	}
 	return outGLB, rep, nil
+}
+
+// springCarry moves a point rigidly from where a clip's end leaves a chain's parent to where its start has it.
+type springCarry struct {
+	turn     springQuat
+	from, to springVec3
+}
+
+func (c springCarry) point(p springVec3) springVec3 { return c.to.Add(c.turn.Rotate(p.Sub(c.from))) }
+
+// springLoopCarry returns each bone's springCarry, that of the parent its chain hangs from, and the most any of those parents ends tilted from its start, in degrees: a walk brings them back upright, moved and perhaps turned about the vertical, and a fall does not.
+func springLoopCarry(tree *gltfNodeTree, bones []springBoneSpec, first, last []springTransform) ([]springCarry, float64) {
+	out := make([]springCarry, len(bones))
+	at := map[int]int{}
+	tilt := 0.0
+	for bi, b := range bones {
+		at[b.node] = bi
+		if p, ok := at[b.parent]; ok {
+			out[bi] = out[p]
+			continue
+		}
+		start, end := springParentWorld(tree, first, b.node), springParentWorld(tree, last, b.node)
+		turn := start.rot.Mul(end.rot.inv()).Norm()
+		out[bi] = springCarry{turn: turn, from: end.pos, to: start.pos}
+		up := math.Max(-1, math.Min(1, turn.Rotate(springVec3{0, 1, 0}).y))
+		tilt = math.Max(tilt, math.Acos(up)*180/math.Pi)
+	}
+	return out, tilt
 }
 
 type springBoneSpec struct {

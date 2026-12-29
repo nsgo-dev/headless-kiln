@@ -281,7 +281,8 @@ func arsmBuildUniformGrid(startTime, endTime float32, fps float64, includeEnd bo
 	start64 := float64(startTime)
 	end64 := float64(endTime)
 	dur := end64 - start64
-	eps := math.Min(1e-6*dt, 1e-6*dur)
+	// A thousandth of a frame, so an end time rounded to float32 still falls on its frame.
+	eps := 1e-3 * dt
 
 	est := int(math.Ceil(dur*fps)) + 2
 	times := make([]float32, 0, est)

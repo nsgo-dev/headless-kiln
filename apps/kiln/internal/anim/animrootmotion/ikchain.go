@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -36,7 +37,7 @@ type IKConstraint struct {
 	Tip string `yaml:"tip"`
 	// Chain is Blender's chain length, counted from the first bone of the chain; 0 runs up to the root joint, or the scene root when Tip is not a skin joint.
 	Chain int `yaml:"chain"`
-	// UseTail makes the tip's tail the end effector and the tip the first bone of the chain (Blender's default); false uses the tip's head, so the chain starts at its parent. A glTF node has no tail: it is the child lying most along the node's +Y axis, or a point on +Y as far as the node is from its parent when no child does.
+	// UseTail makes the tip's tail the end effector and the tip the first bone of the chain (Blender's default); false uses the tip's head, so the chain starts at its parent. A glTF node has no tail: it is the child lying most along the node's +Y axis, or for a node without a child the point scenecore2.LeafTail gives. Nil is true, but false for a childless tip whose parent does not point its +Y at it, as on a rig whose joints keep the world's axes: nothing in such a file says where the tip's bone ends, so its joint reaches the target.
 	UseTail *bool `yaml:"useTail"`
 	// Target is what the end effector reaches for.
 	Target IKTarget `yaml:"target"`
@@ -691,7 +692,7 @@ func ikcResolveTarget(doc *gltf.Document, t *IKTarget, field string) (int, error
 	return i, nil
 }
 
-// ikcTail returns the tail of node n in its own frame: the child most along +Y, or a point on +Y as far as n is from its parent.
+// ikcTail returns the tail of node n in its own frame: the child most along +Y, or for a node without one scenecore2.LeafTail's point.
 func ikcTail(doc *gltf.Document, n int, joint []bool) ([3]float64, int) {
 	best, bestCos := -1, -2.0
 	for _, c := range doc.Nodes[n].Children {
@@ -712,12 +713,13 @@ func ikcTail(doc *gltf.Document, n int, joint []bool) ([3]float64, int) {
 		t := doc.Nodes[best].Translation
 		return [3]float64{float64(t.X), float64(t.Y), float64(t.Z)}, best
 	}
-	t := doc.Nodes[n].Translation
-	l := math.Sqrt(float64(t.X*t.X + t.Y*t.Y + t.Z*t.Z))
-	if l < 1e-6 {
-		l = 0.1
-	}
-	return [3]float64{0, l, 0}, -1
+	p := scenecore2.LeafTail(ikcRest(doc, n), doc.Nodes[n].Parent < 0)
+	return [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}, -1
+}
+
+func ikcRest(doc *gltf.Document, n int) math3d.Transform {
+	nd := &doc.Nodes[n]
+	return math3d.Transform{Pos: nd.Translation, Rot: nd.Rotation, Scale: nd.Scale}
 }
 
 func ikcResolve(doc *gltf.Document, c IKConstraint, joint []bool, forceDLS bool) (ikcResolved, error) {
@@ -725,6 +727,10 @@ func ikcResolve(doc *gltf.Document, c IKConstraint, joint []bool, forceDLS bool)
 	tip, err := DrvResolveNode(doc, c.Tip)
 	if err != nil {
 		return r, fmt.Errorf("tip: %w", err)
+	}
+	if c.UseTail == nil && doc.Nodes[tip].Parent >= 0 && !scenecore2.PointsAlongY(ikcRest(doc, tip)) {
+		_, child := ikcTail(doc, tip, joint)
+		r.useTail = child >= 0
 	}
 	first := tip
 	if !r.useTail {

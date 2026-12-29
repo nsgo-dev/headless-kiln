@@ -32,10 +32,10 @@ func NewPlatform(sc *sceneclothedit1.Scene, mesh sceneworldmesh.WorldMesh) (rigi
 func (p rigidPlatform) Sampler(sc *sceneclothedit1.Scene, c *animimport.Clip) func(float64) (math3d.Transform, error) {
 	return func(seconds float64) (math3d.Transform, error) {
 		t := time.Duration(math.Round(seconds * float64(time.Second)))
-		if t > c.Length() {
+		if t > c.Length()+time.Microsecond {
 			return math3d.Transform{}, fmt.Errorf("-platform-anim is shorter than the gait at %s", t)
 		}
-		c.Pose(t)
+		c.Pose(min(t, c.Length()))
 		delta, err := p.delta(sceneclothedit3.ObjectWorldMesh(sc, p.mesh.Object))
 		if err != nil {
 			return delta, fmt.Errorf("-platform-anim at %s: %w", t, err)
