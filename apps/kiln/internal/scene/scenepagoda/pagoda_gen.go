@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -1017,6 +1018,7 @@ func pgdaBuildStoneLantern(bs *pgdaBuilderSet, rng *pgdaRNG) {
 		{0.34, 0.28},
 		{0.30, 0.36},
 		{0.22, 0.44},
+		{0, 0.44},
 	}, 6)
 
 	// Tapered stone shaft (sao) with central carved band
@@ -1030,6 +1032,7 @@ func pgdaBuildStoneLantern(bs *pgdaBuilderSet, rng *pgdaRNG) {
 		{0.42, 1.34},
 		{0.44, 1.44},
 		{0.36, 1.46},
+		{0, 1.46},
 	}, 6)
 
 	// Fire-box chamber (hibukuro): 6 carved corner stone mullions around a warm glowing core
@@ -1685,7 +1688,7 @@ func BuildPagoda(opts PagodaOptions) (*scenemodel.Built, PagodaReport, error) {
 			Positions: sl.b.Pos,
 			Normals:   sl.b.Nrm,
 			UVs:       sl.b.Uv,
-			Indices:   sl.b.Idx,
+			Indices:   authorwinding.FaceOutward(sl.b.Pos, sl.b.Nrm, sl.b.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

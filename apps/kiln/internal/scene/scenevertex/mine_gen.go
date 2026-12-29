@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
@@ -308,6 +309,16 @@ func (b *mineMeshBuilder) mineAddRockChunk(cx, yBot, cz, rx, ry, rz float64, rng
 			}
 			ring[sl] = [3]float64{px, py, pz}
 		}
+		if st == stacks {
+			// The slices meet in one apex at their mean height, so that the boulder is closed.
+			apex := 0.0
+			for _, p := range ring {
+				apex += p[1] / slices
+			}
+			for sl := range ring {
+				ring[sl] = [3]float64{cx, apex, cz}
+			}
+		}
 		pts[st] = ring
 	}
 	for st := 0; st < stacks; st++ {
@@ -319,17 +330,17 @@ func (b *mineMeshBuilder) mineAddRockChunk(cx, yBot, cz, rx, ry, rz float64, rng
 			p11 := pts[st+1][slNext]
 			if st > 0 {
 				n1, _ := sceneobject.CampNorm(sceneobject.CampCross(
-					[3]float64{p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]},
 					[3]float64{p10[0] - p00[0], p10[1] - p00[1], p10[2] - p00[2]},
+					[3]float64{p01[0] - p00[0], p01[1] - p00[1], p01[2] - p00[2]},
 				))
-				b.AddTri(p00, p01, p10, n1)
+				b.AddTri(p00, p10, p01, n1)
 			}
 			if st < stacks-1 {
 				n2, _ := sceneobject.CampNorm(sceneobject.CampCross(
-					[3]float64{p01[0] - p10[0], p01[1] - p10[1], p01[2] - p10[2]},
 					[3]float64{p11[0] - p10[0], p11[1] - p10[1], p11[2] - p10[2]},
+					[3]float64{p01[0] - p10[0], p01[1] - p10[1], p01[2] - p10[2]},
 				))
-				b.AddTri(p10, p01, p11, n2)
+				b.AddTri(p10, p11, p01, n2)
 			}
 		}
 	}
@@ -531,7 +542,7 @@ func BuildMine(spec MineSpec) (*sceneclothedit1.Scene, MineStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, MineStats{}, fmt.Errorf("scene: mine %s %s tangents: %w", norm.mineType, sl.name, err)

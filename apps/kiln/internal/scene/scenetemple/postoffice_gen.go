@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -930,6 +931,12 @@ func (b *pstoMeshBuilder) AddLathe(cx, yBase, cz float64, profile [][2]float64, 
 	}
 }
 
+// AddLampShade adds a flared shade that is closed on top and shows its inside from below.
+func (b *pstoMeshBuilder) AddLampShade(cx, y0, cz, rBot, rTop, height float64, segs int) {
+	b.AddCylinder(cx, y0, cz, rBot, rTop, height, segs, false, true)
+	b.AddLathe(cx, y0, cz, [][2]float64{{0, height * 0.92}, {rTop * 0.8, height * 0.92}, {rBot * 0.94, 0}, {rBot, 0}}, segs, false, false)
+}
+
 func (b *pstoMeshBuilder) ScaleShift(sx, sy, sz, dy float64) {
 	for i := range b.Pos {
 		b.Pos[i].X = float32(float64(b.Pos[i].X) * sx)
@@ -1085,7 +1092,7 @@ func pstoAddWallSconce(bs *pstoBuilderSet, cx, cy, wallZ, scale float64) {
 	bs.brass.AddCylinderBetween(p1, p2, 0.011*scale, 0.010*scale, 8, true, true)
 	bs.brass.AddCylinderBetween(p2, p3, 0.010*scale, 0.012*scale, 8, true, true)
 	// Flared glass shade and warm emissive globe.
-	bs.shade.AddCylinder(cx, p3[1]-0.055*scale, p3[2], 0.088*scale, 0.030*scale, 0.060*scale, 14, false, true)
+	bs.shade.AddLampShade(cx, p3[1]-0.055*scale, p3[2], 0.088*scale, 0.030*scale, 0.060*scale, 14)
 	bs.lampGlow.AddSphere([3]float64{cx, p3[1] - 0.062*scale, p3[2]}, 0.044*scale, 0.048*scale, 0.044*scale, 7, 12)
 }
 
@@ -1258,7 +1265,7 @@ func BuildPostoffice(opts PostofficeOptions) (*scenemodel.Built, PostofficeRepor
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1765,7 +1772,7 @@ func pstoBuildParcelScale(bs *pstoBuilderSet, w, d, h float64, rng *pstoRNG) {
 	bs.brass.AddCylinder(-0.29, 0.0, -0.06, 0.048, 0.040, 0.018, 12, true, true)
 	bs.brass.AddCylinderBetween([3]float64{-0.29, 0.018, -0.06}, [3]float64{-0.29, 0.42, -0.06}, 0.008, 0.007, 8, true, true)
 	bs.brass.AddCylinderBetween([3]float64{-0.29, 0.42, -0.06}, [3]float64{-0.22, 0.46, 0.02}, 0.007, 0.009, 8, true, true)
-	bs.shade.AddCylinder(-0.22, 0.43, 0.02, 0.052, 0.018, 0.040, 12, false, true)
+	bs.shade.AddLampShade(-0.22, 0.43, 0.02, 0.052, 0.018, 0.040, 12)
 	bs.lampGlow.AddSphere([3]float64{-0.22, 0.425, 0.02}, 0.024, 0.026, 0.024, 6, 10)
 }
 
@@ -1861,6 +1868,7 @@ func pstoBuildWritingDesk(bs *pstoBuilderSet, w, d, h float64, rng *pstoRNG) {
 
 	// Under-desk cast-iron mesh waste-paper bin centered below the stretcher.
 	bs.iron.AddCylinder(0, 0, -0.04, 0.14, 0.17, 0.32, 12, true, false)
+	bs.iron.AddLathe(0, 0, -0.04, [][2]float64{{0.17, 0.32}, {0.164, 0.32}, {0.134, 0.006}, {0, 0.006}}, 12, false, false)
 	bs.brass.AddTorus([3]float64{0, 0.32, -0.04}, 0.17, 0.008, 12, 5, 0, 0, 0)
 
 	// Oak apron and veined marble writing slab.
@@ -1980,7 +1988,7 @@ func pstoBuildPostOfficeHall(bs *pstoBuilderSet, w, d, h float64, rng *pstoRNG) 
 	// Twin overhead brass pendant post office hall lamps glowing above the lobby.
 	for _, lx := range []float64{-1.20, 1.10} {
 		bs.brass.AddCylinder(lx, h-0.58, 0.25, 0.012, 0.012, 0.50, 8, true, true)
-		bs.shade.AddCylinder(lx, h-0.68, 0.25, 0.18, 0.055, 0.10, 16, false, true)
+		bs.shade.AddLampShade(lx, h-0.68, 0.25, 0.18, 0.055, 0.10, 16)
 		bs.lampGlow.AddSphere([3]float64{lx, h - 0.74, 0.25}, 0.082, 0.088, 0.082, 8, 12)
 	}
 }

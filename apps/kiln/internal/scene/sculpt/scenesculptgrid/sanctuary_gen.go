@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -664,6 +665,27 @@ func (b *snctMeshBuilder) AddCylinder(cx, y0, y1, cz, rBot, rTop float64, segs i
 	}
 }
 
+// addBowl adds a vertical flaring bowl that is open at the top, with walls and a floor as thick as wall.
+func (b *snctMeshBuilder) addBowl(cx, y0, y1, cz, rBot, rTop, wall float64, segs int) {
+	b.AddCylinder(cx, y0, y1, cz, rBot, rTop, segs, true, false)
+	floorY := y0 + wall
+	rFloor := rBot + (rTop-rBot)*wall/(y1-y0) - wall
+	rLip := rTop - wall
+	center := [3]float64{cx, floorY, cz}
+	for i := range segs {
+		a0 := 2.0 * math.Pi * float64(i) / float64(segs)
+		a1 := 2.0 * math.Pi * float64((i+1)%segs) / float64(segs)
+		at := func(r, y, a float64) [3]float64 {
+			return [3]float64{cx + r*math.Cos(a), y, cz + r*math.Sin(a)}
+		}
+		f0, f1 := at(rFloor, floorY, a0), at(rFloor, floorY, a1)
+		l0, l1 := at(rLip, y1, a0), at(rLip, y1, a1)
+		b.AddTri(center, f1, f0, 1.0)
+		b.AddQuad(f0, f1, l1, l0, 1.0)
+		b.AddQuad(l0, l1, at(rTop, y1, a1), at(rTop, y1, a0), 1.0)
+	}
+}
+
 // addCylinderBetween adds a cylinder segment connecting points a and c.
 func (b *snctMeshBuilder) AddCylinderBetween(a, c [3]float64, rA, rC float64, segs int, capA, capC bool) {
 	axis := snctVecSub(c, a)
@@ -1054,7 +1076,7 @@ func BuildSanctuary(opts SanctuaryOptions) (*scenemodel.Built, SanctuaryReport, 
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1178,7 +1200,7 @@ func snctBuildIdolAltar(bs *snctBuilderSet, w, d, h float64, rng *snctRNG) {
 
 	// Ritual chalice / offering bowl resting on the altar slab with glowing rune pool.
 	bs.gold.AddCylinder(0, tableY1+0.075, tableY1+0.18, hd*0.28, 0.14, 0.09, 10, true, true)
-	bs.basalt.AddCylinder(0, tableY1+0.18, tableY1+0.32, hd*0.28, 0.12, 0.24, 12, true, false)
+	bs.basalt.addBowl(0, tableY1+0.18, tableY1+0.32, hd*0.28, 0.12, 0.24, 0.02, 12)
 	bs.gold.AddRing(0, tableY1+0.30, tableY1+0.34, hd*0.28, 0.20, 0.26, 12)
 	bs.water.AddCylinder(0, tableY1+0.27, tableY1+0.31, hd*0.28, 0.20, 0.21, 12, false, true)
 	bs.runeGlow.AddCylinder(0, tableY1+0.24, tableY1+0.27, hd*0.28, 0.11, 0.11, 10, false, true)

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1176,7 +1177,7 @@ func BuildHelipad(opts HelipadOptions) (*scenemodel.Built, HelipadReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1478,11 +1479,13 @@ func hlpdBuildWindsockMast(bs *hlpdBuilderSet, w, d, h float64, rng *hlpdRNG) {
 		bs.galvSteel.AddCylinderBetween([3]float64{dirX * 0.08, swivelY, dirZ * 0.08}, [3]float64{hx, hy, hz}, 0.009, 0.009, 6, true, true)
 	}
 	// Metal throat hoop ring.
+	from := len(bs.aluminum.Idx)
 	bs.aluminum.AddCylinderBetween(
 		[3]float64{hoopCenter[0] - dirX*0.02, hoopCenter[1], hoopCenter[2] - dirZ*0.02},
 		[3]float64{hoopCenter[0] + dirX*0.02, hoopCenter[1], hoopCenter[2] + dirZ*0.02},
 		throatR, throatR, 16, false, false,
 	)
+	authorwinding.Thicken(&bs.aluminum.Pos, &bs.aluminum.Nrm, &bs.aluminum.Uv, &bs.aluminum.Idx, from, 0.012)
 
 	// Five alternating high-visibility orange and white fabric cone segments with gentle wind droop.
 	const stripes = 5
@@ -1505,7 +1508,9 @@ func hlpdBuildWindsockMast(bs *hlpdBuilderSet, w, d, h float64, rng *hlpdRNG) {
 		if i%2 == 1 {
 			dst = &bs.white
 		}
+		from := len(dst.Idx)
 		dst.AddCylinderBetween(p0, p1, r0, r1, 16, false, false)
+		authorwinding.Thicken(&dst.Pos, &dst.Nrm, &dst.Uv, &dst.Idx, from, 0.006)
 	}
 	_ = d
 }

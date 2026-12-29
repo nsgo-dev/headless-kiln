@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1164,7 +1165,7 @@ func BuildShogun(opts ShogunOptions) (*scenemodel.Built, ShogunReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1710,6 +1711,7 @@ func shgnBuildBannerStand(bs *shgnBuilderSet, w, d, h float64, rng *shgnRNG) {
 			// Top & bottom trim bands in gilded gold; main body in clan silk.
 			if r == 0 || r == rows-1 {
 				bs.gold.AddQuad(p00, p10, p11, p01, 1.0)
+				bs.gold.AddQuad(p00, p01, p11, p10, 1.0) // back of the band; unlike the silk, the gilding is single-sided
 			} else {
 				bs.silk.AddQuad(p00, p10, p11, p01, 1.0)
 			}

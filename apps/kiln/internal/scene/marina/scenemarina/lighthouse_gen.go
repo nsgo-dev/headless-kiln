@@ -748,6 +748,18 @@ func (b *LghtMeshBuilder) AddCylinderBetween(a, c [3]float64, rBot, rTop float64
 	}
 }
 
+// addLining adds the inside of a tapered tube from a to c, whose faces look at its axis, and with closeC its end wall at c.
+func (b *LghtMeshBuilder) addLining(a, c [3]float64, rA, rC float64, segs int, closeC bool) {
+	first, firstIdx := len(b.Nrm), len(b.Idx)
+	b.AddCylinderBetween(a, c, rA, rC, segs, false, closeC)
+	for i := first; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIdx; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+	}
+}
+
 func (b *LghtMeshBuilder) AddSphere(center [3]float64, rx, ry, rz float64, stacks, slices int) {
 	if stacks < 3 || slices < 4 {
 		return
@@ -1359,6 +1371,9 @@ func LghtBuildFoghornShed(bs *LghtBuilderSet, w, d, h float64, rng *lghtRNG) {
 		// Brass resonator throat & flared exponential bell.
 		bs.Brass.AddCylinderBetween(pBack, pMid, 0.12, 0.20, 14, true, false)
 		bs.Brass.AddCylinderBetween(pMid, pMouth, 0.20, 0.44, 16, false, false)
+		// Inside of the bell down into the throat; the rolled rim covers the edge of the metal.
+		bs.Brass.addLining(pMouth, pMid, 0.42, 0.18, 16, false)
+		bs.Brass.addLining(pMid, lghtVecAdd(pBack, [3]float64{0, 0, 0.05}), 0.18, 0.10, 16, true)
 		bs.Brass.AddTorus(pMouth, 0.44, 0.036, 18, 6, math.Pi*0.5, 0, 0)
 		// Diagonal iron brace strut supporting horn bell.
 		bs.Iron.AddCylinderBetween([3]float64{hx, hornY - 0.52, hd * 0.96}, [3]float64{hx, hornY - 0.14, hd*0.94 + 0.62}, 0.028, 0.024, 6, true, true)
@@ -1565,6 +1580,7 @@ func LghtBuildLifeboatDavit(bs *LghtBuilderSet, w, d, h float64, rng *lghtRNG) {
 
 	// Tapered double-ended hull built from longitudinal station slices.
 	stations := 8
+	const plankT = 0.025 // thickness of the planking
 	for i := range stations {
 		t0 := float64(i) / float64(stations)
 		t1 := float64(i+1) / float64(stations)
@@ -1592,6 +1608,23 @@ func LghtBuildLifeboatDavit(bs *LghtBuilderSet, w, d, h float64, rng *lghtRNG) {
 				bs.Whitewash.AddQuad(pK1, pK0, pC0, pC1, 1.0)
 				bs.SignalRed.AddQuad(pC1, pC0, pG0, pG1, 1.0)
 			}
+
+			// Inside of the planking and the gunwale that joins it to the outside. The planks twist towards the stems, so each inner quad is split along the same diagonal as its outer one, or it would come through.
+			inset := func(p [3]float64, up float64) [3]float64 {
+				return [3]float64{p[0], p[1] + up, boatZ + side*max(0, math.Abs(p[2]-boatZ)-plankT)}
+			}
+			iK0, iK1 := inset(pK0, plankT), inset(pK1, plankT)
+			iC0, iC1 := inset(pC0, 0), inset(pC1, 0)
+			iG0, iG1 := inset(pG0, 0), inset(pG1, 0)
+			if side > 0 {
+				bs.Whitewash.AddQuad(iK0, iC0, iC1, iK1, 1.0)
+				bs.SignalRed.AddQuad(iC0, iG0, iG1, iC1, 1.0)
+				bs.SignalRed.AddQuad(pG0, pG1, iG1, iG0, 1.0)
+			} else {
+				bs.Whitewash.AddQuad(iK1, iC1, iC0, iK0, 1.0)
+				bs.SignalRed.AddQuad(iC1, iG1, iG0, iC0, 1.0)
+				bs.SignalRed.AddQuad(pG1, pG0, iG0, iG1, 1.0)
+			}
 		}
 		// Hull bottom keel floor.
 		bs.Whitewash.AddQuad(
@@ -1599,6 +1632,14 @@ func LghtBuildLifeboatDavit(bs *LghtBuilderSet, w, d, h float64, rng *lghtRNG) {
 			[3]float64{x1, boatY, boatZ - kw1*0.2},
 			[3]float64{x1, boatY, boatZ + kw1*0.2},
 			[3]float64{x0, boatY, boatZ + kw0*0.2},
+			1.0,
+		)
+		floor0, floor1 := max(0, kw0*0.2-plankT), max(0, kw1*0.2-plankT)
+		bs.Whitewash.AddQuad(
+			[3]float64{x0, boatY + plankT, boatZ + floor0},
+			[3]float64{x1, boatY + plankT, boatZ + floor1},
+			[3]float64{x1, boatY + plankT, boatZ - floor1},
+			[3]float64{x0, boatY + plankT, boatZ - floor0},
 			1.0,
 		)
 	}

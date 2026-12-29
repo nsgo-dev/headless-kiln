@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1081,6 +1082,7 @@ func dyhsAddCourtyardLantern(bs *dyhsBuilderSet, topAnchor [3]float64, dropLen, 
 		{0.018, 0.090},
 	}
 	bs.copper.AddLathe(x, yCap, z, capProf, 14)
+	bs.copper.AddLathe(x, yCap, z, [][2]float64{{0, 0}, {radius * 1.18, 0}}, 14)
 	bs.copper.AddTorus([3]float64{x, yCap, z}, radius*1.12, 0.008, 14, 6, 0, 0, 0)
 	// Bottom finial cup.
 	bs.copper.AddCylinder(x, yBot-0.025, z, radius*0.32, radius*0.92, 0.025, 12, true, true)
@@ -1111,6 +1113,8 @@ func dyhsAddPigmentJar(bs *dyhsBuilderSet, baseCenter [3]float64, radius, height
 		{radius * 0.46, height * 0.99},
 	}
 	bs.glaze.AddLathe(x, y0, z, prof, 14)
+	// The mouth runs on down into the stopper.
+	bs.glaze.AddLathe(x, y0, z, [][2]float64{{radius * 0.46, height * 0.99}, {radius * 0.41, height * 0.96}}, 14)
 	bs.glaze.AddCylinder(x, y0, z, radius*0.58, radius*0.58, 0.008, 12, true, false)
 
 	// Twin terracotta loop handles on shoulder.
@@ -1366,7 +1370,7 @@ func BuildDyehouse(opts DyehouseOptions) (*scenemodel.Built, DyehouseReport, err
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1474,7 +1478,7 @@ func dyhsBuildDyeVat(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) {
 		{innerR * 1.04, wallH},
 		{innerR * 0.98, wallH * 0.92},
 		{innerR * 0.94, wallH * 0.25},
-		{0.02, wallH * 0.25},
+		{0, wallH * 0.25},
 	}
 	bs.masonry.AddLathe(0, plinthH+0.07, 0, vatProf, 18)
 
@@ -1652,7 +1656,7 @@ func dyhsBuildIndigoCauldron(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) 
 	cauldBaseY := hearthH + 0.02
 	cauldH := cauldRimY - cauldBaseY
 	cauldProf := [][2]float64{
-		{0.02, 0.0},
+		{0, 0.0},
 		{cauldR * 0.58, cauldH * 0.06},
 		{cauldR * 0.90, cauldH * 0.28},
 		{cauldR * 1.00, cauldH * 0.56},
@@ -1663,6 +1667,8 @@ func dyhsBuildIndigoCauldron(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) 
 		{cauldR * 0.82, cauldH * 0.35},
 	}
 	bs.copper.AddLathe(0, cauldBaseY, 0, cauldProf, 20)
+	// Inside bottom of the cauldron, under the dye bath.
+	bs.copper.AddLathe(0, cauldBaseY, 0, [][2]float64{{cauldR * 0.82, cauldH * 0.35}, {cauldR * 0.54, cauldH * 0.12}, {0, cauldH * 0.09}}, 20)
 
 	// Twin riveted wrought-iron lifting rings on cauldron sides.
 	for _, side := range []float64{-1, 1} {
@@ -1817,6 +1823,7 @@ func dyhsBuildPigmentBench(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) {
 		{0.09, 0.06},
 	}
 	bs.masonry.AddLathe(mx, tableY, mz, mortarProf, 14)
+	bs.masonry.AddLathe(mx, tableY, mz, [][2]float64{{0.09, 0.06}, {0, 0.055}}, 14)
 	// Ground raw pigment mound inside mortar + tilted pestle.
 	bs.cloth2.AddSphere([3]float64{mx, tableY + 0.09, mz}, 0.095, 0.045, 0.095, 5, 10)
 	bs.masonry.AddCylinderBetween([3]float64{mx - 0.02, tableY + 0.08, mz}, [3]float64{mx + 0.12, tableY + 0.28, mz - 0.06}, 0.024, 0.018, 10, true, true)
@@ -1832,6 +1839,7 @@ func dyhsBuildPigmentBench(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) {
 			{0.105, 0.04},
 		}
 		bs.glaze.AddLathe(bx, tableY, bz, bowlProf, 14)
+		bs.glaze.AddLathe(bx, tableY, bz, [][2]float64{{0.105, 0.04}, {0, 0.032}}, 14)
 		bs.liquid.AddCylinder(bx, tableY+0.072, bz, 0.115, 0.118, 0.016, 14, false, true)
 		if i == 0 {
 			// Copper pigment scoop resting beside bowl.

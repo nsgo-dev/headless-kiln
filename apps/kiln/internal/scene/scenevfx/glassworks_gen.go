@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1178,7 +1179,7 @@ func BuildGlassworks(opts GlassworksOptions) (*scenemodel.Built, GlassworksRepor
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1549,6 +1550,7 @@ func glswBuildMarverTable(bs *glswBuilderSet, w, d, h float64, rng *glswRNG) {
 
 	// Water quench bucket on the front-right of the shelf.
 	bs.iron.AddCylinder(0.32, shelfTop, 0.12, 0.095, 0.115, 0.19, 14, true, false)
+	bs.iron.AddLathe(0.32, shelfTop, 0.12, [][2]float64{{0.115, 0.19}, {0.109, 0.19}, {0.0895, 0.006}, {0, 0.006}}, 14, false, false)
 	bs.cobalt.AddCylinder(0.32, shelfTop+0.14, 0.12, 0.105, 0.105, 0.015, 14, true, true)
 
 	// 4. Side-mounted tool rack bar on the +X edge & tabletop shaping tools.
@@ -1822,6 +1824,7 @@ func glswBuildBlowpipeRack(bs *glswBuilderSet, w, d, h float64, rng *glswRNG) {
 	crockR := min(0.18, halfW*0.26)
 	crockH := 0.42
 	bs.iron.AddCylinder(crockX, 0, 0, crockR*0.92, crockR, crockH, 14, true, false)
+	bs.iron.AddLathe(crockX, 0, 0, [][2]float64{{crockR, crockH}, {crockR - 0.008, crockH}, {crockR*0.92 - 0.008, 0.01}, {0, 0.01}}, 14, false, false)
 	bs.brass.AddTorus([3]float64{crockX, crockH * 0.82, 0}, crockR+0.004, 0.008, 14, 6, 0, 0, 0)
 	bs.brass.AddTorus([3]float64{crockX, crockH * 0.24, 0}, crockR*0.95, 0.008, 14, 6, 0, 0, 0)
 	// Assorted colored cullet chunks heaped inside the crock.

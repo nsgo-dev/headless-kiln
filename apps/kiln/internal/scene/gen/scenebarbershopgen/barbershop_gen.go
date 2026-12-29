@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -654,6 +655,18 @@ func (b *brbrMeshBuilder) AddCylinder(cx, y0, cz, rBot, rTop, height float64, se
 	}
 }
 
+// AddInside adds the inside of an open vessel or band from y0 up: its wall, which faces the axis, and with floor its bottom.
+func (b *brbrMeshBuilder) AddInside(cx, y0, cz, rBot, rTop, height float64, segs int, floor bool) {
+	firstVert, firstIdx := len(b.Nrm), len(b.Idx)
+	b.AddCylinder(cx, y0, cz, rBot, rTop, height, segs, floor, false)
+	for i := firstVert; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIdx; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+	}
+}
+
 func (b *brbrMeshBuilder) AddCylinderBetween(a, c [3]float64, rBot, rTop float64, segs int, capBot, capTop bool) {
 	axis := brbrVecSub(c, a)
 	length := brbrVecLen(axis)
@@ -1146,7 +1159,7 @@ func BuildBarbershop(opts BarbershopOptions) (*scenemodel.Built, BarbershopRepor
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1795,6 +1808,7 @@ func brbrBuildShampooBasin(bs *brbrBuilderSet, w, d, h float64, rng *brbrRNG) {
 	bowlR := min(w*0.36, 0.27)
 	// Outer sculpted ceramic bowl shell (stepped tapered bowl + rim).
 	bs.ceramic.AddCylinder(0, bowlY-0.08, bowlZ, bowlR*0.62, bowlR*0.95, 0.15, 22, true, false)
+	bs.ceramic.AddInside(0, bowlY-0.03, bowlZ, bowlR*0.68, bowlR*0.83, 0.098, 22, false)
 	bs.ceramic.AddFlatRing([3]float64{0, bowlY + 0.08, bowlZ}, bowlR*0.80, bowlR*1.02, 0.032, 22, 0, 0, 0)
 	// Recessed bowl floor & chrome drain strainer.
 	bs.ceramic.AddCylinder(0, bowlY-0.04, bowlZ, bowlR*0.78, bowlR*0.78, 0.02, 20, true, true)

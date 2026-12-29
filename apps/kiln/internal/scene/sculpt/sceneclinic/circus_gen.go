@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -623,6 +624,39 @@ func (b *crcsMeshBuilder) AddCylinderBetween(p0, p1 [3]float64, r0, r1 float64, 
 	}
 }
 
+// addTubeWall adds a tube with a wall: outside it widens from r0 at p0 to r1 at p1, inside it has the radius rIn all along.
+func (b *crcsMeshBuilder) addTubeWall(p0, p1 [3]float64, r0, r1, rIn float64, segs int) {
+	axis := crcsVecSub(p1, p0)
+	length := crcsVecLen(axis)
+	if length < 1e-6 {
+		return
+	}
+	u, v := crcsPerpBasis(crcsVecScale(axis, 1.0/length))
+	at := func(c [3]float64, r float64, i int) [3]float64 {
+		ang := 2.0 * math.Pi * float64(i%segs) / float64(segs)
+		return crcsVecAdd(c, crcsVecAdd(crcsVecScale(u, r*math.Cos(ang)), crcsVecScale(v, r*math.Sin(ang))))
+	}
+	arc := 2.0 * math.Pi * r1 / float64(segs)
+	for i := 0; i < segs; i++ {
+		b.AddQuad(at(p0, r0, i), at(p0, r0, i+1), at(p1, r1, i+1), at(p1, r1, i), arc, length)
+		b.AddQuad(at(p1, r1, i), at(p1, r1, i+1), at(p1, rIn, i+1), at(p1, rIn, i), arc, r1-rIn)
+		b.AddQuad(at(p1, rIn, i), at(p1, rIn, i+1), at(p0, rIn, i+1), at(p0, rIn, i), arc, length)
+		b.AddQuad(at(p0, rIn, i), at(p0, rIn, i+1), at(p0, r0, i+1), at(p0, r0, i), arc, r0-rIn)
+	}
+}
+
+// addBore adds the inside of a round hole: its wall from the floor at p0 to the mouth at p1, and the floor.
+func (b *crcsMeshBuilder) addBore(p0, p1 [3]float64, r0, r1 float64, segs int) {
+	firstVertex, firstIndex := len(b.Nrm), len(b.Idx)
+	b.AddCylinderBetween(p0, p1, r0, r1, segs, true, false)
+	for i := firstVertex; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIndex; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+	}
+}
+
 func (b *crcsMeshBuilder) AddSphere(center [3]float64, radius float64, lonSegs, latSegs int) {
 	if radius <= 1e-5 {
 		return
@@ -713,6 +747,18 @@ func (b *crcsMeshBuilder) AddTorusArc(center [3]float64, majorR, minorR float64,
 			b.AddTri(a, d, e, [2]float64{u0, v0}, [2]float64{u1, v1}, [2]float64{u1, v0})
 		}
 	}
+	if fullLoop {
+		return
+	}
+	first, last := grid[0], grid[majSegs]
+	for j := 1; j+1 < minSegs; j++ {
+		uv := func(j int) [2]float64 {
+			v := 2.0 * math.Pi * float64(j) / float64(minSegs)
+			return [2]float64{0.5 + 0.5*math.Cos(v), 0.5 + 0.5*math.Sin(v)}
+		}
+		b.AddTri(first[0], first[j+1], first[j], uv(0), uv(j+1), uv(j))
+		b.AddTri(last[0], last[j], last[j+1], uv(0), uv(j), uv(j+1))
+	}
 }
 
 func (b *crcsMeshBuilder) ScaleShift(sx, sy, sz, dy float64) {
@@ -792,7 +838,7 @@ func crcsAddSpokedWheel(bs *crcsBuilderSet, ox, oz, yaw float64, cx, cy, cz, rad
 	}
 }
 
-// crcsAddStarEmblem adds a raised 5-point gilded star emblem flush against a vertical surface.
+// crcsAddStarEmblem adds a raised 5-point gilded star emblem flush against a vertical surface, with a flat back for one that stands free.
 func crcsAddStarEmblem(b *crcsMeshBuilder, center, right, up, normal [3]float64, outerR, innerR, depth float64) {
 	front := crcsVecAdd(center, crcsVecScale(normal, depth))
 	pts := make([][3]float64, 10)
@@ -811,6 +857,7 @@ func crcsAddStarEmblem(b *crcsMeshBuilder, center, right, up, normal [3]float64,
 		ni := (i + 1) % 10
 		b.AddTri(front, pts[i], pts[ni], [2]float64{0.5, 0.5}, [2]float64{0.8, 0.2}, [2]float64{0.2, 0.2})
 		b.AddQuad(basePts[i], basePts[ni], pts[ni], pts[i], outerR, depth)
+		b.AddTri(center, basePts[ni], basePts[i], [2]float64{0.5, 0.5}, [2]float64{0.2, 0.2}, [2]float64{0.8, 0.2})
 	}
 }
 
@@ -996,7 +1043,7 @@ func crcsBuildBigTopTent(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 	bs.gildedBrass.AddBox(pt(0, entH+0.43, entZ), [3]float64{entW * 1.24, 0.08, 0.28}, 0, yaw, 0)
 	bs.gildedBrass.AddBox(pt(0, entH-0.06, entZ), [3]float64{entW * 1.24, 0.08, 0.28}, 0, yaw, 0)
 	// Arched pediment above entrance.
-	bs.gildedBrass.AddTorusArc(pt(0, entH+0.44, entZ+0.02), entW*0.34, 0.065, 0, math.Pi, 14, 8, math.Pi*0.5, yaw, 0)
+	bs.gildedBrass.AddTorusArc(pt(0, entH+0.44, entZ+0.02), entW*0.34, 0.065, 0, math.Pi, 14, 8, -math.Pi*0.5, yaw, 0)
 
 	// Glowing carnival marquee bulbs across the entrance header.
 	bulbCount := 9
@@ -1033,12 +1080,14 @@ func crcsBuildCircusRing(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 	}
 
 	// Segmented padded arena curb with front entrance gap on +Z.
+	entranceGap := func(i int) bool {
+		aMid := 2.0 * math.Pi * (float64(i) + 0.5) / float64(segs)
+		return math.Abs(math.Mod(aMid+2*math.Pi, 2*math.Pi)-math.Pi*0.5) < 0.22
+	}
 	for i := 0; i < segs; i++ {
 		a0 := 2.0 * math.Pi * float64(i) / float64(segs)
 		a1 := 2.0 * math.Pi * float64(i+1) / float64(segs)
-		aMid := 0.5 * (a0 + a1)
-		frontDist := math.Abs(math.Mod(aMid+2*math.Pi, 2*math.Pi) - math.Pi*0.5)
-		if frontDist < 0.22 {
+		if entranceGap(i) {
 			continue
 		}
 
@@ -1051,7 +1100,7 @@ func crcsBuildCircusRing(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 		o1b := pt(outerR*ca1, 0, outerR*sa1)
 		o1m := pt(outerR*ca1, baseH, outerR*sa1)
 		o0m := pt(outerR*ca0, baseH, outerR*sa0)
-		bs.timberPole.AddQuad(o0b, o1b, o1m, o0m, 0.8, baseH)
+		bs.timberPole.AddQuad(o1b, o0b, o0m, o1m, 0.8, baseH)
 
 		// Outer & inner curb panels (alternating scarlet/primary canvas and velvet).
 		panel := &bs.canvasPrimary
@@ -1065,16 +1114,21 @@ func crcsBuildCircusRing(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 		i0t := pt(innerR*ca0, curbH, innerR*sa0)
 		i1t := pt(innerR*ca1, curbH, innerR*sa1)
 
-		panel.AddQuad(o0m, o1m, o1t, o0t, 0.9, curbH-baseH)
-		panel.AddQuad(i1b, i0b, i0t, i1t, 0.9, curbH)
+		panel.AddQuad(o1m, o0m, o0t, o1t, 0.9, curbH-baseH)
+		panel.AddQuad(i0b, i1b, i1t, i0t, 0.9, curbH)
 		// Rounded/padded velvet top cap.
-		bs.velvetDrape.AddQuad(o0t, o1t, i1t, i0t, 0.9, outerR-innerR)
+		bs.velvetDrape.AddQuad(o1t, o0t, i0t, i1t, 0.9, outerR-innerR)
+		// The curb ends at the entrance gap; a rib stands at the start of each segment, so only its far end is bare.
+		lastBeforeGap := entranceGap(i+1) && !entranceGap(i)
+		if lastBeforeGap {
+			panel.AddQuad(i1b, o1b, o1t, i1t, outerR-innerR, curbH)
+		}
 
 		// Gilded brass divider rib & molding strips.
 		midR := 0.5 * (outerR + innerR)
 		ribAng := -a0 + yaw
 		bs.gildedBrass.AddBox(pt(midR*ca0, curbH*0.52, midR*sa0), [3]float64{outerR - innerR + 0.05, curbH + 0.04, 0.075}, 0, ribAng, 0)
-		bs.gildedBrass.AddCylinderBetween(pt((outerR+0.015)*ca0, curbH*0.88, (outerR+0.015)*sa0), pt((outerR+0.015)*ca1, curbH*0.88, (outerR+0.015)*sa1), 0.025, 0.025, 6, false, false)
+		bs.gildedBrass.AddCylinderBetween(pt((outerR+0.015)*ca0, curbH*0.88, (outerR+0.015)*sa0), pt((outerR+0.015)*ca1, curbH*0.88, (outerR+0.015)*sa1), 0.025, 0.025, 6, false, lastBeforeGap)
 	}
 
 	// Entrance gateway posts with glowing globe lanterns flanking the +Z opening.
@@ -1141,10 +1195,10 @@ func crcsAddStripedDrum(bs *crcsBuilderSet, ox, oz, yaw float64, cx, y0, cz, rBo
 		p10 := pt(rBot*math.Cos(a1), 0, rBot*math.Sin(a1))
 		p11 := pt(rTop*math.Cos(a1), height, rTop*math.Sin(a1))
 		p01 := pt(rTop*math.Cos(a0), height, rTop*math.Sin(a0))
-		b.AddQuad(p00, p10, p11, p01, 0.5, height)
+		b.AddQuad(p10, p00, p01, p11, 0.5, height)
 		// Top & bottom cap wedges.
-		b.AddTri(pt(0, height, 0), p01, p11, [2]float64{0.5, 0.5}, [2]float64{0.5 + 0.5*math.Cos(a0), 0.5 + 0.5*math.Sin(a0)}, [2]float64{0.5 + 0.5*math.Cos(a1), 0.5 + 0.5*math.Sin(a1)})
-		b.AddTri(pt(0, 0, 0), p10, p00, [2]float64{0.5, 0.5}, [2]float64{0.5 + 0.5*math.Cos(a1), 0.5 + 0.5*math.Sin(a1)}, [2]float64{0.5 + 0.5*math.Cos(a0), 0.5 + 0.5*math.Sin(a0)})
+		b.AddTri(pt(0, height, 0), p11, p01, [2]float64{0.5, 0.5}, [2]float64{0.5 + 0.5*math.Cos(a1), 0.5 + 0.5*math.Sin(a1)}, [2]float64{0.5 + 0.5*math.Cos(a0), 0.5 + 0.5*math.Sin(a0)})
+		b.AddTri(pt(0, 0, 0), p00, p10, [2]float64{0.5, 0.5}, [2]float64{0.5 + 0.5*math.Cos(a0), 0.5 + 0.5*math.Sin(a0)}, [2]float64{0.5 + 0.5*math.Cos(a1), 0.5 + 0.5*math.Sin(a1)})
 	}
 }
 
@@ -1381,7 +1435,7 @@ func crcsBuildCannonProp(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 
 	// Inner dark bore lining near the muzzle.
 	boreStart := pt(0, trunnionY+dir[1]*(muzzleOff-0.55), trunnionZ+dir[2]*(muzzleOff-0.55))
-	bs.darkIron.AddCylinderBetween(boreStart, muzzlePt, muzzleR*0.78, muzzleR*0.80, 16, true, false)
+	bs.darkIron.addBore(boreStart, muzzlePt, muzzleR*0.78, muzzleR*0.80, 20)
 
 	// Flared gilded brass muzzle ring and decorative reinforcement bands along the barrel.
 	for _, frac := range []float64{0.04, 0.32, 0.62, 0.90} {
@@ -1390,12 +1444,12 @@ func crcsBuildCannonProp(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng *
 		r := breechR + (muzzleR-breechR)*frac + 0.028
 		p0 := pt(0, trunnionY+dir[1]*off0, trunnionZ+dir[2]*off0)
 		p1 := pt(0, trunnionY+dir[1]*off1, trunnionZ+dir[2]*off1)
-		bs.gildedBrass.AddCylinderBetween(p0, p1, r, r, 20, true, true)
+		bs.gildedBrass.addTubeWall(p0, p1, r, r, muzzleR*0.90, 20)
 	}
-	// Flared muzzle lip.
+	// Flared muzzle lip, a ring around the mouth of the bore.
 	lip0 := pt(0, trunnionY+dir[1]*(muzzleOff-0.14), trunnionZ+dir[2]*(muzzleOff-0.14))
 	lip1 := pt(0, trunnionY+dir[1]*(muzzleOff+0.08), trunnionZ+dir[2]*(muzzleOff+0.08))
-	bs.gildedBrass.AddCylinderBetween(lip0, lip1, muzzleR*1.08, muzzleR*1.28, 20, true, true)
+	bs.gildedBrass.addTubeWall(lip0, lip1, muzzleR*1.08, muzzleR*1.28, muzzleR*0.80, 20)
 
 	// Cascabel breech dome & gilded pommel sphere.
 	bs.gildedBrass.AddSphere(breechPt, breechR*0.92, 14, 10)
@@ -1599,8 +1653,8 @@ func crcsBuildPerformerPedestal(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64
 	}
 
 	// Ornate overhead brass hoop arch spanning above the pedestal.
-	bs.gildedBrass.AddTorusArc(pt(0, archCenterY, 0), archR, 0.042, 0, math.Pi, 22, 8, math.Pi*0.5, yaw, 0)
-	bs.gildedBrass.AddTorusArc(pt(0, archCenterY, 0), archR*0.86, 0.018, 0.08, math.Pi-0.08, 18, 6, math.Pi*0.5, yaw, 0)
+	bs.gildedBrass.AddTorusArc(pt(0, archCenterY, 0), archR, 0.042, 0, math.Pi, 22, 8, -math.Pi*0.5, yaw, 0)
+	bs.gildedBrass.AddTorusArc(pt(0, archCenterY, 0), archR*0.86, 0.018, 0.08, math.Pi-0.08, 18, 6, -math.Pi*0.5, yaw, 0)
 
 	// Glowing star bulbs studded around the brass hoop arch.
 	bulbs := 7
@@ -1675,7 +1729,7 @@ func crcsBuildSpotlightStand(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, r
 
 	// Gilded front lens bezel & glowing Fresnel lens face.
 	bezelFront := pt(0, lampY+fwd[1]*0.32, fwd[2]*0.32)
-	bs.gildedBrass.AddCylinderBetween(frontPt, bezelFront, lampR*1.08, lampR*1.12, 18, true, false)
+	bs.gildedBrass.addTubeWall(frontPt, bezelFront, lampR*1.08, lampR*1.12, lampR*0.96, 18)
 	lensBack := pt(0, lampY+fwd[1]*0.27, fwd[2]*0.27)
 	lensFront := pt(0, lampY+fwd[1]*0.31, fwd[2]*0.31)
 	bs.spotlightLens.AddCylinderBetween(lensBack, lensFront, lampR*0.90, lampR*0.86, 18, false, true)
@@ -1727,7 +1781,7 @@ func crcsBuildCircusGround(bs *crcsBuilderSet, w, d, h float64, rng *crcsRNG) {
 			[2]float64{0.5 + 0.5*math.Cos(a0), 0.5 + 0.5*math.Sin(a0)})
 		b0 := [3]float64{apronR * math.Cos(a0), 0.0, apronR * math.Sin(a0)}
 		b1 := [3]float64{apronR * math.Cos(a1), 0.0, apronR * math.Sin(a1)}
-		bs.sawdust.AddQuad(b0, b1, p1, p0, 1.0, 0.04)
+		bs.sawdust.AddQuad(b1, b0, p0, p1, 1.0, 0.04)
 	}
 
 	// 1. Central circus ring.
@@ -1939,7 +1993,7 @@ func BuildCircus(opts CircusOptions) (*scenemodel.Built, CircusReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

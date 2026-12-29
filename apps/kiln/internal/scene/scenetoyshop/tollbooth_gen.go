@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1143,7 +1144,7 @@ func BuildTollbooth(opts TollboothOptions) (*scenemodel.Built, TollboothReport, 
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1526,8 +1527,12 @@ func tlbtBuildPaymentKiosk(bs *tlbtBuilderSet, w, d, h float64, rng *tlbtRNG) {
 
 	// Protruding highway coin-catch basket hopper on the driver side (+Z lower front).
 	basketY := baseH + cabH*0.18 + rng.RangeF(-0.02, 0.02)
+	fromYellow, fromBlack := len(bs.yellow.Idx), len(bs.blackSteel.Idx)
 	bs.yellow.AddCylinder(0, basketY, faceZ+0.18, 0.12, 0.24, 0.24, 14, true, false)
 	bs.blackSteel.AddCylinder(0, basketY+0.02, faceZ+0.18, 0.10, 0.21, 0.21, 14, true, false)
+	// The yellow wall reaches the black lining, so no gap shows between them at the rim.
+	authorwinding.Thicken(&bs.yellow.Pos, &bs.yellow.Nrm, &bs.yellow.Uv, &bs.yellow.Idx, fromYellow, 0.027)
+	authorwinding.Thicken(&bs.blackSteel.Pos, &bs.blackSteel.Nrm, &bs.blackSteel.Uv, &bs.blackSteel.Idx, fromBlack, 0.014)
 	bs.blackSteel.AddBox(-0.10, basketY-0.06, faceZ-0.02, 0.10, basketY+0.06, faceZ+0.20)
 }
 

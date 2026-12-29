@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -1361,6 +1362,14 @@ func clsmAddWheelX(bs *clsmBuilders, cx, cy, cz, radius, tireW float64, spokes i
 			[3]float64{x0, cy + rTire*s1, cz + rTire*c1}, [3]float64{x1, cy + rTire*s1, cz + rTire*c1},
 			[3]float64{0, sm, cm},
 		)
+		// Its sides close the gap down to the oak rim.
+		for _, x := range []float64{x0, x1} {
+			bs.burnishedBronze.AddQuad(
+				[3]float64{x, cy + radius*s0, cz + radius*c0}, [3]float64{x, cy + rTire*s0, cz + rTire*c0},
+				[3]float64{x, cy + rTire*s1, cz + rTire*c1}, [3]float64{x, cy + radius*s1, cz + radius*c1},
+				[3]float64{x - cx, 0, 0},
+			)
+		}
 	}
 
 	// Bronze hub & cap.
@@ -1848,7 +1857,7 @@ func BuildColosseum(opts ColosseumOptions) (*scenemodel.Built, ColosseumReport, 
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

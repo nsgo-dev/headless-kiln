@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1688,7 +1689,7 @@ func BuildStarship(spec StarshipSpec) (*sceneclothedit1.Scene, StarshipStats, er
 			Positions: slot.Pos,
 			Normals:   slot.Nrm,
 			UVs:       slot.Uv,
-			Indices:   slot.Idx,
+			Indices:   authorwinding.FaceOutward(slot.Pos, slot.Nrm, slot.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

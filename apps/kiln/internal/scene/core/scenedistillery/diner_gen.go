@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1753,8 +1754,11 @@ func dinrBuildPatioTable(bs *dinrBuilderSet, w, d, h float64, rng *dinrRNG) {
 		// Hanging valance flap around canopy edge
 		v0 := [3]float64{p0[0], canopyEdgeY - valanceDrop, p0[2]}
 		v1 := [3]float64{p1[0], canopyEdgeY - valanceDrop, p1[2]}
-		target.AddQuad(p1, p0, v0, v1, [2]float64{1, 1}, [2]float64{0, 1}, [2]float64{0, 0}, [2]float64{1, 0})
-		target.AddQuad(p0In, p1In, [3]float64{p1In[0], canopyEdgeY - valanceDrop, p1In[2]}, [3]float64{p0In[0], canopyEdgeY - valanceDrop, p0In[2]}, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{1, 0}, [2]float64{0, 0})
+		v0In := [3]float64{p0In[0], canopyEdgeY - valanceDrop, p0In[2]}
+		v1In := [3]float64{p1In[0], canopyEdgeY - valanceDrop, p1In[2]}
+		target.AddQuad(p0, p1, v1, v0, [2]float64{0, 1}, [2]float64{1, 1}, [2]float64{1, 0}, [2]float64{0, 0})
+		target.AddQuad(p1In, p0In, v0In, v1In, [2]float64{1, 1}, [2]float64{0, 1}, [2]float64{0, 0}, [2]float64{1, 0})
+		target.AddQuad(v0, v1, v1In, v0In, [2]float64{0, 0.1}, [2]float64{1, 0.1}, [2]float64{1, 0}, [2]float64{0, 0})
 
 		// Chrome rib struts under canopy
 		bs.chrome.AddCylinder([3]float64{0, canopyEdgeY - 0.14, 0}, [3]float64{canopyR * 0.52 * math.Cos(a0), 0.5 * (canopyTopY + canopyEdgeY), canopyR * 0.52 * math.Sin(a0)}, 0.007, 0.006, 6, false, false)
@@ -2030,7 +2034,7 @@ func BuildDiner(opts DinerOptions) (*scenemodel.Built, DinerReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -696,6 +697,18 @@ func (b *bxngMeshBuilder) AddCylinder(cx, y0, cz, rBot, rTop, height float64, se
 	}
 }
 
+// addBucketInside adds the inner wall and the floor of a round bucket that is open at the top.
+func (b *bxngMeshBuilder) addBucketInside(cx, y0, cz, rBot, rTop, height float64, segs int) {
+	firstVertex, firstIndex := len(b.Nrm), len(b.Idx)
+	b.AddCylinder(cx, y0, cz, rBot, rTop, height, segs, true, false)
+	for i := firstVertex; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIndex; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+	}
+}
+
 func (b *bxngMeshBuilder) AddCylinderBetween(a, c [3]float64, rBot, rTop float64, segs int, capBot, capTop bool) {
 	axis := bxngVecSub(c, a)
 	length := bxngVecLen(axis)
@@ -1111,7 +1124,7 @@ func BuildBoxing(opts BoxingOptions) (*scenemodel.Built, BoxingReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1773,7 +1786,7 @@ func bxngBuildCornerStool(bs *bxngBuilderSet, w, d, h float64, rng *bxngRNG) {
 	bktX := 0.25
 	bktZ := 0.12
 	bs.chrome.AddCylinder(bktX, 0.0, bktZ, 0.125, 0.165, 0.32, 18, true, false)
-	bs.steel.AddCylinder(bktX, 0.02, bktZ, 0.118, 0.156, 0.29, 16, true, false)
+	bs.steel.addBucketInside(bktX, 0.02, bktZ, 0.118, 0.156, 0.29, 16)
 	bs.chrome.AddTorus([3]float64{bktX, 0.32, bktZ}, 0.165, 0.012, 18, 6, 0, 0, 0)
 	// Wire bail handle resting along the rim.
 	bs.chrome.AddCylinderBetween([3]float64{bktX - 0.165, 0.30, bktZ}, [3]float64{bktX - 0.14, 0.44, bktZ - 0.06}, 0.007, 0.007, 6, true, true)

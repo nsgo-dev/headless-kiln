@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1227,7 +1228,7 @@ func BuildOutpost(opts OutpostOptions) (*scenemodel.Built, OutpostReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1717,6 +1718,7 @@ func outpBuildHydroPod(bs *outpBuilderSet, w, d, h float64, rng *outpRNG) {
 
 	// Front (+Z) and rear (-Z) solid bulkhead end-walls with maintenance airlock door and HVAC.
 	for _, endZ := range []float64{vaultZ0, vaultZ1} {
+		from := len(bs.ceramic.Idx)
 		for i := range archSegs {
 			a0 := math.Pi * float64(i) / float64(archSegs)
 			a1 := math.Pi * float64(i+1) / float64(archSegs)
@@ -1729,6 +1731,7 @@ func outpBuildHydroPod(bs *outpBuilderSet, w, d, h float64, rng *outpRNG) {
 				bs.ceramic.AddTri(c, [3]float64{x1, y1, endZ}, [3]float64{x0, y0, endZ}, 1.0)
 			}
 		}
+		authorwinding.Thicken(&bs.ceramic.Pos, &bs.ceramic.Nrm, &bs.ceramic.Uv, &bs.ceramic.Idx, from, 0.05)
 	}
 	// Front maintenance hatch + status indicator
 	bs.titanium.AddBox(-0.56, baseH+0.02, vaultZ1-0.04, 0.56, baseH+1.66, vaultZ1+0.12)

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -630,14 +631,15 @@ func (b *arcadMeshBuilder) addArchSolid(cx, cy, z0, z1, rx, ry float64, segs int
 	cBack := [3]float64{cx, cy, z0}
 	for i := range segs {
 		// Outer rim
-		b.AddQuad(back[i], front[i], front[i+1], back[i+1], 1.0)
+		b.AddQuad(front[i], back[i], back[i+1], front[i+1], 1.0)
 		// Front face (+Z)
 		b.AddTri(cFront, front[i], front[i+1], 1.0)
 		// Back face (-Z)
 		b.AddTri(cBack, back[i+1], back[i], 1.0)
 	}
-	// Flat bottom cap (-Y)
-	b.AddQuad(back[segs], front[segs], front[0], back[0], 1.0)
+	// Flat bottom cap (-Y), in two halves that share the corners of the front and back fans.
+	b.AddQuad(back[segs], cBack, cFront, front[segs], 1.0)
+	b.AddQuad(cBack, back[0], front[0], cFront, 1.0)
 }
 
 // addTubePath sweeps a segmented cylinder tube along a polyline of 3D points.
@@ -889,7 +891,7 @@ func BuildArcade(spec ArcadeSpec) (*sceneclothedit1.Scene, ArcadeStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

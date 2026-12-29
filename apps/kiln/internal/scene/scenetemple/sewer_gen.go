@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
@@ -1041,6 +1042,24 @@ func sewerBuildTunnelCorner(sb *sewerBuilders, spec sewerResolvedSpec, rng *rand
 				sewerVec2(float64(i), float64(j)), sewerVec2(float64(i+1), float64(j)),
 				sewerVec2(float64(i+1), float64(j+1)), sewerVec2(float64(i), float64(j+1)),
 			)
+
+			// Cut faces of the vault at the entry and the exit.
+			if i == 0 {
+				sb.masonry.AddQuad(
+					sewerVec3(ix00, iy0, iz00), sewerVec3(ox00, oy0, oz00),
+					sewerVec3(ox01, oy1, oz01), sewerVec3(ix01, iy1, iz01),
+					sewerVec2(innerHW*c0, iy0), sewerVec2(outerHW*c0, oy0),
+					sewerVec2(outerHW*c1, oy1), sewerVec2(innerHW*c1, iy1),
+				)
+			}
+			if i == arcSegs-1 {
+				sb.masonry.AddQuad(
+					sewerVec3(ox10, oy0, oz10), sewerVec3(ix10, iy0, iz10),
+					sewerVec3(ix11, iy1, iz11), sewerVec3(ox11, oy1, oz11),
+					sewerVec2(outerHW*c0, oy0), sewerVec2(innerHW*c0, iy0),
+					sewerVec2(innerHW*c1, iy1), sewerVec2(outerHW*c1, oy1),
+				)
+			}
 		}
 	}
 
@@ -1073,10 +1092,10 @@ func sewerBuildTunnelCorner(sb *sewerBuilders, spec sewerResolvedSpec, rng *rand
 			dy0 := 0.01 * math.Sin(float64(i)*0.9+phase)
 			dy1 := 0.01 * math.Sin(float64(i+1)*0.9+phase)
 			sb.water.AddQuad(
-				sewerVec3(xa0, waterY+dy0, za0), sewerVec3(xa1, waterY+dy1, za1),
-				sewerVec3(xb1, waterY+dy1, zb1), sewerVec3(xb0, waterY+dy0, zb0),
-				sewerVec2(0, float64(i)), sewerVec2(0, float64(i+1)),
-				sewerVec2(1, float64(i+1)), sewerVec2(1, float64(i)),
+				sewerVec3(xb0, waterY+dy0, zb0), sewerVec3(xb1, waterY+dy1, zb1),
+				sewerVec3(xa1, waterY+dy1, za1), sewerVec3(xa0, waterY+dy0, za0),
+				sewerVec2(1, float64(i)), sewerVec2(1, float64(i+1)),
+				sewerVec2(0, float64(i+1)), sewerVec2(0, float64(i)),
 			)
 		}
 	}
@@ -1464,36 +1483,53 @@ func sewerBuildManholeShaft(sb *sewerBuilders, spec sewerResolvedSpec, rng *rand
 	// Vertical cylindrical brick shaft built in angular segments, leaving a lower arched access portal on +Z.
 	segs := 16
 	portalTopY := math.Min(collarY-0.4, 2.05)
+	// The segments that face the +Z portal opening start above it.
+	inPortal := func(i int) bool {
+		return math.Sin(2*math.Pi*(float64(i)+0.5)/float64(segs)) > 0.72
+	}
 	for i := range segs {
 		a0 := 2 * math.Pi * float64(i) / float64(segs)
 		a1 := 2 * math.Pi * float64(i+1) / float64(segs)
-		am := 0.5 * (a0 + a1)
-		// Check if segment faces +Z portal opening (sin(am) > 0.72).
 		startY := baseY
-		if math.Sin(am) > 0.72 {
+		if inPortal(i) {
 			startY = portalTopY
 		}
 		c0, s0 := math.Cos(a0), math.Sin(a0)
 		c1, s1 := math.Cos(a1), math.Sin(a1)
 		// Inner wall face.
 		sb.masonry.AddQuad(
-			sewerVec3(innerR*c0, startY, innerR*s0), sewerVec3(innerR*c0, collarY, innerR*s0),
-			sewerVec3(innerR*c1, collarY, innerR*s1), sewerVec3(innerR*c1, startY, innerR*s1),
-			sewerVec2(0, startY), sewerVec2(0, collarY), sewerVec2(0.5, collarY), sewerVec2(0.5, startY),
+			sewerVec3(innerR*c0, startY, innerR*s0), sewerVec3(innerR*c1, startY, innerR*s1),
+			sewerVec3(innerR*c1, collarY, innerR*s1), sewerVec3(innerR*c0, collarY, innerR*s0),
+			sewerVec2(0, startY), sewerVec2(0.5, startY), sewerVec2(0.5, collarY), sewerVec2(0, collarY),
 		)
 		// Outer wall face.
 		sb.masonry.AddQuad(
-			sewerVec3(outerR*c0, startY, outerR*s0), sewerVec3(outerR*c1, startY, outerR*s1),
-			sewerVec3(outerR*c1, collarY, outerR*s1), sewerVec3(outerR*c0, collarY, outerR*s0),
-			sewerVec2(0, startY), sewerVec2(0.5, startY), sewerVec2(0.5, collarY), sewerVec2(0, collarY),
+			sewerVec3(outerR*c0, startY, outerR*s0), sewerVec3(outerR*c0, collarY, outerR*s0),
+			sewerVec3(outerR*c1, collarY, outerR*s1), sewerVec3(outerR*c1, startY, outerR*s1),
+			sewerVec2(0, startY), sewerVec2(0, collarY), sewerVec2(0.5, collarY), sewerVec2(0.5, startY),
 		)
 		// Portal soffit underside if raised.
 		if startY > baseY+0.01 {
 			sb.trim.AddQuad(
-				sewerVec3(innerR*c0, startY, innerR*s0), sewerVec3(innerR*c1, startY, innerR*s1),
-				sewerVec3(outerR*c1, startY, outerR*s1), sewerVec3(outerR*c0, startY, outerR*s0),
-				sewerVec2(0, 0), sewerVec2(0.5, 0), sewerVec2(0.5, wallT), sewerVec2(0, wallT),
+				sewerVec3(innerR*c0, startY, innerR*s0), sewerVec3(outerR*c0, startY, outerR*s0),
+				sewerVec3(outerR*c1, startY, outerR*s1), sewerVec3(innerR*c1, startY, innerR*s1),
+				sewerVec2(0, 0), sewerVec2(0, wallT), sewerVec2(0.5, wallT), sewerVec2(0.5, 0),
 			)
+			// Jambs, the cut faces of the wall on both sides of the portal.
+			if !inPortal(i - 1) {
+				sb.masonry.AddQuad(
+					sewerVec3(innerR*c0, baseY, innerR*s0), sewerVec3(outerR*c0, baseY, outerR*s0),
+					sewerVec3(outerR*c0, startY, outerR*s0), sewerVec3(innerR*c0, startY, innerR*s0),
+					sewerVec2(0, baseY), sewerVec2(wallT, baseY), sewerVec2(wallT, startY), sewerVec2(0, startY),
+				)
+			}
+			if !inPortal(i + 1) {
+				sb.masonry.AddQuad(
+					sewerVec3(outerR*c1, baseY, outerR*s1), sewerVec3(innerR*c1, baseY, innerR*s1),
+					sewerVec3(innerR*c1, startY, innerR*s1), sewerVec3(outerR*c1, startY, outerR*s1),
+					sewerVec2(0, baseY), sewerVec2(wallT, baseY), sewerVec2(wallT, startY), sewerVec2(0, startY),
+				)
+			}
 		}
 	}
 
@@ -1510,15 +1546,21 @@ func sewerBuildManholeShaft(sb *sewerBuilders, spec sewerResolvedSpec, rng *rand
 		c1, s1 := math.Cos(a1), math.Sin(a1)
 		// Outer tapered cone.
 		sb.masonry.AddQuad(
-			sewerVec3(outerR*c0, collarY, outerR*s0), sewerVec3(outerR*c1, collarY, outerR*s1),
-			sewerVec3(neckOutR*c1, h-0.10, neckOutR*s1), sewerVec3(neckOutR*c0, h-0.10, neckOutR*s0),
-			sewerVec2(0, 0), sewerVec2(0.5, 0), sewerVec2(0.5, 0.4), sewerVec2(0, 0.4),
+			sewerVec3(outerR*c0, collarY, outerR*s0), sewerVec3(neckOutR*c0, h-0.10, neckOutR*s0),
+			sewerVec3(neckOutR*c1, h-0.10, neckOutR*s1), sewerVec3(outerR*c1, collarY, outerR*s1),
+			sewerVec2(0, 0), sewerVec2(0, 0.4), sewerVec2(0.5, 0.4), sewerVec2(0.5, 0),
 		)
 		// Inner tapered cone.
 		sb.masonry.AddQuad(
-			sewerVec3(innerR*c0, collarY, innerR*s0), sewerVec3(neckInR*c0, h-0.10, neckInR*s0),
-			sewerVec3(neckInR*c1, h-0.10, neckInR*s1), sewerVec3(innerR*c1, collarY, innerR*s1),
-			sewerVec2(0, 0), sewerVec2(0, 0.4), sewerVec2(0.5, 0.4), sewerVec2(0.5, 0),
+			sewerVec3(innerR*c0, collarY, innerR*s0), sewerVec3(innerR*c1, collarY, innerR*s1),
+			sewerVec3(neckInR*c1, h-0.10, neckInR*s1), sewerVec3(neckInR*c0, h-0.10, neckInR*s0),
+			sewerVec2(0, 0), sewerVec2(0.5, 0), sewerVec2(0.5, 0.4), sewerVec2(0, 0.4),
+		)
+		// Top of the neck, on which the manhole ring lies.
+		sb.masonry.AddQuad(
+			sewerVec3(neckInR*c0, h-0.10, neckInR*s0), sewerVec3(neckInR*c1, h-0.10, neckInR*s1),
+			sewerVec3(neckOutR*c1, h-0.10, neckOutR*s1), sewerVec3(neckOutR*c0, h-0.10, neckOutR*s0),
+			sewerVec2(0, 0), sewerVec2(0.5, 0), sewerVec2(0.5, neckOutR-neckInR), sewerVec2(0, neckOutR-neckInR),
 		)
 	}
 
@@ -1760,7 +1802,7 @@ func BuildSewer(spec SewerSpec) (*sceneclothedit1.Scene, SewerStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

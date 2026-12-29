@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -997,7 +998,7 @@ func BuildSkateparkKit(opts SkateparkOptions) (*scenemodel.Built, SkateparkRepor
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1549,6 +1550,14 @@ func sktpBuildBowlCorner(bs *sktpBuilderSet, w, d, h float64, rng *sktpRNG) {
 		out0[1] = h
 		out1[1] = h
 		bs.concrete.addOrientedQuad(lip0, lip1, out1, out0, [3]float64{0, 1, 0}, 1.0)
+
+		// Ends of the deck block between the lip and the outer wall, beside the end-caps of the transition.
+		if i == 0 {
+			bs.concrete.addOrientedQuad([3]float64{lip0[0], floorH, lip0[2]}, [3]float64{out0[0], floorH, out0[2]}, out0, lip0, [3]float64{0, 0, 1}, 1.0)
+		}
+		if i == thetaSegs-1 {
+			bs.concrete.addOrientedQuad([3]float64{lip1[0], floorH, lip1[2]}, [3]float64{out1[0], floorH, out1[2]}, out1, lip1, [3]float64{1, 0, 0}, 1.0)
+		}
 
 		// Outer vertical perimeter wall down to y=0.
 		out0B := [3]float64{out0[0], 0, out0[2]}

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -1591,11 +1592,13 @@ func gstaBuildOilDrumRack(bs *gstaBuilderSet, ox, oz, yaw, w, d, h float64, rng 
 		gstaLocalPt(ox, oz, yaw, funX, drumBaseY+drumH+0.06, funZ),
 		0.024, 0.024, 10, true, true,
 	)
+	from := len(bs.brushedChrome.Idx)
 	bs.brushedChrome.AddCylinderBetween(
 		gstaLocalPt(ox, oz, yaw, funX, drumBaseY+drumH+0.06, funZ),
 		gstaLocalPt(ox, oz, yaw, funX, drumBaseY+drumH+0.24, funZ),
 		0.024, 0.135, 14, false, false,
 	)
+	authorwinding.Thicken(&bs.brushedChrome.Pos, &bs.brushedChrome.Nrm, &bs.brushedChrome.Uv, &bs.brushedChrome.Idx, from, 0.006)
 
 	// Steel drip pan & small yellow oil can on the front corner of the grate.
 	bs.darkSteel.AddBox(gstaLocalPt(ox, oz, yaw, -w*0.28, grateY+0.04, d*0.28), [3]float64{0.34, 0.06, 0.28}, 0, yaw, 0)
@@ -1801,7 +1804,7 @@ func BuildGasstation(opts GasstationOptions) (*scenemodel.Built, GasstationRepor
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1096,6 +1097,9 @@ func flrsAddFlowerBucket(bs *flrsBuilderSet, cx, y0, cz, scale float64, kind int
 		{rTop * 0.96, bh - 0.022*scale},
 		{rTop * 1.04, bh - 0.010*scale},
 		{rTop, bh},
+		{rTop * 0.95, bh},
+		{rTop * 0.87, bh * 0.73},
+		{0, bh * 0.73},
 	}, 14, true, false)
 	// Decorative mid-body bead ring and twin brass/zinc ear handles.
 	bs.zinc.AddTorus([3]float64{cx, y0 + bh*0.64, cz}, rBot+(rTop-rBot)*0.64, 0.005*scale, 14, 5, 0, 0, 0)
@@ -1138,6 +1142,9 @@ func flrsAddCeramicVase(bs *flrsBuilderSet, cx, y0, cz, scale float64, primaryKi
 		{0.096 * scale, 0.12 * scale},
 		{0.054 * scale, 0.20 * scale},
 		{0.068 * scale, vh},
+		{0.062 * scale, vh},
+		{0.051 * scale, vh * 0.83},
+		{0, vh * 0.83},
 	}, 14, true, false)
 	bs.slate.AddCylinder(cx, y0+vh*0.82, cz, 0.050*scale, 0.050*scale, 0.010*scale, 10, false, true)
 
@@ -1442,7 +1449,7 @@ func BuildFloristry(opts FloristryOptions) (*scenemodel.Built, FloristryReport, 
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1774,6 +1781,7 @@ func flrsBuildWrappingCounter(bs *flrsBuilderSet, w, d, h float64, rng *flrsRNG)
 	bs.brass.AddCylinderBetween([3]float64{lampX, armTopY, lampZ}, [3]float64{lampX, armTopY, lampZ + 0.28}, 0.010, 0.010, 8, true, true)
 	// Conical brass shade + glowing warm LED bulb.
 	bs.brass.AddCylinder(lampX, armTopY-0.095, lampZ+0.28, 0.095, 0.026, 0.095, 14, false, true)
+	bs.brass.AddLathe(lampX, armTopY-0.095, lampZ+0.28, [][2]float64{{0, 0.088}, {0.020, 0.088}, {0.090, 0}, {0.095, 0}}, 14, false, false)
 	bs.warmLED.AddSphere([3]float64{lampX, armTopY - 0.082, lampZ + 0.28}, 0.038, 0.032, 0.038, 6, 10)
 }
 
@@ -2146,6 +2154,7 @@ func flrsBuildFloristBoutique(bs *flrsBuilderSet, w, d, h float64, rng *flrsRNG)
 	bs.brass.AddBox(-halfW+0.40, h-0.26, -0.40, halfW-0.40, h-0.22, -0.34)
 	for _, lx := range []float64{-2.2, 0.0, 2.2} {
 		bs.brass.AddCylinder(lx, h-0.42, -0.37, 0.08, 0.03, 0.16, 12, false, true)
+		bs.brass.AddLathe(lx, h-0.42, -0.37, [][2]float64{{0, 0.15}, {0.025, 0.15}, {0.075, 0}, {0.08, 0}}, 12, false, false)
 		bs.warmLED.AddSphere([3]float64{lx, h - 0.40, -0.37}, 0.045, 0.036, 0.045, 6, 10)
 	}
 

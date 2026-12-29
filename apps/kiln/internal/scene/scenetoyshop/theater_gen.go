@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -597,6 +598,18 @@ func (b *thtrMeshBuilder) AddCylinderBetween(p0, p1 [3]float64, r0, r1 float64, 
 			j := (i + 1) % segs
 			b.AddTri(p1, ring1[i], ring1[j], [2]float64{0.5, 0.5}, [2]float64{0, 1}, [2]float64{1, 1})
 		}
+	}
+}
+
+// addTubeInside adds the inner side of a tube from p0 to p1 that is open at both ends.
+func (b *thtrMeshBuilder) addTubeInside(p0, p1 [3]float64, r0, r1 float64, segs int) {
+	firstVertex, firstIndex := len(b.Nrm), len(b.Idx)
+	b.AddCylinderBetween(p0, p1, r0, r1, segs, false, false)
+	for i := firstVertex; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIndex; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
 	}
 }
 
@@ -1375,6 +1388,7 @@ func thtrBuildProjectorBooth(bs *thtrBuilderSet, ox, oz, w, d, h float64, rng *t
 	bs.lensGlass.AddCylinderBetween([3]float64{ox, lampY + 0.02, lensZ1 - 0.01}, [3]float64{ox, lampY + 0.02, lensZ1 + 0.02}, 0.062, 0.062, 14, false, true)
 	// Glowing projector lens aperture & crisp short projection cone.
 	bs.accentGlow.AddCylinderBetween([3]float64{ox, lampY + 0.02, lensZ1 + 0.015}, [3]float64{ox, lampY + 0.02, lensZ1 + 0.36}, 0.056, 0.22, 16, false, false)
+	bs.accentGlow.addTubeInside([3]float64{ox, lampY + 0.02, lensZ1 + 0.015}, [3]float64{ox, lampY + 0.02, lensZ1 + 0.36}, 0.056, 0.22, 16)
 	bs.bulbGlow.AddSphere([3]float64{ox, lampY + 0.02, lensZ1 + 0.01}, 0.054, 0.054, 0.025, 6, 10)
 }
 
@@ -1621,7 +1635,7 @@ func BuildTheater(opts TheaterOptions) (*scenemodel.Built, TheaterReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

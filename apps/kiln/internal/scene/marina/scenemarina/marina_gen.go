@@ -987,6 +987,14 @@ func MrnaBuildFishingTrawler(bs *MrnaBuilderSet, w, d, h float64, rng *mrnaRNG) 
 		}
 	}
 
+	const (
+		bulwarkH = 0.28
+		railW    = 0.08 // from the gunwale in to the inner face of the bulwark
+	)
+	// The inner face of the bulwark runs from the rail down to the deck, or past its edge where the deck is wider. At the bow the two sides meet.
+	bulwarkTop := func(s station) float64 { return math.Max(0, s.wGunw-railW) }
+	bulwarkFoot := func(s station) float64 { return math.Min(bulwarkTop(s), s.wGunw*0.94) }
+
 	// Loft outer hull strips (keel->chine in darkPiling anti-fouling, chine->gunwale in hullPaint).
 	for i := range hullStations {
 		a, b := st[i], st[i+1]
@@ -1004,43 +1012,46 @@ func MrnaBuildFishingTrawler(bs *MrnaBuilderSet, w, d, h float64, rng *mrnaRNG) 
 			cB := [3]float64{side * b.wChine, b.yChine, b.z}
 			kB := [3]float64{side * b.wKeel, b.yKeel, b.z}
 			if side > 0 {
-				n := mrnaCross3(mrnaSub3(kB, kA), mrnaSub3(cA, kA))
-				bs.DarkPiling.AddQuad(kA, kB, cB, cA, n)
-			} else {
 				n := mrnaCross3(mrnaSub3(cA, kA), mrnaSub3(kB, kA))
 				bs.DarkPiling.AddQuad(kA, cA, cB, kB, n)
+			} else {
+				n := mrnaCross3(mrnaSub3(kB, kA), mrnaSub3(cA, kA))
+				bs.DarkPiling.AddQuad(kA, kB, cB, cA, n)
 			}
 
 			// Upper freeboard (chine to gunwale) in hullPaint
 			gA := [3]float64{side * a.wGunw, a.yGunw, a.z}
 			gB := [3]float64{side * b.wGunw, b.yGunw, b.z}
 			if side > 0 {
-				n := mrnaCross3(mrnaSub3(cB, cA), mrnaSub3(gA, cA))
-				bs.HullPaint.AddQuad(cA, cB, gB, gA, n)
-			} else {
 				n := mrnaCross3(mrnaSub3(gA, cA), mrnaSub3(cB, cA))
 				bs.HullPaint.AddQuad(cA, gA, gB, cB, n)
+			} else {
+				n := mrnaCross3(mrnaSub3(cB, cA), mrnaSub3(gA, cA))
+				bs.HullPaint.AddQuad(cA, cB, gB, gA, n)
 			}
 
 			// White rub rail & raised bulwark cap
-			bulwarkH := 0.28
 			rA := [3]float64{side * (a.wGunw + 0.03), a.yGunw + bulwarkH, a.z}
 			rB := [3]float64{side * (b.wGunw + 0.03), b.yGunw + bulwarkH, b.z}
 			if side > 0 {
-				n := mrnaCross3(mrnaSub3(gB, gA), mrnaSub3(rA, gA))
-				bs.TrimWhite.AddQuad(gA, gB, rB, rA, n)
-			} else {
 				n := mrnaCross3(mrnaSub3(rA, gA), mrnaSub3(gB, gA))
 				bs.TrimWhite.AddQuad(gA, rA, rB, gB, n)
+			} else {
+				n := mrnaCross3(mrnaSub3(gB, gA), mrnaSub3(rA, gA))
+				bs.TrimWhite.AddQuad(gA, gB, rB, rA, n)
 			}
 			// Top rail cap
-			riA := [3]float64{side * (a.wGunw - 0.08), a.yGunw + bulwarkH, a.z}
-			riB := [3]float64{side * (b.wGunw - 0.08), b.yGunw + bulwarkH, b.z}
+			riA := [3]float64{side * bulwarkTop(a), a.yGunw + bulwarkH, a.z}
+			riB := [3]float64{side * bulwarkTop(b), b.yGunw + bulwarkH, b.z}
 			if side > 0 {
 				bs.PierTimber.AddQuad(riA, rA, rB, riB, [3]float64{0, 1, 0})
 			} else {
 				bs.PierTimber.AddQuad(rA, riA, riB, rB, [3]float64{0, 1, 0})
 			}
+			// Inner face of the bulwark
+			fA := [3]float64{side * bulwarkFoot(a), a.yGunw - 0.04, a.z}
+			fB := [3]float64{side * bulwarkFoot(b), b.yGunw - 0.04, b.z}
+			bs.TrimWhite.AddQuad(riA, riB, fB, fA, [3]float64{-side, 0, 0})
 		}
 
 		// Deck planking strip between port and starboard gunwales
@@ -1055,9 +1066,16 @@ func MrnaBuildFishingTrawler(bs *MrnaBuilderSet, w, d, h float64, rng *mrnaRNG) 
 	s0 := st[0]
 	bs.HullPaint.AddQuad(
 		[3]float64{-s0.wChine, s0.yChine, s0.z},
-		[3]float64{-s0.wGunw, s0.yGunw + 0.28, s0.z},
-		[3]float64{s0.wGunw, s0.yGunw + 0.28, s0.z},
+		[3]float64{-s0.wGunw, s0.yGunw, s0.z},
+		[3]float64{s0.wGunw, s0.yGunw, s0.z},
 		[3]float64{s0.wChine, s0.yChine, s0.z},
+		[3]float64{0, 0, -1},
+	)
+	bs.HullPaint.AddQuad(
+		[3]float64{-s0.wGunw, s0.yGunw, s0.z},
+		[3]float64{-s0.wGunw - 0.03, s0.yGunw + bulwarkH, s0.z},
+		[3]float64{s0.wGunw + 0.03, s0.yGunw + bulwarkH, s0.z},
+		[3]float64{s0.wGunw, s0.yGunw, s0.z},
 		[3]float64{0, 0, -1},
 	)
 	bs.DarkPiling.AddQuad(
@@ -1067,6 +1085,31 @@ func MrnaBuildFishingTrawler(bs *MrnaBuilderSet, w, d, h float64, rng *mrnaRNG) 
 		[3]float64{s0.wKeel, s0.yKeel, s0.z},
 		[3]float64{0, 0, -1},
 	)
+	// Rail and inner face of the transom
+	topIn, footIn := bulwarkTop(s0), bulwarkFoot(s0)
+	bs.PierTimber.AddQuad(
+		[3]float64{-topIn, s0.yGunw + bulwarkH, s0.z + railW},
+		[3]float64{topIn, s0.yGunw + bulwarkH, s0.z + railW},
+		[3]float64{topIn, s0.yGunw + bulwarkH, s0.z},
+		[3]float64{-topIn, s0.yGunw + bulwarkH, s0.z},
+		[3]float64{0, 1, 0},
+	)
+	bs.TrimWhite.AddQuad(
+		[3]float64{-footIn, s0.yGunw - 0.04, s0.z + railW},
+		[3]float64{footIn, s0.yGunw - 0.04, s0.z + railW},
+		[3]float64{topIn, s0.yGunw + bulwarkH, s0.z + railW},
+		[3]float64{-topIn, s0.yGunw + bulwarkH, s0.z + railW},
+		[3]float64{0, 0, 1},
+	)
+
+	// Stem, which closes the narrow front of the hull
+	bow := st[hullStations]
+	stem := func(b *MrnaMeshBuilder, w0, y0, w1, y1 float64) {
+		b.AddQuad([3]float64{-w0, y0, bow.z}, [3]float64{w0, y0, bow.z}, [3]float64{w1, y1, bow.z}, [3]float64{-w1, y1, bow.z}, [3]float64{0, 0, 1})
+	}
+	stem(&bs.DarkPiling, bow.wKeel, bow.yKeel, bow.wChine, bow.yChine)
+	stem(&bs.HullPaint, bow.wChine, bow.yChine, bow.wGunw, bow.yGunw)
+	stem(&bs.TrimWhite, bow.wGunw, bow.yGunw, bow.wGunw+0.03, bow.yGunw+bulwarkH)
 
 	// Wheelhouse cabin (slightly forward of midship)
 	cabW := w * 0.54

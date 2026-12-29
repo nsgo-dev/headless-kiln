@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -604,10 +605,10 @@ func (b *gymkMeshBuilder) AddSphere(center [3]float64, rx, ry, rz float64, rings
 			sn := (s + 1) % segs
 			u0 := float64(s) / float64(segs)
 			u1 := float64(s+1) / float64(segs)
-			if r > 0 {
+			if r < rings-1 {
 				b.AddTri(pts[r][s], pts[r+1][s], pts[r+1][sn], [2]float64{u0, v0}, [2]float64{u0, v1}, [2]float64{u1, v1})
 			}
-			if r < rings-1 {
+			if r > 0 {
 				b.AddTri(pts[r][s], pts[r+1][sn], pts[r][sn], [2]float64{u0, v0}, [2]float64{u1, v1}, [2]float64{u1, v0})
 			}
 		}
@@ -1499,7 +1500,7 @@ func BuildGym(opts GymOptions) (*scenemodel.Built, GymReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

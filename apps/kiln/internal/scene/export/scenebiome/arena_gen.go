@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -599,7 +600,7 @@ func BuildArena(spec ArenaSpec) (*sceneclothedit1.Scene, ArenaStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1057,6 +1058,8 @@ func buildArenaTempleRing(ab *arenaBuilders, spec resolvedArenaSpec, rng *scenep
 		{Y: -0.5, R: R + 0.35},
 		{Y: 0.0, R: R + 0.35},
 	}, 36, true, false)
+	// Rim around the fighting floor.
+	ab.wall.AddLatheAt(0, 0, []sceneprop.LatheRing{{Y: 0.0, R: R + 0.35}, {Y: 0.0, R: R}}, 36, false, false)
 
 	// Inlaid bronze/gold ceremonial rune rings on the dais floor + raised center boss altar step.
 	ab.trim.AddRing(0, 0, 0.0, 0.03, R*0.32, R*0.35, 32)

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -964,7 +965,7 @@ func BuildVikingKit(opts VikingOptions) (*scenemodel.Built, VikingReport, error)
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1674,6 +1675,7 @@ func vkngBuildWarBanner(bs *vkngBuilderSet, w, d, h float64, rng *vkngRNG) {
 			// Ochre woven border stripes along left, right, and top edges.
 			if c == 0 || c == cols-1 || r == 0 {
 				bs.ochre.AddQuad(p00, p01, p11, p10, 1.0)
+				bs.ochre.AddQuad(p00, p10, p11, p01, 1.0) // back of the cloth; the paint of the shields is single-sided
 			} else {
 				bs.wool.AddQuad(p00, p01, p11, p10, 1.0)
 			}

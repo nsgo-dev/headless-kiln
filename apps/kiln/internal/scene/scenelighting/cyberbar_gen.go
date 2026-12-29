@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1074,7 +1075,7 @@ func BuildCyberbar(opts CyberbarOptions) (*scenemodel.Built, CyberbarReport, err
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1633,7 +1634,9 @@ func cybrBuildSteamVentUnit(bs *cybrBuilderSet, w, d, h float64, rng *cybrRNG) {
 	fanY := 0.5 * (cabY0 + cabY1)
 	fanR := min((cabX1-cabX0)*0.22, (cabY1-cabY0)*0.38)
 	for _, fx := range []float64{-hw * 0.38, hw * 0.38} {
+		from := len(bs.gunmetal.Idx)
 		bs.gunmetal.AddCylinderBetween([3]float64{fx, fanY, cabZ1 - 0.02}, [3]float64{fx, fanY, cabZ1 + 0.12}, fanR*1.08, fanR*1.04, 18, false, false)
+		authorwinding.Thicken(&bs.gunmetal.Pos, &bs.gunmetal.Nrm, &bs.gunmetal.Uv, &bs.gunmetal.Idx, from, float32(fanR*0.05))
 		bs.chrome.AddTorus([3]float64{fx, fanY, cabZ1 + 0.12}, fanR*1.02, 0.022, 20, 8, math.Pi*0.5, 0, 0)
 		// Hub + 6 angled turbine blades.
 		bs.chrome.AddCylinderBetween([3]float64{fx, fanY, cabZ1}, [3]float64{fx, fanY, cabZ1 + 0.10}, fanR*0.24, fanR*0.18, 10, true, true)

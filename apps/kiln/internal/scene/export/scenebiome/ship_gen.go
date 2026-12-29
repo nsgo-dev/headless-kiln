@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
@@ -671,8 +672,9 @@ func shipLoftHull(
 	}
 
 	// Emit inner hull wall & gunwale cap rail when wallThickness > 0
+	var innerGrid [][]math3d.Vec3
 	if innerB != nil && wallThickness > 0 {
-		innerGrid := make([][]math3d.Vec3, nStations+1)
+		innerGrid = make([][]math3d.Vec3, nStations+1)
 		for i := 0; i <= nStations; i++ {
 			sec := sections[i]
 			row := make([]math3d.Vec3, cols)
@@ -729,32 +731,49 @@ func shipLoftHull(
 		}
 	}
 
-	// Stern transom cap at i=0 (normal -Z)
-	if capStern {
-		sec := sections[0]
-		center := shipVec3(0, shipLerp(sec.keelY, sec.gunwaleY, 0.55), sec.z)
-		for j := 0; j < cols-1; j++ {
-			outerB.AddTri(
-				center, grid[0][j+1], grid[0][j],
-				math3d.Vec2{X: 0.5, Y: 0.5},
-				math3d.Vec2{X: float32(j+1) / float32(cols-1), Y: 0},
-				math3d.Vec2{X: float32(j) / float32(cols-1), Y: 0},
-			)
+	// Transom caps at the stern (i=0, normal -Z) and the bow (i=nStations, normal +Z)
+	transom := func(b *shipMeshBuilder, row []math3d.Vec3, sec shipHullSection, towardsBow bool) {
+		center := shipVec3(0, shipLerp(sec.keelY, sec.gunwaleY, 0.55), float64(row[0].Z))
+		for j := range cols {
+			// The last triangle runs from gunwale to gunwale.
+			k := (j + 1) % cols
+			uvJ := math3d.Vec2{X: float32(j) / float32(cols-1), Y: 0}
+			uvK := math3d.Vec2{X: float32(k) / float32(cols-1), Y: 0}
+			if towardsBow {
+				b.AddTri(center, row[j], row[k], math3d.Vec2{X: 0.5, Y: 0.5}, uvJ, uvK)
+			} else {
+				b.AddTri(center, row[k], row[j], math3d.Vec2{X: 0.5, Y: 0.5}, uvK, uvJ)
+			}
 		}
 	}
-
-	// Bow transom cap at i=nStations (normal +Z)
-	if capBow {
-		sec := sections[nStations]
-		center := shipVec3(0, shipLerp(sec.keelY, sec.gunwaleY, 0.55), sec.z)
-		for j := 0; j < cols-1; j++ {
-			outerB.AddTri(
-				center, grid[nStations][j], grid[nStations][j+1],
-				math3d.Vec2{X: 0.5, Y: 0.5},
-				math3d.Vec2{X: float32(j) / float32(cols-1), Y: 0},
-				math3d.Vec2{X: float32(j+1) / float32(cols-1), Y: 0},
-			)
+	// A transom of an open hull is as thick as its walls: it has an inner side, between the linings of the stations end and next, and a rail.
+	lineTransom := func(end, next int, towardsBow bool) {
+		if innerGrid == nil {
+			return
 		}
+		t := shipClamp(wallThickness/math.Abs(sections[next].z-sections[end].z), 0, 1)
+		row := make([]math3d.Vec3, cols)
+		for j := range row {
+			row[j] = innerGrid[end][j].Lerp(innerGrid[next][j], float32(t))
+		}
+		transom(innerB, row, sections[end], towardsBow)
+		a, b, c, d := innerGrid[end][0], innerGrid[end][cols-1], row[cols-1], row[0]
+		if !towardsBow {
+			a, b, c, d = b, a, d, c
+		}
+		width := b.Sub(a).Len()
+		outerB.AddQuad(b, a, d, c,
+			math3d.Vec2{X: width, Y: 0}, math3d.Vec2{X: 0, Y: 0},
+			math3d.Vec2{X: 0, Y: 0.2}, math3d.Vec2{X: width, Y: 0.2},
+		)
+	}
+	if capStern {
+		transom(outerB, grid[0], sections[0], false)
+		lineTransom(0, 1, true)
+	}
+	if capBow {
+		transom(outerB, grid[nStations], sections[nStations], true)
+		lineTransom(nStations, nStations-1, false)
 	}
 
 	// Cambered deck planking surface
@@ -1710,7 +1729,7 @@ func shipBuildRowboat(pb *shipPartBuilders, spec shipResolvedSpec, rng *rand.Ran
 		}
 	}
 
-	shipLoftHull(hullB, deckB, nil, 18, 6, sectionAt, 0.055*S, 0.22*S, 0.0, true, true, false)
+	shipLoftHull(hullB, deckB, nil, 18, 6, sectionAt, 0.055*S, 0.22*S, 0.0, true, true, true)
 
 	// External keel strip & floorboards
 	trimB.AddBox(0, 0.03*S, -0.05*S, 0.07*S, 0.08*S, L*0.80)
@@ -1941,7 +1960,7 @@ func BuildShip(spec ShipSpec) (*sceneclothedit1.Scene, ShipStats, error) {
 			Positions: sl.Pos,
 			Normals:   sl.Nrm,
 			UVs:       sl.Uv,
-			Indices:   sl.Idx,
+			Indices:   authorwinding.FaceOutward(sl.Pos, sl.Nrm, sl.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, ShipStats{}, fmt.Errorf("scene: ship %s %s tangents: %w", norm.shipType, matDefs[sIdx].name, err)

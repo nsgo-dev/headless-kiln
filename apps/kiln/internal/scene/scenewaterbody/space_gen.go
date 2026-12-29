@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -484,7 +485,7 @@ func BuildSpace(spec SpaceSpec) (*sceneclothedit1.Scene, SpaceStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, SpaceStats{}, fmt.Errorf("scene: space %s %s tangents: %w", norm.spaceType, sl.name, err)
@@ -962,6 +963,7 @@ func buildSpaceSatellite(b *spacePartBuilders, s float64, _ float64, rng *scenep
 	const dishSegs = 20
 	dishR := 0.68 * s
 	dishDepth := 0.24 * s
+	dishFrom := len(b.hull.Idx)
 	for ri := range dishRings {
 		t0 := float64(ri) / float64(dishRings)
 		t1 := float64(ri+1) / float64(dishRings)
@@ -973,6 +975,8 @@ func buildSpaceSatellite(b *spacePartBuilders, s float64, _ float64, rng *scenep
 		}
 		b.hull.AddCylinderAxis([3]float64{0, y0, 0}, [3]float64{0, y1, 0}, r0, r1, dishSegs, ri == 0, false)
 	}
+	// The rings face the bus; the dish's reflector is the other side of its wall.
+	authorwinding.Thicken(&b.hull.Pos, &b.hull.Nrm, &b.hull.Uv, &b.hull.Idx, dishFrom, float32(0.016*s))
 	// Outer dish rim ring.
 	b.accent.AddTorus([3]float64{0, dishBaseY + dishDepth, 0}, [3]float64{1, 0, 0}, [3]float64{0, 0, 1}, [3]float64{0, 1, 0}, dishR, 0.024*s, 20, 6)
 	// Central feed horn + 3 tripod struts converging at dish focus.

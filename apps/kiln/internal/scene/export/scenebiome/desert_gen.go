@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -862,7 +863,7 @@ func BuildDesert(spec DesertSpec) (*sceneclothedit1.Scene, DesertStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, DesertStats{}, fmt.Errorf("scene: desert %s %s tangents: %w", norm.assetType, sl.name, err)
@@ -1771,7 +1772,7 @@ func desBuildSandstoneArch(db *desBuilders, w, d, h float64, rng *desRNG) {
 		}
 		// Tangent vector in XY plane.
 		tx := (hw * 0.78) * math.Sin(ang)
-		ty := (h * 0.80) * math.Cos(ang)
+		ty := -(h * 0.80) * math.Cos(ang)
 		tLen := math.Sqrt(tx*tx + ty*ty)
 		if tLen < 1e-6 {
 			tx, ty = 1, 0
@@ -1821,8 +1822,15 @@ func desBuildSandstoneArch(db *desBuilders, w, d, h float64, rng *desRNG) {
 			p10 := rings[i][sn]
 			p11 := rings[i+1][sn]
 			p01 := rings[i+1][s]
-			n := desCross3(desSub3(p01, p00), desSub3(p11, p00))
-			target.AddQuad(p00, p01, p11, p10, n)
+			n := desCross3(desSub3(p10, p00), desSub3(p11, p00))
+			target.AddQuad(p00, p10, p11, p01, n)
+			// Undersides of the two feet, of the sandstone of the lowest ledges in whose plane they lie.
+			if i == 0 {
+				db.sandstone.AddTri([3]float64{-hw * 0.78, 0, 0}, p10, p00, [3]float64{0, -1, 0})
+			}
+			if i == archSteps-1 {
+				db.sandstone.AddTri([3]float64{hw * 0.78, 0, 0}, p01, p11, [3]float64{0, -1, 0})
+			}
 		}
 	}
 

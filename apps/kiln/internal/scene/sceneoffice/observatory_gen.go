@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1160,7 +1161,7 @@ func BuildObservatory(opts ObservatoryOptions) (*scenemodel.Built, ObservatoryRe
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1306,7 +1307,9 @@ func obsvBuildRefractorScope(bs *obsvBuilderSet, _, _, h float64, rng *obsvRNG) 
 	// Main blued-steel tapered optical tube.
 	bs.steel.AddCylinderBetween(pTail, pMid, 0.105, 0.145, 22, true, true)
 	// Brass dew shield & objective cell collar.
+	from := len(bs.brass.Idx)
 	bs.brass.AddCylinderBetween(pMid, pDewEnd, 0.156, 0.162, 22, true, false)
+	authorwinding.Thicken(&bs.brass.Pos, &bs.brass.Nrm, &bs.brass.Uv, &bs.brass.Idx, from, 0.012)
 	bs.brass.AddCylinderBetween(obsvVecAdd(pMid, obsvVecScale(fwd, -0.05)), obsvVecAdd(pMid, obsvVecScale(fwd, 0.06)), 0.166, 0.166, 22, true, true)
 	// Coated optical objective doublet lens inside dew shield.
 	bs.opticalGlass.AddCylinderBetween(pLens, obsvVecAdd(pLens, obsvVecScale(fwd, 0.045)), 0.140, 0.140, 20, true, true)

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1178,7 +1179,7 @@ func BuildExcavation(opts ExcavationOptions) (*scenemodel.Built, ExcavationRepor
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1409,7 +1410,9 @@ func excvBuildSiftingScreen(bs *excvBuilderSet, w, d, h float64, rng *excvRNG) {
 	excvAddStoneRelic(bs, pt(0.18+rng.RangeF(-0.04, 0.04), meshY+0.028, -0.06), 0.16, 0.045, 0.14, -0.30)
 
 	// Stenciled specimen bucket / tray beside the leg and clamp-on work light on the top rail.
+	from := len(bs.aluminum.Idx)
 	bs.aluminum.AddCylinder(hw*0.55, 0, hd*0.32, 0.13, 0.16, 0.28, 12, true, false)
+	authorwinding.Thicken(&bs.aluminum.Pos, &bs.aluminum.Nrm, &bs.aluminum.Uv, &bs.aluminum.Idx, from, 0.008)
 	bs.stencil.AddBox(-frameW*0.24, boxY+0.02, frameD*0.5+0.01, frameW*0.24, boxY+0.10, frameD*0.5+0.022)
 	excvAddCompactWorkLamp(bs, -frameW*0.34, boxY+frameH-0.02, -frameD*0.42, 0.25)
 }
