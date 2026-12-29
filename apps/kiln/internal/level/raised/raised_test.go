@@ -151,7 +151,9 @@ func dungeonFloorIsItsRooms(t *testing.T, height float64) {
 	if len(tact.Waypoints) == 0 || len(tact.PatrolRoutes) == 0 || len(tact.CoverPoints) == 0 {
 		t.Fatalf("the rooms have %d waypoints, %d patrol routes and %d cover points", len(tact.Waypoints), len(tact.PatrolRoutes), len(tact.CoverPoints))
 	}
-	onWalls := func(p [3]float64) bool { return p[1] > 1 }
+	// The dungeon's stairs rise to three fifths of its walls.
+	top := 0.7 * height
+	onWalls := func(p [3]float64) bool { return p[1] > top }
 	for _, w := range tact.Waypoints {
 		if onWalls(w.Position) {
 			t.Fatalf("waypoint %d is on top of the walls: %v", w.ID, w.Position)
@@ -176,7 +178,7 @@ func dungeonFloorIsItsRooms(t *testing.T, height float64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if floor.Bounds3DY[1] > 1 || math.IsInf(floor.Bounds3DY[0], 0) {
+	if floor.Bounds3DY[1] > top || math.IsInf(floor.Bounds3DY[0], 0) {
 		t.Errorf("the cameras' floor reaches from %v to %v m, up the walls", floor.Bounds3DY[0], floor.Bounds3DY[1])
 	}
 	seen := map[int]bool{}
