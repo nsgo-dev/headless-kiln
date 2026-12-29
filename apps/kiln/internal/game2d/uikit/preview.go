@@ -17,6 +17,8 @@ import (
 const (
 	previewW = 600
 	previewH = 396
+	// previewBarH is a progress bar's height, which holds the borders of its fill in every style.
+	previewBarH = 20
 )
 
 // previewer lays the kit's sprites out as a settings screen, each 9-slice sprite stretched by its borders as an engine stretches it, at the kit's largest scale.
@@ -91,15 +93,19 @@ func (k *Kit) Preview() *image.NRGBA {
 		p.icon(SpriteName("slider", "thumb", st), 532, y)
 	}
 
-	// Slider and progress bar.
+	// Slider and progress bars.
 	p.label("Volume", 36, 300, c.text, 12)
 	if p.box("slider_track_normal", 100, 292, 200, 6) {
 		p.box("slider_fill_normal", 100, 292, 120, 6)
 		p.icon("slider_thumb_normal", 220-8, 295-8)
 	}
 	p.label("Loading", 36, 332, c.text, 12)
-	if p.box("progress_bg_normal", 100, 322, 200, 14) {
-		p.box("progress_fill_normal", 100, 322, 140, 14)
+	if p.box("progress_bg_normal", 100, 318, 200, previewBarH) {
+		p.box("progress_fill_normal", 100, 318, 140, previewBarH)
+	}
+	p.label("Health", 36, 362, c.text, 12)
+	if p.box("progress_bg_normal", 100, 348, 200, previewBarH) {
+		p.box("progress_fill_danger_normal", 100, 348, 140, previewBarH)
 	}
 
 	// Tooltip, disabled field and scrollbars.
@@ -128,25 +134,32 @@ func toNRGBA(src *image.RGBA) *image.NRGBA {
 
 func (p *previewer) px(v float64) int { return int(math.Round(v * p.s)) }
 
+// rect is where box draws s: at least as large as its borders, which keep their size.
+func (p *previewer) rect(s Sprite, x, y, w, h float64) image.Rectangle {
+	x0, y0 := p.px(x-s.Pad[0]), p.px(y-s.Pad[1])
+	x1, y1 := p.px(x+w+s.Pad[2]), p.px(y+h+s.Pad[3])
+	bd := s.scaledBorder(p.a.Scale)
+	return image.Rect(x0, y0, x0+max(x1-x0, bd[0]+bd[2]), y0+max(y1-y0, bd[1]+bd[3]))
+}
+
 // box draws a 9-slice sprite stretched so its body fills the w x h unit rectangle at (x, y); it reports false when the kit has no such sprite.
 func (p *previewer) box(name string, x, y, w, h float64) bool {
 	s, ok := p.k.Sprite(name)
 	if !ok || s.Icon {
 		return false
 	}
-	x0, y0 := p.px(x-s.Pad[0]), p.px(y-s.Pad[1])
-	x1, y1 := p.px(x+w+s.Pad[2]), p.px(y+h+s.Pad[3])
+	at := p.rect(s, x, y, w, h)
 	bd := s.scaledBorder(p.a.Scale)
 	img := p.a.Sprites[name]
 	opts := mediatexpack.DefaultTex9SliceOptions()
-	opts.Width, opts.Height = max(x1-x0, bd[0]+bd[2]), max(y1-y0, bd[1]+bd[3])
+	opts.Width, opts.Height = at.Dx(), at.Dy()
 	opts.Left, opts.Top, opts.Right, opts.Bottom = bd[0], bd[1], bd[2], bd[3]
 	opts.LeftSet, opts.TopSet, opts.RightSet, opts.BottomSet = true, true, true, true
 	out, _, err := mediatexpack.Tex9Slice(img, opts)
 	if err != nil {
 		return false
 	}
-	draw.Draw(p.dst, image.Rect(x0, y0, x0+opts.Width, y0+opts.Height), out, image.Point{}, draw.Over)
+	draw.Draw(p.dst, at, out, image.Point{}, draw.Over)
 	return true
 }
 

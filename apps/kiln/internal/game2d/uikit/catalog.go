@@ -39,7 +39,7 @@ var widgetParts = map[string][]partDef{
 	"slider":    {{part: "track", states: []string{"normal", "disabled"}}, {part: "fill", states: []string{"normal", "disabled"}}, {part: "thumb", states: allStates, icon: true}},
 	"checkbox":  {{part: "off", states: allStates, icon: true}, {part: "on", states: allStates, icon: true}},
 	"toggle":    {{part: "off", states: allStates, icon: true}, {part: "on", states: allStates, icon: true}},
-	"progress":  {{part: "bg", states: staticOnly}, {part: "fill", states: staticOnly}},
+	"progress":  {{part: "bg", states: staticOnly}, {part: "fill", states: staticOnly}, {part: "fill_danger", states: staticOnly}},
 	"scrollbar": {{part: "track", states: staticOnly}, {part: "thumb", states: []string{"normal", "hover", "pressed"}}},
 	"tab":       {{part: "", states: allStates}},
 	"tooltip":   {{part: "", states: staticOnly}},

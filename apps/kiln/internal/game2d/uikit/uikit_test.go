@@ -185,6 +185,29 @@ func TestEveryWidgetStateInAtlas(t *testing.T) {
 	}
 }
 
+// TestPreviewBarsHoldTheirFill checks that the preview draws every progress fill inside its bar's background, since a 9-slice sprite never shrinks below its borders.
+func TestPreviewBarsHoldTheirFill(t *testing.T) {
+	for _, style := range Styles {
+		k := testKit(t, style, 1, 2)
+		for i := range k.Atlases {
+			p := &previewer{k: k, a: &k.Atlases[i], s: float64(k.Atlases[i].Scale)}
+			rect := func(name string, w float64) image.Rectangle {
+				s, ok := k.Sprite(name)
+				if !ok {
+					t.Fatalf("%s: no sprite %s", style, name)
+				}
+				return p.rect(s, 100, 318, w, previewBarH)
+			}
+			bg := rect("progress_bg_normal", 200)
+			for _, name := range []string{"progress_fill_normal", "progress_fill_danger_normal"} {
+				if fill := rect(name, 140); !fill.In(bg) {
+					t.Errorf("%s@%d: %s is drawn at %v, outside its background's %v", style, p.a.Scale, name, fill, bg)
+				}
+			}
+		}
+	}
+}
+
 // TestFilterWidgetsAndStates keeps a part's states that -states asks for, static parts always, and the focus ring only with the focused state.
 func TestFilterWidgetsAndStates(t *testing.T) {
 	k, err := Generate(Options{Style: "flat", Widgets: []string{"button", "panel", "scrollbar"}, States: []string{"normal", "hover"}})
@@ -363,6 +386,9 @@ func TestNSGoTheme(t *testing.T) {
 				t.Errorf("%s %s part %q, want %q", typ, part, got, box)
 			}
 		}
+	}
+	if db := theme.Variations["danger_bar"]; db.Base != "progress_bar" || db.Parts["fill"].Normal != "progress_fill_danger_normal" {
+		t.Errorf("danger_bar variation %+v", db)
 	}
 	sw := theme.Variations["switch"]
 	if sw.Base != "toggle" || sw.Parts["track"].Pressed != "toggle_off_pressed" || sw.Parts["check"].Normal != "toggle_on_normal" || theme.StyleBoxes[sw.Parts["knob"].Normal].Kind != "flat" {

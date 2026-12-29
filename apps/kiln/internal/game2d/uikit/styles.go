@@ -129,8 +129,11 @@ func (b *builder) part(widget, part, state string) partDraw {
 		}
 		return b.track(part == "fill", state)
 	case "progress":
-		if part == "fill" {
-			return b.progressFill()
+		switch part {
+		case "fill":
+			return b.progressFill(b.c.accent)
+		case "fill_danger":
+			return b.progressFill(parseHex(DangerColor))
 		}
 		return b.progressBg()
 	case "scrollbar":
@@ -511,10 +514,12 @@ func (b *builder) progressBg() partDraw {
 	return b.box(l, borders(n, n, n, n), [4]float64{6, 4, 6, 4}, c.text)
 }
 
+// DangerColor fills the danger progress bar, such as a health bar, in every style and palette.
+const DangerColor = "#d64545"
+
 // progressFill sits inside the background's frame when both are drawn across the same rectangle, as engines draw a progress bar.
-func (b *builder) progressFill() partDraw {
-	c := b.c
-	l := look{face: c.accent}
+func (b *builder) progressFill(face rgba) partDraw {
+	l := look{face: face}
 	var n int
 	switch b.style {
 	case "flat":
@@ -526,7 +531,7 @@ func (b *builder) progressFill() partDraw {
 		n = 9
 		l.pad = uniform(3)
 		l.radius = uniform(2)
-		l.outline, l.outlineC = 1, c.accent.darken(0.45)
+		l.outline, l.outlineC = 1, face.darken(0.45)
 		l.gloss, l.glossD = 0.3, 3
 	case "fantasy":
 		n = 10
@@ -537,7 +542,7 @@ func (b *builder) progressFill() partDraw {
 		n = 9
 		l.pad = uniform(3)
 		l.chamfer = [4]float64{3, 0, 3, 0}
-		l.face = c.accent.withAlpha(0.9)
+		l.face = face.withAlpha(0.9)
 		l.glow, l.glowC = 2, white.withAlpha(0.3)
 	}
 	d := b.box(l, borders(n, n, n, n), [4]float64{}, rgba{})
