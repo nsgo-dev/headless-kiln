@@ -4799,7 +4799,7 @@ kiln rigik [flags] <model.glb>
 | `-clip name` |  | animation clip name or 0-based index to post-process (the only clip when omitted; required when the model has several) |
 | `-floor-y metres` |  | floor plane Y coordinate in metres |
 | `-fps N` | `30` | sample rate in frames per second N (1-240) |
-| `-height-thresh metres` | `0.08` | maximum foot height above -floor-y in metres to detect stance contact |
+| `-height-thresh metres` | `0.04` | how far above its standing height a foot joint may be, in metres, and still count as planted: an ankle stands at its height in the rest pose, or its lowest in the clip when that is lower, never under -floor-y |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-feet` | `true` | detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding |
 | `-look-at x,y,z` |  | world-space x,y,z target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch, then the eye joints (LeftEye, RightEye, as kiln rig -face-bones eyes adds) within ±30 deg yaw and ±25 deg pitch |
@@ -5103,7 +5103,7 @@ kiln spring [flags] <model.glb>
 | `-gravity m/s^2` | `-9.81` | vertical gravity acceleration along world Y in m/s^2 |
 | `-joints patterns` |  | comma-separated bone patterns (names, substrings, or globs like Tail,Hair\_\*; default auto-detects secondary-motion chains) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` | `true` | run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly |
+| `-loop` | `true` | for a clip that repeats: play it until the swing does too, carrying the bones along with its travel, and turn out the seam that is left, so the last key equals the first; a clip that does not end upright as it starts, such as a fall, is baked once through, with a loop-seam warning when -loop is given |
 | `-max-angle degrees` | `45` | maximum angular swing deflection from rest direction in degrees (0-180) |
 | `-o file` |  | output file (.glb) with baked spring-bone rotation keyframes (default \<stem>.spring.glb) |
 | `-preset preset` |  | physics preset: hair, tail, cape, chain, antenna, stiff (explicit flags override preset values) |
@@ -5492,7 +5492,7 @@ kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-append` |  | keep the clips already in the base .glb (false replaces them with the merged clips); commands that add clips default to true, ones that rewrite clips to false |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
-| `-rename-from-file` |  | name single-clip source files after their filename stem |
+| `-rename-from-file` |  | name single-clip source files after their filename stem; without it only a clip whose name is generic or already taken changes name: to the stem from a single-clip file, to \<stem>\_\<clip> when its file holds more and its name is taken |
 
 ## kiln extrude
 
@@ -6606,7 +6606,7 @@ kiln ikchain [flags] <input.glb>
 | `-clip clip` |  | animation clip name or 0-based index to sample and write (the only clip when omitted; required when the model has several) |
 | `-fps second` | `30` | samples per second added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip |
 | `-frames count` |  | sample count of a -new-clip clip |
-| `-ik constraint` |  | inline IK constraint (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; a target or pole is a node, x,y,z or t:x,y,z\|t:x,y,z, influence a number or t:v,t:v |
+| `-ik constraint` |  | inline IK constraint (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; useTail=false reaches with the tip's joint and starts the chain at its parent, the default for a tip without a child on a rig whose joints do not point along their bones, as kiln rig fits one, and useTail=true, the default otherwise, with the tip's tail; a target or pole is a node, x,y,z or t:x,y,z\|t:x,y,z, influence a number or t:v,t:v |
 | `-iks file` |  | YAML or JSON file listing IK constraints, solved in order each frame: {name, tip, chain (0 = to the root), useTail, target and pole (a node, \[x, y, z\] or {path: \[{time, point}\]}), poleAngle (degrees), iterations, tolerance, weight, rotationWeight, stretch, influence (a number or \[{time, value}\]), bones: {\<bone or \*>: {stiffness: {x, y, z}, lock: \[x, y, z\], limit: {x: \[min, max\]} (degrees from rest), stretch}}} |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-new-clip name` |  | create a clip of this name from the rest pose instead, with -frames samples at -fps |
@@ -8703,13 +8703,13 @@ kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-clip name` |  | target animation clip name or 0-based index to evaluate (the only clip when omitted; required when the GLB has several) |
-| `-contact-height threshold` | `0.08` | Y threshold in meters at or below which a tracked node is considered in ground contact |
+| `-contact-height height` | `0.08` | height in meters at or below which a tracked node is considered in ground contact: above the ground, or for a foot joint, whose ankle stands above it, above its height in the rest pose or its lowest in the clip when that is lower |
 | `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
-| `-format format` | `json` | file export format used with -o (json or csv) |
+| `-format format` |  | file format of -o, json or csv (default the one its extension names, else json) |
 | `-fps rate` | `30` | sampling rate in frames per second (1-240) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to track (default all animated or skin joint nodes) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | optional output file path for trajectory export (.json or .csv) |
+| `-o file` |  | also write the trajectories to file, as CSV when its name ends with .csv and as JSON when it ends with .json; a -format that says otherwise is refused |
 
 ## kiln bisect
 
