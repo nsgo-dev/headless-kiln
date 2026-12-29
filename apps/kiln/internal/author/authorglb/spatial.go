@@ -196,6 +196,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 	if err != nil {
 		return ds, err
 	}
+	sceneclinic.NameSculptMaterials(cs.Scene, paint)
 	ds = append(ds, scenesculpt.SculptPaintDiagnostics(path, raw, paint)...)
 	if f.HasBones() {
 		if _, err := scenesubway.SkinSculptCtx(ctx, cs.Scene, f, toWorld); err != nil {
@@ -206,13 +207,16 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 			ds = append(ds, d)
 		}
 	}
-	shapes, err := authorbuild.SculptShapeFindings(ctx, path, raw, cs.Scene, f, cs.Shapes)
+	morphs, shapes, err := authorbuild.SculptShapeFindings(ctx, path, raw, cs.Scene, f, cs.Shapes)
 	if err != nil {
 		return ds, err
 	}
 	ds = append(ds, shapes...)
 	own, err := scenewrinkle.AnalyzeSculptOwnersCtx(ctx, cs.Scene, f, toWorld, raw)
 	if err != nil {
+		return ds, err
+	}
+	if err := authorbuild.UseSculptShapes(ctx, own, cs.Scene, f, cs.Shapes, morphs, toWorld); err != nil {
 		return ds, err
 	}
 	return own.Diagnostics(path, raw, f, ds), nil

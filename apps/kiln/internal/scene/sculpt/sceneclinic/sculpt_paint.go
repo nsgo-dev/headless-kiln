@@ -19,6 +19,18 @@ func PaintSculpt(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWo
 	return PaintSculptCtx(context.Background(), sc, f, toWorld, split)
 }
 
+// NameSculptMaterials gives sc's parts, as PaintSculpt split them, the material names kiln sculpt writes.
+func NameSculptMaterials(sc *sceneclothedit1.Scene, paint scenesculpt.SculptPaint) {
+	parts := sc.Built.Drawables[0].Parts
+	if len(paint.GLBMaterialNames) != len(parts) {
+		return
+	}
+	sc.MaterialNames = make(map[uint32]string, len(parts))
+	for i, n := range paint.GLBMaterialNames {
+		sc.MaterialNames[parts[i].MaterialID] = n
+	}
+}
+
 // PaintSculptCtx is PaintSculpt that stops promptly when ctx is cancelled.
 func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, split bool) (scenesculpt.SculptPaint, error) {
 	if ctx == nil {

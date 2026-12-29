@@ -1,6 +1,7 @@
 package cadcore
 
 import (
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
@@ -71,4 +72,39 @@ func (m *PolyMesh) withoutSlivers(minEdge float64) *PolyMesh {
 		return m
 	}
 	return out
+}
+
+// exportGrid is the cell in metres within which a check of an exported mesh takes vertices for one.
+const exportGrid = 1e-5
+
+// exportsClosed reports whether m, whose units are that many metres, is still a closed surface once exported: its vertices in single precision and rounded to exportGrid, without the triangles that lose a side to it.
+func (m *PolyMesh) exportsClosed(metres float64) bool {
+	type place [3]int64
+	cell := func(v float64) int64 { return int64(math.Round(float64(float32(v*metres)) * 1e5)) }
+	at := func(i int) place {
+		p := m.Verts[i]
+		return place{cell(p.X), cell(p.Y), cell(p.Z)}
+	}
+	uses := map[[2]place]int{}
+	for _, f := range m.Faces {
+		for _, t := range m.TriangulateFace(f.Verts) {
+			p := [3]place{at(t[0]), at(t[1]), at(t[2])}
+			if p[0] == p[1] || p[1] == p[2] || p[2] == p[0] {
+				continue
+			}
+			for k := range 3 {
+				a, b := p[k], p[(k+1)%3]
+				if slices.Compare(a[:], b[:]) > 0 {
+					a, b = b, a
+				}
+				uses[[2]place{a, b}]++
+			}
+		}
+	}
+	for _, n := range uses {
+		if n != 2 {
+			return false
+		}
+	}
+	return true
 }

@@ -270,7 +270,8 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		}
 	}
 
-	if _, perr := sceneclinic.PaintSculptCtx(env.Ctx, sc, field, transform, true); perr != nil {
+	paint, perr := sceneclinic.PaintSculptCtx(env.Ctx, sc, field, transform, true)
+	if perr != nil {
 		return nil, sdiags, perr
 	}
 	if needBakePBR {
@@ -289,6 +290,8 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 			return nil, sdiags, berr
 		}
 	}
+	// Named after the bakes, which may leave one material for all the parts.
+	sceneclinic.NameSculptMaterials(sc, paint)
 	if field.HasBones() {
 		if quality == QualityDraft {
 			if serr := scenesubway.SkinSculptJoints(sc, field, transform); serr != nil {

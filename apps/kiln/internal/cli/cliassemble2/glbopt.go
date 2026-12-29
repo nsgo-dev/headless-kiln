@@ -52,7 +52,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call")
 	fs.BoolVar(&dedupVerts, "dedup-verts", true, "weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon")
 	fs.Float64Var(&posEps, "pos-eps", authorglb.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
-	fs.BoolVar(&stripDegen, "strip-degen", true, "remove zero-area and index-degenerate triangles and unreferenced vertices")
+	fs.BoolVar(&stripDegen, "strip-degen", true, "remove triangles without area or with corners at one place, keeping a closed surface closed, and unreferenced vertices")
 	fs.BoolVar(&stripUV1, "strip-uv1", false, "strip secondary UV channel (TEXCOORD_1)")
 	fs.BoolVar(&stripColors, "strip-colors", false, "strip vertex color attributes (COLOR_0)")
 	fs.BoolVar(&stripTangents, "strip-tangents", false, "strip vertex tangent attributes (TANGENT)")

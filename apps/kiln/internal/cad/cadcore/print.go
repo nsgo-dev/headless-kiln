@@ -469,7 +469,7 @@ func castSeg2(p, d Vec2, segs []seg2) (float64, bool) {
 	return best, anchor
 }
 
-// features finds the part's holes and pins under the process limits from the wall thickness samples: the inward ray across the material measures pins and walls, and an outward ray across the air in front of the sample measures holes. A thin wall or narrow gap counts as a pin or hole when a line through its middle, across the ray, is also at most twice as long: it is narrow in two directions.
+// features finds the part's holes and pins under the process limits from the wall thickness samples: the inward ray across the material measures pins and walls, and an outward ray across the air in front of the sample measures holes. A thin wall or narrow gap counts as a pin or hole when a line through its middle, across the ray, is also at most twice as long: it is narrow in two directions. The sides of a pin need not lie across from each other, as those of a wall must: a pin of three or five sides has none that do.
 func (pm *printMesh) features(proc PrintProcess, flags []PrintFlag) (hole, pin *PrintFeature) {
 	b := pm.bvh
 	if len(b.tris) == 0 {
@@ -510,16 +510,16 @@ func (pm *printMesh) features(proc PrintProcess, flags []PrintFlag) (hole, pin *
 	}
 	limit := max(proc.MinWall, proc.MinPin)
 	for _, s := range wallSamples(b) {
-		if th, ok := b.wallAcross(s.p, s.n.Neg(), 1); ok && th < limit {
+		if th, across, ok := b.wallAcross(s.p, s.n.Neg(), 1); ok && th < limit {
 			switch {
 			case th < proc.MinPin && narrow(s.p.Sub(s.n.Scale(th/2)), s.n, th):
 				mark(s, PrintThinPin)
 				note(&pin, th, s.p)
-			case th < proc.MinWall:
+			case across && th < proc.MinWall:
 				mark(s, PrintThin)
 			}
 		}
-		if g, ok := b.wallAcross(s.p, s.n, -1); ok && g < proc.MinHole && narrow(s.p.Add(s.n.Scale(g/2)), s.n, g) {
+		if g, _, ok := b.wallAcross(s.p, s.n, -1); ok && g < proc.MinHole && narrow(s.p.Add(s.n.Scale(g/2)), s.n, g) {
 			mark(s, PrintSmallHole)
 			note(&hole, g, s.p)
 		}

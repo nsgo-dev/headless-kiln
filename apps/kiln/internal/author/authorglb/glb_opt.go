@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
@@ -164,10 +165,20 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 	}
 
 	// 3. Attribute-safe vertex deduplication, degenerate triangle stripping, and vertex-cache reordering.
+	spaces := authormeshchair.ModelSpaces(b)
+	if opts.DedupVerts && opts.PosEps > 0 {
+		weldGLBPlaces(b, opts.PosEps, spaces)
+	}
+	var edges map[[2]scenecore3.QuantVert]int32
+	if opts.StripDegen {
+		edges = authormeshchair.ModelEdges(b, spaces)
+	}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
+		space := spaces(d)
+		space.Edges = edges
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			if len(p.Mesh.Positions) == 0 {
@@ -179,7 +190,7 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 				Skin:         p.Skin,
 				MorphTargets: morphs,
 			}
-			optimizeGLBPart(&p.Mesh, att, opts)
+			optimizeGLBPart(&p.Mesh, att, opts, space)
 			p.VertexColors = att.VertexColors
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors
@@ -198,7 +209,7 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
-				optimizeGLBPart(&lod.Mesh, lodAtt, opts)
+				optimizeGLBPart(&lod.Mesh, lodAtt, opts, authormeshchair.SliverSpace{World: space.World})
 				lod.VertexColors = lodAtt.VertexColors
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
@@ -336,7 +347,30 @@ func stripMeshAttributes(m *render3d.Mesh, vertexColors *[]math3d.Vec4, stripUV2
 	}
 }
 
-func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts GLBOptOptions) {
+// weldGLBPlaces brings the vertices dedupGLBVertices is to merge to one position first, each with every other vertex at its place, so a hard edge or UV seam the merge keeps does not open.
+func weldGLBPlaces(b *scenemodel.Built, posEps float64, spaces func(d *scenemodel.Drawable) authormeshchair.SliverSpace) {
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		space := spaces(d)
+		parts := make([]authormeshchair.WeldMesh, len(d.Parts))
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			parts[pi] = authormeshchair.WeldMesh{Mesh: &p.Mesh, Match: glbAttrsMatch(&p.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: p.VertexColors, Skin: p.Skin, MorphTargets: d.MorphTargets(pi)})}
+		}
+		authormeshchair.WeldPlaces(parts, posEps, space)
+		for pi := range d.Parts {
+			for li := range d.Parts[pi].LODs {
+				lod := &d.Parts[pi].LODs[li]
+				authormeshchair.WeldPlaces([]authormeshchair.WeldMesh{{Mesh: &lod.Mesh, Match: glbAttrsMatch(&lod.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: lod.VertexColors, Skin: lod.Skin})}}, posEps, space)
+			}
+		}
+	}
+}
+
+// optimizeGLBPart runs opts' passes on one part's mesh, whose vertices stand in space.
+func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts GLBOptOptions, space authormeshchair.SliverSpace) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -351,11 +385,15 @@ func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, op
 	}
 
 	if opts.DedupVerts {
-		dedupGLBVertices(m, att, opts.PosEps)
+		dedupGLBVertices(m, att)
 	}
 
 	if opts.StripDegen {
-		stripGLBDegenerateTriangles(m, opts.AreaEps)
+		weld := 0.0
+		if opts.DedupVerts {
+			weld = opts.PosEps
+		}
+		authormeshchair.DissolveSlivers(m, att, opts.AreaEps, weld, space)
 	}
 
 	if opts.CacheOpt {
@@ -370,13 +408,9 @@ func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, op
 	}
 }
 
-// dedupGLBVertices welds vertices whose position is within posEps and whose normal, UV0, UV1, color,
-// tangent, skin and morph deltas all match within tolerance, preserving hard edges and UV seams.
-func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, posEps float64) {
+// glbAttrsMatch reports whether two vertices of m agree within tolerance in everything but position: normal, UV0, UV1, colour, tangent, skin and morph deltas.
+func glbAttrsMatch(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) func(a, b int) bool {
 	n := len(m.Positions)
-	if n == 0 {
-		return
-	}
 	hasNorm := len(m.Normals) == n
 	hasUV := len(m.UVs) == n
 	hasUV2 := len(m.UV2s) == n
@@ -390,10 +424,9 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, p
 		morphs = att.MorphTargets
 	}
 
-	epsSq := posEps * posEps
 	attrEpsSq := glbOptAttrEps * glbOptAttrEps
 
-	attrsMatch := func(a, b int) bool {
+	return func(a, b int) bool {
 		if hasNorm && authormeshchair.Vec3DistSq64(m.Normals[a], m.Normals[b]) > attrEpsSq {
 			return false
 		}
@@ -434,16 +467,18 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, p
 		}
 		return true
 	}
+}
+
+// dedupGLBVertices merges the vertices at one position, where weldGLBPlaces has brought those within the weld distance, whose normal, UV0, UV1, color, tangent, skin and morph deltas all match within tolerance, preserving hard edges and UV seams.
+func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
+	n := len(m.Positions)
+	if n == 0 {
+		return
+	}
+	attrsMatch := glbAttrsMatch(m, att)
 
 	cellOf := func(p math3d.Vec3) [3]int64 {
-		if posEps <= 0 {
-			return [3]int64{authormeshchair.CanonFloat32Bits(p.X), authormeshchair.CanonFloat32Bits(p.Y), authormeshchair.CanonFloat32Bits(p.Z)}
-		}
-		return [3]int64{
-			int64(math.Floor(float64(p.X) / posEps)),
-			int64(math.Floor(float64(p.Y) / posEps)),
-			int64(math.Floor(float64(p.Z) / posEps)),
-		}
+		return [3]int64{authormeshchair.CanonFloat32Bits(p.X), authormeshchair.CanonFloat32Bits(p.Y), authormeshchair.CanonFloat32Bits(p.Z)}
 	}
 
 	grid := make(map[[3]int64][]uint32, n)
@@ -455,34 +490,13 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, p
 		p := m.Positions[i]
 		c := cellOf(p)
 		best := -1
-		if posEps <= 0 {
-			for _, outIdx := range grid[c] {
-				if best >= 0 && int(outIdx) >= best {
-					continue
-				}
-				srcIdx := int(keepOrder[outIdx])
-				if attrsMatch(srcIdx, i) {
-					best = int(outIdx)
-				}
+		for _, outIdx := range grid[c] {
+			if best >= 0 && int(outIdx) >= best {
+				continue
 			}
-		} else {
-			for dx := int64(-1); dx <= 1; dx++ {
-				for dy := int64(-1); dy <= 1; dy++ {
-					for dz := int64(-1); dz <= 1; dz++ {
-						for _, outIdx := range grid[[3]int64{c[0] + dx, c[1] + dy, c[2] + dz}] {
-							if best >= 0 && int(outIdx) >= best {
-								continue
-							}
-							srcIdx := int(keepOrder[outIdx])
-							if authormeshchair.Vec3DistSq64(m.Positions[srcIdx], p) > epsSq {
-								continue
-							}
-							if attrsMatch(srcIdx, i) {
-								best = int(outIdx)
-							}
-						}
-					}
-				}
+			srcIdx := int(keepOrder[outIdx])
+			if attrsMatch(srcIdx, i) {
+				best = int(outIdx)
 			}
 		}
 		if best >= 0 {
@@ -515,24 +529,6 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, p
 		keptIdx = append(keptIdx, a, b, c)
 	}
 	m.Indices = keptIdx
-}
-
-func stripGLBDegenerateTriangles(m *render3d.Mesh, areaEps float64) {
-	n := uint32(len(m.Positions))
-	triCount := len(m.Indices) / 3
-	kept := make([]uint32, 0, len(m.Indices))
-	for t := range triCount {
-		a, b, c := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
-		if a >= n || b >= n || c >= n || a == b || b == c || c == a {
-			continue
-		}
-		area := authormeshchair.TriArea64(m.Positions[a], m.Positions[b], m.Positions[c])
-		if math.IsNaN(area) || math.IsInf(area, 0) || area < areaEps {
-			continue
-		}
-		kept = append(kept, a, b, c)
-	}
-	m.Indices = kept
 }
 
 func compactGLBLooseVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {

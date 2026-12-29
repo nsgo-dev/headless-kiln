@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -127,22 +128,23 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 	var rep MeshCleanReport
 	rep.VerticesBefore, rep.TrianglesBefore, rep.MaterialsBefore = mcleanMeasureBefore(b)
 
+	spaces := authormeshchair.ModelSpaces(b)
 	if near := max(opts.Weld, opts.WeldLater); near > 0 {
 		for _, d := range b.Drawables {
 			if d == nil {
 				continue
 			}
-			parts := make([]mcleanWeldMesh, len(d.Parts))
+			parts := make([]authormeshchair.WeldMesh, len(d.Parts))
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				parts[pi] = mcleanWeldMesh{mesh: &p.Mesh, match: mcleanAttrsMatch(&p.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: p.VertexColors, Skin: p.Skin, MorphTargets: d.MorphTargets(pi)}, opts)}
+				parts[pi] = authormeshchair.WeldMesh{Mesh: &p.Mesh, Match: mcleanAttrsMatch(&p.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: p.VertexColors, Skin: p.Skin, MorphTargets: d.MorphTargets(pi)}, opts)}
 			}
-			near := near / mcleanDrawableSpace(d).scale()
-			mcleanWeldPlaces(parts, near)
+			space := spaces(d)
+			authormeshchair.WeldPlaces(parts, near, space)
 			for pi := range d.Parts {
 				for li := range d.Parts[pi].LODs {
 					lod := &d.Parts[pi].LODs[li]
-					mcleanWeldPlaces([]mcleanWeldMesh{{mesh: &lod.Mesh, match: mcleanAttrsMatch(&lod.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: lod.VertexColors, Skin: lod.Skin}, opts)}}, near)
+					authormeshchair.WeldPlaces([]authormeshchair.WeldMesh{{Mesh: &lod.Mesh, Match: mcleanAttrsMatch(&lod.Mesh, &scenemesh.VertexFetchAttachments{VertexColors: lod.VertexColors, Skin: lod.Skin}, opts)}}, near, space)
 				}
 			}
 		}
@@ -150,7 +152,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 
 	var edges map[[2]scenecore3.QuantVert]int32
 	if opts.RemoveDegenerate {
-		edges = mcleanModelEdges(b)
+		edges = authormeshchair.ModelEdges(b, spaces)
 	}
 
 	// Run per-primitive geometry passes: weld, degenerate/duplicate removal, loose vertex removal, winding & normals.
@@ -158,8 +160,8 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 		if d == nil {
 			continue
 		}
-		space := mcleanDrawableSpace(d)
-		space.edges = edges
+		space := spaces(d)
+		space.Edges = edges
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			morphs := d.MorphTargets(pi)
@@ -188,7 +190,7 @@ func CleanBuiltMesh(b *scenemodel.Built, opts MeshCleanOptions) (MeshCleanReport
 					Skin:         lod.Skin,
 				}
 				var lodRep MeshCleanReport
-				mcleanPart(&lod.Mesh, lodAtt, opts, mcleanSpace{world: space.world}, &lodRep)
+				mcleanPart(&lod.Mesh, lodAtt, opts, authormeshchair.SliverSpace{World: space.World}, &lodRep)
 				lod.VertexColors = lodAtt.VertexColors
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
@@ -293,7 +295,7 @@ func mcleanCountUnusedDocMaterials(b *scenemodel.Built) int {
 }
 
 // mcleanPart runs opts' passes on one part's mesh, whose vertices stand in space.
-func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions, space mcleanSpace, rep *MeshCleanReport) {
+func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions, space authormeshchair.SliverSpace, rep *MeshCleanReport) {
 	if len(m.Positions) == 0 {
 		m.Indices = nil
 		return
@@ -319,7 +321,7 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 
 	// Pass 2: Remove Degenerate & Duplicate Triangles.
 	if opts.RemoveDegenerate {
-		removed, kept := mcleanDissolveSlivers(m, att, opts, space)
+		removed, kept := authormeshchair.DissolveSlivers(m, att, opts.MinArea, max(opts.Weld, opts.WeldLater), space)
 		rep.DegenerateRemoved += removed
 		rep.DegenerateKept += kept
 	}
@@ -335,7 +337,7 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	// Pass 4: Fix inside-out shell winding and/or recalculate normals & tangents.
 	flipped := 0
 	if opts.FixWinding && len(m.Indices) >= 3 {
-		flipped = mcleanFixShellWinding(m, opts.Weld/space.scale())
+		flipped = mcleanFixShellWinding(m, opts.Weld/space.Scale())
 		rep.ShellsFlipped += flipped
 	}
 	if (opts.RecalcNormals || flipped > 0) && len(m.Positions) > 0 && len(m.Indices) >= 3 {
@@ -540,7 +542,7 @@ func mcleanAttrsMatch(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, o
 	}
 }
 
-// mcleanWeldVertices merges the vertices of m at one position whose attributes match, which mcleanWeldPlaces has brought together from the weld distance around, and returns how many went.
+// mcleanWeldVertices merges the vertices of m at one position whose attributes match, which authormeshchair.WeldPlaces has brought together from the weld distance around, and returns how many went.
 func mcleanWeldVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts MeshCleanOptions) int {
 	n := len(m.Positions)
 	if n == 0 {

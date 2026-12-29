@@ -331,11 +331,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 
 // hidePartMaterials drops from sc, the model at partPath of the assembly's parts[index], the primitives its hideMaterials names, and warns of the entries that name none.
 func hidePartMaterials(env *authorbuild.SourceEnv, sc *sceneclothedit1.Scene, inPath string, raw []byte, index int, part sceneassembly.AssemblyPart, partPath string) ([]diag.Diagnostic, error) {
-	mRaw, err := env.ReadFile(partPath)
-	if err != nil {
-		return nil, err
-	}
-	unmatched, err := sceneprop.FilterModelMaterialsBytes(sc, partPath, mRaw, part.HideMaterials)
+	unmatched, err := sceneprop.FilterModelMaterialsFrom(sc, partPath, env.ReadFile, part.HideMaterials)
 	if err != nil {
 		return nil, err
 	}
