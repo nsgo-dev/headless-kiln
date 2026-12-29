@@ -140,3 +140,10 @@ func TestSculptGPUMatchesCPU(t *testing.T) {
 		t.Errorf("a vertex moved %v between the CPU and GPU meshes, voxel %v", moved, cpuField.InternalVoxel)
 	}
 }
+
+// TestSculptWGSLCompiles compiles the shaders on machines without a GPU too, since NSGo refuses WGSL only when a shader is created.
+func TestSculptWGSLCompiles(t *testing.T) {
+	if _, err := gpu.CompileWGSL(sculptSampleWGSL); err != nil {
+		t.Fatal(err)
+	}
+}

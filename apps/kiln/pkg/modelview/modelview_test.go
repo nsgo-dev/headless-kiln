@@ -1983,3 +1983,84 @@ func TestGPULineOverlayBufferReuse(t *testing.T) {
 		t.Fatalf("shrunk update allocs=%d count=%d, want 2 and 6", slot.allocs, slot.count)
 	}
 }
+
+// TestBackgroundThemeToken draws a theme token as the backdrop, from Background and from a Controller: the still's corner must be the colour the token resolves to, and follow a change of appearance.
+func TestBackgroundThemeToken(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	for _, viaController := range []bool{false, true} {
+		t.Run(fmt.Sprintf("controller=%v", viaController), func(t *testing.T) {
+			var mu sync.Mutex
+			var last *image.RGBA
+			var want core.Color
+			var setDark func()
+			prevHook := testOnStillImage
+			testOnStillImage = func(testID string, img *image.RGBA) {
+				if testID != "token-mv" || img == nil {
+					return
+				}
+				mu.Lock()
+				last = cloneRGBA(img)
+				mu.Unlock()
+			}
+			t.Cleanup(func() { testOnStillImage = prevHook })
+
+			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+				setDark = func() { cx.Post(func() { cx.SetAppearance(core.AppearanceDark) }) }
+				cx.Effect(func() {
+					c := cx.ResolveColor(core.ColorSurface)
+					mu.Lock()
+					want = c
+					mu.Unlock()
+				})
+				props := Props{
+					TestID: "token-mv",
+					Scene:  res.Scene,
+					Device: kiln.DeviceCPU,
+					Style:  core.Style{Width: core.Pt(32), Height: core.Pt(32)},
+				}
+				if viaController {
+					props.Controller = NewController()
+					props.Controller.SetScene(res.Scene, true)
+					props.Controller.SetBackground(core.ColorSurface)
+				} else {
+					props.Background = core.ColorSurface
+				}
+				return props
+			}, nsgotest.Size(120, 120))
+			corner := func() core.Color {
+				if last == nil {
+					return 0
+				}
+				px := last.RGBAAt(0, 0)
+				return core.Color(uint32(px.R)<<24 | uint32(px.G)<<16 | uint32(px.B)<<8 | uint32(px.A))
+			}
+			drawsToken := func() bool {
+				mu.Lock()
+				defer mu.Unlock()
+				return !want.IsDeferred() && corner() == want
+			}
+			app.WaitUntil(15*time.Second, drawsToken)
+			mu.Lock()
+			light := want
+			mu.Unlock()
+			setDark()
+			app.WaitUntil(15*time.Second, func() bool {
+				mu.Lock()
+				changed := want != light
+				mu.Unlock()
+				return changed && drawsToken()
+			})
+		})
+	}
+}
+
+// TestLineOverlayWGSLCompiles compiles the overlay's shader on machines without a GPU too, since NSGo refuses WGSL only when a shader is created.
+func TestLineOverlayWGSLCompiles(t *testing.T) {
+	if _, err := gpu.CompileWGSL(lineOverlayWGSL); err != nil {
+		t.Fatal(err)
+	}
+}

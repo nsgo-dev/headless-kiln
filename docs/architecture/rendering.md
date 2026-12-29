@@ -17,11 +17,12 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 - `render.Options.Device` is `auto`, `gpu` or `cpu`; `render.Session` resolves it once and reports it in `DeviceInfo` and every frame's `Stats`. Its renderers and offscreen targets all live on that one device.
   - `auto` is the default of `pkg/kiln` sessions and of every CLI command but `sprite` and `batch`, whose output ships as assets.
   - An empty value means `cpu`, so renders without a `-device` flag, such as `compare`, stay on the CPU.
-- `gpu.NewHardwareRenderer` returns `ErrUnsupported` unless the program links one of NSGo's platform backends, and `pkg/kiln/gpu` is the only package that links one.
+- `gpu.NewHardwareRenderer` and `gpu.NewComputeRenderer` return `ErrUnsupported` unless the program links one of NSGo's platform backends, and `pkg/kiln/gpu` is the only package that links one.
   - `cmd/kiln`, `internal/render`'s tests and library programs that want the GPU blank-import it; `pkg/kiln` does not, so importing the library never links a GPU.
   - `kiln-preview` needs none, since its NSGo window links a backend and its software renderer pins `cpu`.
   - `internal/cli`'s tests link none, and their `TestMain` stops if one gets linked, because tests that leave `-device` at `auto` rely on running without a GPU.
-  - Hardware render tests skip when the constructor fails, and tests replace the constructor to simulate a machine without a GPU.
+  - `OpenRayQueryDevice` alone opens `rendercore.NewComputeRenderer`: Vulkan on Windows and Linux, where `NewHardwareRenderer`'s device has no ray queries. That device draws nothing, so the fragment-shader ray traversals need `NewHardwareRenderer`; so do kiln's compute solvers, since `liquidsim`'s dam break sloshes on far longer on Vulkan than on the CPU or OpenGL.
+  - Hardware render tests skip when the constructor fails, and tests replace both constructors to simulate a machine without a GPU.
 - With no hardware GPU, `gpu` fails with `render.ErrNoHardwareGPU` and `auto` falls back to the software GPU, recording why in `DeviceInfo.Fallback`.
   - Both fall back for what the hardware renderer cannot draw: frames over its texture limit, missing MSAA, depth or float targets, and the shading modes kiln draws with its own CPU rasterizers.
   - The CLI records `-fast`, path tracing and 2D scenes as CPU renders.
@@ -32,7 +33,7 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 
 ## Bake devices
 
-`bakemaps -device` (default `cpu`, as for other commands whose output ships as a game asset) traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenPathDevice` as path tracing does.
+`bakemaps -device` (default `cpu`, as for other commands whose output ships as a game asset) traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenRayQueryDevice`, or through `OpenPathDevice` as path tracing does where there are no ray queries.
 
 - One texel's code runs on the CPU either way: its queries go through a `bakeTracer`, which on `cpu` traverses the float64 BVH directly, so `cpu` maps stay bit-exact.
 - On the GPU, a fragment shader traverses a float32 copy of the BVH, one ray per fragment, with slack on boxes, ray intervals and barycentrics. Positions and ray origins are stored relative to the BVH's centre, so float32 error scales with the mesh's size rather than its distance from the origin. It returns only the triangle it picks.

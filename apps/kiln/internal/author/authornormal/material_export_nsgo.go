@@ -16,13 +16,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/toonshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // ---- NSGo Game ----
@@ -761,12 +761,12 @@ func nsgoThreshold(t float64) float32 {
 	return min(max(float32(t), -1), math.Nextafter32(1, 0))
 }
 
-// nsgoCSS reports whether s is a colour core.ParseColor reads.
+// nsgoCSS reports whether s is a colour colora11y.ParseCSS reads.
 func nsgoCSS(s string) bool {
 	if s == "" {
 		return false
 	}
-	_, err := core.ParseColor(s)
+	_, err := colora11y.ParseCSS(s)
 	return err == nil
 }
 

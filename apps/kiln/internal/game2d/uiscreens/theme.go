@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/nsgo-game/pkg/gameui/gamewidget"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -183,7 +184,7 @@ func parseColor(css string, fallback core.Color) (rgba, error) {
 	c := fallback
 	if css != "" {
 		var err error
-		if c, err = core.ParseColor(css); err != nil {
+		if c, err = colora11y.ParseCSS(css); err != nil {
 			return rgba{}, err
 		}
 	}

@@ -1038,7 +1038,7 @@ kiln bake [flags] <scene.yaml>
 | --- | --- | --- |
 | `-bounces N` | `2` | indirect light bounces N (0 for direct static light only) |
 | `-denoise filter` | `atrous` | post-bake denoise filter: atrous, bilateral or none |
-| `-device device` |  | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
+| `-device device` |  | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
 | `-directional` |  | also bake companion L1 SH directional lightmap atlases |
 | `-format format` | `rgbm` | lightmap atlas format: rgbm or hdr |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1072,7 +1072,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
-| `-device device` |  | device that traces the bake's rays: cpu (bit-exact per GOARCH, so the maps are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, and its maps match cpu ones but for under 0.1% of texels; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
+| `-device device` |  | device that traces the bake's rays: cpu (bit-exact per GOARCH, so the maps are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Vulkan, Direct3D 11 or OpenGL renderer; faster, and its maps match cpu ones but for under 0.1% of texels; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-id-mode mode` | `material` | what each flat colour of the material-id map stands for: mode material, part (high-poly object) or island (high-poly UV island) |
@@ -1867,7 +1867,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-clean-angle degrees` | `180` | dirty: degrees at and above which a ridge is fully clean (0-180) |
 | `-color #rrggbb` |  | uniform #rrggbb or #rrggbbaa hex colour for solid mode (default #ffffff) |
 | `-contrast multiplier` | `1` | contrast multiplier (>= 0) around 0.5 after -gamma and before -invert |
-| `-device device` |  | device that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-device device` |  | device that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Vulkan, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
 | `-dirt-angle degrees` |  | dirty: degrees at and below which a crevice is fully dirty (0-180, below -clean-angle) |
 | `-dirt-only` |  | dirty: keep only the dirt: everything at or above the midpoint becomes white |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
@@ -2052,7 +2052,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
 | `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones\[:capsule\|box\] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named \<bone>-capsulecolonly or \<bone>-boxcolonly); every hull keeps at most 256 corners |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
-| `-device device` |  | device that traces the -bake-ao and -vertex-ao rays: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
+| `-device device` |  | device that traces the -bake-ao and -vertex-ao rays: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Vulkan, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift assembly vertically so minY == 0 |

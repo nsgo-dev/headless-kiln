@@ -13,11 +13,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/fontatlas"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpixelscale"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // fontatlasCommand bakes a game UI font atlas from a TrueType or OpenType font, or from a hand-drawn glyph sheet with -image.
@@ -64,7 +64,7 @@ func checkLabelStyleFlags(set map[string]bool, path, color string) error {
 	if _, ok := fontatlas.LabelStyleName(path); !ok {
 		return clicore.Usagef("-label-style %q must be named <name>.labelstyle.yaml", path)
 	}
-	if _, err := core.ParseColor(color); err != nil {
+	if _, err := colora11y.ParseCSS(color); err != nil {
 		return clicore.Usagef("-label-color %q is not a CSS colour: %v", color, err)
 	}
 	return nil

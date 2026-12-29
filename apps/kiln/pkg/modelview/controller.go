@@ -243,7 +243,7 @@ func (c *Controller) SetShowSky(on bool) {
 	runHooks(hooks)
 }
 
-// SetBackground sets the clear/backdrop color (0 for transparent).
+// SetBackground sets the clear/backdrop color (0 for transparent), which may be a theme token such as core.ColorSurface.
 func (c *Controller) SetBackground(bg core.Color) {
 	if c == nil {
 		return

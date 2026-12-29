@@ -27,6 +27,9 @@ var ErrNoHardwareGPU = errors.New("render: -device gpu: no hardware GPU is avail
 // NewHardwareRenderer makes the hardware renderer; tests replace it to simulate a machine without a GPU. NSGo refuses a software adapter such as Direct3D 11's WARP, so a GPU-less machine falls back to the software GPU.
 var NewHardwareRenderer = gpu.NewHardwareRenderer
 
+// NewComputeRenderer makes the renderer that traces ray queries: Metal on macOS, and Vulkan on Windows and Linux, where NewHardwareRenderer's device has none, falling back to that device. Vulkan's draws nothing. Tests replace it as they do NewHardwareRenderer.
+var NewComputeRenderer = gpu.NewComputeRenderer
+
 // ParseDevice validates a -device value, returning DeviceCPU for "".
 func ParseDevice(s string) (string, error) {
 	switch s {
@@ -195,7 +198,7 @@ func OpenRayQueryDevice(request string) (*gpu.HardwareRenderer, DeviceInfo, erro
 	if request == DeviceCPU || request == "" {
 		return nil, CPUDeviceInfo(request, ""), nil
 	}
-	hw, err := NewHardwareRenderer(1, 1, gpu.FormatUndefined)
+	hw, err := NewComputeRenderer()
 	if err == nil && !PathRayQuery(hw) {
 		hw.Close()
 		err = errors.New("the hardware GPU has no ray queries or compute shaders")

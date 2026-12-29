@@ -121,3 +121,12 @@ func TestDenoiseGPUMatchesCPU(t *testing.T) {
 		t.Error("the regression in strips differs from the regression in one pass")
 	}
 }
+
+// TestDenoiseWGSLCompiles compiles the shaders on machines without a GPU too, since NSGo refuses WGSL only when a shader is created.
+func TestDenoiseWGSLCompiles(t *testing.T) {
+	for name, src := range map[string]string{"atrous": denoiseAtrousWGSL, "fit": denoiseFitWGSL, "gather": denoiseGatherWGSL} {
+		if _, err := gpu.CompileWGSL(src); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

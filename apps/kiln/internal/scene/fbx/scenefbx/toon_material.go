@@ -11,12 +11,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // ToonExtrasKey is the key of a glTF material's extras that carries its ToonLook. NSGo Game's material overlay is one material file per scene object, so a model whose skin, hair and clothes shade differently carries the look of each material in the file itself: Kiln draws it from there, and every .glb Kiln writes keeps it.
@@ -140,7 +140,7 @@ func linearRGB(s string) ([3]float32, bool) {
 	if s == "" {
 		return [3]float32{}, false
 	}
-	c, err := core.ParseColor(s)
+	c, err := colora11y.ParseCSS(s)
 	if err != nil {
 		return [3]float32{}, false
 	}
