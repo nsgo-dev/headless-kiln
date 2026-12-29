@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -210,7 +211,7 @@ func mrrcNormalizeOptions(opts MeshRollercoasterOptions) (mrrcNormalizedOpts, er
 		}
 		c, err := mrrcParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh rollercoaster: %s: %w", label, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return c, nil
 	}

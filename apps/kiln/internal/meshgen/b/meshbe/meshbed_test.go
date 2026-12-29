@@ -97,8 +97,8 @@ func TestMeshBedCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with JSON error envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "bed", "-frame-color", "not-a-hex", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("invalid color exit = %d, want ExitFailed", code)
+	if code := Run([]string{"gen", "mesh", "bed", "-frame-color", "not-a-hex", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid color exit = %d, want ExitUsage", code)
 	}
 	var doc mbedResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {

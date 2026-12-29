@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,8 +47,8 @@ var (
 	outputFolder = regexp.MustCompile(`-o "[^"]*" must be a folder`)
 )
 
-// refusal runs kiln with args, an -o in dir whose extension follows what the command says it writes, and f set to unknownValue. It returns the exit code and the error, without the usage after it.
-func refusal(t *testing.T, dir string, c *cliassemble2.Command, args []string, f *flag.Flag) (int, string) {
+// refusal runs kiln with args, an -o in dir whose extension follows what the command says it writes, and f set to value. It returns the exit code and the error, without the usage after it.
+func refusal(t *testing.T, dir string, c *cliassemble2.Command, args []string, f *flag.Flag, value string) (int, string) {
 	t.Helper()
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -61,7 +62,7 @@ func refusal(t *testing.T, dir string, c *cliassemble2.Command, args []string, f
 		case fs.Lookup("out-dir") != nil:
 			run = append(run, "-out-dir", filepath.Join(dir, "w"))
 		}
-		code, _, stderr := clitest1.RunCapture(t, append(run, "-"+f.Name, unknownValue)...)
+		code, _, stderr := clitest1.RunCapture(t, append(run, "-"+f.Name, value)...)
 		msg, _, _ := strings.Cut(stderr, "\nusage: ")
 		if m := outputExt.FindStringSubmatch(msg); m != nil && try < 2 {
 			ext = m[1] + m[2]
@@ -75,15 +76,16 @@ func refusal(t *testing.T, dir string, c *cliassemble2.Command, args []string, f
 	}
 }
 
-// refused reports whether code and msg, as refusal returns them, refuse f's value as a wrong call.
-func refused(code int, msg string, f *flag.Flag) bool {
-	return code == clicore.ExitUsage && (strings.Contains(msg, unknownValue) || strings.Contains(msg, "-"+f.Name))
+// refused reports whether code and msg, as refusal returns them, refuse value for f as a wrong call.
+func refused(code int, msg string, f *flag.Flag, value string) bool {
+	return code == clicore.ExitUsage && (strings.Contains(msg, value) || strings.Contains(msg, "-"+f.Name))
 }
 
 // generatorArgs are the flags a generator needs before it looks at any other.
 var generatorArgs = map[string][]string{
-	"gen mesh text3d": {"-text", "A"},
-	"gen mesh vfx":    {"-type", "slash-arc"},
+	"gen mesh text3d":  {"-text", "A"},
+	"gen mesh vfx":     {"-type", "slash-arc"},
+	"gen mesh weather": {"-type", "rain-sheets"},
 }
 
 // generatorText are the text flags of the generators that take any value.
@@ -107,7 +109,7 @@ func mergedValues(usage string) []string {
 	return values
 }
 
-// TestGeneratorFlagsRefuseUnknownValues gives every text flag of every generator, such as -style, -type and -finish, a value it does not know: each is a wrong call, which exits 2, and the error names the flag or the value and, where it lists the values, those of merged generators too. Colors are left out: some generators still exit 1 for one that is no #RRGGBB.
+// TestGeneratorFlagsRefuseUnknownValues gives every text flag of every generator, such as -style, -type and -finish, a value it does not know: each is a wrong call, which exits 2, and the error names the flag or the value and, where it lists the values, those of merged generators too. TestGeneratorColorsRefuseMalformedValues covers the colors.
 func TestGeneratorFlagsRefuseUnknownValues(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -121,8 +123,8 @@ func TestGeneratorFlagsRefuseUnknownValues(t *testing.T) {
 				continue
 			}
 			checked++
-			code, msg := refusal(t, dir, c, generatorArgs[c.Name], f)
-			if !refused(code, msg, f) {
+			code, msg := refusal(t, dir, c, generatorArgs[c.Name], f, unknownValue)
+			if !refused(code, msg, f, unknownValue) {
 				t.Errorf("kiln %s -%s %s: exit %d, want %d and an error that names it: %q", c.Name, f.Name, unknownValue, code, clicore.ExitUsage, msg)
 			}
 			if !strings.Contains(msg, "must be one of") {
@@ -137,6 +139,76 @@ func TestGeneratorFlagsRefuseUnknownValues(t *testing.T) {
 	}
 	if checked < 1500 {
 		t.Errorf("checked %d flags of the generators, want the 1500 or more they have", checked)
+	}
+}
+
+// malformedColors are values that are no color: a word, a hex color with a digit missing and one with letters that are no hex digits.
+var malformedColors = []string{unknownValue, "#12345", "#gggggg"}
+
+// colorText matches the name, placeholder and usage of a flag that takes a color.
+var colorText = regexp.MustCompile(`(?i)#rrggbb|#rgb|colou?r|tint|\bhex\b|palette`)
+
+// styleAside is a note in parentheses in a list of styles, and styleList the list at the start of what remains.
+var (
+	styleAside = regexp.MustCompile(`\s*\([^()]*\)`)
+	styleList  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(?:, [a-z0-9][a-z0-9-]*)*(?: or [a-z0-9][a-z0-9-]*)?`)
+	styleOr    = regexp.MustCompile(`[,;] or `)
+)
+
+// mergedStyles returns the flag that picks what c makes, -style or -type, and the values its usage lists after an ", or " or "; or ": those of the generators merged into c, which read the flags on their own.
+func mergedStyles(c *cliassemble2.Command) (pick string, styles []string) {
+	for _, f := range textFlags(c) {
+		if f.Name != "style" && f.Name != "type" {
+			continue
+		}
+		for _, list := range styleOr.Split(styleAside.ReplaceAllString(f.Usage, ""), -1)[1:] {
+			styles = append(styles, strings.Split(strings.ReplaceAll(styleList.FindString(list), " or ", ", "), ", ")...)
+		}
+		if len(styles) > 0 {
+			return f.Name, slices.DeleteFunc(styles, func(s string) bool { return s == "" })
+		}
+	}
+	return "", nil
+}
+
+// TestGeneratorColorsRefuseMalformedValues gives every flag of every generator that takes a color, such as -body-color and -tint, values that are no color, with the default style and with each style of a merged generator: each is a wrong call, which exits 2, and the error names the flag or the value.
+func TestGeneratorColorsRefuseMalformedValues(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	checked, merged := 0, 0
+	for _, g := range cligen.Catalog {
+		c := g.Named()
+		pick, styles := mergedStyles(c)
+		for _, f := range textFlags(c) {
+			value, usage := flag.UnquoteUsage(f)
+			if slices.Contains(fileValue, value) || !colorText.MatchString(f.Name+" "+value+" "+usage) {
+				continue
+			}
+			checked++
+			for _, v := range malformedColors {
+				if code, msg := refusal(t, dir, c, generatorArgs[c.Name], f, v); !refused(code, msg, f, v) {
+					t.Errorf("kiln %s -%s %s: exit %d, want %d and an error that names it: %q", c.Name, f.Name, v, code, clicore.ExitUsage, msg)
+				}
+			}
+			for _, style := range styles {
+				if f.Name == pick {
+					break
+				}
+				code, msg := refusal(t, dir, c, append(slices.Clone(generatorArgs[c.Name]), "-"+pick, style), f, malformedColors[1])
+				switch {
+				case refused(code, msg, f, malformedColors[1]):
+					merged++
+				case code != clicore.ExitUsage || !strings.Contains(msg, "-"+pick) && !strings.Contains(msg, strconv.Quote(style)): // else a word of the usage that is no style
+					t.Errorf("kiln %s -%s %s -%s %s: exit %d, want %d and an error that names it: %q", c.Name, pick, style, f.Name, malformedColors[1], code, clicore.ExitUsage, msg)
+				}
+			}
+		}
+	}
+	if checked < 1400 {
+		t.Errorf("checked %d flags of the generators, want the 1400 or more they have", checked)
+	}
+	if merged < 2300 {
+		t.Errorf("checked %d flags with the styles of merged generators, want the 2300 or more they have", merged)
 	}
 }
 
@@ -187,6 +259,7 @@ var toolArgs = map[string][]string{
 	"collision":      {"-mode hull {crate.glb}"},
 	"colorcycle":     {"-range 1:4 {image.png}"},
 	"curve":          {"-points 0,0,0;1,0,0"},
+	"decalstamp":     {"-preset crack {crate.glb}"},
 	"dismember":      {"-cuts auto {walk.glb}"},
 	"dynpaint":       {"-canvas {crate.glb} -path 0,0,0;1,0,0"},
 	"edgemark":       {"-crease 1 {crate.glb}"},
@@ -227,10 +300,12 @@ var toolArgs = map[string][]string{
 	"reference":      {"-height 1.8 {image.png}"},
 	"retarget":       {"-from {walk.glb} -to {rig.glb}"},
 	"road":           {"-points 0,0;5,0"},
+	"roadnet":        {"-points 0,0;20,0"},
 	"rumble":         {"{coin.wav}"},
 	"sculpt":         {"{head.sculpt.yaml}"},
 	"sfx":            {"coin"},
 	"shape":          {"transfer {crate.glb}", "check {crate.glb}", "compress {crate.glb}"},
+	"skinmesh":       {"-edges 0,0,0:0.1->0,1,0:0.1"},
 	"spawnwaves":     {"{td.tmx}"},
 	"splat":          {"-heightmap {image.png}"},
 	"splineik":       {"-chain Head -points 0,0,0;0,1,0 {walk.glb}"},
@@ -243,6 +318,7 @@ var toolArgs = map[string][]string{
 	"texmotionvec":   {"-grid 4x4 {image.png}"},
 	"texpack":        {"-r {image.png}"},
 	"texrotate":      {"-angle 10 {image.png}"},
+	"texspritelight": {"-preview lit.png {image.png}"},
 	"tilemap":        {"-tileset {image.png}"},
 	"tilemap3d":      {"{meadow.ldtk}"},
 	"tileset":        {"{kit}"},
@@ -368,9 +444,9 @@ func TestToolFlagsRefuseUnknownValues(t *testing.T) {
 			checked++
 			var tries []string
 			ok := slices.ContainsFunc(runs, func(args string) bool {
-				code, msg := refusal(t, dir, c, expand(args), f)
+				code, msg := refusal(t, dir, c, expand(args), f, unknownValue)
 				tries = append(tries, fmt.Sprintf("%s: exit %d: %q", args, code, msg))
-				return refused(code, msg, f)
+				return refused(code, msg, f, unknownValue)
 			})
 			if !ok {
 				t.Errorf("kiln %s -%s %s: want exit %d and an error that names it, got\n\t%s", c.Name, f.Name, unknownValue, clicore.ExitUsage, strings.Join(tries, "\n\t"))
@@ -379,6 +455,59 @@ func TestToolFlagsRefuseUnknownValues(t *testing.T) {
 	}
 	if checked < 600 {
 		t.Errorf("checked %d flags of the tools, want the 600 or more they have", checked)
+	}
+}
+
+// notColor are the tools' flags that take no color although their usage speaks of colors.
+var notColor = map[string]string{
+	"dissolve -vgroup":   "vertex groups by name",
+	"hook -hook":         "a node and a vertex group by name",
+	"kitbash -palette":   "a palette of the spec by name",
+	"normaledit -vgroup": "a vertex group by name",
+}
+
+// colorOrImage are the tools' flags that take a color or an image file, which a word names.
+var colorOrImage = []string{"appicon -bg", "storeart -bg"}
+
+// TestToolColorsRefuseMalformedValues gives every flag of a tool that takes a color, such as -tint and -bg-color, values that are no color: each is a wrong call, which exits 2, and the error names the flag or the value.
+func TestToolColorsRefuseMalformedValues(t *testing.T) {
+	dir := t.TempDir()
+	expand := writeToolFixtures(t, dir)
+	t.Chdir(dir)
+	checked := 0
+	for _, c := range cliassetgraph.Commands {
+		if slices.Contains(skippedTools, c.Name) {
+			continue
+		}
+		runs := toolArgs[c.Name]
+		if runs == nil {
+			runs = defaultToolArgs(c)
+		}
+		for _, f := range textFlags(c) {
+			value, usage := flag.UnquoteUsage(f)
+			name := c.Name + " -" + f.Name
+			if slices.Contains(fileValue, value) || !colorText.MatchString(f.Name+" "+value+" "+usage) || notColor[name] != "" {
+				continue
+			}
+			checked++
+			for _, v := range malformedColors {
+				if v == unknownValue && slices.Contains(colorOrImage, name) {
+					continue
+				}
+				var tries []string
+				ok := slices.ContainsFunc(runs, func(args string) bool {
+					code, msg := refusal(t, dir, c, expand(args), f, v)
+					tries = append(tries, fmt.Sprintf("%s: exit %d: %q", args, code, msg))
+					return refused(code, msg, f, v)
+				})
+				if !ok {
+					t.Errorf("kiln %s %s: want exit %d and an error that names it, got\n\t%s", name, v, clicore.ExitUsage, strings.Join(tries, "\n\t"))
+				}
+			}
+		}
+	}
+	if checked < 240 {
+		t.Errorf("checked %d flags of the tools, want the 240 or more they have", checked)
 	}
 }
 

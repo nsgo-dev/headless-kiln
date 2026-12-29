@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -132,7 +133,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	woodColor, err := mbksParseHexRGBLinear(woodRaw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: wood-color: %w", err)
+		return mbksNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	book1Raw := strings.TrimSpace(opts.BookColor1)
@@ -141,7 +142,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	bookColor1, err := mbksParseHexRGBLinear(book1Raw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: book-color1: %w", err)
+		return mbksNormalizedOpts{}, diag.Usagef("-book-color1: %v", err)
 	}
 
 	book2Raw := strings.TrimSpace(opts.BookColor2)
@@ -150,7 +151,7 @@ func mbksNormalizeOptions(opts MeshBookshelfOptions) (mbksNormalizedOpts, error)
 	}
 	bookColor2, err := mbksParseHexRGBLinear(book2Raw)
 	if err != nil {
-		return mbksNormalizedOpts{}, fmt.Errorf("gen mesh bookshelf: book-color2: %w", err)
+		return mbksNormalizedOpts{}, diag.Usagef("-book-color2: %v", err)
 	}
 
 	return mbksNormalizedOpts{

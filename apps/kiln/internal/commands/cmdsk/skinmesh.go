@@ -122,6 +122,11 @@ func defineSkinMesh(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.Subdivide = subdivide
 		}
 		if set["color"] {
+			if strings.TrimSpace(color) != "" {
+				if _, err := scenesculpt.ParseSculptColor("-color", color); err != nil {
+					return clikit.Usagef("%v", err)
+				}
+			}
 			spec.Color = color
 		}
 		if set["roughness"] {

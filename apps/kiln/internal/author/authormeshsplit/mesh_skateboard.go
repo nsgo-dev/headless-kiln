@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -256,7 +257,7 @@ func mskbNormalizeOptions(opts MeshSkateboardOptions) (mskbNormalizedOpts, error
 		}
 		rgb, err := mskbParseHexRGBLinear(c)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh skateboard: %s: %w", label, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return rgb, nil
 	}

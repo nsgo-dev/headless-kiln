@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -157,7 +158,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	woodColor, err := mtrebParseHexRGBLinear(rawWood)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: wood-color: %w", err)
+		return mtrebNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	rawIron := strings.TrimSpace(opts.IronColor)
@@ -166,7 +167,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	ironColor, err := mtrebParseHexRGBLinear(rawIron)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: iron-color: %w", err)
+		return mtrebNormalizedOpts{}, diag.Usagef("-iron-color: %v", err)
 	}
 
 	rawStone := strings.TrimSpace(opts.StoneColor)
@@ -175,7 +176,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	stoneColor, err := mtrebParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: stone-color: %w", err)
+		return mtrebNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	rawRope := strings.TrimSpace(opts.RopeColor)
@@ -184,7 +185,7 @@ func mtrebNormalizeOptions(opts MeshTrebuchetOptions) (mtrebNormalizedOpts, erro
 	}
 	ropeColor, err := mtrebParseHexRGBLinear(rawRope)
 	if err != nil {
-		return mtrebNormalizedOpts{}, fmt.Errorf("gen mesh trebuchet: rope-color: %w", err)
+		return mtrebNormalizedOpts{}, diag.Usagef("-rope-color: %v", err)
 	}
 
 	return mtrebNormalizedOpts{

@@ -313,7 +313,7 @@ func tgrmpResolveOptions(opts TexGradientMapOptions) (tgrmpResolved, error) {
 	case strings.TrimSpace(opts.Stops) != "":
 		rawStops, err = tgrmpParseStops(opts.Stops)
 		if err != nil {
-			return tgrmpResolved{}, err
+			return tgrmpResolved{}, diag.Usagef("-stops: %v", err)
 		}
 	case preset != TexGradientMapPresetCustom:
 		rawStops, err = tgrmpPresetStops(preset)

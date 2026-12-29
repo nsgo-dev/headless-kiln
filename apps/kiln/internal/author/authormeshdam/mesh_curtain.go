@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -132,7 +133,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	clothColor, err := mctnParseHexRGBLinear(clothHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: cloth-color: %w", err)
+		return mctnNormalizedOpts{}, diag.Usagef("-cloth-color: %v", err)
 	}
 
 	rodHex := strings.TrimSpace(opts.RodColor)
@@ -141,7 +142,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	rodColor, err := mctnParseHexRGBLinear(rodHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: rod-color: %w", err)
+		return mctnNormalizedOpts{}, diag.Usagef("-rod-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -150,7 +151,7 @@ func mctnNormalizeOptions(opts MeshCurtainOptions) (mctnNormalizedOpts, error) {
 	}
 	trimColor, err := mctnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mctnNormalizedOpts{}, fmt.Errorf("gen mesh curtain: trim-color: %w", err)
+		return mctnNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mctnNormalizedOpts{

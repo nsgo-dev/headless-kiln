@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -155,7 +156,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	woodColor, err := mgrmParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: wood-color: %w", err)
+		return mgrmNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	brassHex := strings.TrimSpace(opts.BrassColor)
@@ -164,7 +165,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	brassColor, err := mgrmParseHexRGBLinear(brassHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: brass-color: %w", err)
+		return mgrmNormalizedOpts{}, diag.Usagef("-brass-color: %v", err)
 	}
 
 	vinylHex := strings.TrimSpace(opts.VinylColor)
@@ -173,7 +174,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	vinylColor, err := mgrmParseHexRGBLinear(vinylHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: vinyl-color: %w", err)
+		return mgrmNormalizedOpts{}, diag.Usagef("-vinyl-color: %v", err)
 	}
 
 	feltHex := strings.TrimSpace(opts.FeltColor)
@@ -182,7 +183,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	feltColor, err := mgrmParseHexRGBLinear(feltHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: felt-color: %w", err)
+		return mgrmNormalizedOpts{}, diag.Usagef("-felt-color: %v", err)
 	}
 
 	labelHex := strings.TrimSpace(opts.LabelColor)
@@ -191,7 +192,7 @@ func mgrmNormalizeOptions(opts MeshGramophoneOptions) (mgrmNormalizedOpts, error
 	}
 	labelColor, err := mgrmParseHexRGBLinear(labelHex)
 	if err != nil {
-		return mgrmNormalizedOpts{}, fmt.Errorf("gen mesh gramophone: label-color: %w", err)
+		return mgrmNormalizedOpts{}, diag.Usagef("-label-color: %v", err)
 	}
 
 	return mgrmNormalizedOpts{

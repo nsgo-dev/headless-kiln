@@ -129,11 +129,11 @@ func TestMeshBeehiveCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex colors fail in author layer (ExitFailed).
+	// Invalid hex colors fail as a wrong call (ExitUsage).
 	for _, flagName := range []string{"-body-color", "-roof-color", "-honey-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "beehive", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
+		if code := Run([]string{"gen", "mesh", "beehive", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%s bad hex: got exit %d, want ExitUsage (%d); stderr=%s", flagName, code, ExitUsage, stderr.String())
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -124,7 +125,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	colorLin, err := mdorParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: leaf-color: %w", err)
+		return mdorNormalizedOpts{}, diag.Usagef("-leaf-color: %v", err)
 	}
 
 	rawFrame := strings.TrimSpace(opts.FrameColor)
@@ -133,7 +134,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	frameLin, err := mdorParseHexRGBLinear(rawFrame)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: frame-color: %w", err)
+		return mdorNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	rawHardware := strings.TrimSpace(opts.HardwareColor)
@@ -142,7 +143,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	hwLin, err := mdorParseHexRGBLinear(rawHardware)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: hardware-color: %w", err)
+		return mdorNormalizedOpts{}, diag.Usagef("-hardware-color: %v", err)
 	}
 
 	return mdorNormalizedOpts{

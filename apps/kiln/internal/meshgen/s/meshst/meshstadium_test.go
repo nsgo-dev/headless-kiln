@@ -111,7 +111,7 @@ func TestMeshStadiumCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "stadium", "-seat-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad seat-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "stadium", "-seat-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad seat-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

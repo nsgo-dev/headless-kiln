@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -103,7 +104,7 @@ func mhydNormalizeOptions(opts MeshHydrantOptions) (mhydNormalizedOpts, error) {
 	}
 	bodyColor, err := mhydParseHexRGBLinear(rawBody)
 	if err != nil {
-		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: body-color: %w", err)
+		return mhydNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	rawCap := strings.TrimSpace(opts.CapColor)
@@ -112,7 +113,7 @@ func mhydNormalizeOptions(opts MeshHydrantOptions) (mhydNormalizedOpts, error) {
 	}
 	capColor, err := mhydParseHexRGBLinear(rawCap)
 	if err != nil {
-		return mhydNormalizedOpts{}, fmt.Errorf("gen mesh hydrant: cap-color: %w", err)
+		return mhydNormalizedOpts{}, diag.Usagef("-cap-color: %v", err)
 	}
 
 	return mhydNormalizedOpts{

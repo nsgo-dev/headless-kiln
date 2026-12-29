@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -125,7 +126,7 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 	}
 	postColor, err := msgnParseHexRGBLinear(postHex)
 	if err != nil {
-		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: post-color: %w", err)
+		return msgnNormalizedOpts{}, diag.Usagef("-post-color: %v", err)
 	}
 
 	panelHex := strings.TrimSpace(opts.PanelColor)
@@ -134,7 +135,7 @@ func msgnNormalizeOptions(opts MeshSignOptions) (msgnNormalizedOpts, error) {
 	}
 	panelColor, err := msgnParseHexRGBLinear(panelHex)
 	if err != nil {
-		return msgnNormalizedOpts{}, fmt.Errorf("gen mesh sign: panel-color: %w", err)
+		return msgnNormalizedOpts{}, diag.Usagef("-panel-color: %v", err)
 	}
 
 	return msgnNormalizedOpts{

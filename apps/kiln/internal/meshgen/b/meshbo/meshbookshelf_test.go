@@ -114,7 +114,7 @@ func TestMeshBookshelfCLIValidation(t *testing.T) {
 		{"shelves out of range", []string{"gen", "mesh", "bookshelf", "-shelves", "10", "-o", out}, ExitUsage},
 		{"fill out of range", []string{"gen", "mesh", "bookshelf", "-fill", "1.5", "-o", out}, ExitUsage},
 		{"bad width", []string{"gen", "mesh", "bookshelf", "-width", "0", "-o", out}, ExitUsage},
-		{"bad hex color", []string{"gen", "mesh", "bookshelf", "-wood-color", "nothex", "-o", out}, ExitFailed},
+		{"bad hex color", []string{"gen", "mesh", "bookshelf", "-wood-color", "nothex", "-o", out}, ExitUsage},
 	}
 
 	for _, tc := range cases {

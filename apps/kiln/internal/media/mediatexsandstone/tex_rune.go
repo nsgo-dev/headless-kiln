@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -166,7 +167,7 @@ func GenerateTexRune(opts TexRuneOptions) (*image.NRGBA, TexRuneReport, error) {
 	}
 	colorRGB, err := trunParseHexRGB(colorStr)
 	if err != nil {
-		return nil, TexRuneReport{}, fmt.Errorf("media: color: %w", err)
+		return nil, TexRuneReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	bgStr := strings.TrimSpace(opts.BgColor)
@@ -175,7 +176,7 @@ func GenerateTexRune(opts TexRuneOptions) (*image.NRGBA, TexRuneReport, error) {
 	}
 	bgRGB, err := trunParseHexRGB(bgStr)
 	if err != nil {
-		return nil, TexRuneReport{}, fmt.Errorf("media: bg color: %w", err)
+		return nil, TexRuneReport{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	minDim := float64(w)

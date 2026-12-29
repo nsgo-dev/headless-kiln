@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -122,7 +123,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	headColor, err := mhmrParseHexRGBLinear(rawHead)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: head-color: %w", err)
+		return mhmrNormalizedOpts{}, diag.Usagef("-head-color: %v", err)
 	}
 
 	rawShaft := strings.TrimSpace(opts.ShaftColor)
@@ -131,7 +132,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	shaftColor, err := mhmrParseHexRGBLinear(rawShaft)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: shaft-color: %w", err)
+		return mhmrNormalizedOpts{}, diag.Usagef("-shaft-color: %v", err)
 	}
 
 	rawGrip := strings.TrimSpace(opts.GripColor)
@@ -140,7 +141,7 @@ func mhmrNormalizeOptions(opts MeshHammerOptions) (mhmrNormalizedOpts, error) {
 	}
 	gripColor, err := mhmrParseHexRGBLinear(rawGrip)
 	if err != nil {
-		return mhmrNormalizedOpts{}, fmt.Errorf("gen mesh hammer: grip-color: %w", err)
+		return mhmrNormalizedOpts{}, diag.Usagef("-grip-color: %v", err)
 	}
 
 	return mhmrNormalizedOpts{

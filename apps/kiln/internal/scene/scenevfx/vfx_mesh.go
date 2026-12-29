@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -151,7 +152,7 @@ func BuildVFXMesh(spec VFXMeshSpec) (*sceneclothedit1.Scene, VFXMeshStats, error
 
 	rS, gS, bS, aLin, _, err := scenelod.ParseHexColorRGBA(norm.Color)
 	if err != nil {
-		return nil, VFXMeshStats{}, fmt.Errorf("scene: vfx color: %w", err)
+		return nil, VFXMeshStats{}, diag.Usagef("-color: %v", err)
 	}
 	rLin := srgbUnitToLinear(rS)
 	gLin := srgbUnitToLinear(gS)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -164,7 +165,7 @@ func mfbrNormalizeOptions(opts MeshFootbridgeOptions) (mfbrNormalizedOpts, error
 	}
 	deckColor, err := mfbrParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: deck-color: %w", err)
+		return mfbrNormalizedOpts{}, diag.Usagef("-deck-color: %v", err)
 	}
 
 	railHex := strings.TrimSpace(opts.RailColor)
@@ -173,7 +174,7 @@ func mfbrNormalizeOptions(opts MeshFootbridgeOptions) (mfbrNormalizedOpts, error
 	}
 	railColor, err := mfbrParseHexRGBLinear(railHex)
 	if err != nil {
-		return mfbrNormalizedOpts{}, fmt.Errorf("gen mesh footbridge: rail-color: %w", err)
+		return mfbrNormalizedOpts{}, diag.Usagef("-railing-color: %v", err)
 	}
 
 	return mfbrNormalizedOpts{

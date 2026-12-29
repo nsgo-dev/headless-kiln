@@ -103,14 +103,14 @@ func TestMeshBarricadeCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in author layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "barricade", "-body-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "barricade", "-body-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad body-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "barricade", "-accent-color", "#12", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad accent-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "barricade", "-accent-color", "#12", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad accent-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

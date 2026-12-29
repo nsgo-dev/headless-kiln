@@ -115,15 +115,15 @@ func TestMeshGlobeCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex colors fail in author layer (ExitFailed).
+	// Invalid hex colors fail as a wrong call (ExitUsage).
 	for _, badFlag := range [][]string{
 		{"gen", "mesh", "globe", "-globe-color", "invalid", "-o", outPath},
 		{"gen", "mesh", "globe", "-metal-color", "#12345", "-o", outPath},
 		{"gen", "mesh", "globe", "-stand-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", badFlag, code, ExitFailed, stderr.String())
+		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", badFlag, code, ExitUsage, stderr.String())
 		}
 	}
 }

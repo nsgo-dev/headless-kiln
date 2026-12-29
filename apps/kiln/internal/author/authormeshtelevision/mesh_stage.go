@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -201,7 +202,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	deckColor, err := mstgParseHexRGBLinear(deckHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: deck-color: %w", err)
+		return mstgNormalizedOpts{}, diag.Usagef("-deck-color: %v", err)
 	}
 
 	trussHex := strings.TrimSpace(opts.TrussColor)
@@ -210,7 +211,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	trussColor, err := mstgParseHexRGBLinear(trussHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: truss-color: %w", err)
+		return mstgNormalizedOpts{}, diag.Usagef("-truss-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -219,7 +220,7 @@ func mstgNormalizeOptions(opts MeshStageOptions) (mstgNormalizedOpts, error) {
 	}
 	glowColor, err := mstgParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mstgNormalizedOpts{}, fmt.Errorf("gen mesh stage: glow-color: %w", err)
+		return mstgNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mstgNormalizedOpts{

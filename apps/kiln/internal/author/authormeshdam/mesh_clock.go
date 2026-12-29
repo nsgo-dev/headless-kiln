@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -157,7 +158,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	caseColor, caseCanon, err := mclkParseHexColor(caseHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid case-color %q: %w", opts.CaseColor, err)
+		return mclkNormalizedOpts{}, diag.Usagef("-case-color: %v", err)
 	}
 
 	dialHex := strings.TrimSpace(opts.DialColor)
@@ -166,7 +167,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	dialColor, dialCanon, err := mclkParseHexColor(dialHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid dial-color %q: %w", opts.DialColor, err)
+		return mclkNormalizedOpts{}, diag.Usagef("-dial-color: %v", err)
 	}
 
 	handHex := strings.TrimSpace(opts.HandColor)
@@ -175,7 +176,7 @@ func mclkNormalizeOptions(opts MeshClockOptions) (mclkNormalizedOpts, error) {
 	}
 	handColor, handCanon, err := mclkParseHexColor(handHex)
 	if err != nil {
-		return mclkNormalizedOpts{}, fmt.Errorf("gen mesh clock: invalid hand-color %q: %w", opts.HandColor, err)
+		return mclkNormalizedOpts{}, diag.Usagef("-hand-color: %v", err)
 	}
 
 	return mclkNormalizedOpts{

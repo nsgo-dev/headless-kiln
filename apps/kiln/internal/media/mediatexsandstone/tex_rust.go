@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -283,7 +284,7 @@ func trstResolve(opts TexRustOptions) (trstParams, error) {
 	}
 	baseCol, err := trstParseHexRGB(baseStr)
 	if err != nil {
-		return trstParams{}, fmt.Errorf("media: base: %w", err)
+		return trstParams{}, diag.Usagef("-base: %v", err)
 	}
 
 	rustStr := strings.TrimSpace(opts.RustColor)
@@ -292,7 +293,7 @@ func trstResolve(opts TexRustOptions) (trstParams, error) {
 	}
 	rustCol, err := trstParseHexRGB(rustStr)
 	if err != nil {
-		return trstParams{}, fmt.Errorf("media: rust: %w", err)
+		return trstParams{}, diag.Usagef("-rust: %v", err)
 	}
 
 	seed := opts.Seed

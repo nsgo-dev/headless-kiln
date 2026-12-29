@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -261,11 +262,11 @@ func mmcrParseHexColor(input, fallback, field string) (string, [3]float32, error
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("gen mesh microscope: %s %q must be #RRGGBB", field, input)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("gen mesh microscope: invalid hex %s %q", field, input)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

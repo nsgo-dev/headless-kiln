@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -427,7 +428,7 @@ func tmssResolveParams(opts TexMossOptions) (tmssParams, error) {
 	}
 	mc1, err := tmssParseHexRGB(mc1Raw)
 	if err != nil {
-		return tmssParams{}, fmt.Errorf("media: -moss-color1: %w", err)
+		return tmssParams{}, diag.Usagef("-moss-color1: %v", err)
 	}
 
 	mc2Raw := opts.MossColor2
@@ -436,7 +437,7 @@ func tmssResolveParams(opts TexMossOptions) (tmssParams, error) {
 	}
 	mc2, err := tmssParseHexRGB(mc2Raw)
 	if err != nil {
-		return tmssParams{}, fmt.Errorf("media: -moss-color2: %w", err)
+		return tmssParams{}, diag.Usagef("-moss-color2: %v", err)
 	}
 
 	baseRaw := opts.BaseColor
@@ -445,7 +446,7 @@ func tmssResolveParams(opts TexMossOptions) (tmssParams, error) {
 	}
 	baseCol, err := tmssParseHexRGB(baseRaw)
 	if err != nil {
-		return tmssParams{}, fmt.Errorf("media: -base-color: %w", err)
+		return tmssParams{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	return tmssParams{

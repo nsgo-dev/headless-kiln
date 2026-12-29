@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -212,14 +213,14 @@ func GenerateTexFabric(opts TexFabricOptions) (*image.NRGBA, TexFabricReport, er
 	if s := strings.TrimSpace(opts.WarpColor); s != "" {
 		c, err := tfbrParseHexRGB(s)
 		if err != nil {
-			return nil, TexFabricReport{}, fmt.Errorf("media: warp color: %w", err)
+			return nil, TexFabricReport{}, diag.Usagef("-warp: %v", err)
 		}
 		pal.warp = c
 	}
 	if s := strings.TrimSpace(opts.WeftColor); s != "" {
 		c, err := tfbrParseHexRGB(s)
 		if err != nil {
-			return nil, TexFabricReport{}, fmt.Errorf("media: weft color: %w", err)
+			return nil, TexFabricReport{}, diag.Usagef("-weft: %v", err)
 		}
 		pal.weft = c
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -239,7 +240,7 @@ func GenerateTexLightning(opts TexLightningOptions) (*image.NRGBA, TexLightningR
 	}
 	colorRGB, err := tltnParseHexRGB(colorStr)
 	if err != nil {
-		return nil, TexLightningReport{}, fmt.Errorf("media: color: %w", err)
+		return nil, TexLightningReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	resolved := TexLightningOptions{

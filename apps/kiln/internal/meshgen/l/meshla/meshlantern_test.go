@@ -134,7 +134,7 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 		{"positional-arg", []string{"gen", "mesh", "lantern", "-o", outPath, "extra"}, ExitUsage},
 		{"negative-height", []string{"gen", "mesh", "lantern", "-o", outPath, "-height", "-1"}, ExitUsage},
 		{"unknown-style", []string{"gen", "mesh", "lantern", "-o", outPath, "-style", "laser"}, ExitUsage},
-		{"bad-color", []string{"gen", "mesh", "lantern", "-o", outPath, "-frame-color", "nope"}, ExitFailed},
+		{"bad-color", []string{"gen", "mesh", "lantern", "-o", outPath, "-frame-color", "nope"}, ExitUsage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

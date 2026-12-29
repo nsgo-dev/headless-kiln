@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -184,7 +185,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	frameRGB, err := mchrParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: frame-color: %w", err)
+		return mchrNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	cushHex := strings.TrimSpace(opts.CushionColor)
@@ -193,7 +194,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	cushRGB, err := mchrParseHexRGBLinear(cushHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: cushion-color: %w", err)
+		return mchrNormalizedOpts{}, diag.Usagef("-cushion-color: %v", err)
 	}
 
 	accHex := strings.TrimSpace(opts.AccentColor)
@@ -202,7 +203,7 @@ func mchrNormalizeOptions(opts MeshChairOptions) (mchrNormalizedOpts, error) {
 	}
 	accRGB, err := mchrParseHexRGBLinear(accHex)
 	if err != nil {
-		return mchrNormalizedOpts{}, fmt.Errorf("gen mesh chair: accent-color: %w", err)
+		return mchrNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	var accEmissive math3d.Vec3

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -168,7 +169,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	frameColor, frameCanon, err := mhrgParseHexColor(frameHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid frame-color %q: %w", opts.FrameColor, err)
+		return mhrgNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	sandHex := strings.TrimSpace(opts.SandColor)
@@ -177,7 +178,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	sandColor, sandCanon, err := mhrgParseHexColor(sandHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid sand-color %q: %w", opts.SandColor, err)
+		return mhrgNormalizedOpts{}, diag.Usagef("-sand-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -186,7 +187,7 @@ func mhrgNormalizeOptions(opts MeshHourglassOptions) (mhrgNormalizedOpts, error)
 	}
 	glassColor, glassCanon, err := mhrgParseHexColor(glassHex)
 	if err != nil {
-		return mhrgNormalizedOpts{}, fmt.Errorf("gen mesh hourglass: invalid glass-color %q: %w", opts.GlassColor, err)
+		return mhrgNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	return mhrgNormalizedOpts{

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -299,10 +300,10 @@ func resolveTreeSpec(spec TreeSpec) (resolvedTreeSpec, error) {
 	}
 
 	if _, err := scenescatter.ParseCurveColor(out.barkColor); err != nil {
-		return out, fmt.Errorf("scene: bark-color: %w", err)
+		return out, diag.Usagef("-bark-color: %v", err)
 	}
 	if _, err := scenescatter.ParseCurveColor(out.leafColor); err != nil {
-		return out, fmt.Errorf("scene: leaf-color: %w", err)
+		return out, diag.Usagef("-leaf-color: %v", err)
 	}
 	return out, nil
 }

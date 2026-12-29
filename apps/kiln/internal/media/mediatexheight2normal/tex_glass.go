@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -332,7 +333,7 @@ func tglsResolve(opts TexGlassOptions) (tglsParams, error) {
 	}
 	tintCol, err := tglsParseHexRGB(tintStr)
 	if err != nil {
-		return tglsParams{}, fmt.Errorf("media: tint: %w", err)
+		return tglsParams{}, diag.Usagef("-tint: %v", err)
 	}
 
 	seed := opts.Seed

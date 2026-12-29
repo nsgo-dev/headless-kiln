@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -139,7 +140,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	woodColor, woodCanon, err := mscrwParseHexColor(woodHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid wood-color %q: %w", opts.WoodColor, err)
+		return mscrwNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	clothHex := strings.TrimSpace(opts.ClothColor)
@@ -148,7 +149,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	clothColor, clothCanon, err := mscrwParseHexColor(clothHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid cloth-color %q: %w", opts.ClothColor, err)
+		return mscrwNormalizedOpts{}, diag.Usagef("-cloth-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -157,7 +158,7 @@ func mscrwNormalizeOptions(opts MeshScarecrowOptions) (mscrwNormalizedOpts, erro
 	}
 	accentColor, accentCanon, err := mscrwParseHexColor(accentHex)
 	if err != nil {
-		return mscrwNormalizedOpts{}, fmt.Errorf("gen mesh scarecrow: invalid accent-color %q: %w", opts.AccentColor, err)
+		return mscrwNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	// Hat applies only to farm and pumpkin styles; glow applies only to pumpkin.

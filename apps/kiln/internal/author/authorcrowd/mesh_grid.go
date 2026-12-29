@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -228,7 +229,7 @@ func mgrdNormalizeOptions(opts MeshGridOptions) (mgrdNormalizedOpts, error) {
 	if albedo == nil || strings.TrimSpace(opts.Color) != "" {
 		var err error
 		if colorLin, err = mgrdParseColor(opts.Color); err != nil {
-			return mgrdNormalizedOpts{}, err
+			return mgrdNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 		}
 	}
 	matName := strings.TrimSpace(opts.MaterialName)

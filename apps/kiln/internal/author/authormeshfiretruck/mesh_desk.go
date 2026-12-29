@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -237,7 +238,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	bodyColor, err := mdskParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: body-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -246,7 +247,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	trimColor, err := mdskParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: trim-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -255,7 +256,7 @@ func mdskNormalizeOptions(opts MeshDeskOptions) (mdskNormalizedOpts, mdskStyleSp
 	}
 	accentColor, err := mdskParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mdskNormalizedOpts{}, mdskStyleSpec{}, fmt.Errorf("gen mesh desk: accent-color: %w", err)
+		return mdskNormalizedOpts{}, mdskStyleSpec{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mdskNormalizedOpts{

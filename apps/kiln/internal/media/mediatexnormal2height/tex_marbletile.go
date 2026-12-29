@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -372,7 +373,7 @@ func tmbtResolveParams(opts TexMarbleTileOptions) (tmbtParams, error) {
 	}
 	color1, err := tmbtParseHexRGB(c1Str)
 	if err != nil {
-		return tmbtParams{}, fmt.Errorf("media: -color1: %w", err)
+		return tmbtParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Str := strings.TrimSpace(opts.Color2)
@@ -381,7 +382,7 @@ func tmbtResolveParams(opts TexMarbleTileOptions) (tmbtParams, error) {
 	}
 	color2, err := tmbtParseHexRGB(c2Str)
 	if err != nil {
-		return tmbtParams{}, fmt.Errorf("media: -color2: %w", err)
+		return tmbtParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	vcStr := strings.TrimSpace(opts.VeinColor)
@@ -390,7 +391,7 @@ func tmbtResolveParams(opts TexMarbleTileOptions) (tmbtParams, error) {
 	}
 	veinColor, err := tmbtParseHexRGB(vcStr)
 	if err != nil {
-		return tmbtParams{}, fmt.Errorf("media: -vein-color: %w", err)
+		return tmbtParams{}, diag.Usagef("-vein-color: %v", err)
 	}
 
 	gcStr := strings.TrimSpace(opts.GroutColor)
@@ -399,7 +400,7 @@ func tmbtResolveParams(opts TexMarbleTileOptions) (tmbtParams, error) {
 	}
 	groutColor, err := tmbtParseHexRGB(gcStr)
 	if err != nil {
-		return tmbtParams{}, fmt.Errorf("media: -grout-color: %w", err)
+		return tmbtParams{}, diag.Usagef("-grout-color: %v", err)
 	}
 
 	// Hex tiling requires an even number of staggered rows for strict vertical periodicity.

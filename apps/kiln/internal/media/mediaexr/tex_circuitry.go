@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const (
@@ -417,7 +419,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if strings.TrimSpace(opts.BgColor) != "" {
 		c, err := tcrcyParseHex(opts.BgColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: bg-color: %w", err)
+			return tcrcyParams{}, diag.Usagef("-bg-color: %v", err)
 		}
 		pal.bg = c
 		pal.bgAlt = tcrcyMixRGB(c, tcrcyRGB{1, 1, 1}, 0.10)
@@ -425,7 +427,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if strings.TrimSpace(opts.TraceColor) != "" {
 		c, err := tcrcyParseHex(opts.TraceColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: trace-color: %w", err)
+			return tcrcyParams{}, diag.Usagef("-trace-color: %v", err)
 		}
 		pal.trace = c
 		pal.traceAlt = tcrcyMixRGB(c, tcrcyRGB{1, 1, 1}, 0.18)
@@ -435,7 +437,7 @@ func tcrcyResolve(opts TexCircuitryOptions) (tcrcyParams, error) {
 	if strings.TrimSpace(opts.PadColor) != "" {
 		c, err := tcrcyParseHex(opts.PadColor)
 		if err != nil {
-			return tcrcyParams{}, fmt.Errorf("gen tex circuitry: pad-color: %w", err)
+			return tcrcyParams{}, diag.Usagef("-pad-color: %v", err)
 		}
 		pal.pad = c
 		pal.emissivePad = c

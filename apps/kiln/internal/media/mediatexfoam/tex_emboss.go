@@ -442,11 +442,11 @@ func tembParseHexColor(name, raw string) (tembRGB, string, error) {
 		s = string([]byte{s[0], s[0], s[1], s[1], s[2], s[2]})
 	}
 	if len(s) != 6 {
-		return tembRGB{}, "", fmt.Errorf("media: %s must be #RRGGBB or #RGB hex, got %q", name, raw)
+		return tembRGB{}, "", diag.Usagef("-%s must be #RRGGBB or #RGB hex, got %q", name, raw)
 	}
 	v, err := strconv.ParseUint(s, 16, 32)
 	if err != nil {
-		return tembRGB{}, "", fmt.Errorf("media: %s must be #RRGGBB or #RGB hex, got %q", name, raw)
+		return tembRGB{}, "", diag.Usagef("-%s must be #RRGGBB or #RGB hex, got %q", name, raw)
 	}
 	r := uint8((v >> 16) & 0xff)
 	g := uint8((v >> 8) & 0xff)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -191,7 +192,7 @@ func mgrvNormalizeOptions(o *MeshGraveOptions) (stoneLin, moundLin [3]float32, e
 	}
 	stoneLin, err = ParseMeshGraveColor(o.StoneColor)
 	if err != nil {
-		return [3]float32{}, [3]float32{}, err
+		return [3]float32{}, [3]float32{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	if strings.TrimSpace(o.MoundColor) == "" {
@@ -199,7 +200,7 @@ func mgrvNormalizeOptions(o *MeshGraveOptions) (stoneLin, moundLin [3]float32, e
 	}
 	moundLin, err = ParseMeshGraveColor(o.MoundColor)
 	if err != nil {
-		return [3]float32{}, [3]float32{}, err
+		return [3]float32{}, [3]float32{}, diag.Usagef("-mound-color: %v", err)
 	}
 
 	return stoneLin, moundLin, nil

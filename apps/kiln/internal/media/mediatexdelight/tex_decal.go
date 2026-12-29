@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -178,7 +179,7 @@ func GenerateTexDecal(opts TexDecalOptions) (*image.NRGBA, TexDecalReport, error
 	}
 	baseRGB, err := tdclParseHexRGB(colorStr)
 	if err != nil {
-		return nil, TexDecalReport{}, fmt.Errorf("media: color: %w", err)
+		return nil, TexDecalReport{}, diag.Usagef("-color: %v", err)
 	}
 	baseLin := [3]float64{
 		tdclSRGBToLinear(baseRGB[0]),

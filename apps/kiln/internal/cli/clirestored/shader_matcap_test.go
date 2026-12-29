@@ -125,7 +125,7 @@ func TestTexMatcapCLIErrors(t *testing.T) {
 		{
 			name:     "invalid-base-color",
 			args:     []string{"gen", "tex", "shader", "-o", outPath, "-base-color", "not-a-color", "-json"},
-			wantCode: clikit.ExitFailed,
+			wantCode: clikit.ExitUsage,
 		},
 	}
 

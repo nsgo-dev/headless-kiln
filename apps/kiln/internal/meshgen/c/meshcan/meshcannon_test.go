@@ -111,7 +111,7 @@ func TestMeshCannonCLIUsageErrors(t *testing.T) {
 		{"bad style", []string{"gen", "mesh", "cannon", "-o", outPath, "-style", "catapult"}, ExitUsage},
 		{"bad length", []string{"gen", "mesh", "cannon", "-o", outPath, "-length", "0.05"}, ExitUsage},
 		{"bad elevation", []string{"gen", "mesh", "cannon", "-o", outPath, "-elev", "80"}, ExitUsage},
-		{"bad color", []string{"gen", "mesh", "cannon", "-o", outPath, "-barrel-color", "xyz"}, ExitFailed},
+		{"bad color", []string{"gen", "mesh", "cannon", "-o", outPath, "-barrel-color", "xyz"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

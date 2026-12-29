@@ -122,9 +122,9 @@ func TestMeshFireplaceCLIValidationErrors(t *testing.T) {
 		{"invalid style", []string{"gen", "mesh", "fireplace", "-style", "bonfire", "-o", outPath}, ExitUsage},
 		{"invalid width", []string{"gen", "mesh", "fireplace", "-width", "0", "-o", outPath}, ExitUsage},
 		{"negative height", []string{"gen", "mesh", "fireplace", "-height", "-1.5", "-o", outPath}, ExitUsage},
-		{"bad stone color", []string{"gen", "mesh", "fireplace", "-stone-color", "nope", "-o", outPath}, ExitFailed},
-		{"bad trim color", []string{"gen", "mesh", "fireplace", "-trim-color", "#12", "-o", outPath}, ExitFailed},
-		{"bad fire color", []string{"gen", "mesh", "fireplace", "-fire-color", "orange", "-o", outPath}, ExitFailed},
+		{"bad stone color", []string{"gen", "mesh", "fireplace", "-stone-color", "nope", "-o", outPath}, ExitUsage},
+		{"bad trim color", []string{"gen", "mesh", "fireplace", "-trim-color", "#12", "-o", outPath}, ExitUsage},
+		{"bad fire color", []string{"gen", "mesh", "fireplace", "-fire-color", "orange", "-o", outPath}, ExitUsage},
 	}
 
 	for _, tc := range cases {

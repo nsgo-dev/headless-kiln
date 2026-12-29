@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -202,7 +203,7 @@ func GenerateTexRadial(opts TexRadialOptions) (*image.NRGBA, TexRadialReport, er
 	}
 	innerRGB, err := tradParseHexRGB(innerStr)
 	if err != nil {
-		return nil, TexRadialReport{}, fmt.Errorf("media: inner color: %w", err)
+		return nil, TexRadialReport{}, diag.Usagef("-core-color: %v", err)
 	}
 
 	outerStr := strings.TrimSpace(opts.OuterColor)
@@ -211,7 +212,7 @@ func GenerateTexRadial(opts TexRadialOptions) (*image.NRGBA, TexRadialReport, er
 	}
 	outerRGB, err := tradParseHexRGB(outerStr)
 	if err != nil {
-		return nil, TexRadialReport{}, fmt.Errorf("media: outer color: %w", err)
+		return nil, TexRadialReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	resolved := TexRadialOptions{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -190,7 +191,7 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	hullCol, err := msubParseHexRGBLinear(hullHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: hull-color: %w", err)
+		return msubNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -199,7 +200,7 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	trimCol, err := msubParseHexRGBLinear(trimHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: trim-color: %w", err)
+		return msubNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -208,7 +209,7 @@ func msubNormalizeOptions(opts MeshSubmarineOptions) (msubNormalizedOpts, error)
 	}
 	glassCol, err := msubParseHexRGBLinear(glassHex)
 	if err != nil {
-		return msubNormalizedOpts{}, fmt.Errorf("gen mesh submarine: glass-color: %w", err)
+		return msubNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	lightCol, err := msubParseHexRGBLinear(spec.lightHex)

@@ -132,8 +132,8 @@ func TestMeshScarecrowCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "scarecrow", "-accent-color", "#zzzzzz", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", badFlag, code, ExitFailed, stderr.String())
+		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", badFlag, code, ExitUsage, stderr.String())
 		}
 	}
 }

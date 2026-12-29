@@ -124,7 +124,7 @@ func TestTexChainmailCLIValidation(t *testing.T) {
 		{"bad-rows", []string{"gen", "tex", "chainmail", "-rows", "0", "-o", outPath}, ExitUsage},
 		{"bad-wire", []string{"gen", "tex", "chainmail", "-wire", "0.9", "-o", outPath}, ExitUsage},
 		{"bad-rust", []string{"gen", "tex", "chainmail", "-rust", "2.0", "-o", outPath}, ExitUsage},
-		{"bad-hex-color", []string{"gen", "tex", "chainmail", "-metal-color", "nope", "-o", outPath}, ExitFailed},
+		{"bad-hex-color", []string{"gen", "tex", "chainmail", "-metal-color", "nope", "-o", outPath}, ExitUsage},
 	}
 
 	for _, tc := range cases {

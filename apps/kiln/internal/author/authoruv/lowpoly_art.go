@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -155,7 +156,7 @@ func (o LowPolyOptions) Normalize() (normalizedLowPolyOpts, error) {
 	if s := strings.TrimSpace(o.PaletteTint); s != "" {
 		c, err := sceneproctex.ParseHexColorRGB(s)
 		if err != nil {
-			return out, fmt.Errorf("lowpoly: palette-tint: %w", err)
+			return out, diag.Usagef("-palette-tint: %v", err)
 		}
 		out.hasTint = true
 		out.tintLin = lowpolySRGB3ToLinear(c)

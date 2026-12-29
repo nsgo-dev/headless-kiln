@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -148,7 +149,7 @@ func mcrypNormalizeOptions(opts MeshCryopodOptions) (mcrypNormalizedOpts, error)
 		}
 		rgb, err := mcrypParseHexRGBLinear(val)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh stasis: %s: %w", label, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return rgb, nil
 	}

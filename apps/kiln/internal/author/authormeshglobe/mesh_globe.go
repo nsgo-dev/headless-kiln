@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -142,7 +143,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	globeColor, globeCanon, err := mglbParseHexColor(globeHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid globe-color %q: %w", opts.GlobeColor, err)
+		return mglbNormalizedOpts{}, diag.Usagef("-globe-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -151,7 +152,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	metalColor, metalCanon, err := mglbParseHexColor(metalHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid metal-color %q: %w", opts.MetalColor, err)
+		return mglbNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	standHex := strings.TrimSpace(opts.StandColor)
@@ -160,7 +161,7 @@ func mglbNormalizeOptions(opts MeshGlobeOptions) (mglbNormalizedOpts, error) {
 	}
 	standColor, standCanon, err := mglbParseHexColor(standHex)
 	if err != nil {
-		return mglbNormalizedOpts{}, fmt.Errorf("gen mesh globe: invalid stand-color %q: %w", opts.StandColor, err)
+		return mglbNormalizedOpts{}, diag.Usagef("-stand-color: %v", err)
 	}
 
 	return mglbNormalizedOpts{

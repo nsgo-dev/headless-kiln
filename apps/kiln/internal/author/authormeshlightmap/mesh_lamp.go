@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -121,7 +122,7 @@ func mlampNormalizeOptions(opts MeshLampOptions) (mlampNormalizedOpts, error) {
 	}
 	bodyColor, _, err := mlampParseHexColor(bodyHex)
 	if err != nil {
-		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: invalid body-color %q: %w", opts.BodyColor, err)
+		return mlampNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -130,7 +131,7 @@ func mlampNormalizeOptions(opts MeshLampOptions) (mlampNormalizedOpts, error) {
 	}
 	glowColor, glowCanonHex, err := mlampParseHexColor(glowHex)
 	if err != nil {
-		return mlampNormalizedOpts{}, fmt.Errorf("gen mesh lamp: invalid glow-color %q: %w", opts.GlowColor, err)
+		return mlampNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	glowStrength := opts.GlowStrength

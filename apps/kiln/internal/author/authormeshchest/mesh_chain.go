@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -146,7 +147,7 @@ func mchnNormalizeOptions(opts MeshChainOptions) (mchnNormalizedOpts, error) {
 	}
 	chainCol, err := mchnParseHexColor(chainColStr)
 	if err != nil {
-		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: chain-color: %w", err)
+		return mchnNormalizedOpts{}, diag.Usagef("-chain-color: %v", err)
 	}
 
 	mountColStr := strings.TrimSpace(opts.MountColor)
@@ -155,7 +156,7 @@ func mchnNormalizeOptions(opts MeshChainOptions) (mchnNormalizedOpts, error) {
 	}
 	mountCol, err := mchnParseHexColor(mountColStr)
 	if err != nil {
-		return mchnNormalizedOpts{}, fmt.Errorf("gen mesh chain: mount-color: %w", err)
+		return mchnNormalizedOpts{}, diag.Usagef("-mount-color: %v", err)
 	}
 
 	return mchnNormalizedOpts{

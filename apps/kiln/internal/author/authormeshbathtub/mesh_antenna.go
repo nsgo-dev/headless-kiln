@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -205,7 +206,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	mastLin, mastNormHex, err := mantParseHexColor(mastHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: mast-color: %w", err)
+		return mantNormalizedOpts{}, diag.Usagef("-mast-color: %v", err)
 	}
 
 	panelHex := strings.TrimSpace(opts.PanelColor)
@@ -214,7 +215,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	panelLin, panelNormHex, err := mantParseHexColor(panelHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: panel-color: %w", err)
+		return mantNormalizedOpts{}, diag.Usagef("-panel-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -223,7 +224,7 @@ func mantNormalizeOptions(opts MeshAntennaOptions) (mantNormalizedOpts, error) {
 	}
 	glowLin, glowNormHex, err := mantParseHexColor(glowHex)
 	if err != nil {
-		return mantNormalizedOpts{}, fmt.Errorf("gen mesh antenna: glow-color: %w", err)
+		return mantNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mantNormalizedOpts{

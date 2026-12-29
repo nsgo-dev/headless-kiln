@@ -104,7 +104,7 @@ func TestMeshSatelliteDishRadarUsageErrors(t *testing.T) {
 		{"radio flag on radar style", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-height", "2", "-o", out}, ExitUsage},
 		{"radar flag on radio style", []string{"gen", "mesh", "satellitedish", "-style", "tactical", "-base-color", "#000000", "-o", out}, ExitUsage},
 		{"beacon on radio style", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-beacon=false", "-o", out}, ExitUsage},
-		{"bad dish color", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-dish-color", "nothex", "-o", out}, ExitFailed},
+		{"bad dish color", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-dish-color", "nothex", "-o", out}, ExitUsage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

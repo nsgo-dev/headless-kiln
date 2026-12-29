@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -193,7 +194,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	frameCol, err := mprtParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: frame-color: %w", err)
+		return mprtNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	vortexHex := strings.TrimSpace(opts.VortexColor)
@@ -202,7 +203,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	vortexCol, err := mprtParseHexRGBLinear(vortexHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: vortex-color: %w", err)
+		return mprtNormalizedOpts{}, diag.Usagef("-vortex-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -211,7 +212,7 @@ func mprtNormalizeOptions(opts MeshPortalOptions) (mprtNormalizedOpts, error) {
 	}
 	accentCol, err := mprtParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mprtNormalizedOpts{}, fmt.Errorf("gen mesh portal: accent-color: %w", err)
+		return mprtNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mprtNormalizedOpts{

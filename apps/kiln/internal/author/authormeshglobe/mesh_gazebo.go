@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -163,15 +164,15 @@ func mgzbNormalizeOptions(opts MeshGazeboOptions) (mgzbNormalizedOpts, error) {
 
 	bodyCol, err := mgzbParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: body-color: %w", err)
+		return mgzbNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 	roofCol, err := mgzbParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: roof-color: %w", err)
+		return mgzbNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 	floorCol, err := mgzbParseHexRGBLinear(floorHex)
 	if err != nil {
-		return mgzbNormalizedOpts{}, fmt.Errorf("gen mesh gazebo: floor-color: %w", err)
+		return mgzbNormalizedOpts{}, diag.Usagef("-floor-color: %v", err)
 	}
 	trimCol, _ := mgzbParseHexRGBLinear(defTrim)
 	metalCol, _ := mgzbParseHexRGBLinear(defMetal)

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -342,7 +343,7 @@ func tbrdResolveOptions(opts TexBorderOptions) (tbrdResolved, error) {
 	}
 	col, normHex, err := tbrdParseHexColor(rawColor)
 	if err != nil {
-		return tbrdResolved{}, fmt.Errorf("media: color: %w", err)
+		return tbrdResolved{}, diag.Usagef("-color: %v", err)
 	}
 
 	var bgRGB tbrdRGB
@@ -350,7 +351,7 @@ func tbrdResolveOptions(opts TexBorderOptions) (tbrdResolved, error) {
 	if rawBg := strings.TrimSpace(opts.BgColor); rawBg != "" {
 		bgCol, _, err := tbrdParseHexColor(rawBg)
 		if err != nil {
-			return tbrdResolved{}, fmt.Errorf("media: bg-color: %w", err)
+			return tbrdResolved{}, diag.Usagef("-bg-color: %v", err)
 		}
 		bgRGB = tbrdColorToRGB(bgCol)
 		hasBg = true

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -173,7 +174,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	bodyColor, err := mbcnParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: body-color: %w", err)
+		return mbcnNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -182,7 +183,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	trimColor, err := mbcnParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: trim-color: %w", err)
+		return mbcnNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -191,7 +192,7 @@ func mbcnNormalizeOptions(opts MeshBeaconOptions) (mbcnNormalizedOpts, error) {
 	}
 	glowColor, err := mbcnParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mbcnNormalizedOpts{}, fmt.Errorf("gen mesh beacon: glow-color: %w", err)
+		return mbcnNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mbcnNormalizedOpts{

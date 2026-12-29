@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -146,7 +147,7 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 	}
 	poleCol, err := mflgParseHexRGBLinear(poleHex)
 	if err != nil {
-		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: pole-color: %w", err)
+		return mflgNormalizedOpts{}, diag.Usagef("-pole-color: %v", err)
 	}
 
 	clothHex := strings.TrimSpace(opts.ClothColor)
@@ -155,7 +156,7 @@ func mflgNormalizeOptions(opts MeshFlagOptions) (mflgNormalizedOpts, error) {
 	}
 	clothCol, err := mflgParseHexRGBLinear(clothHex)
 	if err != nil {
-		return mflgNormalizedOpts{}, fmt.Errorf("gen mesh flag: cloth-color: %w", err)
+		return mflgNormalizedOpts{}, diag.Usagef("-cloth-color: %v", err)
 	}
 
 	return mflgNormalizedOpts{

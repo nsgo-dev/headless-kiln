@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -464,7 +465,7 @@ func twdpResolveParams(opts TexWoodPlankOptions) (twdpParams, error) {
 	}
 	c1, err := twdpParseHexRGB(c1Hex)
 	if err != nil {
-		return twdpParams{}, fmt.Errorf("media: color1: %w", err)
+		return twdpParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Hex := strings.TrimSpace(opts.Color2)
@@ -473,7 +474,7 @@ func twdpResolveParams(opts TexWoodPlankOptions) (twdpParams, error) {
 	}
 	c2, err := twdpParseHexRGB(c2Hex)
 	if err != nil {
-		return twdpParams{}, fmt.Errorf("media: color2: %w", err)
+		return twdpParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	gapHex := strings.TrimSpace(opts.GapColor)
@@ -482,7 +483,7 @@ func twdpResolveParams(opts TexWoodPlankOptions) (twdpParams, error) {
 	}
 	gapC, err := twdpParseHexRGB(gapHex)
 	if err != nil {
-		return twdpParams{}, fmt.Errorf("media: gap-color: %w", err)
+		return twdpParams{}, diag.Usagef("-gap-color: %v", err)
 	}
 
 	return twdpParams{

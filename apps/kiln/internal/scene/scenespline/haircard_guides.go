@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -24,7 +25,7 @@ func BuildHairCardsFromGuides(spec scenescatter.HairGuideSpec) (*sceneclothedit1
 	}
 	baseColor, err := scenescatter.ParseCurveColor(norm.Color)
 	if err != nil {
-		return nil, scenescatter.HairCardStats{}, scenescatter.HairGuideStats{}, fmt.Errorf("scene: hair color: %w", err)
+		return nil, scenescatter.HairCardStats{}, scenescatter.HairGuideStats{}, diag.Usagef("-color: %v", err)
 	}
 	var scalp *scenescatter.ScalpSurface
 	if strings.TrimSpace(norm.HeadPath) != "" {

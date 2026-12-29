@@ -118,15 +118,15 @@ func TestMeshHourglassCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex colors fail in author layer (ExitFailed).
+	// Invalid hex colors fail as a wrong call (ExitUsage).
 	for _, badFlag := range [][]string{
 		{"gen", "mesh", "hourglass", "-frame-color", "brass", "-o", outPath},
 		{"gen", "mesh", "hourglass", "-sand-color", "#12345", "-o", outPath},
 		{"gen", "mesh", "hourglass", "-glass-color", "clear", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", badFlag, code, ExitFailed, stderr.String())
+		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", badFlag, code, ExitUsage, stderr.String())
 		}
 	}
 }

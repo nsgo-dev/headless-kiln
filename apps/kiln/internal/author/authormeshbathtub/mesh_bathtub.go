@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -149,15 +150,15 @@ func mbtbNormalizeOptions(opts MeshBathtubOptions) (mbtbNormalizedOpts, error) {
 
 	tubCol, err := mbtbParseHexRGBLinear(tubHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: tub-color: %w", err)
+		return mbtbNormalizedOpts{}, diag.Usagef("-tub-color: %v", err)
 	}
 	metalCol, err := mbtbParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: metal-color: %w", err)
+		return mbtbNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 	waterCol, err := mbtbParseHexRGBLinear(waterHex)
 	if err != nil {
-		return mbtbNormalizedOpts{}, fmt.Errorf("gen mesh bathtub: water-color: %w", err)
+		return mbtbNormalizedOpts{}, diag.Usagef("-water-color: %v", err)
 	}
 
 	return mbtbNormalizedOpts{

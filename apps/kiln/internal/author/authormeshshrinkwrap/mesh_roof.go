@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -129,7 +130,7 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	}
 	colorLin, err := mrofParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: base-color: %w", err)
+		return mrofNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	hexTrim := strings.TrimSpace(opts.TrimColor)
@@ -138,7 +139,7 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	}
 	trimLin, err := mrofParseHexRGBLinear(hexTrim)
 	if err != nil {
-		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: trim-color: %w", err)
+		return mrofNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mrofNormalizedOpts{

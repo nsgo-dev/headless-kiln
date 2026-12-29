@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
@@ -173,7 +174,7 @@ func GenerateDecal(opts DecalOptions) (*DecalResult, error) {
 	if hasCustomTint {
 		r, g, b, err := ParseHexColor(opts.Color)
 		if err != nil {
-			return nil, err
+			return nil, diag.Usagef("-color: %v", err)
 		}
 		customTint = rgb3{r: r, g: g, b: b}
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -369,7 +370,7 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 	if opts.CutColor != "" {
 		col, err := ParseBooleanHexColor(opts.CutColor)
 		if err != nil {
-			return nil, MeshBooleanReport{}, fmt.Errorf("boolean: -cut-color: %w", err)
+			return nil, MeshBooleanReport{}, diag.Usagef("-cut-color: %v", err)
 		}
 		cutColorVec = col
 		hasCutColor = true

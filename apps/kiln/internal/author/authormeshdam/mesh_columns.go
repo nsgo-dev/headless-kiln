@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -159,7 +160,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	stoneColor, err := mclmParseHexRGBLinear(rawStone)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: stone-color: %w", err)
+		return mclmNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -168,7 +169,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	trimColor, err := mclmParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: trim-color: %w", err)
+		return mclmNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -177,7 +178,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	accentColor, err := mclmParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: accent-color: %w", err)
+		return mclmNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	rawFloor := strings.TrimSpace(opts.FloorColor)
@@ -186,7 +187,7 @@ func mclmNormalizeOptions(opts MeshColumnsOptions) (mclmNormalizedOpts, error) {
 	}
 	floorColor, err := mclmParseHexRGBLinear(rawFloor)
 	if err != nil {
-		return mclmNormalizedOpts{}, fmt.Errorf("gen mesh columns: floor-color: %w", err)
+		return mclmNormalizedOpts{}, diag.Usagef("-floor-color: %v", err)
 	}
 
 	return mclmNormalizedOpts{

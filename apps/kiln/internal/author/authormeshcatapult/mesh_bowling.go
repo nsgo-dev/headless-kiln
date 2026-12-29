@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -151,7 +152,7 @@ func mbwlNormalizeOptions(opts MeshBowlingOptions) (mbwlNormalizedOpts, error) {
 		}
 		c, err := mbwlParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh bowling: %s: %w", label, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return c, nil
 	}

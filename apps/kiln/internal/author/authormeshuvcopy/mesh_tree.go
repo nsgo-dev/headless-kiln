@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -165,7 +166,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 	}
 	barkLin, err := mtreParseHexRGBLinear(barkHex)
 	if err != nil {
-		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: bark-color: %w", err)
+		return mtreNormalizedOpts{}, diag.Usagef("-bark-color: %v", err)
 	}
 
 	leafHex := strings.TrimSpace(opts.LeafColor)
@@ -174,7 +175,7 @@ func mtreNormalizeOptions(opts MeshTreeOptions) (mtreNormalizedOpts, error) {
 	}
 	leafLin, err := mtreParseHexRGBLinear(leafHex)
 	if err != nil {
-		return mtreNormalizedOpts{}, fmt.Errorf("gen mesh tree: leaf-color: %w", err)
+		return mtreNormalizedOpts{}, diag.Usagef("-leaf-color: %v", err)
 	}
 
 	return mtreNormalizedOpts{

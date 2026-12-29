@@ -100,11 +100,11 @@ func TestMeshArcadeCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in author layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	for _, flagName := range []string{"-body-color", "-trim-color", "-screen-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "arcade", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
+		if code := Run([]string{"gen", "mesh", "arcade", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("bad %s: got exit %d, want ExitUsage (%d); stderr=%s", flagName, code, ExitUsage, stderr.String())
 		}
 	}
 }

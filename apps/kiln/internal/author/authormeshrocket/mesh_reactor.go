@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -145,7 +146,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	metalColor, err := mrctParseHexRGBLinear(rawMetal)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: metal-color: %w", err)
+		return mrctNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	rawCore := strings.TrimSpace(opts.CoreColor)
@@ -154,7 +155,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	coreColor, err := mrctParseHexRGBLinear(rawCore)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: core-color: %w", err)
+		return mrctNormalizedOpts{}, diag.Usagef("-core-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -163,7 +164,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	trimColor, err := mrctParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: trim-color: %w", err)
+		return mrctNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawHazard := strings.TrimSpace(opts.HazardColor)
@@ -172,7 +173,7 @@ func mrctNormalizeOptions(opts MeshReactorOptions) (mrctNormalizedOpts, error) {
 	}
 	hazardColor, err := mrctParseHexRGBLinear(rawHazard)
 	if err != nil {
-		return mrctNormalizedOpts{}, fmt.Errorf("gen mesh reactor: hazard-color: %w", err)
+		return mrctNormalizedOpts{}, diag.Usagef("-hazard-color: %v", err)
 	}
 
 	return mrctNormalizedOpts{

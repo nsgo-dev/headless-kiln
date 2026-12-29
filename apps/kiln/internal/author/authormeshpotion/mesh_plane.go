@@ -137,11 +137,11 @@ func mplnParseColor(s, fallback, field string) (string, [3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("gen mesh plane: %s %q must be #RRGGBB", field, s)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("gen mesh plane: invalid hex %s %q", field, s)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

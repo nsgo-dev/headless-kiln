@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -159,7 +160,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	wallColor, wallCanon, err := mbnkParseHexColor(wallHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid wall-color %q: %w", opts.WallColor, err)
+		return mbnkNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -168,7 +169,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	metalColor, metalCanon, err := mbnkParseHexColor(metalHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid metal-color %q: %w", opts.MetalColor, err)
+		return mbnkNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -177,7 +178,7 @@ func mbnkNormalizeOptions(opts MeshBunkerOptions) (mbnkNormalizedOpts, error) {
 	}
 	accentColor, accentCanon, err := mbnkParseHexColor(accentHex)
 	if err != nil {
-		return mbnkNormalizedOpts{}, fmt.Errorf("gen mesh bunker: invalid accent-color %q: %w", opts.AccentColor, err)
+		return mbnkNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mbnkNormalizedOpts{

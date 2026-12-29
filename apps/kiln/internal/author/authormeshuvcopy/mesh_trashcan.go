@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -193,7 +194,7 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	}
 	bodyColor, err := mtrsParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: body-color: %w", err)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	lidHex := strings.TrimSpace(opts.LidColor)
@@ -202,7 +203,7 @@ func mtrsNormalizeOptions(opts MeshTrashcanOptions) (mtrsNormalizedOpts, mtrsSty
 	}
 	lidColor, err := mtrsParseHexRGBLinear(lidHex)
 	if err != nil {
-		return mtrsNormalizedOpts{}, mtrsStylePalette{}, fmt.Errorf("gen mesh trashcan: lid-color: %w", err)
+		return mtrsNormalizedOpts{}, mtrsStylePalette{}, diag.Usagef("-lid-color: %v", err)
 	}
 
 	return mtrsNormalizedOpts{

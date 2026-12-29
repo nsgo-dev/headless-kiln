@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -144,7 +145,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	woodColor, err := mcrtwParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: wood-color: %w", err)
+		return mcrtwNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -153,7 +154,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	metalColor, err := mcrtwParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: metal-color: %w", err)
+		return mcrtwNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	canopyHex := strings.TrimSpace(opts.CanopyColor)
@@ -162,7 +163,7 @@ func mcrtwNormalizeOptions(opts MeshCartOptions) (mcrtwNormalizedOpts, error) {
 	}
 	canopyColor, err := mcrtwParseHexRGBLinear(canopyHex)
 	if err != nil {
-		return mcrtwNormalizedOpts{}, fmt.Errorf("gen mesh cart: canopy-color: %w", err)
+		return mcrtwNormalizedOpts{}, diag.Usagef("-canopy-color: %v", err)
 	}
 
 	return mcrtwNormalizedOpts{

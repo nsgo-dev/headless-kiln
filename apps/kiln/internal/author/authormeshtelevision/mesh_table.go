@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -289,13 +290,13 @@ func mtblNormalizeOptions(opts *MeshTableOptions) (mtblMatPalette, error) {
 
 	var err error
 	if pal.top.BaseColor, err = ParseMeshTableColor(topHex); err != nil {
-		return mtblMatPalette{}, fmt.Errorf("top color: %w", err)
+		return mtblMatPalette{}, diag.Usagef("-top-color: %v", err)
 	}
 	if pal.legs.BaseColor, err = ParseMeshTableColor(legHex); err != nil {
-		return mtblMatPalette{}, fmt.Errorf("leg color: %w", err)
+		return mtblMatPalette{}, diag.Usagef("-leg-color: %v", err)
 	}
 	if pal.accent.BaseColor, err = ParseMeshTableColor(accentHex); err != nil {
-		return mtblMatPalette{}, fmt.Errorf("accent color: %w", err)
+		return mtblMatPalette{}, diag.Usagef("-accent-color: %v", err)
 	}
 	if opts.Style == MeshTableStyleSciFi {
 		const emissiveStrength float32 = 1.4

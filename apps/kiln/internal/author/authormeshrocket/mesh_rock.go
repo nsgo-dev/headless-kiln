@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -130,7 +131,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	}
 	colorLinear, err := mrckParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: base-color: %w", err)
+		return mrckNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	hexMoss := strings.TrimSpace(opts.MossColor)
@@ -139,7 +140,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	}
 	mossColorLinear, err := mrckParseHexRGBLinear(hexMoss)
 	if err != nil {
-		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: moss-color: %w", err)
+		return mrckNormalizedOpts{}, diag.Usagef("-moss-color: %v", err)
 	}
 
 	count := opts.Count

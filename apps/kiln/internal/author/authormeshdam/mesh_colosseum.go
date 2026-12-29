@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -187,7 +188,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	stoneLin, err := mclsParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: stone-color: %w", err)
+		return mclsNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	sandHex := strings.TrimSpace(opts.SandColor)
@@ -196,7 +197,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	sandLin, err := mclsParseHexRGBLinear(sandHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: sand-color: %w", err)
+		return mclsNormalizedOpts{}, diag.Usagef("-sand-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -205,7 +206,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	trimLin, err := mclsParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: trim-color: %w", err)
+		return mclsNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -214,7 +215,7 @@ func mclsNormalizeOptions(opts MeshColosseumOptions) (mclsNormalizedOpts, error)
 	}
 	accentLin, err := mclsParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mclsNormalizedOpts{}, fmt.Errorf("gen mesh colosseum: accent-color: %w", err)
+		return mclsNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mclsNormalizedOpts{

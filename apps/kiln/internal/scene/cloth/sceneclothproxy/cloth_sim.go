@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -1106,7 +1107,7 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 	}
 	if colorHex != "" {
 		if _, _, _, _, _, err := scenelod.ParseHexColorRGBA(colorHex); err != nil {
-			return normalizedClothSimOptions{}, fmt.Errorf("clothsim: color: %w", err)
+			return normalizedClothSimOptions{}, diag.Usagef("-color: %v", err)
 		}
 	}
 

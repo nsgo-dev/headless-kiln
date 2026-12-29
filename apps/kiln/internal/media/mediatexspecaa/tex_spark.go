@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -171,7 +172,7 @@ func GenerateTexSpark(opts TexSparkOptions) (*image.NRGBA, TexSparkReport, error
 	}
 	outerRGB, err := tspkParseHexRGB(colorStr)
 	if err != nil {
-		return nil, TexSparkReport{}, fmt.Errorf("media: color: %w", err)
+		return nil, TexSparkReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	coreColorStr := strings.TrimSpace(opts.CoreColor)
@@ -180,7 +181,7 @@ func GenerateTexSpark(opts TexSparkOptions) (*image.NRGBA, TexSparkReport, error
 	}
 	coreRGB, err := tspkParseHexRGB(coreColorStr)
 	if err != nil {
-		return nil, TexSparkReport{}, fmt.Errorf("media: core-color: %w", err)
+		return nil, TexSparkReport{}, diag.Usagef("-core-color: %v", err)
 	}
 
 	softness := opts.Softness

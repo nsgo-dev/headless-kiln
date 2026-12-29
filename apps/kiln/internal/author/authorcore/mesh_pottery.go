@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -187,7 +188,7 @@ func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {
 	}
 	bodyLin, err := ParseMeshPotteryColor(bodyHex)
 	if err != nil {
-		return cfg, fmt.Errorf("gen mesh pottery: body-color: %w", err)
+		return cfg, diag.Usagef("-body-color: %v", err)
 	}
 	cfg.bodyLin = bodyLin
 
@@ -197,7 +198,7 @@ func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {
 	}
 	trimLin, err := ParseMeshPotteryColor(trimHex)
 	if err != nil {
-		return cfg, fmt.Errorf("gen mesh pottery: trim-color: %w", err)
+		return cfg, diag.Usagef("-trim-color: %v", err)
 	}
 	cfg.trimLin = trimLin
 

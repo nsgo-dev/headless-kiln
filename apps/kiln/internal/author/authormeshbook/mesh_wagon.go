@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -283,7 +284,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	woodColor, err := mwgnParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: wood-color: %w", err)
+		return mwgnNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	canvasHex := strings.TrimSpace(opts.CanvasColor)
@@ -292,7 +293,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	canvasColor, err := mwgnParseHexRGBLinear(canvasHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: canvas-color: %w", err)
+		return mwgnNormalizedOpts{}, diag.Usagef("-canvas-color: %v", err)
 	}
 
 	ironHex := strings.TrimSpace(opts.IronColor)
@@ -301,7 +302,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	ironColor, err := mwgnParseHexRGBLinear(ironHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: iron-color: %w", err)
+		return mwgnNormalizedOpts{}, diag.Usagef("-iron-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -310,7 +311,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	accentColor, err := mwgnParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: accent-color: %w", err)
+		return mwgnNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	lightHex := strings.TrimSpace(opts.LightColor)
@@ -319,7 +320,7 @@ func mwgnNormalizeOptions(opts MeshWagonOptions) (mwgnNormalizedOpts, error) {
 	}
 	lightColor, err := mwgnParseHexRGBLinear(lightHex)
 	if err != nil {
-		return mwgnNormalizedOpts{}, fmt.Errorf("gen mesh wagon: light-color: %w", err)
+		return mwgnNormalizedOpts{}, diag.Usagef("-light-color: %v", err)
 	}
 
 	return mwgnNormalizedOpts{

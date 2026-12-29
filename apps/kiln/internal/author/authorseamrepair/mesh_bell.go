@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -138,7 +139,7 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 	}
 	bellColor, bellCanonHex, err := mbelParseHexColor(bellHex)
 	if err != nil {
-		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: invalid bell-color %q: %w", opts.BellColor, err)
+		return mbelNormalizedOpts{}, diag.Usagef("-bell-color: %v", err)
 	}
 
 	woodHex := strings.TrimSpace(opts.WoodColor)
@@ -147,7 +148,7 @@ func mbelNormalizeOptions(opts MeshBellOptions) (mbelNormalizedOpts, error) {
 	}
 	woodColor, woodCanonHex, err := mbelParseHexColor(woodHex)
 	if err != nil {
-		return mbelNormalizedOpts{}, fmt.Errorf("gen mesh bell: invalid wood-color %q: %w", opts.WoodColor, err)
+		return mbelNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 
 	hasFrame := false

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -480,14 +481,14 @@ func ResolveStairsSpec(spec StairsSpec) (resolvedStairsSpec, error) {
 
 	preset := stairsStylePreset(style)
 	for _, c := range []struct {
-		color string
-		slots []*string
-	}{{spec.BaseColor, []*string{&preset.treadColor, &preset.structColor}}, {spec.RailColor, []*string{&preset.railColor}}} {
+		flag, color string
+		slots       []*string
+	}{{"base-color", spec.BaseColor, []*string{&preset.treadColor, &preset.structColor}}, {"rail-color", spec.RailColor, []*string{&preset.railColor}}} {
 		if c.color == "" {
 			continue
 		}
 		if _, err := scenescatter.ParseCurveColor(c.color); err != nil {
-			return resolvedStairsSpec{}, fmt.Errorf("scene: stairs color %q must be #RRGGBB", c.color)
+			return resolvedStairsSpec{}, diag.Usagef("-%s must be #RRGGBB, got %q", c.flag, c.color)
 		}
 		for _, slot := range c.slots {
 			*slot = c.color

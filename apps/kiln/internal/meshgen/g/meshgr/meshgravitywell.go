@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
@@ -248,7 +249,7 @@ func mgrwNormalizeOptions(opts mgrwOptions) (mgrwNormalizedOpts, error) {
 	}
 	fieldHex, err := mgrwResolveFieldColor(opts.FieldColor, style)
 	if err != nil {
-		return mgrwNormalizedOpts{}, fmt.Errorf("gen mesh gravitywell: field-color: %w", err)
+		return mgrwNormalizedOpts{}, diag.Usagef("-field-color: %v", err)
 	}
 
 	return mgrwNormalizedOpts{

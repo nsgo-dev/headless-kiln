@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -426,7 +427,7 @@ func tdnmResolveParams(opts TexDenimOptions) (tdnmParams, error) {
 	}
 	warpRGB, normWarpHex, err := tdnmParseHexRGB(warpHex)
 	if err != nil {
-		return tdnmParams{}, fmt.Errorf("media: warp-color: %w", err)
+		return tdnmParams{}, diag.Usagef("-warp-color: %v", err)
 	}
 
 	weftHex := strings.TrimSpace(opts.WeftColor)
@@ -435,7 +436,7 @@ func tdnmResolveParams(opts TexDenimOptions) (tdnmParams, error) {
 	}
 	weftRGB, normWeftHex, err := tdnmParseHexRGB(weftHex)
 	if err != nil {
-		return tdnmParams{}, fmt.Errorf("media: weft-color: %w", err)
+		return tdnmParams{}, diag.Usagef("-weft-color: %v", err)
 	}
 
 	period := tdnmStylePeriod(style)

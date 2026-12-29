@@ -237,14 +237,14 @@ func TestMeshForceFieldCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in builder layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	for _, bad := range [][]string{
 		{"gen", "mesh", "forcefield", "-energy-color", "not-hex", "-o", outPath},
 		{"gen", "mesh", "forcefield", "-frame-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(bad, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", bad, code, ExitFailed, stderr.String())
+		if code := Run(bad, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", bad, code, ExitUsage, stderr.String())
 		}
 	}
 }

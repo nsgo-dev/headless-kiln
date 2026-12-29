@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -150,7 +151,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	hullColor, err := mufoParseHexRGBLinear(rawHull)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: hull-color: %w", err)
+		return mufoNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	rawDome := strings.TrimSpace(opts.DomeColor)
@@ -159,7 +160,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	domeColor, err := mufoParseHexRGBLinear(rawDome)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: dome-color: %w", err)
+		return mufoNormalizedOpts{}, diag.Usagef("-dome-color: %v", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -168,7 +169,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	glowColor, err := mufoParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: glow-color: %w", err)
+		return mufoNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	rawAccent := strings.TrimSpace(opts.AccentColor)
@@ -177,7 +178,7 @@ func mufoNormalizeOptions(opts MeshUFOOptions) (mufoNormalizedOpts, error) {
 	}
 	accentColor, err := mufoParseHexRGBLinear(rawAccent)
 	if err != nil {
-		return mufoNormalizedOpts{}, fmt.Errorf("gen mesh ufo: accent-color: %w", err)
+		return mufoNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mufoNormalizedOpts{

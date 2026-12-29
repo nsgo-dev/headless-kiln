@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -212,7 +213,7 @@ func minnNormalizeOptions(opts MeshInnOptions) (minnNormalizedOpts, error) {
 		}
 		lin, canon, err := minnParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, "", fmt.Errorf("gen mesh inn: %s: %w", label, err)
+			return [3]float64{}, "", diag.Usagef("-%s: %v", label, err)
 		}
 		return lin, canon, nil
 	}

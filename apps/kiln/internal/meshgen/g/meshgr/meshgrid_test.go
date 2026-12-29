@@ -147,7 +147,7 @@ func TestMeshGridCLIErrors(t *testing.T) {
 		{"zero width", []string{"gen", "mesh", "grid", "-o", outPath, "-width", "0"}, ExitUsage},
 		{"bad segs-x", []string{"gen", "mesh", "grid", "-o", outPath, "-segs-x", "999"}, ExitUsage},
 		{"negative skirt", []string{"gen", "mesh", "grid", "-o", outPath, "-skirt", "-1"}, ExitUsage},
-		{"bad color", []string{"gen", "mesh", "grid", "-o", outPath, "-base-color", "zzzz"}, ExitFailed},
+		{"bad color", []string{"gen", "mesh", "grid", "-o", outPath, "-base-color", "zzzz"}, ExitUsage},
 		{"missing heightmap", []string{"gen", "mesh", "grid", "-o", outPath, "-heightmap", filepath.Join(dir, "missing.png")}, ExitFailed},
 	}
 

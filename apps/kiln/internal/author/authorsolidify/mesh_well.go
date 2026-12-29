@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -170,15 +171,15 @@ func mwelNormalizeOptions(opts MeshWellOptions) (mwelNormalizedOpts, error) {
 
 	stoneCol, err := mwelParseHexRGBLinear(stoneHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: stone-color: %w", err)
+		return mwelNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 	woodCol, err := mwelParseHexRGBLinear(woodHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: wood-color: %w", err)
+		return mwelNormalizedOpts{}, diag.Usagef("-wood-color: %v", err)
 	}
 	roofCol, err := mwelParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mwelNormalizedOpts{}, fmt.Errorf("gen mesh well: roof-color: %w", err)
+		return mwelNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	return mwelNormalizedOpts{

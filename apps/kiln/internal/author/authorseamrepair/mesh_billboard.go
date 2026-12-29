@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -184,7 +185,7 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 	}
 	baseColor, err := mblbParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: base-color: %w", err)
+		return mblbNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	matName := strings.TrimSpace(opts.MaterialName)

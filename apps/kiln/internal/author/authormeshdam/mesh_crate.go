@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -158,7 +159,7 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	}
 	bodyColor, err := mcrtParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: body-color: %w", err)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)
@@ -167,7 +168,7 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	}
 	trimColor, err := mcrtParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: trim-color: %w", err)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mcrtNormalizedOpts{

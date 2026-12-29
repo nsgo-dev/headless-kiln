@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1739,11 +1740,11 @@ func msvrParseHexColor(label, raw, fallback string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("gen mesh serverrack: %s %q must be #RRGGBB", label, raw)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("gen mesh serverrack: invalid hex %s %q", label, raw)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", label, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -247,7 +248,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	bodyColor, err := mbrdParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: body-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	roofHex := strings.TrimSpace(opts.RoofColor)
@@ -256,7 +257,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	roofColor, err := mbrdParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: roof-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, diag.Usagef("-roof-color: %v", err)
 	}
 
 	postHex := strings.TrimSpace(opts.PostColor)
@@ -265,7 +266,7 @@ func mbrdNormalizeOptions(opts MeshBirdhouseOptions) (mbrdNormalizedOpts, mbrdSt
 	}
 	postColor, err := mbrdParseHexRGBLinear(postHex)
 	if err != nil {
-		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, fmt.Errorf("gen mesh birdhouse: post-color: %w", err)
+		return mbrdNormalizedOpts{}, mbrdStyleSpec{}, diag.Usagef("-post-color: %v", err)
 	}
 
 	return mbrdNormalizedOpts{

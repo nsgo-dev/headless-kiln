@@ -104,10 +104,10 @@ func TestTexGrayscaleCLIUsageAndRuntimeErrors(t *testing.T) {
 		}
 	}
 
-	// Bad -tint returns ExitFailed with JSON failure envelope.
+	// Bad -tint returns ExitUsage with JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgrayscale", "-in", inPath, "-o", outPath, "-tint", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad -tint: got exit %d, want ExitFailed (%d)", code, ExitFailed)
+	if code := Run([]string{"texgrayscale", "-in", inPath, "-o", outPath, "-tint", "nothex", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad -tint: got exit %d, want ExitUsage (%d)", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {

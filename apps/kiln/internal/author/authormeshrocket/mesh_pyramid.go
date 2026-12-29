@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -218,7 +219,7 @@ func mpyrResolveOptions(opts MeshPyramidOptions) (mpyrResolvedOpts, error) {
 	}
 	stoneHex, stoneCol, err := mpyrParseHexColor(stoneRaw)
 	if err != nil {
-		return mpyrResolvedOpts{}, fmt.Errorf("author: stone-color: %w", err)
+		return mpyrResolvedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 
 	trimRaw := strings.TrimSpace(opts.TrimColor)
@@ -227,7 +228,7 @@ func mpyrResolveOptions(opts MeshPyramidOptions) (mpyrResolvedOpts, error) {
 	}
 	trimHex, trimCol, err := mpyrParseHexColor(trimRaw)
 	if err != nil {
-		return mpyrResolvedOpts{}, fmt.Errorf("author: trim-color: %w", err)
+		return mpyrResolvedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	accentRaw := strings.TrimSpace(opts.AccentColor)
@@ -236,7 +237,7 @@ func mpyrResolveOptions(opts MeshPyramidOptions) (mpyrResolvedOpts, error) {
 	}
 	accentHex, accentCol, err := mpyrParseHexColor(accentRaw)
 	if err != nil {
-		return mpyrResolvedOpts{}, fmt.Errorf("author: accent-color: %w", err)
+		return mpyrResolvedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	seed := opts.Seed

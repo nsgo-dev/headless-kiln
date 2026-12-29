@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -137,11 +138,11 @@ func mcnnParseHexLinear(s, field string) ([3]float32, error) {
 	raw := strings.TrimSpace(s)
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("gen mesh cannon: %s %q must be #RRGGBB", field, s)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return [3]float32{}, fmt.Errorf("gen mesh cannon: invalid %s hex color %q", field, s)
+		return [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, s)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

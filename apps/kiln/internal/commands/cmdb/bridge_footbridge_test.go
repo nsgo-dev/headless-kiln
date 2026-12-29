@@ -110,11 +110,11 @@ func TestMeshFootbridgeCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex colors fail in author layer (ExitFailed).
+	// Invalid hex colors fail as a wrong call (ExitUsage).
 	for _, flagName := range []string{"-deck-color", "-railing-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := clikit.Run([]*clikit.Command{mfbrCommand}, []string{"gen", "mesh", "bridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
+		if code := clikit.Run([]*clikit.Command{mfbrCommand}, []string{"gen", "mesh", "bridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("bad %s: got exit %d, want ExitUsage (%d); stderr=%s", flagName, code, ExitUsage, stderr.String())
 		}
 	}
 }

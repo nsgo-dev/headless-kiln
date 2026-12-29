@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -165,15 +166,15 @@ func mdghNormalizeOptions(opts MeshDoghouseOptions) (mdghNormalizedOpts, error) 
 
 	wallCol, err := mdghParseHexRGBLinear(wallHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: wall-color: %w", err)
+		return mdghNormalizedOpts{}, diag.Usagef("-wall-color: %v", err)
 	}
 	roofCol, err := mdghParseHexRGBLinear(roofHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: roof-color: %w", err)
+		return mdghNormalizedOpts{}, diag.Usagef("-roof-color: %v", err)
 	}
 	trimCol, err := mdghParseHexRGBLinear(trimHex)
 	if err != nil {
-		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: trim-color: %w", err)
+		return mdghNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mdghNormalizedOpts{

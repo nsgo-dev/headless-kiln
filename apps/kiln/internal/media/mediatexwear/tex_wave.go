@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -282,7 +283,7 @@ func GenerateTexWave(opts TexWaveOptions) (*image.NRGBA, TexWaveReport, error) {
 	}
 	colA, err := twavParseHexRGB(colAStr)
 	if err != nil {
-		return nil, TexWaveReport{}, fmt.Errorf("media: color-a: %w", err)
+		return nil, TexWaveReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	colBStr := strings.TrimSpace(opts.ColorB)
@@ -291,7 +292,7 @@ func GenerateTexWave(opts TexWaveOptions) (*image.NRGBA, TexWaveReport, error) {
 	}
 	colB, err := twavParseHexRGB(colBStr)
 	if err != nil {
-		return nil, TexWaveReport{}, fmt.Errorf("media: color-b: %w", err)
+		return nil, TexWaveReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

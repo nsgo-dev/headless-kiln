@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -145,7 +146,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	bodyColor, bodyCanon, err := mmlbParseHexColor(bodyHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid body-color %q: %w", opts.BodyColor, err)
+		return mmlbNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	postHex := strings.TrimSpace(opts.PostColor)
@@ -154,7 +155,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	postColor, postCanon, err := mmlbParseHexColor(postHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid post-color %q: %w", opts.PostColor, err)
+		return mmlbNormalizedOpts{}, diag.Usagef("-post-color: %v", err)
 	}
 
 	flagHex := strings.TrimSpace(opts.FlagColor)
@@ -163,7 +164,7 @@ func mmlbNormalizeOptions(opts MeshMailboxOptions) (mmlbNormalizedOpts, error) {
 	}
 	flagColor, flagCanon, err := mmlbParseHexColor(flagHex)
 	if err != nil {
-		return mmlbNormalizedOpts{}, fmt.Errorf("gen mesh mailbox: invalid flag-color %q: %w", opts.FlagColor, err)
+		return mmlbNormalizedOpts{}, diag.Usagef("-flag-color: %v", err)
 	}
 
 	return mmlbNormalizedOpts{

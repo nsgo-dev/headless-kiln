@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -261,7 +262,7 @@ func mdrnNormalizeOptions(o DroneOptions) (mdrnNormOpts, mdrnPalette, error) {
 	}
 	hullLin, err := ParseDroneColor(hullHex)
 	if err != nil {
-		return mdrnNormOpts{}, mdrnPalette{}, err
+		return mdrnNormOpts{}, mdrnPalette{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(o.TrimColor)
@@ -270,7 +271,7 @@ func mdrnNormalizeOptions(o DroneOptions) (mdrnNormOpts, mdrnPalette, error) {
 	}
 	trimLin, err := ParseDroneColor(trimHex)
 	if err != nil {
-		return mdrnNormOpts{}, mdrnPalette{}, err
+		return mdrnNormOpts{}, mdrnPalette{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(o.GlowColor)
@@ -279,7 +280,7 @@ func mdrnNormalizeOptions(o DroneOptions) (mdrnNormOpts, mdrnPalette, error) {
 	}
 	glowLin, err := ParseDroneColor(glowHex)
 	if err != nil {
-		return mdrnNormOpts{}, mdrnPalette{}, err
+		return mdrnNormOpts{}, mdrnPalette{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mdrnNormOpts{

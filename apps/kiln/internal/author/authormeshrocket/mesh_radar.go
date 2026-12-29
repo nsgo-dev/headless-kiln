@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -164,15 +165,15 @@ func mrdrNormalizeOptions(opts MeshRadarOptions) (mrdrNormalizedOpts, error) {
 
 	dishCol, err := mrdrParseHexRGBLinear(dishHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: dish-color: %w", err)
+		return mrdrNormalizedOpts{}, diag.Usagef("-dish-color: %v", err)
 	}
 	baseCol, err := mrdrParseHexRGBLinear(baseHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: base-color: %w", err)
+		return mrdrNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 	}
 	accentCol, err := mrdrParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mrdrNormalizedOpts{}, fmt.Errorf("gen mesh radar: accent-color: %w", err)
+		return mrdrNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 	beaconCol, err := mrdrParseHexRGBLinear(defBeacon)
 	if err != nil {

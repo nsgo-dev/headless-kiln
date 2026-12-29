@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexCarbonStyle names a procedural seamless carbon-fiber or composite weave style.
@@ -404,7 +406,7 @@ func tcrbResolveParams(opts TexCarbonOptions) (tcrbParams, error) {
 	}
 	c1RGB, err := tcrbParseHexRGB(c1Hex)
 	if err != nil {
-		return tcrbParams{}, fmt.Errorf("media: color1: %w", err)
+		return tcrbParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Hex := strings.TrimSpace(opts.Color2)
@@ -417,7 +419,7 @@ func tcrbResolveParams(opts TexCarbonOptions) (tcrbParams, error) {
 	}
 	c2RGB, err := tcrbParseHexRGB(c2Hex)
 	if err != nil {
-		return tcrbParams{}, fmt.Errorf("media: color2: %w", err)
+		return tcrbParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	return tcrbParams{

@@ -105,9 +105,9 @@ func TestMeshRaftCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails in author layer (ExitFailed).
+	// Invalid hex color fails as a wrong call (ExitUsage).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "raft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	if code := Run([]string{"gen", "mesh", "raft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad hull-color: got exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 }

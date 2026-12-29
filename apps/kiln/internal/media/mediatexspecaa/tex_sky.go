@@ -7,6 +7,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexSkyPreset names a built-in equirectangular skybox dome preset.
@@ -427,7 +429,7 @@ func tskyResolve(opts TexSkyOptions) (tskyParams, error) {
 	if gs := strings.TrimSpace(opts.GroundColor); gs != "" {
 		parsed, err := tskyParseHexRGB(gs)
 		if err != nil {
-			return tskyParams{}, fmt.Errorf("media: ground: %w", err)
+			return tskyParams{}, diag.Usagef("-ground: %v", err)
 		}
 		// Convert sRGB hex override to linear space for physically consistent blending.
 		groundRGB = [3]float64{

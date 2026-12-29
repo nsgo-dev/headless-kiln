@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -161,7 +162,7 @@ func mbrlNormalizeOptions(opts MeshBarrelOptions) (mbrlNormalizedOpts, error) {
 	}
 	bodyColor, err := mbrlParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: body-color: %w", err)
+		return mbrlNormalizedOpts{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	hoopHex := strings.TrimSpace(opts.HoopColor)
@@ -170,7 +171,7 @@ func mbrlNormalizeOptions(opts MeshBarrelOptions) (mbrlNormalizedOpts, error) {
 	}
 	hoopColor, err := mbrlParseHexRGBLinear(hoopHex)
 	if err != nil {
-		return mbrlNormalizedOpts{}, fmt.Errorf("gen mesh barrel: hoop-color: %w", err)
+		return mbrlNormalizedOpts{}, diag.Usagef("-hoop-color: %v", err)
 	}
 
 	return mbrlNormalizedOpts{

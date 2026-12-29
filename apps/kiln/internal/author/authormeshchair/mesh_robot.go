@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -194,15 +195,15 @@ func mrbtNormalizeOptions(o *MeshRobotOptions) (bodyLin, jointLin, glowLin [3]fl
 
 	bodyLin, err = ParseMeshRobotColor(o.BodyColor)
 	if err != nil {
-		return [3]float32{}, [3]float32{}, [3]float32{}, err
+		return [3]float32{}, [3]float32{}, [3]float32{}, diag.Usagef("-body-color: %v", err)
 	}
 	jointLin, err = ParseMeshRobotColor(o.JointColor)
 	if err != nil {
-		return [3]float32{}, [3]float32{}, [3]float32{}, err
+		return [3]float32{}, [3]float32{}, [3]float32{}, diag.Usagef("-joint-color: %v", err)
 	}
 	glowLin, err = ParseMeshRobotColor(o.GlowColor)
 	if err != nil {
-		return [3]float32{}, [3]float32{}, [3]float32{}, err
+		return [3]float32{}, [3]float32{}, [3]float32{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return bodyLin, jointLin, glowLin, nil

@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"math"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // ShaderType names a stylized NPR lookup texture generator mode.
@@ -295,20 +297,20 @@ func GenerateToonRamp(opts ToonRampOptions) (*ToonRampResult, error) {
 
 	shadowCol, shadowHex, err := parseShaderRGBOrDefault(opts.ShadowColor, DefaultToonShadowColor)
 	if err != nil {
-		return nil, fmt.Errorf("shadow-color: %w", err)
+		return nil, diag.Usagef("-shadow-color: %v", err)
 	}
 	midCol, midHex, err := parseShaderRGBOrDefault(opts.MidColor, DefaultToonMidColor)
 	if err != nil {
-		return nil, fmt.Errorf("mid-color: %w", err)
+		return nil, diag.Usagef("-mid-color: %v", err)
 	}
 	litCol, litHex, err := parseShaderRGBOrDefault(opts.LitColor, DefaultToonLitColor)
 	if err != nil {
-		return nil, fmt.Errorf("lit-color: %w", err)
+		return nil, diag.Usagef("-lit-color: %v", err)
 	}
 	specExplicit := strings.TrimSpace(opts.SpecularColor) != ""
 	specCol, specHex, err := parseShaderRGBOrDefault(opts.SpecularColor, DefaultToonSpecularColor)
 	if err != nil {
-		return nil, fmt.Errorf("specular-color: %w", err)
+		return nil, diag.Usagef("-specular-color: %v", err)
 	}
 
 	stops := buildToonStops(bands, shadowCol, midCol, litCol, specCol, specExplicit)
@@ -1031,7 +1033,7 @@ func GenerateRimLUT(opts RimLUTOptions) (*RimLUTResult, error) {
 
 	rimCol, rimHex, err := parseShaderRGBOrDefault(opts.RimColor, DefaultRimColor)
 	if err != nil {
-		return nil, fmt.Errorf("rim-color: %w", err)
+		return nil, diag.Usagef("-rim-color: %v", err)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

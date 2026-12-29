@@ -147,7 +147,7 @@ func TestMeshCrystalCLIValidationErrors(t *testing.T) {
 		{"non_positive_height", []string{"gen", "mesh", "crystal", "-height", "0", "-o", outPath}, ExitUsage},
 		{"shards_out_of_range", []string{"gen", "mesh", "crystal", "-shards", "30", "-o", outPath}, ExitUsage},
 		{"sides_out_of_range", []string{"gen", "mesh", "crystal", "-sides", "3", "-o", outPath}, ExitUsage},
-		{"invalid_color", []string{"gen", "mesh", "crystal", "-crystal-color", "not-a-color", "-o", outPath}, ExitFailed},
+		{"invalid_color", []string{"gen", "mesh", "crystal", "-crystal-color", "not-a-color", "-o", outPath}, ExitUsage},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

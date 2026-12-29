@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -335,7 +336,7 @@ func mcldNormalizeOptions(o CauldronOptions) (mcldNormOpts, mcldPalette, error) 
 	}
 	bodyLin, err := ParseCauldronColor(bodyHex)
 	if err != nil {
-		return mcldNormOpts{}, mcldPalette{}, err
+		return mcldNormOpts{}, mcldPalette{}, diag.Usagef("-body-color: %v", err)
 	}
 
 	liquidHex := strings.TrimSpace(o.LiquidColor)
@@ -344,7 +345,7 @@ func mcldNormalizeOptions(o CauldronOptions) (mcldNormOpts, mcldPalette, error) 
 	}
 	liquidLin, err := ParseCauldronColor(liquidHex)
 	if err != nil {
-		return mcldNormOpts{}, mcldPalette{}, err
+		return mcldNormOpts{}, mcldPalette{}, diag.Usagef("-liquid-color: %v", err)
 	}
 
 	trimHex := strings.TrimSpace(o.TrimColor)
@@ -353,7 +354,7 @@ func mcldNormalizeOptions(o CauldronOptions) (mcldNormOpts, mcldPalette, error) 
 	}
 	trimLin, err := ParseCauldronColor(trimHex)
 	if err != nil {
-		return mcldNormOpts{}, mcldPalette{}, err
+		return mcldNormOpts{}, mcldPalette{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mcldNormOpts{

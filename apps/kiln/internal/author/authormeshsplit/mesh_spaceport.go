@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -237,7 +238,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	concreteColor, err := msptParseHexRGBLinear(rawConcrete)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: concrete-color: %w", err)
+		return msptNormalizedOpts{}, diag.Usagef("-concrete-color: %v", err)
 	}
 
 	rawHull := strings.TrimSpace(opts.HullColor)
@@ -246,7 +247,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	hullColor, err := msptParseHexRGBLinear(rawHull)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: hull-color: %w", err)
+		return msptNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -255,7 +256,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	trimColor, err := msptParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: trim-color: %w", err)
+		return msptNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -264,7 +265,7 @@ func msptNormalizeOptions(opts MeshSpaceportOptions) (msptNormalizedOpts, error)
 	}
 	glowColor, err := msptParseHexRGBLinear(rawGlow)
 	if err != nil {
-		return msptNormalizedOpts{}, fmt.Errorf("gen mesh spaceport: glow-color: %w", err)
+		return msptNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	glassColor, err := msptParseHexRGBLinear(pal.glassHex)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -125,7 +126,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	frameCol, err := mbedParseHexRGBLinear(frameRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: frame-color: %w", err)
+		return mbedNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	sheetRaw := strings.TrimSpace(opts.SheetColor)
@@ -134,7 +135,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	sheetCol, err := mbedParseHexRGBLinear(sheetRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: sheet-color: %w", err)
+		return mbedNormalizedOpts{}, diag.Usagef("-sheet-color: %v", err)
 	}
 
 	blanketRaw := strings.TrimSpace(opts.BlanketColor)
@@ -143,7 +144,7 @@ func mbedNormalizeOptions(opts MeshBedOptions) (mbedNormalizedOpts, error) {
 	}
 	blanketCol, err := mbedParseHexRGBLinear(blanketRaw)
 	if err != nil {
-		return mbedNormalizedOpts{}, fmt.Errorf("gen mesh bed: blanket-color: %w", err)
+		return mbedNormalizedOpts{}, diag.Usagef("-blanket-color: %v", err)
 	}
 
 	return mbedNormalizedOpts{

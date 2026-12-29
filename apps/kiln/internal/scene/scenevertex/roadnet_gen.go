@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -1522,7 +1523,7 @@ func assembleRoadNetScene(name string, pieces []*roadNetPiece, edges []*rnEdge, 
 	e0 := edges[0]
 	baseColor, err := scenescatter.ParseCurveColor(e0.norm.color)
 	if err != nil {
-		return nil, err
+		return nil, diag.Usagef("-color: %v", err)
 	}
 	islandColor, _ := scenescatter.ParseCurveColor(DefaultRoadNetIslandColor)
 	markColor, _ := scenescatter.ParseCurveColor(DefaultRoadNetMarkingColor)

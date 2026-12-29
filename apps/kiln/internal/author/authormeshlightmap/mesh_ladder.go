@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -200,7 +201,7 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 	}
 	railCol, err := mldrParseHexRGBLinear(railHex)
 	if err != nil {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rail-color: %w", err)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, diag.Usagef("-rail-color: %v", err)
 	}
 
 	rungHex := strings.TrimSpace(opts.RungColor)
@@ -209,7 +210,7 @@ func mldrNormalizeOptions(opts MeshLadderOptions) (mldrNormalizedOpts, mldrStyle
 	}
 	rungCol, err := mldrParseHexRGBLinear(rungHex)
 	if err != nil {
-		return mldrNormalizedOpts{}, mldrStylePalette{}, fmt.Errorf("gen mesh ladder: rung-color: %w", err)
+		return mldrNormalizedOpts{}, mldrStylePalette{}, diag.Usagef("-rung-color: %v", err)
 	}
 
 	brackets := opts.Brackets && (style == "steel" || style == "caged")

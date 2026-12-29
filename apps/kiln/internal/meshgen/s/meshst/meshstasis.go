@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1240,15 +1241,15 @@ func mstsBuildMaterials(opts mstsOptions) ([mstsSlotCount]scenemodel.Material, e
 
 	hullLin, err := mstsParseHexLinear(hullHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -hull-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, diag.Usagef("-hull-color: %v", err)
 	}
 	glassLin, err := mstsParseHexLinear(glassHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -glass-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, diag.Usagef("-glass-color: %v", err)
 	}
 	glowLin, err := mstsParseHexLinear(glowHex)
 	if err != nil {
-		return [mstsSlotCount]scenemodel.Material{}, fmt.Errorf("gen mesh stasis: invalid -glow-color: %w", err)
+		return [mstsSlotCount]scenemodel.Material{}, diag.Usagef("-glow-color: %v", err)
 	}
 	amberLin, _ := mstsParseHexLinear(amberHex)
 	darkLin, _ := mstsParseHexLinear("#333a44")

@@ -134,7 +134,7 @@ func TestTexMarbleTileCLIValidationErrors(t *testing.T) {
 		{"zero-width", []string{"gen", "tex", "marbletile", "-o", out, "-width", "0", "-json"}, ExitUsage},
 		{"bad-grout", []string{"gen", "tex", "marbletile", "-o", out, "-grout", "0.5", "-json"}, ExitUsage},
 		{"bad-veins", []string{"gen", "tex", "marbletile", "-o", out, "-veins", "3.0", "-json"}, ExitUsage},
-		{"bad-color", []string{"gen", "tex", "marbletile", "-o", out, "-width", "32", "-height", "32", "-color1", "invalid", "-json"}, ExitFailed},
+		{"bad-color", []string{"gen", "tex", "marbletile", "-o", out, "-width", "32", "-height", "32", "-color1", "invalid", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

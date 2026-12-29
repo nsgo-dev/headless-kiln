@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -179,7 +180,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	hullRGB, err := mtrtParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: hull-color: %w", err)
+		return mtrtNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	metalHex := strings.TrimSpace(opts.MetalColor)
@@ -188,7 +189,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	metalRGB, err := mtrtParseHexRGBLinear(metalHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: metal-color: %w", err)
+		return mtrtNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 
 	glowHex := strings.TrimSpace(opts.GlowColor)
@@ -197,7 +198,7 @@ func mtrtNormalizeOptions(opts MeshTurretOptions) (mtrtNormalizedOpts, error) {
 	}
 	glowRGB, err := mtrtParseHexRGBLinear(glowHex)
 	if err != nil {
-		return mtrtNormalizedOpts{}, fmt.Errorf("gen mesh turret: glow-color: %w", err)
+		return mtrtNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	var glowEmissive math3d.Vec3

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -133,7 +134,7 @@ func TexDamage(opts TexDamageOptions) (*image.NRGBA, TexDamageReport, error) {
 	if c := strings.TrimSpace(opts.Color); c != "" {
 		rgb, err := tdmgParseHexColor(c)
 		if err != nil {
-			return nil, TexDamageReport{}, fmt.Errorf("media: color: %w", err)
+			return nil, TexDamageReport{}, diag.Usagef("-color: %v", err)
 		}
 		tint = rgb
 		hasTint = true

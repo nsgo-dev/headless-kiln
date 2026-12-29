@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -335,7 +336,7 @@ func tdotResolveParams(opts TexDotsOptions) (tdotParams, error) {
 	}
 	dotColor, err := tdotParseHex(dotStr)
 	if err != nil {
-		return tdotParams{}, fmt.Errorf("media: dot-color: %w", err)
+		return tdotParams{}, diag.Usagef("-dot-color: %v", err)
 	}
 
 	var bgColor tdotRGBA
@@ -348,7 +349,7 @@ func tdotResolveParams(opts TexDotsOptions) (tdotParams, error) {
 		}
 		bgColor, err = tdotParseHex(bgStr)
 		if err != nil {
-			return tdotParams{}, fmt.Errorf("media: bg: %w", err)
+			return tdotParams{}, diag.Usagef("-bg-color: %v", err)
 		}
 	}
 

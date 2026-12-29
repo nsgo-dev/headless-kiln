@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -171,7 +172,7 @@ func GenerateTexMagic(opts TexMagicOptions) (*image.NRGBA, TexMagicReport, error
 	}
 	colA, err := tmagParseHexRGB(colAStr)
 	if err != nil {
-		return nil, TexMagicReport{}, fmt.Errorf("media: color-a: %w", err)
+		return nil, TexMagicReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	colBStr := strings.TrimSpace(opts.ColorB)
@@ -180,7 +181,7 @@ func GenerateTexMagic(opts TexMagicOptions) (*image.NRGBA, TexMagicReport, error
 	}
 	colB, err := tmagParseHexRGB(colBStr)
 	if err != nil {
-		return nil, TexMagicReport{}, fmt.Errorf("media: color-b: %w", err)
+		return nil, TexMagicReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

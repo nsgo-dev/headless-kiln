@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TexBrickMode names an output channel mode for the procedural brick texture synthesizer.
@@ -276,7 +278,7 @@ func GenerateTexBrick(opts TexBrickOptions) (*image.NRGBA, TexBrickReport, error
 	}
 	col1, err := tbrkParseHexRGB(col1Str)
 	if err != nil {
-		return nil, TexBrickReport{}, fmt.Errorf("media: color-1: %w", err)
+		return nil, TexBrickReport{}, diag.Usagef("-color1: %v", err)
 	}
 
 	col2Str := strings.TrimSpace(opts.Color2)
@@ -285,7 +287,7 @@ func GenerateTexBrick(opts TexBrickOptions) (*image.NRGBA, TexBrickReport, error
 	}
 	col2, err := tbrkParseHexRGB(col2Str)
 	if err != nil {
-		return nil, TexBrickReport{}, fmt.Errorf("media: color-2: %w", err)
+		return nil, TexBrickReport{}, diag.Usagef("-color2: %v", err)
 	}
 
 	mColStr := strings.TrimSpace(opts.MortarColor)
@@ -294,7 +296,7 @@ func GenerateTexBrick(opts TexBrickOptions) (*image.NRGBA, TexBrickReport, error
 	}
 	mCol, err := tbrkParseHexRGB(mColStr)
 	if err != nil {
-		return nil, TexBrickReport{}, fmt.Errorf("media: mortar-color: %w", err)
+		return nil, TexBrickReport{}, diag.Usagef("-mortar-color: %v", err)
 	}
 
 	params := tbrkParams{

@@ -188,11 +188,11 @@ func mcarParseHexColor(raw, fallback, field string) (string, [3]float32, error) 
 	}
 	hexStr := strings.TrimPrefix(s, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("gen mesh car: %s %q must be #RRGGBB", field, raw)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("gen mesh car: invalid hex %s %q", field, raw)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", field, raw)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

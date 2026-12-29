@@ -353,7 +353,7 @@ func tedgResolveOptions(opts TexEdgeOptions) (tedgResolved, error) {
 	}
 	edgeColor, err := tedgParseHexRGB(edgeSpec)
 	if err != nil {
-		return tedgResolved{}, fmt.Errorf("media: invalid edge color: %w", err)
+		return tedgResolved{}, diag.Usagef("-edge-color: %v", err)
 	}
 
 	bgSpec := strings.TrimSpace(opts.BgColor)
@@ -362,7 +362,7 @@ func tedgResolveOptions(opts TexEdgeOptions) (tedgResolved, error) {
 	}
 	bgColor, err := tedgParseHexRGB(bgSpec)
 	if err != nil {
-		return tedgResolved{}, fmt.Errorf("media: invalid background color: %w", err)
+		return tedgResolved{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	return tedgResolved{

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -164,7 +165,7 @@ func TexLensFlare(opts TexLensFlareOptions) (*image.NRGBA, TexLensFlareReport, e
 	}
 	tint, err := tlflParseHexLinear(tintHex)
 	if err != nil {
-		return nil, TexLensFlareReport{}, fmt.Errorf("gen tex lensflare: color: %w", err)
+		return nil, TexLensFlareReport{}, diag.Usagef("-color: %v", err)
 	}
 
 	size := opts.Size

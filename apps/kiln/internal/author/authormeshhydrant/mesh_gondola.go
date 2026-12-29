@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -251,7 +252,7 @@ func mgondNormalizeOptions(opts MeshGondolaOptions) (mgondNormalizedOpts, error)
 		}
 		c, err := mgondParseHexRGBLinear(s)
 		if err != nil {
-			return [3]float64{}, fmt.Errorf("gen mesh gondola: %s: %w", name, err)
+			return [3]float64{}, diag.Usagef("-%s: %v", name, err)
 		}
 		return c, nil
 	}

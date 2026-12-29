@@ -125,7 +125,7 @@ func TestMeshGatehouseCLIErrors(t *testing.T) {
 		{"open_low", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-open", "-0.2"}, ExitUsage},
 		{"open_high", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-open", "1.5"}, ExitUsage},
 		{"bad_style", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-style", "unknown"}, ExitUsage},
-		{"bad_color", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
+		{"bad_color", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-wall-color", "nope"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

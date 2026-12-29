@@ -330,7 +330,7 @@ func temsResolveOptions(opts TexEmissiveOptions) (temsResolved, error) {
 	}
 	cr, cg, cb, err := temsParseHexRRGGBB(colorStr)
 	if err != nil {
-		return temsResolved{}, fmt.Errorf("media: color %w", err)
+		return temsResolved{}, diag.Usagef("-color: %v", err)
 	}
 
 	var hasTint bool
@@ -338,7 +338,7 @@ func temsResolveOptions(opts TexEmissiveOptions) (temsResolved, error) {
 	if tintStr := strings.TrimSpace(opts.Tint); tintStr != "" {
 		tr, tg, tb, err = temsParseHexRRGGBB(tintStr)
 		if err != nil {
-			return temsResolved{}, fmt.Errorf("media: tint %w", err)
+			return temsResolved{}, diag.Usagef("-tint: %v", err)
 		}
 		hasTint = true
 	}

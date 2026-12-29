@@ -358,7 +358,7 @@ func tthrResolveOptions(opts TexThresholdOptions) (tthrResolved, error) {
 	}
 	fgR, fgG, fgB, err := tthrParseHexColor(fgHex)
 	if err != nil {
-		return tthrResolved{}, fmt.Errorf("media: invalid fg color %q: %w", opts.FgColor, err)
+		return tthrResolved{}, diag.Usagef("-fg: %v", err)
 	}
 
 	bgHex := strings.TrimSpace(opts.BgColor)
@@ -367,7 +367,7 @@ func tthrResolveOptions(opts TexThresholdOptions) (tthrResolved, error) {
 	}
 	bgR, bgG, bgB, err := tthrParseHexColor(bgHex)
 	if err != nil {
-		return tthrResolved{}, fmt.Errorf("media: invalid bg color %q: %w", opts.BgColor, err)
+		return tthrResolved{}, diag.Usagef("-bg-color: %v", err)
 	}
 
 	return tthrResolved{

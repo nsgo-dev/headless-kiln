@@ -105,8 +105,8 @@ func TestTexCarbonCLIValidation(t *testing.T) {
 		{"bad-size", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-size", "4", "-o", outPath}, ExitUsage},
 		{"bad-cells", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-cells", "0", "-o", outPath}, ExitUsage},
 		{"bad-gloss", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-gloss", "1.5", "-o", outPath}, ExitUsage},
-		{"bad-color1", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-color1", "nope", "-o", outPath}, ExitFailed},
-		{"bad-color2", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-color2", "#12345", "-o", outPath}, ExitFailed},
+		{"bad-color1", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-color1", "nope", "-o", outPath}, ExitUsage},
+		{"bad-color2", []string{"gen", "tex", "carbonfiber", "-style", "silver-twill", "-color2", "#12345", "-o", outPath}, ExitUsage},
 	}
 
 	for _, tc := range cases {

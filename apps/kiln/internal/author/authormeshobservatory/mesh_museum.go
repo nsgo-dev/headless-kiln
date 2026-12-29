@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -152,23 +153,23 @@ func mmsmNormalizeOptions(opts MeshMuseumOptions) (mmsmNormalizedOpts, error) {
 
 	stoneColor, err := mmsmParseColorOrDefault(opts.StoneColor, mmsmDefaultStoneColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: stone-color: %w", err)
+		return mmsmNormalizedOpts{}, diag.Usagef("-stone-color: %v", err)
 	}
 	glassColor, err := mmsmParseColorOrDefault(opts.GlassColor, mmsmDefaultGlassColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: glass-color: %w", err)
+		return mmsmNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 	metalColor, err := mmsmParseColorOrDefault(opts.MetalColor, mmsmDefaultMetalColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: metal-color: %w", err)
+		return mmsmNormalizedOpts{}, diag.Usagef("-metal-color: %v", err)
 	}
 	bannerColor, err := mmsmParseColorOrDefault(opts.BannerColor, mmsmDefaultBannerColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: banner-color: %w", err)
+		return mmsmNormalizedOpts{}, diag.Usagef("-banner-color: %v", err)
 	}
 	accentColor, err := mmsmParseColorOrDefault(opts.AccentColor, mmsmDefaultAccentColor)
 	if err != nil {
-		return mmsmNormalizedOpts{}, fmt.Errorf("gen mesh museum: accent-color: %w", err)
+		return mmsmNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mmsmNormalizedOpts{

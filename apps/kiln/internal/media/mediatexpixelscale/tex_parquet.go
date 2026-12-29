@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -260,7 +261,7 @@ func tpqtNormalizeOptions(opts TexParquetOptions) (tpqtParams, error) {
 	}
 	c1, c1Norm, err := tpqtParseHexRGB(c1Hex)
 	if err != nil {
-		return tpqtParams{}, fmt.Errorf("media: color1: %w", err)
+		return tpqtParams{}, diag.Usagef("-color1: %v", err)
 	}
 
 	c2Hex := strings.TrimSpace(opts.Color2)
@@ -269,7 +270,7 @@ func tpqtNormalizeOptions(opts TexParquetOptions) (tpqtParams, error) {
 	}
 	c2, c2Norm, err := tpqtParseHexRGB(c2Hex)
 	if err != nil {
-		return tpqtParams{}, fmt.Errorf("media: color2: %w", err)
+		return tpqtParams{}, diag.Usagef("-color2: %v", err)
 	}
 
 	gapHex := strings.TrimSpace(opts.GapColor)
@@ -278,7 +279,7 @@ func tpqtNormalizeOptions(opts TexParquetOptions) (tpqtParams, error) {
 	}
 	gc, gapNorm, err := tpqtParseHexRGB(gapHex)
 	if err != nil {
-		return tpqtParams{}, fmt.Errorf("media: gap-color: %w", err)
+		return tpqtParams{}, diag.Usagef("-gap-color: %v", err)
 	}
 
 	return tpqtParams{

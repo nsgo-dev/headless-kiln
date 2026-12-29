@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -125,7 +126,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	frameColor, err := mbikParseHexLinearVec4(rawFrame)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: frame-color: %w", err)
+		return mbikNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -134,7 +135,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	trimColor, err := mbikParseHexLinearVec4(rawTrim)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: trim-color: %w", err)
+		return mbikNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	rawGlow := strings.TrimSpace(opts.GlowColor)
@@ -143,7 +144,7 @@ func mbikNormalizeOptions(opts MeshBikeOptions) (mbikNormalizedOpts, error) {
 	}
 	glowColor, err := mbikParseHexLinearVec4(rawGlow)
 	if err != nil {
-		return mbikNormalizedOpts{}, fmt.Errorf("gen mesh bike: glow-color: %w", err)
+		return mbikNormalizedOpts{}, diag.Usagef("-glow-color: %v", err)
 	}
 
 	return mbikNormalizedOpts{

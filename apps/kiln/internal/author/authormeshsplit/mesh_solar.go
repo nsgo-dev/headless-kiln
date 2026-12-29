@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -140,15 +141,15 @@ func mslrNormalizeOptions(opts MeshSolarOptions) (mslrNormalizedOpts, error) {
 
 	cellCol, err := mslrParseHexRGBLinear(cellHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: cell-color: %w", err)
+		return mslrNormalizedOpts{}, diag.Usagef("-cell-color: %v", err)
 	}
 	frameCol, err := mslrParseHexRGBLinear(frameHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: frame-color: %w", err)
+		return mslrNormalizedOpts{}, diag.Usagef("-frame-color: %v", err)
 	}
 	baseCol, err := mslrParseHexRGBLinear(baseHex)
 	if err != nil {
-		return mslrNormalizedOpts{}, fmt.Errorf("gen mesh solar: base-color: %w", err)
+		return mslrNormalizedOpts{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	return mslrNormalizedOpts{

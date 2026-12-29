@@ -118,10 +118,10 @@ func TestTexDirtCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
+	// Invalid hex color fails with ExitUsage and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "dirt", "-color1", "zzzzzz", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("invalid color: expected ExitFailed, got %d", code)
+	if code := Run([]string{"gen", "tex", "dirt", "-color1", "zzzzzz", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid color: expected ExitUsage, got %d", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {

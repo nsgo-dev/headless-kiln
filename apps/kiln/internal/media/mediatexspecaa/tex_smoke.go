@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -194,7 +195,7 @@ func GenerateTexSmoke(opts TexSmokeOptions) (*image.NRGBA, TexSmokeReport, error
 	}
 	lightRGB, err := tsmkParseHexRGB(lightStr)
 	if err != nil {
-		return nil, TexSmokeReport{}, fmt.Errorf("media: light color: %w", err)
+		return nil, TexSmokeReport{}, diag.Usagef("-light: %v", err)
 	}
 
 	shadowStr := strings.TrimSpace(opts.ShadowColor)
@@ -203,7 +204,7 @@ func GenerateTexSmoke(opts TexSmokeOptions) (*image.NRGBA, TexSmokeReport, error
 	}
 	shadowRGB, err := tsmkParseHexRGB(shadowStr)
 	if err != nil {
-		return nil, TexSmokeReport{}, fmt.Errorf("media: shadow color: %w", err)
+		return nil, TexSmokeReport{}, diag.Usagef("-shadow: %v", err)
 	}
 
 	resolved := TexSmokeOptions{

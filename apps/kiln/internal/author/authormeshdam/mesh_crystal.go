@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -276,7 +277,7 @@ func mcryValidateOptions(opts MeshCrystalOptions) (MeshCrystalOptions, math3d.Ve
 	}
 	cryLin, cryHex, err := mcryParseHexColor(norm.CrystalColor)
 	if err != nil {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: invalid crystal color: %w", err)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, diag.Usagef("-crystal-color: %v", err)
 	}
 	norm.CrystalColor = cryHex
 
@@ -286,7 +287,7 @@ func mcryValidateOptions(opts MeshCrystalOptions) (MeshCrystalOptions, math3d.Ve
 	}
 	baseLin, baseHex, err := mcryParseHexColor(norm.BaseColor)
 	if err != nil {
-		return norm, math3d.Vec4{}, math3d.Vec4{}, fmt.Errorf("gen mesh crystal: invalid base color: %w", err)
+		return norm, math3d.Vec4{}, math3d.Vec4{}, diag.Usagef("-base-color: %v", err)
 	}
 	norm.BaseColor = baseHex
 

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -124,7 +125,7 @@ func resolvePropSpec(spec PropSpec) (resolvedPropSpec, error) {
 		}
 		col, err := scenescatter.ParseCurveColor(s)
 		if err != nil {
-			return math3d.Vec4{}, fmt.Errorf("scene: %s: %w", label, err)
+			return math3d.Vec4{}, diag.Usagef("-%s: %v", label, err)
 		}
 		return col, nil
 	}

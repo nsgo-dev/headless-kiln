@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -256,7 +257,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	hullColor, err := mhvcParseHexRGBLinear(hullHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: hull-color: %w", err)
+		return mhvcNormalizedOpts{}, diag.Usagef("-hull-color: %v", err)
 	}
 
 	skirtHex := strings.TrimSpace(opts.SkirtColor)
@@ -265,7 +266,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	skirtColor, err := mhvcParseHexRGBLinear(skirtHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: skirt-color: %w", err)
+		return mhvcNormalizedOpts{}, diag.Usagef("-skirt-color: %v", err)
 	}
 
 	glassHex := strings.TrimSpace(opts.GlassColor)
@@ -274,7 +275,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	glassColor, err := mhvcParseHexRGBLinear(glassHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: glass-color: %w", err)
+		return mhvcNormalizedOpts{}, diag.Usagef("-glass-color: %v", err)
 	}
 
 	accentHex := strings.TrimSpace(opts.AccentColor)
@@ -283,7 +284,7 @@ func mhvcNormalizeOptions(opts MeshHovercraftOptions) (mhvcNormalizedOpts, error
 	}
 	accentColor, err := mhvcParseHexRGBLinear(accentHex)
 	if err != nil {
-		return mhvcNormalizedOpts{}, fmt.Errorf("gen mesh hovercraft: accent-color: %w", err)
+		return mhvcNormalizedOpts{}, diag.Usagef("-accent-color: %v", err)
 	}
 
 	return mhvcNormalizedOpts{

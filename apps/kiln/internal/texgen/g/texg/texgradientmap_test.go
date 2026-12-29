@@ -111,7 +111,7 @@ func TestTexGradientMapCLIUsageErrors(t *testing.T) {
 		}
 	}
 
-	// Runtime error in JSON mode (malformed stops).
+	// A wrong call in JSON mode (malformed stops).
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"texgradientmap",
@@ -119,8 +119,8 @@ func TestTexGradientMapCLIUsageErrors(t *testing.T) {
 		"-o", outPath,
 		"-stops", "#000000",
 		"-json",
-	}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("expected ExitFailed on single stop, got %d; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("expected ExitUsage on single stop, got %d; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {

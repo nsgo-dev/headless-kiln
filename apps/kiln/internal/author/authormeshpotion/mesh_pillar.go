@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -124,7 +125,7 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	}
 	shaftColor, err := mplrParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: shaft-color: %w", err)
+		return mplrNormalizedOpts{}, diag.Usagef("-shaft-color: %v", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)
@@ -133,7 +134,7 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	}
 	trimColor, err := mplrParseHexRGBLinear(rawTrim)
 	if err != nil {
-		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: trim-color: %w", err)
+		return mplrNormalizedOpts{}, diag.Usagef("-trim-color: %v", err)
 	}
 
 	return mplrNormalizedOpts{

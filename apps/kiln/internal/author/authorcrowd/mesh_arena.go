@@ -199,11 +199,11 @@ func marnParseHexColor(input, fallback, fieldName string) (string, [3]float32, e
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return "", [3]float32{}, fmt.Errorf("gen mesh arena: %s %q must be #RRGGBB", fieldName, input)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", fieldName, input)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {
-		return "", [3]float32{}, fmt.Errorf("gen mesh arena: invalid hex %s %q", fieldName, input)
+		return "", [3]float32{}, diag.Usagef("-%s must be #RRGGBB, got %q", fieldName, input)
 	}
 	r := float64((v>>16)&0xff) / 255.0
 	g := float64((v>>8)&0xff) / 255.0

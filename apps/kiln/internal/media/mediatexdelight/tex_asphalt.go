@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -429,7 +430,7 @@ func taspResolveParams(opts TexAsphaltOptions) (taspParams, error) {
 	}
 	baseC, err := taspParseHexRGB(baseHex)
 	if err != nil {
-		return taspParams{}, fmt.Errorf("media: base-color: %w", err)
+		return taspParams{}, diag.Usagef("-base-color: %v", err)
 	}
 
 	paintHex := strings.TrimSpace(opts.PaintColor)
@@ -438,7 +439,7 @@ func taspResolveParams(opts TexAsphaltOptions) (taspParams, error) {
 	}
 	paintC, err := taspParseHexRGB(paintHex)
 	if err != nil {
-		return taspParams{}, fmt.Errorf("media: paint-color: %w", err)
+		return taspParams{}, diag.Usagef("-paint-color: %v", err)
 	}
 
 	return taspParams{
