@@ -224,6 +224,29 @@ func TestPipelineFailure(t *testing.T) {
 	wantStatuses(t, "fixed", fixed, map[string]string{"rock": "ran new", "weld": "skipped up-to-date", "lods": "skipped up-to-date", "export": "ran new", "pebble": "ran new"})
 }
 
+// TestPipelineWarnings builds a CAD part whose cut misses it: the step succeeds, and what kiln cad warns of is in the report, also when a later build skips the step, and in the text report under the step's line.
+func TestPipelineWarnings(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	clitest1.WriteTestFile(t, "miss.cad.yaml", "version: 1\nparts:\n  - name: plate\n    primitive: box\n    size: [1, 0.1, 1]\n    ops:\n      - {op: subtract, part: {primitive: cylinder, radius: 0.1, height: 1, pos: [5, 0, 0]}}\n")
+	clitest1.WriteTestFile(t, "assets.pipeline.yaml", "steps:\n  plate:\n    command: cad\n    args: [miss.cad.yaml, -o, plate.glb]\n    inputs: [miss.cad.yaml]\n    outputs: [plate.glb]\n")
+	for i, status := range []string{"ran new", "skipped up-to-date"} {
+		doc := buildPipeline(t, clicore.ExitOK)
+		wantStatuses(t, "build", doc, map[string]string{"plate": status})
+		if w := doc.Steps[0].Warnings; len(w) == 0 || !strings.Contains(strings.Join(w, "\n"), "cad-no-effect") {
+			t.Errorf("build %d reports the warnings %q, want the cut that misses", i, w)
+		}
+	}
+	code, stdout, stderr := clitest1.RunApp(t, nil, "pipeline", "build", "assets.pipeline.yaml", "-force")
+	lines := strings.Split(stdout, "\n")
+	if code != clicore.ExitOK || len(lines) < 3 || !strings.HasPrefix(lines[0], "ran") || !strings.HasPrefix(lines[1], "    ") || !strings.Contains(lines[1], "cad-no-effect") {
+		t.Errorf("exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	if got := clicore.StepWarnings("kiln frames: a.png (1/8) 12 ms\nkiln fit: sweep 2  evals 3/9\nkiln tilemap: 3 wall cell(s) fit no tile\n"); len(got) != 1 || !strings.Contains(got[0], "tilemap") {
+		t.Errorf("warnings without progress lines: %q", got)
+	}
+}
+
 // TestPipelineProcess runs a build from another directory, where each step runs as a kiln process started in the pipeline's directory.
 func TestPipelineProcess(t *testing.T) {
 	dir := pipelineDir(t)

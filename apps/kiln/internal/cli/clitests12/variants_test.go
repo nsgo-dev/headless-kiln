@@ -3,8 +3,10 @@ package clitests12
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -137,6 +139,68 @@ func TestBatchBuildJobErrors(t *testing.T) {
 		}
 		if code, stdout, stderr := clitest1.RunCapture(t, "batch", "bad.yaml"); code != tc.code {
 			t.Errorf("%s: exit %d, want %d\n%s\n%s", name, code, tc.code, stdout, stderr)
+		}
+	}
+}
+
+// TestBatchRenderOutputs checks that a render job fills {name} and {i} in its o and names the files it writes, passes without a picture included, and that a placeholder of build jobs or a file two jobs write stops the batch before anything is written.
+func TestBatchRenderOutputs(t *testing.T) {
+	clitest4.WriteVariantFiles(t)
+	run := func(jobs string) (int, clidraw.BatchResult, string, string) {
+		t.Helper()
+		if err := os.RemoveAll("out"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("jobs.yaml", []byte("scene: rock.sculpt.yaml\nsize: 16x16\njobs:\n"+jobs), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, stdout, stderr := clitest1.RunCapture(t, "batch", "jobs.yaml", "-json")
+		var doc clidraw.BatchResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		return code, doc, stdout, stderr
+	}
+	const jobs = `  - {name: front, view: front, o: 'out/{name}_{i}.png'}
+  - {name: back, view: back, o: 'out/{name}_{i}.png'}
+  - {name: aov, view: front, passes: [normal, depth]}
+  - {name: both, view: front, passes: [beauty, depth]}
+`
+	code, doc, stdout, stderr := run(jobs)
+	if code != clicore.ExitOK || len(doc.Jobs) != 4 {
+		t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	for i, want := range []string{"out/front_0.png", "out/back_1.png", "", "out/both.png"} {
+		j := doc.Jobs[i]
+		if filepath.ToSlash(j.File) != want {
+			t.Errorf("job %s reports file %q, want %q", j.Name, j.File, want)
+		}
+		for _, f := range append(slices.Collect(maps.Values(j.Passes)), j.File) {
+			if f == "" {
+				continue
+			}
+			if _, err := os.Stat(f); err != nil {
+				t.Errorf("job %s: %v", j.Name, err)
+			}
+		}
+	}
+	code, text, stderr := clitest1.RunCapture(t, "batch", "jobs.yaml")
+	if want := "out/front_0.png\nout/back_1.png\nout/aov.normal.png\nout/aov.depth.png\nout/both.png\nout/both.depth.png\n"; code != clicore.ExitOK || filepath.ToSlash(text) != want {
+		t.Errorf("exit %d, printed\n%swant\n%s%s", code, text, want, stderr)
+	}
+	for name, tc := range map[string]struct {
+		jobs string
+		code int
+	}{
+		"seed placeholder":   {"  - {name: a, view: front, o: 'out/{seed}.png'}\n", clicore.ExitFailed},
+		"same o":             {"  - {name: a, view: front, o: out/x.png}\n  - {name: b, view: back, o: out/x.png}\n", clicore.ExitUsage},
+		"same name":          {"  - {name: a, view: front}\n  - {name: a, view: back}\n", clicore.ExitUsage},
+		"a pass of another":  {"  - {name: a, view: front, passes: [depth]}\n  - {name: b, view: back, o: out/a.depth.png}\n", clicore.ExitUsage},
+		"a build's and this": {"  - {name: a, view: front, o: out/r.glb}\n  - {build: rock.sculpt.yaml, o: out/r.glb}\n", clicore.ExitUsage},
+	} {
+		if code, _, stdout, stderr := run(tc.jobs); code != tc.code {
+			t.Errorf("%s: exit %d, want %d\n%s\n%s", name, code, tc.code, stdout, stderr)
+		}
+		if _, err := os.Stat("out"); err == nil {
+			t.Errorf("%s: something was written before the batch stopped", name)
 		}
 	}
 }

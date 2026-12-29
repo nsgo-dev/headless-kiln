@@ -66,16 +66,17 @@ type batchJobResult struct {
 	Name  string `json:"name"`
 	Scene string `json:"scene,omitempty"`
 	// Build, Variant, Params, Seed and SHA256 describe a build job's output: the file built, the variant's name, the params and seed it was built with, and the output's content hash.
-	Build       string             `json:"build,omitempty"`
-	Variant     string             `json:"variant,omitempty"`
-	Params      map[string]float64 `json:"params,omitempty"`
-	Seed        *int64             `json:"seed,omitempty"`
-	SHA256      string             `json:"sha256,omitempty"`
-	File        string             `json:"file,omitempty"`
-	Width       int                `json:"width,omitempty"`
-	Height      int                `json:"height,omitempty"`
-	PixelSHA256 string             `json:"pixelSha256,omitempty"`
-	Passes      map[string]string  `json:"passes,omitempty"`
+	Build   string             `json:"build,omitempty"`
+	Variant string             `json:"variant,omitempty"`
+	Params  map[string]float64 `json:"params,omitempty"`
+	Seed    *int64             `json:"seed,omitempty"`
+	SHA256  string             `json:"sha256,omitempty"`
+	// File is the picture or model written, empty for a render job whose passes, in Passes, are all it writes.
+	File        string            `json:"file,omitempty"`
+	Width       int               `json:"width,omitempty"`
+	Height      int               `json:"height,omitempty"`
+	PixelSHA256 string            `json:"pixelSha256,omitempty"`
+	Passes      map[string]string `json:"passes,omitempty"`
 	// DepthRange is the [near, far] view depths of a depth picture, fitted to the view.
 	DepthRange []float32 `json:"depthRange,omitempty"`
 	clicore.DeviceDoc
@@ -83,6 +84,8 @@ type batchJobResult struct {
 	Error string `json:"error,omitempty"`
 	// ds are the job's findings, which batch reports in its diagnostics with the job's name.
 	ds []diag.Diagnostic
+	// passOrder is the order of Passes the job gives.
+	passOrder []string
 	// jobName is a build job's name, which its variants' names extend.
 	jobName string
 }
@@ -195,19 +198,32 @@ func defineBatch(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				d.Message = name + ": " + d.Message
 				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
-			if !asJSON && res.File != "" {
-				fmt.Fprintln(a.Stdout, res.File)
+			if !asJSON {
+				for _, f := range res.written() {
+					fmt.Fprintln(a.Stdout, f)
+				}
 			}
 			return true
 		}
 
-		// Build jobs expand into their variants up front, so a clash of outputs stops the batch before anything is written.
+		// Every job's outputs are worked out up front, build jobs' by expanding them into their variants, so a clash stops the batch before anything is written.
 		units := make([][]buildUnit, len(man.Jobs))
+		renderOut := make([]string, len(man.Jobs))
 		expandErr := make([]error, len(man.Jobs))
 		outputs := map[string]string{}
 		hasBuild := false
 		for idx, jb := range man.Jobs {
 			if strings.TrimSpace(jb.Build) == "" {
+				name := renderJobName(idx, jb)
+				var files []string
+				renderOut[idx], files, expandErr[idx] = renderOutputs(idx, name, jb)
+				for _, f := range files {
+					key := filepath.Clean(f)
+					if prev, dup := outputs[key]; dup {
+						return clicore.Usagef("jobs[%d]: %s writes %s, which %s also writes; give the job its own name or o, or put {name} or {i} in o", idx, name, f, prev)
+					}
+					outputs[key] = name
+				}
 				continue
 			}
 			hasBuild = true
@@ -224,16 +240,15 @@ func defineBatch(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		for idx := 0; idx < len(man.Jobs); {
 			jb := man.Jobs[idx]
 			if strings.TrimSpace(jb.Build) == "" {
-				name := strings.TrimSpace(jb.Name)
-				if name == "" {
-					name = fmt.Sprintf("job-%d", idx+1)
-				}
+				name := renderJobName(idx, jb)
 				var res batchJobResult
 				var jerr error
 				if k := slices.IndexFunc(jobKeys[idx], func(k string) bool { return slices.Contains(buildOnlyKeys, k) }); k >= 0 {
 					res, jerr = batchJobResult{}, fmt.Errorf("%s needs build, the file the job builds", jobKeys[idx][k])
+				} else if expandErr[idx] != nil {
+					jerr = expandErr[idx]
 				} else {
-					res, jerr = runBatchJob(a, name, jb, &man, resolvePath, loadCached, runDevice)
+					res, jerr = runBatchJob(a, name, renderOut[idx], jb, &man, resolvePath, loadCached, runDevice)
 				}
 				res.Name = name
 				if !record(idx, res, jerr) {
@@ -298,6 +313,70 @@ func defineBatch(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	}
 }
 
+// renderJobName is the name of the idx-th job, a render job.
+func renderJobName(idx int, jb batchJob) string {
+	if name := strings.TrimSpace(jb.Name); name != "" {
+		return name
+	}
+	return fmt.Sprintf("job-%d", idx+1)
+}
+
+// renderOutputs is where the idx-th job, a render job, writes: its o with {name} and {i}, the job's index, filled in, or out/<name> with its format's extension, and the files that gives, one per pass unless the format holds them all. A format or pass the job gets wrong gives no files here, since running the job reports it.
+func renderOutputs(idx int, name string, jb batchJob) (out string, files []string, err error) {
+	format := strings.ToLower(strings.TrimSpace(jb.Format))
+	if format == "" {
+		format = rendercore.FormatPNG
+	}
+	if out = strings.TrimSpace(jb.Out); out == "" {
+		out = filepath.Join("out", clicore.SanitizeFilePart(name)+renderpasses.FormatExt(format))
+	}
+	out = outPlaceholderRE.ReplaceAllStringFunc(out, func(m string) string {
+		switch m {
+		case "{name}":
+			return name
+		case "{i}":
+			return strconv.Itoa(idx)
+		}
+		if err == nil {
+			err = fmt.Errorf("o: a render job fills in {name} and {i}, not %s", m)
+		}
+		return m
+	})
+	if err != nil || renderpasses.ValidateFormat(format) != nil {
+		return out, nil, err
+	}
+	o := climesh.OutputFlags{Format: format}
+	if len(jb.Passes) > 0 {
+		var perr error
+		if o.Passes, perr = climesh.ParsePasses(strings.Join(jb.Passes, ",")); perr != nil {
+			return out, nil, nil
+		}
+	}
+	if o.WantsBeauty() || format == rendercore.FormatEXR {
+		files = append(files, out)
+	}
+	if format != rendercore.FormatEXR {
+		for _, p := range o.AuxPasses() {
+			files = append(files, climesh.PassOutputPath(out, p))
+		}
+	}
+	return out, files, nil
+}
+
+// written lists the files the job wrote, its passes in the order it names them.
+func (r *batchJobResult) written() []string {
+	var files []string
+	if r.File != "" {
+		files = append(files, r.File)
+	}
+	for _, p := range r.passOrder {
+		if f := r.Passes[p]; f != "" && !slices.Contains(files, f) {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
 // buildJobName is the name a build job's failure is reported under.
 func buildJobName(idx int, jb batchJob) string {
 	if name := strings.TrimSpace(jb.Name); name != "" {
@@ -334,7 +413,7 @@ func ParseBatchManifest(raw []byte) (batchManifest, [][]string, error) {
 
 func runBatchJob(
 	a *cliassemble2.App,
-	name string,
+	name, out string,
 	jb batchJob,
 	man *batchManifest,
 	resolvePath func(string) string,
@@ -532,11 +611,6 @@ func runBatchJob(
 		}
 	}
 
-	out := strings.TrimSpace(jb.Out)
-	if out == "" {
-		out = filepath.Join("out", clicore.SanitizeFilePart(name)+renderpasses.FormatExt(o.Format))
-	}
-
 	in, err := loadCached(scenePath, animPath, c.Fps)
 	if err != nil {
 		return batchJobResult{Name: name, Scene: scenePath}, err
@@ -654,11 +728,13 @@ func runBatchJob(
 	res := batchJobResult{
 		Name:       name,
 		Scene:      scenePath,
-		File:       out,
 		Width:      outW,
 		Height:     outH,
 		DepthRange: o.DepthRangeSlice(),
 		DeviceDoc:  clicore.DeviceDocOf(info),
+	}
+	if o.WantsBeauty() || o.Format == rendercore.FormatEXR {
+		res.File = out
 	}
 	if o.Renderer == climesh.RendererPathtrace {
 		res.AdaptiveError = o.Adaptive
@@ -667,7 +743,7 @@ func runBatchJob(
 		res.ds = scenetemple.PathtraceDiagnostics(in.Sc, false)
 	}
 	if len(o.Passes) > 0 {
-		res.Passes = make(map[string]string, len(o.Passes))
+		res.Passes, res.passOrder = make(map[string]string, len(o.Passes)), o.Passes
 	}
 	if o.Format == rendercore.FormatEXR && len(o.Passes) > 0 {
 		pixHash, werr := climesh.WriteMultiLayerEXR(out, o, sf, auxImgs, auxChans)

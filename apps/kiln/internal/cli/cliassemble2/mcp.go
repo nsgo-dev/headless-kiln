@@ -47,7 +47,7 @@ func (a *App) runMCPTool(ctx context.Context, t clibakemaps.McpTool, in *clibake
 			return nil, fmt.Errorf("dir %q is not a directory", dir)
 		}
 	}
-	file, renamed := in.Path, false
+	file, renamed, fresh := in.Path, false, false
 	if t.FileOnly && in.Text != "" {
 		return nil, errors.New("takes a path, not text")
 	} else if in.Text != "" {
@@ -57,7 +57,7 @@ func (a *App) runMCPTool(ctx context.Context, t clibakemaps.McpTool, in *clibake
 			}
 			file = "inline.scene.yaml"
 		}
-		fresh := dir == ""
+		fresh = dir == ""
 		if fresh {
 			tmp, err := os.MkdirTemp("", "kiln-mcp-")
 			if err != nil {
@@ -98,6 +98,10 @@ func (a *App) runMCPTool(ctx context.Context, t clibakemaps.McpTool, in *clibake
 	if renamed {
 		// The inline text sat under another name; report it under the name the call gave.
 		stdout = bytes.ReplaceAll(stdout, clibakemaps.JsonString(file), clibakemaps.JsonString(in.Path))
+	}
+	if fresh {
+		// The caller never named this directory, so a path relative to it would lead nowhere.
+		stdout = clibakemaps.ReportAbsPaths(dir, stdout, in.Path)
 	}
 	res := &mcp.CallToolResult{IsError: code != clicore.ExitOK}
 	if len(stdout) > 0 {
