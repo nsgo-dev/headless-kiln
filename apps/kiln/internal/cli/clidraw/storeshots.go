@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaflash"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediastoreart"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediastoreshots"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -291,8 +292,10 @@ func storeshotsInputs(args []string) ([]string, string, error) {
 				return nil, "", clicore.Usagef("%v", err)
 			}
 			n := len(frames)
+			// A kiln frames directory's contact sheet and passes are no screenshots.
+			skip := mediaflash.NotFrames(p)
 			for _, e := range ents {
-				if !e.IsDir() && storeshotsImage(e.Name()) {
+				if !e.IsDir() && storeshotsImage(e.Name()) && !skip[e.Name()] {
 					frames = append(frames, filepath.Join(p, e.Name()))
 				}
 			}

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,10 +15,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/levelscene"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/spawnwaves"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/vcams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
@@ -212,13 +215,18 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return clicore.Usagef("%v", err)
 			}
 			if isModel {
-				doc = vcams.NewScene3D(name, "")
+				box, _ := scenemesh.RestWorldBounds(sc.Built)
 				if e := strings.ToLower(filepath.Ext(inPath)); e == ".glb" || e == ".gltf" {
-					if doc.Layers[0].Objects[0].Model, err = climesh.SceneRef(outPath, inPath); err != nil {
+					ref, err := climesh.SceneRef(outPath, inPath)
+					if err != nil {
 						return err
 					}
+					doc = levelscene.New(name, ref, box)
 				} else {
-					doc.Layers[0].Objects = nil
+					// NSGo Game loads glTF, so a level in another format is left for the game to place.
+					doc = levelscene.New(name, "", box)
+					l := &doc.Layers[0]
+					l.Objects = slices.DeleteFunc(l.Objects, func(o sceneformat.ObjectDoc) bool { return o.ID == levelscene.Level })
 				}
 			} else {
 				if assetRoot == "" {

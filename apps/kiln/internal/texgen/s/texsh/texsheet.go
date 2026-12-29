@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaflash"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexspecaa"
 )
 
@@ -40,7 +41,7 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&inDir, "in-dir", "", "`directory` of PNG or JPEG frames, packed in file name order before the frames given as arguments")
+	fs.StringVar(&inDir, "in-dir", "", "`directory` of PNG or JPEG frames, packed in file name order before the frames given as arguments; the contact sheet and passes kiln frames and turntable write among their frames are left out")
 	fs.IntVar(&cols, "cols", 0, "grid columns `N` (0 = auto ceil(sqrt(frames)))")
 	fs.StringVar(&cellSize, "cell-size", "", "cell size `WxH` in pixels to scale the frames to, a 0 leaving that side automatic (default the largest frame, unscaled)")
 	fs.StringVar(&fit, "fit", mediatexspecaa.FlipbookFitContain, "how a frame of another size fills its cell, by `mode`: contain keeps its aspect ratio and places it by -align, stretch resizes it to the cell, whose default size is then the first frame's")
@@ -132,14 +133,18 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// tshDirFrames returns the PNG and JPEG files of dir in file name order.
+// tshDirFrames returns the PNG and JPEG files of dir in file name order, without the contact sheet and passes of a kiln frames directory.
 func tshDirFrames(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read -in-dir %s: %w", dir, err)
 	}
 	var paths []string
+	skip := mediaflash.NotFrames(dir)
 	for _, e := range entries {
+		if skip[e.Name()] {
+			continue
+		}
 		switch strings.ToLower(filepath.Ext(e.Name())) {
 		case ".png", ".jpg", ".jpeg":
 			if !e.IsDir() {

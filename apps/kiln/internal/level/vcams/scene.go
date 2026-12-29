@@ -314,11 +314,6 @@ func nearest(pts [][3]float64, p [2]float64) int {
 	return best
 }
 
-// NewScene3D is a 3D scene of the level model at model, a slash-separated path, for Apply to add to.
-func NewScene3D(name, model string) *sceneformat.SceneDoc {
-	return &sceneformat.SceneDoc{Version: 4, Name: name, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "level", Model: model}}}}}
-}
-
 // NewScene2D is a 2D scene drawing the Tiled map or LDtk level at source, a slash-separated path, in a view w by h pixels whose camera never leaves bounds, for Apply to add to.
 func NewScene2D(name, source, level string, w, h float64, bounds Rect) *sceneformat.SceneDoc {
 	s := bounds.size()

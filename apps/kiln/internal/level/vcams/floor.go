@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/raised"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/spawnwaves"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
@@ -52,7 +53,7 @@ func (f *Floor) finish() {
 	}
 }
 
-// FloorFromNavMesh samples nm's polygons every sample metres in X and Z, at the middle of each grid square, clipped to the polygon's bounds so a floor's edge stays where it is; a polygon too small to hold a grid middle is sampled at its centroid.
+// FloorFromNavMesh samples nm's polygons every sample metres in X and Z, at the middle of each grid square, clipped to the polygon's bounds so a floor's edge stays where it is; a polygon too small to hold a grid middle is sampled at its centroid. The regions that cannot be walked up to from the floor beside them, such as the tops of a level's walls, are no floor, unless nothing else is left.
 func FloorFromNavMesh(nm *scenescatter.NavMeshData, sample float64) (*Floor, error) {
 	if nm == nil || len(nm.Polys) == 0 {
 		return nil, errors.New("vcams: the level has no walkable floor")
@@ -119,8 +120,43 @@ func FloorFromNavMesh(nm *scenescatter.NavMeshData, sample float64) (*Floor, err
 	slices.SortStableFunc(f.Cells, func(a, b Cell) int {
 		return cmp.Or(cmp.Compare(a.Rect.Min[1], b.Rect.Min[1]), cmp.Compare(a.Rect.Min[0], b.Rect.Min[0]), cmp.Compare(a.Region, b.Region), cmp.Compare(a.Y, b.Y))
 	})
+	f.dropRaised(sample)
 	f.finish()
 	return f, nil
+}
+
+// dropRaised removes the regions raised over the floor beside them with no step or slope up to them and renumbers the others in order. The navigation mesh has no word on what lies between its polygons, so a gap within the floor's bounds counts as a slope too steep to walk.
+func (f *Floor) dropRaised(sample float64) {
+	cells := make([]raised.Cell, len(f.Cells))
+	lo, hi := [2]int{math.MaxInt, math.MaxInt}, [2]int{math.MinInt, math.MinInt}
+	for i, c := range f.Cells {
+		at := [2]int{int(math.Floor((c.Rect.Min[0] + c.Rect.Max[0]) / 2 / sample)), int(math.Floor((c.Rect.Min[1] + c.Rect.Max[1]) / 2 / sample))}
+		cells[i] = raised.Cell{I: at[0], J: at[1], Y: c.Y, Surface: c.Region}
+		for k := range at {
+			lo[k], hi[k] = min(lo[k], at[k]), max(hi[k], at[k])
+		}
+	}
+	step := raised.Step(scenescatter.DefaultNavMaxStep, scenescatter.DefaultNavMeshOptions().MaxSlopeDeg, sample)
+	under := raised.FromCells(cells, f.Regions, step, func(i, j int) bool {
+		return i >= lo[0] && i <= hi[0] && j >= lo[1] && j <= hi[1]
+	}).Under()
+	kept := make([]int, f.Regions)
+	n := 0
+	for id := range kept {
+		kept[id] = -1
+		if under[id] == 0 {
+			kept[id] = n
+			n++
+		}
+	}
+	if n == 0 || n == f.Regions {
+		return
+	}
+	f.Regions = n
+	f.Cells = slices.DeleteFunc(f.Cells, func(c Cell) bool { return kept[c.Region] < 0 })
+	for i := range f.Cells {
+		f.Cells[i].Region = kept[f.Cells[i].Region]
+	}
 }
 
 // inConvex reports whether (x, z) lies in the convex polygon pts, of either winding.

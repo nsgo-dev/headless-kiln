@@ -217,15 +217,45 @@ type DirManifest struct {
 	Loop bool `json:"loop"`
 }
 
-// ListDir returns the PNG files directly in dir in natural order (frame-2 before frame-10), and the manifest.json beside them when there is one.
+// NotFrames returns the names of the pictures in dir that kiln frames and turntable write beside the frames, by the manifest.json they leave there: the contact sheet, and the passes of frames that have a picture of their own. It is empty for any other directory.
+func NotFrames(dir string) map[string]bool {
+	var m struct {
+		Rendered []struct {
+			File   string            `json:"file"`
+			Passes map[string]string `json:"passes"`
+		} `json:"rendered"`
+		ContactSheet string `json:"contactSheet"`
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil || json.Unmarshal(data, &m) != nil || len(m.Rendered) == 0 {
+		return nil
+	}
+	// A run without a contact sheet leaves an earlier run's in place, under the one name it has.
+	out := map[string]bool{"contact.png": true}
+	if m.ContactSheet != "" {
+		out[m.ContactSheet] = true
+	}
+	for _, f := range m.Rendered {
+		if f.File == "" {
+			continue
+		}
+		for _, p := range f.Passes {
+			out[p] = true
+		}
+	}
+	return out
+}
+
+// ListDir returns the PNG files directly in dir in natural order (frame-2 before frame-10) without those NotFrames names, and the manifest.json beside them when there is one.
 func ListDir(dir string) ([]string, *DirManifest, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, err
 	}
 	var paths []string
+	skip := NotFrames(dir)
 	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".png") {
+		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".png") && !skip[e.Name()] {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}

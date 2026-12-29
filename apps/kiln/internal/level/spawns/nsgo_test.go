@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/levelscene"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -46,7 +47,7 @@ func placeArenaMarkers(t *testing.T) *Result {
 // nsgoScene writes res into a new NSGo Game scene, encodes it and parses it back strictly against NSGo Game's physics schema.
 func nsgoScene(t *testing.T, res *Result) (*sceneformat.SceneDoc, []byte) {
 	t.Helper()
-	doc := NewNSGoScene("arena", "")
+	doc := levelscene.New("arena", "", math3d.AABB{Min: math3d.Vec3{X: -22, Z: -22}, Max: math3d.Vec3{X: 22, Y: 4, Z: 22}})
 	doc.Layers[0].Objects = nil
 	if n, err := ApplyNSGo(doc, res); err != nil || n != 0 {
 		t.Fatalf("ApplyNSGo = %d, %v", n, err)
@@ -287,4 +288,27 @@ func TestPreviewDrawsMarkers(t *testing.T) {
 func near(a, b color.NRGBA) bool {
 	d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 	return d(a.R, b.R) <= 8 && d(a.G, b.G) <= 8 && d(a.B, b.B) <= 8
+}
+
+// TestPreviewFloorIsTheRooms holds the preview's floor to the rooms of a dungeon: the top of its walls, which is walkable too and covers all the rest of the level, would make one plain square of it.
+func TestPreviewFloorIsTheRooms(t *testing.T) {
+	res, err := Place(dungeonLevel(t), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lo, hi := [2]float64{math.Inf(1), math.Inf(1)}, [2]float64{math.Inf(-1), math.Inf(-1)}
+	area := 0.0
+	for _, poly := range res.floor {
+		twice := 0.0
+		for i, p := range poly {
+			q := poly[(i+1)%len(poly)]
+			twice += p[0]*q[1] - q[0]*p[1]
+			lo = [2]float64{math.Min(lo[0], p[0]), math.Min(lo[1], p[1])}
+			hi = [2]float64{math.Max(hi[0], p[0]), math.Max(hi[1], p[1])}
+		}
+		area += math.Abs(twice) / 2
+	}
+	if share := area / ((hi[0] - lo[0]) * (hi[1] - lo[1])); len(res.floor) == 0 || share > 0.7 {
+		t.Errorf("the preview's floor covers %.0f%% of the level, more than its rooms and corridors", 100*share)
+	}
 }
