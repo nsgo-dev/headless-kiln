@@ -1475,7 +1475,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25,0.1 |
 | `-vertex-ao` |  | bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch |
 | `-visible-eyes heights` | `1.7` | with -visible-from playbounds or navmesh, the comma-separated eye heights in metres above the floor viewpoints stand at |
-| `-visible-from source` |  | remove from the model, before LOD0 and so from every level, the triangles no viewpoint of source sees, rendering a triangle-ID cube map from each on the CPU (repeatable, a triangle is kept when any source keeps it): cameras (the scene's cameras at rest), playbounds (the floors kiln playbounds finds the player reaches from the largest walkable region), navmesh or navmesh:\<file.json> (every floor of the navigation mesh kiln navmesh builds or wrote), both sampled every -visible-spacing at -visible-eyes; x,y,z;x,y,z;... or a file of points (JSON \[\[x,y,z\],...\] or one x,y,z per line); or ground or ground:\<y>, a plane no viewpoint goes below (default the model's lowest point), which removes the faces turned down at or below it |
+| `-visible-from source` |  | remove from the model, before LOD0 and so from every level, the triangles no viewpoint of source sees, rendering a triangle-ID cube map from each on the CPU (repeatable, a triangle is kept when any source keeps it): cameras (the scene's cameras at rest), playbounds (the floors kiln playbounds finds the player reaches from the largest walkable region), navmesh or navmesh:\<file.json> (every floor of the navigation mesh kiln navmesh builds or wrote; the built one leaves out liquids and the beds too deep under them, so to count a liquid as floor pass the file of kiln navmesh -area-map), both sampled every -visible-spacing at -visible-eyes; x,y,z;x,y,z;... or a file of points (JSON \[\[x,y,z\],...\] or one x,y,z per line); or ground or ground:\<y>, a plane no viewpoint goes below (default the model's lowest point), which removes the faces turned down at or below it |
 | `-visible-grow rings` |  | with -visible-from, also keep the triangles within rings of shared corners of a kept one (0-16), so faces seen only between viewpoints or pixels do not open holes |
 | `-visible-min-pixels pixels` | `1` | with -visible-from, the pixels a triangle must cover from one viewpoint to stay; a triangle smaller than a pixel counts one where its centre is not hidden |
 | `-visible-res pixels` | `256` | with -visible-from, the side in pixels of each cube face a viewpoint renders (1-2048) |
@@ -1534,8 +1534,8 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-agent-height metres` | `1.8` | minimum vertical headroom clearance in metres (0 disables headroom raycasts) |
 | `-agent-radius metres` |  | erode the walkable area by the agent radius in metres away from walls, drops and unwalkable areas (0 keeps the boundary) |
 | `-area-cost pairs` |  | area=cost pairs overriding the cost per metre (walk 1, road 0.8, rough 1.5, water 3, hazard 5, new areas 1), such as 'road=0.5,hazard=5' (implies -areas) |
-| `-area-map pairs` |  | glob=area pairs separated by commas, such as 'Road\*=road,Lava\*=hazard,Pond\*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas) |
-| `-areas` |  | tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost |
+| `-area-map pairs` |  | glob=area pairs separated by commas, such as 'Road\*=road,Pond\*=water,Hedge\*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas) |
+| `-areas` |  | tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water, lava, magma and acid, with what lies over 0.5 m under water or at all under the others); paths weigh each metre by its area's cost. Without areas every flat surface is floor, liquids too |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-debug-color #RRGGBB` |  | -debug-mesh: draw every polygon in one #RRGGBB colour instead of one per region or area |
 | `-debug-lift metres` | `0.02` | -debug-mesh: lift the overlay along +Y by metres so it does not z-fight the level |
@@ -1616,6 +1616,7 @@ kiln vcams [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-area-map pairs` |  | glob=area pairs separated by commas, matched against material names ignoring case, as kiln navmesh -area-map reads them: 'Lava\*=walk' makes a liquid floor after all, 'Hedge\*=unwalkable' leaves a surface out; any area but unwalkable is floor. By default water, lava, magma and acid, by the material's name or kiln surfacetype tag, are no floor, nor is what lies over 0.5 m under water or at all under the others |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-blend seconds` | `0.6` | seconds each vcam blends in over (0 cuts) |
 | `-blend-curve style` | `ease_in_out` | blend style: cut, linear, smooth, ease\_in, ease\_out, ease\_in\_out |
@@ -3748,6 +3749,7 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-area-map pairs` |  | glob=area pairs separated by commas, matched against material names ignoring case, as kiln navmesh -area-map reads them: 'Lava\*=walk' makes a liquid floor after all, 'Hedge\*=unwalkable' leaves a surface out; any area but unwalkable is floor. By default water, lava, magma and acid, by the material's name or kiln surfacetype tag, are no floor, nor is what lies over 0.5 m under water or at all under the others |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-contour-interval metres` | `1` | elevation spacing between iso-contour lines in metres for topo style (0 auto-scales) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3758,7 +3760,7 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-padding float` | `0.05` | fractional margin on each side of the framed level (0-0.45) |
 | `-size pixels` | `512` | square output width and height in pixels (16-4096) |
 | `-style style` | `tactical` | minimap visual style: tactical, topo, radar or height |
-| `-walkable-mask file` |  | optional PNG file with the walkable floor white, and walls, their tops, roofs and void black |
+| `-walkable-mask file` |  | optional PNG file with the walkable floor white, and walls, their tops, roofs, liquids too deep to wade and void black |
 
 ## kiln heatmap
 
@@ -4278,6 +4280,7 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-agent-height metres` | `1.8` | minimum vertical headroom clearance in metres (0 disables headroom check) |
+| `-area-map pairs` |  | glob=area pairs separated by commas, matched against material names ignoring case, as kiln navmesh -area-map reads them: 'Lava\*=walk' makes a liquid floor after all, 'Hedge\*=unwalkable' leaves a surface out; any area but unwalkable is floor. By default water, lava, magma and acid, by the material's name or kiln surfacetype tag, are no floor, nor is what lies over 0.5 m under water or at all under the others |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
 | `-debug-mesh .glb` |  | export color-coded 3D tactical debug .glb (blue=low-cover, cyan=high-cover, gold=vantage, red=choke, green=patrol) |
@@ -4299,6 +4302,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-agent-height metres` | `1.8` | minimum headroom over a marker in metres |
+| `-area-map pairs` |  | glob=area pairs separated by commas, matched against material names ignoring case, as kiln navmesh -area-map reads them: 'Lava\*=walk' makes a liquid floor after all, 'Hedge\*=unwalkable' leaves a surface out; any area but unwalkable is floor. By default water, lava, magma and acid, by the material's name or kiln surfacetype tag, are no floor, nor is what lies over 0.5 m under water or at all under the others |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-candidate-spacing metres` | `2` | spacing of the candidate positions on the walkable graph in metres |
 | `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
@@ -4514,6 +4518,7 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-agent-height metres` | `1.8` | agent standing headroom clearance in metres |
+| `-area-map pairs` |  | glob=area pairs separated by commas, matched against material names ignoring case, as kiln navmesh -area-map reads them: 'Lava\*=walk' makes a liquid floor after all, 'Hedge\*=unwalkable' leaves a surface out; any area but unwalkable is floor. By default water, lava, magma and acid, by the material's name or kiln surfacetype tag, are no floor, nor is what lies over 0.5 m under water or at all under the others |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cell-size metres` | `0.5` | walkable surface sampling cell size in metres |
 | `-debug-mesh file` |  | export color-coded 3D parabolic arc ribbons and endpoint markers .glb file |
@@ -7637,7 +7642,7 @@ kiln hlod [flags] <level.scene.yaml>
 | `-screen fraction` | `0.05` | screen-height fraction a proxy's bounding sphere covers where it replaces its objects, for the first perspective camera's field of view or 60 degrees |
 | `-tex-size pixels` | `2048` | width and height in pixels of each proxy's textures, a power of two from 64 to 4096 |
 | `-visible-eyes heights` | `1.7` | with -visible-from playbounds or navmesh, the comma-separated eye heights in metres above the floor viewpoints stand at |
-| `-visible-from source` |  | remove from each proxy the triangles no viewpoint of source sees, rendering a triangle-ID cube map from each on the CPU (repeatable, a triangle is kept when any source keeps it): cameras (the scene's cameras at rest), playbounds (the floors kiln playbounds finds the player reaches from the largest walkable region), navmesh or navmesh:\<file.json> (every floor of the navigation mesh kiln navmesh builds or wrote), both sampled every -visible-spacing at -visible-eyes; x,y,z;x,y,z;... or a file of points (JSON \[\[x,y,z\],...\] or one x,y,z per line); or ground or ground:\<y>, a plane no viewpoint goes below (default the model's lowest point), which removes the faces turned down at or below it |
+| `-visible-from source` |  | remove from each proxy the triangles no viewpoint of source sees, rendering a triangle-ID cube map from each on the CPU (repeatable, a triangle is kept when any source keeps it): cameras (the scene's cameras at rest), playbounds (the floors kiln playbounds finds the player reaches from the largest walkable region), navmesh or navmesh:\<file.json> (every floor of the navigation mesh kiln navmesh builds or wrote; the built one leaves out liquids and the beds too deep under them, so to count a liquid as floor pass the file of kiln navmesh -area-map), both sampled every -visible-spacing at -visible-eyes; x,y,z;x,y,z;... or a file of points (JSON \[\[x,y,z\],...\] or one x,y,z per line); or ground or ground:\<y>, a plane no viewpoint goes below (default the model's lowest point), which removes the faces turned down at or below it |
 | `-visible-grow rings` |  | with -visible-from, also keep the triangles within rings of shared corners of a kept one (0-16), so faces seen only between viewpoints or pixels do not open holes |
 | `-visible-min-pixels pixels` | `1` | with -visible-from, the pixels a triangle must cover from one viewpoint to stay; a triangle smaller than a pixel counts one where its centre is not hidden |
 | `-visible-res pixels` | `256` | with -visible-from, the side in pixels of each cube face a viewpoint renders (1-2048) |
