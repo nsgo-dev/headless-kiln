@@ -339,18 +339,15 @@ func footprintSprite(in string, base int, o footprint.Options) (*footprint.Resul
 
 // footprintModel loads the model or scene at in and computes its footprint from its visible triangles and the nodes globs name as doors.
 func footprintModel(in string, globs []string, o footprint.Options, doc *footprintResult) (*footprint.Result, error) {
-	lower := strings.ToLower(in)
-	for _, suffix := range []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml"} {
-		if strings.HasSuffix(lower, suffix) {
-			return nil, clikit.Usagef("footprint reads models and scenes; export %s to a .glb first with kiln export", in)
-		}
+	if err := sceneclothedit1.ModelSourceError(in); err != nil {
+		return nil, err
 	}
 	var (
 		sc  *sceneclothedit1.Scene
 		ds  []diag.Diagnostic
 		err error
 	)
-	if isYAML(lower) {
+	if isYAML(strings.ToLower(in)) {
 		sc, ds, err = sceneclothedit1.Load(in, scenecore2.LoadOptions{})
 	} else {
 		abs, aerr := filepath.Abs(in)

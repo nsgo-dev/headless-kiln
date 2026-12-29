@@ -206,6 +206,9 @@ func furLoad(in, object string, isScene, nsgo bool, doc *FurResult) (*furSource,
 		if rerr != nil {
 			return nil, rerr
 		}
+		if err := sceneclothedit1.ModelSourceError(in); err != nil {
+			return nil, err
+		}
 		src.sdoc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: in})
 		if err != nil {
 			return nil, fmt.Errorf("fur: parse scene %s: %w", in, err)

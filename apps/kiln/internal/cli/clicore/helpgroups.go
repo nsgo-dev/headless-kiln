@@ -55,7 +55,7 @@ var helpGroupPlaces = map[string][]string{
 	"art2d":     {"abilityicons", "aseprite", "cardface", "cardfit", "cardtable", "colorcycle", "cropset", "fontatlas", "matchset", "mergeset", "parallax", "portrait", "prompts", "rig2d", "rotsprite", "touchkit"},
 	"audio":     {"rumble"},
 	"scene":     {"crowd", "daylight", "footprint", "navlink", "occluder", "pathexport", "portal", "road", "roadnet", "settle", "tilemap", "tilemap3d"},
-	"automate":  {"help"},
+	"automate":  {"help", "version"},
 	"generate":  {"tripo"},
 }
 
