@@ -251,7 +251,7 @@ func TestPipelineWarnings(t *testing.T) {
 			t.Errorf("kiln navmesh%s warns of an agent height of 0, the build reports %q", asJSON, w)
 		}
 	}
-	const progress = "kiln frames: a.png (1/8) 12 ms\nkiln fit: sweep 2  evals 3/9\nkiln tripo: task 1a running 40%\nnote: Godot has no hover pictures\n"
+	const progress = "kiln frames: a.png (1/8) 12 ms\nkiln fit: sweep 2  evals 3/9\nkiln tripo: task 1a running 40%\nkiln gen: hero.png: text-to image with gpt-image-2 ...\nkiln gen: hero.png: reused the cached result of the same request\nkiln gen: hero.glb: job 7 running\nnote: Godot has no hover pictures\n"
 	if got := clicore.StepWarnings("out.glb (warning light, 12 triangles)\n", progress+"kiln tilemap: 3 wall cell(s) fit no tile\n"); len(got) != 1 || !strings.Contains(got[0], "tilemap") {
 		t.Errorf("warnings without progress lines and notes: %q", got)
 	}
