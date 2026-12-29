@@ -748,7 +748,7 @@ func mtrpBuildOlympic(cfg mtrpConfig, b *mtrpBuilder) {
 				b.pole.addTube(mtrpVec3{x, frameH, z}, mtrpVec3{x, frameH + netH, z}, postR, postR, 8, true, true)
 			}
 			b.pole.addTube(mtrpVec3{-halfL, frameH + netH, z}, mtrpVec3{halfL, frameH + netH, z}, postR*0.75, postR*0.75, 6, true, true)
-			mtrpAddFlatNetPanel(b.net, mtrpVec3{-halfL, frameH + 0.06*scale, z}, mtrpVec3{halfL, frameH + netH, z}, 12, 6, 0.008*scale)
+			mtrpAddFlatNetPanel(b.net, mtrpVec3{-halfL, frameH + 0.06*scale, z}, mtrpVec3{halfL, frameH + netH, z}, 0, 12, 6, 0.008*scale)
 		}
 	}
 
@@ -882,7 +882,7 @@ func mtrpBuildPark(cfg mtrpConfig, b *mtrpBuilder) {
 			b.pole.addTube(mtrpVec3{x, bankTopY, bankTopZ}, mtrpVec3{x, netTopY, bankTopZ}, postR, postR, 8, true, true)
 		}
 		b.pole.addTube(mtrpVec3{-halfS, netTopY, bankTopZ}, mtrpVec3{halfS, netTopY, bankTopZ}, postR*0.75, postR*0.75, 6, true, true)
-		mtrpAddFlatNetPanel(b.net, mtrpVec3{-halfS, bankTopY + 0.05*scale, bankTopZ}, mtrpVec3{halfS, netTopY, bankTopZ}, 14, 5, 0.008*scale)
+		mtrpAddFlatNetPanel(b.net, mtrpVec3{-halfS, bankTopY + 0.05*scale, bankTopZ}, mtrpVec3{halfS, netTopY, bankTopZ}, 0, 14, 5, 0.008*scale)
 
 		// Side safety walls along -X and +X.
 		for _, sgn := range []float64{-1, 1} {
@@ -890,7 +890,7 @@ func mtrpBuildPark(cfg mtrpConfig, b *mtrpBuilder) {
 			b.pole.addTube(mtrpVec3{sx, deckH, halfS}, mtrpVec3{sx, netTopY * 0.88, halfS}, postR, postR, 8, true, true)
 			b.pole.addTube(mtrpVec3{sx, deckH, -halfS}, mtrpVec3{sx, netTopY * 0.88, -halfS}, postR, postR, 8, true, true)
 			b.pole.addTube(mtrpVec3{sx, netTopY * 0.88, -halfS}, mtrpVec3{sx, netTopY * 0.88, halfS}, postR*0.75, postR*0.75, 6, true, true)
-			mtrpAddFlatNetPanel(b.net, mtrpVec3{sx, deckH + 0.10*scale, -halfS}, mtrpVec3{sx, netTopY * 0.88, halfS}, 12, 6, 0.008*scale)
+			mtrpAddFlatNetPanel(b.net, mtrpVec3{sx, deckH + 0.10*scale, -halfS}, mtrpVec3{sx, netTopY * 0.88, halfS}, 0, 12, 6, 0.008*scale)
 		}
 	}
 
@@ -985,7 +985,7 @@ func mtrpBuildRebounder(cfg mtrpConfig, b *mtrpBuilder) {
 			b.pole.addTube(pBot, pTop, tubeR*0.75, tubeR*0.75, 6, true, true)
 			if i > 0 {
 				b.pole.addTube(prevTop, pTop, tubeR*0.55, tubeR*0.55, 6, true, true)
-				mtrpAddFlatNetPanel(b.net, mtrpVec3{prevTop.x, frameH + 0.02*scale, prevTop.z}, pTop, 5, 3, 0.004*scale)
+				mtrpAddFlatNetPanel(b.net, mtrpVec3{prevTop.x, frameH + 0.02*scale, prevTop.z}, pTop, min(i-1, 1), 5, 3, 0.004*scale)
 			}
 			prevTop = pTop
 		}
@@ -1254,14 +1254,14 @@ func mtrpAddPolygonEnclosure(b *mtrpBuilder, frameR, matR, baseY, poleH float64,
 		b.pole.addTube(framePts[i].add(mtrpVec3{0, -0.06 * scale, 0}), topPts[i], poleR, poleR*0.92, 8, true, true)
 		b.accent.addTube(topPts[i], topPts[i].add(mtrpVec3{0, 0.035 * scale, 0}), poleR*1.12, poleR*0.65, 8, true, true)
 		next := (i + 1) % sides
-		mtrpAddFlatNetPanel(b.net, botPts[i], topPts[next], 4, 5, mtrpClamp(0.005*scale, 0.003, 0.009))
+		mtrpAddFlatNetPanel(b.net, botPts[i], topPts[next], 0, 4, 5, mtrpClamp(0.005*scale, 0.003, 0.009))
 	}
 	b.pole.addPolylineTube(topPts, poleR*0.65, 6, true)
 }
 
-func mtrpAddFlatNetPanel(sub *mtrpSubmesh, pMin, pMax mtrpVec3, cols, rows int, ribR float64) {
-	// Vertical ribs spanning horizontally from (pMin.x, pMin.z) to (pMax.x, pMax.z).
-	for c := 0; c <= cols; c++ {
+func mtrpAddFlatNetPanel(sub *mtrpSubmesh, pMin, pMax mtrpVec3, firstCol, cols, rows int, ribR float64) {
+	// Vertical ribs spanning horizontally from (pMin.x, pMin.z) to (pMax.x, pMax.z), from firstCol on: a panel that carries on from another leaves the rib they share to it.
+	for c := firstCol; c <= cols; c++ {
 		t := float64(c) / float64(cols)
 		x := pMin.x + (pMax.x-pMin.x)*t
 		z := pMin.z + (pMax.z-pMin.z)*t

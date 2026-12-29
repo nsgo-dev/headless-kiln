@@ -1234,8 +1234,8 @@ func mplntAddRingArcX(sub *mplntSubmesh, majorR, minorR, startAng, endAng float6
 		jn := (j + 1) % tubeSegs
 		v0 := float64(j) / float64(tubeSegs)
 		v1 := float64(j+1) / float64(tubeSegs)
-		sub.addTri(centers[0], rings[0][jn], rings[0][j], 0.5, 0.5, v1, 0, v0, 0)
-		sub.addTri(centers[arcSegs], rings[arcSegs][j], rings[arcSegs][jn], 0.5, 0.5, v0, 1, v1, 1)
+		sub.addTri(centers[0], rings[0][j], rings[0][jn], 0.5, 0.5, v0, 0, v1, 0)
+		sub.addTri(centers[arcSegs], rings[arcSegs][jn], rings[arcSegs][j], 0.5, 0.5, v1, 1, v0, 1)
 	}
 }
 

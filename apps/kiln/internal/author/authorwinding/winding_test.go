@@ -82,6 +82,83 @@ func TestFaceOutwardKeepsSheets(t *testing.T) {
 	}
 }
 
+// TestFaceOutwardWindsSheetsAlike turns a plate, a profile revolved without closing it, whose rim shares its normals with the wide faces under it, so that they point away from the narrow faces on top of the rim.
+func TestFaceOutwardWindsSheetsAlike(t *testing.T) {
+	const segs = 12
+	profile := [][2]float64{{0.7, 0}, {1, 0.02}, {0.94, 0.022}, {0.1, 0.01}} // from under the plate out over its rim to its middle
+	var positions, normals []math3d.Vec3
+	for i, p := range profile {
+		before, after := profile[max(i-1, 0)], profile[min(i+1, len(profile)-1)]
+		out, up := float32(after[1]-before[1]), float32(before[0]-after[0])
+		for s := range segs {
+			sin, cos := math.Sincos(2 * math.Pi * float64(s) / segs)
+			positions = append(positions, math3d.Vec3{X: float32(p[0] * cos), Y: float32(p[1]), Z: float32(p[0] * sin)})
+			normals = append(normals, math3d.Vec3{X: out * float32(cos), Y: up, Z: out * float32(sin)}.Norm())
+		}
+	}
+	var want []uint32
+	for r := range uint32(len(profile) - 1) {
+		for s := range uint32(segs) {
+			a, b, c, d := r*segs+s, r*segs+(s+1)%segs, (r+1)*segs+(s+1)%segs, (r+1)*segs+s
+			want = append(want, a, d, c, a, c, b)
+		}
+	}
+	against := 0
+	for i := 0; i < len(want); i += 3 {
+		tri := want[i : i+3]
+		if faceNormal(positions, tri).Dot(normals[tri[0]].Add(normals[tri[1]]).Add(normals[tri[2]])) < 0 {
+			against++
+		}
+	}
+	if against == 0 {
+		t.Fatal("no face of the plate is against its normals")
+	}
+	wantNormals := slices.Clone(normals)
+	for name, indices := range map[string][]uint32{"right already": slices.Clone(want), "inside out": slices.Clone(want), "wound both ways": slices.Clone(want)} {
+		for i := 0; i < len(indices); i += 3 {
+			if name == "inside out" || name == "wound both ways" && i%2 == 1 {
+				indices[i+1], indices[i+2] = indices[i+2], indices[i+1]
+			}
+		}
+		if got := FaceOutward(positions, normals, indices); !slices.Equal(got, want) || !slices.Equal(normals, wantNormals) {
+			t.Errorf("%s: indices %v normals %v, want %v %v", name, got, normals, want, wantNormals)
+		}
+	}
+}
+
+// TestFaceOutwardTurnsStrayNormals closes the end of an open box with a face that is wound into it and has normals to match.
+func TestFaceOutwardTurnsStrayNormals(t *testing.T) {
+	positions, wantNormals, want := box(0, false)
+	normals := slices.Clone(wantNormals)
+	for v := 8; v < 12; v++ { // of the third side
+		normals[v] = normals[v].Scale(-1)
+	}
+	want = want[6:]
+	indices := slices.Clone(want)
+	for i := 6; i < 12; i += 3 {
+		indices[i+1], indices[i+2] = indices[i+2], indices[i+1]
+	}
+	if got := FaceOutward(positions, normals, indices); !slices.Equal(got, want) || !slices.Equal(normals, wantNormals) {
+		t.Errorf("indices %v normals %v, want %v %v", got, normals, want, wantNormals)
+	}
+}
+
+// TestFaceOutwardKeepsFins stands a fin that faces to the right on a deck: which side the fin is seen from does not follow from the deck.
+func TestFaceOutwardKeepsFins(t *testing.T) {
+	quad := func(a, b, c, d math3d.Vec3) []math3d.Vec3 { return []math3d.Vec3{a, b, c, d} }
+	up, right := math3d.Vec3{Y: 1}, math3d.Vec3{X: 1}
+	positions := slices.Concat(
+		quad(math3d.Vec3{X: -1, Z: 1}, math3d.Vec3{Z: 1}, math3d.Vec3{}, math3d.Vec3{X: -1}),
+		quad(math3d.Vec3{Z: 1}, math3d.Vec3{}, math3d.Vec3{Y: 1}, math3d.Vec3{Y: 1, Z: 1}),
+		quad(math3d.Vec3{Z: 1}, math3d.Vec3{X: 1, Z: 1}, math3d.Vec3{X: 1}, math3d.Vec3{}),
+	)
+	normals := []math3d.Vec3{up, up, up, up, right, right, right, right, up, up, up, up}
+	want := []uint32{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11}
+	if got := FaceOutward(positions, normals, slices.Clone(want)); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // TestWithAreaKeepsLathesClosed revolves profiles that meet the axis the way the generators do, with quads throughout: the triangles that go are those at the poles, and what stays is still closed.
 func TestWithAreaKeepsLathesClosed(t *testing.T) {
 	const segs = 12
@@ -126,7 +203,7 @@ func TestWithAreaKeepsLathesClosed(t *testing.T) {
 			}
 			at += 3
 		}
-		for i, b := range neighbours(positions, got) {
+		for i, b := range neighbours(positions, got, false) {
 			if b < 0 {
 				t.Errorf("%s: edge %d of triangle %d is open", name, i%3, i/3)
 			}

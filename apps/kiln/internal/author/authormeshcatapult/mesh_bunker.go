@@ -1299,10 +1299,10 @@ func mbnkAddArchVault(b *mbnkBuilder, cx, y0, cz, halfW, archH, depth, thick flo
 		)
 		// Inner arch surface (inward-facing vault ceiling).
 		b.AddQuad(
-			[3]float64{ix1, iy1, zFront},
 			[3]float64{ix0, iy0, zFront},
-			[3]float64{ix0, iy0, zBack},
+			[3]float64{ix1, iy1, zFront},
 			[3]float64{ix1, iy1, zBack},
+			[3]float64{ix0, iy0, zBack},
 		)
 		// Front rim ring (+Z).
 		b.AddQuad(

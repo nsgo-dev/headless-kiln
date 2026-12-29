@@ -1024,10 +1024,10 @@ func mspclAddArcBand(m *mspclSubmesh, cx, y0, cz, rIn, rOut, h, angStart, angEnd
 		mspclAddFlatQuad(m, inB1, inT1, inT0, inB0)
 
 		if !full && i == 0 {
-			mspclAddFlatQuad(m, inB0, outB0, outT0, inT0)
+			mspclAddFlatQuad(m, outB0, inB0, inT0, outT0)
 		}
 		if !full && i == segs-1 {
-			mspclAddFlatQuad(m, outB1, inB1, inT1, outT1)
+			mspclAddFlatQuad(m, inB1, outB1, outT1, inT1)
 		}
 	}
 }

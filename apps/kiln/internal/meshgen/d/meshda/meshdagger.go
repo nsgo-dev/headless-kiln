@@ -404,10 +404,10 @@ func mdgrAddLoftFaceted(sub *mdgrSubmesh, xf mdgrXform, rings [][]mdgrVec3, capS
 		}
 	}
 	if capStart {
-		mdgrCapRing(sub, worldRings[0], true)
+		mdgrCapRing(sub, worldRings[0], false)
 	}
 	if capEnd {
-		mdgrCapRing(sub, worldRings[len(worldRings)-1], false)
+		mdgrCapRing(sub, worldRings[len(worldRings)-1], true)
 	}
 }
 
@@ -470,10 +470,10 @@ func mdgrAddLoftSmooth(sub *mdgrSubmesh, xf mdgrXform, rings [][]mdgrVec3, capSt
 		}
 	}
 	if capStart {
-		mdgrCapRing(sub, worldRings[0], true)
+		mdgrCapRing(sub, worldRings[0], false)
 	}
 	if capEnd {
-		mdgrCapRing(sub, worldRings[len(worldRings)-1], false)
+		mdgrCapRing(sub, worldRings[len(worldRings)-1], true)
 	}
 }
 

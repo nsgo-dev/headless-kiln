@@ -556,22 +556,22 @@ func (m *mrwbtMeshBuf) addThickPlankStrip(outerLo, outerHi, innerLo, innerHi []m
 			// Top edge
 			m.addFlatQuad(o11, o01, i01, i11, u1, 0, u0, 0.2)
 			// Bottom edge
-			m.addFlatQuad(i00, i10, o10, o00, u0, 0, u1, 0.2)
+			m.addFlatQuad(o00, o10, i10, i00, u0, 0.2, u1, 0)
 		} else {
 			// Mirrored side keeps outward normals
 			m.addFlatQuad(o00, o10, o11, o01, u1, 0, u0, 1)
 			m.addFlatQuad(i10, i00, i01, i11, u1, 0, u0, 1)
 			m.addFlatQuad(o01, o11, i11, i01, u1, 0, u0, 0.2)
-			m.addFlatQuad(i10, i00, o00, o10, u0, 0, u1, 0.2)
+			m.addFlatQuad(o10, o00, i00, i10, u0, 0.2, u1, 0)
 		}
 	}
 	// End caps
 	if !flipWinding {
-		m.addFlatQuad(innerLo[0], outerLo[0], outerHi[0], innerHi[0], 0, 0, 1, 1)
-		m.addFlatQuad(outerLo[n-1], innerLo[n-1], innerHi[n-1], outerHi[n-1], 0, 0, 1, 1)
-	} else {
 		m.addFlatQuad(outerLo[0], innerLo[0], innerHi[0], outerHi[0], 0, 0, 1, 1)
 		m.addFlatQuad(innerLo[n-1], outerLo[n-1], outerHi[n-1], innerHi[n-1], 0, 0, 1, 1)
+	} else {
+		m.addFlatQuad(innerLo[0], outerLo[0], outerHi[0], innerHi[0], 0, 0, 1, 1)
+		m.addFlatQuad(outerLo[n-1], innerLo[n-1], innerHi[n-1], outerHi[n-1], 0, 0, 1, 1)
 	}
 }
 

@@ -1427,7 +1427,7 @@ func (b *mflkBuilder) addRevolvedProfile(p0, dir [3]float64, profile [][2]float6
 			sNext := (s + 1) % segs
 			a := ringPt(t0, r0, s)
 			d := ringPt(t0, r0, sNext)
-			b.addTri(c, a, d, [2]float64{0.5, 0.5}, [2]float64{0, 0}, [2]float64{1, 0})
+			b.addTri(c, d, a, [2]float64{0.5, 0.5}, [2]float64{1, 0}, [2]float64{0, 0})
 		}
 	}
 	if capEnd && profile[len(profile)-1][1] > 1e-6 {
@@ -1438,7 +1438,7 @@ func (b *mflkBuilder) addRevolvedProfile(p0, dir [3]float64, profile [][2]float6
 			sNext := (s + 1) % segs
 			a := ringPt(t1, r1, s)
 			d := ringPt(t1, r1, sNext)
-			b.addTri(c, d, a, [2]float64{0.5, 0.5}, [2]float64{1, 0}, [2]float64{0, 0})
+			b.addTri(c, a, d, [2]float64{0.5, 0.5}, [2]float64{0, 0}, [2]float64{1, 0})
 		}
 	}
 }

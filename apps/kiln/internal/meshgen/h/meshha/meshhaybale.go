@@ -941,7 +941,7 @@ func mhybAddRoundBale(straw, twine *mhybBuilder, center [3]float64, radius, leng
 					ly = -radius*0.92 + (ly+radius*0.92)*0.35
 				}
 				// Spiral relief along the flat end faces.
-				spiralRidge := 0.016 * math.Sin(theta*1.0+rf*18.0) * (1.0 - 0.35*rf)
+				spiralRidge := 0.016 * math.Sin(theta*1.0+rf*18.0) * (1.0 - 0.35*rf) * math.Min(1, rf*capRings) // level in the middle, where all angles meet at one point
 				lz := endZ + sign*spiralRidge
 				n := dirToWorld(0, 0, sign)
 				row[rs] = straw.addVert(toWorld(lx, ly, lz), n, 0.5+0.5*rf*math.Cos(theta), 0.5+0.5*rf*math.Sin(theta))

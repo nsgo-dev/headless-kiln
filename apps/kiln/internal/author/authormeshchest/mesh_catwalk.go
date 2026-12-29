@@ -441,6 +441,20 @@ type mctwSubmesh struct {
 	normals   []math3d.Vec3
 	uvs       []math3d.Vec2
 	indices   []uint32
+	posts     map[[3]int64]bool // feet of the handrail posts already standing
+}
+
+// addPost reports whether no handrail post stands at (x, y, z) yet, and remembers it: two handrails that meet at a corner share its post.
+func (m *mctwSubmesh) addPost(x, y, z float64) bool {
+	key := [3]int64{int64(math.Round(x * 1e4)), int64(math.Round(y * 1e4)), int64(math.Round(z * 1e4))}
+	if m.posts[key] {
+		return false
+	}
+	if m.posts == nil {
+		m.posts = map[[3]int64]bool{}
+	}
+	m.posts[key] = true
+	return true
 }
 
 func (m *mctwSubmesh) AddVertex(px, py, pz, nx, ny, nz, u, v float64) uint32 {
@@ -850,6 +864,9 @@ func mctwAddHandrailX(rail, steel *mctwSubmesh, x0, x1, z, yDeck, railH float64,
 	for i := 0; i < posts; i++ {
 		t := float64(i) / float64(posts-1)
 		px := x0 + t*span
+		if !rail.addPost(px, yDeck, z) {
+			continue
+		}
 		mctwAddBox(steel, px, yDeck+0.022, z, 0.075, 0.044, 0.075)
 		mctwAddCylinderOriented(rail, mctwVec3{px, yDeck + 0.03, z}, mctwVec3{px, yDeck + railH, z}, postR, postR, segs, 0, false, false, true)
 	}
@@ -880,6 +897,9 @@ func mctwAddHandrailZ(rail, steel *mctwSubmesh, x, z0, z1, yDeck, railH float64,
 	for i := 0; i < posts; i++ {
 		t := float64(i) / float64(posts-1)
 		pz := z0 + t*span
+		if !rail.addPost(x, yDeck, pz) {
+			continue
+		}
 		mctwAddBox(steel, x, yDeck+0.022, pz, 0.075, 0.044, 0.075)
 		mctwAddCylinderOriented(rail, mctwVec3{x, yDeck + 0.03, pz}, mctwVec3{x, yDeck + railH, pz}, postR, postR, segs, 0, false, false, true)
 	}

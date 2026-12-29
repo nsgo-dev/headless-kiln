@@ -1511,7 +1511,7 @@ func mvrmAddCurvedHood(outer, inner *mvrmSubmesh, spine []mvrmVec3, radii, halfA
 		u0 := float64(k) / float64(crossSteps)
 		u1 := float64(k+1) / float64(crossSteps)
 		outer.addQuad(innerGrid[0][k], outerGrid[0][k], outerGrid[0][k+1], innerGrid[0][k+1], u1, 0, u0, 1)
-		outer.addQuad(innerGrid[n-1][k], outerGrid[n-1][k], outerGrid[n-1][k+1], innerGrid[n-1][k+1], u0, 0, u1, 1)
+		outer.addQuad(outerGrid[n-1][k], innerGrid[n-1][k], innerGrid[n-1][k+1], outerGrid[n-1][k+1], u1, 0, u0, 1)
 	}
 }
 

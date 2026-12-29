@@ -434,9 +434,9 @@ func (sm *mtbfSubmesh) addWedgePlateYZ(x, thick float64, p0, p1, p2 mtbfVec3) {
 
 	sm.addTri(r0, r1, r2)
 	sm.addTri(l0, l2, l1)
-	sm.addQuad(l0, r0, r1, l1, 1.0)
-	sm.addQuad(l1, r1, r2, l2, 1.0)
-	sm.addQuad(l2, r2, r0, l0, 1.0)
+	sm.addQuad(r0, l0, l1, r1, 1.0)
+	sm.addQuad(r1, l1, l2, r2, 1.0)
+	sm.addQuad(r2, l2, l0, r0, 1.0)
 }
 
 type mtbfMaterials struct {

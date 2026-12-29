@@ -627,6 +627,8 @@ func mrclBuildMound(opts mrclOptions, rng *mrclRNG, mats *mrclMats) {
 			}
 			if iv == 0 {
 				py = 0.0
+			} else if iv == segsV {
+				py = moundH * 0.96 // the crest is one point, whatever the direction
 			}
 			pts[iv][iu] = mrclVec3{px, py, pz}
 		}

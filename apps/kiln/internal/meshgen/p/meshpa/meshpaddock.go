@@ -282,6 +282,20 @@ type mpdkrSubmesh struct {
 	normals   []math3d.Vec3
 	uvs       []math3d.Vec2
 	indices   []uint32
+	posts     map[[2]int64]bool // fence posts already standing
+}
+
+// addPost reports whether no fence post stands at (x, z) yet, and remembers it: two fences that meet at a corner share its post.
+func (m *mpdkrSubmesh) addPost(x, z float64) bool {
+	key := [2]int64{int64(math.Round(x * 1e4)), int64(math.Round(z * 1e4))}
+	if m.posts[key] {
+		return false
+	}
+	if m.posts == nil {
+		m.posts = map[[2]int64]bool{}
+	}
+	m.posts[key] = true
+	return true
 }
 
 type mpdkrBuilder struct {
@@ -512,6 +526,9 @@ func mpdkrAddFenceSegment(postMesh, railMesh *mpdkrSubmesh, x0, z0, x1, z1, fenc
 		t := float64(i) / float64(spans)
 		px := x0 + dx*t
 		pz := z0 + dz*t
+		if !postMesh.addPost(px, pz) {
+			continue
+		}
 		postMesh.addBox(px-postW*0.5, 0, pz-postW*0.5, px+postW*0.5, fenceH, pz+postW*0.5)
 		if withCaps {
 			postMesh.addPyramidCap(px, fenceH, pz, postW*0.58, 0.055)

@@ -916,7 +916,7 @@ func mmdbbBuildIVStand(rig *mmdbbRig, basePt mmdbbVec3, topY float64, style stri
 			mmdbbVec3{sx, 0, 0},
 			mmdbbVec3{0, 1, 0},
 			hookSpan*0.5, 0.0045,
-			0, math.Pi,
+			0, math.Pi*0.97, // just short of the pole's middle, inside its cap, where the two hooks would share their open ends
 			8, 6,
 		)
 		// Hanging IV bag (outer translucent pouch + internal fluid level varied by seed).

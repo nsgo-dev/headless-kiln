@@ -1228,8 +1228,8 @@ func (b *mcbnBuilder) AddCylinderX(cx, cy, cz, length, radius float64, segs int)
 			[3]float64{x0, y1, z1},
 			uv00, uv10, uv11, uv01,
 		)
-		b.AddTri([3]float64{x1, cy, cz}, [3]float64{x1, y0, z0}, [3]float64{x1, y1, z1}, uv00, uv10, uv11)
-		b.AddTri([3]float64{x0, cy, cz}, [3]float64{x0, y1, z1}, [3]float64{x0, y0, z0}, uv00, uv10, uv11)
+		b.AddTri([3]float64{x1, cy, cz}, [3]float64{x1, y1, z1}, [3]float64{x1, y0, z0}, uv00, uv10, uv11)
+		b.AddTri([3]float64{x0, cy, cz}, [3]float64{x0, y0, z0}, [3]float64{x0, y1, z1}, uv00, uv10, uv11)
 	}
 }
 

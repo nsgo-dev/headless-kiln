@@ -532,12 +532,12 @@ func mpkrtBuildCasino(s *mpkrtSlots, opts mpkrtOptions, rng *rand.Rand) {
 	feltLoop := mpkrtStadiumLoop(feltHalfX, feltHalfZ, endSegs)
 	s.felt.addLoopCap(feltLoop, feltY, true)
 
-	// Inner felt-to-rail shadow collar.
+	// Inner felt-to-rail shadow collar, standing on the edge of the felt: its outside, its top and the side the felt meets.
 	collarProf := [][2]float64{
-		{0.0, 0.0},
 		{0.006, 0.0},
 		{0.006, railH * 0.35},
 		{0.0, railH * 0.35},
+		{0.0, 0.0},
 	}
 	s.wood.addSweptLoop(feltLoop, collarProf, feltY)
 

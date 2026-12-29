@@ -1135,8 +1135,9 @@ func mwflAddWaterRibbon(m *mwflSubmesh, width0, width1 float64, startPt, endPt m
 			wave := rippleAmp * 0.65 * (mwflFBM2(uSigned*6.0, v*5.0, seed+19) - 0.5) * math.Sin(v*math.Pi)
 			// Taper thickness slightly toward left/right edges for a natural sheet profile.
 			edgeThick := thickness * (0.45 + 0.55*math.Cos(uSigned*math.Pi))
-			zf := cz + flute + wave + 0.5*edgeThick
 			zb := cz + flute*0.5 - 0.5*edgeThick
+			// Ripples deeper than the sheet is thick would carry its front through its back and turn it inside out there.
+			zf := math.Max(cz+flute+wave+0.5*edgeThick, zb+0.25*edgeThick)
 			front[iv][iu] = mwflVec3{x, cy, zf}
 			back[iv][iu] = mwflVec3{x, cy, zb}
 		}

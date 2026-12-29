@@ -470,10 +470,14 @@ type mnnpMats struct {
 	cyan     *mnnpSubmesh
 	amber    *mnnpSubmesh
 	lime     *mnnpSubmesh
+
+	// pins holds the standoffs already placed, each by its foot and its head, so strokes that meet at a corner share one.
+	pins map[[2]mnnpVec3]bool
 }
 
 func mnnpNewMats() *mnnpMats {
 	return &mnnpMats{
+		pins:     map[[2]mnnpVec3]bool{},
 		steel:    &mnnpSubmesh{},
 		rust:     &mnnpSubmesh{},
 		aluminum: &mnnpSubmesh{},
@@ -514,8 +518,13 @@ func mnnpAddNeonStroke(ms *mnnpMats, tube *mnnpSubmesh, p0, p1 mnnpVec3, faceZ, 
 	ms.rubber.addCylinder(p0, mnnpAdd3(p0, mnnpScale3(dir, bootLen)), tubeR*1.28, tubeR*1.28, 6, true, true)
 	ms.rubber.addCylinder(mnnpSub3(p1, mnnpScale3(dir, bootLen)), p1, tubeR*1.28, tubeR*1.28, 6, true, true)
 	// Standoff pins into the backing face
-	ms.aluminum.addCylinder(mnnpVec3{p0.x, p0.y, faceZ}, p0, tubeR*0.42, tubeR*0.42, 6, false, false)
-	ms.aluminum.addCylinder(mnnpVec3{p1.x, p1.y, faceZ}, p1, tubeR*0.42, tubeR*0.42, 6, false, false)
+	for _, head := range [2]mnnpVec3{p0, p1} {
+		foot := mnnpVec3{head.x, head.y, faceZ}
+		if !ms.pins[[2]mnnpVec3{foot, head}] {
+			ms.pins[[2]mnnpVec3{foot, head}] = true
+			ms.aluminum.addCylinder(foot, head, tubeR*0.42, tubeR*0.42, 6, false, false)
+		}
+	}
 }
 
 // mnnpAddKanjiGlyph builds a procedural kanji-inspired geometric neon character in a cell centered at (cx, cy).

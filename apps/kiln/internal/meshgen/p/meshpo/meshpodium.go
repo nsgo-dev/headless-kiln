@@ -722,11 +722,11 @@ func (m *mpdmSubmesh) addRing(cx, y0, cz, rInner, rOuter, h float64, segs int) {
 		// Outer wall
 		m.addQuad(o0b, o0t, o1t, o1b, h, 0.2)
 		// Inner wall
-		m.addQuad(i1b, i0b, i0t, i1t, 0.2, h)
+		m.addQuad(i0b, i1b, i1t, i0t, 0.2, h)
 		// Top face
 		m.addQuad(o0t, i0t, i1t, o1t, rOuter-rInner, 0.2)
 		// Bottom face
-		m.addQuad(i0b, i1b, o1b, o0b, 0.2, rOuter-rInner)
+		m.addQuad(i1b, i0b, o0b, o1b, 0.2, rOuter-rInner)
 	}
 }
 

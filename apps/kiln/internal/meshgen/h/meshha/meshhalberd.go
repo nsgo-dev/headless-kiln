@@ -518,9 +518,9 @@ func (s *mhlbSubmesh) addSweptTube(pts []mhlbVec3, radii []float64, sides int, c
 			if radii[i] > 1e-6 && radii[i+1] > 1e-6 {
 				s.addQuadFlat(rings[i][nk], rings[i][k], rings[i+1][k], rings[i+1][nk], u1, v0, u0, v1)
 			} else if radii[i] > 1e-6 {
-				s.addTriFlat(rings[i][k], rings[i][nk], pts[i+1], u0, v0, u1, v0, (u0+u1)*0.5, v1)
+				s.addTriFlat(rings[i][nk], rings[i][k], pts[i+1], u1, v0, u0, v0, (u0+u1)*0.5, v1)
 			} else if radii[i+1] > 1e-6 {
-				s.addTriFlat(pts[i], rings[i+1][nk], rings[i+1][k], (u0+u1)*0.5, v0, u1, v1, u0, v1)
+				s.addTriFlat(pts[i], rings[i+1][k], rings[i+1][nk], (u0+u1)*0.5, v0, u0, v1, u1, v1)
 			}
 		}
 	}
@@ -528,14 +528,14 @@ func (s *mhlbSubmesh) addSweptTube(pts []mhlbVec3, radii []float64, sides int, c
 	if capStart && radii[0] > 1e-6 {
 		for k := 0; k < sides; k++ {
 			nk := (k + 1) % sides
-			s.addTriFlat(pts[0], rings[0][nk], rings[0][k], 0.5, 0.5, 1, 0, 0, 0)
+			s.addTriFlat(pts[0], rings[0][k], rings[0][nk], 0.5, 0.5, 0, 0, 1, 0)
 		}
 	}
 	if capEnd && radii[len(pts)-1] > 1e-6 {
 		last := len(pts) - 1
 		for k := 0; k < sides; k++ {
 			nk := (k + 1) % sides
-			s.addTriFlat(pts[last], rings[last][k], rings[last][nk], 0.5, 0.5, 0, 0, 1, 0)
+			s.addTriFlat(pts[last], rings[last][nk], rings[last][k], 0.5, 0.5, 1, 0, 0, 0)
 		}
 	}
 }

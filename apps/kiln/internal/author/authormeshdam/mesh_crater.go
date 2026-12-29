@@ -1216,15 +1216,15 @@ func mcrtrAddSandbag(m *mcrtrSubmesh, cx, cy, cz, length, height, width, yaw flo
 	endC[0], endC[1], endC[2] = toWorld(hx*1.04, 0, 0)
 	for pi := 0; pi < profSegs; pi++ {
 		next := (pi + 1) % profSegs
-		// -X end cap: outward normal is -X -> (startC, ring[0][next], ring[0][pi]).
+		// -X end cap: outward normal is -X -> (startC, ring[0][pi], ring[0][next]).
 		p0 := ringPts[0][pi]
 		p1 := ringPts[0][next]
-		m.AddFlatTri(startC[0], startC[1], startC[2], p1[0], p1[1], p1[2], p0[0], p0[1], p0[2], 0.5, 0.5, 1, 0, 0, 1)
+		m.AddFlatTri(startC[0], startC[1], startC[2], p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.5, 0.5, 0, 1, 1, 0)
 
-		// +X end cap: outward normal is +X -> (endC, ring[last][pi], ring[last][next]).
+		// +X end cap: outward normal is +X -> (endC, ring[last][next], ring[last][pi]).
 		q0 := ringPts[len(rings)-1][pi]
 		q1 := ringPts[len(rings)-1][next]
-		m.AddFlatTri(endC[0], endC[1], endC[2], q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0.5, 0.5, 0, 1, 1, 0)
+		m.AddFlatTri(endC[0], endC[1], endC[2], q1[0], q1[1], q1[2], q0[0], q0[1], q0[2], 0.5, 0.5, 1, 0, 0, 1)
 	}
 }
 

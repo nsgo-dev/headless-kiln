@@ -612,7 +612,7 @@ func (b *mfntMeshBuilder) AddLathe(
 			for j := 0; j < len(profile)-1; j++ {
 				pA := [3]float64{cx + profile[j][0]*ca, profile[j][1], cz + profile[j][0]*sa}
 				pB := [3]float64{cx + profile[j+1][0]*ca, profile[j+1][1], cz + profile[j+1][0]*sa}
-				if isEnd {
+				if !isEnd {
 					b.AddTriFlat(center, pB, pA, 1.0)
 				} else {
 					b.AddTriFlat(center, pA, pB, 1.0)

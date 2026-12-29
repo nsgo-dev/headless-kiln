@@ -25,6 +25,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 )
@@ -280,6 +282,47 @@ func (m *facingModel) flatTriangles() (n int) {
 	return n
 }
 
+// reversedEdges counts, for each material, the edges two triangles share, and only those two, that both run along in the same direction, so that one of them is wound the wrong way round. Vertices at one place are one vertex, across the parts of the model, as in kiln inspect -topology, which also counts the edges more triangles meet at, where one part stands on another.
+func (m *facingModel) reversedEdges() []int {
+	type use struct{ up, down, material int }
+	ids := map[scenecore3.QuantVert]int{}
+	edges := make(map[[2]int]use, len(m.tris)*3/2)
+	for i := range m.tris {
+		t := &m.tris[i]
+		var v [3]int
+		for k, p := range t.p {
+			q := scenecore5.QuantizeWorld(p)
+			id, ok := ids[q]
+			if !ok {
+				id = len(ids)
+				ids[q] = id
+			}
+			v[k] = id
+		}
+		if v[0] == v[1] || v[1] == v[2] || v[2] == v[0] {
+			continue
+		}
+		for k := range 3 {
+			a, b := v[k], v[(k+1)%3]
+			u := edges[[2]int{min(a, b), max(a, b)}]
+			if a < b {
+				u.up++
+			} else {
+				u.down++
+			}
+			u.material = t.material
+			edges[[2]int{min(a, b), max(a, b)}] = u
+		}
+	}
+	reversed := make([]int, len(m.materials))
+	for _, u := range edges {
+		if u.up == 2 && u.down == 0 || u.up == 0 && u.down == 2 {
+			reversed[u.material]++
+		}
+	}
+	return reversed
+}
+
 // overlapArea returns over how many square metres kiln check would find the parts of a .glb file z-fighting.
 func overlapArea(path string) (area float64, err error) {
 	sc, _, err := authorbuild.LoadRawModelWithEnv(authorbuild.NewDiskEnv(context.Background()), path)
@@ -456,6 +499,7 @@ var facingRooms = map[string]bool{"cave": true, "tunnel": true, "catacombs": tru
 // TestMeshFaces makes every mesh in every style, once for all its checks because that is what takes the time, and looks for
 //
 //   - faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side;
+//   - edges at which one of two faces is wound the wrong way round, which its builder has to put right: turning faces round afterwards can leave them all alike and inside out;
 //   - triangles without an area, which authorwinding.FaceOutward and authorwinding.WithArea leave out;
 //   - parts of different materials that share a plane, beyond those of overlapList;
 //   - faces that show a texture mirrored, beyond those of mirroredOnPurpose. A generator that fails builds its meshes without sceneuvupright.Mesh, which turns the UVs of its parts the right way round.
@@ -473,6 +517,7 @@ func TestMeshFaces(t *testing.T) {
 		}
 		area, against := m.facingAgainstNormals()
 		flat := m.flatTriangles()
+		reversed := m.reversedEdges()
 		samples, holes := 1, make([]int, len(m.materials))
 		if !facingRooms[s.kind] {
 			samples, holes = m.facingHoles(facingViews)
@@ -489,6 +534,9 @@ func TestMeshFaces(t *testing.T) {
 			t.Errorf("%s: %d triangles have no area", s, flat)
 		}
 		for i, mat := range m.materials {
+			if reversed[i] > 0 {
+				t.Errorf("%s: %d edges of %s are between two triangles wound opposite ways", s, reversed[i], mat.name)
+			}
 			// Cards of leaves and mist are seen from both sides and borrow the normals of the volume that they stand for; a tight bend folds a few faces of a rope or hose.
 			if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided {
 				t.Errorf("%s: %.1f%% of %s is wound against its normals", s, 100*part, mat.name)

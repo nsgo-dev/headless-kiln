@@ -750,14 +750,14 @@ func mdngAddVaultExtrusion(m *mdngSubmesh, z0, z1, innerHalfX, outerHalfX, sprin
 		p10 := mdngVec3{innerX[i+1], innerY[i+1], z0}
 		p11 := mdngVec3{innerX[i+1], innerY[i+1], z1}
 		p01 := mdngVec3{innerX[i], innerY[i], z1}
-		m.AddFlatQuad(p00, p01, p11, p10, u0*2, 0, u1*2, zLen*0.5)
+		m.AddFlatQuad(p00, p10, p11, p01, u0*2, 0, u1*2, zLen*0.5)
 
 		// Extrados (outer roof surface).
 		q00 := mdngVec3{outerX[i], outerY[i], z0}
 		q10 := mdngVec3{outerX[i+1], outerY[i+1], z0}
 		q11 := mdngVec3{outerX[i+1], outerY[i+1], z1}
 		q01 := mdngVec3{outerX[i], outerY[i], z1}
-		m.AddFlatQuad(q00, q10, q11, q01, u0*2, 0, u1*2, zLen*0.5)
+		m.AddFlatQuad(q01, q11, q10, q00, u0*2, 0, u1*2, zLen*0.5)
 
 		if capEnds {
 			// Front face at z1 (+Z normal).

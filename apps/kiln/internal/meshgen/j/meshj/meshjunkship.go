@@ -1210,11 +1210,11 @@ func mjnksBuildCabinRiver(spec mjnksHullSpec, rng *mjnksRNG, b *mjnksBuckets) {
 	// Front and rear canopy arch rim caps.
 	for ia := 0; ia < nArc; ia++ {
 		b.bamboo.addQuad(
-			ringsIn[0][ia], ringsOut[0][ia], ringsOut[0][ia+1], ringsIn[0][ia+1],
+			ringsOut[0][ia], ringsIn[0][ia], ringsIn[0][ia+1], ringsOut[0][ia+1],
 			[2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1},
 		)
 		b.bamboo.addQuad(
-			ringsOut[nLen][ia], ringsIn[nLen][ia], ringsIn[nLen][ia+1], ringsOut[nLen][ia+1],
+			ringsIn[nLen][ia], ringsOut[nLen][ia], ringsOut[nLen][ia+1], ringsIn[nLen][ia+1],
 			[2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1},
 		)
 	}

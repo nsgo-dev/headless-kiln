@@ -1525,7 +1525,7 @@ func (s *mctbsSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 		}
 	}
 	prev := ring(0)
-	s.addQuad(prev[0], prev[3], prev[2], prev[1])
+	s.addQuad(prev[0], prev[1], prev[2], prev[3])
 	for i := 1; i <= segs; i++ {
 		curr := ring(float64(i) / float64(segs))
 		for j := 0; j < 4; j++ {
@@ -1534,7 +1534,7 @@ func (s *mctbsSubmesh) addArcShroudX(cx, cy, cz, innerR, outerR, width, startAng
 		}
 		prev = curr
 	}
-	s.addQuad(prev[0], prev[1], prev[2], prev[3])
+	s.addQuad(prev[0], prev[3], prev[2], prev[1])
 }
 
 func (s *mctbsSubmesh) addDiscY(cx, cy, cz, innerR, outerR, height float64, segs int) {
@@ -1560,10 +1560,10 @@ func (s *mctbsSubmesh) addDiscY(cx, cy, cz, innerR, outerR, height float64, segs
 	}
 	for i := 0; i < segs; i++ {
 		in := (i + 1) % segs
-		s.addQuad(pt(i, outerR, -hy), pt(in, outerR, -hy), pt(in, outerR, hy), pt(i, outerR, hy))
-		s.addQuad(pt(in, innerR, -hy), pt(i, innerR, -hy), pt(i, innerR, hy), pt(in, innerR, hy))
+		s.addQuad(pt(i, outerR, -hy), pt(i, outerR, hy), pt(in, outerR, hy), pt(in, outerR, -hy))
+		s.addQuad(pt(i, innerR, -hy), pt(in, innerR, -hy), pt(in, innerR, hy), pt(i, innerR, hy))
 		s.addQuad(pt(i, outerR, hy), pt(i, innerR, hy), pt(in, innerR, hy), pt(in, outerR, hy))
-		s.addQuad(pt(in, outerR, -hy), pt(i, outerR, -hy), pt(i, innerR, -hy), pt(in, innerR, -hy))
+		s.addQuad(pt(i, outerR, -hy), pt(in, outerR, -hy), pt(in, innerR, -hy), pt(i, innerR, -hy))
 	}
 }
 

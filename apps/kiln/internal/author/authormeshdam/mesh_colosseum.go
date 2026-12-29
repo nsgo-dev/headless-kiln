@@ -563,6 +563,10 @@ func mclsAddBoxOriented(m *mclsSubmesh, center, ux, uy, uz mclsVec3, sx, sy, sz 
 		return
 	}
 	hx, hy, hz := 0.5*sx, 0.5*sy, 0.5*sz
+	// Turning one axis round makes a left-handed frame right-handed and leaves the box where it is, so its faces always look out.
+	if mclsDot(mclsCross(ux, uy), uz) < 0 {
+		ux = mclsScale(ux, -1)
+	}
 	ex := mclsScale(ux, hx)
 	ey := mclsScale(uy, hy)
 	ez := mclsScale(uz, hz)
@@ -871,9 +875,9 @@ func mclsAddArchedBay(m *mclsSubmesh, p0, p1 mclsVec3, y0, y1, depth, pierFrac, 
 		// Front spandrel face (+uz)
 		m.AddFlatQuad(fB1, fB0, fT0, fT1, u1, 0, u0, 1)
 		// Back spandrel face (-uz)
-		m.AddFlatQuad(bB1, bB0, bT0, bT1, u0, 0, u1, 1)
+		m.AddFlatQuad(bB0, bB1, bT1, bT0, u0, 0, u1, 1)
 		// Top lintel face (+uy)
-		m.AddFlatQuad(fT0, fT1, bT1, bT0, u0, 0, u1, 1)
+		m.AddFlatQuad(bT0, bT1, fT1, fT0, u0, 0, u1, 1)
 		// Arch soffit underside (facing down/inward into the opening)
 		m.AddFlatQuad(bB1, bB0, fB0, fB1, u1, 0, u0, 1)
 	}
@@ -959,7 +963,7 @@ func mclsBuildRoman(cfg mclsNormalizedOpts, rng *mclsRNG, facade, seating, arena
 	caveaOutRX := rx - wallThick*1.05
 	caveaOutRZ := rz - wallThick*1.05
 	seatBaseY := podiumH
-	seatTopY := atticBaseY - corniceH
+	seatTopY := atticBaseY - corniceH - H*0.002 // clear of the plane of the top tier's lintels, which the last row runs under
 	for r := 0; r < rows; r++ {
 		f0 := float64(r) / float64(rows)
 		f1 := float64(r+1) / float64(rows)
@@ -1150,7 +1154,7 @@ func mclsBuildRuined(cfg mclsNormalizedOpts, rng *mclsRNG, facade, seating, aren
 	caveaInRZ := arenaRZ + podiumThick
 	caveaOutRX := rx - wallThick*1.05
 	caveaOutRZ := rz - wallThick*1.05
-	seatTopMax := atticBaseY - corniceH
+	seatTopMax := atticBaseY - corniceH - H*0.002 // clear of the plane of the top tier's lintels, which the last row runs under
 
 	for b := 0; b < bays; b++ {
 		a0 := 2.0 * math.Pi * float64(b) / float64(bays)

@@ -472,7 +472,7 @@ func manvfAddPolyPrism(sm *manvfSubmesh, cx, cz, y0, y1, r0, r1, rotOffset float
 	}
 	for i := 0; i < sides; i++ {
 		j := (i + 1) % sides
-		sm.addFlatQuad(botPts[i], botPts[j], topPts[j], topPts[i], 0, 0, 1, h)
+		sm.addFlatQuad(botPts[j], botPts[i], topPts[i], topPts[j], 1, 0, 0, h)
 	}
 	if capTop && r1 > 1e-6 {
 		c := manvfV3(cx, y1, cz)
@@ -516,11 +516,11 @@ func manvfAddRingBand(sm *manvfSubmesh, cx, cz, y0, y1, rIn, rOut float64, segs 
 		// outer wall
 		sm.addFlatQuad(ob1, ob0, ot0, ot1, u1, 0, u0, y1-y0)
 		// inner wall
-		sm.addFlatQuad(ib1, ib0, it0, it1, u0, 0, u1, y1-y0)
+		sm.addFlatQuad(ib0, ib1, it1, it0, u0, 0, u1, y1-y0)
 		// top rim
 		sm.addFlatQuad(ot1, ot0, it0, it1, u1, 0, u0, rOut-rIn)
 		// bottom rim
-		sm.addFlatQuad(ib0, ib1, ob1, ob0, u0, 0, u1, rOut-rIn)
+		sm.addFlatQuad(ob0, ob1, ib1, ib0, u0, 0, u1, rOut-rIn)
 	}
 }
 

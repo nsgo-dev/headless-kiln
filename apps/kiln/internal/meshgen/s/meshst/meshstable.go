@@ -1039,10 +1039,10 @@ func (sm *mstbSubmesh) addHayMound(cx, yBase, cz, rx, ry, rz float64, rng *mstbR
 			p11 := grid[r+1][s+1]
 			p01 := grid[r+1][s]
 			if r == rings-1 {
-				sm.addTri(p00, p10, p01,
+				sm.addTri(p00, p01, p10,
 					math3d.Vec2{X: float32(s) / float32(segs), Y: float32(r) / float32(rings)},
-					math3d.Vec2{X: float32(s+1) / float32(segs), Y: float32(r) / float32(rings)},
 					math3d.Vec2{X: 0.5, Y: 1.0},
+					math3d.Vec2{X: float32(s+1) / float32(segs), Y: float32(r) / float32(rings)},
 				)
 			} else {
 				sm.addQuad(p00, p01, p11, p10, 0.5, 0.5)
