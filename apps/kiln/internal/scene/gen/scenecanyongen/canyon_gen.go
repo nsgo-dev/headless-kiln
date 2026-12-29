@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -1013,7 +1014,7 @@ func BuildCanyon(opts CanyonOptions) (*sceneclothedit1.Scene, CanyonReport, erro
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1474,7 +1475,20 @@ func cnynBuildCanyonArch(bs *cnynBuilderSet, w, d, h float64, rng *cnynRNG) {
 		}
 		for k := range crossSegs {
 			kn := (k + 1) % crossSegs
-			dst.AddQuad(archRings[i][k], archRings[i+1][k], archRings[i+1][kn], archRings[i][kn], 0.45)
+			dst.AddQuad(archRings[i+1][k], archRings[i][k], archRings[i][kn], archRings[i+1][kn], 0.45)
+		}
+	}
+	// Close both feet of the ribbon, which stand in the buttresses.
+	for _, foot := range []struct {
+		ring [][3]float64
+		step int
+	}{{archRings[0], 1}, {archRings[archSegs], crossSegs - 1}} {
+		var center [3]float64
+		for _, p := range foot.ring {
+			center = cnynVecAdd(center, cnynVecScale(p, 1.0/float64(crossSegs)))
+		}
+		for k := range crossSegs {
+			bs.rockDeep.AddTri(center, foot.ring[(k+foot.step)%crossSegs], foot.ring[k], 0.45)
 		}
 	}
 

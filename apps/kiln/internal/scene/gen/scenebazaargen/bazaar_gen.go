@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -945,13 +946,13 @@ func bzrkAddMoroccanLantern(bs *bzrkBuilderSet, cx, topY, cz, chainLen, scale fl
 	yHook := topY - chainLen
 	// Top suspension ring & onion dome cap
 	capProf := [][2]float64{
-		{0.005 * scale, yHook},
-		{0.024 * scale, yHook - 0.03*scale},
-		{0.055 * scale, yHook - 0.07*scale},
-		{0.088 * scale, yHook - 0.11*scale},
 		{0.105 * scale, yHook - 0.13*scale},
+		{0.088 * scale, yHook - 0.11*scale},
+		{0.055 * scale, yHook - 0.07*scale},
+		{0.024 * scale, yHook - 0.03*scale},
+		{0.005 * scale, yHook},
 	}
-	bs.hammeredBrass.AddLatheY(cx, cz, capProf, 8, false, true)
+	bs.hammeredBrass.AddLatheY(cx, cz, capProf, 8, true, true)
 
 	// Glowing lantern glass core
 	coreTop := yHook - 0.13*scale
@@ -983,7 +984,7 @@ func bzrkAddMoroccanLantern(bs *bzrkBuilderSet, cx, topY, cz, chainLen, scale fl
 		{0.028 * scale, coreBot - 0.05*scale},
 		{0.072 * scale, coreBot - 0.015*scale},
 	}
-	bs.hammeredBrass.AddLatheY(cx, cz, botProf, 8, false, true)
+	bs.hammeredBrass.AddLatheY(cx, cz, botProf, 8, true, true)
 }
 
 // bzrkAddSpiceSack builds an open rolled-rim burlap sack overflowing with a conical spice mound.
@@ -1549,7 +1550,7 @@ func bzrkBuildTeaLounge(bs *bzrkBuilderSet, w, d, h float64, rng *bzrkRNG) {
 		{0.052, potY + 0.28},
 		{0.010, potY + 0.34},
 	}
-	bs.hammeredBrass.AddLatheY(-0.04, -0.02, potProf, 10, true, false)
+	bs.hammeredBrass.AddLatheY(-0.04, -0.02, potProf, 10, true, true)
 	// Curved teapot spout & handle
 	bs.hammeredBrass.AddTubeBetween([3]float64{0.06, potY + 0.09, -0.02}, [3]float64{0.17, potY + 0.21, -0.02}, 0.016, 0.009, 6)
 	bs.hammeredBrass.AddTubeBetween([3]float64{-0.14, potY + 0.18, -0.02}, [3]float64{-0.20, potY + 0.13, -0.02}, 0.012, 0.012, 6)
@@ -1739,7 +1740,7 @@ func BuildBazaar(opts BazaarOptions) (*scenemodel.Built, BazaarReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

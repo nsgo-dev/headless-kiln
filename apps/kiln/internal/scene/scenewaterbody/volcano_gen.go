@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
@@ -990,7 +991,7 @@ func BuildVolcano(spec VolcanoSpec) (*sceneclothedit1.Scene, VolcanoStats, error
 			Positions: sl.mesh.Pos,
 			Normals:   sl.mesh.Nrm,
 			UVs:       sl.mesh.Uv,
-			Indices:   sl.mesh.Idx,
+			Indices:   authorwinding.FaceOutward(sl.mesh.Pos, sl.mesh.Nrm, sl.mesh.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -549,6 +550,18 @@ func (b *carnMeshBuilder) AddQuad(a, c, d, e [3]float64, uScale, vScale float64)
 	uvE := [2]float64{0, vScale}
 	b.AddTri(a, c, d, uvA, uvC, uvD)
 	b.AddTri(a, d, e, uvA, uvD, uvE)
+}
+
+// addSheetQuad adds a quad of cloth that is seen from both sides.
+func (b *carnMeshBuilder) addSheetQuad(a, c, d, e [3]float64, uScale, vScale float64) {
+	b.AddQuad(a, c, d, e, uScale, vScale)
+	b.AddQuad(a, e, d, c, vScale, uScale)
+}
+
+// addSheetTri adds a triangle of cloth that is seen from both sides.
+func (b *carnMeshBuilder) addSheetTri(a, c, d [3]float64, uvA, uvC, uvD [2]float64) {
+	b.AddTri(a, c, d, uvA, uvC, uvD)
+	b.AddTri(d, c, a, uvD, uvC, uvA)
 }
 
 func (b *carnMeshBuilder) AddBox(center, size [3]float64, rx, ry, rz float64) {
@@ -1495,14 +1508,14 @@ func carnBuildPopcornCart(bs *carnBuilderSet, cx, cz, w, d, h float64, rng *carn
 		x1 := cx - roofW*0.5 + roofW*float64(i+1)/float64(stripes)
 		xm := 0.5 * (x0 + x1)
 		// Front & back pitched slopes
-		matB.AddQuad(
+		matB.addSheetQuad(
 			[3]float64{x0, eaveY, cz + roofD*0.5},
 			[3]float64{x1, eaveY, cz + roofD*0.5},
 			[3]float64{x1, roofPeakY, cz},
 			[3]float64{x0, roofPeakY, cz},
 			1.0, 0.9,
 		)
-		matB.AddQuad(
+		matB.addSheetQuad(
 			[3]float64{x1, eaveY, cz - roofD*0.5},
 			[3]float64{x0, eaveY, cz - roofD*0.5},
 			[3]float64{x0, roofPeakY, cz},
@@ -1510,8 +1523,8 @@ func carnBuildPopcornCart(bs *carnBuilderSet, cx, cz, w, d, h float64, rng *carn
 			1.0, 0.9,
 		)
 		// Scalloped front & back valence
-		matB.AddTri([3]float64{x0, eaveY, cz + roofD*0.5}, [3]float64{xm, eaveY - 0.14, cz + roofD*0.5}, [3]float64{x1, eaveY, cz + roofD*0.5}, [2]float64{0, 1}, [2]float64{0.5, 0}, [2]float64{1, 1})
-		matB.AddTri([3]float64{x1, eaveY, cz - roofD*0.5}, [3]float64{xm, eaveY - 0.14, cz - roofD*0.5}, [3]float64{x0, eaveY, cz - roofD*0.5}, [2]float64{0, 1}, [2]float64{0.5, 0}, [2]float64{1, 1})
+		matB.addSheetTri([3]float64{x0, eaveY, cz + roofD*0.5}, [3]float64{xm, eaveY - 0.14, cz + roofD*0.5}, [3]float64{x1, eaveY, cz + roofD*0.5}, [2]float64{0, 1}, [2]float64{0.5, 0}, [2]float64{1, 1})
+		matB.addSheetTri([3]float64{x1, eaveY, cz - roofD*0.5}, [3]float64{xm, eaveY - 0.14, cz - roofD*0.5}, [3]float64{x0, eaveY, cz - roofD*0.5}, [2]float64{0, 1}, [2]float64{0.5, 0}, [2]float64{1, 1})
 	}
 	// Brass finials at ridge ends
 	bs.brass.AddSphere([3]float64{cx - roofW*0.5, roofPeakY + 0.03, cz}, 0.045, 0.045, 0.045, 5, 8)
@@ -1817,7 +1830,7 @@ func BuildCarnival(opts CarnivalOptions) (*sceneclothedit1.Scene, CarnivalReport
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

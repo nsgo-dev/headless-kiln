@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -898,7 +899,7 @@ func BuildArctic(spec ArcticSpec) (*sceneclothedit1.Scene, ArcticStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, ArcticStats{}, fmt.Errorf("scene: arctic %s %s tangents: %w", norm.assetType, sl.name, err)
@@ -1469,7 +1470,20 @@ func arcBuildGlacierArch(ab *arcBuilders, w, d, h, snow float64, rng *arcRNG) {
 		}
 		for j := range profileSides {
 			jn := (j + 1) % profileSides
-			target.AddQuadFlat(rings[i][j], rings[i][jn], rings[i+1][jn], rings[i+1][j])
+			target.AddQuadFlat(rings[i][j], rings[i+1][j], rings[i+1][jn], rings[i][jn])
+		}
+	}
+	// Close the arch underneath, where it stands in the piers.
+	for _, foot := range []struct {
+		ring [][3]float64
+		step int
+	}{{rings[0], 1}, {rings[segs], profileSides - 1}} {
+		var center [3]float64
+		for _, p := range foot.ring {
+			center = arcAdd3(center, arcScale3(p, 1.0/float64(profileSides)))
+		}
+		for j := range profileSides {
+			ab.deepIce.AddTriFlat(center, foot.ring[j], foot.ring[(j+foot.step)%profileSides])
 		}
 	}
 
@@ -1850,22 +1864,38 @@ func arcBuildSnowPine(ab *arcBuilders, w, d, h, snow float64, rng *arcRNG) {
 			ab.spruceNeedles.AddQuadFlat(botRing[j], botRing[i], topRing[i], topRing[j])
 			ab.spruceNeedles.AddTriFlat(cBot, botRing[i], botRing[j])
 		}
+		// Flat top of a tier, which a tier above covers and the spire tip leaves open.
+		addTop := func(b *arcMeshBuilder, ring [][3]float64) {
+			for i := 1; i < pts-1; i++ {
+				b.AddTriFlat(ring[0], ring[i+1], ring[i])
+			}
+		}
+		addTop(&ab.spruceNeedles, topRing)
 
 		// Heavy snow blanket perched on the upper surface of the drooping boughs.
 		if snow > 0.01 {
 			snowT := (0.04 + 0.14*snow) * (h / 5.2)
 			sBot := make([][3]float64, pts)
 			sTop := make([][3]float64, pts)
+			sFoot := make([][3]float64, pts)
 			sScale := 0.80 + 0.22*snow
 			for i := range pts {
+				// The rim of the snow comes down on the boughs right below it, a little into them, so that their tips stay green; thick snow reaches over the tips and curls in to them.
+				tip := math.Hypot(botRing[i][0], botRing[i][2])
+				in := max(0, (1-sScale)/(1-rInner/tip))
+				sFoot[i] = arcAdd3(botRing[i], arcScale3(arcSub3(topRing[i], botRing[i]), in))
+				if in > 0 {
+					sFoot[i][1] -= snowT * 0.2
+				}
 				sBot[i] = [3]float64{botRing[i][0] * sScale, botRing[i][1] + snowT*0.72, botRing[i][2] * sScale}
 				sTop[i] = [3]float64{topRing[i][0] * 1.05, topRing[i][1] + snowT, topRing[i][2] * 1.05}
 			}
 			for i := range pts {
 				j := (i + 1) % pts
 				ab.packedSnow.AddQuadFlat(sBot[j], sBot[i], sTop[i], sTop[j])
-				ab.packedSnow.AddQuadFlat(botRing[i], botRing[j], sBot[j], sBot[i])
+				ab.packedSnow.AddQuadFlat(sFoot[j], sFoot[i], sBot[i], sBot[j])
 			}
+			addTop(&ab.packedSnow, sTop)
 		}
 	}
 

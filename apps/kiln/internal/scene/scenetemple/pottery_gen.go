@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -876,6 +877,13 @@ func (b *ptryMeshBuilder) AddLathe(cx, y0, cz float64, profile [][2]float64, seg
 	}
 }
 
+// AddFacets adds a lathed profile whose edges stay sharp, as of the thin inner side and rim of sheet metal.
+func (b *ptryMeshBuilder) AddFacets(cx, y0, cz float64, profile [][2]float64, segs int) {
+	for i := range len(profile) - 1 {
+		b.AddLathe(cx, y0, cz, profile[i:i+2], segs, false, false)
+	}
+}
+
 func (b *ptryMeshBuilder) AddSphere(center [3]float64, rx, ry, rz float64, stacks, slices int) {
 	if stacks < 3 || slices < 4 {
 		return
@@ -1218,7 +1226,7 @@ func BuildPottery(opts PotteryOptions) (*scenemodel.Built, PotteryReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1325,6 +1333,7 @@ func ptryAddStudioLamp(bs *ptryBuilderSet, mount, head [3]float64, shadeR float6
 		{0.022, 0.005},
 	}
 	bs.castIron.AddLathe(head[0], head[1], head[2], shadeProf, 16, false, true)
+	bs.castIron.AddFacets(head[0], head[1], head[2], [][2]float64{{0, -0.012}, {shadeR * 0.36, -0.020}, {shadeR * 0.80, -0.058}, {shadeR * 0.94, -0.095}, {shadeR, -0.095}}, 16)
 	// Warm emissive bulb recessed inside the shade.
 	bs.coilGlow.AddSphere([3]float64{head[0], head[1] - 0.068, head[2]}, shadeR*0.32, shadeR*0.38, shadeR*0.32, 8, 12)
 }
@@ -1361,7 +1370,7 @@ func ptryAddVase(b *ptryMeshBuilder, cx, y0, cz, scale float64, segs int) {
 		{0.046 * scale, 0.365 * scale},
 		{0.034 * scale, 0.325 * scale},
 	}
-	b.AddLathe(cx, y0, cz, prof, segs, true, false)
+	b.AddLathe(cx, y0, cz, prof, segs, true, true)
 }
 
 // ptryAddBowl builds a wide lathe-turned ceramic tea/mixing bowl with a recessed
@@ -1424,7 +1433,7 @@ func ptryAddAmphora(b *ptryMeshBuilder, cx, y0, cz, scale, yaw float64, segs int
 		{0.066 * scale, 0.620 * scale},
 		{0.046 * scale, 0.565 * scale},
 	}
-	b.AddLathe(cx, y0, cz, prof, segs, true, false)
+	b.AddLathe(cx, y0, cz, prof, segs, true, true)
 
 	// Twin arched handles on opposite sides rotated by yaw.
 	for _, side := range []float64{-1, 1} {
@@ -1456,6 +1465,7 @@ func ptryAddPitcher(b *ptryMeshBuilder, cx, y0, cz, scale, yaw float64, segs int
 		{0.054 * scale, 0.275 * scale},
 	}
 	b.AddLathe(cx, y0, cz, prof, segs, true, false)
+	b.AddFacets(cx, y0, cz, [][2]float64{{0.054 * scale, 0.275 * scale}, {0.046 * scale, 0.225 * scale}, {0, 0.225 * scale}}, segs)
 
 	// Loop handle on +X side.
 	hPts := [][3]float64{
@@ -1737,6 +1747,7 @@ func ptryBuildCeramicKiln(bs *ptryBuilderSet, w, d, h float64, rng *ptryRNG) {
 	// Overhead brushed-steel kiln exhaust vent hood supported by twin rear steel uprights.
 	hoodY := h - 0.28
 	bs.steel.AddCylinder(0, hoodY, 0, bodyR*0.92, 0.14, 0.22, segs, false, true)
+	bs.steel.AddFacets(0, hoodY, 0, [][2]float64{{0, 0.212}, {0.132, 0.212}, {bodyR*0.92 - 0.008, 0}, {bodyR * 0.92, 0}}, segs)
 	bs.steel.AddCylinder(0, hoodY+0.22, 0, 0.14, 0.14, h-(hoodY+0.22), 14, false, true)
 	bs.castIron.AddCylinder(-bodyR*0.78, 0, hingeZ-0.08, 0.024, 0.024, hoodY+0.04, 10, true, true)
 	bs.castIron.AddCylinder(bodyR*0.78, 0, hingeZ-0.08, 0.024, 0.024, hoodY+0.04, 10, true, true)
@@ -2013,6 +2024,7 @@ func ptryBuildGlazeBuckets(bs *ptryBuilderSet, w, d, h float64, rng *ptryRNG) {
 		if ps.hasSieve {
 			// Brushed-steel glaze mesh sieve resting atop the cobalt bucket.
 			bs.steel.AddCylinder(px, deckY+pailH, pz, rTop*0.78, rTop*0.86, 0.085, 18, false, false)
+			bs.steel.AddFacets(px, deckY+pailH, pz, [][2]float64{{rTop * 0.86, 0.085}, {rTop*0.86 - 0.004, 0.085}, {rTop*0.78 - 0.004, 0}, {rTop * 0.78, 0}}, 18)
 			bs.steel.AddCylinder(px, deckY+pailH+0.008, pz, rTop*0.76, rTop*0.76, 0.006, 16, true, true)
 			bs.pine.AddBox(px-rTop*1.18, deckY+pailH-0.014, pz-0.022, px+rTop*1.18, deckY+pailH, pz+0.022)
 		}
@@ -2258,6 +2270,7 @@ func ptryBuildPotteryStudio(bs *ptryBuilderSet, w, d, h float64, rng *ptryRNG) {
 			{0.025, 0.01},
 		}
 		bs.castIron.AddLathe(lx, h-0.74, -hd+0.56, shadeProf, 16, false, true)
+		bs.castIron.AddFacets(lx, h-0.74, -hd+0.56, [][2]float64{{0, -0.022}, {0.052, -0.026}, {0.151, -0.084}, {0.19, -0.14}, {0.20, -0.14}}, 16)
 		bs.coilGlow.AddSphere([3]float64{lx, h - 0.82, -hd + 0.56}, 0.065, 0.075, 0.065, 8, 12)
 	}
 

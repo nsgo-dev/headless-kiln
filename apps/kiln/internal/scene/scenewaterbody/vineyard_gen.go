@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -913,6 +914,18 @@ func (b *vnydMeshBuilder) AddLathe(cx, y0, cz float64, profile [][2]float64, seg
 			}
 			continue
 		}
+		if dh < 0 {
+			// A step down is the inside of a wall, so it faces the axis.
+			firstVert, firstIdx := len(b.Nrm), len(b.Idx)
+			b.AddCylinder(cx, y0+h1, cz, r1, r0, -dh, segs, false, false)
+			for i := firstVert; i < len(b.Nrm); i++ {
+				b.Nrm[i] = b.Nrm[i].Scale(-1)
+			}
+			for i := firstIdx; i+2 < len(b.Idx); i += 3 {
+				b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+			}
+			continue
+		}
 		b.AddCylinder(cx, y0+h0, cz, r0, r1, dh, segs, false, false)
 	}
 	if capBot && profile[0][0] > 1e-6 {
@@ -1181,7 +1194,7 @@ func BuildVineyard(opts VineyardOptions) (*scenemodel.Built, VineyardReport, err
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1402,7 +1415,7 @@ func vnydAddWineBottle(bs *vnydBuilderSet, baseCenter [3]float64, scale float64)
 	bs.glass.AddLathe(cx, y0, cz, profile, 10, true, true)
 	// Cork stopper & cream paper estate label band.
 	bs.linen.AddCylinder(cx, y0+h*0.98, cz, r*0.26, r*0.29, h*0.07, 8, true, true)
-	bs.linen.AddCylinder(cx, y0+h*0.20, cz, r*1.03, r*1.03, h*0.24, 10, false, false)
+	bs.linen.AddLathe(cx, y0+h*0.20, cz, [][2]float64{{r * 0.98, 0}, {r * 1.03, 0}, {r * 1.03, h * 0.24}, {r * 0.98, h * 0.24}, {r * 0.98, 0}}, 10, false, false)
 }
 
 // vnydAddWineBarrel builds a banded oak wine cask resting horizontally along

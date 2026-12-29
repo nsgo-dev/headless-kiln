@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1160,7 +1161,7 @@ func BuildSubmarine(opts SubmarineOptions) (*scenemodel.Built, SubmarineReport, 
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1627,7 +1628,9 @@ func submBuildSonarDesk(bs *submBuilderSet, w, d, h float64, rng *submRNG) {
 	ppiX, ppiY, ppiZ := -0.34, 1.38, 0.09
 	ppiR := 0.34
 	// Glare hood cylinder around the circular CRT.
+	from := len(bs.darkSteel.Idx)
 	bs.darkSteel.AddCylinderBetween([3]float64{ppiX, ppiY, ppiZ - 0.04}, [3]float64{ppiX, ppiY, ppiZ + 0.16}, ppiR+0.04, ppiR+0.02, 24, false, false)
+	authorwinding.Thicken(&bs.darkSteel.Pos, &bs.darkSteel.Nrm, &bs.darkSteel.Uv, &bs.darkSteel.Idx, from, 0.015)
 	bs.brass.AddTorus([3]float64{ppiX, ppiY, ppiZ + 0.02}, ppiR+0.01, 0.024, 24, 6, math.Pi*0.5, 0, 0)
 	// Glowing green phosphor CRT screen & tinted glass dome cover.
 	bs.sonarCRT.AddCylinderBetween([3]float64{ppiX, ppiY, ppiZ - 0.02}, [3]float64{ppiX, ppiY, ppiZ + 0.02}, ppiR-0.02, ppiR-0.02, 24, true, true)

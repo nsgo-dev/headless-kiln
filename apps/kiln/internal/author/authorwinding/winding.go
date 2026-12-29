@@ -187,25 +187,7 @@ const (
 
 // neighbours returns for each edge of each triangle twice the number of the triangle on its other side, plus one when the two are wound opposite ways. Vertices at the same place count as one. Where more than two triangles share an edge they pair up in the order they were made, unless pairs is set, which leaves such an edge without neighbours.
 func neighbours(positions []math3d.Vec3, indices []uint32, pairs bool) []int32 {
-	lo, hi := math3d.Vec3{}, math3d.Vec3{}
-	for i, p := range positions {
-		if i == 0 {
-			lo, hi = p, p
-		}
-		lo, hi = lo.Min(p), hi.Max(p)
-	}
-	cell := max(float64(hi.Sub(lo).Len())*1e-5, 1e-9)
-	places := make(map[[3]int64]int32, len(positions))
-	place := make([]int32, len(positions))
-	for i, p := range positions {
-		k := [3]int64{int64(math.Round(float64(p.X) / cell)), int64(math.Round(float64(p.Y) / cell)), int64(math.Round(float64(p.Z) / cell))}
-		id, ok := places[k]
-		if !ok {
-			id = int32(len(places))
-			places[k] = id
-		}
-		place[i] = id
-	}
+	place := places(positions)
 	type side struct {
 		at    int32 // offset in indices
 		forth bool  // runs along the edge from its lower to its higher vertex
@@ -254,4 +236,28 @@ func neighbours(positions []math3d.Vec3, indices []uint32, pairs bool) []int32 {
 		}
 	}
 	return beside
+}
+
+// places numbers the places of the vertices, so that vertices at the same place have the same number.
+func places(positions []math3d.Vec3) []int32 {
+	lo, hi := math3d.Vec3{}, math3d.Vec3{}
+	for i, p := range positions {
+		if i == 0 {
+			lo, hi = p, p
+		}
+		lo, hi = lo.Min(p), hi.Max(p)
+	}
+	cell := max(float64(hi.Sub(lo).Len())*1e-5, 1e-9)
+	numbers := make(map[[3]int64]int32, len(positions))
+	place := make([]int32, len(positions))
+	for i, p := range positions {
+		k := [3]int64{int64(math.Round(float64(p.X) / cell)), int64(math.Round(float64(p.Y) / cell)), int64(math.Round(float64(p.Z) / cell))}
+		id, ok := numbers[k]
+		if !ok {
+			id = int32(len(numbers))
+			numbers[k] = id
+		}
+		place[i] = id
+	}
+	return place
 }

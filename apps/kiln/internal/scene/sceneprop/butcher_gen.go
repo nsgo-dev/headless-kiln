@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -958,6 +959,7 @@ func btchAddPendantLamp(bs *btchBuilderSet, topAnchor [3]float64, dropLen, shade
 		{0.030, 0.092},
 	}
 	bs.forged.AddLathe(x, yShade, z, shadeProf, 16)
+	bs.forged.AddLathe(x, yShade, z, [][2]float64{{0.022, 0.086}, {shadeR * 0.54, 0.063}, {shadeR * 0.90, 0.012}, {shadeR * 0.95, 0}, {shadeR, 0}}, 16)
 	bs.brass.AddTorus([3]float64{x, yShade + 0.006, z}, shadeR*0.99, 0.007, 18, 6, 0, 0, 0)
 	// Warm glowing bulb.
 	bs.glow.AddSphere([3]float64{x, yShade + 0.012, z}, shadeR*0.24, shadeR*0.30, shadeR*0.24, 6, 10)
@@ -1204,7 +1206,7 @@ func BuildButcher(opts ButcherOptions) (*scenemodel.Built, ButcherReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1593,12 +1595,14 @@ func btchBuildBrassScale(bs *btchBuilderSet, w, d, h float64, rng *btchRNG) {
 		}
 		// Concave brass weighing dish pan.
 		panProf := [][2]float64{
-			{0.001, -0.016},
+			{0, -0.016},
 			{panR * 0.65, -0.012},
 			{panR, 0.014},
 			{panR * 1.04, 0.018},
 		}
 		bs.brass.AddLathe(endX, panY, 0, panProf, 18)
+		// Its upper side, a sheet thickness above.
+		bs.brass.AddLathe(endX, panY, 0, [][2]float64{{panR * 1.04, 0.018}, {panR * 0.99, 0.0165}, {panR * 0.64, -0.009}, {0, -0.013}}, 18)
 		bs.brass.AddTorus([3]float64{endX, panY + 0.016, 0}, panR*1.02, 0.005, 18, 6, 0, 0, 0)
 
 		if side < 0 {

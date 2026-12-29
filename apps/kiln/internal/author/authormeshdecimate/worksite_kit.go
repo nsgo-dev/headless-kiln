@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -916,7 +917,7 @@ func BuildWorksiteKit(opts WorksiteOptions) (*scenemodel.Built, WorksiteReport, 
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.pos, sl.builder.nrm, sl.builder.idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1235,7 +1236,9 @@ func wrksBuildCementMixer(bs *wrksBuilderSet, w, d, h float64, rng *wrksRNG) {
 		[3]float64{0, drumMid[1] + 0.04*dirY, drumMid[2] + 0.04*dirZ},
 		0.465, 0.465, 20, true, true,
 	)
+	from := len(bs.yellowPaint.idx)
 	bs.yellowPaint.AddCylinderBetween(drumMid, drumNeck, 0.44, 0.30, 20, false, false)
+	authorwinding.Thicken(&bs.yellowPaint.pos, &bs.yellowPaint.nrm, &bs.yellowPaint.uv, &bs.yellowPaint.idx, from, 0.02)
 	bs.galvSteel.addHollowPipeBetween(drumNeck, drumMouth, 0.31, 0.26, 20)
 
 	// Concrete residue patch inside the mouth rim.

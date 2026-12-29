@@ -566,60 +566,77 @@ var mirroredOnPurpose = map[string]string{
 	"weather": "the scrollUV rates it reports are along its U and V, and both sides of its sheets and cards are seen",
 }
 
-// TestKitsReadUnmirrored makes every kit in every style and looks in all its models for faces that show a texture mirrored, as TestMeshFaces does in meshes.
+// openGround are the kits whose models are pieces of ground without an underside, which a viewer beside them sees the back faces of.
+var openGround = map[string]bool{"biome": true, "planet": true}
+
+// facingFaults lists the triangles of a kit's model that have no area, the materials wound against their normals and those whose back faces a viewer sees, as TestMeshFaces does for a mesh.
+func (m *facingModel) facingFaults(name string, open bool) (faults []string) {
+	if flat := m.flatTriangles(); flat > 0 {
+		faults = append(faults, fmt.Sprintf("%s: %d triangles have no area", name, flat))
+	}
+	area, against := m.facingAgainstNormals()
+	samples, holes := 1, make([]int, len(m.materials))
+	if !open {
+		samples, holes = m.facingHoles(facingViews)
+	}
+	for i, mat := range m.materials {
+		if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided {
+			faults = append(faults, fmt.Sprintf("%s: %.1f%% of %s is wound against its normals", name, 100*part, mat.name))
+		}
+		if part := float64(holes[i]) / float64(samples); part > 0.003 {
+			faults = append(faults, fmt.Sprintf("%s: a viewer looks at back faces of %s in %.1f%% of the model", name, mat.name, 100*part))
+		}
+	}
+	return faults
+}
+
+// TestKitsReadUnmirrored makes every kit in every style and looks in all its models for faces that show a texture mirrored and for those that facingFaults lists, as TestMeshFaces does in meshes. Each kit is a subtest.
 func TestKitsReadUnmirrored(t *testing.T) {
-	var mu sync.Mutex
-	made := map[string]int{}
-	kits := make(chan styledMesh)
-	var wg sync.WaitGroup
-	dir := t.TempDir()
-	for w := range runtime.GOMAXPROCS(0) {
-		wg.Go(func() {
-			for s := range kits {
-				out := filepath.Join(dir, fmt.Sprintf("%d", w))
-				if err := os.RemoveAll(out); err != nil {
-					t.Error(err)
-				}
+	kits := map[string][]styledMesh{}
+	for _, s := range styledKinds(cligen.Kit) {
+		kits[s.kind] = append(kits[s.kind], s)
+	}
+	for kind, styles := range kits {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			dir, made := t.TempDir(), 0
+			for i, s := range styles {
+				out := filepath.Join(dir, strconv.Itoa(i))
 				// A kit writes one model, or with -out-dir a directory of them.
 				code, _, _ := clitest1.RunCapture(t, append(s.command(), "-o", filepath.Join(out, "kit.glb"))...)
 				if code != clicore.ExitOK {
 					code, _, _ = clitest1.RunCapture(t, append(s.command(), "-out-dir", out)...)
 				}
-				mirrored, models := 0, 0
+				if code != clicore.ExitOK {
+					continue // help texts also name things that are not styles
+				}
 				err := filepath.WalkDir(out, func(path string, d os.DirEntry, err error) error {
 					if err != nil || filepath.Ext(path) != ".glb" {
 						return err
 					}
 					m, err := loadFacingModel(path)
-					if err == nil {
-						models++
-						mirrored += m.mirrored
-					}
-					return err
-				})
-				mu.Lock()
-				made[s.kind] += 0 // help texts also name things that are not styles
-				if code == clicore.ExitOK {
 					if err != nil {
-						t.Errorf("%s: %v", s, err)
+						return err
 					}
-					made[s.kind] += models
-					if mirrored > 0 {
-						t.Errorf("%s: %d triangles show a texture mirrored", s, mirrored)
+					made++
+					if m.mirrored > 0 {
+						t.Errorf("%s: %s: %d triangles show a texture mirrored", s, filepath.Base(path), m.mirrored)
 					}
+					for _, f := range m.facingFaults(filepath.Base(path), facingRooms[kind] || openGround[kind]) {
+						t.Errorf("%s: %s", s, f)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Errorf("%s: %v", s, err)
 				}
-				mu.Unlock()
+				if err := os.RemoveAll(out); err != nil {
+					t.Error(err)
+				}
+			}
+			if made == 0 {
+				t.Errorf("no style of %s could be made", kind)
 			}
 		})
-	}
-	for _, s := range styledKinds(cligen.Kit) {
-		kits <- s
-	}
-	close(kits)
-	wg.Wait()
-	for kind, n := range made {
-		if n == 0 {
-			t.Errorf("no style of %s could be made", kind)
-		}
 	}
 }

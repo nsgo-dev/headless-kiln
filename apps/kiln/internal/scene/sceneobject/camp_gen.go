@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
@@ -427,6 +428,33 @@ func (b *CampMeshBuilder) AddThickQuad(p0, p1, p2, p3 [3]float64, thickness floa
 	addRim(b3, b0, f0, f3)
 }
 
+// addThickTri extrudes a triangle along its normal by thickness, emitting front, back, and 3 side rims.
+func (b *CampMeshBuilder) addThickTri(p0, p1, p2 [3]float64, thickness float64) {
+	n, l := CampNorm(CampCross(
+		[3]float64{p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]},
+		[3]float64{p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]},
+	))
+	if l <= 1e-9 {
+		return
+	}
+	var front, back [3][3]float64
+	for i, p := range [3][3]float64{p0, p1, p2} {
+		for k := range 3 {
+			front[i][k] = p[k] + n[k]*thickness*0.5
+			back[i][k] = p[k] - n[k]*thickness*0.5
+		}
+	}
+	b.AddTri(front[0], front[1], front[2], n)
+	b.AddTri(back[2], back[1], back[0], [3]float64{-n[0], -n[1], -n[2]})
+	for i := range 3 {
+		j := (i + 1) % 3
+		edge := [3]float64{front[j][0] - front[i][0], front[j][1] - front[i][1], front[j][2] - front[i][2]}
+		if rim, rl := CampNorm(CampCross(edge, n)); rl > 1e-9 {
+			b.AddQuad(back[i], back[j], front[j], front[i], rim)
+		}
+	}
+}
+
 // addFacetedStone emits a low-poly organic river stone or ember chunk centered at center
 // with semi-axes (rx, ry, rz) and deterministic radial jitter, using exact outward face normals.
 func (b *CampMeshBuilder) addFacetedStone(center [3]float64, rx, ry, rz float64, segsU, segsV int, jitter float64, rng *sceneprop.PropRNG) {
@@ -714,7 +742,7 @@ func BuildCamp(spec CampSpec) (*sceneclothedit1.Scene, CampStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, CampStats{}, fmt.Errorf("scene: camp %s %s tangents: %w", norm.piece, sl.name, err)
@@ -887,11 +915,10 @@ func buildCampTent(cb *campBuilders, style string, s float64, rng *sceneprop.Pro
 	}
 
 	// Closed rear gable canvas wall (-Z).
-	cb.canvas.AddThickQuad(
+	cb.canvas.addThickTri(
 		[3]float64{-halfW, wallH, -halfL},
 		[3]float64{0, ridgeH, -halfL},
 		[3]float64{halfW, wallH, -halfL},
-		[3]float64{0, wallH, -halfL},
 		canvasT,
 	)
 	if wallH > 0.01 {
@@ -906,20 +933,13 @@ func buildCampTent(cb *campBuilders, style string, s float64, rng *sceneprop.Pro
 
 	// Open front entry flaps folded outward & tied back on left and right (+Z).
 	flapOpenX := halfW * 0.42
-	cb.canvas.AddThickQuad(
-		[3]float64{-halfW, wallH, halfL},
-		[3]float64{-flapOpenX, ridgeH * 0.56, halfL + 0.18*s},
-		[3]float64{0, ridgeH, halfL},
-		[3]float64{-halfW * 0.72, wallH + 0.04*s, halfL + 0.22*s},
-		canvasT*0.9,
-	)
-	cb.canvas.AddThickQuad(
-		[3]float64{0, ridgeH, halfL},
-		[3]float64{flapOpenX, ridgeH * 0.56, halfL + 0.18*s},
-		[3]float64{halfW, wallH, halfL},
-		[3]float64{halfW * 0.72, wallH + 0.04*s, halfL + 0.22*s},
-		canvasT*0.9,
-	)
+	for _, sx := range []float64{-1, 1} {
+		// Each flap is folded along the line from the eave to the ridge, so its two leaves are separate sheets that face opposite ways.
+		eave := [3]float64{sx * halfW, wallH, halfL}
+		ridge := [3]float64{0, ridgeH, halfL}
+		cb.canvas.addThickTri(eave, [3]float64{sx * flapOpenX, ridgeH * 0.56, halfL + 0.18*s}, ridge, canvasT*0.9)
+		cb.canvas.addThickTri(eave, ridge, [3]float64{sx * halfW * 0.72, wallH + 0.04*s, halfL + 0.22*s}, canvasT*0.9)
+	}
 	// Leather tie-back straps holding entry flaps open.
 	for _, sx := range []float64{-1, 1} {
 		cb.leather.AddTube(

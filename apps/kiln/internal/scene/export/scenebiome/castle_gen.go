@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1003,6 +1004,21 @@ func cstlBuildHeraldicBanner(cb *cstlBuilders, w, d, h float64, rng *cstlRNG) {
 			p11b := [3]float64{x11, y11, z11 - thick*0.5}
 			p01b := [3]float64{x01, y01, z01 - thick*0.5}
 			cb.velvetFabric.AddQuad(p00b, p10b, p11b, p01b, cstlScale3(nF, -1))
+
+			// Edges of the cloth.
+			if r == 0 {
+				cb.velvetFabric.AddQuad(p00f, p10f, p10b, p00b, [3]float64{0, 1, 0})
+			}
+			if r == rows-1 {
+				hem := cstlCross3(cstlSub3(p01b, p01f), cstlSub3(p11f, p01f))
+				cb.velvetFabric.AddQuad(p01f, p01b, p11b, p11f, hem)
+			}
+			if c == 0 {
+				cb.velvetFabric.AddQuad(p00b, p01b, p01f, p00f, [3]float64{-1, 0, 0})
+			}
+			if c == cols-1 {
+				cb.velvetFabric.AddQuad(p10f, p11f, p11b, p10b, [3]float64{1, 0, 0})
+			}
 		}
 	}
 
@@ -1616,7 +1632,7 @@ func BuildCastle(opts CastleOptions) (*scenemodel.Built, CastleReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, CastleReport{}, fmt.Errorf("scene: castle %s %s tangents: %w", norm.preset, sl.name, err)

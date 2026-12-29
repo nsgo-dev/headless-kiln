@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -892,7 +893,7 @@ func BuildLoot(spec LootSpec) (*sceneclothedit1.Scene, LootStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, LootStats{}, fmt.Errorf("scene: loot %s %s tangents: %w", norm.assetType, sl.name, err)
@@ -1156,6 +1157,7 @@ func lootAddArchedLid(dst *lootBuilders, hw, hd, baseH, lidH float64, addClasp b
 	bandT := 0.016
 	bandW := max(0.045, hw*0.11)
 	plankT := 0.036
+	capT := 0.014 // of the end caps, whose lower edge the rim covers
 
 	// Arched timber slats along the barrel-vault profile.
 	for i := range archSegs {
@@ -1177,9 +1179,9 @@ func lootAddArchedLid(dst *lootBuilders, hw, hd, baseH, lidH float64, addClasp b
 			nz /= nLen
 		}
 
-		// Inner offset for hollow arched lid thickness.
-		iz0, iy0 := z0-nz*plankT, y0-ny*plankT
-		iz1, iy1 := z1-nz*plankT, y1-ny*plankT
+		// Inner profile, a plank's thickness in from the outer one.
+		iz0, iy0 := z0+math.Cos(a0)*plankT, y0-math.Sin(a0)*plankT
+		iz1, iy1 := z1+math.Cos(a1)*plankT, y1-math.Sin(a1)*plankT
 
 		// Outer face.
 		dst.agedOak.AddQuad(
@@ -1210,6 +1212,16 @@ func lootAddArchedLid(dst *lootBuilders, hw, hd, baseH, lidH float64, addClasp b
 			[3]float64{-hw, y0, z0},
 			[3]float64{-1, 0, 0},
 		)
+		// Inner sides of the end caps, which an open lid shows.
+		for _, side := range []float64{-1, 1} {
+			x := side * (hw - capT)
+			dst.darkTimber.AddTri(
+				[3]float64{x, baseH, 0},
+				[3]float64{x, iy0, iz0},
+				[3]float64{x, iy1, iz1},
+				[3]float64{-side, 0, 0},
+			)
+		}
 
 		// Raised metal trim straps arching over the lid (left, center, right).
 		strapXs := []float64{-hw + bandW*0.55, 0, hw - bandW*0.55}
@@ -1240,6 +1252,18 @@ func lootAddArchedLid(dst *lootBuilders, hw, hd, baseH, lidH float64, addClasp b
 				[3]float64{-1, 0, 0},
 			)
 		}
+	}
+
+	// Lower edges of the slats at the front and back.
+	for _, side := range []float64{-1, 1} {
+		z0, z1 := side*(hd-plankT), side*hd
+		dst.agedOak.AddQuad(
+			[3]float64{-hw, baseH, z0},
+			[3]float64{hw, baseH, z0},
+			[3]float64{hw, baseH, z1},
+			[3]float64{-hw, baseH, z1},
+			[3]float64{0, -1, 0},
+		)
 	}
 
 	// Lower lid rim molding frame.

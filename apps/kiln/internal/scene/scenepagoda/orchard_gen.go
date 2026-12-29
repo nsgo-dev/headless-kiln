@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -847,6 +848,7 @@ func orchAddHoneyPot(bs *orchBuilderSet, cx, yBase, cz, scale, yaw float64) {
 		{0.12 * scale, 0.40 * scale},
 	}
 	bs.terracotta.AddLathe(cx, yBase, cz, profile, 12, true, false)
+	bs.terracotta.AddLathe(cx, yBase, cz, [][2]float64{{0.12 * scale, 0.40 * scale}, {0.107 * scale, 0.40 * scale}, {0.106 * scale, 0.33 * scale}, {0, 0.33 * scale}}, 12, false, false)
 	// Golden honey surface inside rim.
 	bs.honeyAmber.AddCylinderBetween(
 		[3]float64{cx, yBase + 0.34*scale, cz},
@@ -881,6 +883,8 @@ func orchAddBarrel(bs *orchBuilderSet, cx, yBase, cz, rMid, height float64, open
 		bs.wroughtIron.AddTorusArc([3]float64{cx, hy, cz}, hr, 0.013, 0, 2*math.Pi, 16, 6, 0, 0, 0)
 	}
 	if openCider {
+		// Inside of the staves and the bottom.
+		bs.oakTimber.AddLathe(cx, yBase, cz, [][2]float64{{rEnd, height}, {rEnd * 0.93, height}, {rEnd * 0.93, height * 0.08}, {0, height * 0.08}}, 14, false, false)
 		// Recessed liquid surface of pressed amber cider.
 		bs.honeyAmber.AddCylinderBetween(
 			[3]float64{cx, yBase + height*0.85, cz},
@@ -1013,6 +1017,9 @@ func orchAddWickerBasket(bs *orchBuilderSet, cx, yBase, cz, rBot, rTop, height, 
 		bs.strawWicker.AddTorusArc([3]float64{lidCenter[0], lidCenter[1] + 0.030, lidCenter[2]}, 0.055, 0.015, 0, math.Pi, 8, 5, 0, yaw, 0)
 		return
 	}
+
+	// Inside of the weave and the bottom.
+	bs.strawWicker.AddLathe(cx, yBase, cz, [][2]float64{{rTop, height}, {rTop - 0.016, height}, {rBot - 0.016, 0.016}, {0, 0.016}}, 14, false, false)
 
 	// Heaped fruit inside the open basket.
 	fruitR := rTop * 0.24
@@ -1653,6 +1660,7 @@ func orchBuildStoneWell(bs *orchBuilderSet, ox, oz, yaw, width, depth, height fl
 	bCenter := [3]float64{ropeBot[0], bucketY, ropeBot[2]}
 	bucketH := 0.26
 	bs.oakTimber.AddCylinderBetween(bCenter, [3]float64{bCenter[0], bCenter[1] + bucketH, bCenter[2]}, 0.11, 0.145, 12, true, false)
+	bs.oakTimber.AddLathe(bCenter[0], bCenter[1], bCenter[2], [][2]float64{{0.145, bucketH}, {0.133, bucketH}, {0.098, 0.012}, {0, 0.012}}, 12, false, false)
 	bs.wellWater.AddCylinderBetween(
 		[3]float64{bCenter[0], bCenter[1] + bucketH*0.72, bCenter[2]},
 		[3]float64{bCenter[0], bCenter[1] + bucketH*0.76, bCenter[2]},
@@ -1977,7 +1985,7 @@ func BuildOrchard(opts OrchardOptions) (*scenemodel.Built, OrchardReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

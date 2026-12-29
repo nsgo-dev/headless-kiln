@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -640,6 +641,18 @@ func (b *apryMeshBuilder) AddCylinder(cx, y0, cz, rBot, rTop, h float64, segs in
 	}
 }
 
+// AddInside adds the inside of an open vessel or band from y0 up: its wall, which faces the axis, and with floor its bottom.
+func (b *apryMeshBuilder) AddInside(cx, y0, cz, rBot, rTop, height float64, segs int, floor bool) {
+	firstVert, firstIdx := len(b.Nrm), len(b.Idx)
+	b.AddCylinder(cx, y0, cz, rBot, rTop, height, segs, floor, false)
+	for i := firstVert; i < len(b.Nrm); i++ {
+		b.Nrm[i] = b.Nrm[i].Scale(-1)
+	}
+	for i := firstIdx; i+2 < len(b.Idx); i += 3 {
+		b.Idx[i+1], b.Idx[i+2] = b.Idx[i+2], b.Idx[i+1]
+	}
+}
+
 func (b *apryMeshBuilder) AddCylinderBetween(a, c [3]float64, rA, rC float64, segs int, capA, capC bool) {
 	dir := apryVecSub(c, a)
 	length := apryVecLen(dir)
@@ -930,6 +943,7 @@ func apryAddHoneyJar(bs *apryBuilderSet, baseCenter [3]float64, r, h float64) {
 	bs.galv.AddCylinder(x, y0+bodyH+neckH, z, r*0.80, r*0.78, lidH, 12, true, true)
 	// Cream/wood label wrap band around mid-jar.
 	bs.hiveWood.AddCylinder(x, y0+bodyH*0.28, z, r*1.015, r*1.01, bodyH*0.36, 12, false, false)
+	bs.hiveWood.AddInside(x, y0+bodyH*0.28, z, r*0.985, r*0.985, bodyH*0.36, 12, false)
 }
 
 // apryAddCombFrame builds a removable Langstroth wooden honeycomb frame filled with beeswax comb.
@@ -1179,7 +1193,7 @@ func BuildApiary(opts ApiaryOptions) (*scenemodel.Built, ApiaryReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1434,6 +1448,7 @@ func apryBuildHoneyExtractor(bs *apryBuilderSet, w, d, h float64, rng *apryRNG) 
 	// Stainless steel extractor drum + rolled upper/lower reinforcement beads + conical sump.
 	bs.steel.AddCylinder(0, legH-0.06, 0, drumR*0.26, drumR, 0.065, 20, true, false)
 	bs.steel.AddCylinder(0, legH, 0, drumR, drumR, drumH, 24, true, false)
+	bs.steel.AddInside(0, legH+0.005, 0, drumR-0.010, drumR-0.010, drumH-0.005, 24, true)
 	bs.steel.AddTorus([3]float64{0, drumTopY, 0}, drumR, 0.014, 24, 6, 0, 0, 0)
 	bs.galv.AddTorus([3]float64{0, legH + drumH*0.50, 0}, drumR+0.004, 0.008, 24, 6, 0, 0, 0)
 	// Side carry handles.

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
@@ -883,7 +884,7 @@ func BuildCrystal(spec CrystalSpec) (*sceneclothedit1.Scene, CrystalStats, error
 			Positions: sl.mesh.Pos,
 			Normals:   sl.mesh.Nrm,
 			UVs:       sl.mesh.Uv,
-			Indices:   sl.mesh.Idx,
+			Indices:   authorwinding.FaceOutward(sl.mesh.Pos, sl.mesh.Nrm, sl.mesh.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1106,19 +1107,19 @@ func crystBuildGeode(cb *crystBuilders, h float64, shards int, rng *crystRNG) {
 			sn := (s + 1) % segs
 			// Outer shell faces outward.
 			if r == 0 {
-				cb.basalt.addFlatTri(outer[0][0], outer[1][s], outer[1][sn])
-				cb.stone.addFlatTri(inner[0][0], inner[1][sn], inner[1][s])
+				cb.basalt.addFlatTri(outer[0][0], outer[1][sn], outer[1][s])
+				cb.stone.addFlatTri(inner[0][0], inner[1][s], inner[1][sn])
 			} else {
-				cb.basalt.addFlatQuad(outer[r][s], outer[r+1][s], outer[r+1][sn], outer[r][sn])
+				cb.basalt.addFlatQuad(outer[r][s], outer[r][sn], outer[r+1][sn], outer[r+1][s])
 				// Inner cavity faces inward.
-				cb.stone.addFlatQuad(inner[r][s], inner[r][sn], inner[r+1][sn], inner[r+1][s])
+				cb.stone.addFlatQuad(inner[r][s], inner[r+1][s], inner[r+1][sn], inner[r][sn])
 			}
 		}
 	}
 	// Exposed mineral crust rim connecting outer[rings] and inner[rings].
 	for s := 0; s < segs; s++ {
 		sn := (s + 1) % segs
-		cb.stone.addFlatQuad(outer[rings][s], inner[rings][s], inner[rings][sn], outer[rings][sn])
+		cb.stone.addFlatQuad(outer[rings][s], outer[rings][sn], inner[rings][sn], inner[rings][s])
 	}
 
 	// Populate dense mini crystal teeth pointing radially inward toward the cavity center.

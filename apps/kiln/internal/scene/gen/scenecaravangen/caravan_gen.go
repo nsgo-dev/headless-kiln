@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -562,6 +563,18 @@ func (b *crvnMeshBuilder) AddQuad(a, c, d, e [3]float64, uvScale float64) {
 	b.Idx = append(b.Idx, base, base+1, base+2, base, base+2, base+3)
 }
 
+// addSheetTri adds a triangle of cloth that is seen from both sides.
+func (b *crvnMeshBuilder) addSheetTri(a, c, d [3]float64, uvScale float64) {
+	b.AddTri(a, c, d, uvScale)
+	b.AddTri(d, c, a, uvScale)
+}
+
+// addSheetQuad adds a quad of cloth that is seen from both sides.
+func (b *crvnMeshBuilder) addSheetQuad(a, c, d, e [3]float64, uvScale float64) {
+	b.AddQuad(a, c, d, e, uvScale)
+	b.AddQuad(a, e, d, c, uvScale)
+}
+
 func (b *crvnMeshBuilder) AddBox(x0, y0, z0, x1, y1, z1 float64) {
 	if x1 < x0 {
 		x0, x1 = x1, x0
@@ -1048,6 +1061,9 @@ func crvnAddSpiceSack(bs *crvnBuilderSet, cx, y0, cz, scale float64, saffron boo
 		{r * 0.88, h * 0.88},
 		{r * 0.98, h * 0.95},
 		{r * 0.86, h},
+		// Inside of the collar, down to below the foot of the spice mound.
+		{r * 0.83, h * 0.84},
+		{0, h * 0.84},
 	}, 12, true, false)
 	// Twine tie belt.
 	bs.cedar.AddTorus([3]float64{cx, y0 + h*0.80, cz}, r*0.92, 0.012*scale, 12, 5, 0, 0, 0)
@@ -1355,7 +1371,7 @@ func BuildCaravan(opts CaravanOptions) (*scenemodel.Built, CaravanReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1551,7 +1567,7 @@ func crvnBuildSilkPavilion(bs *crvnBuilderSet, w, d, h float64, rng *crvnRNG) {
 				[3]float64{x1, eaveH, z1},
 				1.0,
 			)
-			bs.saffron.AddTri(
+			bs.saffron.addSheetTri(
 				[3]float64{x0, eaveH - drop*0.72, z0},
 				[3]float64{xm, eaveH - drop, zm},
 				[3]float64{x1, eaveH - drop*0.72, z1},
@@ -1676,7 +1692,7 @@ func crvnBuildSpiceCart(bs *crvnBuilderSet, w, d, h float64, rng *crvnRNG) {
 		if i%2 == 0 {
 			bs.silk.AddQuad(p00, p01, p11, p10, 1.0)
 		} else {
-			bs.saffron.AddQuad(p00, p01, p11, p10, 1.0)
+			bs.saffron.addSheetQuad(p00, p01, p11, p10, 1.0)
 		}
 	}
 	// Brass finials atop the 4 awning posts.
@@ -1792,6 +1808,12 @@ func crvnBuildRugLoom(bs *crvnBuilderSet, w, d, h float64, rng *crvnRNG) {
 		{0.19, 0.12},
 		{0.21, 0.24},
 		{0.19, 0.26},
+		// Inner wall and floor of the basket.
+		{0.176, 0.258},
+		{0.194, 0.235},
+		{0.174, 0.12},
+		{0.126, 0.018},
+		{0, 0.018},
 	}, 12, true, false)
 	bs.saffron.AddSphere([3]float64{bx - 0.05, 0.26, bz - 0.03}, 0.075, 0.065, 0.075, 5, 8)
 	bs.paprika.AddSphere([3]float64{bx + 0.06, 0.27, bz + 0.02}, 0.078, 0.068, 0.078, 5, 8)
@@ -1933,6 +1955,9 @@ func crvnBuildBrassBrazier(bs *crvnBuilderSet, w, d, h float64, rng *crvnRNG) {
 		{bowlR * 1.18, 0.25},
 		{bowlR * 1.12, 0.28},
 		{bowlR * 0.94, 0.24},
+		// Inner wall and floor of the basin, which holds the grate.
+		{bowlR * 0.86, 0.15},
+		{0, 0.15},
 	}, 18, true, false)
 
 	// Brass ring handles on left & right of brazier.
@@ -2004,8 +2029,22 @@ func crvnBuildCamelSaddleRack(bs *crvnBuilderSet, w, d, h float64, rng *crvnRNG)
 
 	// Draped woven kilim saddle blanket hanging over the ridge beam.
 	blW := hw * 1.48
-	bs.kilim.AddQuad([3]float64{-blW, ridgeY + 0.05, 0}, [3]float64{blW, ridgeY + 0.05, 0}, [3]float64{blW, ridgeY - 0.34, hd * 0.72}, [3]float64{-blW, ridgeY - 0.34, hd * 0.72}, 1.0)
-	bs.kilim.AddQuad([3]float64{blW, ridgeY + 0.05, 0}, [3]float64{-blW, ridgeY + 0.05, 0}, [3]float64{-blW, ridgeY - 0.34, -hd * 0.72}, [3]float64{blW, ridgeY - 0.34, -hd * 0.72}, 1.0)
+	// It lies flat over the beam and then hangs down on either side, clear of the beam and the legs; its underside lies blanketT below.
+	const blanketT = 0.012
+	drape := [][2]float64{{0, 0.05}, {0.03, 0.05}, {hd * 0.72, -0.34}} // distance from the ridge, height above it
+	for _, side := range []float64{-1, 1} {
+		at := func(x float64, k int, below float64) [3]float64 {
+			return [3]float64{x * side * blW, ridgeY + drape[k][1] - below, side * drape[k][0]}
+		}
+		for k := range len(drape) - 1 {
+			bs.kilim.AddQuad(at(-1, k, 0), at(-1, k+1, 0), at(1, k+1, 0), at(1, k, 0), 1.0)
+			bs.kilim.AddQuad(at(1, k, blanketT), at(1, k+1, blanketT), at(-1, k+1, blanketT), at(-1, k, blanketT), 1.0)
+			bs.kilim.AddQuad(at(1, k, 0), at(1, k+1, 0), at(1, k+1, blanketT), at(1, k, blanketT), 1.0)
+			bs.kilim.AddQuad(at(-1, k+1, 0), at(-1, k, 0), at(-1, k, blanketT), at(-1, k+1, blanketT), 1.0)
+		}
+		hem := len(drape) - 1
+		bs.kilim.AddQuad(at(-1, hem, 0), at(-1, hem, blanketT), at(1, hem, blanketT), at(1, hem, 0), 1.0)
+	}
 	// Saffron fringe edge strips.
 	bs.saffron.AddBox(-blW, ridgeY-0.37, hd*0.68, blW, ridgeY-0.32, hd*0.75)
 	bs.saffron.AddBox(-blW, ridgeY-0.37, -hd*0.75, blW, ridgeY-0.32, -hd*0.68)

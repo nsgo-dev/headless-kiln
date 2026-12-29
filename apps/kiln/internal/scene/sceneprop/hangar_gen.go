@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1164,7 +1165,7 @@ func BuildHangar(opts HangarOptions) (*scenemodel.Built, HangarReport, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1630,7 +1631,9 @@ func hngrBuildEngineStand(bs *hngrBuilderSet, w, d, h float64, rng *hngrRNG) {
 	engLen := engZ1 - engZ0
 
 	// Outer intake nacelle ring (brushed aircraft aluminum).
+	from := len(bs.aluminum.Idx)
 	bs.aluminum.AddCylinderBetween([3]float64{0, engY, engZ1 - engLen*0.36}, [3]float64{0, engY, engZ1}, engR, engR*0.97, 28, false, false)
+	authorwinding.Thicken(&bs.aluminum.Pos, &bs.aluminum.Nrm, &bs.aluminum.Uv, &bs.aluminum.Idx, from, 0.02)
 	bs.aluminum.AddTorus([3]float64{0, engY, engZ1}, engR*0.94, 0.055, 28, 10, math.Pi*0.5, 0, 0)
 	// Bypass fan casing & dark steel core compressor/combustor section.
 	bs.cladding.AddCylinderBetween([3]float64{0, engY, engZ0 + engLen*0.32}, [3]float64{0, engY, engZ1 - engLen*0.34}, engR*0.74, engR*0.92, 24, true, true)
@@ -1824,7 +1827,7 @@ func hngrBuildFuelBowser(bs *hngrBuilderSet, w, d, h float64, rng *hngrRNG) {
 	bs.aluminum.AddSphere([3]float64{0, tankY, tankZ1}, tankR, tankR, tankR*0.34, 8, 24)
 
 	// Crimson flammable hazard band & three saddle cradles + tension straps.
-	bs.crimson.AddCylinderBetween([3]float64{0, tankY, -0.28}, [3]float64{0, tankY, 0.28}, tankR+0.012, tankR+0.012, 24, false, false)
+	bs.crimson.AddCylinderBetween([3]float64{0, tankY, -0.28}, [3]float64{0, tankY, 0.28}, tankR+0.012, tankR+0.012, 24, true, true)
 	for _, sz := range []float64{tankZ0 + 0.36, 0.0, tankZ1 - 0.36} {
 		bs.darkSteel.AddBox(-tankR*0.86, chassisY+0.16, sz-0.10, tankR*0.86, tankY-tankR*0.55, sz+0.10)
 		bs.steel.AddTorus([3]float64{0, tankY, sz}, tankR+0.018, 0.022, 24, 6, math.Pi*0.5, 0, 0)

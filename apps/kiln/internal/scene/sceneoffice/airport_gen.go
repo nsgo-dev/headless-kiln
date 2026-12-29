@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -992,7 +993,7 @@ func BuildAirport(opts AirportOptions) (*scenemodel.Built, AirportReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1291,7 +1292,7 @@ func airpBuildControlTower(bs *airpBuilderSet, w, d, h float64, rng *airpRNG) {
 	spireX, spireZ := -cabTopR*0.12, -cabTopR*0.08
 	bs.aluminum.AddCylinder(spireX, roofTopY, spireZ, 0.16, 0.05, spireH, 8, true, true)
 	// Safety orange/white aviation warning collar near upper mast.
-	bs.safetyOrange.AddCylinder(spireX, roofTopY+spireH*0.58, spireZ, 0.11, 0.09, spireH*0.16, 8, false, false)
+	bs.safetyOrange.AddCylinder(spireX, roofTopY+spireH*0.58, spireZ, 0.11, 0.09, spireH*0.16, 8, true, true)
 	// Cross-arm dipole antennas.
 	for _, frac := range []float64{0.42, 0.72} {
 		ay := roofTopY + spireH*frac
@@ -1781,11 +1782,13 @@ func airpBuildRunwayLights(bs *airpBuilderSet, w, d, h float64, rng *airpRNG) {
 		droop1 := -0.22 * f1 * f1
 		p0 := [3]float64{mastX + dirX*(0.16+f0*sockLen), sockY + droop0, mastZ + dirZ*(0.16+f0*sockLen)}
 		p1 := [3]float64{mastX + dirX*(0.16+f1*sockLen), sockY + droop1, mastZ + dirZ*(0.16+f1*sockLen)}
-		if bIdx%2 == 0 {
-			bs.safetyOrange.AddCylinderBetween(p0, p1, r0, r1, 12, false)
-		} else {
-			bs.aluminum.AddCylinderBetween(p0, p1, r0, r1, 12, false)
+		band := &bs.safetyOrange
+		if bIdx%2 != 0 {
+			band = &bs.aluminum
 		}
+		from := len(band.Idx)
+		band.AddCylinderBetween(p0, p1, r0, r1, 12, false)
+		authorwinding.Thicken(&band.Pos, &band.Nrm, &band.Uv, &band.Idx, from, 0.008)
 	}
 	// Swivel ring strut connecting mast to windsock mouth.
 	bs.aluminum.AddBeamBetween([3]float64{mastX, sockY + 0.26, mastZ}, [3]float64{mastX + dirX*0.18, sockY + 0.28, mastZ + dirZ*0.18}, 0.035, 0.035)

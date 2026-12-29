@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -956,6 +957,11 @@ func (b *brwyMeshBuilder) AddLathe(cx, yBase, cz float64, profile [][2]float64, 
 	}
 }
 
+// AddHoop adds a closed band around the Y axis, such as a barrel hoop or a bottle label.
+func (b *brwyMeshBuilder) AddHoop(cx, y0, cz, rIn, rOut, height float64, segs int) {
+	b.AddLathe(cx, y0, cz, [][2]float64{{rIn, 0}, {rOut, 0}, {rOut, height}, {rIn, height}, {rIn, 0}}, segs, false, false)
+}
+
 func (b *brwyMeshBuilder) ScaleShift(sx, sy, sz, dy float64) {
 	for i := range b.Pos {
 		b.Pos[i].X = float32(float64(b.Pos[i].X) * sx)
@@ -1041,6 +1047,7 @@ func brwyAddEdisonPendant(bs *brwyBuilderSet, x, yTop, z, cordLen float64) {
 	// Brass socket collar and iron wire guard dome.
 	bs.brass.AddCylinder(x, sockY-0.055, z, 0.026, 0.022, 0.055, 12, true, true)
 	bs.iron.AddCylinder(x, sockY-0.075, z, 0.095, 0.032, 0.042, 14, false, true)
+	bs.iron.AddLathe(x, sockY-0.075, z, [][2]float64{{0.020, 0.038}, {0.090, 0}, {0.095, 0}}, 14, false, false)
 	// Translucent clear glass teardrop bulb & glowing emissive inner filament.
 	bs.glass.AddSphere([3]float64{x, sockY - 0.115, z}, 0.046, 0.062, 0.046, 8, 12)
 	bs.bulb.AddCylinder(x, sockY-0.145, z, 0.014, 0.010, 0.068, 10, true, true)
@@ -1063,7 +1070,7 @@ func brwyAddBeerBottle(bs *brwyBuilderSet, x, y, z, r, h float64) {
 	// Brass crown cap.
 	bs.brass.AddCylinder(x, y+h*0.97, z, r*0.44, r*0.42, h*0.045, 12, true, true)
 	// Cream paper craft label band.
-	bs.foam.AddCylinder(x, y+h*0.18, z, r*1.02, r*1.02, h*0.30, 12, false, false)
+	bs.foam.AddHoop(x, y+h*0.18, z, r*0.98, r*1.02, h*0.30, 12)
 }
 
 // brwyAddPintGlass builds a tapered pint glass filled with amber craft ale and
@@ -1074,7 +1081,7 @@ func brwyAddPintGlass(bs *brwyBuilderSet, x, y, z, r, h float64) {
 	// Inner translucent amber beer liquid.
 	bs.amber.AddCylinder(x, y+0.012, z, r*0.68, r*0.88, h*0.76, 14, true, true)
 	// Thick creamy beer foam collar on top.
-	bs.foam.AddCylinder(x, y+0.012+h*0.75, z, r*0.88, r*0.94, h*0.21, 14, false, true)
+	bs.foam.AddCylinder(x, y+0.012+h*0.75, z, r*0.88, r*0.94, h*0.21, 14, true, true)
 	bs.foam.AddSphere([3]float64{x, y + 0.012 + h*0.96, z}, r*0.92, h*0.07, r*0.92, 6, 12)
 }
 
@@ -1107,7 +1114,7 @@ func brwyAddOakBarrel(bs *brwyBuilderSet, cx, cy, cz, radius, length float64, ho
 		{halfL * 0.88, radius * 0.84},
 	}
 	for _, hp := range hoops {
-		tmp.iron.AddCylinder(0, hp[0]-0.016, 0, hp[1]+0.008, hp[1]+0.008, 0.032, 18, false, false)
+		tmp.iron.AddHoop(0, hp[0]-0.016, 0, hp[1]-0.012, hp[1]+0.008, 0.032, 18)
 	}
 	// Brass tasting spigot on front head and cork bung on bilge.
 	tmp.brass.AddCylinder(0, halfL, 0, 0.018, 0.014, 0.075, 10, true, true)
@@ -1631,6 +1638,11 @@ func brwyBuildGrainHopper(bs *brwyBuilderSet, w, d, h float64, rng *brwyRNG) {
 		{hopR, hopperMidY + 0.44},
 		{hopR, hopperTopY - 0.04},
 		{hopR * 1.06, hopperTopY},
+		{hopR * 1.02, hopperTopY},
+		{hopR * 0.96, hopperTopY - 0.04},
+		{hopR * 0.96, hopperMidY + 0.44},
+		{hopR * 0.64, hopperMidY + 0.17},
+		{0, hopperMidY + 0.17},
 	}, 24, true, false)
 	// Mounded toasted barley grain bed visible inside top of hopper.
 	bs.burlap.AddSphere([3]float64{0, hopperTopY - 0.12, 0}, hopR*0.92, 0.14, hopR*0.92, 6, 16)
@@ -1911,7 +1923,7 @@ func BuildBrewery(opts BreweryOptions) (*scenemodel.Built, BreweryReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -573,13 +574,8 @@ func (b *swpMeshBuilder) AddCylinderBetween(p0, p1 [3]float64, r0, r1 float64, s
 	}
 }
 
-func (b *swpMeshBuilder) AddTube(pts [][3]float64, radii []float64, segs int, capStart, capEnd bool) {
-	if len(pts) < 2 || len(pts) != len(radii) {
-		return
-	}
-	if segs < 3 {
-		segs = 3
-	}
+// swpTubeRings returns the ring of segs points around each point of a tube and the length of the tube up to there.
+func swpTubeRings(pts [][3]float64, radii []float64, segs int) ([][][3]float64, []float64) {
 	rings := make([][][3]float64, len(pts))
 	vCoords := make([]float64, len(pts))
 	accLen := 0.0
@@ -625,6 +621,17 @@ func (b *swpMeshBuilder) AddTube(pts [][3]float64, radii []float64, segs int, ca
 		}
 		rings[k] = ring
 	}
+	return rings, vCoords
+}
+
+func (b *swpMeshBuilder) AddTube(pts [][3]float64, radii []float64, segs int, capStart, capEnd bool) {
+	if len(pts) < 2 || len(pts) != len(radii) {
+		return
+	}
+	if segs < 3 {
+		segs = 3
+	}
+	rings, vCoords := swpTubeRings(pts, radii, segs)
 
 	for k := 0; k < len(pts)-1; k++ {
 		r0, r1 := rings[k], rings[k+1]
@@ -1394,11 +1401,23 @@ func swpBuildMossyLog(bs *swpBuilderSet, w, d, h, moss float64, rng *swpRNG) {
 		{logLen * 0.5, logR * 0.64, -0.02},
 	}
 	logRadii := []float64{logR * 1.08, logR * 0.96, logR * 0.88, logR * 0.78}
-	// Outer hollow log shell (open ends)
-	bs.bark.AddTube(logPts, logRadii, 12, false, false)
+	const logSegs = 12
+	// Outer hollow log shell
+	bs.bark.AddTube(logPts, logRadii, logSegs, false, false)
 	// Inner dark hollow liner
 	innerRadii := []float64{logR * 0.76, logR * 0.66, logR * 0.60, logR * 0.52}
-	bs.mud.AddTube(logPts, innerRadii, 10, true, true)
+	bs.mud.AddTube(logPts, innerRadii, logSegs, true, true)
+	// Broken ends of the shell, between bark and hollow
+	outerRings, _ := swpTubeRings(logPts, logRadii, logSegs)
+	innerRings, _ := swpTubeRings(logPts, innerRadii, logSegs)
+	last := len(logPts) - 1
+	for i := range logSegs {
+		ni := (i + 1) % logSegs
+		o0, i0 := outerRings[0], innerRings[0]
+		o1, i1 := outerRings[last], innerRings[last]
+		bs.bark.AddQuad(i0[i], i0[ni], o0[ni], o0[i], logRadii[0]*2*math.Pi/logSegs, logRadii[0]-innerRadii[0])
+		bs.bark.AddQuad(o1[i], o1[ni], i1[ni], i1[i], logRadii[last]*2*math.Pi/logSegs, logRadii[last]-innerRadii[last])
+	}
 
 	// Protruding dead gnarled branches
 	for i := 0; i < 4; i++ {
@@ -1780,7 +1799,7 @@ func BuildSwamp(spec SwampSpec) (*sceneclothedit1.Scene, SwampStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

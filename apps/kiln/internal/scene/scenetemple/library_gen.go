@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -1191,7 +1192,9 @@ func libBuildTelescope(bs *libBuilderSet, w, d, h float64, rng *libRNG) {
 	barrelEnd := libVecSub(frontPt, libVecScale(dir, tubeLen*0.14))
 	bs.hardwood.AddCylinderBetween(barrelStart, barrelEnd, 0.072, 0.105, 18, true, true)
 	// Brass dew shield at objective end
+	from := len(bs.brass.Idx)
 	bs.brass.AddCylinderBetween(barrelEnd, frontPt, 0.110, 0.116, 18, true, false)
+	authorwinding.Thicken(&bs.brass.Pos, &bs.brass.Nrm, &bs.brass.Uv, &bs.brass.Idx, from, 0.008)
 	// Recessed tinted optical glass objective lens
 	lensBack := libVecSub(frontPt, libVecScale(dir, 0.07))
 	lensFront := libVecSub(frontPt, libVecScale(dir, 0.045))
@@ -1763,7 +1766,7 @@ func BuildLibrary(spec LibrarySpec) (*sceneclothedit1.Scene, LibraryStats, error
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -848,7 +849,7 @@ func BuildRuins(spec RuinsSpec) (*sceneclothedit1.Scene, RuinsStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
 			return nil, RuinsStats{}, fmt.Errorf("scene: ruins %s %s tangents: %w", norm.ruinType, sl.name, err)
@@ -1761,9 +1762,9 @@ func buildRuinBrazier(bs *ruinsBuilderSet, norm resolvedRuinsSpec, rng *RockRNG,
 		bs.trim.AddQuad(ot0, ot1, it1, it0, [3]float64{0, 1, 0})
 
 		// Inner sloped pit wall.
-		ie1 := [3]float64{it0[0] - it1[0], it0[1] - it1[1], it0[2] - it1[2]}
-		ie2 := [3]float64{ib1[0] - it1[0], ib1[1] - it1[1], ib1[2] - it1[2]}
-		bs.rubble.AddQuad(it1, it0, ib0, ib1, scenescatter.CVecNormalize(scenescatter.SVecCross(ie1, ie2)))
+		ie1 := [3]float64{it1[0] - it0[0], it1[1] - it0[1], it1[2] - it0[2]}
+		ie2 := [3]float64{ib0[0] - it0[0], ib0[1] - it0[1], ib0[2] - it0[2]}
+		bs.rubble.AddQuad(it0, it1, ib1, ib0, scenescatter.CVecNormalize(scenescatter.SVecCross(ie1, ie2)))
 
 		// Glowing ember bed disk.
 		bedC := xformBowl([3]float64{0, bedY + 0.03, 0})

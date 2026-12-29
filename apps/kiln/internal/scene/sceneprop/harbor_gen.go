@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -766,10 +767,10 @@ func (b *hrbrMeshBuf) AddEllipsoid(cx, cy, cz, rx, ry, rz float64, stacks, slice
 				math3d.Vec2{X: float32(uv11[0]), Y: float32(uv11[1])},
 				math3d.Vec2{X: float32(uv01[0]), Y: float32(uv01[1])},
 			)
-			if i > 0 {
+			if i < stacks-1 { // at the north pole p10 and p11 are one point
 				b.Idx = append(b.Idx, base, base+1, base+2)
 			}
-			if i < stacks-1 {
+			if i > 0 { // at the south pole p00 and p01 are one point
 				b.Idx = append(b.Idx, base, base+2, base+3)
 			}
 		}
@@ -1615,7 +1616,7 @@ func hrbrBuildCoastalHeadland(bs *hrbrBuilders, w, d, h float64, rng *hrbrRNG) {
 		y1 := cliffH * (frac + 1.0/float64(tiers))
 		rBot := min(hw, hd) * (1.02 - frac*0.18)
 		rTop := min(hw, hd) * (0.90 - frac*0.16)
-		bs.coastalGranite.AddCylinderY(0, -hd*0.04, y0, y1, rBot, rTop, 14, t == 0, t == tiers-1)
+		bs.coastalGranite.AddCylinderY(0, -hd*0.04, y0, y1, rBot, rTop, 14, true, t == tiers-1)
 	}
 	// Craggy basalt/granite headland boulders ringing the cliff skirt.
 	for i := range 12 {
@@ -1760,7 +1761,7 @@ func BuildHarbor(opts HarborOptions) (*scenemodel.Built, HarborReport, error) {
 			Positions: sl.buf.Pos,
 			Normals:   sl.buf.Nrm,
 			UVs:       sl.buf.Uv,
-			Indices:   sl.buf.Idx,
+			Indices:   authorwinding.FaceOutward(sl.buf.Pos, sl.buf.Nrm, sl.buf.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

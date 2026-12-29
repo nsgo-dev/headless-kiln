@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -1004,7 +1005,7 @@ func BuildStadium(spec StadiumSpec) (*sceneclothedit1.Scene, StadiumStats, error
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
@@ -1685,23 +1686,29 @@ func stadBuildDugout(bs *stadBuilderSet, w, d, h float64, rng *stadRNG) {
 		bs.galvTruss.AddBox(rx-0.08, slabH, roofZ0-0.08, rx+0.08, slabH+0.05, roofZ0+0.08)
 	}
 
-	// Longitudinal purlins connecting all ribs + translucent curved canopy panels.
+	// Longitudinal purlins connecting all ribs.
 	sample0 := ribPts(-hw + 0.12)
 	sample1 := ribPts(hw - 0.12)
 	for k := 1; k < len(sample0); k++ {
 		bs.galvTruss.AddCylinderBetween(sample0[k], sample1[k], 0.024, 0.024, 6)
-		// Curved translucent polycarbonate roof & rear screen quad.
-		if k < len(sample0)-1 {
-			a := sample0[k]
-			bPt := sample1[k]
-			c := sample1[k+1]
-			dPt := sample0[k+1]
-			bs.glass.AddQuad(a, bPt, c, dPt, 1.0)
-			// Outer face for clean double-sided thickness.
-			off := [3]float64{0, 0.025, 0.015}
-			bs.glass.AddQuad(stadVecAdd(dPt, off), stadVecAdd(c, off), stadVecAdd(bPt, off), stadVecAdd(a, off), 1.0)
-		}
 	}
+	// Curved translucent polycarbonate roof: a sheet from the top of the rear wall over the ribs, with its edges.
+	const roofT = 0.025
+	outer := func(pts [][3]float64, k int) [3]float64 {
+		along := stadVecSub(pts[min(k+1, len(pts)-1)], pts[max(k-1, 1)])
+		return stadVecAdd(pts[k], stadVecScale(stadVecNorm([3]float64{0, along[2], -along[1]}), roofT))
+	}
+	last := len(sample0) - 1
+	for k := 1; k < last; k++ {
+		a, bPt, c, dPt := sample0[k], sample1[k], sample1[k+1], sample0[k+1]
+		aOut, bOut, cOut, dOut := outer(sample0, k), outer(sample1, k), outer(sample1, k+1), outer(sample0, k+1)
+		bs.glass.AddQuad(a, bPt, c, dPt, 1.0)
+		bs.glass.AddQuad(dOut, cOut, bOut, aOut, 1.0)
+		bs.glass.AddQuad(a, dPt, dOut, aOut, 1.0)
+		bs.glass.AddQuad(c, bPt, bOut, cOut, 1.0)
+	}
+	bs.glass.AddQuad(sample1[1], sample0[1], outer(sample0, 1), outer(sample1, 1), 1.0)
+	bs.glass.AddQuad(sample0[last], sample1[last], outer(sample1, last), outer(sample0, last), 1.0)
 
 	// Lower team-colored kickboards along rear and side walls.
 	kickH := slabH + 0.72
@@ -1815,6 +1822,7 @@ func stadBuildTrophyPodium(bs *stadBuilderSet, w, d, h float64, rng *stadRNG) {
 	bodyY := cupBaseY + plinthH
 	bodyH := cupH - plinthH
 	profile := [][2]float64{
+		{0.00, 0.00},
 		{0.16, 0.00},
 		{0.15, bodyH * 0.08},
 		{0.07, bodyH * 0.18},

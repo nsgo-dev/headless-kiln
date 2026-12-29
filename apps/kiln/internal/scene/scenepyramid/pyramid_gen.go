@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -668,8 +669,23 @@ func (b *pyrmMeshBuilder) AddFlutedColumn(cx, cz, y0, y1, r0, r1, fluteAmp float
 		ni := (i + 1) % segs
 		u0 := float64(i) / float64(segs) * circ
 		u1 := float64(i+1) / float64(segs) * circ
-		b.AddTri(ring0[i], ring0[ni], ring1[ni], [2]float64{u0, 0}, [2]float64{u1, 0}, [2]float64{u1, h})
-		b.AddTri(ring0[i], ring1[ni], ring1[i], [2]float64{u0, 0}, [2]float64{u1, h}, [2]float64{u0, h})
+		b.AddTri(ring0[i], ring1[ni], ring0[ni], [2]float64{u0, 0}, [2]float64{u1, h}, [2]float64{u1, 0})
+		b.AddTri(ring0[i], ring1[i], ring1[ni], [2]float64{u0, 0}, [2]float64{u0, h}, [2]float64{u1, h})
+	}
+}
+
+// addFlutedCap closes the top of a fluted column at height y with a shallow cone that rises by rise in the middle, into whatever stands on the column, so that it shares no plane with it.
+func (b *pyrmMeshBuilder) addFlutedCap(cx, cz, y, r, rise, fluteAmp float64, flutes, segs int) {
+	at := func(i int) ([3]float64, [2]float64) {
+		ang := 2.0 * math.Pi * float64(i%segs) / float64(segs)
+		rr := r * (1.0 + fluteAmp*math.Cos(float64(flutes)*ang))
+		x, z := rr*math.Cos(ang), rr*math.Sin(ang)
+		return [3]float64{cx + x, y, cz + z}, [2]float64{x, z}
+	}
+	for i := range segs {
+		p0, uv0 := at(i)
+		p1, uv1 := at(i + 1)
+		b.AddTri([3]float64{cx, y + rise, cz}, p1, p0, [2]float64{0, 0}, uv1, uv0)
 	}
 }
 
@@ -801,7 +817,7 @@ func (b *pyrmMeshBuilder) addArchSlab(ox, oz, yaw, yBase, rectH, width, depth fl
 			[2]float64{0.5 + 0.5*math.Cos(a1), 0.5 * math.Sin(a1)},
 			[2]float64{0.5 + 0.5*math.Cos(a0), 0.5 * math.Sin(a0)})
 		// Curved outer rim
-		b.AddQuad(k0, f0, f1, k1, depth, hw*math.Pi/float64(arcSegs))
+		b.AddQuad(f0, k0, k1, f1, depth, hw*math.Pi/float64(arcSegs))
 	}
 }
 
@@ -1352,6 +1368,7 @@ func pyrmBuildLotusPillar(bs *pyrmBuilderSet, ox, oz, yaw, width, depth, height 
 		rad1 := rTop + (width*0.44-rTop)*math.Pow(f1, 1.35)
 		bs.limestone.AddFlutedColumn(ox, oz, y0, y1, rad0, rad1, 0.06, 12, 24)
 	}
+	bs.limestone.addFlutedCap(ox, oz, capY1, width*0.44, height*0.02, 0.06, 12, 24)
 	// Colored lotus petal inlays around the capital bell
 	petalCount := 12
 	for i := 0; i < petalCount; i++ {
@@ -1766,7 +1783,7 @@ func BuildPyramid(opts PyramidOptions) (*scenemodel.Built, PyramidReport, error)
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false

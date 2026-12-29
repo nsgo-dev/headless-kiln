@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -672,7 +673,8 @@ func (b *dojoMeshBuilder) addSphereBlob(center [3]float64, rx, ry, rz float64, l
 			st, ct := math.Sin(theta), math.Cos(theta)
 			nx, ny, nz := sp*ct, cp, sp*st
 			disp := 1.0
-			if jitter > 0 {
+			// The displacement depends on theta, so it leaves out the poles, where all of theta is one point.
+			if jitter > 0 && lat > 0 && lat < latSegs {
 				w1 := math.Sin(3.0*theta+p1) * math.Sin(2.0*phi+p2)
 				w2 := math.Cos(5.0*theta-p2) * math.Cos(3.0*phi+p3)
 				disp = 1.0 + jitter*(0.62*w1+0.38*w2)
@@ -1839,7 +1841,7 @@ func BuildDojo(spec DojoSpec) (*sceneclothedit1.Scene, DojoStats, error) {
 			Positions: sl.builder.Pos,
 			Normals:   sl.builder.Nrm,
 			UVs:       sl.builder.Uv,
-			Indices:   sl.builder.Idx,
+			Indices:   authorwinding.FaceOutward(sl.builder.Pos, sl.builder.Nrm, sl.builder.Idx),
 		})
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
