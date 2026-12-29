@@ -244,6 +244,9 @@ func defineMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			doc.MirrorReport = &rep
+			if rep.Before.Triangles > 0 && rep.After.Triangles == 0 {
+				return fmt.Errorf("nothing of %s is left: -bisect keeps the %s side of the %s plane at %g, and none of the model is on it; keep the other side with -side, or move the plane with -plane-offset", inPath, rep.Side, rep.Axis, rep.PlaneOffset)
+			}
 			doc.Diagnostics = append(doc.Diagnostics, mirrorBonesDiagnostics(inPath, rep.MirrorBonesReport)...)
 		}
 

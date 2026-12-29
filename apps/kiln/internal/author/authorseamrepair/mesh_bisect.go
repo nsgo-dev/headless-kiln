@@ -3,6 +3,7 @@ package authorseamrepair
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -127,7 +128,7 @@ type BisectOptions struct {
 	Keep BisectKeep
 	// Gap separates the inner and outer halves along the plane normal in metres when Keep is both.
 	Gap float64
-	// Fill caps newly created cross-section boundary loops on the cutting plane.
+	// Fill caps newly created cross-section boundary loops on the cutting plane. BisectBuilt finds them over all parts together, so an outline that runs along several is capped once, in the part that has most of its edges.
 	Fill bool
 	// RecalcTangents recomputes glTF tangents after slicing and capping.
 	RecalcTangents bool
@@ -228,7 +229,9 @@ func BisectMesh(m render3d.Mesh, opts BisectOptions) (render3d.Mesh, BisectRepor
 	planeNormal := bisectResolveNormal(opts)
 	planePoint := bisectResolvePointMesh(sm.Positions, planeNormal, opts)
 
-	rep := bisectApplySeamMesh(&sm, planePoint, planeNormal, bisectScaleVec(planeNormal, opts.Gap), opts)
+	part := &bisectPart{hfillPart: &hfillPart{sm: &sm}, point: planePoint, normal: planeNormal, gap: bisectScaleVec(planeNormal, opts.Gap)}
+	bisectParts([]*bisectPart{part}, planePoint, planeNormal, opts)
+	rep := part.rep
 	rep.Parts = 1
 	rep.Keep = opts.Keep
 	rep.Fill = opts.Fill
@@ -246,7 +249,7 @@ func BisectMesh(m render3d.Mesh, opts BisectOptions) (render3d.Mesh, BisectRepor
 	return out, rep, nil
 }
 
-// BisectBuilt slices every visible drawable part of b in place along a world-space plane.
+// BisectBuilt slices every visible drawable part of b in place along a world-space plane, and drops the parts of which nothing is left.
 func BisectBuilt(b *scenemodel.Built, opts BisectOptions) (BisectReport, error) {
 	if b == nil {
 		return BisectReport{}, errors.New("bisect: nil built scene")
@@ -272,6 +275,7 @@ func BisectBuilt(b *scenemodel.Built, opts BisectOptions) (BisectReport, error) 
 
 	worldGapVec := bisectScaleVec(planeNormal, opts.Gap)
 
+	var parts []*bisectPart
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
@@ -284,26 +288,46 @@ func BisectBuilt(b *scenemodel.Built, opts BisectOptions) (BisectReport, error) 
 				continue
 			}
 			sm := NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := bisectApplySeamMesh(&sm, localPoint, localNormal, localGapVec, opts)
-			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
-			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
-				p.Mesh.LinearColors = p.VertexColors
-			}
-
-			total.Parts++
-			total.VerticesBefore += rep.VerticesBefore
-			total.VerticesAfter += rep.VerticesAfter
-			total.TrianglesBefore += rep.TrianglesBefore
-			total.TrianglesAfter += rep.TrianglesAfter
-			total.TrianglesClipped += rep.TrianglesClipped
-			total.CapTrianglesAdded += rep.CapTrianglesAdded
+			parts = append(parts, &bisectPart{hfillPart: newHFillPart(&sm, d, pi), point: localPoint, normal: localNormal, gap: localGapVec})
 		}
 	}
+	bisectParts(parts, planePoint, planeNormal, opts)
+
+	emptied := map[*scenemodel.Drawable][]int{}
+	for _, bp := range parts {
+		p := &bp.d.Parts[bp.pi]
+		p.Mesh, p.VertexColors, p.Skin = bp.sm.ToMesh()
+		if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
+			p.Mesh.LinearColors = p.VertexColors
+		}
+		if len(p.Mesh.Positions) == 0 {
+			emptied[bp.d] = append(emptied[bp.d], bp.pi)
+		}
+
+		total.Parts++
+		total.VerticesBefore += bp.rep.VerticesBefore
+		total.VerticesAfter += bp.rep.VerticesAfter
+		total.TrianglesBefore += bp.rep.TrianglesBefore
+		total.TrianglesAfter += bp.rep.TrianglesAfter
+		total.TrianglesClipped += bp.rep.TrianglesClipped
+		total.CapTrianglesAdded += bp.rep.CapTrianglesAdded
+	}
+	dropParts(b, emptied)
 
 	if boundsAfter, hasAfter, _, _ := bisectMeasureBuiltBounds(b, planeNormal); hasAfter {
 		total.BoundsAfter = boundsAfter
 	}
 	return total, nil
+}
+
+// dropParts takes the parts numbered in gone, in ascending order, out of their drawables.
+func dropParts(b *scenemodel.Built, gone map[*scenemodel.Drawable][]int) {
+	for d, pis := range gone {
+		for _, pi := range slices.Backward(pis) {
+			d.Parts = slices.Delete(d.Parts, pi, pi+1)
+		}
+		b.Meshes -= len(pis)
+	}
 }
 
 func bisectResolveNormal(opts BisectOptions) [3]float64 {
@@ -373,69 +397,161 @@ func bisectTransformPlaneToLocal(wm math3d.Mat4, worldPoint, worldNormal, worldG
 	return localPoint, localNormal, localGapVec
 }
 
-func bisectApplySeamMesh(sm *authormeshchair.SeamMesh, planePoint, planeNormal, gapVec [3]float64, opts BisectOptions) BisectReport {
-	rep := BisectReport{
-		VerticesBefore:  len(sm.Positions),
-		TrianglesBefore: len(sm.Tris),
+// bisectPart is a mesh part cut together with the parts around it, with the cutting plane and the gap between the halves in its own space.
+type bisectPart struct {
+	*hfillPart
+	point, normal, gap [3]float64
+	rep                BisectReport
+}
+
+// bisectParts cuts parts in place along the plane through planePoint, in world space, the parts of each LOD level apart from those of the others, which lie in the same place.
+func bisectParts(parts []*bisectPart, planePoint, planeNormal [3]float64, opts BisectOptions) {
+	byLevel := map[int][]*bisectPart{}
+	for _, p := range parts {
+		p.rep = BisectReport{VerticesBefore: len(p.sm.Positions), TrianglesBefore: len(p.sm.Tris)}
+		if len(p.sm.Positions) > 0 && len(p.sm.Tris) > 0 {
+			byLevel[p.level()] = append(byLevel[p.level()], p)
+		}
 	}
-	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
-		return rep
+	sides := []bool{opts.Keep == BisectKeepOuter}
+	if opts.Keep == BisectKeepBoth {
+		sides = []bool{false, true}
+	}
+	for _, level := range slices.Sorted(maps.Keys(byLevel)) {
+		ps := byLevel[level]
+		solid := bisectSolidFaces(ps)
+		halves := make([][]*hfillPart, len(sides))
+		for si, keepOuter := range sides {
+			half := make([]*hfillPart, len(ps))
+			for i, p := range ps {
+				cut, clipped := bisectClipHalf(p.sm, p.point, p.normal, keepOuter, opts.Keep == BisectKeepBoth, solid[i])
+				if si == 0 {
+					p.rep.TrianglesClipped = clipped
+				}
+				hp := *p.hfillPart
+				hp.sm = &cut
+				half[i] = &hp
+			}
+			if opts.Fill {
+				capNormal := planeNormal
+				if keepOuter {
+					capNormal = bisectScaleVec(planeNormal, -1)
+				}
+				for i, n := range bisectCapOutlines(half, planePoint, planeNormal, capNormal) {
+					ps[i].rep.CapTrianglesAdded += n
+				}
+			}
+			for _, hp := range half {
+				bisectCompactSeamMesh(hp.sm)
+			}
+			halves[si] = half
+		}
+
+		for i, p := range ps {
+			out := *halves[0][i].sm
+			if opts.Keep == BisectKeepBoth {
+				outer := halves[1][i].sm
+				if bisectVecLen(p.gap) > 0 {
+					halfGap := bisectScaleVec(p.gap, 0.5)
+					bisectTranslatePositions(out.Positions, bisectScaleVec(halfGap, -1))
+					bisectTranslatePositions(outer.Positions, halfGap)
+				}
+				out = bisectMergeSeamMeshes(&out, outer)
+			}
+			if opts.RecomputeNormals {
+				RecomputeSmoothNormals(&out)
+			}
+			if opts.RecalcTangents {
+				bisectRefreshTangents(&out)
+			}
+			*p.sm = out
+			p.rep.VerticesAfter = len(out.Positions)
+			p.rep.TrianglesAfter = len(out.Tris)
+		}
+	}
+}
+
+// bisectOnPlane reports whether p lies in the plane as bisectClipHalf takes it.
+func bisectOnPlane(p math3d.Vec3, planePoint, planeNormal [3]float64) bool {
+	return math.Abs(bisectSignedDist(p, planePoint, planeNormal)) <= bisectPlaneEps
+}
+
+// bisectSolidFaces marks the triangles of each part that belong to a closed surface, which several parts may make up together, with vertices at one place taken as one. A part's marks are nil when no triangle of parts lies in the cutting plane, where they decide nothing.
+func bisectSolidFaces(parts []*bisectPart) [][]bool {
+	solid := make([][]bool, len(parts))
+	if !slices.ContainsFunc(parts, func(p *bisectPart) bool {
+		return slices.ContainsFunc(p.sm.Tris, func(t [3]uint32) bool {
+			return bisectOnPlane(p.sm.Positions[t[0]], p.point, p.normal) && bisectOnPlane(p.sm.Positions[t[1]], p.point, p.normal) && bisectOnPlane(p.sm.Positions[t[2]], p.point, p.normal)
+		})
+	}) {
+		return solid
 	}
 
-	switch opts.Keep {
-	case BisectKeepInner:
-		out, clipped, caps := bisectClipHalf(sm, planePoint, planeNormal, false, true, false, opts.Fill)
-		bisectCompactSeamMesh(&out)
-		if opts.RecomputeNormals {
-			RecomputeSmoothNormals(&out)
+	var positions []math3d.Vec3
+	tris := 0
+	for _, p := range parts {
+		for v := range p.sm.Positions {
+			positions = append(positions, p.worldPos(uint32(v)))
 		}
-		if opts.RecalcTangents {
-			bisectRefreshTangents(&out)
-		}
-		*sm = out
-		rep.TrianglesClipped = clipped
-		rep.CapTrianglesAdded = caps
-
-	case BisectKeepOuter:
-		out, clipped, caps := bisectClipHalf(sm, planePoint, planeNormal, true, true, false, opts.Fill)
-		bisectCompactSeamMesh(&out)
-		if opts.RecomputeNormals {
-			RecomputeSmoothNormals(&out)
-		}
-		if opts.RecalcTangents {
-			bisectRefreshTangents(&out)
-		}
-		*sm = out
-		rep.TrianglesClipped = clipped
-		rep.CapTrianglesAdded = caps
-
-	case BisectKeepBoth:
-		inner, clippedInner, capsInner := bisectClipHalf(sm, planePoint, planeNormal, false, true, true, opts.Fill)
-		outer, _, capsOuter := bisectClipHalf(sm, planePoint, planeNormal, true, true, true, opts.Fill)
-		bisectCompactSeamMesh(&inner)
-		bisectCompactSeamMesh(&outer)
-
-		if bisectVecLen(gapVec) > 0 {
-			halfGap := bisectScaleVec(gapVec, 0.5)
-			bisectTranslatePositions(inner.Positions, bisectScaleVec(halfGap, -1))
-			bisectTranslatePositions(outer.Positions, halfGap)
-		}
-
-		merged := bisectMergeSeamMeshes(&inner, &outer)
-		if opts.RecomputeNormals {
-			RecomputeSmoothNormals(&merged)
-		}
-		if opts.RecalcTangents {
-			bisectRefreshTangents(&merged)
-		}
-		*sm = merged
-		rep.TrianglesClipped = clippedInner
-		rep.CapTrianglesAdded = capsInner + capsOuter
+		tris += len(p.sm.Tris)
 	}
-
-	rep.VerticesAfter = len(sm.Positions)
-	rep.TrianglesAfter = len(sm.Tris)
-	return rep
+	at := hfillGroupPositions(positions)
+	parent := make([]int, tris)
+	for i := range parent {
+		parent[i] = i
+	}
+	find := func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	type use struct{ tri, balance int }
+	edges := make(map[[2]uint32]*use, tris*3/2)
+	base, ti := uint32(0), 0
+	for _, p := range parts {
+		for _, t := range p.sm.Tris {
+			if p.mirrored {
+				t[1], t[2] = t[2], t[1]
+			}
+			for k := range 3 {
+				a, b := at[base+t[k]], at[base+t[(k+1)%3]]
+				if a == b {
+					continue
+				}
+				key := authormeshchair.U32EdgeKey(a, b)
+				u := edges[key]
+				if u == nil {
+					u = &use{tri: ti}
+					edges[key] = u
+				}
+				parent[find(ti)] = find(u.tri)
+				if a < b {
+					u.balance++
+				} else {
+					u.balance--
+				}
+			}
+			ti++
+		}
+		base += uint32(len(p.sm.Positions))
+	}
+	open := map[int]bool{}
+	for _, u := range edges {
+		if u.balance != 0 {
+			open[find(u.tri)] = true
+		}
+	}
+	ti = 0
+	for i, p := range parts {
+		solid[i] = make([]bool, len(p.sm.Tris))
+		for k := range solid[i] {
+			solid[i][k] = !open[find(ti)]
+			ti++
+		}
+	}
+	return solid
 }
 
 func bisectCloneSeamMeshAttrs(src *authormeshchair.SeamMesh) authormeshchair.SeamMesh {
@@ -474,13 +590,12 @@ func bisectCloneSeamMeshAttrs(src *authormeshchair.SeamMesh) authormeshchair.Sea
 
 // bisectClipHalf clips src to one half-space of (planePoint, planeNormal).
 // When keepOuter is false, keeps d <= 0 (inner). When keepOuter is true, keeps d >= 0 (outer).
-// When splitCoplanarByNormal is true (used by -keep both), coplanar triangles are assigned
-// to inner when dot(faceNormal, planeNormal) <= 0 and to outer otherwise.
-func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]float64, keepOuter, keepCoplanar, splitCoplanarByNormal, fill bool) (authormeshchair.SeamMesh, int, int) {
+// A coplanar triangle that solid marks as part of a closed surface goes with the half the solid behind it lies in. One of an open surface stays in the half kept, and when both are it goes to inner when dot(faceNormal, planeNormal) <= 0 and to outer otherwise.
+func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]float64, keepOuter, both bool, solid []bool) (authormeshchair.SeamMesh, int) {
 	origN := len(src.Positions)
 	dst := bisectCloneSeamMeshAttrs(src)
 	if origN == 0 || len(src.Tris) == 0 {
-		return dst, 0, 0
+		return dst, 0
 	}
 
 	sideSign := 1.0
@@ -537,7 +652,7 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 	}
 
 	clipped := 0
-	for _, tri := range src.Tris {
+	for ti, tri := range src.Tris {
 		v0, v1, v2 := tri[0], tri[1], tri[2]
 		if int(v0) >= origN || int(v1) >= origN || int(v2) >= origN {
 			continue
@@ -564,18 +679,12 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 		}
 		if nKeep == 0 && nDiscard == 0 {
 			// Entirely coplanar with the cutting plane.
-			if !keepCoplanar {
-				continue
-			}
-			if splitCoplanarByNormal {
-				fn := bisectTriCross(dst.Positions[v0], dst.Positions[v1], dst.Positions[v2])
-				dot := bisectDot(fn, planeNormal)
-				if !keepOuter && dot <= 0 {
-					appendTri(v0, v1, v2)
-				} else if keepOuter && dot > 0 {
+			outward := bisectDot(bisectTriCross(dst.Positions[v0], dst.Positions[v1], dst.Positions[v2]), planeNormal) > 0
+			if solid != nil && solid[ti] {
+				if outward != keepOuter {
 					appendTri(v0, v1, v2)
 				}
-			} else {
+			} else if !both || outward == keepOuter {
 				appendTri(v0, v1, v2)
 			}
 			continue
@@ -627,16 +736,7 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 
 	dst.Tris = kept
 
-	capTris := 0
-	if fill && len(dst.Tris) > 0 {
-		capNormal := planeNormal
-		if keepOuter {
-			capNormal = bisectScaleVec(planeNormal, -1)
-		}
-		capTris = bisectCapCutLoops(&dst, planePoint, planeNormal, capNormal)
-	}
-
-	return dst, clipped, capTris
+	return dst, clipped
 }
 
 func bisectAppendInterpolatedVertex(sm *authormeshchair.SeamMesh, a, b uint32, t float64, planePoint, planeNormal [3]float64) uint32 {
@@ -793,344 +893,7 @@ func bisectInterpolateSkin(ja [4]uint16, wa math3d.Vec4, jb [4]uint16, wb math3d
 	return outJ, math3d.Vec4{X: outW[0], Y: outW[1], Z: outW[2], W: outW[3]}
 }
 
-// --- Cross-section capping (loop extraction + hole bridging + 2D ear-clipping) ---
-
-type bisectPosKey struct {
-	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
-}
-
-func bisectPosKeyLess(a, b bisectPosKey) bool {
-	if a.X != b.X {
-		return a.X < b.X
-	}
-	if a.Y != b.Y {
-		return a.Y < b.Y
-	}
-	return a.Z < b.Z
-}
-
-type bisectDirEdge struct {
-	from, to bisectPosKey
-}
-
-type bisectCapNode struct {
-	key    bisectPosKey
-	pos    math3d.Vec3
-	repIdx uint32
-	uv2D   [2]float64
-}
-
-func bisectQuantizePos(p math3d.Vec3) bisectPosKey {
-	return bisectPosKey{
-		X: int64(math.Round(float64(p.X) * bisectPosQuantScale)),
-		Y: int64(math.Round(float64(p.Y) * bisectPosQuantScale)),
-		Z: int64(math.Round(float64(p.Z) * bisectPosQuantScale)),
-	}
-}
-
-func bisectPlaneBasis(capNormal [3]float64) (uAxis, vAxis [3]float64) {
-	ref := [3]float64{0, 1, 0}
-	if math.Abs(capNormal[1]) > 0.9 {
-		ref = [3]float64{1, 0, 0}
-	}
-	uAxis = bisectNormalize(bisectCross(ref, capNormal))
-	vAxis = bisectNormalize(bisectCross(capNormal, uAxis))
-	return uAxis, vAxis
-}
-
-func bisectCapCutLoops(sm *authormeshchair.SeamMesh, planePoint, planeNormal, capNormal [3]float64) int {
-	nPos := len(sm.Positions)
-	onPlane := make([]bool, nPos)
-	nodeByKey := make(map[bisectPosKey]*bisectCapNode)
-
-	for i, p := range sm.Positions {
-		if math.Abs(bisectSignedDist(p, planePoint, planeNormal)) <= bisectCapPlaneEps {
-			onPlane[i] = true
-			k := bisectQuantizePos(p)
-			if _, exists := nodeByKey[k]; !exists {
-				nodeByKey[k] = &bisectCapNode{
-					key:    k,
-					pos:    p,
-					repIdx: uint32(i),
-				}
-			}
-		}
-	}
-
-	edgeCounts := make(map[bisectDirEdge]int)
-	for _, tri := range sm.Tris {
-		edges := [3][2]uint32{{tri[0], tri[1]}, {tri[1], tri[2]}, {tri[2], tri[0]}}
-		for _, e := range edges {
-			if !onPlane[e[0]] || !onPlane[e[1]] {
-				continue
-			}
-			ku := bisectQuantizePos(sm.Positions[e[0]])
-			kv := bisectQuantizePos(sm.Positions[e[1]])
-			if ku == kv {
-				continue
-			}
-			edgeCounts[bisectDirEdge{from: ku, to: kv}]++
-		}
-	}
-	if len(edgeCounts) == 0 {
-		return 0
-	}
-
-	// Build reversed boundary adjacency for the cap so cap triangles match manifold orientation.
-	adj := make(map[bisectPosKey][]bisectPosKey)
-	allFromKeys := make([]bisectPosKey, 0)
-	seenFrom := make(map[bisectPosKey]bool)
-
-	// Sort edges deterministically before populating adjacency.
-	allEdges := make([]bisectDirEdge, 0, len(edgeCounts))
-	for e := range edgeCounts {
-		allEdges = append(allEdges, e)
-	}
-	sort.Slice(allEdges, func(i, j int) bool {
-		if allEdges[i].from != allEdges[j].from {
-			return bisectPosKeyLess(allEdges[i].from, allEdges[j].from)
-		}
-		return bisectPosKeyLess(allEdges[i].to, allEdges[j].to)
-	})
-
-	for _, e := range allEdges {
-		c := edgeCounts[e]
-		opp := edgeCounts[bisectDirEdge{from: e.to, to: e.from}]
-		net := c - opp
-		if net <= 0 {
-			continue
-		}
-		// Reverse e (from -> to) to cap edge (to -> from).
-		for range net {
-			adj[e.to] = append(adj[e.to], e.from)
-		}
-		if !seenFrom[e.to] {
-			seenFrom[e.to] = true
-			allFromKeys = append(allFromKeys, e.to)
-		}
-	}
-	if len(allFromKeys) == 0 {
-		return 0
-	}
-	sort.Slice(allFromKeys, func(i, j int) bool {
-		return bisectPosKeyLess(allFromKeys[i], allFromKeys[j])
-	})
-	for k := range adj {
-		sort.Slice(adj[k], func(i, j int) bool {
-			return bisectPosKeyLess(adj[k][i], adj[k][j])
-		})
-	}
-
-	// Trace closed loops deterministically.
-	var loops [][]bisectPosKey
-	for _, start := range allFromKeys {
-		for len(adj[start]) > 0 {
-			loop := []bisectPosKey{start}
-			curr := adj[start][0]
-			adj[start] = adj[start][1:]
-
-			maxSteps := len(edgeCounts) + 2
-			closed := false
-			for step := 0; step < maxSteps; step++ {
-				if curr == start {
-					closed = true
-					break
-				}
-				loop = append(loop, curr)
-				nextList := adj[curr]
-				if len(nextList) == 0 {
-					break
-				}
-				next := nextList[0]
-				adj[curr] = nextList[1:]
-				curr = next
-			}
-			if closed && len(loop) >= 3 {
-				loops = append(loops, loop)
-			}
-		}
-	}
-	if len(loops) == 0 {
-		return 0
-	}
-
-	// Project loop nodes into right-handed 2D plane basis (uAxis x vAxis = capNormal).
-	uAxis, vAxis := bisectPlaneBasis(capNormal)
-	uMin, uMax := math.Inf(1), math.Inf(-1)
-	vMin, vMax := math.Inf(1), math.Inf(-1)
-
-	for _, loop := range loops {
-		for _, k := range loop {
-			node := nodeByKey[k]
-			rel := [3]float64{
-				float64(node.pos.X) - planePoint[0],
-				float64(node.pos.Y) - planePoint[1],
-				float64(node.pos.Z) - planePoint[2],
-			}
-			u := bisectDot(rel, uAxis)
-			v := bisectDot(rel, vAxis)
-			node.uv2D = [2]float64{u, v}
-			if u < uMin {
-				uMin = u
-			}
-			if u > uMax {
-				uMax = u
-			}
-			if v < vMin {
-				vMin = v
-			}
-			if v > vMax {
-				vMax = v
-			}
-		}
-	}
-
-	span := math.Max(uMax-uMin, vMax-vMin)
-	if span < 1e-9 {
-		span = 1.0
-	}
-
-	// Classify loops into CCW outer boundaries (area > 0) and CW holes (area < 0).
-	type bisectPoly struct {
-		keys []bisectPosKey
-		pts  [][2]float64
-		area float64
-	}
-	var outers []bisectPoly
-	var holes []bisectPoly
-
-	for _, loop := range loops {
-		pts := make([][2]float64, len(loop))
-		for i, k := range loop {
-			pts[i] = nodeByKey[k].uv2D
-		}
-		area := bisectSignedArea2D(pts)
-		if math.Abs(area) < bisectMinTriArea {
-			continue
-		}
-		poly := bisectPoly{keys: loop, pts: pts, area: area}
-		if area > 0 {
-			outers = append(outers, poly)
-		} else {
-			holes = append(holes, poly)
-		}
-	}
-	if len(outers) == 0 {
-		return 0
-	}
-
-	// Assign each hole to the smallest-area outer polygon that encloses it.
-	outerHoles := make([][]bisectPoly, len(outers))
-	for _, h := range holes {
-		bestOuter := -1
-		bestArea := math.Inf(1)
-		testPt := h.pts[0]
-		for oi, o := range outers {
-			if o.area < bestArea && bisectPointInPoly2D(testPt, o.pts) {
-				bestArea = o.area
-				bestOuter = oi
-			}
-		}
-		if bestOuter >= 0 {
-			outerHoles[bestOuter] = append(outerHoles[bestOuter], h)
-		}
-	}
-
-	// Create fresh cap vertices with flat capNormal and planar UVs.
-	capVertByKey := make(map[bisectPosKey]uint32)
-	getCapVert := func(k bisectPosKey) uint32 {
-		if idx, ok := capVertByKey[k]; ok {
-			return idx
-		}
-		node := nodeByKey[k]
-		uv := math3d.Vec2{
-			X: float32((node.uv2D[0] - uMin) / span),
-			Y: float32((vMax - node.uv2D[1]) / span), // V points down in the image
-		}
-		idx := bisectAppendCapVertex(sm, node.repIdx, node.pos, capNormal, uAxis, uv)
-		capVertByKey[k] = idx
-		return idx
-	}
-
-	capTrisAdded := 0
-	for oi, o := range outers {
-		polyKeys := slices.Clone(o.keys)
-		polyPts := slices.Clone(o.pts)
-
-		// Bridge holes into outer polygon from rightmost to leftmost.
-		hs := outerHoles[oi]
-		if len(hs) > 0 {
-			sort.Slice(hs, func(i, j int) bool {
-				return bisectMaxU2D(hs[i].pts) > bisectMaxU2D(hs[j].pts)
-			})
-			for _, h := range hs {
-				polyKeys, polyPts = bisectBridgeHole(polyKeys, polyPts, h.keys, h.pts)
-			}
-		}
-
-		tris := bisectEarClip2D(polyPts)
-		for _, t := range tris {
-			va := getCapVert(polyKeys[t[0]])
-			vb := getCapVert(polyKeys[t[1]])
-			vc := getCapVert(polyKeys[t[2]])
-			if va == vb || vb == vc || vc == va {
-				continue
-			}
-			pa, pb, pc := sm.Positions[va], sm.Positions[vb], sm.Positions[vc]
-			if bisectTriArea3D(pa, pb, pc) < bisectMinTriArea {
-				continue
-			}
-			// Guarantee outward cap normal orientation.
-			if bisectDot(bisectTriCross(pa, pb, pc), capNormal) < 0 {
-				vb, vc = vc, vb
-			}
-			sm.Tris = append(sm.Tris, [3]uint32{va, vb, vc})
-			capTrisAdded++
-		}
-	}
-
-	return capTrisAdded
-}
-
-func bisectAppendCapVertex(sm *authormeshchair.SeamMesh, repIdx uint32, pos math3d.Vec3, capNormal, uAxis [3]float64, uv math3d.Vec2) uint32 {
-	out := uint32(len(sm.Positions))
-	sm.Positions = append(sm.Positions, pos)
-	if len(sm.Normals) > 0 {
-		sm.Normals = append(sm.Normals, math3d.Vec3{
-			X: float32(capNormal[0]),
-			Y: float32(capNormal[1]),
-			Z: float32(capNormal[2]),
-		})
-	}
-	if len(sm.Uvs) > 0 {
-		sm.Uvs = append(sm.Uvs, uv)
-	}
-	if len(sm.Uv2s) > 0 {
-		sm.Uv2s = append(sm.Uv2s, uv)
-	}
-	if len(sm.Colors) > 0 {
-		sm.Colors = append(sm.Colors, sm.Colors[repIdx])
-	}
-	if len(sm.LinearColors) > 0 {
-		sm.LinearColors = append(sm.LinearColors, sm.LinearColors[repIdx])
-	}
-	if len(sm.Tangents) > 0 {
-		sm.Tangents = append(sm.Tangents, math3d.Vec4{
-			X: float32(uAxis[0]),
-			Y: float32(uAxis[1]),
-			Z: float32(uAxis[2]),
-			W: 1,
-		})
-	}
-	if len(sm.VertexColors) > 0 {
-		sm.VertexColors = append(sm.VertexColors, sm.VertexColors[repIdx])
-	}
-	if sm.Skin != nil {
-		sm.Skin.Joints = append(sm.Skin.Joints, sm.Skin.Joints[repIdx])
-		sm.Skin.Weights = append(sm.Skin.Weights, sm.Skin.Weights[repIdx])
-	}
-	return out
-}
+// --- 2D helpers of the cross-section caps (area + hole bridging + ear-clipping) ---
 
 func bisectSignedArea2D(pts [][2]float64) float64 {
 	n := len(pts)
