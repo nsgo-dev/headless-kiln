@@ -37,3 +37,32 @@ func TestLevelToolsWriteScenesThatCheck(t *testing.T) {
 		t.Errorf("kiln navmesh says %+v, not what its scene leaves out", doc.Diagnostics)
 	}
 }
+
+// TestMinimapFloor bakes minimaps of two levels whose ground stands above other floor: an arena, where that floor is four lava pools, and a dungeon with walls lower than an agent, where it is the rooms.
+func TestMinimapFloor(t *testing.T) {
+	t.Chdir(t.TempDir())
+	run := func(args string) string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, strings.Fields(args)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", args, code, stdout, stderr)
+		}
+		return stdout
+	}
+	walkable := func(level string) float64 {
+		t.Helper()
+		run(level + " -seed 5 -o level.glb")
+		var doc struct {
+			Meta struct{ WalkablePercent float64 }
+		}
+		clitest1.DecodeOne(t, run("minimap level.glb -size 128 -o map.png -json"), &doc)
+		return doc.Meta.WalkablePercent
+	}
+	if got := walkable("gen kit arena -type lava-pit"); got < 60 {
+		t.Errorf("%.1f%% of the lava pit's map is walkable, the pools without the ground around them", got)
+	}
+	low, high := walkable("gen kit dungeon -size 16x16 -rooms 4 -height 1.5"), walkable("gen kit dungeon -size 16x16 -rooms 4")
+	if low > high+2 {
+		t.Errorf("%.1f%% of a dungeon with low walls is walkable, %.1f%% with high ones", low, high)
+	}
+}
