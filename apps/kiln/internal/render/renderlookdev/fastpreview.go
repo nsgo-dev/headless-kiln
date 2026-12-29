@@ -44,6 +44,8 @@ type FastPreviewOptions struct {
 	Workers int
 	// TerrainCache optionally retains mip levels across sequential views.
 	TerrainCache *TerrainTextureCache
+	// DepthNear and DepthFar are the linear view depths, in metres, "depth" shading maps, nearer brighter. Zeros map the camera's normalized depth instead.
+	DepthNear, DepthFar float32
 }
 
 // ValidateFastShading reports whether s is a shading mode accepted by FastPreview.

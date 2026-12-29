@@ -334,6 +334,16 @@ func (b *armorMeshBuilder) Translate(dx, dy, dz float64) {
 	}
 }
 
+// turnY180 turns all geometry half a turn about the Y axis.
+func (b *armorMeshBuilder) turnY180() {
+	for i := range b.Pos {
+		b.Pos[i].X, b.Pos[i].Z = -b.Pos[i].X, -b.Pos[i].Z
+	}
+	for i := range b.Nrm {
+		b.Nrm[i].X, b.Nrm[i].Z = -b.Nrm[i].X, -b.Nrm[i].Z
+	}
+}
+
 // mirrorX reflects all geometry across the YZ plane (X -> -X), inverting normal X
 // and reversing triangle winding so outward normals remain consistent.
 func (b *armorMeshBuilder) mirrorX() {
@@ -669,6 +679,12 @@ func BuildArmor(spec ArmorSpec) (*sceneclothedit1.Scene, ArmorStats, error) {
 		buildArmorCape(&trimB, &leatherB, &clothB, norm.scale, norm.ornate, rng)
 	case ArmorPieceBackpack:
 		buildArmorBackpack(&plateB, &trimB, &leatherB, &clothB, norm.scale, norm.ornate, rng)
+	}
+	if norm.socket == "socket_back" {
+		// The back pieces are modeled in the wearer's frame, trailing toward -Z; socket_back faces backward, its +Z out of the wearer's back.
+		for _, b := range []*armorMeshBuilder{&plateB, &trimB, &leatherB, &clothB} {
+			b.turnY180()
+		}
 	}
 
 	type slotSpec struct {
@@ -1636,7 +1652,7 @@ func buildArmorCape(trim, leather, cloth *armorMeshBuilder, s, ornate float64, r
 	}
 }
 
-// buildArmorBackpack builds an adventurer's backpack aligned to socket_back at (0,0,0),
+// buildArmorBackpack builds an adventurer's backpack at the wearer's back, (0,0,0), extending toward -Z before BuildArmor turns it for socket_back,
 // with main leather body, top flap, strapped bedroll, side & rear pouches, buckles, and harness straps.
 func buildArmorBackpack(plate, trim, leather, cloth *armorMeshBuilder, s, ornate float64, rng *PropRNG) {
 	packW := (0.31 + rng.RangeF(-0.015, 0.02)) * s

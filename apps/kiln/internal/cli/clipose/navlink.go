@@ -216,7 +216,17 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			opt := navlinks.Options{Stem: stem, SnapRadius: snapRadius}
 			// The NSGo Game scene draws the level so game navmesh bakes its geometry with the links: a model it reads (glTF; navbake3d's scene loader takes no OBJ or STL), or the input scene instanced.
 			if ext := strings.ToLower(filepath.Ext(inPath)); !isModel || ext == ".glb" || ext == ".gltf" {
-				opt.Level, opt.LevelIsScene = relativeRef(filepath.Join(outDir, stem+".navlinks.scene.yaml"), inPath), !isModel
+				scene := filepath.Join(outDir, stem+".navlinks.scene.yaml")
+				opt.Level, opt.LevelIsScene = relativeRef(scene, inPath), !isModel
+				if slices.Contains(engines, "nsgo") && assetRoot == "" {
+					ref := climesh.SceneRef
+					if !isModel {
+						ref = climesh.SceneInstanceRef
+					}
+					if opt.Level, err = ref(scene, inPath); err != nil {
+						return err
+					}
+				}
 			}
 			for _, e := range engines {
 				files, err := navlinks.EngineFiles(set, opt, e)

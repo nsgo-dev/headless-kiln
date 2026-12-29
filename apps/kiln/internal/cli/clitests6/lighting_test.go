@@ -45,8 +45,8 @@ func TestLightingListTextAndJSON(t *testing.T) {
 }
 
 func TestLightingFromGLBAssetAndJSONReport(t *testing.T) {
-	dir := t.TempDir()
-	glbIn := filepath.Join("..", "..", "examples", "modelview", "assets", "goggles.glb")
+	dir := clitest1.CopyExample(t, "modelview/assets")
+	glbIn := filepath.Join(dir, "goggles.glb")
 	outPath := filepath.Join(dir, "goggles-3-point.scene.yaml")
 
 	code, stdout, stderr := clitest1.RunCapture(t,
@@ -111,8 +111,8 @@ func TestLightingFromGLBAssetAndJSONReport(t *testing.T) {
 }
 
 func TestLightingApplyToSceneYAMLPreservesContentAndIdempotent(t *testing.T) {
-	dir := t.TempDir()
-	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	dir := clitest1.CopyExample(t, "pelican")
+	pelicanIn := filepath.Join(dir, "pelican.scene.yaml")
 	outPath := filepath.Join(dir, "pelican-silhouette.scene.yaml")
 
 	code, stdout, stderr := clitest1.RunCapture(t, "lighting", pelicanIn, "-style", "silhouette", "-contrast", "8.0", "-o", outPath, "-json")

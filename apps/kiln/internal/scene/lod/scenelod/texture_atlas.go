@@ -787,6 +787,27 @@ func WrapUnitUV(u float64) float64 {
 	return w
 }
 
+// TileSplitTriangles counts the triangles of m that RemapPartUVsToTile tears apart: their vertices lie in different unit squares of the texture, so wrapping each into the tile by itself stretches the tile across the triangle instead of repeating it.
+func TileSplitTriangles(m *render3d.Mesh) int {
+	if len(m.UVs) != len(m.Positions) {
+		return 0
+	}
+	moved := func(uv math3d.Vec2) (float64, float64) {
+		return WrapUnitUV(float64(uv.X)) - float64(uv.X), WrapUnitUV(float64(uv.Y)) - float64(uv.Y)
+	}
+	n := 0
+	for t := 0; t+2 < len(m.Indices); t += 3 {
+		u, v := moved(m.UVs[m.Indices[t]])
+		for _, i := range m.Indices[t+1 : t+3] {
+			if u2, v2 := moved(m.UVs[i]); math.Abs(u2-u) > 0.5 || math.Abs(v2-v) > 0.5 {
+				n++
+				break
+			}
+		}
+	}
+	return n
+}
+
 func RemapPartUVsToTile(m *render3d.Mesh, u0, v0, u1, v1 float64) {
 	n := len(m.Positions)
 	if n == 0 {

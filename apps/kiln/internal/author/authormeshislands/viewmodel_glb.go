@@ -12,6 +12,7 @@ type vmOutPrim struct {
 	pos []vmV
 	nrm []vmV
 	uv  [][2]float64
+	col [][4]float64
 	jnt [][4]uint16
 	wt  [][4]float64
 	idx []uint32
@@ -110,6 +111,13 @@ func (g *vmGLB) Mesh(name string, prims []vmOutPrim, matBase int) map[string]any
 				uv = append(uv, float32(t[0]), float32(t[1]))
 			}
 			attrs["TEXCOORD_0"] = g.floats(uv, "VEC2", 2, 34962, false)
+		}
+		if p.col != nil {
+			col := make([]float32, 0, 4*len(p.col))
+			for _, c := range p.col {
+				col = append(col, float32(c[0]), float32(c[1]), float32(c[2]), float32(c[3]))
+			}
+			attrs["COLOR_0"] = g.floats(col, "VEC4", 4, 34962, false)
 		}
 		if p.jnt != nil {
 			raw := make([]byte, 0, 8*len(p.jnt))

@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -184,22 +185,11 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 			if err := os.MkdirAll(sceneDir, 0o755); err != nil {
 				return err
 			}
-			absSceneDir, err := filepath.Abs(sceneDir)
-			if err != nil {
-				return err
-			}
-			absOutDir, err := filepath.Abs(outDir)
-			if err != nil {
-				return err
-			}
 			relPaths := make([]string, len(res.Manifest.Tiles))
 			for i, tile := range res.Manifest.Tiles {
-				tileAbs := filepath.Join(absOutDir, tile.LODs[0].File)
-				rel, err := filepath.Rel(absSceneDir, tileAbs)
-				if err != nil {
-					rel = filepath.Join(outDir, tile.LODs[0].File)
+				if relPaths[i], err = climesh.SceneRef(sceneOut, filepath.Join(outDir, tile.LODs[0].File)); err != nil {
+					return err
 				}
-				relPaths[i] = filepath.ToSlash(rel)
 			}
 			stem := strings.TrimSuffix(filepath.Base(sceneOut), ".scene.yaml")
 			stem = strings.TrimSuffix(stem, ".yaml")

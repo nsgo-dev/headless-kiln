@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -155,9 +156,18 @@ func definePathPlace(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			if err != nil {
 				return fmt.Errorf("parse -scene-in %s: %w", sceneIn, err)
 			}
+			if err := climesh.MoveSceneRefs(baseDoc, sceneIn, out); err != nil {
+				return err
+			}
 		}
 
-		assetRef := resolvePathPlaceAssetRef(assetArg, out)
+		// An asset that is not there is a path the project gives from the scene's directory.
+		assetRef := filepath.ToSlash(assetArg)
+		if _, err := os.Stat(assetArg); err == nil && out != "-" {
+			if assetRef, err = climesh.SceneRef(out, assetArg); err != nil {
+				return err
+			}
+		}
 		alignVal := alignTangent
 		spec := scenespline.PathPlaceSpec{
 			Asset:         assetRef,
@@ -241,28 +251,4 @@ func definePathPlace(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			}
 		})
 	}
-}
-
-func resolvePathPlaceAssetRef(assetArg, outPath string) string {
-	if outPath == "-" {
-		return filepath.ToSlash(assetArg)
-	}
-	absOut, err := filepath.Abs(outPath)
-	if err != nil {
-		return filepath.ToSlash(assetArg)
-	}
-	if filepath.IsAbs(assetArg) {
-		if rel, err := filepath.Rel(filepath.Dir(absOut), assetArg); err == nil {
-			return filepath.ToSlash(rel)
-		}
-		return filepath.ToSlash(assetArg)
-	}
-	if _, err := os.Stat(assetArg); err == nil {
-		if absAsset, err := filepath.Abs(assetArg); err == nil {
-			if rel, err := filepath.Rel(filepath.Dir(absOut), absAsset); err == nil && !strings.HasPrefix(rel, "..") {
-				return filepath.ToSlash(rel)
-			}
-		}
-	}
-	return filepath.ToSlash(assetArg)
 }

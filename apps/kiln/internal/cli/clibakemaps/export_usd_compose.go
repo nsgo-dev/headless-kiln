@@ -31,9 +31,13 @@ type UsdCompositionInput struct {
 	Diagnostics []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
-// loadExportScene loads the scene or model file export writes, a model through a wrapper scene of it alone. With comp, a .glb model with face decals under its MSFT_lod alternates loads with the decals' coarser levels as Part.LODs too, as the lod variant set writes them.
-func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	sc, ds, err := climesh.LoadMeshInput(path)
+// loadExportScene loads the scene or model file export writes, a model through a wrapper scene of it alone. With variants, for a .glb output, the parts keep their models' KHR_materials_variants. With comp, a .glb model with face decals under its MSFT_lod alternates loads with the decals' coarser levels as Part.LODs too, as the lod variant set writes them.
+func LoadExportScene(path string, comp *UsdCompositionInput, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	load := climesh.LoadMeshInput
+	if variants {
+		load = climesh.LoadMeshInputVariants
+	}
+	sc, ds, err := load(path)
 	if comp == nil || err != nil || diag.HasErrors(ds) || sc.Doc == nil {
 		return sc, ds, err
 	}

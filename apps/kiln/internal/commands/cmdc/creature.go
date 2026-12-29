@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -16,10 +19,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 )
 
+// creatureHitboxExtrasKey is the key of the mesh node's extras that lists the creature's hitboxes, as in the -json report.
+const creatureHitboxExtrasKey = "kiln_hitboxes"
+
 // creatureCommand generates procedural stylized game monsters and creatures.
 var CreatureCommand = &clikit.Command{
 	Name:    "creature",
-	Summary: "Generate procedural stylized game monsters and creature base meshes",
+	Summary: "Generate procedural stylized game monsters and creature base meshes, with attachment sockets as empty nodes and hitboxes in the mesh node's extras.kiln_hitboxes",
 	Define:  defineCreature,
 }
 
@@ -84,6 +90,17 @@ func defineCreature(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
+			return err
+		}
+		// The hitboxes go on the mesh node, in whose space they are; the sockets are empty nodes beside it.
+		if glbBytes, err = animrootmotion.SetNodeExtrasKey(glbBytes, report.Nodes, creatureHitboxExtrasKey, map[int]any{0: stats.Hitboxes}); err != nil {
+			return err
+		}
+		specs := make([]authormeshislands.SocketSpec, 0, len(stats.Sockets))
+		for _, s := range stats.Sockets {
+			specs = append(specs, facingSocket(s.Name, s.Position, s.Forward))
+		}
+		if glbBytes, _, err = authorcrowd.UpsertSockets(glbBytes, specs); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {

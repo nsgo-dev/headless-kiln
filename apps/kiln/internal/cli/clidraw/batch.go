@@ -76,6 +76,8 @@ type batchJobResult struct {
 	Height      int                `json:"height,omitempty"`
 	PixelSHA256 string             `json:"pixelSha256,omitempty"`
 	Passes      map[string]string  `json:"passes,omitempty"`
+	// DepthRange is the [near, far] view depths of a depth picture, fitted to the view.
+	DepthRange []float32 `json:"depthRange,omitempty"`
 	clicore.DeviceDoc
 	MS    int64  `json:"ms"`
 	Error string `json:"error,omitempty"`
@@ -579,6 +581,7 @@ func runBatchJob(
 		defer in.Clip.Pose(0)
 	}
 
+	o.FitDepthRange(in.Sc, in.Clip, c, []time.Duration{poseT}, false)
 	var sess *renderanime.Session
 	var info rendercore.DeviceInfo
 	if o.Renderer == climesh.RendererPathtrace {
@@ -649,12 +652,13 @@ func runBatchJob(
 
 	outW, outH := o.OutputSize(c)
 	res := batchJobResult{
-		Name:      name,
-		Scene:     scenePath,
-		File:      out,
-		Width:     outW,
-		Height:    outH,
-		DeviceDoc: clicore.DeviceDocOf(info),
+		Name:       name,
+		Scene:      scenePath,
+		File:       out,
+		Width:      outW,
+		Height:     outH,
+		DepthRange: o.DepthRangeSlice(),
+		DeviceDoc:  clicore.DeviceDocOf(info),
 	}
 	if o.Renderer == climesh.RendererPathtrace {
 		res.AdaptiveError = o.Adaptive

@@ -151,7 +151,7 @@ func TestMeshReportsLostClipChannels(t *testing.T) {
 		clitest1.DecodeOne(t, stdout, &doc)
 		var got []string
 		for _, d := range doc.Diagnostics {
-			if (d.Code == diag.CodeExportAnimDropped || d.Code == diag.CodeModelDroppedContent) && strings.Contains(d.Message, "walk") {
+			if (d.Code == diag.CodeExportAnimDropped || d.Code == diag.CodeModelDroppedContent) && strings.Contains(d.Message, "walk") && !strings.Contains(d.Message, "events of walk") {
 				got = append(got, d.Code)
 			}
 		}

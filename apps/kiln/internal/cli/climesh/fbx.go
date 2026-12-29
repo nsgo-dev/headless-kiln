@@ -23,7 +23,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.
+// ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF, .blend or VRM file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS, sceneface.ImportVRM), any other model as it is.
 func ModelDirFS(absModel string) (fs.FS, string, error) {
 	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
 	if IsMap(absModel) {
@@ -44,6 +44,13 @@ func ModelDirFS(absModel string) (fs.FS, string, error) {
 		}
 		fsys, name, _, err := sceneimport.ModelFS(dir, base)
 		return fsys, name, err
+	}
+	if IsVRM(absModel) {
+		glb, _, err := ConvertVRMFile(absModel)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", base, err)
+		}
+		return scenelod.ReplaceFS(dir, map[string][]byte{base + ".glb": glb}), base + ".glb", nil
 	}
 	fsys, name, _, err := scenefbximport.FBXModelFS(dir, base)
 	return fsys, name, err
@@ -190,7 +197,7 @@ func ConvertBlendFile(path string, opts sceneimport.BlendOptions) ([]byte, scene
 	return sceneimport.ConvertBlend(data, sceneimport.BlendDir(filepath.Dir(path)), ".", opts)
 }
 
-// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. A .blend file that draws nothing, which kiln convert writes as a GLB of its nodes, is sceneimport.ErrBlendDrawsNothing, as the callers need a model. ok is false for a .glb or .gltf, which a caller reads as it is.
+// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF, .blend or VRM file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. A .blend file that draws nothing, which kiln convert writes as a GLB of its nodes, is sceneimport.ErrBlendDrawsNothing, as the callers need a model. ok is false for a .glb or .gltf, which a caller reads as it is.
 func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	switch {
 	case IsMap(path):
@@ -209,6 +216,8 @@ func ImportGLB(path string) (glb []byte, ok bool, err error) {
 		glb, _, err = ConvertAlembicFile(path)
 	case Is3MF(path):
 		glb, _, err = Convert3MFFile(path)
+	case IsVRM(path):
+		glb, _, err = ConvertVRMFile(path)
 	case IsBlend(path):
 		var rep sceneimport.Report
 		if glb, rep, err = ConvertBlendFile(path, sceneimport.BlendOptions{}); err == nil && !rep.Draws() {

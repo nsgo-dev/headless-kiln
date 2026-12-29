@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
@@ -54,9 +55,11 @@ type ViewsResult struct {
 	Fast       bool   `json:"fast,omitempty"`
 	Wireframe  bool   `json:"wireframe,omitempty"`
 	clicore.DeviceDoc
-	GOARCH      string           `json:"goarch"`
-	PixelSHA256 string           `json:"pixelSha256,omitempty"`
-	Views       []viewTileResult `json:"views,omitempty"`
+	GOARCH      string `json:"goarch"`
+	PixelSHA256 string `json:"pixelSha256,omitempty"`
+	// DepthRange is the [near, far] view depths the tiles of -shading depth share, fitted to the views.
+	DepthRange []float32        `json:"depthRange,omitempty"`
+	Views      []viewTileResult `json:"views,omitempty"`
 }
 
 func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -217,6 +220,22 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Diagnostics = append(doc.Diagnostics, climesh.EmptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 			return a.Finish(c.Json, &doc, &doc.JSONResult)
 		}
+		aspect := float32(c.Size.W) / float32(c.Size.H)
+		var depthNear, depthFar float32
+		if shading == rendercore.ShadingDepth {
+			var fit renderpasses.DepthFit
+			for _, v := range viewList {
+				cam, err := scenecore7.ViewCamera(bounds, v, aspect)
+				if err != nil {
+					return err
+				}
+				fit.Add(in.Sc.Built, cam, aspect)
+			}
+			if near, far, ok := fit.Range(); ok {
+				depthNear, depthFar = near, far
+				doc.DepthRange = []float32{near, far}
+			}
+		}
 		var sess *renderanime.Session
 		if !fast {
 			if probes == "auto" {
@@ -230,6 +249,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			opts := c.RenderOptions()
 			opts.Shading = shading
 			opts.Matcap = matcap
+			opts.DepthNear, opts.DepthFar = depthNear, depthFar
 			sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(opts, in.Clip))
 			if err != nil {
 				return err
@@ -242,7 +262,6 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		a.WarnDevice(*c.Pinned)
 
-		aspect := float32(c.Size.W) / float32(c.Size.H)
 		tiles := make([]*image.RGBA, 0, len(viewList))
 		labels := make([]string, 0, len(viewList))
 		var terrainCache renderlookdev.TerrainTextureCache
@@ -263,6 +282,8 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					H:            c.Size.H,
 					Shading:      shading,
 					Matcap:       matcap,
+					DepthNear:    depthNear,
+					DepthFar:     depthFar,
 				})
 			} else {
 				img, st, ferr = sess.Frame(cam)

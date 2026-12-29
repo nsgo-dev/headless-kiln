@@ -77,8 +77,7 @@ func TestModelSocketMeshes(t *testing.T) {
 			}
 			var got []diag.Diagnostic
 			for _, d := range ds {
-				// checkModelExtensions reports KHR_node_visibility with the same code.
-				if d.Code == diag.CodeModelDroppedContent && !strings.Contains(d.Message, "glTF extension") {
+				if d.Code == diag.CodeModelDroppedContent {
 					got = append(got, d)
 				}
 			}

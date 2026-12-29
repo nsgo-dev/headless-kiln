@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -394,7 +395,7 @@ func swatExtractEntry(m scenemodel.Material) swatEntry {
 	}
 	metallic, roughness := float64(m.Metallic), float64(m.Roughness)
 	if m.MetallicRoughnessTexture != nil && m.MetallicRoughnessTexture.Image != nil {
-		g, b := swatAverageGB(m.MetallicRoughnessTexture.Image)
+		g, b := sceneexportmesh.MeanGreenBlue(m.MetallicRoughnessTexture.Image)
 		roughness *= g
 		metallic *= b
 	}
@@ -404,23 +405,6 @@ func swatExtractEntry(m scenemodel.Material) swatEntry {
 		roughness: swatClamp01(roughness),
 		emissive:  em,
 	}
-}
-
-// swatAverageGB returns the mean green and blue of a linear image, the roughness and the metalness of a glTF metallic-roughness map.
-func swatAverageGB(img image.Image) (g, b float64) {
-	r := img.Bounds()
-	if r.Empty() {
-		return 1, 1
-	}
-	for y := r.Min.Y; y < r.Max.Y; y++ {
-		for x := r.Min.X; x < r.Max.X; x++ {
-			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
-			g += float64(c.G) / 255
-			b += float64(c.B) / 255
-		}
-	}
-	n := float64(r.Dx() * r.Dy())
-	return g / n, b / n
 }
 
 // swatLostTextures names m's maps whose content a swatch cannot hold: all but those that are one color throughout, which the palette takes over whole or, for a normal or an occlusion map, change nothing.

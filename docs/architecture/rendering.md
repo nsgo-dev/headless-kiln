@@ -92,6 +92,7 @@ Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scen
   - It shades only a subset of the full renderer's modes and materials; translucent layers, glass refraction and screen-space misses trade exactness for fixed per-ray budgets, so heavy glass and transparent overlap grow its memory and cost.
 - `Session` clears the renderer's LOD and visibility-range hysteresis before every frame, sub-frame, stereo eye and pass.
   - A frame then picks its LOD levels from its own camera alone, so it renders the same alone, in any order and on any replica.
+- `OutputFlags.FitDepthRange` fits the range of a depth picture or pass (`renderpasses.DepthFit`, a small G-buffer per view) over up to 32 times spread through the whole clip, not over the frames asked for, so frames of separate runs share a range; `Options.DepthNear` and `DepthFar` left at zero, as through `pkg/kiln`, still map the camera's planes.
 - For `-motion-blur` on small frames, `cli` renders sub-frames on up to four replicas sharing baked probes and accumulates them in sub-frame order, so pixels match serial execution.
   - Parallel sub-frames are disabled for `-all-cameras`, `-panorama`, path tracing and smoke domains, which advance from their prior pose.
 

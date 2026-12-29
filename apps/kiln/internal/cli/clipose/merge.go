@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -146,6 +147,11 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: rig.Clips}.Dropped(inPath, "merge -keep-parts", "to add a model to an animated one and keep its clips, use kiln socket -attach")...)
 			} else {
 				doc.Diagnostics = append(doc.Diagnostics, rig.Dropped(inPath, "merge", "add -keep-parts to keep skins, or use kiln socket -attach to add a model to a rigged one and keep its clips too")...)
+				if hidden := clibakemaps.HiddenNodes(sc); len(hidden) > 0 {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageExport, File: inPath,
+						Message: "merge joins what is drawn and drops the hidden nodes " + strings.Join(hidden, ", "),
+						Fix:     "show the nodes before merging, or remove them if the model does not need them"})
+				}
 			}
 			builts[i] = sc.Built
 		}

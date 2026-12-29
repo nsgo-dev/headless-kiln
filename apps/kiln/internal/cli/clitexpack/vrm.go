@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -28,7 +29,7 @@ import (
 var VrmCommand = &cliassemble2.Command{
 	Name:    "vrm",
 	Args:    "<rigged" + clicore.ModelArgExts + ">",
-	Summary: "Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose",
+	Summary: "Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose; a VRM avatar carries no animation clips, so keep those in the .glb. kiln render and kiln views draw the .vrm",
 	Define:  defineVRM,
 }
 
@@ -157,9 +158,14 @@ func defineVRM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				Message: fmt.Sprintf("-pose rest keeps %s %.0f degrees off the X axis, but VRM 1.0 requires a humanoid to rest with its arms along it; runtimes that retarget motions onto a T-pose rest will hold the arms off by that much", bone, off),
 				Fix:     "drop -pose rest to turn the arms into the T-pose"})
 		}
-		// The rig's own springs go into the VRM, the ones kiln clip bakes; a .gltf or .vrm input keeps none.
+		doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: scenefbx.ModelRig(sc.Built).Clips}.Dropped(inPath, "the .vrm output", "keep the .glb for its clips; a VRM runtime plays motions from files of their own")...)
+		// The rig's own springs go into the VRM, the ones kiln clip bakes; a .gltf input keeps none.
 		var source []byte
-		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
+		if climesh.IsVRM(inPath) {
+			if source, _, err = climesh.ImportGLB(inPath); err != nil {
+				return fail(err, "check the input file")
+			}
+		} else if strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			if source, err = os.ReadFile(inPath); err != nil {
 				return fail(err, "check the input file")
 			}

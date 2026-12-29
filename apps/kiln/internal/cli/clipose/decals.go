@@ -163,6 +163,11 @@ func defineDecals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		lvl := decalset.Level{Tris: in.Tris, Objects: in.TriObject}
 		if !isModel {
 			o.KeepOut = append(o.KeepOut, groupBoxes(sc, splitNames(keepGroups))...)
+			if assetRoot == "" {
+				if err := climesh.MoveSceneRefs(doc, inPath, outPath); err != nil {
+					return err
+				}
+			}
 			// The decals an earlier run added project no geometry, so the level stays the same; Prune drops them from the scene written.
 			decalset.Prune(doc)
 		}

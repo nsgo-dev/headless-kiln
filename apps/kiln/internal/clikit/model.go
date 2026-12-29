@@ -7,7 +7,7 @@ import (
 )
 
 // ModelArgExts lists the extensions of the model files kiln reads, for a command's Args after the stem: model + ModelArgExts reads model.glb|.gltf|...
-const ModelArgExts = ".glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map"
+const ModelArgExts = ".glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm"
 
 // ModelGLB returns the path of a .glb holding the model file at path, for command cmd: path itself when it is a .glb, else the model a.ImportModel converts, written to a temporary file that done removes. A command reports path, not the returned one, as its input. Any other file is a usage error.
 func (a *IO) ModelGLB(cmd, path string) (glb string, done func(), err error) {

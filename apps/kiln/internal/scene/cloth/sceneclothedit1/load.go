@@ -120,6 +120,7 @@ func LoadWrappedModel(wrapperPath, modelPath string, yaml []byte, o scenecore2.L
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, ds, scenecore2.NotBuilt(ds)
 	}
+	sc.MatteWithoutMaterial()
 	return sc, ds, nil
 }
 

@@ -147,6 +147,10 @@ type CrowdMaterialRecord struct {
 	BaseColorLinear [4]float64 `json:"baseColorLinear"`
 	Roughness       float64    `json:"roughness"`
 	Metallic        float64    `json:"metallic"`
+	// VertexColors lists the colours of a material whose vertices carry them (COLOR_0); they were varied instead of BaseColorHex, which multiplies them all.
+	VertexColors []CrowdVertexColorRecord `json:"vertexColors,omitempty"`
+	// VertexColorsKept says why the vertex colours of an unlocked material could not be varied.
+	VertexColorsKept string `json:"vertexColorsKept,omitempty"`
 }
 
 // CrowdVariantRecord describes one generated NPC/prop variant in crowd.json.
@@ -574,8 +578,20 @@ func varyCrowdMaterials(g *GlbSocketDoc, opts CrowdOptions, rng *rand.Rand) ([]C
 		swatchPerm = rng.Perm(len(swatches))
 	}
 
+	vertexColors, err := g.crowdVertexColors()
+	if err != nil {
+		return nil, err
+	}
+
 	records := make([]CrowdMaterialRecord, 0, len(mats))
 	unlockedIdx := 0
+	nextSwatch := func() *crowdSwatch {
+		unlockedIdx++
+		if len(swatches) == 0 {
+			return nil
+		}
+		return &swatches[swatchPerm[(unlockedIdx-1)%len(swatchPerm)]]
+	}
 
 	for mi, mat := range mats {
 		var name string
@@ -631,36 +647,42 @@ func varyCrowdMaterials(g *GlbSocketDoc, opts CrowdOptions, rng *rand.Rand) ([]C
 		}
 
 		var swatchName string
-		var sr, sg, sb float64
-		if len(swatches) > 0 {
-			sw := swatches[swatchPerm[unlockedIdx%len(swatchPerm)]]
-			unlockedIdx++
-			swatchName = sw.Name
-			sr, sg, sb = sw.SRGB[0], sw.SRGB[1], sw.SRGB[2]
-			rough = sw.Roughness
-			metal = sw.Metallic
+		var vertexRecords []CrowdVertexColorRecord
+		var vertexKept string
+		sr := LinearToSRGB(authormorph.Clamp01(baseColor[0]))
+		sg := LinearToSRGB(authormorph.Clamp01(baseColor[1]))
+		sb := LinearToSRGB(authormorph.Clamp01(baseColor[2]))
+		if set := vertexColors[mi]; set != nil {
+			// The vertices hold the colours, and one factor over them would tint skin, cloth and hair alike.
+			if set.unread != "" {
+				vertexKept = set.unread
+			} else {
+				vertexRecords = g.varyCrowdVertexColors(set, baseColor, opts, nextSwatch, rng)
+			}
 		} else {
-			sr = LinearToSRGB(authormorph.Clamp01(baseColor[0]))
-			sg = LinearToSRGB(authormorph.Clamp01(baseColor[1]))
-			sb = LinearToSRGB(authormorph.Clamp01(baseColor[2]))
-			unlockedIdx++
-		}
+			if sw := nextSwatch(); sw != nil {
+				swatchName = sw.Name
+				sr, sg, sb = sw.SRGB[0], sw.SRGB[1], sw.SRGB[2]
+				rough = sw.Roughness
+				metal = sw.Metallic
+			}
 
-		// Apply HSV jitter.
-		h, s, v := srgbToHSV(sr, sg, sb)
-		dh := (rng.Float64()*2 - 1) * opts.HueJitterDeg
-		ds := (rng.Float64()*2 - 1) * opts.SatJitter
-		dv := (rng.Float64()*2 - 1) * opts.ValJitter
-		if s < 1e-4 && opts.SatJitter > 0 && ds > 0 {
-			h = rng.Float64() * 360.0
+			// Apply HSV jitter.
+			h, s, v := srgbToHSV(sr, sg, sb)
+			dh := (rng.Float64()*2 - 1) * opts.HueJitterDeg
+			ds := (rng.Float64()*2 - 1) * opts.SatJitter
+			dv := (rng.Float64()*2 - 1) * opts.ValJitter
+			if s < 1e-4 && opts.SatJitter > 0 && ds > 0 {
+				h = rng.Float64() * 360.0
+			}
+			h = math.Mod(h+dh, 360.0)
+			if h < 0 {
+				h += 360.0
+			}
+			s = authormorph.Clamp01(s + ds)
+			v = authormorph.Clamp01(v + dv)
+			sr, sg, sb = hsvToSRGB(h, s, v)
 		}
-		h = math.Mod(h+dh, 360.0)
-		if h < 0 {
-			h += 360.0
-		}
-		s = authormorph.Clamp01(s + ds)
-		v = authormorph.Clamp01(v + dv)
-		sr, sg, sb = hsvToSRGB(h, s, v)
 
 		// Apply roughness and metallic jitter.
 		rough = authormorph.Clamp01(rough + (rng.Float64()*2-1)*opts.RoughJitter)
@@ -671,6 +693,9 @@ func varyCrowdMaterials(g *GlbSocketDoc, opts CrowdOptions, rng *rand.Rand) ([]C
 			roundCrowd6(SrgbToLinear(sg)),
 			roundCrowd6(SrgbToLinear(sb)),
 			roundCrowd6(authormorph.Clamp01(baseColor[3])),
+		}
+		if vertexColors[mi] != nil {
+			newLinear = [4]float64{roundCrowd6(baseColor[0]), roundCrowd6(baseColor[1]), roundCrowd6(baseColor[2]), roundCrowd6(baseColor[3])}
 		}
 		rough = roundCrowd6(rough)
 		metal = roundCrowd6(metal)
@@ -690,14 +715,16 @@ func varyCrowdMaterials(g *GlbSocketDoc, opts CrowdOptions, rng *rand.Rand) ([]C
 		mats[mi] = mat
 
 		records = append(records, CrowdMaterialRecord{
-			Index:           mi,
-			Name:            displayName,
-			Locked:          false,
-			PaletteSwatch:   swatchName,
-			BaseColorHex:    srgbToHex(sr, sg, sb),
-			BaseColorLinear: newLinear,
-			Roughness:       rough,
-			Metallic:        metal,
+			Index:            mi,
+			Name:             displayName,
+			Locked:           false,
+			PaletteSwatch:    swatchName,
+			BaseColorHex:     srgbToHex(sr, sg, sb),
+			BaseColorLinear:  newLinear,
+			Roughness:        rough,
+			Metallic:         metal,
+			VertexColors:     vertexRecords,
+			VertexColorsKept: vertexKept,
 		})
 	}
 

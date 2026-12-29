@@ -37,6 +37,7 @@ type vmPrim struct {
 	pos []vmV
 	nrm []vmV
 	uv  [][2]float64
+	col [][4]float64
 	jnt [][4]int
 	wt  [][4]float64
 	idx []uint32
@@ -197,6 +198,7 @@ func vmLoadSource(glb []byte) (*vmSource, error) {
 			p := vmPrim{mat: mi}
 			hasN := len(gp.Normals) == len(gp.Positions)
 			hasUV := len(gp.TexCoords0) == len(gp.Positions) && src.mats[mi].image != nil
+			p.col = vmColors(&gp)
 			for v, pos := range gp.Positions {
 				pv := vmV{float64(pos.X), float64(pos.Y), float64(pos.Z)}
 				var nv vmV
@@ -257,6 +259,18 @@ func vmLoadSource(glb []byte) (*vmSource, error) {
 	}
 	slices.Sort(src.dropped)
 	return src, nil
+}
+
+// vmColors copies the vertex colours of gp, or returns nil when it has none.
+func vmColors(gp *gltf.Primitive) [][4]float64 {
+	if len(gp.Colors0) != len(gp.Positions) {
+		return nil
+	}
+	col := make([][4]float64, len(gp.Colors0))
+	for v, c := range gp.Colors0 {
+		col[v] = [4]float64{float64(c.X), float64(c.Y), float64(c.Z), float64(c.W)}
+	}
+	return col
 }
 
 // vmMatDir transforms direction d by the linear part of m, without normalizing.
@@ -421,6 +435,9 @@ func vmCutArms(prims []vmPrim, sideOf []int, planes [2]struct{ p, n vmV }) vmCut
 			if src.uv != nil {
 				dst.uv = append(dst.uv, src.uv[v])
 			}
+			if src.col != nil {
+				dst.col = append(dst.col, src.col[v])
+			}
 			remap[v] = o
 			return o
 		}
@@ -447,6 +464,13 @@ func vmCutArms(prims []vmPrim, sideOf []int, planes [2]struct{ p, n vmV }) vmCut
 			if src.uv != nil {
 				ua, ub := src.uv[a], src.uv[b]
 				dst.uv = append(dst.uv, [2]float64{ua[0] + (ub[0]-ua[0])*t, ua[1] + (ub[1]-ua[1])*t})
+			}
+			if src.col != nil {
+				ca, cb := src.col[a], src.col[b]
+				for k := range ca {
+					ca[k] += (cb[k] - ca[k]) * t
+				}
+				dst.col = append(dst.col, ca)
 			}
 			cuts[key] = o
 			return o
@@ -582,7 +606,7 @@ func vmCutArms(prims []vmPrim, sideOf []int, planes [2]struct{ p, n vmV }) vmCut
 			normal = vmAdd(normal, vmCross(vmSub(pa, pb), vmSub(centre, pb)))
 		}
 		normal = vmNorm(normal)
-		// The centre takes the weights of the loop's first point; every cap triangle is wound against its boundary edge so the seam closes.
+		// The centre takes the weights and colour of the loop's first point; every cap triangle is wound against its boundary edge so the seam closes.
 		centres := map[int]uint32{}
 		for _, e := range loop {
 			p := &out[e.prim]
@@ -594,6 +618,9 @@ func vmCutArms(prims []vmPrim, sideOf []int, planes [2]struct{ p, n vmV }) vmCut
 				p.wt = append(p.wt, p.wt[v])
 				if p.uv != nil {
 					p.uv = append(p.uv, p.uv[v])
+				}
+				if p.col != nil {
+					p.col = append(p.col, p.col[v])
 				}
 				return o
 			}

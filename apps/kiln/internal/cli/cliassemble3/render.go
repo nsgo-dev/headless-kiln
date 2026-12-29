@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -188,6 +189,8 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(in.Sc, pOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
+			// Posing the timeline comes after baking the probes.
+			o.FitDepthRange(in.Sc, in.Clip, c, []time.Duration{t}, allCameras)
 			sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(o.SessionOptions(c), in.Clip))
 			if err != nil {
 				return err
@@ -215,6 +218,8 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			defer closeDenoiser()
 		}
+		o.FitDepthRange(in.Sc, in.Clip, c, []time.Duration{t}, allCameras)
+		doc.DepthRange = o.DepthRangeSlice()
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.DenoiseDevice = c.DenoiseDevice
 		a.WarnDevice(*c.Pinned)

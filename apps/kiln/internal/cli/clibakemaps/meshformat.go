@@ -198,15 +198,17 @@ func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fp
 	case format == "fbx":
 		ds = scenefbx.ShapesDropped(b, anims, file, "the edit")
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		ds = append(ds, EventsDropped(anims, format, file, EventsFix)...)
 		data, files, tris, err := sceneexportcamera.EncodeFBX(b, anims, opts)
 		return data, tris, files, ds, err
 	case format == "dae":
 		ds = scenefbx.ShapesDropped(b, anims, file, "the edit")
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		ds = append(ds, EventsDropped(anims, format, file, EventsFix)...)
 		data, files, tris, err := sceneexportdae.EncodeDAE(b, anims, opts)
 		return data, tris, files, ds, err
 	case IsUSD(format) && len(anims) > 0:
-		ds = scenefbx.ShapesDropped(b, anims[:1], file, "the edit")
+		ds = append(scenefbx.ShapesDropped(b, anims[:1], file, "the edit"), EventsDropped(anims[:1], format, file, EventsFix)...)
 		opts.Animation, opts.FPS = &anims[0], fps
 		var left []string
 		for _, a := range anims[1:] {
@@ -267,7 +269,7 @@ func ExportModelGLB(glb, out string) ([]string, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	ds := MeshDropDiagnostics(sc.Built, format, "", out)
+	ds := append(MeshDropDiagnostics(sc.Built, format, "", out), ModelDrops(sc, format, out, nil, false)...)
 	data, _, files, eds, err := EncodeMeshFile(sc.Built, format, out, out, sceneexportsolid.SolidOptions{Name: stem})
 	if err != nil {
 		return nil, nil, err

@@ -365,19 +365,10 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if sceneOut != "" {
-			absSceneDir, err := filepath.Abs(filepath.Dir(sceneOut))
+			relGLB, err := climesh.SceneRef(sceneOut, out)
 			if err != nil {
 				return err
 			}
-			absGLB, err := filepath.Abs(out)
-			if err != nil {
-				return err
-			}
-			relGLB, err := filepath.Rel(absSceneDir, absGLB)
-			if err != nil {
-				return err
-			}
-			relGLB = filepath.ToSlash(relGLB)
 			sceneYAML := sceneassembly.FormatAssemblySceneYAML(asmDoc.Name, relGLB, bounds)
 			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
 				return err

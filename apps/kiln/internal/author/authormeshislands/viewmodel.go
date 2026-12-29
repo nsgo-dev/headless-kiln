@@ -344,7 +344,7 @@ func BuildViewmodel(glb []byte, o ViewmodelOptions) ([]byte, ViewmodelReport, er
 	// Remap the weights to the kept joints; a vertex left with none follows its side's first bone.
 	var outPrims []vmOutPrim
 	for _, p := range cut.prims {
-		op := vmOutPrim{mat: p.mat, pos: p.pos, nrm: p.nrm, uv: p.uv, idx: p.idx}
+		op := vmOutPrim{mat: p.mat, pos: p.pos, nrm: p.nrm, uv: p.uv, col: p.col, idx: p.idx}
 		for v := range p.pos {
 			type inf struct {
 				j int
@@ -636,7 +636,7 @@ func vmLoadWeapon(glb []byte, gripName string) (*vmOutPrimSet, vmWeaponReport, e
 				matOf[gp.Material] = mi
 				set.mats = append(set.mats, vmLoadMaterial(doc, gp.Material, dropped))
 			}
-			p := vmPrim{mat: mi}
+			p := vmPrim{mat: mi, col: vmColors(&gp)}
 			hasUV := len(gp.TexCoords0) == len(gp.Positions) && set.mats[mi].image != nil
 			for v, pos := range gp.Positions {
 				p.pos = append(p.pos, Mat4TransformPoint(m, vmV{float64(pos.X), float64(pos.Y), float64(pos.Z)}))
@@ -659,7 +659,7 @@ func vmLoadWeapon(glb []byte, gripName string) (*vmOutPrimSet, vmWeaponReport, e
 			if len(gp.Normals) != len(gp.Positions) {
 				vmFlatNormals(&p)
 			}
-			set.prims = append(set.prims, vmOutPrim{mat: p.mat, pos: p.pos, nrm: p.nrm, uv: p.uv, idx: p.idx})
+			set.prims = append(set.prims, vmOutPrim{mat: p.mat, pos: p.pos, nrm: p.nrm, uv: p.uv, col: p.col, idx: p.idx})
 			rep.Triangles += len(p.idx) / 3
 		}
 	}
