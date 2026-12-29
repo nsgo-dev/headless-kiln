@@ -13,7 +13,7 @@ const floorShare = 0.05
 // edgeShare is how much of a surface's edge must fall straight to a lower floor, and not run into a slope too steep to walk, for the surface to count as raised. A landscape's steep slopes are here and there narrower than a grid cell, which must not drop the plateau above them.
 const edgeShare = 0.05
 
-// pitDepth, an agent's height in metres, and pitShare tell a pit in a floor from a room between low walls, which have the same shape: a floor less than pitShare as large as the surface around it and less than pitDepth below it is a pool, a canal or a trench in a surface that is itself the floor, however many of them there are. The four pools of an arena are each a third of its ground, and the rooms of a dungeon together half its solid walls or more.
+// pitDepth, an agent's height in metres, and pitShare tell a pit in a floor from a room between low walls, which have the same shape: a floor less than pitShare as large as the surface around it and less than pitDepth below it is a pool, a canal or a trench in a surface that is itself the floor, however many of them there are. The four pools of an arena are each a third of its ground, and the rooms of a dungeon, which its doors join into one floor, half its solid walls or more.
 const (
 	pitDepth = 1.8
 	pitShare = 0.4
