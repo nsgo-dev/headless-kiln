@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -103,7 +104,7 @@ type PhysicsHullOptions struct {
 	Resolution int
 	// MaxHulls bounds the colliders of decompose, oriented-boxes and capsules (0 means DefaultProxyMaxHulls), for each part with PerPart.
 	MaxHulls int
-	// MaxHullVerts bounds the vertices of each convex hull of decompose (0 means DefaultProxyMaxHullVerts).
+	// MaxHullVerts bounds the vertices of each convex hull of decompose (0 means DefaultProxyMaxHullVerts) and convex (0 keeps the exact hull).
 	MaxHullVerts int
 	// Concavity is the share of a collider's volume that may be empty before decompose, oriented-boxes and capsules split it.
 	Concavity float64
@@ -204,6 +205,9 @@ func phullNormalizeOptions(opts PhysicsHullOptions) (PhysicsHullOptions, error) 
 	if opts.MaxBoxes < 1 || opts.MaxBoxes > MaxPhysicsHullBoxes {
 		return PhysicsHullOptions{}, fmt.Errorf("physics hull: max-boxes must be between 1 and %d, got %d", MaxPhysicsHullBoxes, opts.MaxBoxes)
 	}
+	if opts.Mode == PhysicsHullModeConvex && opts.MaxHullVerts != 0 && (opts.MaxHullVerts < MinProxyHullVerts || opts.MaxHullVerts > MaxProxyHullVerts) {
+		return PhysicsHullOptions{}, fmt.Errorf("physics hull: max-hull-verts must be between %d and %d, got %d", MinProxyHullVerts, MaxProxyHullVerts, opts.MaxHullVerts)
+	}
 	if math.IsNaN(opts.Margin) || math.IsInf(opts.Margin, 0) || opts.Margin < 0 {
 		return PhysicsHullOptions{}, fmt.Errorf("physics hull: margin must be >= 0, got %v", opts.Margin)
 	}
@@ -284,7 +288,7 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 		}
 		switch opts.Mode {
 		case PhysicsHullModeConvex:
-			e := phullBuildConvexEntry(verts, opts.Margin)
+			e := phullBuildConvexEntry(verts, opts.Margin, opts.MaxHullVerts)
 			entries = append(entries, e)
 		case PhysicsHullModeBox:
 			e := phullBuildBoxEntry(phullPointsBBox(verts), opts.Margin)
@@ -713,6 +717,8 @@ type phullFace struct {
 	offset  float64
 	outside []int
 	alive   bool
+	// farthest is the distance of the farthest point of outside.
+	farthest float64
 }
 
 func phullDedupePoints(pts []phullVec3) []phullVec3 {
@@ -898,6 +904,7 @@ func phullComputeConvexHull(rawPts []phullVec3) ([]phullVec3, [][3]int) {
 		}
 		if bestF != nil {
 			bestF.outside = append(bestF.outside, pi)
+			bestF.farthest = max(bestF.farthest, bestD)
 		}
 	}
 
@@ -918,7 +925,8 @@ func phullComputeConvexHull(rawPts []phullVec3) ([]phullVec3, [][3]int) {
 		apex := -1
 		bestDist := eps
 		for fi, f := range faces {
-			if !f.alive || len(f.outside) == 0 {
+			// None of the points of a face whose farthest is clearly nearer than the best so far can change it.
+			if len(f.outside) == 0 || f.farthest < bestDist-2e-12 {
 				continue
 			}
 			for _, pi := range f.outside {
@@ -938,9 +946,6 @@ func phullComputeConvexHull(rawPts []phullVec3) ([]phullVec3, [][3]int) {
 		visible := make([]*phullFace, 0, 16)
 		visSet := make(map[*phullFace]struct{}, 16)
 		for _, f := range faces {
-			if !f.alive {
-				continue
-			}
 			if f.normal.Dot(pts[apex])-f.offset > visEps {
 				visible = append(visible, f)
 				visSet[f] = struct{}{}
@@ -984,6 +989,7 @@ func phullComputeConvexHull(rawPts []phullVec3) ([]phullVec3, [][3]int) {
 			f.outside = nil
 			f.alive = false
 		}
+		faces = slices.DeleteFunc(faces, func(f *phullFace) bool { return !f.alive })
 
 		// Create new cone faces from horizon edges to apex.
 		newFaces := make([]*phullFace, 0, len(horizon))
@@ -1006,9 +1012,6 @@ func phullComputeConvexHull(rawPts []phullVec3) ([]phullVec3, [][3]int) {
 	var hullVerts []phullVec3
 	var hullTris [][3]int
 	for _, f := range faces {
-		if !f.alive {
-			continue
-		}
 		var tri [3]int
 		for k := range 3 {
 			oldIdx := f.v[k]
@@ -1046,7 +1049,8 @@ func phullPadDegenerateBBox(bb phullBBox, minHalf float64) phullBBox {
 	return out
 }
 
-func phullBuildConvexEntry(verts []phullVec3, margin float64) PhysicsHullEntry {
+// phullBuildConvexEntry returns the convex hull of verts moved out by margin, reduced to its maxVerts most prominent vertices when maxVerts is over 0.
+func phullBuildConvexEntry(verts []phullVec3, margin float64, maxVerts int) PhysicsHullEntry {
 	hv, ht := phullComputeConvexHull(verts)
 	if margin > 0 {
 		// Inflate convex hull outward by margin via Minkowski-style vertex push along face normals,
@@ -1059,6 +1063,18 @@ func phullBuildConvexEntry(verts []phullVec3, margin float64) PhysicsHullEntry {
 			pushed = append(pushed, a.Add(off), b.Add(off), c.Add(off))
 		}
 		hv, ht = phullComputeConvexHull(pushed)
+	}
+	if maxVerts > 0 && len(hv) > maxVerts {
+		full := make([]cadcore.Vec3, len(hv))
+		for i, v := range hv {
+			full[i] = cadcore.Vec3{X: v.x, Y: v.y, Z: v.z}
+		}
+		if fewer, tris, _, err := decimateConvexHull(full, ht, maxVerts); err == nil {
+			hv, ht = make([]phullVec3, len(fewer)), tris
+			for i, v := range fewer {
+				hv[i] = phullVec3{v.X, v.Y, v.Z}
+			}
+		}
 	}
 
 	hv, ht = phullEnsureOutwardWinding(hv, ht)

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // writeHullTestCorner writes an L of two boxes and a post a metre away from it.
@@ -119,6 +120,74 @@ func TestHullDecomposeParameters(t *testing.T) {
 	for _, flags := range []string{"-max-hulls 4", "-mode boxes -concavity 0.1", "-mode capsules -max-hull-verts 8", "-mode decompose -max-hulls 0", "-mode decompose -max-hull-verts 2", "-mode decompose -concavity 1.5", "-mode decompose -resolution 4", "-mode boxes -resolution 100"} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"hull", in}, strings.Fields(flags)...)...); code != clicore.ExitUsage {
 			t.Errorf("hull %s: exit %d, want %d\n%s", flags, code, clicore.ExitUsage, stderr)
+		}
+	}
+}
+
+// TestHullWarnsOfDenseHull holds hull to warning of a convex collider with more vertices than engines take, and to -max-hull-verts reducing one in convex mode too.
+func TestHullWarnsOfDenseHull(t *testing.T) {
+	dir := t.TempDir()
+	ball := func(rings, segs int) string {
+		var sb strings.Builder
+		sb.WriteString("v 0 1 0\nv 0 -1 0\n")
+		at := func(r, s int) int { return 3 + r*segs + s%segs }
+		for r := range rings {
+			phi := math.Pi * float64(r+1) / float64(rings+1)
+			for s := range segs {
+				th := 2 * math.Pi * float64(s) / float64(segs)
+				fmt.Fprintf(&sb, "v %.9f %.9f %.9f\n", math.Sin(phi)*math.Cos(th), math.Cos(phi), -math.Sin(phi)*math.Sin(th))
+			}
+		}
+		for s := range segs {
+			fmt.Fprintf(&sb, "f 1 %d %d\nf 2 %d %d\n", at(0, s), at(0, s+1), at(rings-1, s+1), at(rings-1, s))
+			for r := range rings - 1 {
+				fmt.Fprintf(&sb, "f %d %d %d %d\n", at(r, s), at(r+1, s), at(r+1, s+1), at(r, s+1))
+			}
+		}
+		path := filepath.Join(dir, fmt.Sprintf("ball%d.obj", rings*segs+2))
+		if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for _, tc := range []struct {
+		in, flags string
+		vertices  int
+		warns     bool
+	}{
+		{ball(15, 20), "", 302, true},
+		{ball(15, 20), "-max-hull-verts 64", 64, false},
+		{ball(15, 20), "-max-hull-verts 64 -margin 0.1", 64, false},
+		{ball(11, 23), "", 255, false},
+	} {
+		args := append([]string{"hull", tc.in, "-o", filepath.Join(dir, "c.glb"), "-json"}, strings.Fields(tc.flags)...)
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("hull %s: exit %d\n%s\n%s", tc.flags, code, stdout, stderr)
+		}
+		var rep struct {
+			clicore.JSONResult
+			authormeshchest.PhysicsHullReport
+		}
+		if err := json.Unmarshal([]byte(stdout), &rep); err != nil {
+			t.Fatal(err)
+		}
+		if len(rep.Hulls) != 1 || rep.Hulls[0].Vertices != tc.vertices {
+			t.Fatalf("hull %s: %d colliders, the first with %d vertices, want one with %d", tc.flags, len(rep.Hulls), rep.Hulls[0].Vertices, tc.vertices)
+		}
+		var warned []diag.Diagnostic
+		for _, d := range rep.Diagnostics {
+			if d.Code == diag.CodeColliderTooDense {
+				warned = append(warned, d)
+			}
+		}
+		if len(warned) > 0 != tc.warns {
+			t.Errorf("hull %s of %d vertices: warnings %+v, want one: %t", tc.flags, tc.vertices, warned, tc.warns)
+		}
+		for _, d := range warned {
+			if !strings.Contains(d.Message, "302 vertices") || !strings.Contains(d.Fix, "-max-hull-verts 64") || !strings.Contains(d.Fix, "-mode decompose") {
+				t.Errorf("unhelpful warning %+v", d)
+			}
 		}
 	}
 }

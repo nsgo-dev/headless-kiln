@@ -39,7 +39,7 @@ func phullDecompose(tris []phullTri, opts PhysicsHullOptions) ([]PhysicsHullEntr
 	})
 	if err != nil {
 		if opts.PerPart {
-			e := phullBuildConvexEntry(phullCollectGroupVerts(tris), opts.Margin)
+			e := phullBuildConvexEntry(phullCollectGroupVerts(tris), opts.Margin, opts.MaxHullVerts)
 			return []PhysicsHullEntry{e}, e.Volume, nil
 		}
 		return nil, 0, fmt.Errorf("physics hull: %w", err)

@@ -828,48 +828,40 @@ func evalProxyCluster(voxels []proxyVoxel, polys [][]cadcore.Vec3, cell float64,
 	if len(voxels) == 0 {
 		return nil, false
 	}
-	voxelVol := float64(len(voxels)) * cell * cell * cell
-	pts := clusterPoints(polys, voxels, cell)
-
 	c := &proxyCluster{
 		voxels:   voxels,
 		polys:    polys,
-		voxelVol: voxelVol,
+		voxelVol: float64(len(voxels)) * cell * cell * cell,
 	}
+	if !c.fit(clusterPoints(polys, voxels, cell), mode) && !c.fit(voxelCornerPoints(voxels, cell), mode) {
+		return nil, false
+	}
+	return c, true
+}
 
+// fit wraps mode's collider around pts and measures what it wastes; it reports false when pts span no volume.
+func (c *proxyCluster) fit(pts []cadcore.Vec3, mode ProxyMode) bool {
 	switch mode {
 	case ProxyModeVHACD:
 		verts, tris, vol, err := buildConvexHull(pts)
 		if err != nil || !(vol > 0) {
-			verts, tris, vol, err = buildConvexHull(voxelCornerPoints(voxels, cell))
-			if err != nil || !(vol > 0) {
-				return nil, false
-			}
+			return false
 		}
 		c.hullVerts = verts
 		c.hullTris = tris
 		c.primVol = vol
 		c.aabb = pointsBBox(verts)
 
-	case ProxyModeBoxes:
-		shape, err := collision.FitPoints(pts, collision.Box)
-		if err != nil || !(shape.Volume() > 0) {
-			shape, err = collision.FitPoints(voxelCornerPoints(voxels, cell), collision.Box)
-			if err != nil || !(shape.Volume() > 0) {
-				return nil, false
-			}
+	case ProxyModeBoxes, ProxyModeCapsules:
+		var shape collision.Shape
+		var err error
+		if mode == ProxyModeBoxes {
+			shape, err = collision.FitPoints(pts, collision.Box)
+		} else {
+			shape, err = fitCapsuleOrSphere(pts)
 		}
-		c.shape = shape
-		c.primVol = shape.Volume()
-		c.aabb = shape.Bounds()
-
-	case ProxyModeCapsules:
-		shape, err := fitCapsuleOrSphere(pts)
 		if err != nil || !(shape.Volume() > 0) {
-			shape, err = fitCapsuleOrSphere(voxelCornerPoints(voxels, cell))
-			if err != nil || !(shape.Volume() > 0) {
-				return nil, false
-			}
+			return false
 		}
 		c.shape = shape
 		c.primVol = shape.Volume()
@@ -880,21 +872,15 @@ func evalProxyCluster(voxels []proxyVoxel, polys [][]cadcore.Vec3, cell float64,
 	if c.primVol > 0 {
 		c.concavity = max(0, min(1, (c.primVol-c.voxelVol)/c.primVol))
 	}
-	return c, true
+	return true
 }
 
 func fitCapsuleOrSphere(pts []cadcore.Vec3) (collision.Shape, error) {
-	capShape, errCap := collision.FitPoints(pts, collision.Capsule)
-	sphShape, errSph := collision.FitPoints(pts, collision.Sphere)
-	if errCap != nil && errSph != nil {
-		return collision.Shape{}, errCap
+	shapes, err := collision.FitPointsEach(pts, collision.Capsule, collision.Sphere)
+	if err != nil {
+		return collision.Shape{}, err
 	}
-	if errCap != nil {
-		return sphShape, nil
-	}
-	if errSph != nil {
-		return capShape, nil
-	}
+	capShape, sphShape := shapes[0], shapes[1]
 	// Prefer a sphere when the fitted capsule is nearly spherical or sphere has tighter volume.
 	if capShape.HalfHeight <= 0.1*capShape.Radius || sphShape.Volume() <= capShape.Volume()*(1+1e-6) {
 		return sphShape, nil
@@ -932,42 +918,19 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 	}
 
 	type splitCandidate struct {
-		left, right *proxyCluster
-		cost        float64
-		span        float64
-		aligned     bool
-		axisIdx     int
-		offset      float64
+		cost    float64
+		span    float64
+		aligned bool
+		axisIdx int
+		offset  float64
 	}
 
 	const coarseSamples = 8
 	bestFound := false
 	var best splitCandidate
+	weigh := p.cutWeigher(g, mode)
 
-	tryPlane := func(sa splitAxis, axisIdx int, d, span float64) {
-		leftV, rightV := partitionVoxels(p.voxels, sa.normal, d)
-		if len(leftV) == 0 || len(rightV) == 0 {
-			return
-		}
-		leftP, rightP := clipPolysByPlane(p.polys, sa.normal, d, 1e-9*g.cell)
-		lc, okL := evalProxyCluster(leftV, leftP, g.cell, mode)
-		if !okL {
-			return
-		}
-		rc, okR := evalProxyCluster(rightV, rightP, g.cell, mode)
-		if !okR {
-			return
-		}
-		cost := lc.waste + rc.waste
-		cand := splitCandidate{
-			left:    lc,
-			right:   rc,
-			cost:    cost,
-			span:    span,
-			aligned: sa.axisAligned >= 0,
-			axisIdx: axisIdx,
-			offset:  d,
-		}
+	consider := func(cand splitCandidate) {
 		if !bestFound {
 			best, bestFound = cand, true
 			return
@@ -995,6 +958,15 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 		}
 	}
 
+	// tryPlanes weighs the cuts at ds, increasing, along one axis.
+	tryPlanes := func(sa splitAxis, axisIdx int, ds []float64, span float64) {
+		for i, cost := range weigh(sa.normal, ds) {
+			if !math.IsInf(cost, 1) {
+				consider(splitCandidate{cost: cost, span: span, aligned: sa.axisAligned >= 0, axisIdx: axisIdx, offset: ds[i]})
+			}
+		}
+	}
+
 	for ai, sa := range axes {
 		if sa.axisAligned >= 0 {
 			a := sa.axisAligned
@@ -1008,9 +980,11 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 			}
 			span := float64(hiIdx-loIdx+1) * g.cell
 			stride := max(1, (hiIdx-loIdx+1)/coarseSamples)
+			var ds []float64
 			for k := loIdx + stride; k <= hiIdx; k += stride {
-				tryPlane(sa, ai, g.plane(a, k), span)
+				ds = append(ds, g.plane(a, k))
 			}
+			tryPlanes(sa, ai, ds, span)
 		} else {
 			tMin, tMax := math.Inf(1), math.Inf(-1)
 			for _, v := range p.voxels {
@@ -1022,10 +996,11 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 			if span <= g.cell*0.5 {
 				continue
 			}
+			var ds []float64
 			for s := 1; s < coarseSamples; s++ {
-				d := tMin + span*float64(s)/float64(coarseSamples)
-				tryPlane(sa, ai, d, span)
+				ds = append(ds, tMin+span*float64(s)/float64(coarseSamples))
 			}
+			tryPlanes(sa, ai, ds, span)
 		}
 	}
 
@@ -1045,25 +1020,91 @@ func splitProxyCluster(p *proxyCluster, g *proxyVoxelGrid, mode ProxyMode) (*pro
 		stride := max(1, (hiIdx-loIdx+1)/coarseSamples)
 		if stride > 1 {
 			bestK := int(math.Round((best.offset - g.min.Axis(a)) / g.cell))
+			var ds []float64
 			for k := max(loIdx+1, bestK-stride+1); k <= min(hiIdx, bestK+stride-1); k++ {
 				if k == bestK {
 					continue
 				}
-				tryPlane(winAxis, best.axisIdx, g.plane(a, k), best.span)
+				ds = append(ds, g.plane(a, k))
 			}
+			tryPlanes(winAxis, best.axisIdx, ds, best.span)
 		}
 	} else {
 		step := best.span / float64(coarseSamples)
+		// Each step starts from the best plane so far, so they are weighed one after another.
 		for _, f := range []float64{-0.5, -0.25, 0.25, 0.5} {
-			tryPlane(winAxis, best.axisIdx, best.offset+f*step, best.span)
+			tryPlanes(winAxis, best.axisIdx, []float64{best.offset + f*step}, best.span)
 		}
 	}
 
 	// Require the split to meaningfully reduce wasted volume.
-	if best.cost >= p.waste*(1-1e-4) {
+	left, right, ok := p.cut(axes[best.axisIdx].normal, best.offset, g.cell, mode)
+	if !ok || left.waste+right.waste >= p.waste*(1-1e-4) {
 		return nil, nil, false
 	}
-	return best.left, best.right, true
+	return left, right, true
+}
+
+// cut splits p at the plane normal·x = d and wraps mode's collider around both sides; it reports false when a side holds no voxel or spans no volume.
+func (p *proxyCluster) cut(normal cadcore.Vec3, d, cell float64, mode ProxyMode) (*proxyCluster, *proxyCluster, bool) {
+	leftV, rightV := partitionVoxels(p.voxels, normal, d)
+	if len(leftV) == 0 || len(rightV) == 0 {
+		return nil, nil, false
+	}
+	leftP, rightP := clipPolysByPlane(p.polys, normal, d, 1e-9*cell)
+	var sides [2]*proxyCluster
+	collision.Parallel(2, func(i int) {
+		if i == 0 {
+			sides[i], _ = evalProxyCluster(leftV, leftP, cell, mode)
+		} else {
+			sides[i], _ = evalProxyCluster(rightV, rightP, cell, mode)
+		}
+	})
+	return sides[0], sides[1], sides[0] != nil && sides[1] != nil
+}
+
+// cutWeigher returns a function that gives the volume the two sides of p would waste at each plane normal·x = ds[i], ds increasing, or +Inf where p cannot be cut. The colliders of a dense piece's sides are fitted to the few outermost points a Cutter finds for all planes at once, so they cost the same however many triangles the piece has.
+func (p *proxyCluster) cutWeigher(g *proxyVoxelGrid, mode ProxyMode) func(normal cadcore.Vec3, ds []float64) []float64 {
+	corners := 0
+	for _, poly := range p.polys {
+		corners += len(poly)
+	}
+	var cutter *collision.Cutter
+	if corners >= collision.CutterMinCorners {
+		cutter = collision.NewCutter(p.polys)
+	}
+	return func(normal cadcore.Vec3, ds []float64) []float64 {
+		var sides []collision.CutSides
+		if cutter != nil {
+			sides = cutter.Cut(normal, ds, 1e-9*g.cell)
+		}
+		costs := make([]float64, len(ds))
+		collision.Parallel(len(ds), func(i int) {
+			if cutter != nil {
+				below := 0
+				for _, v := range p.voxels {
+					if v.pos.Dot(normal) < ds[i] {
+						below++
+					}
+				}
+				if below == 0 || below == len(p.voxels) {
+					costs[i] = math.Inf(1)
+					return
+				}
+				l := &proxyCluster{voxelVol: float64(below) * g.voxelVolume()}
+				r := &proxyCluster{voxelVol: float64(len(p.voxels)-below) * g.voxelVolume()}
+				if l.fit(sides[i].Below, mode) && r.fit(sides[i].Above, mode) {
+					costs[i] = l.waste + r.waste
+					return
+				}
+			}
+			costs[i] = math.Inf(1)
+			if l, r, ok := p.cut(normal, ds[i], g.cell, mode); ok {
+				costs[i] = l.waste + r.waste
+			}
+		})
+		return costs
+	}
 }
 
 func partitionVoxels(voxels []proxyVoxel, normal cadcore.Vec3, d float64) ([]proxyVoxel, []proxyVoxel) {

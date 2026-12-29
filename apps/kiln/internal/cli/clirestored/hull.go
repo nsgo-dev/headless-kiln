@@ -56,7 +56,7 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&modeStr, "mode", string(authormeshchest.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), decompose (up to -max-hulls convex hulls that follow a concave mesh), boxes (greedy-merged voxel grid of axis-aligned boxes), oriented-boxes (up to -max-hulls boxes turned to fit the pieces of a concave mesh), capsules (up to -max-hulls capsules and spheres on those pieces), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX_ as a convex mesh) or sphere (tight bounding sphere)")
 	fs.IntVar(&resolution, "resolution", 0, fmt.Sprintf("voxel grid resolution `N` along the longest axis for boxes mode (%d-%d, default %d) and for decompose, oriented-boxes and capsules modes (%d-%d, default %d)", authormeshchest.MinPhysicsHullResolution, authormeshchest.MaxPhysicsHullResolution, authormeshchest.DefaultPhysicsHullResolution, authormeshchest.MinProxyResolution, authormeshchest.MaxProxyResolution, authormeshchest.DefaultProxyResolution))
 	fs.IntVar(&maxHulls, "max-hulls", authormeshchest.DefaultProxyMaxHulls, fmt.Sprintf("maximum number of colliders `N` for decompose, oriented-boxes and capsules modes (1-%d), of each part with -per-part", authormeshchest.MaxProxyHulls))
-	fs.IntVar(&maxHullVerts, "max-hull-verts", authormeshchest.DefaultProxyMaxHullVerts, fmt.Sprintf("maximum vertices `N` of each convex hull for decompose mode (%d-%d; PhysX, Jolt and Bullet take 64)", authormeshchest.MinProxyHullVerts, authormeshchest.MaxProxyHullVerts))
+	fs.IntVar(&maxHullVerts, "max-hull-verts", authormeshchest.DefaultProxyMaxHullVerts, fmt.Sprintf("maximum vertices `N` of each convex hull for decompose mode, and for convex mode, which keeps every vertex unless this is given (%d-%d; PhysX, Jolt and Bullet take 64); a reduced hull lies inside the exact one", authormeshchest.MinProxyHullVerts, authormeshchest.MaxProxyHullVerts))
 	fs.Float64Var(&concavity, "concavity", authormeshchest.DefaultProxyConcavity, "`share` of a collider's volume that may lie outside the mesh before decompose, oriented-boxes and capsules modes split it further (0-1)")
 	fs.IntVar(&maxBoxes, "max-boxes", authormeshchest.DefaultPhysicsHullMaxBoxes, fmt.Sprintf("maximum number of axis-aligned boxes `N` for boxes mode (1-%d)", authormeshchest.MaxPhysicsHullBoxes))
 	fs.Float64Var(&margin, "margin", 0, "physics skin margin in `metres` (>= 0) inflating colliders outward")
@@ -95,8 +95,11 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return clicore.Usagef("-%s applies to -mode decompose, oriented-boxes or capsules, not %s", name, mode)
 			}
 		}
-		if mode != authormeshchest.PhysicsHullModeDecompose && clicore.FlagSet(fs, "max-hull-verts") {
-			return clicore.Usagef("-max-hull-verts applies to -mode decompose, not %s", mode)
+		if mode != authormeshchest.PhysicsHullModeDecompose && mode != authormeshchest.PhysicsHullModeConvex && clicore.FlagSet(fs, "max-hull-verts") {
+			return clicore.Usagef("-max-hull-verts applies to -mode decompose or convex, not %s", mode)
+		}
+		if mode == authormeshchest.PhysicsHullModeConvex && !clicore.FlagSet(fs, "max-hull-verts") {
+			maxHullVerts = 0
 		}
 		if maxBoxes < 1 || maxBoxes > authormeshchest.MaxPhysicsHullBoxes {
 			return clicore.Usagef("-max-boxes must be between 1 and %d, got %d", authormeshchest.MaxPhysicsHullBoxes, maxBoxes)
@@ -192,6 +195,7 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		rep.Bytes = len(glb)
 		rep.PhysicsHullReport = res.Report
+		rep.Diagnostics = append(rep.Diagnostics, hullTooDense(res.Report, outPath)...)
 		return a.FinishReport(jsonOut, &rep, &rep.JSONResult, func(w io.Writer) {
 			r := res.Report
 			fmt.Fprintf(w, "hull %s: %d collider(s), %d input tris -> %d collider tris, volume %.4g, tightness %.3f\n",
@@ -208,4 +212,34 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 		})
 	}
+}
+
+// hullEngineMaxVerts is the most vertices the game engines take in one convex hull: PhysX stops at 255 and Jolt at 256.
+const hullEngineMaxVerts = 255
+
+// hullTooDense warns when convex colliders of r have more vertices than hullEngineMaxVerts, naming the densest.
+func hullTooDense(r authormeshchest.PhysicsHullReport, file string) []diag.Diagnostic {
+	n, worst := 0, -1
+	for i, h := range r.Hulls {
+		if h.Type != string(authormeshchest.PhysicsHullModeConvex) || h.Vertices <= hullEngineMaxVerts {
+			continue
+		}
+		n++
+		if worst < 0 || h.Vertices > r.Hulls[worst].Vertices {
+			worst = i
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	h := r.Hulls[worst]
+	msg := fmt.Sprintf("the convex collider has %d vertices", h.Vertices)
+	if n > 1 {
+		msg = fmt.Sprintf("%d convex colliders have more than %d vertices, up to %d", n, hullEngineMaxVerts, h.Vertices)
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Warning, Code: diag.CodeColliderTooDense, Stage: diag.StageMesh, File: file, Object: h.Name,
+		Message: msg + "; PhysX, Jolt and Bullet take 64 to 255 in one hull and reject or cut down a larger one",
+		Fix:     fmt.Sprintf("add -max-hull-verts %d, or for a concave model use -mode decompose, whose hulls have at most %d", authormeshchest.DefaultProxyMaxHullVerts, authormeshchest.DefaultProxyMaxHullVerts),
+	}}
 }

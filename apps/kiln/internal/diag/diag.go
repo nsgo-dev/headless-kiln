@@ -195,6 +195,8 @@ const (
 	CodeColliderMissesMesh  = "collider-misses-mesh"
 	CodeColliderOvershoots  = "collider-overshoots"
 	CodeColliderCoverageLow = "collider-coverage-low"
+	// a convex collider with more vertices than game engines take, through kiln hull
+	CodeColliderTooDense = "collider-too-dense"
 	// coplanar overlaps of different drawn primitives, which z-fight, through kiln check
 	CodeCoplanarOverlap = "coplanar-overlap"
 	// engine asset naming, through kiln namelint
