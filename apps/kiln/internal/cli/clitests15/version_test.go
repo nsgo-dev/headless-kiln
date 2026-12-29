@@ -12,7 +12,7 @@ import (
 
 // TestVersion asks kiln for its version in each way one asks a program: all print the build the pipeline manifest records, and the platform.
 func TestVersion(t *testing.T) {
-	want := "kiln " + authorglb.BuildVersion() + " " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
+	want := "kiln " + strings.ReplaceAll(authorglb.BuildVersion(), "|", " ") + " " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
 	for _, name := range []string{"version", "--version", "-version"} {
 		if code, stdout, stderr := clitest1.RunCapture(t, name); code != clicore.ExitOK || stdout != want || stderr != "" {
 			t.Errorf("kiln %s: exit %d, %q, stderr %q; want %q", name, code, stdout, stderr, want)

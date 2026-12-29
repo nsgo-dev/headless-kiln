@@ -1,6 +1,6 @@
 ### Added
 
-- `kiln version`, also as `kiln --version`, prints the version and revision kiln was built from, the NSGo Game version it links and the platform (#NUM by @houko)
+- `kiln version`, also as `kiln --version`, prints the version and revision kiln was built from, the NSGo Game version it links and the platform; release archives and the MCP server give the release's number (#NUM by @houko)
 - `kiln spec cardset` and `kiln schema cardset` describe the NSGo Game card set `kiln cardface` draws, and its unknown key errors list the keys it takes (#NUM by @houko)
 - `kiln uikit` skins have a `fill_danger` bar part and a `danger_bar` theme variation, which the health bar of `kiln uiscreens` uses (#NUM by @houko)
 - Render jobs of `kiln batch` fill in `{name}` and `{i}` in their `o`, and two jobs that would write one file are refused before the batch starts (#NUM by @houko)

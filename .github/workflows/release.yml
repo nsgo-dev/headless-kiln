@@ -127,7 +127,7 @@ jobs:
             name="${bin}_${VERSION}_${GOOS}_${GOARCH}"
             dir="$RUNNER_TEMP/$name"
             mkdir -p "$dir"
-            (cd "apps/$app" && go build -trimpath -ldflags="-s -w" -o "$dir/$bin$ext" "./cmd/$bin")
+            (cd "apps/$app" && go build -trimpath -ldflags="-s -w -X github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb.releaseVersion=v$VERSION" -o "$dir/$bin$ext" "./cmd/$bin")
             cp LICENSE README.md "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt" "$dir/"
             if [ "$GOOS" = windows ]; then
               (cd "$RUNNER_TEMP" && zip -qr "dist/$name.zip" "$name")
@@ -136,9 +136,9 @@ jobs:
             fi
           done
           if [ "$GOOS" = linux ] && [ "$GOARCH" = amd64 ]; then
-            # The runner can run this one: check that it starts and that go build stamped the released commit, which go version -m reports (Go takes no version from a module tag in a subdirectory such as apps/kiln/vX.Y.Z, so the module version reads (devel)).
+            # The runner can run this one: check that it starts, that it names the released version, which -ldflags sets because Go takes none from a module tag in a subdirectory such as apps/kiln/vX.Y.Z, and that go build stamped the released commit, which go version -m reports.
             kiln="$RUNNER_TEMP/kiln_${VERSION}_${GOOS}_${GOARCH}/kiln"
-            "$kiln" help >/dev/null
+            "$kiln" version | grep -F "kiln v$VERSION "
             go version -m "$kiln" | grep -F "vcs.revision=$(git rev-parse HEAD)"
           fi
           ls -l "$RUNNER_TEMP/dist"

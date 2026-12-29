@@ -54,13 +54,24 @@ type cacheBlobMeta struct {
 	Deps        []authorbuild.DepRecord `json:"deps"`
 }
 
+// releaseVersion is the version of a release archive, such as v0.2.0, which the Release workflow links in with -ldflags -X: Go stamps no version from a module tag in a subdirectory.
+var releaseVersion string
+
+// Version is the version of the running kiln build: the release's, or the module version go install gave it, or (devel) for one built from a checkout.
+func Version() string {
+	if releaseVersion != "" {
+		return releaseVersion
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(devel)"
+}
+
 // BuildVersion identifies the running kiln build: its module version, its VCS revision and whether the tree was modified, and the NSGo Game version it links.
 func BuildVersion() string {
-	var parts []string
+	parts := []string{Version()}
 	if info, ok := debug.ReadBuildInfo(); ok {
-		if info.Main.Version != "" {
-			parts = append(parts, info.Main.Version)
-		}
 		for _, s := range info.Settings {
 			switch s.Key {
 			case "vcs.revision", "vcs.modified":

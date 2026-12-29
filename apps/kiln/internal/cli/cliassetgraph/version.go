@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -36,7 +37,7 @@ func defineVersion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		doc := versionResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "version"}, Kiln: authorglb.BuildVersion(), Game: scenelighting.GameModuleVersion(), Go: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH}
 		if !*asJSON {
-			fmt.Fprintf(a.Stdout, "kiln %s %s\n", doc.Kiln, doc.Platform)
+			fmt.Fprintf(a.Stdout, "kiln %s %s\n", strings.ReplaceAll(doc.Kiln, "|", " "), doc.Platform)
 		}
 		return a.Finish(*asJSON, &doc, &doc.JSONResult)
 	}
