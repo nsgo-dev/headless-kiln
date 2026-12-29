@@ -7,13 +7,14 @@ import (
 	"image/color"
 	"strconv"
 	"strings"
-	"text/template"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/shadertemplate"
 )
 
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"f": wgslFloat}).ParseFS(templateFS, "templates/*.tmpl"))
+var templates = shadertemplate.Must(shadertemplate.New("").Funcs(shadertemplate.FuncMap{"f": wgslFloat}).ParseFS(templateFS, "templates/*.tmpl"))
 
 // wgslFloat writes v as a float literal both WGSL and GLSL read, always with a decimal point.
 func wgslFloat(v float64) string {

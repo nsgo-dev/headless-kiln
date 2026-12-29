@@ -9,7 +9,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"text/template"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/shadertemplate"
 )
 
 // Engines Shaders writes for.
@@ -48,7 +49,7 @@ type File struct {
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{
+var templates = shadertemplate.Must(shadertemplate.New("").Option("missingkey=error").Funcs(shadertemplate.FuncMap{
 	"f":     floatLiteral,
 	"srgb":  func(hex string) string { return triple(mustHex(hex)) },
 	"lin":   func(hex string) string { return triple(LinearHex(hex)) },

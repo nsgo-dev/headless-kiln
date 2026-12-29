@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/shadertemplate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"math"
 	"strconv"
 	"strings"
-	"text/template"
 )
 
 // Shader targets accepted by kiln billboard -shader.
@@ -92,7 +92,7 @@ type File struct {
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{"f": floatLiteral, "wgslTex": AnimWGSLTexture, "mul": func(a, b int) int { return a * b }}).ParseFS(templateFS, "templates/*.tmpl"))
+var templates = shadertemplate.Must(shadertemplate.New("").Option("missingkey=error").Funcs(shadertemplate.FuncMap{"f": floatLiteral, "wgslTex": AnimWGSLTexture, "mul": func(a, b int) int { return a * b }}).ParseFS(templateFS, "templates/*.tmpl"))
 
 // engine describes how a target's object space and textures differ from Kiln's bake space: FromEngine is the target-language expression of v (in engine object space) in Kiln's right-handed Y-up axes, which is its own inverse for every target, Scale is engine units per metre and FlipV says the engine samples textures with v growing upward.
 type engine struct {
@@ -113,7 +113,8 @@ var engines = map[string]engine{
 type templateData struct {
 	Params
 	engine
-	Tangent bool
+	Tangent  bool
+	Animated bool // false: the templates write a static impostor's shaders, for the HLSL helpers both share
 	// Struct names the HLSL struct holding the mapping, distinct per Unreal Custom expression since both land in one material shader.
 	Struct string
 }
@@ -170,6 +171,3 @@ func floatLiteral(v float64) string {
 	}
 	return s
 }
-
-// Animated reports whether the templates write a static impostor's shaders, for the HLSL helpers both share.
-func (templateData) Animated() bool { return false }

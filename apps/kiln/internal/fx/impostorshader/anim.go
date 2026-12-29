@@ -64,9 +64,10 @@ type animClipData struct {
 type animData struct {
 	AnimParams
 	engine
-	Tangent bool
-	Struct  string
-	Yaw     bool
+	Tangent  bool
+	Animated bool // whether the templates write an animated impostor's shaders, for the HLSL helpers both share
+	Struct   string
+	Yaw      bool
 	// CardCenter is the card's center relative to its pivot, in metres; ElevationRad the yaw ring's elevation.
 	CardCenter   [2]float64
 	ElevationRad float64
@@ -94,6 +95,7 @@ func GenerateAnim(target string, p AnimParams) ([]File, error) {
 		AnimParams:   p,
 		engine:       eng,
 		Tangent:      p.NormalSpace != mediatexdelight.ImpostorNormalSpaceWorld,
+		Animated:     true,
 		Yaw:          p.Layout == LayoutYaw,
 		CardCenter:   [2]float64{(0.5 - p.CellPivot[0]) * p.CellSize[0], (p.CellPivot[1] - 0.5) * p.CellSize[1]},
 		ElevationRad: p.Elevation * math.Pi / 180,
@@ -214,6 +216,3 @@ func AnimFrame(c AnimClip, t float64) int {
 	}
 	return c.FirstFrame + int(f)
 }
-
-// Animated reports whether the templates write an animated impostor's shaders, for the HLSL helpers both share.
-func (animData) Animated() bool { return true }

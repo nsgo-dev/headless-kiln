@@ -8,7 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"text/template"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/shadertemplate"
 )
 
 // Shader targets accepted by kiln texsynth -shader.
@@ -51,7 +52,7 @@ type File struct {
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{"f": floatLiteral}).ParseFS(templateFS, "templates/*.tmpl"))
+var templates = shadertemplate.Must(shadertemplate.New("").Option("missingkey=error").Funcs(shadertemplate.FuncMap{"f": floatLiteral}).ParseFS(templateFS, "templates/*.tmpl"))
 
 type shaderMap struct {
 	ShaderMap
