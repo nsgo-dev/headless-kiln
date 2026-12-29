@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -63,7 +65,7 @@ func bvhInputf(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrBVHExportInput, fmt.Sprintf(format, args...))
 }
 
-// ExportBVH writes one clip of a skinned glTF model as a BVH motion capture, as Blender's File > Export > Motion Capture (.bvh) does for an armature's action. The hierarchy holds the skin joints under the root, each joint's OFFSET being its rest head relative to its parent's in model axes (the root's from the model origin), and an End Site on every leaf at its tail: its child along +Y, or for a leaf +Y at its distance from its parent, as kiln bbone places tails. Each frame turns a joint by its model-space rotation relative to its rest rotation, decomposed into Euler angles in the chosen order and kept continuous from frame to frame, and moves the root (and, unless RootTransformOnly, every joint) to its sampled position, so ParseBVH poses every joint where the clip puts it. Lengths are written in Unit times Scale; values have six decimals.
+// ExportBVH writes one clip of a skinned glTF model as a BVH motion capture, as Blender's File > Export > Motion Capture (.bvh) does for an armature's action. The hierarchy holds the skin joints under the root, each joint's OFFSET being its rest head relative to its parent's in model axes (the root's from the model origin), and an End Site on every leaf at its tail, as bvhEndSite places it. Each frame turns a joint by its model-space rotation relative to its rest rotation, decomposed into Euler angles in the chosen order and kept continuous from frame to frame, and moves the root (and, unless RootTransformOnly, every joint) to its sampled position, so ParseBVH poses every joint where the clip puts it. Lengths are written in Unit times Scale; values have six decimals.
 func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport, error) {
 	var rep BVHExportReport
 	if o.RotateMode == "" {
@@ -124,10 +126,10 @@ func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport,
 	if end == 0 {
 		end = dur
 	}
-	if o.Start > dur || end < o.Start || end > dur+1e-9 {
+	if o.Start > dur || end < o.Start || end > dur+1e-6 {
 		return nil, rep, bvhInputf("range %gs to %gs is outside clip %q, which runs 0s to %gs", o.Start, end, bvhClipName(doc, ai), dur)
 	}
-	frames := int(math.Floor((end-o.Start)*o.FPS+1e-9)) + 1
+	frames := scenecore2.FramesWithin(end-o.Start, o.FPS) + 1
 
 	n := len(doc.Nodes)
 	restLocal := make([]affine, n)
@@ -165,6 +167,7 @@ func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport,
 		offsets[k] = head
 	}
 
+	ends := newBVHEnds(doc, rig)
 	var sb strings.Builder
 	sb.WriteString("HIERARCHY\n")
 	channels := 0
@@ -190,12 +193,7 @@ func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport,
 			write(c, depth+1)
 		}
 		if len(children[k]) == 0 {
-			j := joints[k]
-			l := VecOf(rig.RestTransform(j).Pos).Len()
-			if l < 1e-6 {
-				l = 0.1
-			}
-			tail := restWorld[j].Apply(Vec{0, l, 0}).Sub(restWorld[j].t)
+			tail := ends.tail(joints[k], parentOf[joints[k]], restWorld)
 			fmt.Fprintf(&sb, "%s\tEnd Site\n%s\t{\n%s\t\tOFFSET %s\n%s\t}\n", ind, ind, ind, bvhVec(tail.Scale(lengthScale)), ind)
 			endSites++
 		}
@@ -221,7 +219,7 @@ func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport,
 	gPos := make([]Vec, len(joints))
 	row := make([]string, 0, channels)
 	for f := range frames {
-		t := o.Start + float64(f)/o.FPS
+		t := min(o.Start+float64(f)/o.FPS, dur)
 		player.Seek(time.Duration(math.Round(t * float64(time.Second))))
 		for i := range n {
 			local[i] = affineOf(player.LocalTransform(i))
@@ -257,12 +255,61 @@ func ExportBVH(doc *gltf.Document, o BVHExportOptions) ([]byte, BVHExportReport,
 
 	rep = BVHExportReport{
 		Clip: bvhClipName(doc, ai), Root: names[0], EndSites: endSites, Channels: channels, Frames: frames,
-		FPS: o.FPS, FrameTime: frameTime, RotateMode: o.RotateMode, Unit: o.Unit, Scale: o.Scale, Start: o.Start, End: o.Start + float64(frames-1)/o.FPS,
+		FPS: o.FPS, FrameTime: frameTime, RotateMode: o.RotateMode, Unit: o.Unit, Scale: o.Scale, Start: o.Start, End: min(o.Start+float64(frames-1)/o.FPS, dur),
 	}
 	for _, k := range dfs {
 		rep.Joints = append(rep.Joints, names[k])
 	}
 	return []byte(sb.String()), rep, nil
+}
+
+// bvhEnds places the End Sites of leaf joints: skin holds the rest positions of the vertices weighted most to each joint, low and high the height range of all of them.
+type bvhEnds struct {
+	rig       *anim3d.Rig
+	skin      map[int][]Vec
+	low, high float64
+}
+
+func newBVHEnds(doc *gltf.Document, rig *anim3d.Rig) *bvhEnds {
+	e := &bvhEnds{rig: rig, skin: map[int][]Vec{}, low: math.Inf(1), high: math.Inf(-1)}
+	animclipedit.RestSkin(doc, animclipedit.NewRigPose(rig), func(p math3d.Vec3, j int, _ float32) {
+		v := VecOf(p)
+		e.skin[j] = append(e.skin[j], v)
+		e.low, e.high = min(e.low, v[1]), max(e.high, v[1])
+	})
+	return e
+}
+
+// tail is the offset from leaf joint j, under parent p, to its End Site in model axes. A joint whose parent points its +Y at it belongs to a rig that points along its bones, so its bone ends on its own +Y, as far on as its parent is back. On any other rig +Y says nothing of the bone, so its skin does: a foot, whose skin stands on the model's lowest point, ends on the ground under its toe, which is where a reader of the file finds the floor, and any other leaf at its skin's farthest point along the way its parent runs, or without skin as far on as its parent is back.
+func (e *bvhEnds) tail(j, p int, world []affine) Vec {
+	rest := e.rig.RestTransform(j)
+	if p < 0 || rest.Pos.Len() < 1e-6 || scenecore2.PointsAlongY(rest) {
+		return world[j].Apply(VecOf(scenecore2.LeafTail(rest, p < 0))).Sub(world[j].t)
+	}
+	head := world[j].t
+	dir := head.Sub(world[p].t)
+	reach := dir.Len()
+	dir = dir.Norm()
+	skin := e.skin[j]
+	low, far, side := math.Inf(1), 0.0, Vec{}
+	for _, v := range skin {
+		d := v.Sub(head)
+		low, far = min(low, d[1]), max(far, d.Dot(dir))
+		if flat := (Vec{d[0], 0, d[2]}); flat.Len() > side.Len() {
+			side = flat
+		}
+	}
+	if len(skin) > 0 && dir[1] < -0.7 && head[1]+low < e.low+0.02*(e.high-e.low) {
+		return Vec{side[0], low, side[2]}
+	}
+	if far < 1e-6 {
+		far = reach
+		if dir[1] < 0 && head[1] >= e.low {
+			// Never under the floor the skinned model stands on.
+			far = min(far, (head[1]-e.low)/-dir[1])
+		}
+	}
+	return dir.Scale(far)
 }
 
 // bvhClip finds the animation sel names, or whose index it gives, or the only one when sel is empty.

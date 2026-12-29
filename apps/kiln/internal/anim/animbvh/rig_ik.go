@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
@@ -64,6 +65,8 @@ type RigIKReport struct {
 	LookAtApplied          bool                      `json:"lookAtApplied,omitempty"`
 	// EyesAimed names the eye joints the look-at turned toward the target after the head, as kiln rig -face-bones adds them.
 	EyesAimed []string `json:"eyesAimed,omitempty"`
+	// NoContact says why LockFeet found no foot planted, empty when it found one.
+	NoContact string `json:"noContact,omitempty"`
 }
 
 type RigIKAimBone struct {
@@ -187,6 +190,7 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 	// Capture world-space foot positions before post-processing and detect contact windows.
 	var windows [2][]animcore.FootLockWindow
 	var slideBefore float64
+	var missed []string
 	for side, leg := range legs {
 		if !leg.Valid {
 			continue
@@ -195,6 +199,12 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 		wins := detectFootLockWindows(origPos, c.Times, float64(rp.RestG[leg.Foot].Pos.Y), o.FloorY, o.HeightThresh, o.SpeedThresh)
 		windows[side] = wins
 		slideBefore += measureFootSlide(origPos, wins)
+		if len(wins) == 0 {
+			missed = append(missed, footContactMiss(rig.BoneName(leg.Foot), origPos, c.Times, footContactHeight(origPos, float64(rp.RestG[leg.Foot].Pos.Y), o.FloorY, o.HeightThresh)))
+		}
+	}
+	if o.LockFeet && len(windows[0])+len(windows[1]) == 0 {
+		rep.NoContact = strings.Join(missed, "; ")
 	}
 	rep.LeftLockWindows = windows[0]
 	rep.RightLockWindows = windows[1]
@@ -206,7 +216,11 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 			if !leg.Valid || len(windows[side]) == 0 {
 				continue
 			}
-			applyFootLockPass(rp, c.Frames, hips, leg, windows[side], o.BlendFrames)
+			locks := windows[side]
+			if travel, ok := loopTravel(rp, c.Frames, hips, legs); ok {
+				locks = loopLockWindows(locks, c.Times, travel, math3d.Vec3{})
+			}
+			applyFootLockPass(rp, c.Frames, hips, leg, locks, o.BlendFrames)
 		}
 	}
 
@@ -355,22 +369,49 @@ func sampleJointWorldPositions(rp *animclipedit.RigPose, frames [][]math3d.Trans
 	return out
 }
 
+// footContactHeight is the height at or below which a foot joint can be planted: thresh above where the joint stands, which for an ankle is its rest height rather than the floor, or its lowest height in the clip when that is lower, as on a clip that walks on its toes or crouches, and never under the floor.
+func footContactHeight(pos []math3d.Vec3, restFootY, floorY, thresh float64) float64 {
+	low := restFootY
+	for _, p := range pos {
+		low = min(low, float64(p.Y))
+	}
+	return max(floorY, low) + thresh
+}
+
+// footSpeed is how fast pos moves about key k.
+func footSpeed(pos []math3d.Vec3, times []float64, k int) float64 {
+	k0, k1 := max(0, k-1), min(len(pos)-1, k+1)
+	dt := times[k1] - times[k0]
+	if dt <= 1e-9 {
+		return 0
+	}
+	return float64(pos[k1].Sub(pos[k0]).Len()) / dt
+}
+
+// footContactMiss says why the foot joint name, at pos, never counts as planted below height.
+func footContactMiss(name string, pos []math3d.Vec3, times []float64, height float64) string {
+	low, slow := math.Inf(1), math.Inf(1)
+	for k, p := range pos {
+		low = min(low, float64(p.Y))
+		if float64(p.Y) <= height+1e-6 {
+			slow = min(slow, footSpeed(pos, times, k))
+		}
+	}
+	if math.IsInf(slow, 1) {
+		return fmt.Sprintf("%s never comes below %.3g m (its lowest is %.3g m)", name, height, low)
+	}
+	return fmt.Sprintf("%s moves at %.3g m/s or faster while below %.3g m", name, slow, height)
+}
+
 func detectFootLockWindows(pos []math3d.Vec3, times []float64, restFootY, floorY, heightThresh, speedThresh float64) []animcore.FootLockWindow {
 	n := len(pos)
 	if n < 2 {
 		return []animcore.FootLockWindow{}
 	}
+	height := footContactHeight(pos, restFootY, floorY, heightThresh)
 	contact := make([]bool, n)
 	for k := range n {
-		k0, k1 := max(0, k-1), min(n-1, k+1)
-		dt := times[k1] - times[k0]
-		speed := 0.0
-		if dt > 1e-9 {
-			speed = float64(pos[k1].Sub(pos[k0]).Len()) / dt
-		}
-		if float64(pos[k].Y) <= floorY+heightThresh+1e-6 && speed <= speedThresh+1e-6 {
-			contact[k] = true
-		}
+		contact[k] = float64(pos[k].Y) <= height+1e-6 && footSpeed(pos, times, k) <= speedThresh+1e-6
 	}
 
 	windows := []animcore.FootLockWindow{}
@@ -399,10 +440,10 @@ func detectFootLockWindows(pos []math3d.Vec3, times []float64, restFootY, floorY
 		anchorZ := sumZ / count
 
 		var footHeight float64
-		if restFootY >= floorY && restFootY-floorY <= heightThresh {
+		if restFootY >= floorY && restFootY <= height {
 			footHeight = restFootY - floorY
 		} else {
-			footHeight = min(heightThresh, sumH/count)
+			footHeight = min(height-floorY, sumH/count)
 		}
 		anchorY := floorY + footHeight
 
@@ -437,6 +478,71 @@ func hermiteSmoothstep(u float64) float64 {
 		return 1
 	}
 	return u * u * (3 - 2*u)
+}
+
+// loopTravel reports whether a clip's last frame holds its first frame's pose from the hips down, moved over the ground by travel, so its frames can be played again from there.
+func loopTravel(rp *animclipedit.RigPose, frames [][]math3d.Transform, hips int, legs [2]animcore.RigIKLeg) (travel math3d.Vec3, ok bool) {
+	if len(frames) < 3 {
+		return travel, false
+	}
+	first, last := rp.Globals(frames[0]), rp.Globals(frames[len(frames)-1])
+	joints := []int{}
+	size := 0.0
+	if hips >= 0 {
+		joints = append(joints, hips)
+	}
+	for _, l := range legs {
+		if l.Valid {
+			joints = append(joints, l.Upper, l.Lower, l.Foot)
+			size = max(size, float64(l.Length))
+		}
+	}
+	for i, j := range joints {
+		d := last[j].Pos.Sub(first[j].Pos)
+		if i == 0 {
+			travel = d
+		}
+		if QuatAngle(first[j].Rot.Inverse().Mul(last[j].Rot)) > 0.5 || float64(d.Sub(travel).Len()) > 5e-3*size {
+			return travel, false
+		}
+	}
+	return travel, len(joints) > 0
+}
+
+// loopLockWindows returns wins, the lock windows of a clip that loops with travel, as the clip played over and over has them: a window that runs to the last frame and one that starts on the first are one contact with one anchor, and every window comes again a cycle before and after itself, its frames outside the clip's, so the weight at the last frame is the weight at the first. drift is the velocity the anchors move with.
+func loopLockWindows(wins []animcore.FootLockWindow, times []float64, travel, drift math3d.Vec3) []animcore.FootLockWindow {
+	if len(wins) == 0 {
+		return wins
+	}
+	last := len(times) - 1
+	cycle := times[last] - times[0]
+	shift := func(w animcore.FootLockWindow, n int) animcore.FootLockWindow {
+		w.StartFrame += n * last
+		w.EndFrame += n * last
+		w.StartTime += float64(n) * cycle
+		w.EndTime += float64(n) * cycle
+		for i, d := range [3]float32{travel.X, travel.Y, travel.Z} {
+			w.Anchor[i] += float64(n) * float64(d)
+		}
+		return w
+	}
+	wins = slices.Clone(wins)
+	if a, b := wins[0], wins[len(wins)-1]; len(wins) > 1 && a.StartFrame == 0 && b.EndFrame == last {
+		next := shift(a, 1)
+		na, nb := float64(a.EndFrame-a.StartFrame+1), float64(b.EndFrame-b.StartFrame+1)
+		for i, d := range [3]float32{drift.X, drift.Y, drift.Z} {
+			b.Anchor[i] = (nb*b.Anchor[i] + na*(next.Anchor[i]+float64(d)*(b.StartTime-next.StartTime))) / (na + nb)
+		}
+		b.EndFrame, b.EndTime = next.EndFrame, next.EndTime
+		wins = append(wins[1:len(wins)-1], b)
+	}
+	out := make([]animcore.FootLockWindow, 0, 3*len(wins))
+	for n := -1; n <= 1; n++ {
+		for _, w := range wins {
+			out = append(out, shift(w, n))
+		}
+	}
+	return out
 }
 
 func applyFootLockPass(rp *animclipedit.RigPose, frames [][]math3d.Transform, hips int, leg animcore.RigIKLeg, windows []animcore.FootLockWindow, blendFrames int) {

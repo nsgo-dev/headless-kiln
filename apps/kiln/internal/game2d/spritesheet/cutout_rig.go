@@ -9,6 +9,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // pose2D is a bone in the skeleton's space: X and Y in pixels with +Y up, Rot in degrees counter-clockwise.
@@ -151,7 +153,7 @@ func (p *poser) clips(o CutoutOptions) ([]CutoutAnimation, error) {
 				}
 			}
 			dur := clip.Duration.Seconds()
-			frames := max(int(math.Ceil(dur*float64(o.FPS)-1e-9)), 0)
+			frames := max(scenecore2.FramesCovering(dur, float64(o.FPS)), 0)
 			a := CutoutAnimation{Name: name, Duration: round4(dur), Loop: o.Loop || loops[name], Bones: map[string]*CutoutTimeline{}}
 			series := make([][]CutoutKey, len(p.sub.names))
 			for k := 0; k <= frames; k++ {

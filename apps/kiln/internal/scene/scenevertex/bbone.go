@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
@@ -542,7 +543,7 @@ func newBBoneRig(ed *scenecore8.GlbEditor, b int, parents []int, locals []math3d
 	return r
 }
 
-// bboneTail returns node n's tail in its local space and the skin child it reaches: the skin child nearest the local +Y axis, the axis Blender's glTF exporter points bones along, or, for a leaf, a point on +Y as far as the node is from its parent.
+// bboneTail returns node n's tail in its local space and the skin child it reaches: the skin child nearest the local +Y axis, the axis Blender's glTF exporter points bones along, or, for a leaf, the point scenecore2.LeafTail gives.
 func bboneTail(ed *scenecore8.GlbEditor, n int, locals []math3d.Transform, inSkin []bool) (bv3, int) {
 	best, bestCos := -1, -2.0
 	for _, c := range ed.NodeChildren(n) {
@@ -561,11 +562,7 @@ func bboneTail(ed *scenecore8.GlbEditor, n int, locals []math3d.Transform, inSki
 	if best >= 0 {
 		return bv3From(locals[best].Pos), best
 	}
-	l := bv3From(locals[n].Pos).len()
-	if l < 1e-6 {
-		l = 0.1
-	}
-	return bv3{0, l, 0}, -1
+	return bv3From(scenecore2.LeafTail(locals[n], ed.ParentMap()[n] < 0)), -1
 }
 
 // bboneTableSteps is how many equal parameter steps the arc length table of a segment curve has. Blender spaces its segment joints by such a table rather than by the exact arc length; with 32 steps kiln's joints land on Blender's to float precision.

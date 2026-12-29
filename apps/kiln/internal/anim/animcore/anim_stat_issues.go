@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 const (
@@ -179,7 +180,7 @@ func aaudNodeDepth(doc *gltf.Document, idx int) int {
 	return depth
 }
 
-// aaudDetectRootNode returns the node whose translation moves the whole clip: the skin root joint among the nodes clip translates, else the shallowest of them, or -1 when it translates none.
+// aaudDetectRootNode returns the node whose motion moves the whole clip: the skin root joint that clip translates, itself or through a node above it, as the Root bone kiln rootmotion -mode extract adds, else the shallowest node it translates, or -1 when it translates none.
 func aaudDetectRootNode(doc *gltf.Document, clip gltf.Animation) int {
 	transNodes := make(map[int]bool)
 	for _, ch := range clip.Channels {
@@ -218,13 +219,17 @@ func aaudDetectRootNode(doc *gltf.Document, clip gltf.Animation) int {
 		}
 		var skinRootCands, anyJointCands []int
 		for j := range jointSet {
-			if !transNodes[j] {
-				continue
-			}
-			anyJointCands = append(anyJointCands, j)
 			parent := doc.Nodes[j].Parent
 			if parent < 0 || !jointSet[parent] {
-				skinRootCands = append(skinRootCands, j)
+				for n, seen := j, 0; n >= 0 && n < len(doc.Nodes) && seen <= len(doc.Nodes); n, seen = doc.Nodes[n].Parent, seen+1 {
+					if transNodes[n] {
+						skinRootCands = append(skinRootCands, j)
+						break
+					}
+				}
+			}
+			if transNodes[j] {
+				anyJointCands = append(anyJointCands, j)
 			}
 		}
 		if idx := pickShallowest(skinRootCands); idx >= 0 {
@@ -240,6 +245,51 @@ func aaudDetectRootNode(doc *gltf.Document, clip gltf.Animation) int {
 		allCands = append(allCands, n)
 	}
 	return pickShallowest(allCands)
+}
+
+// aaudWorldPos is the world position of node at t seconds into clip, through the usable channels of the node and of every node above it.
+func aaudWorldPos(doc *gltf.Document, clip gltf.Animation, usable []bool, node int, t float32) [3]float64 {
+	pose := map[int]*math3d.Transform{}
+	at := func(n int) *math3d.Transform {
+		if pose[n] == nil {
+			nd := &doc.Nodes[n]
+			tr := math3d.Transform{Pos: nd.Translation, Rot: nd.Rotation, Scale: nd.Scale}
+			// The raw reader leaves nodes without their transforms.
+			if tr.Rot.LenSq() == 0 {
+				tr.Rot = math3d.QuatIdentity()
+			}
+			if tr.Scale == (math3d.Vec3{}) {
+				tr.Scale = math3d.Vec3{X: 1, Y: 1, Z: 1}
+			}
+			pose[n] = &tr
+		}
+		return pose[n]
+	}
+	above := map[int]bool{}
+	for n := node; n >= 0 && n < len(doc.Nodes) && !above[n]; n = doc.Nodes[n].Parent {
+		above[n] = true
+	}
+	for ci, ch := range clip.Channels {
+		if !usable[ci] || !above[ch.TargetNode] {
+			continue
+		}
+		v := SampleOrigChannelFlat(ch, t)
+		switch {
+		case ch.Path == gltf.PathTranslation && len(v) >= 3:
+			at(ch.TargetNode).Pos = math3d.Vec3{X: v[0], Y: v[1], Z: v[2]}
+		case ch.Path == gltf.PathRotation && len(v) >= 4:
+			at(ch.TargetNode).Rot = math3d.Quat{X: v[0], Y: v[1], Z: v[2], W: v[3]}.Norm()
+		case ch.Path == gltf.PathScale && len(v) >= 3:
+			at(ch.TargetNode).Scale = math3d.Vec3{X: v[0], Y: v[1], Z: v[2]}
+		}
+	}
+	var p math3d.Vec3
+	seen := map[int]bool{}
+	for n := node; n >= 0 && n < len(doc.Nodes) && !seen[n]; n = doc.Nodes[n].Parent {
+		seen[n] = true
+		p = at(n).TransformPoint(p)
+	}
+	return [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
 }
 
 type aaudRawGLTF struct {

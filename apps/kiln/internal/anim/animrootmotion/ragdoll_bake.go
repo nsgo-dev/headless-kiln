@@ -223,7 +223,7 @@ func InternalBakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeR
 		}
 		src = &doc.Animations[ai]
 		clipEnd = animcore.AsliceAnimDuration(*src)
-		if o.FromTime > clipEnd+1e-9 {
+		if o.FromTime > clipEnd+1e-6 {
 			return nil, rep, nil, fmt.Errorf("from-time %gs is past the end of clip %q (%gs)", o.FromTime, o.FromClip, animcore.R6(clipEnd))
 		}
 	}

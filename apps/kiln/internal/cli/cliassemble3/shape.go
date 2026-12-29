@@ -626,7 +626,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					}
 					poseDur = clip.Time(frame)
 				case set["t"]:
-					if tSec > clip.Length().Seconds() {
+					if tSec > clip.Length().Seconds()+1e-6 {
 						restore()
 						return clicore.Usagef("-t %v is past the end of %s, which is %v long", tSec, animSpec, clip.Length())
 					}

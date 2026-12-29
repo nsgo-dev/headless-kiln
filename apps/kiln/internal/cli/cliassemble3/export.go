@@ -452,7 +452,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 				t = lc.clip.Time(frameNum)
 			case set["t"]:
-				if tSec > lc.clip.Length().Seconds() {
+				if tSec > lc.clip.Length().Seconds()+1e-6 {
 					return clicore.Usagef("-t %v is past the end of %s (%v)", tSec, lc.file, lc.clip.Length())
 				}
 				t = min(time.Duration(math.Round(tSec*float64(time.Second))), lc.clip.Length())

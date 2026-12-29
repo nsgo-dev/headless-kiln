@@ -116,9 +116,10 @@ func (ik *retargetIKRigs) Apply(an *scenecore4.GLBNodeAnimation, sample func(t t
 	var hands *animcore.RetargetHandsIK
 	if ik.opt.Feet {
 		feet = &animcore.RetargetFeetIK{}
+		travel, loops := loopTravel(ik.dst, frames, ik.tHips, ik.tLegs)
 		for side, leg := range ik.tLegs {
 			if leg.Valid {
-				ik.lockFoot(side, leg, an, frames, srcG, times, scale, feet)
+				ik.lockFoot(side, leg, an, frames, srcG, times, scale, travel, loops, feet)
 				moved = append(moved, leg.Upper, leg.Lower, leg.Foot)
 			}
 		}
@@ -138,8 +139,8 @@ func (ik *retargetIKRigs) Apply(an *scenecore4.GLBNodeAnimation, sample func(t t
 	return feet, hands
 }
 
-// lockFoot detects the source foot's contacts with clip events -auto-footsteps' detector and pins the target foot through each one, easing in and out, to the source foot's position scaled by scale about the origin, with its height kept above the target's rest foot height as the source's is above its own. The anchor moves with the ground, so a clip walked in place keeps its treadmill.
-func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecore4.GLBNodeAnimation, frames [][]math3d.Transform, srcG [][]math3d.Transform, times []float64, scale float64, rep *animcore.RetargetFeetIK) {
+// lockFoot detects the source foot's contacts with clip events -auto-footsteps' detector and pins the target foot through each one, easing in and out, to the source foot's position scaled by scale about the origin, with its height kept above the target's rest foot height as the source's is above its own. The anchor moves with the ground, so a clip walked in place keeps its treadmill. On a clip that loops, its last frame its first moved by travel, a contact running over the loop point is one contact, and both ends of the clip get the same correction.
+func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecore4.GLBNodeAnimation, frames [][]math3d.Transform, srcG [][]math3d.Transform, times []float64, scale float64, travel math3d.Vec3, loops bool, rep *animcore.RetargetFeetIK) {
 	sFoot := ik.sFeet[side]
 	srcPos := make([][3]float64, len(frames))
 	for k := range frames {
@@ -164,10 +165,19 @@ func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecor
 		c := float64(sp[1] - sp[0] + 1)
 		windows[i] = animcore.FootLockWindow{StartFrame: sp[0], EndFrame: sp[1], StartTime: animcore.R6(times[sp[0]]), EndTime: animcore.R6(times[sp[1]]), Anchor: [3]float64{sum[0] / c, sum[1] / c, sum[2] / c}}
 	}
+	contacts := windows
+	if loops {
+		windows = loopLockWindows(windows, times, travel, drift)
+		contacts = windows[len(windows)/3 : 2*len(windows)/3]
+	}
 	slide := func() float64 {
 		pos := sampleJointWorldPositions(ik.dst, frames, leg.Foot)
 		worst := 0.0
 		for _, w := range windows {
+			w.StartFrame, w.EndFrame = max(w.StartFrame, 0), min(w.EndFrame, len(pos)-1)
+			if w.StartFrame >= w.EndFrame {
+				continue
+			}
 			rel := make([]math3d.Vec3, len(pos))
 			for k := w.StartFrame; k <= w.EndFrame; k++ {
 				rel[k] = pos[k].Sub(drift.Scale(float32(times[k] - w.StartTime)))
@@ -176,7 +186,7 @@ func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecor
 		}
 		return worst
 	}
-	rep.Contacts += len(windows)
+	rep.Contacts += len(contacts)
 	rep.MaxSlideBefore = max(rep.MaxSlideBefore, slide())
 	for k := range frames {
 		weight, wi := footLockWeight(k, windows, animcore.RetargetIKBlendFrames)
@@ -193,7 +203,7 @@ func (ik *retargetIKRigs) lockFoot(side int, leg animcore.RigIKLeg, an *scenecor
 		return
 	}
 	name := [2]string{"footstep_l", "footstep_r"}[side]
-	for _, w := range windows {
+	for _, w := range contacts {
 		if w.StartFrame > 0 && !animcore.HasNearbyClipEvent(an.Events, name, w.StartTime, 0.05) {
 			an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(w.StartTime), Name: name})
 			rep.Events++

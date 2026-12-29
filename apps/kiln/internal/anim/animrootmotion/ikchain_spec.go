@@ -51,7 +51,7 @@ func IKChainFormat() (*formspec.Format, error) {
 			"IKConstraint.name":           {Doc: "label in reports; default tip"},
 			"IKConstraint.tip":            {Required: true, Doc: "node owning the constraint, Blender's owner bone"},
 			"IKConstraint.chain":          {Doc: "bones in the chain, 0.." + strconv.Itoa(ikMaxChain) + "; 0 runs up to the root joint"},
-			"IKConstraint.useTail":        {Default: "true", Doc: "reach with the tip's tail, its child along +Y; false reaches with its head and starts the chain at its parent"},
+			"IKConstraint.useTail":        {Doc: "default true: reach with the tip's tail: its child along +Y, or without a child a point as far on as its parent is back; false reaches with the tip's joint itself and starts the chain at its parent, and is the default for a childless tip on a rig whose joints do not point along their bones, such as a hand kiln rig fitted"},
 			"IKConstraint.target":         {Required: true, Doc: "a node, a world [x, y, z] or a mapping"},
 			"IKConstraint.pole":           {Doc: "what the chain bends towards, in the same forms"},
 			"IKConstraint.poleAngle":      {Unit: "deg", Doc: "turns the pole about the chain's root-to-end axis"},

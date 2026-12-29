@@ -87,7 +87,7 @@ type AnimStatClip struct {
 	EstimatedBytes         int64    `json:"estimatedBytes"`
 	TargetNodes            []string `json:"targetNodes"`
 	ConstantChannels       int      `json:"constantChannels"`
-	// RootDelta is how far the root moves from the clip's start to its end.
+	// RootDelta is how far the root moves from the clip's start to its end, in world space, its own motion and that of the nodes above it together.
 	RootDelta [3]float64 `json:"rootDelta"`
 }
 
@@ -423,7 +423,12 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, joints map[i
 		loopScaleErr  float64
 		rootDelta     [3]float64
 	)
-	root := aaudDetectRootNode(doc, a)
+	if root := aaudDetectRootNode(doc, a); root >= 0 {
+		from, to := aaudWorldPos(doc, a, usable, root, tStart), aaudWorldPos(doc, a, usable, root, tEnd)
+		for i := range rootDelta {
+			rootDelta[i] = R6(to[i] - from[i])
+		}
+	}
 
 	for ci, ch := range a.Channels {
 		if !usable[ci] {
@@ -436,12 +441,6 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, joints map[i
 			}
 			vStart := SampleOrigChannelFlat(ch, tStart)
 			vEnd := SampleOrigChannelFlat(ch, tEnd)
-			if root >= 0 && ch.TargetNode == root {
-				for i := range rootDelta {
-					rootDelta[i] = R6(float64(vEnd[i]) - float64(vStart[i]))
-				}
-				root = -1
-			}
 			if d := asttVec3Dist(vStart, vEnd); d > loopPosErr {
 				loopPosErr = d
 			}

@@ -3,6 +3,8 @@ package animwarp
 import (
 	"math"
 	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // Warp is the reference algorithm engines implement: the root step of one frame, from t0 to t1 seconds, for a root at root when w's target is at target in the world. Outside the window it is the authored step; inside, it is WarpStep's.
@@ -121,7 +123,7 @@ func Simulate(windows []Window, tr *Track, start Transform, targets map[string]T
 		return nil, nil
 	}
 	dur := tr.Times[n-1]
-	steps := max(1, int(math.Ceil(dur*fps-1e-9)))
+	steps := max(1, scenecore2.FramesCovering(dur, fps))
 	times := []float64{0}
 	roots := []Transform{start}
 	cur := start

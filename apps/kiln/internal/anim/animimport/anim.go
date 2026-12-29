@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/particles"
@@ -256,9 +257,9 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *sceneclothedit1.Scene, 
 	return clip, l.sorted(), nil
 }
 
-// FramesExact reports whether the cutscene's length is a whole number of frames, which a loop needs so its last frame is one frame before the seam.
+// FramesExact reports whether the cutscene's length is a whole number of frames, which a loop needs so its last frame is one frame before the seam. The length of a glTF clip is a float32 of seconds, so it counts within that rounding.
 func (c *Clip) FramesExact() bool {
-	return int64(c.Cutscene.Length)*int64(c.FPS)%int64(time.Second) == 0
+	return scenecore2.WholeFrames(c.Length().Seconds(), float64(c.FPS))
 }
 
 // Length returns the cutscene's length.

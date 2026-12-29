@@ -112,6 +112,7 @@ const (
 	CodeIKFlip          = "ik-flip"
 	CodeIKError         = "ik-error"
 	CodeLoopSeam        = "loop-seam"
+	CodeNoFootContact   = "no-foot-contact"
 	CodeCycleSeam       = "cycle-seam"
 	CodeExtrapolateHeld = "extrapolate-held"
 	// per-frame spatial checks, opt-in through kiln check -anim-contacts

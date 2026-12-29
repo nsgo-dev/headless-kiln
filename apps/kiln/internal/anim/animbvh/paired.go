@@ -153,6 +153,15 @@ func (c *pairContact) weight(t float64) float64 {
 	return 1 - animcore.Ease((t-c.end)/(c.off-c.end))
 }
 
+// bodyHeight is how tall d's skinned mesh stands at rest, 0 without one.
+func bodyHeight(d *gltf.Document, rp *animclipedit.RigPose) float64 {
+	low, high := math.Inf(1), math.Inf(-1)
+	animclipedit.RestSkin(d, rp, func(p math3d.Vec3, _ int, _ float32) {
+		low, high = min(low, float64(p.Y)), max(high, float64(p.Y))
+	})
+	return max(0, high-low)
+}
+
 // Pair generates a paired animation of kind o.Kind on rigs a and b: one clip each, of the same length on the same frames, posed for A standing at the origin facing +Z and B facing it from Distance metres along +Z, which the report's offset gives, with each hand that holds the other solved by two-bone IK onto the point it holds. Each clip carries the shared events, contact, grab, impact and release among them, at the same times, and its own footsteps.
 func Pair(a, b *gltf.Document, o PairOptions) ([2]scenecore4.GLBNodeAnimation, PairReport, error) {
 	var out [2]scenecore4.GLBNodeAnimation
@@ -271,6 +280,14 @@ func Pair(a, b *gltf.Document, o PairOptions) ([2]scenecore4.GLBNodeAnimation, P
 		dist = max(dist, bisect(0.05*s, 4*s, func(d float64) float64 { return reach(d) - plan.rho }))
 	}
 	if r := reach(dist); r > 0.98 {
+		if big, small := max(legs[0], legs[1]), min(legs[0], legs[1]); big > 1.1*small {
+			ha, hb := bodyHeight(a, bodies[0].g.rp), bodyHeight(b, bodies[1].g.rp)
+			what := fmt.Sprintf("A is %.3g m tall and B %.3g m", ha, hb)
+			if ha <= 0 || hb <= 0 {
+				what = fmt.Sprintf("A's legs are %.3g m long and B's %.3g m", legs[0], legs[1])
+			}
+			return out, rep, fmt.Errorf("clip pair %s: %s, so their hands cannot reach their holds with the characters clear of each other (%.0f%% of an arm); pair rigs of similar height, or scale one to the other's", o.Kind, what, 100*r)
+		}
 		return out, rep, fmt.Errorf("clip pair %s: the hands cannot reach their holds with the characters clear of each other (%.0f%% of an arm); the rigs' arms are too short for their bodies", o.Kind, 100*r)
 	}
 	bodies[1].off = pairOffset(dist)

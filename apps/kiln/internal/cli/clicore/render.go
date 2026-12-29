@@ -23,7 +23,7 @@ func (c *Common) PoseTime(clip *animimport.Clip) (time.Duration, error) {
 		return clip.Time(c.Frame), nil
 	case c.TSet:
 		// Compare in seconds before converting: a -t beyond the range of time.Duration would overflow the conversion, whose result Go leaves to the architecture.
-		if c.T > clip.Length().Seconds() {
+		if c.T > clip.Length().Seconds()+1e-6 {
 			return 0, Usagef("-t %v is past the end of %s, which is %v long", c.T, c.Anim, clip.Length())
 		}
 		return min(time.Duration(math.Round(c.T*float64(time.Second))), clip.Length()), nil

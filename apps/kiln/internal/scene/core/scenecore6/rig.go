@@ -2,6 +2,7 @@ package scenecore6
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -12,11 +13,20 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// partWorldPositions returns the world positions of the vertices of part pi of d at the current pose: a rigid part through its node's world matrix, a skinned part by linear blend skinning through its joints' current world matrices (sum of w_j * J_j * IBM_j * v), as the renderer draws it. A WorldSpace envelope skin's vertices are rest world positions and a glTF skin ignores its mesh node's transform, so neither goes through the node's matrix. jm caches d.Skin's joint matrices across parts; pass nil.
+// partWorldPositions returns the world positions of the vertices of part pi of d at the current pose: a rigid part through its node's world matrix, a skinned part by linear blend skinning through its joints' current world matrices (sum of w_j * J_j * IBM_j * v), as the renderer draws it. A WorldSpace envelope skin's vertices are rest world positions and a glTF skin ignores its mesh node's transform, so neither goes through the node's matrix. A part with morph targets is taken at the drawable's current weights, as a cloth or fluid bake's clip poses it. jm caches d.Skin's joint matrices across parts; pass nil.
 func PartWorldPositions(d *scenemodel.Drawable, pi int, jm *[]math3d.Mat4) []math3d.Vec3 {
 	p := &d.Parts[pi]
 	out := make([]math3d.Vec3, len(p.Mesh.Positions))
-	if !scenecore5.SkinnedPart(d, pi) {
+	skinned := scenecore5.SkinnedPart(d, pi)
+	// A rigid part is evaluated at weights of zero too: its Mesh holds the shape at the weights the model gives by default.
+	if w := d.MorphWeights(); len(w) > 0 && (!skinned || slices.ContainsFunc(w, func(x float32) bool { return x != 0 })) {
+		posed, world := d.PosedMesh(pi)
+		for v, pos := range posed.Positions {
+			out[v] = world.TransformPoint(pos)
+		}
+		return out
+	}
+	if !skinned {
 		world := d.Node.WorldMatrix()
 		for v, pos := range p.Mesh.Positions {
 			out[v] = world.TransformPoint(pos)

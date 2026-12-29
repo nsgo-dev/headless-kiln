@@ -38,7 +38,7 @@ func ikchainDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		asJSON  bool
 	)
 	fs.StringVar(&file, "iks", "", "YAML or JSON `file` listing IK constraints, solved in order each frame: {name, tip, chain (0 = to the root), useTail, target and pole (a node, [x, y, z] or {path: [{time, point}]}), poleAngle (degrees), iterations, tolerance, weight, rotationWeight, stretch, influence (a number or [{time, value}]), bones: {<bone or *>: {stiffness: {x, y, z}, lock: [x, y, z], limit: {x: [min, max]} (degrees from rest), stretch}}}")
-	fs.Var(&rules, "ik", "inline IK `constraint` (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; a target or pole is a node, x,y,z or t:x,y,z|t:x,y,z, influence a number or t:v,t:v")
+	fs.Var(&rules, "ik", "inline IK `constraint` (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; useTail=false reaches with the tip's joint and starts the chain at its parent, the default for a tip without a child on a rig whose joints do not point along their bones, as kiln rig fits one, and useTail=true, the default otherwise, with the tip's tail; a target or pole is a node, x,y,z or t:x,y,z|t:x,y,z, influence a number or t:v,t:v")
 	fs.StringVar(&clip, "clip", "", "animation `clip` name or 0-based index to sample and write (the only clip when omitted; required when the model has several)")
 	fs.StringVar(&newClip, "new-clip", "", "create a clip of this `name` from the rest pose instead, with -frames samples at -fps")
 	fs.IntVar(&frames, "frames", 0, "sample `count` of a -new-clip clip")

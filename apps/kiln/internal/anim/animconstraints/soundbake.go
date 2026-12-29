@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 	"go.yaml.in/yaml/v3"
@@ -325,7 +326,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 	if o.Start < 0 || o.Start >= end {
 		return nil, rep, fmt.Errorf("start %g s must lie in the sound's 0..%g s", o.Start, end)
 	}
-	keys := max(1, int(math.Ceil((end-o.Start)*float64(o.FPS)-1e-9)))
+	keys := max(1, scenecore2.FramesCovering(end-o.Start, float64(o.FPS)))
 
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {
