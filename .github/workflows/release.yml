@@ -132,7 +132,8 @@ jobs:
             if [ "$GOOS" = windows ]; then
               (cd "$RUNNER_TEMP" && zip -qr "dist/$name.zip" "$name")
             else
-              tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/dist/$name.tar.gz" "$name"
+              # xz makes the archive about a third smaller than gzip does, and the tar of macOS and of desktop Linux unpacks it.
+              XZ_OPT="-9 -T0" tar -C "$RUNNER_TEMP" -cJf "$RUNNER_TEMP/dist/$name.tar.xz" "$name"
             fi
           done
           if [ "$GOOS" = linux ] && [ "$GOARCH" = amd64 ]; then
