@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/raised"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -48,7 +49,7 @@ const (
 	vantageMinVisiblePercent = 15.0
 	maxVantageSampleTargets  = 240
 
-	// tacticalAgentRadius is the smallest clearance a walkable region detached from the main floor needs to hold an agent; narrower ones, such as wall and pillar tops, are dropped.
+	// tacticalAgentRadius is the smallest clearance a walkable region detached from the main floor needs to hold an agent; narrower ones, such as pillar tops, are dropped.
 	tacticalAgentRadius = 0.45
 )
 
@@ -311,6 +312,7 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 
 	// 1. Sample walkable floor cells across all vertical layers per XZ column.
 	colCells := make([][]int, nx*nz)
+	solid := make([]bool, nx*nz)
 	cells := make([]tacticalCell, 0, nx*nz)
 
 	type colHit struct {
@@ -358,6 +360,7 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 			hits = merged
 
 			colIdx := iz*nx + ix
+			solid[colIdx] = true
 			for i, h := range hits {
 				n := triNormals[h.ti]
 				if n[1] <= 0 || n[1] < cosMaxSlope-1e-6 {
@@ -463,13 +466,18 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 
 	// 4. Obstacle clearance distance transform via multi-source Dijkstra.
 	computeCellClearance(cells, cs)
-	cells, colCells, regionSizes = dropNarrowDetachedRegions(cells, colCells, regionSizes)
+	raisedRegions, platforms := findRaisedRegions(cells, len(regionSizes), raised.Step(cfg.MaxStep, cfg.MaxSlopeDeg, cs), func(ix, iz int) bool {
+		return ix >= 0 && ix < nx && iz >= 0 && iz < nz && solid[iz*nx+ix]
+	})
+	// The platforms out of reach stay for the vantage points alone.
+	overlook, _, _ := dropNarrowDetachedRegions(slices.Clone(cells), nil, regionSizes, func(rid int) bool { return raisedRegions[rid] && !platforms[rid] })
+	cells, colCells, regionSizes = dropNarrowDetachedRegions(cells, colCells, regionSizes, func(rid int) bool { return raisedRegions[rid] })
 
 	// 5. Extract Cover Points (low-cover & high-cover).
 	coverPoints := detectCoverPoints(cells, bvh, triNormals, bMax[1], cfg)
 
 	// 6. Extract Vantage / High-Ground Points.
-	vantagePoints := detectVantagePoints(cells, bvh, cfg)
+	vantagePoints := detectVantagePoints(overlook, bvh, cfg)
 
 	// 7. Extract Choke Points (corridor bottlenecks / doorway pinch-points).
 	chokePoints := detectChokePoints(cells, cs)
@@ -588,8 +596,38 @@ func tacticalInsideSolid(bvh *scenecore7.SurfaceBVH, triNormals [][3]float64, p 
 	return true
 }
 
-// dropNarrowDetachedRegions removes every walkable region other than the largest whose widest point cannot hold an agent of tacticalAgentRadius, such as the tops of walls and pillars, and renumbers the remaining cells and regions in their original order.
-func dropNarrowDetachedRegions(cells []tacticalCell, colCells [][]int, regionSizes []int) ([]tacticalCell, [][]int, []int) {
+// findRaisedRegions reports the walkable regions that stand above the floor beside them with no step or slope up to them, such as the tops of walls and furniture, and which of those are platforms: no larger than the floor below, and not reaching around it as the solid walls of a level do. When no region would be left as floor, none is raised.
+func findRaisedRegions(cells []tacticalCell, regions int, step float64, steep func(ix, iz int) bool) (isRaised, platform []bool) {
+	isRaised, platform = make([]bool, regions), make([]bool, regions)
+	grid := make([]raised.Cell, len(cells))
+	bounds := make([][4]int, regions)
+	for i := range bounds {
+		bounds[i] = [4]int{math.MaxInt, math.MaxInt, math.MinInt, math.MinInt}
+	}
+	for i := range cells {
+		c := &cells[i]
+		grid[i] = raised.Cell{I: c.ix, J: c.iz, Y: c.pos[1], Surface: c.regionID}
+		b := &bounds[c.regionID]
+		*b = [4]int{min(b[0], c.ix), min(b[1], c.iz), max(b[2], c.ix), max(b[3], c.iz)}
+	}
+	surfaces := raised.FromCells(grid, regions, step, steep)
+	under := surfaces.Under()
+	// Regions are in order of size, so the first one that is not raised is the main floor.
+	floor := slices.Index(under, 0)
+	if floor < 0 {
+		return isRaised, platform
+	}
+	for rid, n := range under {
+		b, f := bounds[rid], bounds[floor]
+		around := b[0] <= f[0] && b[1] <= f[1] && b[2] >= f[2] && b[3] >= f[3]
+		isRaised[rid] = n > 0
+		platform[rid] = n > 0 && surfaces.Area[rid] <= n && !around
+	}
+	return isRaised, platform
+}
+
+// dropNarrowDetachedRegions removes every walkable region drop reports, and of the others every one but the largest whose widest point cannot hold an agent of tacticalAgentRadius, such as the tops of walls and pillars, and renumbers the remaining cells and regions in their original order. drop must leave a region.
+func dropNarrowDetachedRegions(cells []tacticalCell, colCells [][]int, regionSizes []int, drop func(rid int) bool) ([]tacticalCell, [][]int, []int) {
 	maxClear := make([]float64, len(regionSizes))
 	for i := range cells {
 		maxClear[cells[i].regionID] = math.Max(maxClear[cells[i].regionID], cells[i].clearance)
@@ -597,7 +635,7 @@ func dropNarrowDetachedRegions(cells []tacticalCell, colCells [][]int, regionSiz
 	regionMap := make([]int, len(regionSizes))
 	keptSizes := make([]int, 0, len(regionSizes))
 	for rid := range regionSizes {
-		if rid > 0 && maxClear[rid] < tacticalAgentRadius-1e-9 {
+		if drop(rid) || len(keptSizes) > 0 && maxClear[rid] < tacticalAgentRadius-1e-9 {
 			regionMap[rid] = -1
 			continue
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/layersprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaflash"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
 
@@ -505,8 +506,10 @@ func collectSpritePNGPaths(args []string) ([]string, error) {
 			if err != nil {
 				return nil, fmt.Errorf("read directory %s: %w", arg, err)
 			}
+			// A kiln frames directory's contact sheet and passes are no sprites.
+			skip := mediaflash.NotFrames(arg)
 			for _, e := range entries {
-				if e.IsDir() {
+				if e.IsDir() || skip[e.Name()] {
 					continue
 				}
 				if strings.EqualFold(filepath.Ext(e.Name()), ".png") {

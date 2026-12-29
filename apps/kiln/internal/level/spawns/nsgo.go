@@ -133,8 +133,3 @@ func ApplyNSGo(doc *sceneformat.SceneDoc, res *Result) (int, error) {
 	}
 	return 0, errors.New("spawns: the scene has no world-space layer")
 }
-
-// NewNSGoScene is a 3D scene of the level model at model, a slash-separated path, for ApplyNSGo to add to.
-func NewNSGoScene(name, model string) *sceneformat.SceneDoc {
-	return &sceneformat.SceneDoc{Version: 4, Name: name, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "level", Model: model}}}}}
-}

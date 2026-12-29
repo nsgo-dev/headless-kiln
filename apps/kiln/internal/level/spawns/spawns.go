@@ -172,7 +172,7 @@ type Result struct {
 	Tactical   scenelighting.TacticalAIStats `json:"tactical"`
 	Notes      []string                      `json:"notes,omitempty"`
 
-	// floor holds the navigation mesh polygons in X and Z, for Preview.
+	// floor holds the polygons of the navigation mesh region the markers stand on in X and Z, for Preview.
 	floor [][][2]float64
 }
 
@@ -208,6 +208,9 @@ func Place(sc *sceneclothedit1.Scene, o Options) (*Result, error) {
 	res.Tactical = tact.Stats
 	res.NavPolys = len(nm.Polys)
 	for _, poly := range nm.Polys {
+		if poly.RegionID != p.region {
+			continue
+		}
 		pts := make([][2]float64, len(poly.Vertices))
 		for i, v := range poly.Vertices {
 			pts[i] = [2]float64{nm.Vertices[v][0], nm.Vertices[v][2]}
@@ -289,8 +292,8 @@ func buildGraph(wps []scenelighting.PatrolWaypoint, members []int) *graph {
 	return g
 }
 
-// floorGraph picks the level's floor: the lowest connected walkable surface holding at least a quarter of the waypoints of the largest one, since wall tops and roofs are walkable too and in a dungeon of solid walls outsize the rooms. Of its waypoints it keeps those on the navigation mesh region most of them stand on, so every marker has a navmesh path to every other.
-func floorGraph(wps []scenelighting.PatrolWaypoint, nm *scenescatter.NavMeshData, tol float64) *graph {
+// floorGraph picks the level's floor: the lowest connected walkable surface holding at least a quarter of the waypoints of the largest one, since an upper floor cut off from the ground may be the larger. Of its waypoints it keeps those on the navigation mesh region most of them stand on, which it returns too, so every marker has a navmesh path to every other.
+func floorGraph(wps []scenelighting.PatrolWaypoint, nm *scenescatter.NavMeshData, tol float64) (g *graph, navRegion int) {
 	comps := components(wps, func(int) bool { return true })
 	most := len(largest(comps))
 	var floor []int
@@ -329,7 +332,7 @@ func floorGraph(wps []scenelighting.PatrolWaypoint, nm *scenescatter.NavMeshData
 			inFloor[w] = true
 		}
 	}
-	return buildGraph(wps, largest(components(wps, func(i int) bool { return inFloor[i] })))
+	return buildGraph(wps, largest(components(wps, func(i int) bool { return inFloor[i] }))), main
 }
 
 type item struct {
@@ -414,12 +417,14 @@ type placer struct {
 	used    []bool
 	markers []Marker
 	nodes   []int
-	notes   []string
+	// region is the navigation mesh region the markers stand on.
+	region int
+	notes  []string
 }
 
 func newPlacer(o Options, tact *scenelighting.TacticalAIData, nm *scenescatter.NavMeshData, los *scenetemple.Sightlines) *placer {
 	p := &placer{o: o, nm: nm, los: los, reach: map[int]bool{}, tol: 0.5 + tact.CellSize}
-	p.g = floorGraph(tact.Waypoints, nm, p.tol)
+	p.g, p.region = floorGraph(tact.Waypoints, nm, p.tol)
 	for _, c := range tact.CoverPoints {
 		p.cover = append(p.cover, c.Position)
 	}
