@@ -220,7 +220,7 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 			if travel, ok := loopTravel(rp, c.Frames, hips, legs); ok {
 				locks = loopLockWindows(locks, c.Times, travel, math3d.Vec3{})
 			}
-			applyFootLockPass(rp, c.Frames, hips, leg, locks, o.BlendFrames)
+			applyFootLockPass(rp, c.Frames, hips, leg, footSole(doc, rp, leg.Foot), locks, o.FloorY, o.BlendFrames)
 		}
 	}
 
@@ -545,7 +545,20 @@ func loopLockWindows(wins []animcore.FootLockWindow, times []float64, travel, dr
 	return out
 }
 
-func applyFootLockPass(rp *animclipedit.RigPose, frames [][]math3d.Transform, hips int, leg animcore.RigIKLeg, windows []animcore.FootLockWindow, blendFrames int) {
+// footSole returns the skin of foot and of the joints below it, in the foot joint's rest space.
+func footSole(doc *gltf.Document, rp *animclipedit.RigPose, foot int) []math3d.Vec3 {
+	inv := rp.RestG[foot].Inverse()
+	var sole []math3d.Vec3
+	animclipedit.RestSkin(doc, rp, func(p math3d.Vec3, j int, _ float32) {
+		if j == foot || rp.Rig.IsDescendant(foot, j) {
+			sole = append(sole, inv.TransformPoint(p))
+		}
+	})
+	return sole
+}
+
+// applyFootLockPass pins leg's foot to the anchors of windows. A foot that rolls onto its toe or heel lifts its joint, so the joint is not brought down to the anchor's height but only until sole, the foot's skin in the joint's space, stands on the floor.
+func applyFootLockPass(rp *animclipedit.RigPose, frames [][]math3d.Transform, hips int, leg animcore.RigIKLeg, sole []math3d.Vec3, windows []animcore.FootLockWindow, floorY float64, blendFrames int) {
 	for k := range frames {
 		bestW, wi := footLockWeight(k, windows, blendFrames)
 		if bestW <= 0 {
@@ -555,6 +568,11 @@ func applyFootLockPass(rp *animclipedit.RigPose, frames [][]math3d.Transform, hi
 		bestAnchor := math3d.Vec3{X: float32(w.Anchor[0]), Y: float32(w.Anchor[1]), Z: float32(w.Anchor[2])}
 		gl := rp.Globals(frames[k])
 		curPos := gl[leg.Foot].Pos
+		stand := float32(math.Inf(-1))
+		for _, v := range sole {
+			stand = max(stand, float32(floorY)-(gl[leg.Foot].TransformPoint(v).Y-curPos.Y))
+		}
+		bestAnchor.Y = max(bestAnchor.Y, min(stand, curPos.Y))
 		target := curPos.Lerp(bestAnchor, float32(bestW))
 		solveLegTwoBoneIK(rp, frames[k], hips, leg, target)
 	}
@@ -569,15 +587,15 @@ func footLockWeight(k int, windows []animcore.FootLockWindow, blendFrames int) (
 		case k >= w.StartFrame && k <= w.EndFrame:
 			weight = 1.0
 		case blendFrames > 0 && k < w.StartFrame && w.StartFrame-k <= blendFrames:
-			// Do not blend past the midpoint with the previous window.
-			if wi > 0 && k <= (windows[wi-1].EndFrame+w.StartFrame)/2 {
+			// Do not blend past the midpoint with the previous window. The frames of a window a cycle back are negative, which halving would round the other way.
+			if wi > 0 && 2*k <= windows[wi-1].EndFrame+w.StartFrame {
 				continue
 			}
 			u := 1.0 - float64(w.StartFrame-k)/float64(blendFrames+1)
 			weight = hermiteSmoothstep(u)
 		case blendFrames > 0 && k > w.EndFrame && k-w.EndFrame <= blendFrames:
 			// Do not blend past the midpoint with the next window.
-			if wi+1 < len(windows) && k > (w.EndFrame+windows[wi+1].StartFrame)/2 {
+			if wi+1 < len(windows) && 2*k > w.EndFrame+windows[wi+1].StartFrame {
 				continue
 			}
 			u := 1.0 - float64(k-w.EndFrame)/float64(blendFrames+1)

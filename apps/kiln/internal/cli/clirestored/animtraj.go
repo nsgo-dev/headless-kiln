@@ -43,7 +43,7 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "`height` in meters at or below which a tracked node is considered in ground contact: above the ground, or for a foot joint, whose ankle stands above it, above its height in the rest pose or its lowest in the clip when that is lower")
 	fs.Float64Var(&contactSpeed, "contact-speed", animcore.DefaultAnimTrajContactSpeed, "maximum linear `speed` in m/s for ground-contact detection")
 	fs.StringVar(&format, "format", "", "file `format` of -o, json or csv (default the one its extension names, else json)")
-	fs.StringVar(&out, "o", "", "also write the trajectories to `file`: CSV for a .csv name, JSON for .json, else -format's; a -format its extension contradicts is refused")
+	fs.StringVar(&out, "o", "", "also write the trajectories to `file`, as CSV when its name ends with .csv and as JSON when it ends with .json; a -format that says otherwise is refused")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

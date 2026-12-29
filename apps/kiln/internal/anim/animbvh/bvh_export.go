@@ -280,27 +280,23 @@ func newBVHEnds(doc *gltf.Document, rig *anim3d.Rig) *bvhEnds {
 	return e
 }
 
-// tail is the offset from leaf joint j, under parent p, to its End Site in model axes. A joint whose parent points its +Y at it belongs to a rig that points along its bones, so its bone ends on its own +Y, as far on as its parent is back. On any other rig +Y says nothing of the bone, so its skin does: a foot, whose skin stands on the model's lowest point, ends on the ground under its toe, which is where a reader of the file finds the floor, and any other leaf at its skin's farthest point along the way its parent runs, or without skin as far on as its parent is back.
+// tail is the offset from leaf joint j, under parent p, to its End Site in model axes. A foot or toe, whose skin stands on the model's lowest point, ends on the ground under its tip, which is where a reader of the file finds the floor, whatever way the joint points. Of the others, a joint whose parent points its +Y at it belongs to a rig that points along its bones, so its bone ends on its own +Y, as far on as its parent is back. On any other rig +Y says nothing of the bone, so it ends at its skin's farthest point along the way its parent runs, or without skin as far on as its parent is back.
 func (e *bvhEnds) tail(j, p int, world []affine) Vec {
 	rest := e.rig.RestTransform(j)
-	if p < 0 || rest.Pos.Len() < 1e-6 || scenecore2.PointsAlongY(rest) {
-		return world[j].Apply(VecOf(scenecore2.LeafTail(rest, p < 0))).Sub(world[j].t)
-	}
 	head := world[j].t
+	skin := e.skin[j]
+	if low, tip := bvhLowTip(head, skin); p >= 0 && len(skin) > 0 && head[1]+low < e.low+0.02*(e.high-e.low) {
+		return Vec{tip[0], low, tip[2]}
+	}
+	if p < 0 || rest.Pos.Len() < 1e-6 || scenecore2.PointsAlongY(rest) {
+		return world[j].Apply(VecOf(scenecore2.LeafTail(rest, p < 0))).Sub(head)
+	}
 	dir := head.Sub(world[p].t)
 	reach := dir.Len()
 	dir = dir.Norm()
-	skin := e.skin[j]
-	low, far, side := math.Inf(1), 0.0, Vec{}
+	far := 0.0
 	for _, v := range skin {
-		d := v.Sub(head)
-		low, far = min(low, d[1]), max(far, d.Dot(dir))
-		if flat := (Vec{d[0], 0, d[2]}); flat.Len() > side.Len() {
-			side = flat
-		}
-	}
-	if len(skin) > 0 && dir[1] < -0.7 && head[1]+low < e.low+0.02*(e.high-e.low) {
-		return Vec{side[0], low, side[2]}
+		far = max(far, v.Sub(head).Dot(dir))
 	}
 	if far < 1e-6 {
 		far = reach
@@ -310,6 +306,19 @@ func (e *bvhEnds) tail(j, p int, world []affine) Vec {
 		}
 	}
 	return dir.Scale(far)
+}
+
+// bvhLowTip is how far the lowest of skin lies above head, negative below it, and the offset from head to the vertex of skin farthest from it over the ground.
+func bvhLowTip(head Vec, skin []Vec) (low float64, tip Vec) {
+	low = math.Inf(1)
+	for _, v := range skin {
+		d := v.Sub(head)
+		low = min(low, d[1])
+		if math.Hypot(d[0], d[2]) > math.Hypot(tip[0], tip[2]) {
+			tip = d
+		}
+	}
+	return low, tip
 }
 
 // bvhClip finds the animation sel names, or whose index it gives, or the only one when sel is empty.
