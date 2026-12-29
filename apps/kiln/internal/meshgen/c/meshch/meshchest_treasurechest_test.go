@@ -3,6 +3,7 @@ package meshch
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 )
 
 func TestMeshTreasureChestAllStylesAndValidity(t *testing.T) {
@@ -261,6 +263,24 @@ func mtrchAssertValidBuilt(t *testing.T, label string, built *scenemodel.Built) 
 					t.Fatalf("%s part %s non-unit normal %v (len=%v)", label, part.Material.Name, n, nLen)
 				}
 			}
+		}
+	}
+}
+
+// TestMeshTreasureChestWholeWatertight checks what kiln check -require-whole-watertight does: with every mesh of a chest and its hoard welded together, each edge has two triangles that run along it in opposite directions.
+func TestMeshTreasureChestWholeWatertight(t *testing.T) {
+	for _, style := range []string{"pirate", "royal", "boss"} {
+		for _, open := range []float64{0, 0.7} {
+			t.Run(fmt.Sprintf("%s open=%g", style, open), func(t *testing.T) {
+				built, _, err := mtrchBuild(mtrchOptions{Style: style, Open: open, Lit: true, Seed: 1})
+				if err != nil {
+					t.Fatal(err)
+				}
+				top := scenetopology.AnalyzeModel(built)
+				if !top.Watertight || !top.Manifold || top.DegenerateTriangles > 0 {
+					t.Errorf("boundary=%d non-manifold=%d inconsistent=%d degenerate=%d of %d triangles", top.BoundaryEdges, top.NonManifoldEdges, top.InconsistentEdges, top.DegenerateTriangles, top.Triangles)
+				}
+			})
 		}
 	}
 }

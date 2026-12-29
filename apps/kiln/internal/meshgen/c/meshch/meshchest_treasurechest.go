@@ -881,6 +881,9 @@ func mtrchBuildBody(mats *mtrchMats, style string, w, d, baseBotY, bodyTopY, wal
 		proud := 0.0
 		if style != "boss" && i%2 == 1 {
 			proud = wallT * 0.06
+			// The proud plank's lower and upper edges, back to the planks or rim beside it.
+			mtrchAddLedge(sub, y0, w0*0.5, d0*0.5, proud, false)
+			mtrchAddLedge(sub, y1, w1*0.5, d1*0.5, proud, true)
 		}
 		hw0, hw1 := w0*0.5+proud, w1*0.5+proud
 		hd0, hd1 := d0*0.5+proud, d1*0.5+proud
@@ -999,6 +1002,21 @@ func mtrchBuildBody(mats *mtrchMats, style string, w, d, baseBotY, bodyTopY, wal
 	}
 }
 
+// mtrchAddLedge adds the flat ring at height y between the rectangle of half-extents hw, hd and the one proud farther out, facing up or down.
+func mtrchAddLedge(sub *mtrchSubmesh, y, hw, hd, proud float64, up bool) {
+	ow, od := hw+proud, hd+proud
+	inner := []mtrchVec3{mtrchV(-hw, y, hd), mtrchV(hw, y, hd), mtrchV(hw, y, -hd), mtrchV(-hw, y, -hd)}
+	outer := []mtrchVec3{mtrchV(-ow, y, od), mtrchV(ow, y, od), mtrchV(ow, y, -od), mtrchV(-ow, y, -od)}
+	for i := 0; i < 4; i++ {
+		j := (i + 1) % 4
+		if up {
+			sub.addFlatQuad(outer[i], outer[j], inner[j], inner[i])
+		} else {
+			sub.addFlatQuad(outer[j], outer[i], inner[i], inner[j])
+		}
+	}
+}
+
 // -----------------------------------------------------------------------------
 // Corner Metal Straps, Bands, Rivets & Style Ornaments
 // -----------------------------------------------------------------------------
@@ -1021,7 +1039,8 @@ func mtrchBuildBodyHardware(mats *mtrchMats, style string, w, d, baseBotY, bodyT
 		hw, hd, y := halfAt(bandFrac)
 		bh := bodyH * 0.13
 		if style == "pirate" {
-			bh = bodyH * 0.16
+			// A little short of the rim and the underside, so the bands do not lie in one plane with them.
+			bh = bodyH*0.16 - strapT*0.3
 		}
 		// Front & back horizontal bands
 		mtrchAddBox(mats.metal, 0, y, hd+strapT*0.45, hw*2+strapT*1.6, bh, strapT)
@@ -1223,12 +1242,12 @@ func mtrchBuildFrontLock(mats *mtrchMats, style string, w, d, baseBotY, bodyTopY
 		mtrchAddBox(mats.metal, 0, padY, padZ, padW, padH, padD)
 		mtrchAddBox(mats.metalTrim, 0, padY, padZ+padD*0.52, padW*0.18, padH*0.42, padD*0.14)
 	case "royal":
-		// Ornate brass filigree diamond surround + central crimson ruby cabochon.
-		mtrchAddDiamondPlate(mats.metalTrim, mtrchV(0, lockY+plateH*0.08, zFace+plateT*0.42), mtrchV(0, 0, 1), plateW*0.72, plateH*0.62, plateT*0.55)
+		// Ornate brass filigree diamond surround, its back deeper in the lockplate than the keyhole's, + central crimson ruby cabochon.
+		mtrchAddDiamondPlate(mats.metalTrim, mtrchV(0, lockY+plateH*0.08, zFace+plateT*0.38), mtrchV(0, 0, 1), plateW*0.72, plateH*0.62, plateT*0.59)
 		mtrchAddGem(mats.ruby, mtrchV(0, lockY+plateH*0.10, zFace+plateT*1.05), plateW*0.18, plateW*0.16, 0, 0, 0)
 	case "boss":
 		// Warded iron & gold crest with glowing arcane rune core + flanking spikes.
-		mtrchAddDiamondPlate(mats.metalTrim, mtrchV(0, lockY+plateH*0.08, zFace+plateT*0.42), mtrchV(0, 0, 1), plateW*0.86, plateH*0.76, plateT*0.65)
+		mtrchAddDiamondPlate(mats.metalTrim, mtrchV(0, lockY+plateH*0.08, zFace+plateT*0.38), mtrchV(0, 0, 1), plateW*0.86, plateH*0.76, plateT*0.69)
 		mtrchAddGem(mats.arcane, mtrchV(0, lockY+plateH*0.10, zFace+plateT*1.10), plateW*0.22, plateW*0.20, 0, 0, 0)
 		for _, sx := range []float64{-1, 1} {
 			sb := mtrchV(sx*plateW*0.48, lockY+plateH*0.10, zFace+plateT*0.4)
@@ -1274,8 +1293,10 @@ func mtrchBuildRearHinges(mats *mtrchMats, style string, w, d, baseBotY, bodyTop
 // -----------------------------------------------------------------------------
 
 func mtrchBuildLid(mats *mtrchMats, style string, w, d, bodyTopY, lidH, wallT float64) {
-	halfW := w * 0.5
-	halfD := d * 0.5
+	// The lid overhangs the body by a hair on every side, so the edges of the closed lid's rim lie beside those of the body's rim rather than on them, where the two would weld into one non-manifold surface.
+	overhang := math.Min(w, d) * 0.004
+	halfW := w*0.5 + overhang
+	halfD := d*0.5 + overhang
 	strapT := math.Min(w, d) * 0.022
 	strapW := math.Min(w, d) * 0.085
 	rivetR := strapT * 0.72
@@ -1352,33 +1373,29 @@ func mtrchBuildLid(mats *mtrchMats, style string, w, d, bodyTopY, lidH, wallT fl
 		mats.lining.addFlatQuad(p0, p3, p2, p1)
 	}
 
-	// Left (-X) and right (+X) arched end-caps (outer & inner).
-	oCenterL := mtrchV(-halfW, bodyTopY, 0)
-	oCenterR := mtrchV(halfW, bodyTopY, 0)
-	iCenterL := mtrchV(-inHalfW, bodyTopY, 0)
-	iCenterR := mtrchV(inHalfW, bodyTopY, 0)
-	for i := 0; i < segs; i++ {
+	// Left (-X) and right (+X) arched end-caps (outer & inner). Each fans from the back foot of its arch, so its bottom edge is the one edge between the feet that the rim below has too; a fan from the middle of that edge would leave a T-junction there.
+	for i := 1; i < segs; i++ {
 		// Left outer cap (-X normal)
 		mats.wood.addFlatTri(
-			oCenterL,
+			mtrchV(-halfW, outerPts[0][1], outerPts[0][0]),
 			mtrchV(-halfW, outerPts[i+1][1], outerPts[i+1][0]),
 			mtrchV(-halfW, outerPts[i][1], outerPts[i][0]),
 		)
 		// Right outer cap (+X normal)
 		mats.wood.addFlatTri(
-			oCenterR,
+			mtrchV(halfW, outerPts[0][1], outerPts[0][0]),
 			mtrchV(halfW, outerPts[i][1], outerPts[i][0]),
 			mtrchV(halfW, outerPts[i+1][1], outerPts[i+1][0]),
 		)
 		// Left inner cap (+X normal)
 		mats.lining.addFlatTri(
-			iCenterL,
+			mtrchV(-inHalfW, innerPts[0][1], innerPts[0][0]),
 			mtrchV(-inHalfW, innerPts[i][1], innerPts[i][0]),
 			mtrchV(-inHalfW, innerPts[i+1][1], innerPts[i+1][0]),
 		)
 		// Right inner cap (-X normal)
 		mats.lining.addFlatTri(
-			iCenterR,
+			mtrchV(inHalfW, innerPts[0][1], innerPts[0][0]),
 			mtrchV(inHalfW, innerPts[i+1][1], innerPts[i+1][0]),
 			mtrchV(inHalfW, innerPts[i][1], innerPts[i][0]),
 		)
@@ -1545,6 +1562,25 @@ func mtrchBuildHoard(mats *mtrchMats, style string, w, d, baseBotY, bodyTopY, wa
 		}
 	}
 
+	// Closed underneath by a shallow funnel from the mound's border to a point below its middle.
+	border := make([]mtrchVec3, 0, 2*(nx+nz))
+	for ix := 0; ix < nx; ix++ {
+		border = append(border, grid[ix][0])
+	}
+	for iz := 0; iz < nz; iz++ {
+		border = append(border, grid[nx][iz])
+	}
+	for ix := nx; ix > 0; ix-- {
+		border = append(border, grid[ix][nz])
+	}
+	for iz := nz; iz > 0; iz-- {
+		border = append(border, grid[0][iz])
+	}
+	under := mtrchV(0, moundBaseY-moundPeakH*0.1, 0)
+	for i, p := range border {
+		mats.gold.addFlatTri(under, p, border[(i+1)%len(border)])
+	}
+
 	moundYAt := func(x, z float64) float64 {
 		fx := x / (inW * 0.49)
 		fz := z / (inD * 0.49)
@@ -1690,6 +1726,8 @@ func mtrchAddGoblet(sub *mtrchSubmesh, center mtrchVec3, h, rx, ry, rz float64) 
 		{h * 0.06, h * 0.60},
 	}
 	segs := 12
+	foot := make([]mtrchVec3, segs)
+	bowl := make([]mtrchVec3, segs)
 	rings := make([][]uint32, len(profile))
 	for rIdx, pt := range profile {
 		rad, py := pt[0], pt[1]
@@ -1715,6 +1753,12 @@ func mtrchAddGoblet(sub *mtrchSubmesh, center mtrchVec3, h, rx, ry, rz float64) 
 			worldP := mtrchAdd(center, mtrchRotXYZ(localP, rx, ry, rz))
 			worldN := mtrchRotXYZ(localN, rx, ry, rz)
 			ring[s] = sub.addVertex(worldP, worldN, u, float64(rIdx)/float64(len(profile)-1))
+			if rIdx == 0 && s < segs {
+				foot[s] = worldP
+			}
+			if rIdx == len(profile)-1 && s < segs {
+				bowl[segs-1-s] = worldP
+			}
 		}
 		rings[rIdx] = ring
 	}
@@ -1723,6 +1767,9 @@ func mtrchAddGoblet(sub *mtrchSubmesh, center mtrchVec3, h, rx, ry, rz float64) 
 			sub.addQuad(rings[rIdx][s], rings[rIdx+1][s], rings[rIdx+1][s+1], rings[rIdx][s+1])
 		}
 	}
+	// Underside of the foot and bottom of the bowl.
+	mtrchAddCap(sub, foot)
+	mtrchAddCap(sub, bowl)
 }
 
 // mtrchAddCrown builds a jewel-encrusted royal crown with pointed arches and embedded gems.
@@ -1756,7 +1803,7 @@ func mtrchAddCrown(mats *mtrchMats, center mtrchVec3, radius, rx, ry, rz float64
 		mats.gold.addFlatQuad(i10, i11, i01, i00)
 
 		mats.gold.addFlatQuad(o01, i01, i11, o11)
-		mats.gold.addFlatQuad(i00, i10, o10, o00)
+		mats.gold.addFlatQuad(o00, o10, i10, i00)
 	}
 
 	// 8 pointed crown spikes + alternating embedded ruby/emerald/sapphire jewels.
@@ -1816,6 +1863,7 @@ func mtrchAddCrystalSpire(sub *mtrchSubmesh, base mtrchVec3, radius, height, rx,
 		sub.addFlatQuad(botRing[i], topRing[i], topRing[j], botRing[j])
 		sub.addFlatTri(topRing[i], tip, topRing[j])
 	}
+	mtrchAddCap(sub, botRing)
 }
 
 // -----------------------------------------------------------------------------
@@ -1890,6 +1938,13 @@ func mtrchAddStrut(sub *mtrchSubmesh, p0, p1 mtrchVec3, w, thick float64) {
 	sub.addFlatQuad(b0, b1, b2, b3)
 }
 
+// mtrchAddCap closes a flat convex opening, whose corners ring lists counterclockwise from the side the cap faces.
+func mtrchAddCap(sub *mtrchSubmesh, ring []mtrchVec3) {
+	for i := 1; i+1 < len(ring); i++ {
+		sub.addFlatTri(ring[0], ring[i], ring[i+1])
+	}
+}
+
 func mtrchAddRivet(sub *mtrchSubmesh, pos, normal mtrchVec3, radius float64) {
 	u, v, n := mtrchOrthoBasis(normal)
 	segs := 6
@@ -1904,6 +1959,11 @@ func mtrchAddRivet(sub *mtrchSubmesh, pos, normal mtrchVec3, radius float64) {
 		j := (i + 1) % segs
 		sub.addFlatTri(ring[i], ring[j], tip)
 	}
+	back := make([]mtrchVec3, segs)
+	for i := 0; i < segs; i++ {
+		back[i] = ring[segs-1-i]
+	}
+	mtrchAddCap(sub, back)
 }
 
 func mtrchAddDiamondPlate(sub *mtrchSubmesh, pos, normal mtrchVec3, width, height, depth float64) {
@@ -1922,6 +1982,7 @@ func mtrchAddDiamondPlate(sub *mtrchSubmesh, pos, normal mtrchVec3, width, heigh
 	sub.addFlatTri(b1, b2, apex)
 	sub.addFlatTri(b2, b3, apex)
 	sub.addFlatTri(b3, b0, apex)
+	sub.addFlatQuad(b3, b2, b1, b0)
 }
 
 func mtrchAddCone(sub *mtrchSubmesh, base, tip mtrchVec3, radius float64, segs int) {

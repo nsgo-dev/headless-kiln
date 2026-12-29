@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestPropGenAllTypesAndGLBExport(t *testing.T) {
@@ -190,5 +192,27 @@ func TestPropGenValidation(t *testing.T) {
 		if _, _, err := BuildProp(bad); err == nil {
 			t.Errorf("case %d (%+v): expected error, got nil", i, bad)
 		}
+	}
+}
+
+// TestVaultedArchIsClosed checks that the end caps of a vaulted arch meet its bottom along whole edges, without a T-junction in the middle of the bottom edge.
+func TestVaultedArchIsClosed(t *testing.T) {
+	var b PropMeshBuilder
+	b.AddVaultedArchX(-0.5, 0.5, 0.4, 0.28, 0.25, 12)
+	ids := map[math3d.Vec3]int32{}
+	var tris [][3]int32
+	for i := 0; i+2 < len(b.Idx); i += 3 {
+		var tri [3]int32
+		for k := range tri {
+			p := b.Pos[b.Idx[i+k]]
+			if _, ok := ids[p]; !ok {
+				ids[p] = int32(len(ids))
+			}
+			tri[k] = ids[p]
+		}
+		tris = append(tris, tri)
+	}
+	if c := scenetopology.CountEdges(tris); c.Boundary != 0 || c.NonManifold != 0 || c.Inconsistent != 0 {
+		t.Errorf("boundary=%d non-manifold=%d inconsistent=%d of %d edges", c.Boundary, c.NonManifold, c.Inconsistent, c.Edges)
 	}
 }

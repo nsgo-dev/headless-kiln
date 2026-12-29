@@ -515,15 +515,18 @@ func (b *PropMeshBuilder) AddVaultedArchX(x0, x1, yBase, halfZ, archH float64, s
 		)
 		b.Idx = append(b.Idx, base, base+1, base+2, base, base+2, base+3)
 
-		// End caps at x0 (-X) and x1 (+X).
+		// End caps at x0 (-X) and x1 (+X), fanned from the arch's +Z foot so their bottom edge is the one edge between the feet that the bottom cap has too.
+		if i == 0 {
+			continue
+		}
 		b.AddTri(
-			[3]float64{x0, yBase, 0},
+			[3]float64{x0, pts[0][1], pts[0][0]},
 			[3]float64{x0, y1, z1},
 			[3]float64{x0, y0, z0},
 			[3]float64{-1, 0, 0},
 		)
 		b.AddTri(
-			[3]float64{x1, yBase, 0},
+			[3]float64{x1, pts[0][1], pts[0][0]},
 			[3]float64{x1, y0, z0},
 			[3]float64{x1, y1, z1},
 			[3]float64{1, 0, 0},
