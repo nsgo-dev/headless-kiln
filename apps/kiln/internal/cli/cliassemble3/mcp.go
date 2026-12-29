@@ -5,9 +5,9 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"runtime/debug"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -36,11 +36,7 @@ func defineMCP(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 
 // newMCPServer returns the MCP server of kiln mcp, its tools running kiln as the executable of a.
 func NewMCPServer(a *cliassemble2.App) *mcp.Server {
-	version := "devel"
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-		version = bi.Main.Version
-	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "kiln", Version: version}, &mcp.ServerOptions{Instructions: clibakemaps.McpInstructions})
+	s := mcp.NewServer(&mcp.Implementation{Name: "kiln", Version: authorglb.Version()}, &mcp.ServerOptions{Instructions: clibakemaps.McpInstructions})
 	clibakemaps.AddMCPSkill(s)
 	clibakemaps.AddMCPFormatResources(s)
 	for _, t := range clibakemaps.McpTools {
