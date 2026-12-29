@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1405,7 +1406,7 @@ func mtrtParseHexRGBLinear(s string) ([3]float64, error) {
 
 func mtrtWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshturret-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshturret-*.tmp")
 	if err != nil {
 		return err
 	}

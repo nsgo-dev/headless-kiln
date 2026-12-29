@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1060,7 +1061,7 @@ func mflgSRGBToLinear(c float64) float64 {
 
 func mflgWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshflag-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshflag-*.tmp")
 	if err != nil {
 		return err
 	}

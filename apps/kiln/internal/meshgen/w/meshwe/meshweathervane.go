@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -480,7 +481,7 @@ func mwvnWriteGLB(outPath string, opts mwvnOptions) (mwvnReport, error) {
 
 func mwvnWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-mwvn-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-mwvn-*.tmp")
 	if err != nil {
 		return err
 	}

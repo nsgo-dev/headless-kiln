@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -1480,7 +1481,7 @@ func msplitWriteFileAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-split-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-split-*.tmp")
 	if err != nil {
 		return err
 	}

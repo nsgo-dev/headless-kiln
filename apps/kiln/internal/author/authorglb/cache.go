@@ -18,6 +18,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -351,7 +352,7 @@ func loadCachedGLB(glbBytes []byte, entryPath string) (*sceneclothedit1.Scene, e
 
 func writeFileAtomic(target string, data []byte) error {
 	dir := filepath.Dir(target)
-	tmp, err := os.CreateTemp(dir, ".kiln-cache-*")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-cache-*")
 	if err != nil {
 		return err
 	}

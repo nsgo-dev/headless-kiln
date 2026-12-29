@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -1328,7 +1329,7 @@ func mcndWriteGLB(outPath string, opts mcndOptions) (mcndReport, error) {
 
 func mcndWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshcandelabra-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshcandelabra-*.tmp")
 	if err != nil {
 		return err
 	}

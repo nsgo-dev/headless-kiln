@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1734,7 +1735,7 @@ func mjbkParseHexRGBLinear(s string) ([3]float64, error) {
 
 func mjbkWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshjukebox-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshjukebox-*.tmp")
 	if err != nil {
 		return err
 	}

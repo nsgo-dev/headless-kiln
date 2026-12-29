@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -1400,7 +1401,7 @@ func mstpPackGLB(c *mstpGLBContainer) ([]byte, error) {
 
 func mstpWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshstrip-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshstrip-*.tmp")
 	if err != nil {
 		return err
 	}

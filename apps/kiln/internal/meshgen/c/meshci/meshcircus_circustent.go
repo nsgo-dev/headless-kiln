@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1616,7 +1617,7 @@ func mcctWriteGLB(outPath string, opts mcctOptions) (mcctReport, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mcctReport{}, fmt.Errorf("gen mesh circus: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshcircus-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshcircus-*.tmp")
 	if err != nil {
 		return mcctReport{}, fmt.Errorf("gen mesh circus: temp file: %w", err)
 	}

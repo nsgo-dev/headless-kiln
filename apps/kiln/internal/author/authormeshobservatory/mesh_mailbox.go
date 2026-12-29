@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1258,7 +1259,7 @@ func mmlbVecNorm(a [3]float64) [3]float64 {
 
 func mmlbWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshmailbox-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshmailbox-*.tmp")
 	if err != nil {
 		return err
 	}

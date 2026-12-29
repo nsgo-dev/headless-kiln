@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 )
 
 // UserAgent names kiln on every request, as Poly Haven's API terms require of each client; it carries no user or machine details.
@@ -300,7 +302,7 @@ func (c *Client) fetch(ctx context.Context, key string, r Remote, tmpDir string,
 	if resp.ContentLength > *budget {
 		return "", fmt.Errorf("%s: %d bytes: %w", redactQuery(r.URL), resp.ContentLength, ErrTooLarge)
 	}
-	f, err := os.CreateTemp(dir, ".part-*")
+	f, err := atomicfile.CreateTemp(dir, ".part-*")
 	if err != nil {
 		return "", err
 	}
@@ -363,7 +365,7 @@ func writeAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	f, err := atomicfile.CreateTemp(filepath.Dir(path), ".tmp-*")
 	if err != nil {
 		return err
 	}

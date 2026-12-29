@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -1082,7 +1083,7 @@ func mskfPackGLB(g *mskfGLB) ([]byte, error) {
 
 func mskfWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshskinfix-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshskinfix-*.tmp")
 	if err != nil {
 		return err
 	}

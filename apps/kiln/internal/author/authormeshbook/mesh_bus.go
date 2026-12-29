@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1325,7 +1326,7 @@ func WriteMeshBusGLB(outPath string, opts MeshBusOptions) (MeshBusReport, error)
 
 func mbusWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbus-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbus-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1804,7 +1805,7 @@ func mcrvParseHexRGBLinear(s string) ([3]float64, error) {
 
 func mcrvWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshcarnival-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshcarnival-*.tmp")
 	if err != nil {
 		return err
 	}

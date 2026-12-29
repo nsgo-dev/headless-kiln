@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1850,7 +1851,7 @@ func mojpkWriteGLB(outPath string, opts mojpkOptions) (mojpkReport, error) {
 
 func mojpkWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshoilpumpjack-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshoilpumpjack-*.tmp")
 	if err != nil {
 		return err
 	}

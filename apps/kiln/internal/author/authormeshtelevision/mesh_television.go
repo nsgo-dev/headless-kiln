@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1589,7 +1590,7 @@ func mtlvSRGBToLinear(c float64) float64 {
 
 func mtlvWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshtelevision-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshtelevision-*.tmp")
 	if err != nil {
 		return err
 	}

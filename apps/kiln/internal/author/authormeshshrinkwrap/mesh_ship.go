@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -1536,7 +1537,7 @@ func WriteMeshShipGLB(path string, opts MeshShipOptions) (MeshShipReport, error)
 
 func mshpWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshship-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshship-*.tmp")
 	if err != nil {
 		return err
 	}

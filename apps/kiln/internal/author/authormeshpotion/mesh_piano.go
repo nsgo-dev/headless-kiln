@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -2038,7 +2039,7 @@ func mpnoSRGBToLinear(c float64) float64 {
 
 func mpnoWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshpiano-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshpiano-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -1424,7 +1425,7 @@ func mchrCleanVec3(v [3]float64) [3]float64 {
 
 func mchrWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshchair-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshchair-*.tmp")
 	if err != nil {
 		return err
 	}

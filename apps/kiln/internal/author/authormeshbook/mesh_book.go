@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1278,7 +1279,7 @@ func WriteMeshBookGLB(outPath string, opts MeshBookOptions) (MeshBookReport, err
 
 func mbokWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbook-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbook-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -938,7 +939,7 @@ func mvxlCleanVec3_64(v [3]float64) [3]float64 {
 
 func mvxlWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".voxelize-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".voxelize-*.tmp")
 	if err != nil {
 		return err
 	}

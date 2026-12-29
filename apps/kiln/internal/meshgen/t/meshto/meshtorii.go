@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1435,7 +1436,7 @@ func mtorWriteGLB(outPath string, opts mtorOptions) (mtorReport, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mtorReport{}, fmt.Errorf("gen mesh torii: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshtorii-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshtorii-*.tmp")
 	if err != nil {
 		return mtorReport{}, fmt.Errorf("gen mesh torii: temp file: %w", err)
 	}

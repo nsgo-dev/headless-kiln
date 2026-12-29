@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1102,7 +1103,7 @@ func WriteSkateparkGLB(path string, opts SkateparkOptions) (SkateparkReport, err
 
 func sktpWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".skatepark-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".skatepark-*.tmp")
 	if err != nil {
 		return err
 	}

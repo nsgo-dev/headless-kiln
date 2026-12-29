@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -1170,7 +1171,7 @@ func mgndIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 
 func mgndWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshground-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshground-*.tmp")
 	if err != nil {
 		return err
 	}

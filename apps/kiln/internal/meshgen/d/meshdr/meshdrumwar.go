@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1377,7 +1378,7 @@ func mdrmwWriteGLB(outPath string, opts mdrmwOptions) (mdrmwReport, error) {
 
 func mdrmwWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshdrumwar-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshdrumwar-*.tmp")
 	if err != nil {
 		return err
 	}

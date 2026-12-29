@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1597,7 +1598,7 @@ func mrbtAccumBounds(p [3]float64, bMin, bMax *[3]float64, has *bool) {
 
 func mrbtWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshrobot-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshrobot-*.tmp")
 	if err != nil {
 		return err
 	}

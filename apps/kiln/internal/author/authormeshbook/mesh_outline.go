@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -744,7 +745,7 @@ func moutIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 
 func moutWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshoutline-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshoutline-*.tmp")
 	if err != nil {
 		return err
 	}

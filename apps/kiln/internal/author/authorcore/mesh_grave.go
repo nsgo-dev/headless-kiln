@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1346,7 +1347,7 @@ func mgrvAccumBounds(p [3]float64, bMin, bMax *[3]float64, has *bool) {
 
 func mgrvWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshgrave-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshgrave-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -1063,7 +1064,7 @@ func mshdwCleanZero(v float64) float64 {
 
 func mshdwWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshshadow-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshshadow-*.tmp")
 	if err != nil {
 		return err
 	}

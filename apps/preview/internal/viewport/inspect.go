@@ -329,6 +329,11 @@ func writePNGAtomic(path string, img *image.RGBA) error {
 		_ = tmp.Close()
 		return fmt.Errorf("preview: encode screenshot png: %w", err)
 	}
+	// CreateTemp makes the file 0600; a screenshot is an ordinary file that other tools and users read.
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("preview: make screenshot readable: %w", err)
+	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("preview: close screenshot temp file: %w", err)
 	}

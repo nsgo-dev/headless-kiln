@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -2004,7 +2005,7 @@ func mvdcSRGBToLinear(c float64) float64 {
 
 func mvdcWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshviaduct-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshviaduct-*.tmp")
 	if err != nil {
 		return err
 	}
