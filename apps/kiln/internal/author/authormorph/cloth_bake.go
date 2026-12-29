@@ -472,6 +472,7 @@ func buildClothBakeMorphGLB(
 		usedNames[baseName]++
 
 		node := scene3d.NewNode(nodeName)
+		node.SetVisible(scenecore4.NodeChainVisible(srcD.Node))
 		if err := root.AddChild(node); err != nil {
 			return nil, err
 		}
@@ -563,7 +564,7 @@ func buildClothBakeMorphGLB(
 	built.Meshes = int(meshID - 1)
 	built.Materials = int(matID - 1)
 
-	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLBWith(built, scenemodel.ExportOptions{Cameras: true, NodeVisibility: true})
 	if err != nil {
 		return nil, err
 	}
@@ -723,6 +724,7 @@ func buildClothBakeVAT(
 		usedNames[baseName]++
 
 		node := scene3d.NewNode(nodeName)
+		node.SetVisible(scenecore4.NodeChainVisible(srcD.Node))
 		if err := root.AddChild(node); err != nil {
 			return nil, nil, nil, nil, err
 		}
@@ -798,7 +800,7 @@ func buildClothBakeVAT(
 	built.Meshes = int(meshID - 1)
 	built.Materials = int(matID - 1)
 
-	glbBytes, err := sceneexportglb.EncodeGLBFull(built, nil)
+	glbBytes, _, err := sceneexportglb.ExportGLBWith(built, scenemodel.ExportOptions{Cameras: true, NodeVisibility: true})
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}

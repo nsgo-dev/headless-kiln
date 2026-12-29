@@ -129,6 +129,7 @@ func definePartition(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "partition", "partition the static level and keep the models that move as files of their own")...)
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, inPath, "partition")...)
 		chunks, manifest, err := sceneperf.PartitionBuilt(sc.Built, sceneperf.PartitionOptions{
 			ChunkSize: chunkSize,
 			Mode:      mode,

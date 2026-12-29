@@ -62,7 +62,7 @@ type crowdViewJSON struct {
 	Extensions map[string]json.RawMessage `json:"extensions"`
 }
 
-// crowdVertexColors finds the materials whose primitives carry a COLOR_0 that is not plain white. An accessor two materials share is given to the later one as a copy, so each can be coloured by itself.
+// crowdVertexColors finds the materials whose primitives carry a COLOR_0 with colours in it (crowdColoredMaterials). An accessor two materials share is given to the later one as a copy, so each can be coloured by itself.
 func (g *GlbSocketDoc) crowdVertexColors() (map[int]*crowdColorSet, error) {
 	if len(g.Doc["meshes"]) == 0 || len(g.Doc["accessors"]) == 0 {
 		return nil, nil
@@ -81,6 +81,12 @@ func (g *GlbSocketDoc) crowdVertexColors() (map[int]*crowdColorSet, error) {
 		}
 	}
 
+	colored := g.crowdColoredMaterials(meshes, accessors, views)
+	if len(colored) == 0 {
+		return nil, nil
+	}
+	// The bytes are the source's own, which the other variants read, and a copied accessor is appended to them.
+	g.Bin = slices.Clone(g.Bin)
 	sets := map[int]*crowdColorSet{}
 	owner := map[int]int{}     // accessor -> the material that keeps it
 	copies := map[[2]int]int{} // accessor, material -> the copy the material got
@@ -101,7 +107,7 @@ func (g *GlbSocketDoc) crowdVertexColors() (map[int]*crowdColorSet, error) {
 				_ = json.Unmarshal(raw, &mat)
 			}
 			acc, ok := attrs["COLOR_0"]
-			if !ok || mat < 0 || acc < 0 || acc >= len(accessors) {
+			if !ok || !colored[mat] || acc < 0 || acc >= len(accessors) {
 				continue
 			}
 			if c, ok := copies[[2]int{acc, mat}]; ok {
@@ -115,9 +121,6 @@ func (g *GlbSocketDoc) crowdVertexColors() (map[int]*crowdColorSet, error) {
 				continue
 			}
 			a, unread := g.crowdColorAccessor(accessors, views, acc)
-			if unread == "" && g.crowdAllWhite(a) {
-				continue
-			}
 			set := sets[mat]
 			if set == nil {
 				set = &crowdColorSet{}
@@ -154,11 +157,29 @@ func (g *GlbSocketDoc) crowdVertexColors() (map[int]*crowdColorSet, error) {
 		buffers[0]["byteLength"] = json.RawMessage(strconv.Itoa(len(g.Bin)))
 		g.Doc["buffers"], _ = json.Marshal(buffers)
 	}
-	if len(sets) > 0 {
-		// The bytes are the source's own, which the other variants read.
-		g.Bin = slices.Clone(g.Bin)
-	}
 	return sets, nil
+}
+
+// crowdColoredMaterials returns the materials that draw with a COLOR_0 that has colours in it, or that cannot be read. One that is white or grey throughout, such as baked ambient occlusion, only shades the material's own colour, which is varied as without it.
+func (g *GlbSocketDoc) crowdColoredMaterials(meshes []map[string]json.RawMessage, accessors, views []json.RawMessage) map[int]bool {
+	colored := map[int]bool{}
+	for _, mesh := range meshes {
+		var prims []struct {
+			Attributes map[string]int `json:"attributes"`
+			Material   *int           `json:"material"`
+		}
+		_ = json.Unmarshal(mesh["primitives"], &prims)
+		for _, prim := range prims {
+			acc, ok := prim.Attributes["COLOR_0"]
+			if !ok || prim.Material == nil || colored[*prim.Material] || acc < 0 || acc >= len(accessors) {
+				continue
+			}
+			if a, unread := g.crowdColorAccessor(accessors, views, acc); unread != "" || !g.crowdAllGrey(a) {
+				colored[*prim.Material] = true
+			}
+		}
+	}
+	return colored
 }
 
 // crowdColorAccessor resolves accessor index to the bytes of its colours, or says why it cannot be rewritten in place.
@@ -244,9 +265,9 @@ func (g *GlbSocketDoc) setCrowdColor(a crowdColorAccessor, i int, c [3]float64) 
 	}
 }
 
-func (g *GlbSocketDoc) crowdAllWhite(a crowdColorAccessor) bool {
+func (g *GlbSocketDoc) crowdAllGrey(a crowdColorAccessor) bool {
 	for i := range a.count {
-		if c := g.crowdColor(a, i); min(c[0], c[1], c[2]) < 0.999 {
+		if c := g.crowdColor(a, i); max(c[0], c[1], c[2])-min(c[0], c[1], c[2]) > 0.005 {
 			return false
 		}
 	}
@@ -472,6 +493,16 @@ func (m CrowdManifest) UnmatchedColorLocks() []string {
 		}
 	}
 	return out
+}
+
+// CheckCrowdLocks reports a -lock-materials name that starts with # like a colour but is not #rrggbb.
+func CheckCrowdLocks(locks []string) error {
+	for _, l := range locks {
+		if _, ok := crowdLockColor(l); !ok && strings.HasPrefix(strings.TrimSpace(l), "#") {
+			return fmt.Errorf("%q is no #rrggbb colour (write ? for the # of a material name)", l)
+		}
+	}
+	return nil
 }
 
 // crowdLockColor reads a #rrggbb of -lock-materials.

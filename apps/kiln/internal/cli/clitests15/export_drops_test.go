@@ -145,19 +145,30 @@ func TestHiddenNodesToldOnlyWhenLost(t *testing.T) {
 			t.Errorf("kiln %s: %q, want nothing said of nodes it keeps hidden", strings.Join(args, " "), ds)
 		}
 	}
-	kept := 0
-	for _, n := range clitest1.LoadDoc(t, "opt.glb").Nodes {
-		if n.Hidden {
-			kept++
+	runOK(t, "pose", "cut.glb", "-o", "pose.glb")
+	runOK(t, "softbody", "cut.glb", "-frames", "2", "-o", "soft.glb")
+	runOK(t, "softbody", "cut.glb", "-frames", "2", "-format", "vat", "-o", "vat/soft.glb")
+	for _, file := range []string{"opt.glb", "pose.glb", "soft.glb", "vat/soft.glb"} {
+		kept := 0
+		for _, n := range clitest1.LoadDoc(t, file).Nodes {
+			if n.Hidden {
+				kept++
+			}
 		}
-	}
-	if kept != len(hidden) {
-		t.Errorf("glbopt keeps %d of %d hidden nodes hidden", kept, len(hidden))
+		if kept != len(hidden) {
+			t.Errorf("%s keeps %d of %d hidden nodes hidden", file, kept, len(hidden))
+		}
 	}
 	for _, args := range [][]string{
 		{"export", "cut.glb", "-o", "cut.fbx"},
 		{"export", "cut.glb", "-o", "cut.obj"},
 		{"merge", "cut.glb", "-o", "merged.glb"},
+		{"swatch", "cut.glb", "-o", "swatch.glb"},
+		{"array", "cut.glb", "-o", "array.glb"},
+		{"remesh", "cut.glb", "-o", "remesh.glb"},
+		{"voxelize", "cut.glb", "-resolution", "16", "-o", "voxels.glb"},
+		{"split", "cut.glb", "-out-dir", "split"},
+		{"parts", "filter", "cut.glb", "-keep", "body", "-o", "parts.glb"},
 	} {
 		if ds := about(diagnosticsOf(t, args...)); len(ds) == 0 {
 			t.Errorf("kiln %s says nothing of the hidden nodes it drops", strings.Join(args, " "))

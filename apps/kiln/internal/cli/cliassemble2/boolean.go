@@ -149,7 +149,9 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(baseSc.Built).Dropped(basePath, "boolean", "cut the model before it is rigged and animated")...)
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(baseSc, basePath, "boolean")...)
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(cutterSc.Built).Dropped(cutterPath, "boolean", "cut with a static model")...)
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(cutterSc, cutterPath, "boolean")...)
 		resSc, rep, err := authormeshislands.ApplyMeshBoolean(baseSc, cutterSc, authormeshislands.MeshBooleanOptions{
 			Op:            op,
 			Offset:        offset,

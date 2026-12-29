@@ -132,6 +132,7 @@ func defineSplit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, inPath, "split")...)
 		clips, drops := scenefbx.ModelClips(sc.Built, 30)
 		for _, dr := range drops {
 			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.AnimDropped(inPath, dr.Object, dr.Clip, dr.What))

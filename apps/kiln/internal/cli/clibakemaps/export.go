@@ -222,6 +222,22 @@ func HiddenNodes(sc *sceneclothedit1.Scene) []string {
 	return names
 }
 
+// HiddenDropped is the model-dropped-content warning that writer, a command that makes a mesh of its own of what file's models show, leaves out the nodes they hide. It is empty when they hide none.
+func HiddenDropped(sc *sceneclothedit1.Scene, file, writer string) []diag.Diagnostic {
+	hidden := HiddenNodes(sc)
+	if len(hidden) == 0 {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Warning,
+		Code:     diag.CodeModelDroppedContent,
+		Stage:    diag.StageExport,
+		File:     file,
+		Message:  writer + " works on what is drawn and drops the hidden nodes " + strings.Join(hidden, ", "),
+		Fix:      "show the nodes first, or remove them if the model does not need them",
+	}}
+}
+
 // HiddenMeshNodes names the nodes of doc with a mesh that KHR_node_visibility hides, on themselves or a node above.
 func HiddenMeshNodes(doc *gltf.Document) []string {
 	var names []string

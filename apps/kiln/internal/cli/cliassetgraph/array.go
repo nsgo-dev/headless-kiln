@@ -315,6 +315,9 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			instanced []byte
 		)
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "array", "place the animated .glb several times in a scene to repeat it")...)
+		if transforms == "" {
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, inPath, "array")...)
+		}
 		if transforms != "" {
 			// The copies are nodes added to the file, whose meshes, textures and extensions stay as they are.
 			var glb []byte

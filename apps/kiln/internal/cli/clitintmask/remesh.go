@@ -210,6 +210,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(srcScene.Built).Dropped(inputPath, "remesh -mode "+mode, "-mode isotropic keeps skins and clips")...)
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(srcScene, inputPath, "remesh -mode "+mode)...)
 		opts := scenemesh.RemeshOptions{
 			Name:            stem,
 			Resolution:      resolution,
