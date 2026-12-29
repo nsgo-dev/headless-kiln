@@ -477,17 +477,19 @@ func mchsBuildTreasure(base, lid *mchsSlotSet, cfg mchsNormalizedOpts, rng *mchs
 
 	// Arched barrel lid.
 	const archSegs = 10
-	lid.body.addArchedLid(0, baseH, 0, w, d, lidH, archSegs, cfg.hollow, wallT)
+	lidW, lidD := mchsLidSize(w, d)
+	lid.body.addArchedLid(0, baseH, 0, lidW, lidD, lidH, archSegs, cfg.hollow, wallT)
 
-	// 3 curved iron straps hugging the arched lid.
-	bandXs := []float64{-w*0.5 + strapW*0.5, 0, w*0.5 - strapW*0.5}
+	// 3 curved iron straps hugging the arched lid, the outer two in line with the corner straps of the base.
+	bandXs := []float64{-w*0.5 + strapW*0.45, 0, w*0.5 - strapW*0.45}
 	for _, bx := range bandXs {
-		lid.trim.addArchBand(bx, baseH, 0, strapW, d, lidH, strapT, archSegs)
+		lid.trim.addArchBand(bx, baseH, 0, strapW, lidD, lidH, strapT, archSegs)
 	}
-	// Front & rear lid rim trim bars.
+	// Front & rear lid rim trim bars, which start a little above the rim's underside so the two do not lie in one plane.
 	rimH := lidH * 0.14
-	lid.trim.AddBox(0, baseH+rimH*0.5, d*0.5+strapT*0.45, w+strapT*2, rimH, strapT)
-	lid.trim.AddBox(0, baseH+rimH*0.5, -d*0.5-strapT*0.45, w+strapT*2, rimH, strapT)
+	rimGap := strapT * 0.2
+	lid.trim.AddBox(0, baseH+(rimH+rimGap)*0.5, d*0.5+strapT*0.45, w+strapT*2, rimH-rimGap, strapT)
+	lid.trim.AddBox(0, baseH+(rimH+rimGap)*0.5, -d*0.5-strapT*0.45, w+strapT*2, rimH-rimGap, strapT)
 
 	// Rear hinge barrels along the hinge axis.
 	hingeR := strapT * 1.4
@@ -567,9 +569,10 @@ func mchsBuildPirate(base, lid *mchsSlotSet, cfg mchsNormalizedOpts, rng *mchsRN
 
 	// Pronounced high-curvature arched sea-chest lid.
 	const archSegs = 12
-	lid.body.addArchedLid(0, baseTop, 0, w, d, lidH, archSegs, cfg.hollow, wallT)
+	lidW, lidD := mchsLidSize(w, d)
+	lid.body.addArchedLid(0, baseTop, 0, lidW, lidD, lidH, archSegs, cfg.hollow, wallT)
 	for _, bx := range bandXs {
-		lid.trim.addArchBand(bx, baseTop, 0, strapW, d, lidH, strapT, archSegs)
+		lid.trim.addArchBand(bx, baseTop, 0, strapW, lidD, lidH, strapT, archSegs)
 	}
 
 	// Heavy rear hinge barrels.
@@ -697,13 +700,17 @@ func mchsBuildFootlocker(base, lid *mchsSlotSet, cfg mchsNormalizedOpts, rng *mc
 		}
 	}
 
-	// Flat-top lid with perimeter steel lip & top corner bumpers.
-	lid.body.addFlatLid(0, baseTop, 0, w, d, lidH, cfg.hollow, wallT)
-	lipH := lidH * 0.28
-	lid.trim.AddBox(0, baseTop+lipH*0.5, d*0.5+bumpT*0.35, w+bumpT*1.5, lipH, bumpT*0.8)
-	lid.trim.AddBox(0, baseTop+lipH*0.5, -d*0.5-bumpT*0.35, w+bumpT*1.5, lipH, bumpT*0.8)
-	lid.trim.AddBox(-w*0.5-bumpT*0.35, baseTop+lipH*0.5, 0, bumpT*0.8, lipH, d+bumpT*1.5)
-	lid.trim.AddBox(w*0.5+bumpT*0.35, baseTop+lipH*0.5, 0, bumpT*0.8, lipH, d+bumpT*1.5)
+	// Flat-top lid with perimeter steel lip & top corner bumpers. The bumpers stand a little proud of the lid's top and the lip starts a little above the rim's underside, so no two of them lie in one plane.
+	gap := bumpT * 0.2
+	lidW, lidD := mchsLidSize(w, d)
+	lid.body.addFlatLid(0, baseTop, 0, lidW, lidD, lidH-gap, cfg.hollow, wallT)
+	lipH := lidH*0.28 - gap
+	lipY := baseTop + gap + lipH*0.5
+	lid.trim.AddBox(0, lipY, d*0.5+bumpT*0.35, w+bumpT*1.5, lipH, bumpT*0.8)
+	lid.trim.AddBox(0, lipY, -d*0.5-bumpT*0.35, w+bumpT*1.5, lipH, bumpT*0.8)
+	// The side lips end inside the front and rear ones, which reach the corners.
+	lid.trim.AddBox(-w*0.5-bumpT*0.35, lipY, 0, bumpT*0.8, lipH, d)
+	lid.trim.AddBox(w*0.5+bumpT*0.35, lipY, 0, bumpT*0.8, lipH, d)
 	for _, sx := range []float64{-1, 1} {
 		for _, sz := range []float64{-1, 1} {
 			lid.trim.AddBox(sx*(w*0.5-bumpW*0.42), baseTop+lidH-bumpW*0.32, sz*(d*0.5-bumpW*0.42), bumpW+bumpT, bumpW*0.64, bumpW+bumpT)
@@ -766,7 +773,8 @@ func mchsBuildScifi(base, lid *mchsSlotSet, cfg mchsNormalizedOpts, rng *mchsRNG
 
 	// Chamfered trapezoidal armored lid.
 	topInset := 0.16
-	lid.body.addPyramidalLid(0, baseTop, 0, w, d, lidH, topInset, cfg.hollow, wallT)
+	lidW, lidD := mchsLidSize(w, d)
+	lid.body.addPyramidalLid(0, baseTop, 0, lidW, lidD, lidH, topInset, cfg.hollow, wallT)
 
 	// Top armored ribs on the lid.
 	topW := w * (1.0 - topInset*2)
@@ -797,6 +805,12 @@ func mchsBuildScifi(base, lid *mchsSlotSet, cfg mchsNormalizedOpts, rng *mchsRNG
 	}
 
 	return baseTop, -d * 0.5
+}
+
+// mchsLidSize returns the width and depth of a lid on a base of w by d: it overhangs the base by a hair on every side, so the edges of the closed lid's rim lie beside those of the base's rim rather than on them, where the two would weld into one non-manifold body.
+func mchsLidSize(w, d float64) (lidW, lidD float64) {
+	overhang := math.Min(w, d) * 0.008
+	return w + overhang, d + overhang
 }
 
 // -----------------------------------------------------------------------------
@@ -980,26 +994,8 @@ func (b *mchsBuilder) addArchedLid(cx, y0, cz, sx, sz, archH float64, segs int, 
 	}
 
 	// End caps at +X and -X.
-	for i := 0; i < segs; i++ {
-		// +X cap (outward normal +X)
-		b.AddTri(
-			[3]float64{x1, y0, cz},
-			[3]float64{x1, outerY[i+1], outerZ[i+1]},
-			[3]float64{x1, outerY[i], outerZ[i]},
-			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i+1)/float64(segs)), math.Sin(math.Pi * float64(i+1) / float64(segs))},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i)/float64(segs)), math.Sin(math.Pi * float64(i) / float64(segs))},
-		)
-		// -X cap (outward normal -X)
-		b.AddTri(
-			[3]float64{x0, y0, cz},
-			[3]float64{x0, outerY[i], outerZ[i]},
-			[3]float64{x0, outerY[i+1], outerZ[i+1]},
-			[2]float64{0.5, 0},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i)/float64(segs)), math.Sin(math.Pi * float64(i) / float64(segs))},
-			[2]float64{0.5 + 0.5*math.Cos(math.Pi*float64(i+1)/float64(segs)), math.Sin(math.Pi * float64(i+1) / float64(segs))},
-		)
-	}
+	b.addArchCap(x1, outerY, outerZ, false)
+	b.addArchCap(x0, outerY, outerZ, true)
 
 	uv00, uv10, uv11, uv01 := [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1}
 	if !hollow {
@@ -1037,16 +1033,33 @@ func (b *mchsBuilder) addArchedLid(cx, y0, cz, sx, sz, archH float64, segs int, 
 		p3 := [3]float64{ix0, innerY[i], innerZ[i]}
 		b.AddQuad(p0, p1, p2, p3, [2]float64{0, u1}, [2]float64{1, u1}, [2]float64{1, u0}, [2]float64{0, u0})
 	}
-	// Inner end caps facing inward.
-	for i := 0; i < segs; i++ {
-		b.AddTri([3]float64{ix1, y0, cz}, [3]float64{ix1, innerY[i+1], innerZ[i+1]}, [3]float64{ix1, innerY[i], innerZ[i]}, uv00, uv10, uv11)
-		b.AddTri([3]float64{ix0, y0, cz}, [3]float64{ix0, innerY[i], innerZ[i]}, [3]float64{ix0, innerY[i+1], innerZ[i+1]}, uv00, uv10, uv11)
+	// Inner end caps face into the cavity, so each turns the other way from the outer cap beside it.
+	b.addArchCap(ix1, innerY, innerZ, true)
+	b.addArchCap(ix0, innerY, innerZ, false)
+}
+
+// addArchCap closes one end of a vault whose cross-section at x runs through the points ys, zs from the +Z foot over the top to the -Z foot, facing -X or +X. It fans from the +Z foot, so its bottom edge is the one edge between the feet, as the rim or underside below has it; a fan from the middle of that edge would leave a T-junction there.
+func (b *mchsBuilder) addArchCap(x float64, ys, zs []float64, facesMinusX bool) {
+	segs := len(ys) - 1
+	uv := func(i int) [2]float64 {
+		ang := math.Pi * float64(i) / float64(segs)
+		return [2]float64{0.5 + 0.5*math.Cos(ang), math.Sin(ang)}
+	}
+	for i := 1; i < segs; i++ {
+		j, k := i+1, i
+		if facesMinusX {
+			j, k = i, i+1
+		}
+		b.AddTri([3]float64{x, ys[0], zs[0]}, [3]float64{x, ys[j], zs[j]}, [3]float64{x, ys[k], zs[k]}, uv(0), uv(j), uv(k))
 	}
 }
 
+// addArchBand adds a closed strap over a vault of depth sz and height archH: its underside lies a little inside the vault and its feet a little above y0, so the strap neither shares an edge with the lid nor lies in one plane with the lid's rim.
 func (b *mchsBuilder) addArchBand(cx, y0, cz, bandW, sz, archH, thick float64, segs int) {
 	x0, x1 := cx-bandW*0.5, cx+bandW*0.5
 	hz := sz * 0.5
+	sink := thick * 0.3
+	foot := y0 + thick*0.2
 	inZ := make([]float64, segs+1)
 	inY := make([]float64, segs+1)
 	outZ := make([]float64, segs+1)
@@ -1054,10 +1067,10 @@ func (b *mchsBuilder) addArchBand(cx, y0, cz, bandW, sz, archH, thick float64, s
 	for i := 0; i <= segs; i++ {
 		ang := math.Pi * float64(i) / float64(segs)
 		c, s := math.Cos(ang), math.Sin(ang)
-		inZ[i] = cz + hz*c
-		inY[i] = y0 + archH*s
+		inZ[i] = cz + (hz-sink)*c
+		inY[i] = foot + (y0+archH-sink-foot)*s
 		outZ[i] = cz + (hz+thick)*c
-		outY[i] = y0 + (archH+thick)*s
+		outY[i] = foot + (y0+archH+thick-foot)*s
 	}
 
 	uv00, uv10, uv11, uv01 := [2]float64{0, 0}, [2]float64{1, 0}, [2]float64{1, 1}, [2]float64{0, 1}
@@ -1088,7 +1101,18 @@ func (b *mchsBuilder) addArchBand(cx, y0, cz, bandW, sz, archH, thick float64, s
 			[3]float64{x0, inY[i], inZ[i]},
 			uv00, uv01, uv11, uv10,
 		)
+		// Underside.
+		b.AddQuad(
+			[3]float64{x0, inY[i+1], inZ[i+1]},
+			[3]float64{x1, inY[i+1], inZ[i+1]},
+			[3]float64{x1, inY[i], inZ[i]},
+			[3]float64{x0, inY[i], inZ[i]},
+			[2]float64{0, u1}, [2]float64{1, u1}, [2]float64{1, u0}, [2]float64{0, u0},
+		)
 	}
+	// Feet (-Y normal).
+	b.AddQuad([3]float64{x0, foot, inZ[0]}, [3]float64{x1, foot, inZ[0]}, [3]float64{x1, foot, outZ[0]}, [3]float64{x0, foot, outZ[0]}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{x0, foot, outZ[segs]}, [3]float64{x1, foot, outZ[segs]}, [3]float64{x1, foot, inZ[segs]}, [3]float64{x0, foot, inZ[segs]}, uv00, uv10, uv11, uv01)
 }
 
 func (b *mchsBuilder) addPyramidalLid(cx, y0, cz, sx, sz, lidH, topInset float64, hollow bool, wallT float64) {
@@ -1120,18 +1144,24 @@ func (b *mchsBuilder) addPyramidalLid(cx, y0, cz, sx, sz, lidH, topInset float64
 	iy1 := math.Max(y0+lidH*0.55, y0+1e-3)
 	ix0, ix1 := cx-ix, cx+ix
 	iz0, iz1 := cz-iz, cz+iz
+	// The recess narrows as the lid does, so its walls keep their thickness and its upper corners stay inside the slopes.
+	taper := topInset * 2 * (iy1 - y0) / lidH
+	jx := math.Max(ix-hx*taper, ix*0.15)
+	jz := math.Max(iz-hz*taper, iz*0.15)
+	jx0, jx1 := cx-jx, cx+jx
+	jz0, jz1 := cz-jz, cz+jz
 
 	// Bottom rim (-Y).
 	b.AddQuad([3]float64{bx0, y0, bz0}, [3]float64{bx1, y0, bz0}, [3]float64{ix1, y0, iz0}, [3]float64{ix0, y0, iz0}, uv00, uv10, uv11, uv01)
 	b.AddQuad([3]float64{bx1, y0, bz1}, [3]float64{bx0, y0, bz1}, [3]float64{ix0, y0, iz1}, [3]float64{ix1, y0, iz1}, uv00, uv10, uv11, uv01)
 	b.AddQuad([3]float64{bx1, y0, bz0}, [3]float64{bx1, y0, bz1}, [3]float64{ix1, y0, iz1}, [3]float64{ix1, y0, iz0}, uv00, uv10, uv11, uv01)
 	b.AddQuad([3]float64{bx0, y0, bz1}, [3]float64{bx0, y0, bz0}, [3]float64{ix0, y0, iz0}, [3]float64{ix0, y0, iz1}, uv00, uv10, uv11, uv01)
-	// Inner recess walls & ceiling (-Y).
-	b.AddQuad([3]float64{ix1, y0, iz1}, [3]float64{ix1, iy1, iz1}, [3]float64{ix0, iy1, iz1}, [3]float64{ix0, y0, iz1}, uv00, uv01, uv11, uv10)
-	b.AddQuad([3]float64{ix0, y0, iz0}, [3]float64{ix0, iy1, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix1, y0, iz0}, uv00, uv01, uv11, uv10)
-	b.AddQuad([3]float64{ix1, y0, iz0}, [3]float64{ix1, iy1, iz0}, [3]float64{ix1, iy1, iz1}, [3]float64{ix1, y0, iz1}, uv00, uv01, uv11, uv10)
-	b.AddQuad([3]float64{ix0, y0, iz1}, [3]float64{ix0, iy1, iz1}, [3]float64{ix0, iy1, iz0}, [3]float64{ix0, y0, iz0}, uv00, uv01, uv11, uv10)
-	b.AddQuad([3]float64{ix0, iy1, iz0}, [3]float64{ix0, iy1, iz1}, [3]float64{ix1, iy1, iz1}, [3]float64{ix1, iy1, iz0}, uv00, uv01, uv11, uv10)
+	// Inner recess walls, facing into the recess, & ceiling (-Y).
+	b.AddQuad([3]float64{ix1, y0, iz1}, [3]float64{ix0, y0, iz1}, [3]float64{jx0, iy1, jz1}, [3]float64{jx1, iy1, jz1}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{ix0, y0, iz0}, [3]float64{ix1, y0, iz0}, [3]float64{jx1, iy1, jz0}, [3]float64{jx0, iy1, jz0}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{ix1, y0, iz0}, [3]float64{ix1, y0, iz1}, [3]float64{jx1, iy1, jz1}, [3]float64{jx1, iy1, jz0}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{ix0, y0, iz1}, [3]float64{ix0, y0, iz0}, [3]float64{jx0, iy1, jz0}, [3]float64{jx0, iy1, jz1}, uv00, uv10, uv11, uv01)
+	b.AddQuad([3]float64{jx0, iy1, jz0}, [3]float64{jx1, iy1, jz0}, [3]float64{jx1, iy1, jz1}, [3]float64{jx0, iy1, jz1}, uv00, uv10, uv11, uv01)
 }
 
 func (b *mchsBuilder) addFlatLid(cx, y0, cz, sx, sz, lidH float64, hollow bool, wallT float64) {

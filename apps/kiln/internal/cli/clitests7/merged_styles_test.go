@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
-// mergedStyles are the models the kinds merged into another as styles made as kinds of their own, recorded from the last kiln that had them (commit dcc983656, and ec7cb0116 from meshbarcounter on): each style with its defaults and with every other flag set. Vertices includes those that sceneuvupright.Mesh has since added where the texture of a ring starts over.
+// mergedStyles are the models the kinds merged into another as styles made as kinds of their own, recorded from the last kiln that had them (commit dcc983656, and ec7cb0116 from meshbarcounter on): each style with its defaults and with every other flag set. Vertices includes those that sceneuvupright.Mesh has since added where the texture of a ring starts over, and the chests are recorded anew from when their hidden sides were closed.
 //
 //go:embed testdata/merged_styles.jsonl
 var mergedStyles []byte

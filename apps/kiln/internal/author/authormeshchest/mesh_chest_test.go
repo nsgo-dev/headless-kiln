@@ -2,11 +2,13 @@ package authormeshchest
 
 import (
 	"bytes"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -211,5 +213,40 @@ func TestMeshChestValidationErrors(t *testing.T) {
 
 	if _, err := WriteMeshChestGLB("", DefaultMeshChestOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+// TestMeshChestWholeWatertight checks what kiln check -require-whole-watertight does: with every mesh of a chest welded together, each edge has two triangles that run along it in opposite directions, closed or open.
+func TestMeshChestWholeWatertight(t *testing.T) {
+	for _, style := range []string{"treasure", "pirate", "coffer", "footlocker", "scifi"} {
+		for _, hollow := range []bool{true, false} {
+			for _, angle := range []float64{0, 75} {
+				t.Run(fmt.Sprintf("%s hollow=%v open=%g", style, hollow, angle), func(t *testing.T) {
+					opts := DefaultMeshChestOptions()
+					opts.Style, opts.Hollow, opts.OpenAngle = style, hollow, angle
+					built, _, err := BuildMeshChest(opts)
+					if err != nil {
+						t.Fatal(err)
+					}
+					top := scenetopology.AnalyzeModel(built)
+					if !top.Watertight || !top.Manifold || top.DegenerateTriangles > 0 {
+						t.Errorf("boundary=%d non-manifold=%d inconsistent=%d degenerate=%d of %d triangles", top.BoundaryEdges, top.NonManifoldEdges, top.InconsistentEdges, top.DegenerateTriangles, top.Triangles)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestPyramidalLidRecessStaysInside checks that the recess of a hollow lid with sloped sides narrows with them instead of coming out through the slopes.
+func TestPyramidalLidRecessStaysInside(t *testing.T) {
+	const w, d, h, inset = 0.8, 0.45, 0.2, 0.24
+	var b mchsBuilder
+	b.addPyramidalLid(0, 0, 0, w, d, h, inset, true, 0.04)
+	for _, p := range b.pos {
+		slope := 1 - 2*inset*float64(p.Y)/h
+		if math.Abs(float64(p.X)) > w*0.5*slope+1e-6 || math.Abs(float64(p.Z)) > d*0.5*slope+1e-6 {
+			t.Errorf("vertex %v lies outside the lid's slopes", p)
+		}
 	}
 }
