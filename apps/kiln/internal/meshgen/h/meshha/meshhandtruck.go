@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1697,7 +1698,7 @@ func mhndtWriteGLB(outPath string, opts mhndtOptions) (mhndtReport, error) {
 
 func mhndtWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshhandtruck-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshhandtruck-*.tmp")
 	if err != nil {
 		return err
 	}

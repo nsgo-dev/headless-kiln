@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1782,7 +1783,7 @@ func mbtbCleanVec3(v [3]float64) [3]float64 {
 
 func mbtbWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbathtub-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbathtub-*.tmp")
 	if err != nil {
 		return err
 	}

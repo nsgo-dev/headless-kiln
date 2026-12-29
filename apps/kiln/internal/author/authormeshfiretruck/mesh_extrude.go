@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -885,7 +886,7 @@ func mextCleanVec3_64(v [3]float64) [3]float64 {
 
 func mextWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshextrude-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshextrude-*.tmp")
 	if err != nil {
 		return err
 	}

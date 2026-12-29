@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -1423,7 +1424,7 @@ func WriteMeshContainerGLB(outPath string, opts MeshContainerOptions) (MeshConta
 
 func mcntWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshcontainer-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshcontainer-*.tmp")
 	if err != nil {
 		return err
 	}

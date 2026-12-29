@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1548,7 +1549,7 @@ func mbdsWriteGLB(outPath string, opts mbdsOptions) (mbdsReport, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshbandstand-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbandstand-*.tmp")
 	if err != nil {
 		return mbdsReport{}, fmt.Errorf("gen mesh bandstand: temp file: %w", err)
 	}

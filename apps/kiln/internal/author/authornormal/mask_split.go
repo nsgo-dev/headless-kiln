@@ -3,6 +3,7 @@ package authornormal
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"math"
 	"os"
@@ -641,7 +642,7 @@ func mskpSanitizeStem(s string) string {
 
 func mskpWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-masksplit-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-masksplit-*.tmp")
 	if err != nil {
 		return err
 	}

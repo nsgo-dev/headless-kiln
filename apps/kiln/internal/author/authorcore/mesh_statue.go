@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1241,7 +1242,7 @@ func WriteMeshStatueGLB(path string, opts MeshStatueOptions) (MeshStatueReport, 
 
 func msttWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshstatue-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshstatue-*.tmp")
 	if err != nil {
 		return err
 	}

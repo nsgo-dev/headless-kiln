@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -652,7 +653,7 @@ func aprpWriteFileAtomic(path string, data []byte) error {
 			return err
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".animprop-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".animprop-*.tmp")
 	if err != nil {
 		return err
 	}

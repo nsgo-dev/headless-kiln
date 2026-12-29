@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -544,7 +545,7 @@ func ashfWriteFileAtomic(path string, data []byte) error {
 			return err
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-animshift-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-animshift-*.tmp")
 	if err != nil {
 		return err
 	}

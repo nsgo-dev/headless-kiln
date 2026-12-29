@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1406,7 +1407,7 @@ func msltwWriteGLB(outPath string, opts msltwOptions) (msltwReport, error) {
 		return msltwReport{}, fmt.Errorf("gen mesh solartower: mkdir: %w", err)
 	}
 
-	tmp, err := os.CreateTemp(dir, ".meshsolartower-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshsolartower-*.tmp")
 	if err != nil {
 		return msltwReport{}, fmt.Errorf("gen mesh solartower: create temp: %w", err)
 	}

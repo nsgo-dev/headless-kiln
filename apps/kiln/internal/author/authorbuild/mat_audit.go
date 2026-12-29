@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -845,7 +846,7 @@ func maudPadChunk(data []byte, pad byte) []byte {
 
 func maudWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".mataudit-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".mataudit-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 )
 
 const (
@@ -573,7 +575,7 @@ func atrjWriteFileAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-animtraj-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-animtraj-*.tmp")
 	if err != nil {
 		return err
 	}

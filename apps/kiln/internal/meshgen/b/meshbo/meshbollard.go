@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshla"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -581,7 +582,7 @@ func mblxWriteGLB(outPath string, cfg mblxResolved) (mblxReport, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mblxReport{}, fmt.Errorf("gen mesh bollard: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshbollard-*.glb")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbollard-*.glb")
 	if err != nil {
 		return mblxReport{}, fmt.Errorf("gen mesh bollard: create temp: %w", err)
 	}

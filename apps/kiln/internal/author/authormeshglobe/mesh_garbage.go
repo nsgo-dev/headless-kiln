@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -570,7 +571,7 @@ func WriteMeshGarbageGLB(outPath string, opts MeshGarbageOptions) (MeshGarbageRe
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(outPath), ".meshgarbage-*.glb.tmp")
+	tmp, err := atomicfile.CreateTemp(filepath.Dir(outPath), ".meshgarbage-*.glb.tmp")
 	if err != nil {
 		return MeshGarbageReport{}, fmt.Errorf("gen mesh garbage: temp file: %w", err)
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -655,7 +656,7 @@ func aclpWriteFileAtomic(path string, data []byte) error {
 			return err
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-animclamp-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-animclamp-*.tmp")
 	if err != nil {
 		return err
 	}

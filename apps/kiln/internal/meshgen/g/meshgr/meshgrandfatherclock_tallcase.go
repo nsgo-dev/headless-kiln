@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -468,7 +469,7 @@ func mgrdfWriteGLB(outPath string, opts mgrdfOptions) (mgrdfReport, error) {
 
 func mgrdfWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshgrandfather-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshgrandfather-*.tmp")
 	if err != nil {
 		return err
 	}

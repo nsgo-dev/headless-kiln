@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -563,7 +564,7 @@ func aposWriteFileAtomic(path string, data []byte) error {
 			return err
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-animpose-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-animpose-*.tmp")
 	if err != nil {
 		return err
 	}

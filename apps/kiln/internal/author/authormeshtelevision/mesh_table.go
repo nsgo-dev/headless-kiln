@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1626,7 +1627,7 @@ func BuildMeshTableGLB(outPath string, opts MeshTableOptions) (MeshTableReport, 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return MeshTableReport{}, fmt.Errorf("gen mesh table: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshtable-*.glb.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshtable-*.glb.tmp")
 	if err != nil {
 		return MeshTableReport{}, fmt.Errorf("gen mesh table: create temp file: %w", err)
 	}

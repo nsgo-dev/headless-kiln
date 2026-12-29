@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1496,7 +1497,7 @@ func WriteMeshScaffoldingGLB(outPath string, opts MeshScaffoldingOptions) (MeshS
 
 func mscfWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshscaffolding-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshscaffolding-*.tmp")
 	if err != nil {
 		return err
 	}

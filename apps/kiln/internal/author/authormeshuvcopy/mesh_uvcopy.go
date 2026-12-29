@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -432,7 +433,7 @@ func muvcpyPackGLB(c *muvcpyGLBContainer) ([]byte, error) {
 
 func muvcpyWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshuvcopy-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshuvcopy-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1570,7 +1571,7 @@ func mbnkVecNorm(a [3]float64) [3]float64 {
 
 func mbnkWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbunker-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshbunker-*.tmp")
 	if err != nil {
 		return err
 	}

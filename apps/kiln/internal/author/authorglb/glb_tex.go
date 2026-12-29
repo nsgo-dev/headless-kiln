@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -915,7 +916,7 @@ func gtexMarshalPrettyJSON(v any) ([]byte, error) {
 
 func gtexWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".glbtex-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".glbtex-*.tmp")
 	if err != nil {
 		return err
 	}

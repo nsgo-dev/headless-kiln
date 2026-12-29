@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1576,7 +1577,7 @@ func mcrpsWriteGLB(outPath string, opts mcrpsOptions) (mcrpsReport, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mcrpsReport{}, fmt.Errorf("gen mesh craps: mkdir: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, ".meshcraps-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshcraps-*.tmp")
 	if err != nil {
 		return mcrpsReport{}, fmt.Errorf("gen mesh craps: temp file: %w", err)
 	}

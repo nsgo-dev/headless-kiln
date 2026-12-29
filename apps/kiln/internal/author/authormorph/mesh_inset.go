@@ -3,6 +3,7 @@ package authormorph
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"math"
 	"os"
@@ -858,7 +859,7 @@ func minsSanitizeStem(s string) string {
 
 func minsWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-inset-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-inset-*.tmp")
 	if err != nil {
 		return err
 	}

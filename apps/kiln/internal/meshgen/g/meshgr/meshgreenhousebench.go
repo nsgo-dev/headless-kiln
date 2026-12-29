@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1480,7 +1481,7 @@ func mghbnBuildScene(opts mghbnOptions) (*scenemodel.Built, mghbnResult, error) 
 
 func mghbnWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshgreenhousebench-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshgreenhousebench-*.tmp")
 	if err != nil {
 		return err
 	}

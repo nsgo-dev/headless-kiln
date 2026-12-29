@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1404,7 +1405,7 @@ func WriteMeshHelmGLB(outPath string, opts MeshHelmOptions) (MeshHelmReport, err
 
 func mhlmWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshhelm-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshhelm-*.tmp")
 	if err != nil {
 		return err
 	}

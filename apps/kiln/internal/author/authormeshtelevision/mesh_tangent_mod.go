@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -604,7 +605,7 @@ func mtanModCleanZero64(v float64) float64 {
 
 func mtanModWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshtangent-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".meshtangent-*.tmp")
 	if err != nil {
 		return err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1559,7 +1560,7 @@ func mcrwsWriteGLB(outPath string, opts mcrwsOptions) (mcrwsReport, error) {
 
 func mcrwsWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshcarwash-*.tmp")
+	tmp, err := atomicfile.CreateTemp(dir, ".kiln-meshcarwash-*.tmp")
 	if err != nil {
 		return err
 	}
