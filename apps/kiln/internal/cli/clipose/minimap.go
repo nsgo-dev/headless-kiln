@@ -68,7 +68,7 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&padding, "padding", mediatexdelight.DefaultMinimapPadding, "fractional margin on each side of the framed level (0-0.45)")
 	fs.StringVar(&styleStr, "style", mediatexdelight.MinimapStyleTactical, "minimap visual `style`: tactical, topo, radar or height")
 	fs.Float64Var(&maxSlope, "max-slope", mediatexdelight.DefaultMinimapMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
-	fs.Float64Var(&maxStep, "max-step", mediatexdelight.DefaultMinimapMaxStep, "tallest walkable step in `metres`: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable (0 counts every surface under -max-slope)")
+	fs.Float64Var(&maxStep, "max-step", mediatexdelight.DefaultMinimapMaxStep, "tallest walkable step in `metres`: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable, but ground around pools and trenches less than 1.8 m deep is (0 counts every surface under -max-slope)")
 	fs.Float64Var(&contourInterval, "contour-interval", mediatexdelight.DefaultMinimapContourInterval, "elevation spacing between iso-contour lines in `metres` for topo style (0 auto-scales)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")

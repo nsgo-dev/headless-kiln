@@ -44,6 +44,7 @@ func TestUnder(t *testing.T) {
 		"a room cut into a solid block":    {block(5, 13, -3), []int{64, 0}},
 		"a table on the floor":             {block(5, 9, 1), []int{0, 384}},
 		"a pit in the floor":               {block(5, 8, -2), []int{0, 0}},
+		"a room between low solid walls":   {block(4, 16, -1.5), []int{144, 0}},
 		"a wide shallow pool in the floor": {block(3, 13, -1.2), []int{0, 0}},
 		"a kerb lower than a step":         {block(5, 9, 0.2), []int{0, 0}},
 		"a box on a table": {func(i, j int) (float64, int) {
