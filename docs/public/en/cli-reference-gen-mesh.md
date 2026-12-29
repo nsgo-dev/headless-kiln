@@ -3018,7 +3018,7 @@ kiln gen mesh cauldron [flags]
 
 ## kiln gen mesh cave
 
-Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto.
+Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto, with torch and prop sockets as empty nodes.
 
 ```sh
 kiln gen mesh cave [flags]
@@ -4225,7 +4225,7 @@ kiln gen mesh crater [flags]
 
 ## kiln gen mesh creature
 
-Generate procedural stylized game monsters and creature base meshes.
+Generate procedural stylized game monsters and creature base meshes, with attachment sockets as empty nodes and hitboxes in the mesh node's extras.kiln\_hitboxes.
 
 ```sh
 kiln gen mesh creature [flags]

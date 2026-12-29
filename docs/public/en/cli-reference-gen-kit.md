@@ -521,7 +521,7 @@ kiln gen kit butcher [flags]
 
 ## kiln gen kit camp
 
-Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
+Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles, with a fire's socket\_flame as an empty node.
 
 ```sh
 kiln gen kit camp [flags]
