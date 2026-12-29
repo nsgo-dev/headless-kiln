@@ -6,6 +6,7 @@ import (
 	"container/heap"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
@@ -68,6 +69,8 @@ type Options struct {
 	Tolerance float64
 	Seed      int64
 	Tactical  scenelighting.TacticalAIOptions
+	// AreaMap says which materials are floor though they are liquids, or none though they are not, as navarea.Ground reads it.
+	AreaMap []navarea.MapRule
 }
 
 // DefaultOptions returns the defaults of `kiln spawns`.
@@ -171,6 +174,8 @@ type Result struct {
 	Checks     Checks                        `json:"checks"`
 	Tactical   scenelighting.TacticalAIStats `json:"tactical"`
 	Notes      []string                      `json:"notes,omitempty"`
+	// Liquids are the materials taken for liquids, where no marker goes.
+	Liquids []navarea.Liquid `json:"liquids,omitempty"`
 
 	// floor holds the polygons of the navigation mesh region the markers stand on in X and Z, for Preview.
 	floor [][][2]float64
@@ -184,7 +189,12 @@ func Place(sc *sceneclothedit1.Scene, o Options) (*Result, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
-	tact, err := scenelighting.AnalyzeTacticalAI(sc, o.Tactical)
+	in, err := sceneobject.NavMeshInputOf(sc)
+	if err != nil {
+		return nil, err
+	}
+	kinds, liquids := navarea.Ground(in, o.AreaMap)
+	tact, err := scenelighting.AnalyzeTacticalAIGround(in.Tris, kinds, o.Tactical)
 	if err != nil {
 		return nil, err
 	}
@@ -195,17 +205,17 @@ func Place(sc *sceneclothedit1.Scene, o Options) (*Result, error) {
 	if o.Tactical.MaxStep > 0 {
 		nmo.MaxStep = o.Tactical.MaxStep
 	}
-	nm, err := sceneobject.BuildNavMesh(sc, nmo)
+	nm, err := sceneobject.BuildNavMeshGround(in.Tris, kinds, nmo)
 	if err != nil {
 		return nil, err
 	}
 	p := newPlacer(o, tact, nm, scenetemple.NewSightlines(sc))
 	if p.g.n() == 0 {
-		return nil, errors.New("spawns: the level has no walkable floor to place markers on")
+		return nil, errors.New("spawns: the level has no walkable floor to place markers on" + navarea.Outside(liquids))
 	}
 	p.run()
 	res := p.result()
-	res.Tactical = tact.Stats
+	res.Tactical, res.Liquids = tact.Stats, liquids
 	res.NavPolys = len(nm.Polys)
 	for _, poly := range nm.Polys {
 		if poly.RegionID != p.region {

@@ -19,6 +19,9 @@ const (
 	pitShare = 0.4
 )
 
+// shoreShare is how much of a surface's edge must rise out of a liquid for the surface to count as standing in it, as the wall around a lava pit does with its inner edge.
+const shoreShare = 1. / 3
+
 // Surfaces are a level's walkable surfaces on a grid, by index: within one, neighbouring cells can be walked between.
 type Surfaces struct {
 	// Area is each surface's size in cells and Mean its mean height.
@@ -30,9 +33,12 @@ type Surfaces struct {
 	Steep []int
 	// Covered counts the cells of a surface that lie below another surface; nil when no cell does.
 	Covered []int
+	// Shore counts the cell edges along which a surface borders a liquid and Above is how far it stands above the liquid there on average; nil in a level without liquids.
+	Shore []int
+	Above []float64
 }
 
-// Under returns, for each surface, the area of the floor it stands above when it cannot be walked up to, and 0 for a surface that is itself floor. A surface is raised when it stands above the floor beside it, directly, on another raised surface or behind a parapet: a wall top smaller than the surface, that rises less above it than it stands above the floor on the wall's other side, and goes most of the way around. Neither a pit in a surface, as recess has it, nor the inside of a solid is the floor below it. Slopes too steep to walk separate surfaces without a drop between two neighbouring cells, so a plateau in a landscape, which has them nearly all around, stays floor.
+// Under returns, for each surface, the area of the floor it stands above when it cannot be walked up to, and 0 for a surface that is itself floor. A surface is raised when it stands above the floor beside it, directly, on another raised surface or behind a parapet: a wall top smaller than the surface, that rises less above it than it stands above the floor on the wall's other side, and goes most of the way around. Neither a pit in a surface, as recess has it, nor the inside of a solid is the floor below it. A surface that rises out of a liquid by more than an agent's height is raised over the largest floor at the liquid's level, unless that is the smaller of the two. Slopes too steep to walk separate surfaces without a drop between two neighbouring cells, so a plateau in a landscape, which has them nearly all around, stays floor.
 func (s *Surfaces) Under() []int {
 	order := make([]int, 0, len(s.Area))
 	for id, n := range s.Area {
@@ -71,9 +77,25 @@ func (s *Surfaces) Under() []int {
 		floor = max(floor, through)
 		if edge > 0 && float64(floor) >= floorShare*float64(s.Area[a]) && float64(edge) >= edgeShare*float64(edge+s.Steep[a]) {
 			under[a] = floor
+		} else {
+			under[a] = s.ashore(a, edge+s.Steep[a], under)
 		}
 	}
 	return under
+}
+
+// ashore returns the area of the largest floor at the level of the liquid surface a rises out of, or 0 when a is itself floor. rest is how much of a's edge does not border the liquid, and under what Under found of the surfaces lower than a.
+func (s *Surfaces) ashore(a, rest int, under []int) int {
+	if s.Shore == nil || s.Above[a] <= pitDepth || float64(s.Shore[a]) < shoreShare*float64(s.Shore[a]+rest) {
+		return 0
+	}
+	floor := 0
+	for b, n := range s.Area {
+		if n >= s.Area[a] && under[b] == 0 && s.Shore[b] > 0 && s.Above[b] <= pitDepth && s.Mean[a]-s.Mean[b] > pitDepth {
+			floor = max(floor, n)
+		}
+	}
+	return floor
 }
 
 // recess reports whether surface b, which a stands above, is a recess of a rather than the floor a stands on: a pit, as pitDepth has it, or less than half as large and mostly below other surfaces, which is the inside of a solid the level's floor runs through, or a cellar.
@@ -140,4 +162,30 @@ func FromCells(cells []Cell, n int, step float64, steep func(i, j int) bool) *Su
 		}
 	}
 	return s
+}
+
+// AddShores counts the edges of cells beside a liquid, which level gives the height of in a column without a walkable cell.
+func (s *Surfaces) AddShores(cells []Cell, level func(i, j int) (y float64, ok bool)) {
+	s.Shore, s.Above = make([]int, len(s.Area)), make([]float64, len(s.Area))
+	walkable := make(map[[2]int]bool, len(cells))
+	for _, c := range cells {
+		walkable[[2]int{c.I, c.J}] = true
+	}
+	for _, c := range cells {
+		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			i, j := c.I+d[0], c.J+d[1]
+			if walkable[[2]int{i, j}] {
+				continue
+			}
+			if y, ok := level(i, j); ok {
+				s.Shore[c.Surface]++
+				s.Above[c.Surface] += c.Y - y
+			}
+		}
+	}
+	for id, n := range s.Shore {
+		if n > 0 {
+			s.Above[id] /= float64(n)
+		}
+	}
 }

@@ -360,6 +360,7 @@ func BuildWaterMesh(opts WaterMeshOptions) (*WaterMeshResult, error) {
 	}
 
 	mat := scenemodel.Material{
+		Name:      "water",
 		BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
 		Roughness: 0.08,
 		Metallic:  0,
@@ -395,7 +396,7 @@ func BuildWaterMesh(opts WaterMeshOptions) (*WaterMeshResult, error) {
 	sc := &sceneclothedit1.Scene{
 		Path:          nodeName + ".water.glb",
 		Built:         built,
-		MaterialNames: map[uint32]string{1: nodeName + "_mat"},
+		MaterialNames: map[uint32]string{1: mat.Name},
 	}
 	stats := WaterMeshStats{
 		Preset:          string(norm.Preset),

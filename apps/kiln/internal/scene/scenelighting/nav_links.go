@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -281,9 +282,17 @@ func navRayTriEps(o, d [3]float64, t *[3][3]float64) (float64, bool) {
 
 // BuildNavLinksTriangles extracts deterministic off-mesh navigation links from world-space triangles.
 func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*NavLinkSet, error) {
+	return BuildNavLinksGround(inputTris, nil, opts)
+}
+
+// BuildNavLinksGround is BuildNavLinksTriangles with what each triangle is to someone walking on it: links join only solid ones, and not where a liquid stands too deep above them. Nil kinds are all solid.
+func BuildNavLinksGround(inputTris [][3][3]float64, kinds []ground.Kind, opts NavLinkOptions) (*NavLinkSet, error) {
 	cfg, err := normalizeNavLinkOptions(opts)
 	if err != nil {
 		return nil, err
+	}
+	if kinds != nil && len(kinds) != len(inputTris) {
+		return nil, fmt.Errorf("navlink: %d ground kinds for %d triangles", len(kinds), len(inputTris))
 	}
 
 	out := &NavLinkSet{
@@ -302,9 +311,11 @@ func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*Na
 
 	validTris := make([][3][3]float64, 0, len(inputTris))
 	validNormals := make([][3]float64, 0, len(inputTris))
+	var liquidTris [][3][3]float64
+	var triKinds, liquidKinds []ground.Kind
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, t := range inputTris {
+	for i, t := range inputTris {
 		e1 := scenecore3.Sub3(t[1], t[0])
 		e2 := scenecore3.Sub3(t[2], t[0])
 		cr := scenecore3.Cross3(e1, e2)
@@ -312,8 +323,16 @@ func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*Na
 		if nLen <= 1e-10 {
 			continue
 		}
-		validTris = append(validTris, t)
-		validNormals = append(validNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
+		if kinds != nil && kinds[i].Liquid() {
+			liquidTris = append(liquidTris, t)
+			liquidKinds = append(liquidKinds, kinds[i])
+		} else {
+			validTris = append(validTris, t)
+			validNormals = append(validNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
+			if kinds != nil {
+				triKinds = append(triKinds, kinds[i])
+			}
+		}
 		for _, v := range t {
 			for a := range 3 {
 				if v[a] < bMin[a] {
@@ -338,6 +357,7 @@ func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*Na
 	}
 
 	bvh := scenecore8.NewSurfaceBVH(validTris)
+	liquids := ground.NewLiquids(validTris, liquidTris, liquidKinds)
 	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
 	yTop := bMax[1] + 1.0
 	rayLen := (bMax[1] - bMin[1]) + 2.0
@@ -376,7 +396,7 @@ func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*Na
 
 			// Keep walkable hits that have vertical headroom clearance and merge near-coplanar duplicates.
 			for hi, h := range hitsBuf {
-				if h.normal[1] <= 0 || h.normal[1] < cosMaxSlope-1e-6 {
+				if h.normal[1] <= 0 || h.normal[1] < cosMaxSlope-1e-6 || triKinds != nil && triKinds[h.triIdx] != ground.Solid || liquids.Flooded(int(h.triIdx), [3]float64{cx, h.y, cz}) {
 					continue
 				}
 				// Check headroom against any higher hit in this column.

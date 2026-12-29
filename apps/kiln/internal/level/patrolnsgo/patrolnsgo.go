@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
@@ -84,11 +85,11 @@ func Scene(name string, d *scenelighting.TacticalAIData) *sceneformat.SceneDoc {
 	return &sceneformat.SceneDoc{Version: 4, Name: name, NavMesh: NavMeshFile(name), Layers: []sceneformat.LayerDoc{{Name: "tactical", Objects: objs}}}
 }
 
-// NavMesh returns the navigation mesh file NavMeshFile(name) of the level's world-space triangles tris, as `kiln navmesh -engine nsgo` writes it for an agent of o's slope, height and step, and what it carries differently from kiln's mesh.
-func NavMesh(name string, tris [][3][3]float64, o scenelighting.TacticalAIOptions) ([]byte, []diag.Diagnostic, error) {
+// NavMesh returns the navigation mesh file NavMeshFile(name) of the level's world-space triangles tris, each of the kind kinds gives it (nil for all solid), as `kiln navmesh -engine nsgo` writes it for an agent of o's slope, height and step, and what it carries differently from kiln's mesh.
+func NavMesh(name string, tris [][3][3]float64, kinds []ground.Kind, o scenelighting.TacticalAIOptions) ([]byte, []diag.Diagnostic, error) {
 	opts := scenescatter.DefaultNavMeshOptions()
 	opts.MaxSlopeDeg, opts.AgentHeight, opts.MaxStep = o.MaxSlopeDeg, o.AgentHeight, o.MaxStep
-	nm, err := sceneobject.BuildNavMeshTriangles(tris, opts)
+	nm, err := sceneobject.BuildNavMeshGround(tris, kinds, opts)
 	if err != nil {
 		return nil, nil, err
 	}

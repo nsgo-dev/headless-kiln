@@ -60,7 +60,7 @@ layers:
 
 func hallFloor(t *testing.T) *Floor {
 	t.Helper()
-	nm, err := NavMesh(quad(0, 0, 44, 12, 0))
+	nm, err := NavMesh(quad(0, 0, 44, 12, 0), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestGridAndRegions(t *testing.T) {
 	if res.Split != SplitGrid || len(res.Zones) != 1 {
 		t.Fatalf("one floor split %s into %d zones, want grid into 1 (cells twice a view)", res.Split, len(res.Zones))
 	}
-	nm, err := NavMesh(append(quad(0, 0, 20, 12, 0), quad(30, 0, 50, 12, 0)...))
+	nm, err := NavMesh(append(quad(0, 0, 20, 12, 0), quad(30, 0, 50, 12, 0)...), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

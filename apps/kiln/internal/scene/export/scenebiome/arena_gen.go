@@ -561,6 +561,10 @@ func BuildArena(spec ArenaSpec) (*sceneclothedit1.Scene, ArenaStats, error) {
 	addSpawnAndPickupPads(&ab, spawns, pickups)
 
 	pal := resolveArenaPalette(norm.arenaType)
+	liquid := "water"
+	if norm.arenaType == ArenaTypeLavaPit {
+		liquid = "lava"
+	}
 	type slotSpec struct {
 		name    string
 		builder *arenaMeshBuilder
@@ -574,7 +578,7 @@ func BuildArena(spec ArenaSpec) (*sceneclothedit1.Scene, ArenaStats, error) {
 		{name: "metal", builder: &ab.metal, mat: pal.metal},
 		{name: "accent", builder: &ab.accent, mat: pal.accent},
 		{name: "hazard", builder: &ab.hazard, mat: pal.hazard},
-		{name: "water", builder: &ab.water, mat: pal.water},
+		{name: liquid, builder: &ab.water, mat: pal.water},
 	}
 
 	var (

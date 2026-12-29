@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -45,10 +46,18 @@ func BuildNavMesh(sc *sceneclothedit1.Scene, opts scenescatter.NavMeshOptions) (
 
 // BuildNavMeshTriangles extracts a deterministic walkable navigation mesh from world-space triangles.
 func BuildNavMeshTriangles(inputTris [][3][3]float64, opts scenescatter.NavMeshOptions) (*scenescatter.NavMeshData, error) {
-	return buildNavMesh(inputTris, nil, opts)
+	return buildNavMesh(inputTris, nil, nil, opts)
 }
 
-// BuildNavMeshAreas is BuildNavMeshTriangles with each triangle in an area: polygons never merge across areas, carry their area's name and cost, and unwalkable triangles stay out of the mesh, though they still block headroom.
+// BuildNavMeshGround is BuildNavMeshTriangles with what each triangle is to someone walking on it: only solid ones are floor, and not where a liquid stands too deep above them. Nil kinds are all solid.
+func BuildNavMeshGround(inputTris [][3][3]float64, kinds []ground.Kind, opts scenescatter.NavMeshOptions) (*scenescatter.NavMeshData, error) {
+	if kinds != nil && len(kinds) != len(inputTris) {
+		return nil, fmt.Errorf("navmesh: %d ground kinds for %d triangles", len(kinds), len(inputTris))
+	}
+	return buildNavMesh(inputTris, nil, kinds, opts)
+}
+
+// BuildNavMeshAreas is BuildNavMeshTriangles with each triangle in an area: polygons never merge across areas, carry their area's name and cost, and unwalkable triangles stay out of the mesh, though they still block headroom unless tags.Ground makes them a liquid, whose bed stays out instead where it is too deep to wade.
 func BuildNavMeshAreas(inputTris [][3][3]float64, tags scenescatter.NavAreaTags, opts scenescatter.NavMeshOptions) (*scenescatter.NavMeshData, error) {
 	if len(tags.Tri) != len(inputTris) {
 		return nil, fmt.Errorf("navmesh: %d area tags for %d triangles", len(tags.Tri), len(inputTris))
@@ -71,10 +80,13 @@ func BuildNavMeshAreas(inputTris [][3][3]float64, tags scenescatter.NavAreaTags,
 			return nil, fmt.Errorf("navmesh: triangle %d has area %d of %d", i, t, len(tags.Areas))
 		}
 	}
-	return buildNavMesh(inputTris, &tags, opts)
+	if tags.Ground != nil && len(tags.Ground) != len(inputTris) {
+		return nil, fmt.Errorf("navmesh: %d ground kinds for %d triangles", len(tags.Ground), len(inputTris))
+	}
+	return buildNavMesh(inputTris, &tags, tags.Ground, opts)
 }
 
-func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opts scenescatter.NavMeshOptions) (*scenescatter.NavMeshData, error) {
+func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, kinds []ground.Kind, opts scenescatter.NavMeshOptions) (*scenescatter.NavMeshData, error) {
 	cfg, err := scenescatter.NormalizeNavMeshOptions(opts)
 	if err != nil {
 		return nil, err
@@ -101,9 +113,12 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 	validNormals := make([][3]float64, 0, len(inputTris))
 	validAreas := make([]float64, 0, len(inputTris))
 	var validSrc []int
-	if tags != nil {
+	if tags != nil || kinds != nil {
 		validSrc = make([]int, 0, len(inputTris))
 	}
+	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
+	var excluded, liquidTris [][3][3]float64
+	var liquidKinds []ground.Kind
 	for i, t := range inputTris {
 		e1 := scenecore2.QSub3(t[1], t[0])
 		e2 := scenecore2.QSub3(t[2], t[0])
@@ -112,10 +127,20 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 		if nLen <= 1e-10 {
 			continue
 		}
+		if kinds != nil && kinds[i].Liquid() {
+			liquidTris = append(liquidTris, t)
+			liquidKinds = append(liquidKinds, kinds[i])
+			if ny := cr[1] / nLen; ny > 0 && ny >= cosMaxSlope-1e-6 {
+				out.Stats.SlopeWalkable++
+				out.Stats.AreaExcluded++
+				excluded = append(excluded, t)
+			}
+			continue
+		}
 		validTris = append(validTris, t)
 		validNormals = append(validNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
 		validAreas = append(validAreas, 0.5*nLen)
-		if tags != nil {
+		if tags != nil || kinds != nil {
 			validSrc = append(validSrc, i)
 		}
 	}
@@ -124,7 +149,7 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 	}
 
 	bvh := scenecore8.NewSurfaceBVH(validTris)
-	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
+	liquids := ground.NewLiquids(validTris, liquidTris, liquidKinds)
 	up := [3]float64{0, 1, 0}
 	headroomMax := cfg.AgentHeight - 1e-4
 	// headroomBlocked reports whether a surface other than skip lies less than an agent height above p. A walkable surface facing up less than a step above p is a ledge the agent steps onto through a step link, not a ceiling: p lies inside it, as a floor point does under the skirting board where the floor meets a wall. The underside of anything over p still blocks, however low.
@@ -193,14 +218,31 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 			if hole != nil {
 				hole = scenescatter.ClipLoopHalfPlane(hole, [2]float64{-a[0], -a[1]}, b-headroomMax)
 			}
-			proj := scenescatter.NavTriXZ(o)
-			for k := 0; k < 3 && hole != nil; k++ {
-				p, q := proj[k], proj[(k+1)%3]
-				// The inward normal of a counter-clockwise loop's edge (ex, ez) is (-ez, ex).
-				in := [2]float64{-(q[1] - p[1]), q[0] - p[0]}
-				hole = scenescatter.ClipLoopHalfPlane(hole, in, in[0]*p[0]+in[1]*p[1])
+			if hole = clipToTriangle(hole, scenescatter.NavTriXZ(o)); hole != nil {
+				holes = append(holes, hole)
 			}
-			if hole != nil && scenescatter.NavLoopArea(hole) >= scenescatter.NavMinPiece {
+		}
+		return holes
+	}
+
+	// liquidHoles returns, as headroomHoles does, the parts of walkable triangle ti that lie too deep under a liquid to wade.
+	liquidHoles := func(ti int) [][][2]float64 {
+		t := &validTris[ti]
+		var over []int
+		liquids.Over(ti, t, func(li int) { over = append(over, li) })
+		slices.Sort(over)
+		base := scenescatter.NavTriXZ(t)
+		gx, gz, c := scenescatter.NavPlaneY(t, validNormals[ti])
+		var holes [][][2]float64
+		for _, li := range over {
+			o := &liquidTris[li]
+			n := scenecore2.QCross3(scenecore2.QSub3(o[1], o[0]), scenecore2.QSub3(o[2], o[0]))
+			if math.Abs(n[1]) < 1e-6*scenecore2.QLen3(n) {
+				continue
+			}
+			ox, oz, oc := scenescatter.NavPlaneY(o, n)
+			hole := scenescatter.ClipLoopHalfPlane(base, [2]float64{ox - gx, oz - gz}, liquidKinds[li].Depth()-(oc-c))
+			if hole = clipToTriangle(hole, scenescatter.NavTriXZ(o)); hole != nil {
 				holes = append(holes, hole)
 			}
 		}
@@ -236,7 +278,8 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 	}
 
 	var walkTris []walkTri
-	var excluded [][3][3]float64
+	// flooded are the parts of partly flooded triangles under a liquid, as outlines.
+	var flooded [][][3]float64
 	for ti, t := range validTris {
 		n := validNormals[ti]
 		if n[1] <= 0 || n[1] < cosMaxSlope-1e-6 {
@@ -245,11 +288,12 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 		out.Stats.SlopeWalkable++
 		navArea := 0
 		if tags != nil {
-			if navArea = tags.Tri[validSrc[ti]]; navArea == scenescatter.NavAreaUnwalkable {
-				out.Stats.AreaExcluded++
-				excluded = append(excluded, t)
-				continue
-			}
+			navArea = tags.Tri[validSrc[ti]]
+		}
+		if navArea == scenescatter.NavAreaUnwalkable || tags == nil && kinds != nil && kinds[validSrc[ti]] != ground.Solid {
+			out.Stats.AreaExcluded++
+			excluded = append(excluded, t)
+			continue
 		}
 
 		cent := [3]float64{
@@ -264,20 +308,27 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 
 		// A triangle is rejected only when no part of it has headroom; a partly covered one keeps its holes, cut out of its polygon once the polygons are merged.
 		holes := headroomHoles(ti)
-		if len(holes) > 0 {
-			rest := [][][2]float64{scenescatter.NavTriXZ(&t)}
-			for _, h := range holes {
-				var next [][][2]float64
-				for _, pc := range rest {
-					next = append(next, scenescatter.SubtractConvex(pc, h)...)
-				}
-				if rest = next; len(rest) == 0 {
-					break
-				}
+		if len(holes) > 0 && coveredBy(&t, holes) {
+			out.Stats.HeadroomRejected++
+			continue
+		}
+		if wet := liquidHoles(ti); len(wet) > 0 {
+			if coveredBy(&t, wet) {
+				out.Stats.AreaExcluded++
+				excluded = append(excluded, t)
+				continue
 			}
-			if len(rest) == 0 {
+			if holes = append(holes, wet...); coveredBy(&t, holes) {
 				out.Stats.HeadroomRejected++
 				continue
+			}
+			gx, gz, c := scenescatter.NavPlaneY(&t, n)
+			for _, h := range wet {
+				loop := make([][3]float64, len(h))
+				for k, p := range h {
+					loop[k] = [3]float64{p[0], gx*p[0] + gz*p[1] + c, p[1]}
+				}
+				flooded = append(flooded, loop)
 			}
 		}
 
@@ -300,7 +351,7 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 		// The outlines only mark the left-out surfaces, so they skip headroom, pruning and erosion.
 		eo := cfg
 		eo.AgentHeight, eo.MinArea, eo.AgentRadius = 0, 0, 0
-		ex, err := buildNavMesh(excluded, nil, eo)
+		ex, err := buildNavMesh(excluded, nil, nil, eo)
 		if err != nil {
 			return nil, err
 		}
@@ -312,6 +363,7 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 			out.Excluded = append(out.Excluded, loop)
 		}
 	}
+	out.Excluded = append(out.Excluded, flooded...)
 	if len(walkTris) == 0 {
 		return out, nil
 	}
@@ -862,4 +914,33 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 	}
 	scenescatter.SummarizeNavAreas(out)
 	return out, nil
+}
+
+// clipToTriangle returns the part of the convex XZ loop inside the counter-clockwise XZ triangle tri, nil when it is under NavMinPiece.
+func clipToTriangle(loop, tri [][2]float64) [][2]float64 {
+	for k := 0; k < 3 && loop != nil; k++ {
+		p, q := tri[k], tri[(k+1)%3]
+		// The inward normal of a counter-clockwise loop's edge (ex, ez) is (-ez, ex).
+		in := [2]float64{-(q[1] - p[1]), q[0] - p[0]}
+		loop = scenescatter.ClipLoopHalfPlane(loop, in, in[0]*p[0]+in[1]*p[1])
+	}
+	if loop == nil || scenescatter.NavLoopArea(loop) < scenescatter.NavMinPiece {
+		return nil
+	}
+	return loop
+}
+
+// coveredBy reports whether the convex XZ loops holes leave nothing of t.
+func coveredBy(t *[3][3]float64, holes [][][2]float64) bool {
+	rest := [][][2]float64{scenescatter.NavTriXZ(t)}
+	for _, h := range holes {
+		var next [][][2]float64
+		for _, pc := range rest {
+			next = append(next, scenescatter.SubtractConvex(pc, h)...)
+		}
+		if rest = next; len(rest) == 0 {
+			return true
+		}
+	}
+	return false
 }

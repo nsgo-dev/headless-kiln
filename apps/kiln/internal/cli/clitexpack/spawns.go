@@ -62,6 +62,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var (
 		outPath, reportPath, engines, assetRoot, previewPath string
 		jsonOut, writeScene                                  bool
+		areaMap                                              clispatial.AreaMap
 		unity                                                clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output `.glb` with the markers as socket empty nodes (default out/<name>-spawns.glb)")
@@ -84,6 +85,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&o.Tactical.AgentHeight, "agent-height", d.Tactical.AgentHeight, "minimum headroom over a marker in `metres`")
 	fs.Float64Var(&o.Tactical.MaxStep, "max-step", d.Tactical.MaxStep, "maximum step height between walkable cells in `metres`")
 	fs.Float64Var(&o.Tactical.WaypointSpacing, "candidate-spacing", d.Tactical.WaypointSpacing, "spacing of the candidate positions on the walkable graph in `metres`")
+	areaMap.Define(fs)
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -141,6 +143,10 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				engineList = append(engineList, e)
 			}
 		}
+		var err error
+		if o.AreaMap, err = areaMap.Rules(); err != nil {
+			return err
+		}
 		inPath := args[0]
 		isScene := !clispatial.IsModelFile(inPath)
 		if writeScene && !isScene {
@@ -182,9 +188,8 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		var (
-			sc  *sceneclothedit1.Scene
-			ds  []diag.Diagnostic
-			err error
+			sc *sceneclothedit1.Scene
+			ds []diag.Diagnostic
 		)
 		if !isScene {
 			sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
@@ -207,6 +212,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		res.Source = filepath.Base(inPath)
+		rep.Diagnostics = append(rep.Diagnostics, clispatial.LiquidDiagnostics(inPath, res.Liquids)...)
 
 		// A .glb keeps its own bytes, so the markers add to it without a re-export; anything else is exported first.
 		var glb []byte

@@ -9,19 +9,20 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/raised"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/spawnwaves"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
-// NavMesh builds the navigation mesh of a level's triangles with kiln navmesh's defaults and no erosion, so the floor keeps its edges where the camera must stop.
-func NavMesh(tris [][3][3]float64) (*scenescatter.NavMeshData, error) {
+// NavMesh builds the navigation mesh of a level's triangles, each of the kind kinds gives it (nil for all solid), with kiln navmesh's defaults and no erosion, so the floor keeps its edges where the camera must stop.
+func NavMesh(tris [][3][3]float64, kinds []ground.Kind) (*scenescatter.NavMeshData, error) {
 	nav := scenescatter.DefaultNavMeshOptions()
 	nav.MaxPolyVerts = scenescatter.DefaultNavMaxPolyVerts
 	nav.MergeMaxAngleDeg = scenescatter.DefaultNavMergeMaxAngleDeg
 	nav.AgentRadius = 0
-	return sceneobject.BuildNavMeshTriangles(tris, nav)
+	return sceneobject.BuildNavMeshGround(tris, kinds, nav)
 }
 
 // Cell is one floor sample: its rectangle in the plane, its height in 3D and the walkable region it lies in.
@@ -120,13 +121,13 @@ func FloorFromNavMesh(nm *scenescatter.NavMeshData, sample float64) (*Floor, err
 	slices.SortStableFunc(f.Cells, func(a, b Cell) int {
 		return cmp.Or(cmp.Compare(a.Rect.Min[1], b.Rect.Min[1]), cmp.Compare(a.Rect.Min[0], b.Rect.Min[0]), cmp.Compare(a.Region, b.Region), cmp.Compare(a.Y, b.Y))
 	})
-	f.dropRaised(sample)
+	f.dropRaised(sample, excludedColumns(nm, sample))
 	f.finish()
 	return f, nil
 }
 
-// dropRaised removes the regions raised over the floor beside them with no step or slope up to them and renumbers the others in order. The navigation mesh has no word on what lies between its polygons, so a gap within the floor's bounds counts as a slope too steep to walk.
-func (f *Floor) dropRaised(sample float64) {
+// dropRaised removes the regions raised over the floor beside them with no step or slope up to them and renumbers the others in order. The navigation mesh has no word on what lies between its polygons, so a gap within the floor's bounds counts as a slope too steep to walk, except in the open columns, where it left out a liquid at the given height.
+func (f *Floor) dropRaised(sample float64, open map[[2]int]float64) {
 	cells := make([]raised.Cell, len(f.Cells))
 	lo, hi := [2]int{math.MaxInt, math.MaxInt}, [2]int{math.MinInt, math.MinInt}
 	for i, c := range f.Cells {
@@ -137,9 +138,17 @@ func (f *Floor) dropRaised(sample float64) {
 		}
 	}
 	step := raised.Step(scenescatter.DefaultNavMaxStep, scenescatter.DefaultNavMeshOptions().MaxSlopeDeg, sample)
-	under := raised.FromCells(cells, f.Regions, step, func(i, j int) bool {
-		return i >= lo[0] && i <= hi[0] && j >= lo[1] && j <= hi[1]
-	}).Under()
+	surfaces := raised.FromCells(cells, f.Regions, step, func(i, j int) bool {
+		_, left := open[[2]int{i, j}]
+		return i >= lo[0] && i <= hi[0] && j >= lo[1] && j <= hi[1] && !left
+	})
+	if len(open) > 0 {
+		surfaces.AddShores(cells, func(i, j int) (float64, bool) {
+			y, ok := open[[2]int{i, j}]
+			return y, ok
+		})
+	}
+	under := surfaces.Under()
 	kept := make([]int, f.Regions)
 	n := 0
 	for id := range kept {
@@ -157,6 +166,31 @@ func (f *Floor) dropRaised(sample float64) {
 	for i := range f.Cells {
 		f.Cells[i].Region = kept[f.Cells[i].Region]
 	}
+}
+
+// excludedColumns are the grid squares of sample metres whose middle lies on a surface nm left out, with the height of the highest.
+func excludedColumns(nm *scenescatter.NavMeshData, sample float64) map[[2]int]float64 {
+	out := map[[2]int]float64{}
+	for _, loop := range nm.Excluded {
+		pts := make([][2]float64, len(loop))
+		bb := emptyRect()
+		y := 0.0
+		for k, v := range loop {
+			y += v[1] / float64(len(loop))
+			pts[k] = [2]float64{v[0], v[2]}
+			bb = bb.union(Rect{Min: pts[k], Max: pts[k]})
+		}
+		for j := int(math.Floor(bb.Min[1] / sample)); float64(j)*sample < bb.Max[1]; j++ {
+			for i := int(math.Floor(bb.Min[0] / sample)); float64(i)*sample < bb.Max[0]; i++ {
+				if inConvex(pts, (float64(i)+0.5)*sample, (float64(j)+0.5)*sample) {
+					if h, ok := out[[2]int{i, j}]; !ok || y > h {
+						out[[2]int{i, j}] = y
+					}
+				}
+			}
+		}
+	}
+	return out
 }
 
 // inConvex reports whether (x, z) lies in the convex polygon pts, of either winding.

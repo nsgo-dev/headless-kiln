@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
@@ -298,5 +299,62 @@ func TestNavMeshAreasErosionDeterministic(t *testing.T) {
 	// The pool's road loop is 2 m wide; eroded by 0.3 m on each side it still joins the pads.
 	if p := nm.FindPath([3]float64{1, 0, 1}, [3]float64{11, 0, 7}); !p.Found {
 		t.Error("eroded road loop lost its path")
+	}
+}
+
+// TestNavMeshWading holds the floor of a beach under a sea, and under lava, to where an agent can still stand: up to half a metre of water, and none of lava, while Excluded outlines the rest.
+func TestNavMeshWading(t *testing.T) {
+	// The beach falls 1 m over 20 m along x, 10 m wide, in one pair of triangles, and the liquid lies level with its top.
+	beach := [][3][3]float64{{{0, 0, 0}, {0, 0, 10}, {20, -1, 10}}, {{0, 0, 0}, {20, -1, 10}, {20, -1, 0}}}
+	sea := navQuadTris(-5, -5, 25, 15, 0)
+	tris := append(slices.Clone(beach), sea...)
+	for _, c := range []struct {
+		kind ground.Kind
+		area float64
+	}{{ground.Water, 100}, {ground.Lava, 0.2}} {
+		kinds := []ground.Kind{ground.Solid, ground.Solid}
+		tri := []int{0, 0}
+		for range sea {
+			kinds, tri = append(kinds, c.kind), append(tri, scenescatter.NavAreaUnwalkable)
+		}
+		opts := scenescatter.DefaultNavMeshOptions()
+		opts.MinArea = 0
+		nm, err := BuildNavMeshGround(tris, kinds, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tagged, err := BuildNavMeshAreas(tris, scenescatter.NavAreaTags{Areas: []scenescatter.NavArea{{Name: "walk", Cost: 1}}, Tri: tri, Ground: kinds}, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, m := range map[string]*scenescatter.NavMeshData{"plain": nm, "with areas": tagged} {
+			if math.Abs(m.TotalArea-c.area) > 0.3 {
+				t.Errorf("kind %d, %s: %g m^2 of floor, want %g", c.kind, name, m.TotalArea, c.area)
+			}
+			for _, p := range m.Polys {
+				if p.Centroid[1] < -0.5 || p.Normal[0] == 0 {
+					t.Errorf("kind %d, %s: floor at %v", c.kind, name, p.Centroid)
+				}
+			}
+			under := false
+			for _, loop := range m.Excluded {
+				under = under || slices.ContainsFunc(loop, func(v [3]float64) bool { return v[1] < -0.9 })
+			}
+			if !under {
+				t.Errorf("kind %d, %s: the bed left out is not in Excluded: %v", c.kind, name, m.Excluded)
+			}
+		}
+	}
+
+	plain, err := BuildNavMeshTriangles(beach, scenescatter.DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	solid, err := BuildNavMeshGround(beach, nil, scenescatter.DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(plain, solid) {
+		t.Error("a level without liquids changes")
 	}
 }
