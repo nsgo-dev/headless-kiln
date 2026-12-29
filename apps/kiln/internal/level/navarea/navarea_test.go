@@ -237,3 +237,35 @@ func TestEngineFiles(t *testing.T) {
 		t.Error("unknown engine passed")
 	}
 }
+
+// TestLiquidNames holds which materials are liquids: those named or tagged so, and not what only lies in, around or is named after one.
+func TestLiquidNames(t *testing.T) {
+	for _, c := range []struct{ name, tag, want string }{
+		{"water", "", "water"}, {"Water.001", "", "water"}, {"island_ocean", "", "water"}, {"creek_water_mat", "", "water"}, {"pool", "water", "water"},
+		{"lava", "", Lava}, {"molten_magma", "", Lava}, {"island_caldera_lava", "", Lava}, {"Acid2", "", Lava}, {"lava", "default", Lava}, {"slime", "acid", Lava},
+		{"river_bed", "", ""}, {"river_rock", "", ""}, {"lava_rock", "", ""}, {"lava_crust", "", ""}, {"acid_lime", "", ""}, {"water_tank", "", ""}, {"hazard", "", ""}, {"hazard_stripes", "", ""}, {"lava", "stone", ""}, {"", "", ""},
+	} {
+		in := scenescatter.NavMeshInput{
+			Tris:        [][3][3]float64{{{0, 0, 0}, {0, 0, 2}, {2, 0, 0}}},
+			Materials:   []scenescatter.NavMaterial{{Name: c.name, Surface: c.tag}},
+			TriMaterial: []int{0},
+		}
+		kinds, liquids := Ground(in, nil)
+		got := ""
+		if len(liquids) > 0 {
+			got = liquids[0].Surface
+			if liquids[0].Area != 2 {
+				t.Errorf("%s: %g m^2, want 2", c.name, liquids[0].Area)
+			}
+		}
+		if got != c.want || (kinds == nil) != (c.want == "") {
+			t.Errorf("material %q tagged %q: liquid %q with kinds %v, want %q", c.name, c.tag, got, kinds, c.want)
+		}
+		if c.want == "" {
+			continue
+		}
+		if kinds, liquids := Ground(in, []MapRule{{Glob: "*", Area: Walk}}); kinds != nil || liquids != nil {
+			t.Errorf("material %q mapped to walk is still a liquid: %v %v", c.name, kinds, liquids)
+		}
+	}
+}

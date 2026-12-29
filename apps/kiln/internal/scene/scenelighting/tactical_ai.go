@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/raised"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
@@ -248,9 +249,17 @@ var cardinalDirs2D = [4][2]int{
 
 // AnalyzeTacticalAITriangles runs deterministic tactical AI analysis on raw world-space triangles.
 func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOptions) (*TacticalAIData, error) {
+	return AnalyzeTacticalAIGround(inputTris, nil, opts)
+}
+
+// AnalyzeTacticalAIGround is AnalyzeTacticalAITriangles with what each triangle is to someone walking on it: only solid ones are floor, and not where a liquid stands too deep above them. Nil kinds are all solid.
+func AnalyzeTacticalAIGround(inputTris [][3][3]float64, kinds []ground.Kind, opts TacticalAIOptions) (*TacticalAIData, error) {
 	cfg, err := normalizeTacticalAIOptions(opts)
 	if err != nil {
 		return nil, err
+	}
+	if kinds != nil && len(kinds) != len(inputTris) {
+		return nil, fmt.Errorf("patrol: %d ground kinds for %d triangles", len(kinds), len(inputTris))
 	}
 
 	out := &TacticalAIData{
@@ -272,9 +281,11 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 
 	validTris := make([][3][3]float64, 0, len(inputTris))
 	triNormals := make([][3]float64, 0, len(inputTris))
+	var liquidTris [][3][3]float64
+	var triKinds, liquidKinds []ground.Kind
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, t := range inputTris {
+	for i, t := range inputTris {
 		e1 := scenecore3.Sub3(t[1], t[0])
 		e2 := scenecore3.Sub3(t[2], t[0])
 		cr := scenecore3.Cross3(e1, e2)
@@ -282,8 +293,16 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 		if nLen <= 1e-10 {
 			continue
 		}
-		validTris = append(validTris, t)
-		triNormals = append(triNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
+		if kinds != nil && kinds[i].Liquid() {
+			liquidTris = append(liquidTris, t)
+			liquidKinds = append(liquidKinds, kinds[i])
+		} else {
+			validTris = append(validTris, t)
+			triNormals = append(triNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
+			if kinds != nil {
+				triKinds = append(triKinds, kinds[i])
+			}
+		}
 		for _, v := range t {
 			for a := range 3 {
 				if v[a] < bMin[a] {
@@ -308,6 +327,7 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 	}
 
 	bvh := scenecore8.NewSurfaceBVH(validTris)
+	liquids := ground.NewLiquids(validTris, liquidTris, liquidKinds)
 	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
 
 	// 1. Sample walkable floor cells across all vertical layers per XZ column.
@@ -363,7 +383,12 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 			solid[colIdx] = true
 			for i, h := range hits {
 				n := triNormals[h.ti]
-				if n[1] <= 0 || n[1] < cosMaxSlope-1e-6 {
+				if n[1] <= 0 || n[1] < cosMaxSlope-1e-6 || triKinds != nil && triKinds[h.ti] != ground.Solid {
+					continue
+				}
+				if liquids.Flooded(int(h.ti), [3]float64{cx, h.y, cz}) {
+					// A liquid's bed is as good as void, not a slope too steep to walk.
+					solid[colIdx] = false
 					continue
 				}
 				// Headroom clearance check: no geometry above within AgentHeight.
@@ -466,9 +491,15 @@ func AnalyzeTacticalAITriangles(inputTris [][3][3]float64, opts TacticalAIOption
 
 	// 4. Obstacle clearance distance transform via multi-source Dijkstra.
 	computeCellClearance(cells, cs)
+	var liquidLevel func(ix, iz int) (float64, bool)
+	if liquids != nil {
+		liquidLevel = func(ix, iz int) (float64, bool) {
+			return liquids.Level(bMin[0]+(float64(ix)+0.5)*cs, bMin[2]+(float64(iz)+0.5)*cs)
+		}
+	}
 	raisedRegions, platforms := findRaisedRegions(cells, len(regionSizes), raised.Step(cfg.MaxStep, cfg.MaxSlopeDeg, cs), func(ix, iz int) bool {
 		return ix >= 0 && ix < nx && iz >= 0 && iz < nz && solid[iz*nx+ix]
-	})
+	}, liquidLevel)
 	// The platforms out of reach stay for the vantage points alone.
 	overlook, _, _ := dropNarrowDetachedRegions(slices.Clone(cells), nil, regionSizes, func(rid int) bool { return raisedRegions[rid] && !platforms[rid] })
 	cells, colCells, regionSizes = dropNarrowDetachedRegions(cells, colCells, regionSizes, func(rid int) bool { return raisedRegions[rid] })
@@ -596,8 +627,8 @@ func tacticalInsideSolid(bvh *scenecore7.SurfaceBVH, triNormals [][3]float64, p 
 	return true
 }
 
-// findRaisedRegions reports the walkable regions that stand above the floor beside them with no step or slope up to them, such as the tops of walls and furniture, and which of those are platforms: no larger than the floor below, and not reaching around it as the solid walls of a level do. When no region would be left as floor, none is raised.
-func findRaisedRegions(cells []tacticalCell, regions int, step float64, steep func(ix, iz int) bool) (isRaised, platform []bool) {
+// findRaisedRegions reports the walkable regions that stand above the floor beside them with no step or slope up to them, such as the tops of walls and furniture, and which of those are platforms: no larger than the floor below, and not reaching around it as the solid walls of a level do. liquid gives the height of the liquid in a column, nil in a level without any. When no region would be left as floor, none is raised.
+func findRaisedRegions(cells []tacticalCell, regions int, step float64, steep func(ix, iz int) bool, liquid func(ix, iz int) (float64, bool)) (isRaised, platform []bool) {
 	isRaised, platform = make([]bool, regions), make([]bool, regions)
 	grid := make([]raised.Cell, len(cells))
 	bounds := make([][4]int, regions)
@@ -611,6 +642,9 @@ func findRaisedRegions(cells []tacticalCell, regions int, step float64, steep fu
 		*b = [4]int{min(b[0], c.ix), min(b[1], c.iz), max(b[2], c.ix), max(b[3], c.iz)}
 	}
 	surfaces := raised.FromCells(grid, regions, step, steep)
+	if liquid != nil {
+		surfaces.AddShores(grid, liquid)
+	}
 	under := surfaces.Under()
 	// Regions are in order of size, so the first one that is not raised is the main floor.
 	floor := slices.Index(under, 0)

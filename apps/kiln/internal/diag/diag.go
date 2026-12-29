@@ -470,6 +470,9 @@ const (
 	CodeIconModelMissing = "icon-model-missing"
 	CodeIconCatalogURI   = "icon-catalog-uri"
 
+	// floor without liquids, kiln spawns, patrol, navlink, vcams and minimap
+	CodeLiquidNoFloor = "liquid-no-floor"
+
 	// 2D navigation meshes, kiln tilemap and kiln spritephysics -navmesh
 	CodeNavmeshEmpty   = "navmesh-empty"
 	CodeNavmeshIslands = "navmesh-islands"

@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/patrolnsgo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -55,6 +56,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		agentHeight     float64
 		maxStep         float64
 		waypointSpacing float64
+		areaMap         clispatial.AreaMap
 		assetRoot       string
 		engine          string
 		jsonOut         bool
@@ -66,6 +68,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&agentHeight, "agent-height", scenelighting.DefaultTacticalAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom check)")
 	fs.Float64Var(&maxStep, "max-step", scenelighting.DefaultTacticalMaxStep, "maximum vertical step height between adjacent walkable cells in `metres`")
 	fs.Float64Var(&waypointSpacing, "waypoint-spacing", scenelighting.DefaultTacticalWaypointSpacing, "target spacing between patrol graph waypoints in `metres`")
+	areaMap.Define(fs)
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.StringVar(&engine, "engine", "", "`engine` to write the cover points and patrol loops for: nsgo writes the NSGo Game 3D scene <level>.patrol.scene.yaml beside -o (default out/) with cover_point objects and a path3d loop and a path_agent guard patrolling it per patrol route, and the navigation mesh <level>.patrol.navmesh.yaml its navMesh names")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -96,12 +99,15 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if engine != "" && engine != "nsgo" {
 			return clicore.Usagef("-engine must be nsgo, got %q", engine)
 		}
+		rules, err := areaMap.Rules()
+		if err != nil {
+			return err
+		}
 
 		inPath := args[0]
 		var (
-			sc  *sceneclothedit1.Scene
-			ds  []diag.Diagnostic
-			err error
+			sc *sceneclothedit1.Scene
+			ds []diag.Diagnostic
 		)
 		if clispatial.IsModelFile(inPath) {
 			sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
@@ -131,7 +137,13 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			MaxStep:         maxStep,
 			WaypointSpacing: waypointSpacing,
 		}
-		data, err := scenelighting.AnalyzeTacticalAI(sc, tactical)
+		in, err := sceneobject.NavMeshInputOf(sc)
+		if err != nil {
+			return err
+		}
+		kinds, liquids := navarea.Ground(in, rules)
+		rep.Diagnostics = append(rep.Diagnostics, clispatial.LiquidDiagnostics(inPath, liquids)...)
+		data, err := scenelighting.AnalyzeTacticalAIGround(in.Tris, kinds, tactical)
 		if err != nil {
 			return err
 		}
@@ -178,11 +190,7 @@ func definePatrol(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if err := mediaexr.WriteFile(rep.Scene, sceneBytes); err != nil {
 				return err
 			}
-			in, err := sceneobject.NavMeshInputOf(sc)
-			if err != nil {
-				return err
-			}
-			navBytes, nds, err := patrolnsgo.NavMesh(stem, in.Tris, tactical)
+			navBytes, nds, err := patrolnsgo.NavMesh(stem, in.Tris, kinds, tactical)
 			if err != nil {
 				return err
 			}

@@ -144,7 +144,7 @@ func TestGuardPatrolsItsLoop(t *testing.T) {
 	if doc.NavMesh != NavMeshFile("arena") {
 		t.Fatalf("navMesh %q, want %q", doc.NavMesh, NavMeshFile("arena"))
 	}
-	data, _, err := NavMesh("arena", tris, arenaOptions())
+	data, _, err := NavMesh("arena", tris, nil, arenaOptions())
 	if err != nil {
 		t.Fatal(err)
 	}

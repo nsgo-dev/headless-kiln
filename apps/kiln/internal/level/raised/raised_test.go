@@ -189,3 +189,40 @@ func dungeonFloorIsItsRooms(t *testing.T, height float64) {
 		t.Errorf("the floor counts %d regions and has cells of %d", floor.Regions, len(seen))
 	}
 }
+
+// TestUnderOverLiquids holds the wall around a lava pit, which rises 6 m out of the lava, to be no floor beside the island in it, but keeps an island that is low in the liquid, or the larger of two, whatever its height.
+func TestUnderOverLiquids(t *testing.T) {
+	for name, c := range map[string]struct {
+		rim, island float64 // heights
+		wide        int     // the rim's width in cells
+		want        bool    // whether the rim is raised
+	}{"wall": {4.8, 0, 3, true}, "beach": {0.3, 0, 3, false}, "cliff around a smaller island": {4.8, 0, 12, false}} {
+		size := 30 + 2*c.wide
+		in := func(i, m int) bool { return i >= m && i < size-m }
+		var cells []raised.Cell
+		for i := range size {
+			for j := range size {
+				switch {
+				case !in(i, c.wide) || !in(j, c.wide):
+					cells = append(cells, raised.Cell{I: i, J: j, Y: c.rim, Surface: 1})
+				case in(i, c.wide+5) && in(j, c.wide+5):
+					cells = append(cells, raised.Cell{I: i, J: j, Y: c.island})
+				}
+			}
+		}
+		if name == "wall" {
+			// An island larger than the rim.
+			for k := range 200 {
+				cells = append(cells, raised.Cell{I: 1000 + k%10, J: k / 10, Y: c.island})
+			}
+		}
+		s := raised.FromCells(cells, 2, 0.5, func(int, int) bool { return false })
+		if got := s.Under(); got[0] != 0 || got[1] != 0 {
+			t.Errorf("%s: raised over %v cells with nothing known of the liquid", name, got)
+		}
+		s.AddShores(cells, func(i, j int) (float64, bool) { return -1.2, in(i, 0) && in(j, 0) })
+		if got := s.Under(); got[0] != 0 || (got[1] > 0) != c.want {
+			t.Errorf("%s: raised over %v cells, want the rim raised = %v", name, got, c.want)
+		}
+	}
+}

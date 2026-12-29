@@ -15,11 +15,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
 var MinimapCommand = &cliassemble2.Command{
@@ -57,12 +58,13 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		maxSlope        float64
 		maxStep         float64
 		contourInterval float64
+		areaMap         clispatial.AreaMap
 		assetRoot       string
 		jsonOut         bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output styled minimap PNG `file` (default out/<name>-minimap.png when no other output is set)")
-	fs.StringVar(&maskPath, "walkable-mask", "", "optional PNG `file` with the walkable floor white, and walls, their tops, roofs and void black")
+	fs.StringVar(&maskPath, "walkable-mask", "", "optional PNG `file` with the walkable floor white, and walls, their tops, roofs, liquids too deep to wade and void black")
 	fs.StringVar(&metaPath, "meta", "", "optional world-to-pixel and pixel-to-world affine transform metadata JSON `file`")
 	fs.IntVar(&mapSize, "size", mediatexdelight.DefaultMinimapSize, fmt.Sprintf("square output width and height in `pixels` (%d-%d)", mediatexdelight.MinimapMinSize, mediatexdelight.MinimapMaxSize))
 	fs.Float64Var(&padding, "padding", mediatexdelight.DefaultMinimapPadding, "fractional margin on each side of the framed level (0-0.45)")
@@ -70,6 +72,7 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&maxSlope, "max-slope", mediatexdelight.DefaultMinimapMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
 	fs.Float64Var(&maxStep, "max-step", mediatexdelight.DefaultMinimapMaxStep, "tallest walkable step in `metres`: a surface that stands higher above the floor beside it, such as a wall top or a roof, is not walkable, but ground around pools and trenches less than 1.8 m deep is (0 counts every surface under -max-slope)")
 	fs.Float64Var(&contourInterval, "contour-interval", mediatexdelight.DefaultMinimapContourInterval, "elevation spacing between iso-contour lines in `metres` for topo style (0 auto-scales)")
+	areaMap.Define(fs)
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,6 +98,10 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if math.IsNaN(contourInterval) || math.IsInf(contourInterval, 0) || contourInterval < 0 {
 			return clicore.Usagef("-contour-interval must be >= 0, got %v", contourInterval)
+		}
+		rules, err := areaMap.Rules()
+		if err != nil {
+			return err
 		}
 
 		inPath := args[0]
@@ -126,7 +133,11 @@ func defineMinimap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
-		tris := MinimapTriangles(sc)
+		tris, liquids, err := MinimapTriangles(sc, rules)
+		if err != nil {
+			return err
+		}
+		rep.Diagnostics = append(rep.Diagnostics, clispatial.LiquidDiagnostics(inPath, liquids)...)
 		res, err := mediatexdelight.BakeMinimap(tris, mediatexdelight.MinimapOptions{
 			Size:            mapSize,
 			Padding:         padding,
@@ -203,25 +214,19 @@ func LoadMinimapLevel(inPath, assetRoot string) (*sceneclothedit1.Scene, []diag.
 	return sc, ds, err
 }
 
-// MinimapTriangles returns the world-space triangles of every mesh in sc, which BakeMinimap rasterizes.
-func MinimapTriangles(sc *sceneclothedit1.Scene) []mediatexdelight.MinimapTriangle {
-	meshes := sceneclothedit3.WorldMeshes(sc)
-	totalTris := 0
-	for _, m := range meshes {
-		totalTris += len(m.Tris)
+// MinimapTriangles returns the world-space triangles of every mesh in sc, which BakeMinimap rasterizes, and the liquids among their materials, rules saying which materials are floor or none.
+func MinimapTriangles(sc *sceneclothedit1.Scene, rules []navarea.MapRule) ([]mediatexdelight.MinimapTriangle, []navarea.Liquid, error) {
+	in, err := sceneobject.NavMeshInputOf(sc)
+	if err != nil {
+		return nil, nil, err
 	}
-	tris := make([]mediatexdelight.MinimapTriangle, 0, totalTris)
-	for _, m := range meshes {
-		for _, t := range m.Tris {
-			if int(t[0]) >= len(m.Verts) || int(t[1]) >= len(m.Verts) || int(t[2]) >= len(m.Verts) {
-				continue
-			}
-			tris = append(tris, mediatexdelight.MinimapTriangle{
-				A: m.Verts[t[0]],
-				B: m.Verts[t[1]],
-				C: m.Verts[t[2]],
-			})
+	kinds, liquids := navarea.Ground(in, rules)
+	tris := make([]mediatexdelight.MinimapTriangle, len(in.Tris))
+	for i, t := range in.Tris {
+		tris[i] = mediatexdelight.MinimapTriangle{A: t[0], B: t[1], C: t[2]}
+		if kinds != nil {
+			tris[i].Ground = kinds[i]
 		}
 	}
-	return tris
+	return tris, liquids, nil
 }

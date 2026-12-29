@@ -259,12 +259,14 @@ func BuildWaterbody(opts WaterbodyOptions) (*WaterbodyResult, error) {
 			matNames[matID] = ps.matName
 		}
 
+		mat := ps.mat
+		mat.Name = ps.matName
 		// The mask moves out of the colours into WaterMaskAttribute; ps.mesh keeps it in LinearColors for the flowmap bake.
 		part := scenemodel.Part{
 			Mesh:       scenescatter.MaskMesh(ps.mesh, WaterMaskAttribute),
 			MeshID:     nextMeshID,
 			MaterialID: matID,
-			Material:   ps.mat,
+			Material:   mat,
 		}
 		nextMeshID++
 

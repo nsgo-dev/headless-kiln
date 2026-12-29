@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -55,10 +56,11 @@ type NavArea struct {
 	Area  float64 `json:"area"`
 }
 
-// NavAreaTags assigns BuildNavMeshAreas' input triangles their areas: Tri[i] indexes Areas, or is NavAreaUnwalkable.
+// NavAreaTags assigns BuildNavMeshAreas' input triangles their areas: Tri[i] indexes Areas, or is NavAreaUnwalkable. Ground, when not nil, says which of them are liquids, whose bed is no floor either below wading depth.
 type NavAreaTags struct {
-	Areas []NavArea
-	Tri   []int
+	Areas  []NavArea
+	Tri    []int
+	Ground []ground.Kind
 }
 
 // DefaultNavMeshOptions returns the default Recast-style navigation mesh extraction settings.
@@ -105,7 +107,7 @@ type NavMeshStats struct {
 	PrunedTriangles  int `json:"prunedTriangles"`
 	MergedPolys      int `json:"mergedPolys"`
 	StepConnections  int `json:"stepConnections"`
-	// AreaExcluded counts walkable-slope triangles left out as unwalkable areas.
+	// AreaExcluded counts walkable-slope triangles left out as unwalkable areas or as the bed of a liquid.
 	AreaExcluded int `json:"areaExcluded,omitempty"`
 	// HeightExcluded counts walkable-slope triangles left out by NavMeshOptions.MinY and MaxY.
 	HeightExcluded int `json:"heightExcluded,omitempty"`
@@ -122,7 +124,7 @@ type NavMeshData struct {
 	AgentRadius float64 `json:"agentRadius,omitempty"`
 	// Areas is the area table of a mesh built with areas, in NavAreaTags order.
 	Areas []NavArea `json:"areas,omitempty"`
-	// Excluded holds the convex outlines of the walkable-slope surfaces left out as unwalkable areas, for engines that bake their own mesh and need to block them.
+	// Excluded holds the convex outlines of the walkable-slope surfaces left out as unwalkable areas or as the bed of a liquid, for engines that bake their own mesh and need to block them.
 	Excluded [][][3]float64 `json:"excluded,omitempty"`
 }
 

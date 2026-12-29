@@ -18,10 +18,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navlinks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -64,6 +66,7 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		snapRadius    float64
 		writeScene    bool
 		unity         clikit.UnityPackage
+		areaMap       clispatial.AreaMap
 	)
 	fs.StringVar(&outPath, "o", "", "output off-mesh navigation link table JSON `file`")
 	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export color-coded 3D parabolic arc ribbons and endpoint markers .glb `file`")
@@ -80,6 +83,7 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&snapRadius, "snap-radius", navlinks.DefaultSnapRadius, "how far in `metres` an engine may move a link endpoint onto its navigation mesh, which keeps an agent radius back from the ledges the endpoints stand on")
 	fs.BoolVar(&writeScene, "write-scene", false, "add the links to the input scene itself as nav_link objects, replacing the ones an earlier run added")
 	unity.Define(fs, "-engine unity: also pack the Unity links and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o or input name>)")
+	areaMap.Define(fs)
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -117,6 +121,10 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if math.IsNaN(snapRadius) || math.IsInf(snapRadius, 0) || snapRadius < 0 {
 			return clicore.Usagef("-snap-radius must be >= 0 and finite, got %v", snapRadius)
 		}
+		rules, err := areaMap.Rules()
+		if err != nil {
+			return err
+		}
 		var engines []string
 		for e := range strings.SplitSeq(engineStr, ",") {
 			if e = strings.ToLower(strings.TrimSpace(e)); e == "" || slices.Contains(engines, e) {
@@ -144,9 +152,8 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return err
 		}
 		var (
-			sc  *sceneclothedit1.Scene
-			ds  []diag.Diagnostic
-			err error
+			sc *sceneclothedit1.Scene
+			ds []diag.Diagnostic
 		)
 		if isModel {
 			sc, ds, _, err = clispatial.LoadModelFile(inPath, clicore.ModelVars{})
@@ -169,7 +176,13 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
-		set, err := scenelighting.BuildNavLinks(sc, scenelighting.NavLinkOptions{
+		in, err := sceneobject.NavMeshInputOf(sc)
+		if err != nil {
+			return err
+		}
+		kinds, liquids := navarea.Ground(in, rules)
+		rep.Diagnostics = append(rep.Diagnostics, clispatial.LiquidDiagnostics(inPath, liquids)...)
+		set, err := scenelighting.BuildNavLinksGround(in.Tris, kinds, scenelighting.NavLinkOptions{
 			CellSize:      cellSize,
 			MaxDrop:       maxDrop,
 			MaxJumpDist:   maxJumpDist,

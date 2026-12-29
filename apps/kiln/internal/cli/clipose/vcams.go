@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/levelscene"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/spawnwaves"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/vcams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -50,6 +51,7 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	var (
 		outPath, previewPath, zoneGroups, cellStr, offsetStr, viewStr, level, solid, walkable, assetRoot string
 		writeScene, jsonOut                                                                              bool
+		areaMap                                                                                          clispatial.AreaMap
 	)
 	fs.StringVar(&outPath, "o", "", "the scene `file` to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default <input>.vcams.scene.yaml); it may be the input scene, which is then rewritten")
 	fs.BoolVar(&writeScene, "write-scene", false, "add the cameras to the input scene itself, replacing the ones an earlier run added")
@@ -78,6 +80,7 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&level, "level", "", "the LDtk project's level `name` to read (default the first)")
 	fs.StringVar(&solid, "solid", "", "2D comma-separated `names` of tiles that are not floor, as kiln spawnwaves -solid takes them")
 	fs.StringVar(&walkable, "walkable", "", "2D comma-separated `names` of the only floor tiles, as kiln spawnwaves -walkable takes them (default every tile that is not solid)")
+	areaMap.Define(fs)
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -126,10 +129,14 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-level picks a level of an LDtk project, not of %q", inPath)
 		case !isMap && (set["view"] || set["zoom"] || set["max-zoom"] || set["dead-zone"] || set["solid"] || set["walkable"]):
 			return clicore.Usagef("-view, -zoom, -max-zoom, -dead-zone, -solid and -walkable are for a 2D map")
-		case isMap && (set["fov"] || set["pitch"] || set["yaw"] || set["distance"] || set["min-distance"] || set["trigger-height"] || set["sample"] || assetRoot != ""):
-			return clicore.Usagef("-fov, -pitch, -yaw, -distance, -min-distance, -trigger-height, -sample and -asset-root are for a 3D level")
+		case isMap && (set["fov"] || set["pitch"] || set["yaw"] || set["distance"] || set["min-distance"] || set["trigger-height"] || set["sample"] || set["area-map"] || assetRoot != ""):
+			return clicore.Usagef("-fov, -pitch, -yaw, -distance, -min-distance, -trigger-height, -sample, -area-map and -asset-root are for a 3D level")
 		case previewPath != "" && !strings.EqualFold(filepath.Ext(previewPath), ".png"):
 			return clicore.Usagef("-preview must end in .png, got %q", previewPath)
+		}
+		rules, err := areaMap.Rules()
+		if err != nil {
+			return err
 		}
 		if writeScene {
 			outPath = inPath
@@ -207,12 +214,14 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if err != nil {
 				return err
 			}
-			nm, err := vcams.NavMesh(in.Tris)
+			kinds, liquids := navarea.Ground(in, rules)
+			rep.Diagnostics = append(rep.Diagnostics, clispatial.LiquidDiagnostics(inPath, liquids)...)
+			nm, err := vcams.NavMesh(in.Tris, kinds)
 			if err != nil {
 				return err
 			}
 			if floor, err = vcams.FloorFromNavMesh(nm, o.Sample); err != nil {
-				return clicore.Usagef("%v", err)
+				return clicore.Usagef("%v%s", err, navarea.Outside(liquids))
 			}
 			if isModel {
 				box, _ := scenemesh.RestWorldBounds(sc.Built)

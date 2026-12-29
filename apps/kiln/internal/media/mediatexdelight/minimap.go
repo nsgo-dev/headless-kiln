@@ -6,8 +6,10 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/ground"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/raised"
 )
 
@@ -33,6 +35,8 @@ const (
 // MinimapTriangle is one world-space triangle (right-handed Y-up: X east, Y up, Z south).
 type MinimapTriangle struct {
 	A, B, C [3]float64
+	// Ground is what the triangle is to someone walking on it: only solid ones are walkable, and those under a liquid only up to wading depth.
+	Ground ground.Kind
 }
 
 // MinimapOptions configures top-down orthographic minimap rasterization and styling.
@@ -110,8 +114,10 @@ type minimapRaster struct {
 	normal   [][3]float64
 	walkable []bool
 	occupied []bool
-	minH     float64
-	maxH     float64
+	// liquid marks the pixels where a liquid lies too deep to wade.
+	liquid []bool
+	minH   float64
+	maxH   float64
 }
 
 // BakeMinimap rasterizes world-space triangles from an orthographic top-down camera (+Y looking
@@ -153,6 +159,7 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 		normal     [3]float64
 		walkable   bool
 		isVertical bool
+		ground     ground.Kind
 	}
 	cosMaxSlope := math.Cos(opts.MaxSlopeDeg * math.Pi / 180.0)
 	prepared := make([]preparedTri, 0, len(tris))
@@ -190,8 +197,9 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 			b:          t.B,
 			c:          t.C,
 			normal:     [3]float64{nx, ny, nz},
-			walkable:   ny >= cosMaxSlope-1e-9,
+			walkable:   ny >= cosMaxSlope-1e-9 && t.Ground == ground.Solid,
 			isVertical: math.Abs(area2D) <= 1e-12,
+			ground:     t.Ground,
 		})
 		validCount++
 	}
@@ -231,6 +239,18 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 		normal:   make([][3]float64, nPix),
 		walkable: make([]bool, nPix),
 		occupied: make([]bool, nPix),
+		liquid:   make([]bool, nPix),
+	}
+	// bed is the highest solid surface of each pixel, which a liquid may cover, and top the kind of its highest one.
+	type bedPixel struct {
+		height   float64
+		walkable bool
+		solid    bool
+	}
+	var bed []bedPixel
+	var top []ground.Kind
+	if slices.ContainsFunc(prepared, func(t preparedTri) bool { return t.ground.Liquid() }) {
+		bed, top = make([]bedPixel, nPix), make([]ground.Kind, nPix)
 	}
 
 	// Pass 1: rasterize all non-vertical triangles onto the top-down height buffer.
@@ -283,8 +303,21 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 					r.height[idx] = h
 					r.normal[idx] = t.normal
 					r.walkable[idx] = t.walkable
+					if top != nil {
+						top[idx] = t.ground
+					}
+				}
+				if bed != nil && !t.ground.Liquid() && (!bed[idx].solid || h > bed[idx].height) {
+					bed[idx] = bedPixel{height: h, walkable: t.walkable, solid: true}
 				}
 			}
+		}
+	}
+
+	for i, k := range top {
+		if k.Liquid() {
+			r.liquid[i] = !bed[i].solid || r.height[i]-bed[i].height > k.Depth()
+			r.walkable[i] = !r.liquid[i] && bed[i].walkable
 		}
 	}
 
@@ -296,7 +329,7 @@ func BakeMinimap(tris []MinimapTriangle, opts MinimapOptions) (*MinimapResult, e
 	// Pass 2: rasterize zero-area vertical wall triangles as crisp 1px segments so thin
 	// vertical walls rising above floors are captured in both styled output and walkable mask.
 	for _, t := range prepared {
-		if !t.isVertical {
+		if !t.isVertical || t.ground.Liquid() {
 			continue
 		}
 		edges := [3][2][3]float64{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}
@@ -433,6 +466,9 @@ func (r *minimapRaster) dropRaised(step float64) {
 	}
 
 	found := raised.Surfaces{Area: area, Mean: make([]float64, len(area)), Drops: make([]map[int]int, len(area)), Steep: make([]int, len(area))}
+	if slices.Contains(r.liquid, true) {
+		found.Shore, found.Above = make([]int, len(area)), make([]float64, len(area))
+	}
 	for id := 1; id < len(area); id++ {
 		found.Mean[id] = sum[id] / float64(area[id])
 	}
@@ -442,8 +478,12 @@ func (r *minimapRaster) dropRaised(step float64) {
 		}
 		neighbours(i, func(to int) {
 			b := surface[to]
-			if b == 0 && r.occupied[to] {
+			if b == 0 && r.occupied[to] && !r.liquid[to] {
 				found.Steep[a]++
+			}
+			if b == 0 && r.liquid[to] {
+				found.Shore[a]++
+				found.Above[a] += r.height[i] - r.height[to]
 			}
 			if b == 0 || a == b {
 				return
@@ -457,6 +497,11 @@ func (r *minimapRaster) dropRaised(step float64) {
 				found.Drops[a][int(b)]--
 			}
 		})
+	}
+	for id := range found.Shore {
+		if found.Shore[id] > 0 {
+			found.Above[id] /= float64(found.Shore[id])
+		}
 	}
 	under := found.Under()
 	for i, a := range surface {

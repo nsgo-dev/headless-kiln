@@ -172,6 +172,7 @@ type biomeConfig struct {
 	waterColor     string
 	waterRoughness float32
 	waterEmissive  string
+	waterName      string // material name, water by default
 	moodPreset     string
 	moodOpts       scenelighting.MoodOptions
 	trees          []biomeTreeVariant
@@ -263,6 +264,7 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 			waterColor:     "#e84c18",
 			waterRoughness: 0.24,
 			waterEmissive:  "#ff5e1a",
+			waterName:      "lava",
 			moodPreset:     "sunset",
 			moodOpts:       scenelighting.MoodOptions{Intensity: 0.95, Fog: 1.15},
 			trees: []biomeTreeVariant{
@@ -525,7 +527,7 @@ func BuildBiome(opts BiomeOptions) (*BiomeResult, error) {
 		if err != nil {
 			return nil, fmt.Errorf("biome: water: %w", err)
 		}
-		if err := tintBiomeWater(water.Scene, cfg.waterColor, cfg.waterRoughness, cfg.waterEmissive); err != nil {
+		if err := tintBiomeWater(water.Scene, cfg.waterName, cfg.waterColor, cfg.waterRoughness, cfg.waterEmissive); err != nil {
 			return nil, fmt.Errorf("biome: tint water: %w", err)
 		}
 		assets = append(assets, BiomeAsset{
@@ -843,7 +845,7 @@ func scatterBiomeCategory(
 	return placed
 }
 
-func tintBiomeWater(sc *sceneclothedit1.Scene, hexColor string, roughness float32, emissiveHex string) error {
+func tintBiomeWater(sc *sceneclothedit1.Scene, name, hexColor string, roughness float32, emissiveHex string) error {
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) == 0 || len(sc.Built.Drawables[0].Parts) == 0 {
 		return nil
 	}
@@ -852,6 +854,10 @@ func tintBiomeWater(sc *sceneclothedit1.Scene, hexColor string, roughness float3
 		return err
 	}
 	mat := &sc.Built.Drawables[0].Parts[0].Material
+	if name != "" {
+		mat.Name = name
+		sc.MaterialNames = map[uint32]string{1: name}
+	}
 	mat.BaseColor = col
 	mat.Roughness = roughness
 	if emissiveHex != "" {

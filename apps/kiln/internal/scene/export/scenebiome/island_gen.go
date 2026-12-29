@@ -318,6 +318,7 @@ func BuildIsland(opts IslandOptions) (*IslandResult, error) {
 		matID := nextMatID
 		nextMatID++
 		matNames[matID] = matName
+		mat.Name = matName
 		part := scenemodel.Part{
 			Mesh:         mesh,
 			MeshID:       meshID,

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/navarea"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/playbounds"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -228,7 +229,7 @@ func Resolve(sc *sceneclothedit1.Scene, srcs []Source, smp Sampling) (Resolved, 
 	return out, nil
 }
 
-// floors returns the navigation mesh of a NavMesh or Playbounds source and which of its regions to stand on.
+// floors returns the navigation mesh of a NavMesh or Playbounds source and which of its regions to stand on. The one it builds leaves out liquids and what lies too deep under them.
 func floors(sc *sceneclothedit1.Scene, s Source) (*scenescatter.NavMeshData, func(region int) bool, error) {
 	all := func(int) bool { return true }
 	if s.Kind == NavMesh && s.File != "" {
@@ -251,7 +252,8 @@ func floors(sc *sceneclothedit1.Scene, s Source) (*scenescatter.NavMeshData, fun
 	nav.MaxPolyVerts = scenescatter.DefaultNavMaxPolyVerts
 	nav.MergeMaxAngleDeg = scenescatter.DefaultNavMergeMaxAngleDeg
 	nav.AgentRadius = o.AgentRadius
-	nm, err := sceneobject.BuildNavMeshTriangles(in.Tris, nav)
+	kinds, _ := navarea.Ground(in, nil)
+	nm, err := sceneobject.BuildNavMeshGround(in.Tris, kinds, nav)
 	if err != nil {
 		return nil, nil, err
 	}
