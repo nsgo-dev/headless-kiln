@@ -89,10 +89,12 @@ type bakeRQ struct {
 // newBakeRQ builds g's BVHs into acceleration structures on g's device and replaces g.roots with their instances, so g.pack tags each ray with its BVH's instance.
 func newBakeRQ(g *bakeGPU, bvhs []*BakeBVH) (rq *bakeRQ, err error) {
 	dev := g.dev
-	rq = &bakeRQ{}
+	opened := &bakeRQ{}
+	rq = opened
 	defer func() {
 		if err != nil {
-			rq.close()
+			// Returning a nil rq has cleared it by now.
+			opened.close()
 			rq = nil
 		}
 	}()

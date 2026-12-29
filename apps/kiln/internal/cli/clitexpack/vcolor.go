@@ -95,7 +95,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	dirty := defineVColorDirty(fs)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-vcolor.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Vulkan, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

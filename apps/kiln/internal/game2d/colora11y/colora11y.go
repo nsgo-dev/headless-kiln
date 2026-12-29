@@ -92,6 +92,15 @@ func Hex(c core.Color) string {
 	return fmt.Sprintf("#%08x", uint32(c))
 }
 
+// ParseCSS reads a CSS colour of an asset or a flag. It refuses currentColor and mixes of it, which core.ParseColor accepts but only a view resolves.
+func ParseCSS(s string) (core.Color, error) {
+	c, err := core.ParseColor(s)
+	if err == nil && c.IsDeferred() {
+		return 0, fmt.Errorf("%q depends on currentColor", s)
+	}
+	return c, err
+}
+
 // ParseHex reads #rrggbb, or #rrggbbaa when alpha is allowed; the # is optional.
 func ParseHex(s string, alpha bool) (core.Color, error) {
 	h := strings.TrimPrefix(strings.TrimSpace(s), "#")

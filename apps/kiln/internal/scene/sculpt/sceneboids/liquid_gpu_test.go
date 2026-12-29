@@ -124,3 +124,10 @@ func TestLiquidGPUInflowAndViscosity(t *testing.T) {
 		t.Fatalf("GPU particles grew from %d to %d after the inflow stopped", pf[9].Particles, pf[15].Particles)
 	}
 }
+
+// TestLiquidWGSLCompiles compiles the shaders on machines without a GPU too, since NSGo refuses WGSL only when a shader is created.
+func TestLiquidWGSLCompiles(t *testing.T) {
+	if _, err := gpu.CompileWGSL(liquidGPUSource()); err != nil {
+		t.Fatal(err)
+	}
+}

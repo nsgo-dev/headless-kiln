@@ -153,10 +153,12 @@ type bakeGPURoot struct {
 
 // newBakeGPU uploads bvhs to hw and prepares the traversal, with ray queries when rayQuery is set and they work on hw and in the fragment shader otherwise, taking over hw: it is closed on failure and by close.
 func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH, rayQuery bool) (g *bakeGPU, err error) {
-	g = &bakeGPU{hw: hw, dev: hw.Device()}
+	opened := &bakeGPU{hw: hw, dev: hw.Device()}
+	g = opened
 	defer func() {
 		if err != nil {
-			g.close()
+			// Returning a nil g has cleared it by now.
+			opened.close()
 			g = nil
 		}
 	}()
@@ -582,11 +584,19 @@ func openBakeGPU(request string, bvhs []*BakeBVH) (*bakeGPU, rendercore.DeviceIn
 	if err != nil {
 		return nil, rendercore.DeviceInfo{}, err
 	}
+	if bakeRayQuery {
+		// The device with ray queries may not draw, so the fragment shader's traversal opens its own below.
+		if hw, info, err := rendercore.OpenRayQueryDevice(request); err == nil && hw != nil {
+			if g, err := newBakeGPU(hw, bvhs, true); err == nil {
+				return g, info, nil
+			}
+		}
+	}
 	hw, info, err := rendercore.OpenPathDevice(request)
 	if err != nil || hw == nil {
 		return nil, info, err
 	}
-	g, err := newBakeGPU(hw, bvhs, bakeRayQuery && rendercore.PathRayQuery(hw))
+	g, err := newBakeGPU(hw, bvhs, false)
 	if err != nil {
 		if request == rendercore.DeviceGPU {
 			return nil, rendercore.DeviceInfo{}, fmt.Errorf("%w: %v", rendercore.ErrNoHardwareGPU, err)

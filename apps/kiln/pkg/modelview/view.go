@@ -173,7 +173,8 @@ type Props struct {
 	ShowSkyFunc func() bool
 
 	// Background sets a solid backdrop color when non-zero. Zero (the default)
-	// keeps the background transparent (alpha 0).
+	// keeps the background transparent (alpha 0). A theme token such as
+	// core.ColorSurface follows the theme.
 	Background     core.Color
 	BackgroundFunc func() core.Color
 
@@ -472,9 +473,9 @@ func View(cx *core.Scope, props Props) core.Node {
 	}
 	readBackground := func() core.Color {
 		if props.BackgroundFunc != nil {
-			return props.BackgroundFunc()
+			return cx.ResolveColor(props.BackgroundFunc())
 		}
-		return props.Background
+		return cx.ResolveColor(props.Background)
 	}
 
 	spinSpeed := props.SpinSpeed
@@ -677,7 +678,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				ShowSkeleton:  cs.ShowSkeleton,
 				ShowColliders: cs.ShowColliders,
 				ShowSky:       cs.ShowSky,
-				Background:    cs.Background,
+				Background:    cx.ResolveColor(cs.Background),
 			}
 		}
 		return viewRenderOpts{
@@ -1031,7 +1032,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				ShowSkeleton:  cs.ShowSkeleton,
 				ShowColliders: cs.ShowColliders,
 				ShowSky:       cs.ShowSky,
-				Background:    cs.Background,
+				Background:    cx.ResolveColor(cs.Background),
 			}
 			if !hasLastCtrlOpts || lastCtrlOpts != nextOpts {
 				lastCtrlOpts = nextOpts
@@ -1067,6 +1068,15 @@ func View(cx *core.Scope, props Props) core.Node {
 					return
 				}
 				syncFromController(false)
+			})
+		})
+		// A background that is a theme token changes with the theme.
+		cx.Effect(func() {
+			_ = cx.ResolveColor(core.ColorText)
+			cx.Post(func() {
+				if !cx.Disposed() {
+					syncFromController(false)
+				}
 			})
 		})
 	}

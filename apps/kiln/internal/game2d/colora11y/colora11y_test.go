@@ -123,3 +123,14 @@ func TestContrast(t *testing.T) {
 		t.Error("half black on white does not measure as the grey it composites to")
 	}
 }
+
+func TestParseCSS(t *testing.T) {
+	if c, err := ParseCSS("rgba(255, 0, 0, 0.5)"); err != nil || c != 0xff000080 {
+		t.Errorf("ParseCSS = %#x, %v; want 0xff000080", uint64(c), err)
+	}
+	for _, bad := range []string{"currentColor", "color-mix(in srgb, currentColor 50%, red)", "no colour", ""} {
+		if c, err := ParseCSS(bad); err == nil {
+			t.Errorf("ParseCSS(%q) = %#x, want an error", bad, uint64(c))
+		}
+	}
+}

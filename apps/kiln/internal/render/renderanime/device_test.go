@@ -39,7 +39,11 @@ func withoutHardwareGPU(t *testing.T) {
 	rendercore.NewHardwareRenderer = func(int, int, gpu.TextureFormat) (*gpu.HardwareRenderer, error) {
 		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "no hardware GPU device: simulated"}
 	}
-	t.Cleanup(func() { rendercore.NewHardwareRenderer = old })
+	oldCompute := rendercore.NewComputeRenderer
+	rendercore.NewComputeRenderer = func() (*gpu.HardwareRenderer, error) {
+		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "no hardware GPU device: simulated"}
+	}
+	t.Cleanup(func() { rendercore.NewHardwareRenderer, rendercore.NewComputeRenderer = old, oldCompute })
 }
 
 func TestParseDevice(t *testing.T) {

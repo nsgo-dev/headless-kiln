@@ -13,13 +13,13 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/particleexport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // LevelEngines lists the engines kiln export -level writes a level for, in the order help text gives them.
@@ -462,7 +462,7 @@ func lightColor(l *sceneformat.LightDoc) [3]float64 {
 	if l.Color == "" {
 		return [3]float64{1, 1, 1}
 	}
-	c, err := core.ParseColor(l.Color)
+	c, err := colora11y.ParseCSS(l.Color)
 	if err != nil {
 		return [3]float64{1, 1, 1}
 	}

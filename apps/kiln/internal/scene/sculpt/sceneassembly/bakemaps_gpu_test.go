@@ -240,7 +240,11 @@ func TestBakeMapsDeviceFallback(t *testing.T) {
 	rendercore.NewHardwareRenderer = func(int, int, gpu.TextureFormat) (*gpu.HardwareRenderer, error) {
 		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "simulated machine without a GPU"}
 	}
-	t.Cleanup(func() { rendercore.NewHardwareRenderer = old })
+	oldCompute := rendercore.NewComputeRenderer
+	rendercore.NewComputeRenderer = func() (*gpu.HardwareRenderer, error) {
+		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "simulated machine without a GPU"}
+	}
+	t.Cleanup(func() { rendercore.NewHardwareRenderer, rendercore.NewComputeRenderer = old, oldCompute })
 
 	maps, err := ParseBakeMaps("normal,ao")
 	if err != nil {

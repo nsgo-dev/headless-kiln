@@ -58,6 +58,7 @@ type StillOptions struct {
 	ShowSky bool
 	// Background sets a solid backdrop color when non-zero (premultiplied over transparent renders
 	// when ShowSky is false, or clear color when ShowSky is true). Zero keeps the background transparent.
+	// A still belongs to no view, so resolve a theme token with Scope.ResolveColor first.
 	Background core.Color
 
 	// Quality selects kiln.QualityFull (default) or kiln.QualityDraft for RenderStill.

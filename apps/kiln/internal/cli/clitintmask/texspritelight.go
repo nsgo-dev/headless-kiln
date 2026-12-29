@@ -14,11 +14,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/colora11y"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritelit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 var TexspritelightCommand = &cliassemble2.Command{
@@ -163,10 +163,10 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				return clicore.Usagef("-preview-frames must be between 1 and 64, got %d", po.Frames)
 			}
 			var err error
-			if po.LightColor, err = core.ParseColor(lightColor); err != nil {
+			if po.LightColor, err = colora11y.ParseCSS(lightColor); err != nil {
 				return clicore.Usagef("-light-color: %v", err)
 			}
-			if po.Ambient, err = core.ParseColor(ambient); err != nil {
+			if po.Ambient, err = colora11y.ParseCSS(ambient); err != nil {
 				return clicore.Usagef("-ambient: %v", err)
 			}
 			po.Occluders = occluders

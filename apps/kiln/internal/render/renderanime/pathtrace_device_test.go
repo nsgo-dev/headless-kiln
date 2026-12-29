@@ -22,14 +22,15 @@ func TestPathTraceGPUMatchesCPU(t *testing.T) {
 		t.Helper()
 		opts := lightbake.CameraRenderOptions{Width: w, Height: h, Samples: 64, Bounces: 2, Seed: 1}
 		if hw {
-			dev, info, err := rendercore.OpenPathDevice(rendercore.DeviceGPU)
+			open := rendercore.OpenPathDevice
+			if rayQuery {
+				open = rendercore.OpenRayQueryDevice
+			}
+			dev, _, err := open(rendercore.DeviceGPU)
 			if err != nil {
 				t.Skipf("no GPU path tracer: %v", err)
 			}
 			defer dev.Close()
-			if rayQuery && !rendercore.PathRayQuery(dev) {
-				t.Skipf("the %s GPU %q has no ray queries", info.Backend, info.Adapter)
-			}
 			opts.Hardware, opts.HardwareRayQuery = dev, rayQuery
 			opts.HardwareShadows, opts.HardwareShading = !rayQuery, !rayQuery
 		}
