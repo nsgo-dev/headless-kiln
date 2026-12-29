@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // SculptOwnership is who owns the final mesh of a sculpt: every primitive's vertices and the stray pieces of the main solid.
@@ -28,7 +29,7 @@ type SculptOwnership struct {
 	Fragments []scenesculpt.SculptFragment
 	// owner is each vertex's owning primitive, per part, -1 for none.
 	owner [][]int32
-	// shapes is, per primitive, whether it has any shape weight at some vertex.
+	// shapes is, per primitive, whether it has any shape weight at some vertex, or for a cut on some face between them.
 	shapes []bool
 }
 
@@ -63,6 +64,9 @@ func AnalyzeSculptOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *s
 	o := &SculptOwnership{owner: owner, shapes: make([]bool, len(f.Prims))}
 	for i := range shapes {
 		o.shapes[i] = shapes[i].Load()
+	}
+	if err := o.useFaces(ctx, sc, f, inv); err != nil {
+		return nil, err
 	}
 	counts := make([]int, len(f.Prims))
 	total := 0
@@ -158,7 +162,7 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 	return out, nil
 }
 
-// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, a sculpt-cut-unused warning for every subtract or intersect none of whose copies shapes a vertex, and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
+// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, a sculpt-cut-unused warning for every subtract or intersect, a primitive in all its copies or a whole group, that shapes no vertex or face (UseShapes tells of those a shape brings to the surface), and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
 func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedit2.SculptField, ds []diag.Diagnostic) []diag.Diagnostic {
 	fragmented := map[int]bool{}
 	// crumbs counts the fragments of each authored primitive, over its repeated copies, and firstCrumb is its largest one, since a tip note is reported once per authored primitive.
@@ -232,9 +236,10 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedi
 			Fix:      f.FragmentFix(i, cp, label, fr),
 		})
 	}
+	idle := o.unusedGroups(f)
 	for i := range f.Prims {
 		cp := &f.Prims[i]
-		if cp.Op != "union" || o.Owners[i].Vertices > 0 {
+		if cp.Op != "union" || o.Owners[i].Vertices > 0 || idle[cp.Group] {
 			continue
 		}
 		line, col := scenesculpt.SculptFindField(data, f.Paths[i])
@@ -250,33 +255,148 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedi
 			Fix:      "nothing, if it only fills the inside; otherwise move or grow it until it reaches the surface",
 		})
 	}
-	return append(ds, o.unusedCuts(file, data, f, ds)...)
+	return append(ds, o.unusedCuts(file, data, f, idle, ds)...)
 }
 
-// unusedCuts warns of each authored subtract and intersect that, in all its repeated copies, shapes no vertex of the mesh. One in a group whose shell ds, the findings so far, says is empty is left out: it cut away what it would have shaped.
-func (o *SculptOwnership) unusedCuts(file string, data []byte, f *sceneclothedit2.SculptField, ds []diag.Diagnostic) []diag.Diagnostic {
+// UseShapes marks as used the cuts that reach the surface only in a shape, such as a mouth lying in front of the face until a shape opens it. fields holds the sculpt with each shape applied, and targets the morph targets of each part of sc by shape, which carry its vertices onto that field's surface; toWorld is the transform AnalyzeSculptOwners was given.
+func (o *SculptOwnership) UseShapes(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, fields []*sceneclothedit2.SculptField, targets [][]render3d.MorphTarget, toWorld math3d.Mat4) error {
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return errors.New("sculpt owners: the mesh transform is not invertible")
+	}
+	parts := sc.Built.Drawables[0].Parts
+	for si, sf := range fields {
+		idle := o.idleCuts(f)
+		if len(idle) == 0 {
+			return nil
+		}
+		shapes := make([]atomic.Bool, len(f.Prims))
+		for pi := range parts {
+			pos, off := parts[pi].Mesh.Positions, targets[pi][si].Positions
+			if err := scenesculpt.ParallelChunksCtx(ctx, len(pos), func(lo, hi int) {
+				w := make([]float64, len(f.Prims))
+				for v := lo; v < hi; v++ {
+					if off[v] == (math3d.Vec3{}) {
+						continue
+					}
+					q := inv.TransformPoint(pos[v].Add(off[v]))
+					sf.SurfaceField(sc.ShellTag(pi, v)).ShapeBlend(float64(q.X), float64(q.Y), float64(q.Z), w)
+					for _, i := range idle {
+						if w[i] > 0 && !shapes[i].Load() {
+							shapes[i].Store(true)
+						}
+					}
+				}
+			}); err != nil {
+				return err
+			}
+		}
+		for _, i := range idle {
+			o.shapes[i] = shapes[i].Load()
+		}
+	}
+	return nil
+}
+
+// idleCuts returns the primitives of f that take material away and shape no vertex so far.
+func (o *SculptOwnership) idleCuts(f *sceneclothedit2.SculptField) []int {
+	var idle []int
+	for i := range f.Prims {
+		if !o.shapes[i] && cuts(f, i) {
+			idle = append(idle, i)
+		}
+	}
+	return idle
+}
+
+// useFaces marks as used the cuts that shape the mesh between its vertices: a decimated mesh keeps few vertices on a flat cut, or none on one that is mostly buried. It samples the triangles larger than the grid the surface was extracted on, at the grid's spacing, so a mesh that was not decimated is judged by its vertices alone.
+func (o *SculptOwnership) useFaces(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, inv math3d.Mat4) error {
+	idle := o.idleCuts(f)
+	if len(idle) == 0 {
+		return nil
+	}
+	step := f.Voxel()
+	found := make([]atomic.Bool, len(f.Prims))
+	parts := sc.Built.Drawables[0].Parts
+	for pi := range parts {
+		m := &parts[pi].Mesh
+		if err := scenesculpt.ParallelChunksCtx(ctx, len(m.Indices)/3, func(lo, hi int) {
+			w := make([]float64, len(f.Prims))
+			for t := lo; t < hi; t++ {
+				if (t&63) == 0 && ctx.Err() != nil {
+					return
+				}
+				first := int(m.Indices[3*t])
+				a := inv.TransformPoint(m.Positions[first])
+				ab := inv.TransformPoint(m.Positions[m.Indices[3*t+1]]).Sub(a)
+				ac := inv.TransformPoint(m.Positions[m.Indices[3*t+2]]).Sub(a)
+				n := int(math.Ceil(float64(max(ab.Len(), ac.Len(), ac.Sub(ab).Len())) / step))
+				// The grid's own triangles span at most two neighbouring cells.
+				if n <= 3 {
+					continue
+				}
+				sf := f.SurfaceField(sc.ShellTag(pi, first))
+				for i := 0; i <= n; i++ {
+					for j := 0; i+j <= n; j++ {
+						q := a.Add(ab.Scale(float32(i) / float32(n))).Add(ac.Scale(float32(j) / float32(n)))
+						sf.ShapeBlend(float64(q.X), float64(q.Y), float64(q.Z), w)
+						for _, k := range idle {
+							if w[k] > 0 && !found[k].Load() {
+								found[k].Store(true)
+							}
+						}
+					}
+				}
+			}
+		}); err != nil {
+			return err
+		}
+	}
+	for _, i := range idle {
+		o.shapes[i] = found[i].Load()
+	}
+	return nil
+}
+
+// cuts reports whether primitive i of f takes material away, by its own op or its group's.
+func cuts(f *sceneclothedit2.SculptField, i int) bool {
+	cp := &f.Prims[i]
+	return cp.Op == "subtract" || cp.Op == "intersect" || cp.Group >= 0 && f.Groups[cp.Group].Op != "union"
+}
+
+// unusedGroups lists the subtract and intersect groups none of whose members shapes a vertex of the mesh.
+func (o *SculptOwnership) unusedGroups(f *sceneclothedit2.SculptField) map[int32]bool {
+	out := map[int32]bool{}
+	for gi := range f.Groups {
+		g := &f.Groups[gi]
+		if g.Op != "union" && len(g.Members) > 0 && !slices.ContainsFunc(g.Members, func(m int32) bool { return o.shapes[m] }) {
+			out[int32(gi)] = true
+		}
+	}
+	return out
+}
+
+// unusedCuts warns of each group of idle, and of each other authored subtract and intersect that, in all its repeated copies, shapes no vertex of the mesh. One that ds, the findings so far, explains is left out: it is thinner than the grid samples, or in a group whose shell is empty, since it cut away what it would have shaped.
+func (o *SculptOwnership) unusedCuts(file string, data []byte, f *sceneclothedit2.SculptField, idle map[int32]bool, ds []diag.Diagnostic) []diag.Diagnostic {
 	used := map[int]bool{}
 	empty := map[int]bool{}
+	told := func(code, field string) bool {
+		return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == code && d.Field == field && d.Severity == diag.Warning })
+	}
 	for _, s := range f.Shells {
-		if slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == diag.CodeSculptShellEmpty && d.Field == s.Path }) {
+		if told(diag.CodeSculptShellEmpty, s.Path) {
 			empty[s.Group] = true
 		}
 	}
 	for i := range f.Prims {
-		used[f.Srcs[i]] = used[f.Srcs[i]] || o.shapes[i]
+		used[f.Srcs[i]] = used[f.Srcs[i]] || o.shapes[i] || cuts(f, i) && told(diag.CodeSculptThinFeature, f.Paths[i])
 	}
 	var out []diag.Diagnostic
-	for i := range f.Prims {
-		cp := &f.Prims[i]
-		if (cp.Op != "subtract" && cp.Op != "intersect") || used[f.Srcs[i]] || empty[int(cp.Group)] {
-			continue
-		}
-		// The first copy speaks for all of them.
-		used[f.Srcs[i]] = true
-		line, col := scenesculpt.SculptFindField(data, f.Paths[i])
-		why, fix := "it misses the solid, or primitives after it fill what it cut", "move or grow the shape so it crosses the surface, or put it after the primitives it is to cut"
-		if cp.Op == "intersect" {
-			why, fix = "the solid lies inside it", "move or shrink the shape so the surface crosses it, or remove it"
+	warn := func(field, tag, op string) {
+		line, col := scenesculpt.SculptFindField(data, field)
+		why, fix := "it misses the solid, primitives after it fill what it cut, or it is too small for the mesh to show", "move or grow the shape so it crosses the surface, or put it after the primitives it is to cut"
+		if op == "intersect" {
+			why, fix = "the solid lies inside it, or primitives after it fill what it cut", "move or shrink the shape so the surface crosses it, put it after the primitives it is to cut, or remove it"
 		}
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -285,10 +405,26 @@ func (o *SculptOwnership) unusedCuts(file string, data []byte, f *sceneclothedit
 			File:     file,
 			Line:     line,
 			Column:   col,
-			Field:    f.Paths[i],
-			Message:  fmt.Sprintf("%s (op: %s) shapes no vertex of the mesh: %s", f.Tag(f.Paths[i]), cp.Op, why),
+			Field:    field,
+			Message:  fmt.Sprintf("%s (op: %s) shapes no vertex of the mesh: %s", tag, op, why),
 			Fix:      fix,
 		})
+	}
+	for gi := range f.Groups {
+		g := &f.Groups[gi]
+		if idle[int32(gi)] && !slices.ContainsFunc(g.Members, func(m int32) bool { return used[f.Srcs[m]] }) {
+			field := loaderr.Path("groups", gi)
+			warn(field, fmt.Sprintf("%s(%s)", field, g.Name), g.Op)
+		}
+	}
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if (cp.Op != "subtract" && cp.Op != "intersect") || used[f.Srcs[i]] || empty[int(cp.Group)] || idle[cp.Group] {
+			continue
+		}
+		// The first copy speaks for all of them.
+		used[f.Srcs[i]] = true
+		warn(f.Paths[i], f.Tag(f.Paths[i]), cp.Op)
 	}
 	return out
 }

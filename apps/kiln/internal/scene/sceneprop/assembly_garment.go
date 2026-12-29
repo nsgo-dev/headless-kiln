@@ -2,7 +2,9 @@ package sceneprop
 
 import (
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -21,11 +23,7 @@ func FilterModelMaterials(sc *sceneclothedit1.Scene, modelPath string, hidePatte
 	if sc == nil || sc.Built == nil || len(hidePatterns) == 0 {
 		return nil, nil
 	}
-	raw, err := os.ReadFile(modelPath)
-	if err != nil {
-		return nil, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
-	}
-	return FilterModelMaterialsBytes(sc, modelPath, raw, hidePatterns)
+	return FilterModelMaterialsFrom(sc, modelPath, os.ReadFile, hidePatterns)
 }
 
 // UnmatchedHide is the hideMaterials entries of an assembly part that match none of its model's materials.
@@ -65,12 +63,21 @@ func (u *UnmatchedHide) Diagnostics(file string, raw []byte, index int, part, mo
 	return ds
 }
 
-// FilterModelMaterialsBytes is FilterModelMaterials reading the glTF/GLB bytes from raw.
-func FilterModelMaterialsBytes(sc *sceneclothedit1.Scene, modelPath string, raw []byte, hidePatterns []string) (*UnmatchedHide, error) {
+// FilterModelMaterialsFrom is FilterModelMaterials reading the model, and the buffers a .gltf keeps in files beside it, with read.
+func FilterModelMaterialsFrom(sc *sceneclothedit1.Scene, modelPath string, read func(path string) ([]byte, error), hidePatterns []string) (*UnmatchedHide, error) {
 	if sc == nil || sc.Built == nil || len(hidePatterns) == 0 {
 		return nil, nil
 	}
-	doc, err := gltf.Load(raw, nil)
+	raw, err := read(modelPath)
+	if err != nil {
+		return nil, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
+	}
+	doc, err := gltf.Load(raw, func(uri string) ([]byte, error) {
+		if u, err := url.PathUnescape(uri); err == nil {
+			uri = u
+		}
+		return read(filepath.Join(filepath.Dir(modelPath), filepath.FromSlash(uri)))
+	})
 	if err != nil {
 		return nil, fmt.Errorf("hideMaterials parse %s: %w", modelPath, err)
 	}

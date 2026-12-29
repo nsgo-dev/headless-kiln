@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -111,10 +112,10 @@ func shareVertex(a, b [3]int32) bool {
 	return false
 }
 
-// SculptShapeFindings morphs sc, the surface of f without mesh modifiers, by each of shapes and returns what kiln sculpt reports of them. sc keeps no morph targets, so it still measures as the sculpt at rest.
-func SculptShapeFindings(ctx context.Context, file string, raw []byte, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, shapes []*scenestable.SculptShapeField) ([]diag.Diagnostic, error) {
+// SculptShapeFindings morphs sc, the surface of f without mesh modifiers, by each of shapes and returns the morphs and what kiln sculpt reports of them. sc keeps no morph targets, so it still measures as the sculpt at rest.
+func SculptShapeFindings(ctx context.Context, file string, raw []byte, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, shapes []*scenestable.SculptShapeField) (*scenestable.SculptMorphs, []diag.Diagnostic, error) {
 	if len(shapes) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	probe := *sc.Built.Drawables[0]
 	probe.Parts = slices.Clone(probe.Parts)
@@ -124,8 +125,20 @@ func SculptShapeFindings(ctx context.Context, file string, raw []byte, sc *scene
 	morphed.Built = &built
 	m, err := scenestable.MorphSculptCtx(ctx, &morphed, f, shapes, math3d.Mat4Identity(), raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	shapeCrossings(&morphed, m)
-	return scenesculpt.SculptShapeDiagnostics(file, raw, m.Shapes), nil
+	return m, scenesculpt.SculptShapeDiagnostics(file, raw, m.Shapes), nil
+}
+
+// UseSculptShapes tells own, the ownership of sc, which cuts m, the morphs of shapes over sc, brings to the surface (scenewrinkle.SculptOwnership.UseShapes). m is nil for a sculpt without shapes.
+func UseSculptShapes(ctx context.Context, own *scenewrinkle.SculptOwnership, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, shapes []*scenestable.SculptShapeField, m *scenestable.SculptMorphs, toWorld math3d.Mat4) error {
+	if m == nil {
+		return nil
+	}
+	fields := make([]*sceneclothedit2.SculptField, len(shapes))
+	for i, s := range shapes {
+		fields[i] = s.Field
+	}
+	return own.UseShapes(ctx, sc, f, fields, m.Targets, toWorld)
 }

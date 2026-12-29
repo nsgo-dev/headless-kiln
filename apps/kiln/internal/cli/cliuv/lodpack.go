@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -275,11 +276,23 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		// Stage 1: Mesh hygiene on LOD0 source geometry.
 		var repairSummary *lodpackRepairSummary
 		if repair {
+			// The repair would cut the triangles without area out of a closed surface, so those are joined with their neighbours before it.
+			clean, err := authornormal.CleanBuiltMesh(sc.Built, authornormal.MeshCleanOptions{
+				WeldLater:        authormeshchair.DefaultSeamWeldEpsilon,
+				UVEps:            authornormal.DefaultMeshCleanUVEps,
+				NormalAngleDeg:   180,
+				RemoveDegenerate: true,
+				MinArea:          authornormal.DefaultMeshCleanMinArea,
+			})
+			if err != nil {
+				return fmt.Errorf("mesh repair: %w", err)
+			}
 			rep, err := authorseamrepair.RepairBuiltSeams(sc.Built, authormeshchair.SeamRepairOptions{
 				Weld:            true,
 				WeldEpsilon:     authormeshchair.DefaultSeamWeldEpsilon,
 				KeepUVSeams:     true,
 				Clean:           true,
+				CleanAreaEps:    math.SmallestNonzeroFloat64,
 				FillHoles:       fillHoles,
 				MaxHoleEdges:    authormeshchair.DefaultSeamMaxHoleEdges,
 				RecalcNormals:   true,
@@ -294,7 +307,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			repairSummary = &lodpackRepairSummary{
 				Enabled:               true,
 				WeldedVertices:        rep.WeldedVertices,
-				DegenerateRemoved:     rep.DegenerateRemoved,
+				DegenerateRemoved:     clean.DegenerateRemoved + rep.DegenerateRemoved,
 				DuplicateFacesRemoved: rep.DuplicateFacesRemoved,
 				HolesFilled:           rep.HolesFilled,
 				FlippedFaces:          rep.FlippedFaces,

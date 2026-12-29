@@ -573,6 +573,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if b.Own, err = scenewrinkle.AnalyzeSculptOwnersCtx(ctx, sc, field, rep.Transform, raw); err != nil {
 		return nil, err
 	}
+	if err := UseSculptShapes(ctx, b.Own, sc, field, shapes, b.Morphs, rep.Transform); err != nil {
+		return nil, err
+	}
 	doc.Owners = b.Own.Owners
 	doc.Diagnostics = b.Own.Diagnostics(inPath, raw, field, doc.Diagnostics)
 	doc.SampledTriangles = rep.BeforeTriangles

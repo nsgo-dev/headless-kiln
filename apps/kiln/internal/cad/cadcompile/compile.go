@@ -2090,9 +2090,6 @@ func fmtBBox(b cadcore.BBox) string {
 	return fmt.Sprintf("[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g]", b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z)
 }
 
-// threadMinEdge is the shortest edge in metres an ISO thread keeps, a little over what kiln check tells apart from none.
-const threadMinEdge = 2.2e-5
-
 // buildISOThread builds a thread given by its nominal diameter, size, as an ISO metric thread; it returns nil and no error after reporting a diagnostic.
 func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, obj string) (*cadcore.PolyMesh, error) {
 	if pd.Radius.Set || pd.Turns.Set || pd.Depth.Set {
@@ -2124,5 +2121,5 @@ func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, 
 		return nil, nil
 	}
 	chamfer := pd.Chamfer == nil || *pd.Chamfer
-	return cadcore.ISOThread(cadcore.ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs, MinEdge: threadMinEdge / us})
+	return cadcore.ISOThread(cadcore.ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs, Metres: us})
 }

@@ -8,6 +8,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -134,7 +136,12 @@ func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions)
 		sm := p.sm
 		addSeamMetrics(&rep.Before, sm)
 		if opts.Weld {
-			welded, collapsed := weldSeamVertices(sm, opts.WeldEpsilon, opts.KeepUVSeams)
+			eps := opts.WeldEpsilon
+			if eps <= authormeshchair.DefaultSeamWeldEpsilon && closedOnGrid(sm) {
+				// There is no crack to weld, and joining corners this near each other could only pinch the surface.
+				eps = 0
+			}
+			welded, collapsed := weldSeamVertices(sm, eps, opts.KeepUVSeams)
 			rep.WeldedVertices += welded
 			rep.DegenerateRemoved += collapsed
 		}
@@ -194,6 +201,23 @@ func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions)
 		addSeamMetrics(&rep.After, sm)
 	}
 	return rep
+}
+
+// closedOnGrid reports whether sm is a closed surface with its vertices welded by place as kiln check welds them.
+func closedOnGrid(sm *authormeshchair.SeamMesh) bool {
+	ids := make(map[scenecore3.QuantVert]uint32, len(sm.Positions))
+	at := make([]uint32, len(sm.Positions))
+	for i, p := range sm.Positions {
+		q := scenecore5.QuantizeWorld(p)
+		id, ok := ids[q]
+		if !ok {
+			id = uint32(i)
+			ids[q] = id
+		}
+		at[i] = id
+	}
+	boundary, nonManifold := authormeshchair.CountEdges(sm.Tris, at)
+	return boundary == 0 && nonManifold == 0
 }
 
 // measureSeamMetrics counts edges with the vertices at one place taken as one, as kiln check does, so a UV or normal seam is no open edge.

@@ -178,6 +178,7 @@ func TestSculptCutUnused(t *testing.T) {
 	for _, c := range []struct {
 		name, prims, field string
 	}{
+		{"both mirrored halves miss", "  - {shape: sphere, op: subtract, pos: [0.4, 0, 0], radius: 0.05}\nmirror: x\n", "primitives[1]"},
 		{"misses", "  - {shape: sphere, op: subtract, pos: [2, 0, 0], radius: 0.1}\n", "primitives[1]"},
 		{"inside", "  - {shape: sphere, op: intersect, radius: 3}\n", "primitives[1]"},
 		{"filled", "  - {shape: sphere, op: subtract, pos: [0.2, 0, 0], radius: 0.05}\n  - {shape: sphere, pos: [0.2, 0, 0], radius: 0.12}\n", "primitives[1]"},
@@ -203,6 +204,56 @@ func TestSculptCutUnused(t *testing.T) {
 		if len(got) != 1 || got[0].Severity != diag.Warning || !strings.HasPrefix(got[0].Field, c.field) || got[0].Line != 6 || got[0].Fix == "" {
 			t.Errorf("%s: %+v, want one sculpt-cut-unused warning on %s, line 6", c.name, got, c.field)
 		}
+	}
+}
+
+// TestCutBetweenDecimatedVertices checks that a notch in the middle of a face counts as used on a mesh decimated to that face's corners, which are out of its reach, and that a cut beside the face still does not.
+func TestCutBetweenDecimatedVertices(t *testing.T) {
+	src := "version: 1\nname: o\nresolution: 32\nprimitives:\n  - {shape: box, size: [0.4, 0.4, 0.4]}\n  - {name: notch, shape: box, op: subtract, pos: [0, 0.2, 0], size: [0.1, 0.1, 0.1]}\n  - {name: stray, shape: box, op: subtract, pos: [2, 0.2, 0], size: [0.1, 0.1, 0.1]}\n"
+	f, _, _ := ownedSculpt(t, src)
+	face := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -0.2, Y: 0.2, Z: -0.2}, {X: -0.2, Y: 0.2, Z: 0.2}, {X: 0.2, Y: 0.2, Z: 0.2}, {X: 0.2, Y: 0.2, Z: -0.2}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+	sc := sceneclothedit2.WrapSculptAsScene("o", []scenemodel.Part{{Mesh: face, Material: f.BaseMaterial()}})
+	o, err := scenewrinkle.AnalyzeSculptOwners(sc, f, math3d.Mat4Identity(), []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range o.Diagnostics("o.sculpt.yaml", []byte(src), f, nil) {
+		if d.Code == diag.CodeSculptCutUnused {
+			got = append(got, d.Field)
+		}
+	}
+	if len(got) != 1 || !strings.HasPrefix(got[0], "primitives[2]") {
+		t.Errorf("sculpt-cut-unused on %v, want it on the stray cut alone", got)
+	}
+}
+
+// TestSculptCutUnusedByGroup checks that a subtract group that misses the solid is one warning on the group's line, with nothing on its members, and that one that cuts is none.
+func TestSculptCutUnusedByGroup(t *testing.T) {
+	src := func(x string) string {
+		return "version: 1\nname: o\nresolution: 32\ngroups:\n  - {name: bite, op: subtract}\nprimitives:\n  - {shape: sphere, radius: 0.2}\n  - {shape: sphere, group: bite, pos: [" + x + ", 0, 0], radius: 0.1}\n  - {shape: sphere, group: bite, op: subtract, pos: [" + x + ", 0.1, 0], radius: 0.05}\n"
+	}
+	f, _, o := ownedSculpt(t, src("2"))
+	ds := o.Diagnostics("o.sculpt.yaml", []byte(src("2")), f, nil)
+	if len(ds) != 1 || ds[0].Code != diag.CodeSculptCutUnused || ds[0].Field != "groups[0]" || ds[0].Line != 5 || !strings.Contains(ds[0].Message, "groups[0](bite)") {
+		t.Errorf("a group that misses: %+v, want one sculpt-cut-unused on its line", ds)
+	}
+	f, _, o = ownedSculpt(t, src("0.2"))
+	if ds := o.Diagnostics("o.sculpt.yaml", []byte(src("0.2")), f, nil); len(ds) != 0 {
+		t.Errorf("a group that cuts: %+v", ds)
+	}
+}
+
+// TestSculptCutUnusedTooThin leaves a cut the grid is too coarse for to its sculpt-thin-feature warning, which says how to make it show.
+func TestSculptCutUnusedTooThin(t *testing.T) {
+	src := "version: 1\nname: o\nresolution: 32\nprimitives:\n  - {shape: sphere, radius: 0.2}\n  - {shape: sphere, op: subtract, pos: [0.2, 0, 0], radius: 0.001, k: 0}\n"
+	f, _, o := ownedSculpt(t, src)
+	ds := o.Diagnostics("o.sculpt.yaml", []byte(src), f, sceneclothedit2.SculptThinDiagnostics("o.sculpt.yaml", []byte(src), f))
+	if len(ds) != 1 || ds[0].Code != diag.CodeSculptThinFeature || ds[0].Severity != diag.Warning {
+		t.Errorf("%+v, want only the sculpt-thin-feature warning", ds)
 	}
 }
 

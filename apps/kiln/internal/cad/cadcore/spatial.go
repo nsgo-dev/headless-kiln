@@ -293,24 +293,24 @@ type wallHit struct {
 	d float64
 }
 
+// facingCos is the least a face must turn towards a ray, or away from it, to end what the ray crosses rather than graze it.
+const facingCos = 0.2
+
 // wallAcrossCos is the cosine of the angle, about 25 degrees, within which two faces lie across a wall from each other rather than form a wedge. It is under the 30 degrees between an ISO thread's flank and its end.
 const wallAcrossCos = 0.9
 
-// wallAcross casts from surface point p along dir to the far side: with facing 1, through the material until it leaves by a face turned along dir; with facing -1, through the air until it reaches a face turned back against dir. Only such a face counts as the far side, not a grazing hit on a neighbouring bevel or corner face. The far side of a wall must also face within wallAcrossCos of the opposite way, since where two faces meet at an angle the material always thins to nothing at the edge, and must not be a face that p itself lies on.
-func (b *TriBVH) wallAcross(p, dir Vec3, facing float64) (float64, bool) {
+// wallAcross casts from surface point p along dir to the far side: with facing 1, through the material until it leaves by a face turned along dir; with facing -1, through the air until it reaches a face turned back against dir. Only such a face counts as the far side, not a grazing hit on a neighbouring bevel or corner face, and through the material not a face that p itself lies on. across is whether the two sides lie across from each other, within wallAcrossCos: where they meet at an angle the material always thins to nothing at the edge, so it is no wall however thin it measures.
+func (b *TriBVH) wallAcross(p, dir Vec3, facing float64) (dist float64, across, ok bool) {
 	eps := math.Max(b.nodes[0].bounds.Size().Len()*1e-7, 1e-9)
 	h := b.Raycast(p.Add(dir.Scale(eps)), dir, eps, math.Inf(1))
-	least := 0.2
-	if facing > 0 {
-		least = wallAcrossCos
-	}
-	if !h.Hit || h.Normal.Dot(dir)*facing <= least {
-		return 0, false
+	turned := h.Normal.Dot(dir) * facing
+	if !h.Hit || turned <= facingCos {
+		return 0, false, false
 	}
 	if v := b.tris[h.TriIndex].V; facing > 0 && p.Sub(closestOnTri(p, v[0], v[1], v[2])).LenSq() <= eps*eps {
-		return 0, false
+		return 0, false, false
 	}
-	return h.Dist + eps, true
+	return h.Dist + eps, turned > wallAcrossCos, true
 }
 
 func WallThicknessBVH(b *TriBVH, thin float64) WallThicknessReport {
@@ -319,7 +319,7 @@ func WallThicknessBVH(b *TriBVH, thin float64) WallThicknessReport {
 	}
 	var hits []wallHit
 	for _, s := range wallSamples(b) {
-		if d, ok := b.wallAcross(s.p, s.n.Neg(), 1); ok {
+		if d, across, ok := b.wallAcross(s.p, s.n.Neg(), 1); ok && across {
 			hits = append(hits, wallHit{s, d})
 		}
 	}

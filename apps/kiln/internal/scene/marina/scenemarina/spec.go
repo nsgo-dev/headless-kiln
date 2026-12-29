@@ -203,7 +203,7 @@ var SculptNotes = map[string]formspec.Note{
 	"AssemblyPart.material":         {Doc: "materials name or preset"},
 	"AssemblyPart.bakePBR":          {Doc: "bake the material into textures"},
 	"AssemblyPart.texSize":          {Doc: "atlas px at tileSize 0, power of two 64..4096"},
-	"AssemblyPart.hideMaterials":    {Doc: "model only: material name globs to drop"},
+	"AssemblyPart.hideMaterials":    {Doc: "model only: parts of the material names to drop"},
 	"AssemblyPart.conformTo":        {Doc: "earlier part whose surface this one is pushed out of"},
 	"AssemblyPart.conformOffset":    {Doc: ">=0 clearance; needs conformTo"},
 	"AssemblyPart.transferSkinFrom": {Doc: "earlier rigged part to copy skin weights from; not with attachTo"},

@@ -172,6 +172,20 @@ func TestPrintSmallHoleAndPin(t *testing.T) {
 	}
 }
 
+// TestPrintPinOfFewSides measures pins of three and five sides, no two of which lie across from each other as the sides of a wall do: they are pins all the same.
+func TestPrintPinOfFewSides(t *testing.T) {
+	for _, sides := range []int{3, 5} {
+		m, err := Cylinder(0.0002, 0.01, sides)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := analyze(t, m, fdm(t), "+y").Parts[0]
+		if p.Pin == nil || p.Pin.Size > 0.0004 {
+			t.Errorf("%d sides: pin %+v, want one at most 0.4 mm thick", sides, p.Pin)
+		}
+	}
+}
+
 func TestPrintBuildVolume(t *testing.T) {
 	proc := fdm(t)
 	fits := analyze(t, mustBoxAt(t, 0.2, 0.1, 0.24, Vec3{0, 0.05, 0}), proc, "+y")
