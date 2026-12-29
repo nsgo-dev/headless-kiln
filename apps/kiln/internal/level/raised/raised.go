@@ -13,8 +13,11 @@ const floorShare = 0.05
 // edgeShare is how much of a surface's edge must fall straight to a lower floor, and not run into a slope too steep to walk, for the surface to count as raised. A landscape's steep slopes are here and there narrower than a grid cell, which must not drop the plateau above them.
 const edgeShare = 0.05
 
-// pitDepth is how far in metres, an agent's height, a floor less than half as large as a surface must lie below it for the surface to count as raised over it. A shallower one is a pool, a canal or a trench in a surface that is itself the floor, however many of them there are; a larger one is a room between low walls.
-const pitDepth = 1.8
+// pitDepth, an agent's height in metres, and pitShare tell a pit in a floor from a room between low walls, which have the same shape: a floor less than pitShare as large as the surface around it and less than pitDepth below it is a pool, a canal or a trench in a surface that is itself the floor, however many of them there are. The four pools of an arena are each a third of its ground, and the rooms of a dungeon together half its solid walls or more.
+const (
+	pitDepth = 1.8
+	pitShare = 0.4
+)
 
 // Surfaces are a level's walkable surfaces on a grid, by index: within one, neighbouring cells can be walked between.
 type Surfaces struct {
@@ -73,9 +76,12 @@ func (s *Surfaces) Under() []int {
 	return under
 }
 
-// recess reports whether surface b, which a stands above, is a recess of a rather than the floor a stands on: less than half as large, and less than pitDepth below a or mostly below other surfaces, which is the inside of a solid the level's floor runs through, or a cellar.
+// recess reports whether surface b, which a stands above, is a recess of a rather than the floor a stands on: a pit, as pitDepth has it, or less than half as large and mostly below other surfaces, which is the inside of a solid the level's floor runs through, or a cellar.
 func (s *Surfaces) recess(b, a int) bool {
-	return 2*s.Area[b] < s.Area[a] && (s.Mean[a]-s.Mean[b] < pitDepth || s.Covered != nil && 2*s.Covered[b] > s.Area[b])
+	if float64(s.Area[b]) < pitShare*float64(s.Area[a]) && s.Mean[a]-s.Mean[b] < pitDepth {
+		return true
+	}
+	return s.Covered != nil && 2*s.Covered[b] > s.Area[b] && 2*s.Area[b] < s.Area[a]
 }
 
 // Cell is a walkable cell of a level's grid: its column, its height and the surface it is part of.

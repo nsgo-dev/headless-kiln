@@ -1,6 +1,7 @@
 package raised_test
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -131,9 +132,15 @@ func TestArenaFloorIsAroundItsPools(t *testing.T) {
 	}
 }
 
-// TestDungeonFloorIsItsRooms holds the tools that walk a level to the rooms of a dungeon without a roof, whose walls are one solid block with a top larger than all rooms together: nobody patrols or watches from it, and no camera covers it.
+// TestDungeonFloorIsItsRooms holds the tools that walk a level to the rooms of a dungeon without a roof, whose walls are one solid block with a top larger than all rooms together: nobody patrols or watches from it, and no camera covers it, though the walls be lower than an agent.
 func TestDungeonFloorIsItsRooms(t *testing.T) {
-	sc, _, err := scenespline.BuildDungeon(scenespline.DungeonSpec{Rooms: 4, Width: 16, Depth: 16, Seed: 5})
+	for _, height := range []float64{3, 1.5} {
+		t.Run(fmt.Sprintf("walls %g m high", height), func(t *testing.T) { dungeonFloorIsItsRooms(t, height) })
+	}
+}
+
+func dungeonFloorIsItsRooms(t *testing.T, height float64) {
+	sc, _, err := scenespline.BuildDungeon(scenespline.DungeonSpec{Rooms: 4, Width: 16, Depth: 16, Seed: 5, Height: height})
 	if err != nil {
 		t.Fatal(err)
 	}
