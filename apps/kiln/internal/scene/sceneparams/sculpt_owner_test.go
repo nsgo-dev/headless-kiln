@@ -172,6 +172,40 @@ primitives:
 	}
 }
 
+// TestSculptCutUnused checks that a subtract that misses the solid or is filled again, and an intersect the solid lies inside, are each a sculpt-cut-unused warning on their line, once for all copies of a repeated one, and that a cut that shapes any vertex, in any copy, is none.
+func TestSculptCutUnused(t *testing.T) {
+	ball := "version: 1\nname: o\nresolution: 32\nprimitives:\n  - {shape: sphere, radius: 0.2}\n"
+	for _, c := range []struct {
+		name, prims, field string
+	}{
+		{"misses", "  - {shape: sphere, op: subtract, pos: [2, 0, 0], radius: 0.1}\n", "primitives[1]"},
+		{"inside", "  - {shape: sphere, op: intersect, radius: 3}\n", "primitives[1]"},
+		{"filled", "  - {shape: sphere, op: subtract, pos: [0.2, 0, 0], radius: 0.05}\n  - {shape: sphere, pos: [0.2, 0, 0], radius: 0.12}\n", "primitives[1]"},
+		{"every copy misses", "  - {shape: sphere, op: subtract, pos: [2, 0, 0], radius: 0.1, repeat: {count: 3, offset: [1, 0, 0]}}\n", "primitives[1]"},
+		{"cuts", "  - {shape: sphere, op: subtract, pos: [0.2, 0, 0], radius: 0.1}\n", ""},
+		{"trims", "  - {shape: box, op: intersect, size: [0.3, 1, 1]}\n", ""},
+		{"one copy cuts", "  - {shape: sphere, op: subtract, pos: [0.2, 0, 0], radius: 0.1, repeat: {count: 3, offset: [1, 0, 0]}}\n", ""},
+	} {
+		src := ball + c.prims
+		f, _, o := ownedSculpt(t, src)
+		var got []diag.Diagnostic
+		for _, d := range o.Diagnostics("o.sculpt.yaml", []byte(src), f, nil) {
+			if d.Code == diag.CodeSculptCutUnused {
+				got = append(got, d)
+			}
+		}
+		if c.field == "" {
+			if len(got) != 0 {
+				t.Errorf("%s: %+v, want no warning", c.name, got)
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Severity != diag.Warning || !strings.HasPrefix(got[0].Field, c.field) || got[0].Line != 6 || got[0].Fix == "" {
+			t.Errorf("%s: %+v, want one sculpt-cut-unused warning on %s, line 6", c.name, got, c.field)
+		}
+	}
+}
+
 // TestSculptNames checks that a primitive's name follows its path in diagnostics and reports, that a repeat's copies are named name#j, and that a name of the wrong form or a duplicate is an error on its line.
 func TestSculptNames(t *testing.T) {
 	src := `version: 1

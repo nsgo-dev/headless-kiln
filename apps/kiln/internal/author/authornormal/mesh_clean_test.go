@@ -620,3 +620,32 @@ func TestMeshCleanFixNaNAndTangents(t *testing.T) {
 		t.Fatalf("defaults changed tangents: %+v %v", rep, err)
 	}
 }
+
+// TestMeshCleanWeldMovesWholePlaces welds two places 6 µm apart that a smooth face shares, where a hard edge keeps other vertices at one of them apart: those must move along, or the weld tears the hard edge open.
+func TestMeshCleanWeldMovesWholePlaces(t *testing.T) {
+	up, side := math3d.Vec3{Y: 1}, math3d.Vec3{Z: 1}
+	a, b := math3d.Vec3{X: 1}, math3d.Vec3{X: 1.000006}
+	top := []math3d.Vec3{a, {X: 0.5, Z: -1}, {}, b, {X: 1.5, Z: -1}, {X: 0.5, Z: -1}}
+	front := []math3d.Vec3{b, {X: 1, Y: -1}, {X: 2, Y: -1}}
+	m := render3d.Mesh{Positions: append(top, front...), Normals: []math3d.Vec3{up, up, up, up, up, up, side, side, side}, Indices: []uint32{0, 1, 2, 3, 4, 5, 6, 7, 8}}
+	built := mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: m})
+	if _, err := CleanBuiltMesh(built, DefaultMeshCleanOptions()); err != nil {
+		t.Fatal(err)
+	}
+	got := built.Drawables[0].Parts[0].Mesh
+	near := 0
+	for _, p := range got.Positions {
+		if p == b {
+			t.Errorf("a vertex stayed at %v, off the place it was welded to", p)
+		}
+		if p == a {
+			near++
+		}
+	}
+	if near != 2 || len(got.Indices) != 9 {
+		t.Errorf("%d vertices at the welded place and %d indices, want one for each side of the hard edge and 9", near, len(got.Indices))
+	}
+	if m.Positions[3] != b {
+		t.Error("the caller's own positions changed")
+	}
+}

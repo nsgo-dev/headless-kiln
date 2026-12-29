@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -26,6 +28,8 @@ type SculptOwnership struct {
 	Fragments []scenesculpt.SculptFragment
 	// owner is each vertex's owning primitive, per part, -1 for none.
 	owner [][]int32
+	// shapes is, per primitive, whether it has any shape weight at some vertex.
+	shapes []bool
 }
 
 // AnalyzeSculptOwners finds, on the final mesh of sc (a sculpt built by WrapSculptAsScene or BuildSculptShellScene, toWorld the transform its mesh modifiers applied), the primitive owning each vertex, every vertex blending on the field of the surface it came from, and the pieces of the main solid's surface: triangles connected through vertices welded by position, sorted by size, each piece but the largest a fragment owned by the primitive with the most weight at its centroid. data is the sculpt file, for the primitives' lines.
@@ -51,11 +55,15 @@ func AnalyzeSculptOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *s
 	if !ok {
 		return nil, errors.New("sculpt owners: the mesh transform is not invertible")
 	}
-	owner, err := sculptVertexOwnersCtx(ctx, sc, f, inv, scenesculpt.SculptOwnerPrimitive)
+	shapes := make([]atomic.Bool, len(f.Prims))
+	owner, err := sculptVertexOwnersCtx(ctx, sc, f, inv, scenesculpt.SculptOwnerPrimitive, shapes)
 	if err != nil {
 		return nil, err
 	}
-	o := &SculptOwnership{owner: owner}
+	o := &SculptOwnership{owner: owner, shapes: make([]bool, len(f.Prims))}
+	for i := range shapes {
+		o.shapes[i] = shapes[i].Load()
+	}
 	counts := make([]int, len(f.Prims))
 	total := 0
 	for _, part := range o.owner {
@@ -84,13 +92,13 @@ func AnalyzeSculptOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *s
 	return o, nil
 }
 
-// sculptVertexOwners is the owner of every vertex of every part of sc in the view by: the primitive with the largest shape weight (shapeBlend), its group (-1 for none), the material with the most colour weight, as PaintSculpt assigns materials, or the bone with the most skin weight, as SkinSculpt binds them (-1 without bones). Ties go to the lower index.
+// sculptVertexOwners is the owner of every vertex of every part of sc in the view by: the primitive with the largest shape weight (shapeBlend), its group (-1 for none), the material with the most colour weight, as PaintSculpt assigns materials, or the bone with the most skin weight, as SkinSculpt binds them (-1 without bones). Ties go to the lower index. In the view by primitive, shapes, when not nil, gets true for each primitive with any shape weight at a vertex.
 func sculptVertexOwners(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, inv math3d.Mat4, by string) [][]int32 {
-	out, _ := sculptVertexOwnersCtx(context.Background(), sc, f, inv, by)
+	out, _ := sculptVertexOwnersCtx(context.Background(), sc, f, inv, by, nil)
 	return out
 }
 
-func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, inv math3d.Mat4, by string) ([][]int32, error) {
+func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, inv math3d.Mat4, by string, shapes []atomic.Bool) ([][]int32, error) {
 	d := sc.Built.Drawables[0]
 	out := make([][]int32, len(d.Parts))
 	for pi := range d.Parts {
@@ -126,6 +134,11 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 					}
 				default:
 					sf.ShapeBlend(x, y, z, w)
+					for i := range shapes {
+						if w[i] > 0 && !shapes[i].Load() {
+							shapes[i].Store(true)
+						}
+					}
 					i := scenesculpt.Argmax(w)
 					switch {
 					case i < 0 || w[i] <= 0:
@@ -145,7 +158,7 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 	return out, nil
 }
 
-// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
+// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, a sculpt-cut-unused warning for every subtract or intersect none of whose copies shapes a vertex, and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
 func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedit2.SculptField, ds []diag.Diagnostic) []diag.Diagnostic {
 	fragmented := map[int]bool{}
 	// crumbs counts the fragments of each authored primitive, over its repeated copies, and firstCrumb is its largest one, since a tip note is reported once per authored primitive.
@@ -237,7 +250,47 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedi
 			Fix:      "nothing, if it only fills the inside; otherwise move or grow it until it reaches the surface",
 		})
 	}
-	return ds
+	return append(ds, o.unusedCuts(file, data, f, ds)...)
+}
+
+// unusedCuts warns of each authored subtract and intersect that, in all its repeated copies, shapes no vertex of the mesh. One in a group whose shell ds, the findings so far, says is empty is left out: it cut away what it would have shaped.
+func (o *SculptOwnership) unusedCuts(file string, data []byte, f *sceneclothedit2.SculptField, ds []diag.Diagnostic) []diag.Diagnostic {
+	used := map[int]bool{}
+	empty := map[int]bool{}
+	for _, s := range f.Shells {
+		if slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == diag.CodeSculptShellEmpty && d.Field == s.Path }) {
+			empty[s.Group] = true
+		}
+	}
+	for i := range f.Prims {
+		used[f.Srcs[i]] = used[f.Srcs[i]] || o.shapes[i]
+	}
+	var out []diag.Diagnostic
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if (cp.Op != "subtract" && cp.Op != "intersect") || used[f.Srcs[i]] || empty[int(cp.Group)] {
+			continue
+		}
+		// The first copy speaks for all of them.
+		used[f.Srcs[i]] = true
+		line, col := scenesculpt.SculptFindField(data, f.Paths[i])
+		why, fix := "it misses the solid, or primitives after it fill what it cut", "move or grow the shape so it crosses the surface, or put it after the primitives it is to cut"
+		if cp.Op == "intersect" {
+			why, fix = "the solid lies inside it", "move or shrink the shape so the surface crosses it, or remove it"
+		}
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptCutUnused,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    f.Paths[i],
+			Message:  fmt.Sprintf("%s (op: %s) shapes no vertex of the mesh: %s", f.Tag(f.Paths[i]), cp.Op, why),
+			Fix:      fix,
+		})
+	}
+	return out
 }
 
 // View is the owner of every vertex of sc, per part, in the view by (SculptOwnerPrimitive, SculptOwnerGroup, SculptOwnerMaterial or SculptOwnerBone), and a legend of the owners holding at least one vertex in id order, without the screen positions only a camera gives: the primitive's index in the expanded list, the group's, the material's (0 the document's own) or the bone's, -1 for vertices of no group or no bone.

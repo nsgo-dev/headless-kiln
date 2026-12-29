@@ -35,6 +35,8 @@ type CompiledPart struct {
 	Bounds   cadcore.BBox
 	Topology cadcore.TopologyReport
 	Span     cadcore.Span
+	// Shelled is whether one of the part's own ops is a shell.
+	Shelled bool
 }
 
 // CompiledAssembly is the complete compiled output of a *.cad.yaml document.
@@ -469,7 +471,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		localOps, worldOps = pd.Ops[:k], pd.Ops[k:]
 	}
 	if len(localOps) > 0 {
-		if !c.applyOps(items, localOps, 0, vars, scope, matName, fullName, depth) {
+		if !c.applyOps(items, localOps, 0, false, vars, scope, matName, fullName, depth) {
 			return nil
 		}
 	}
@@ -493,7 +495,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 
 	// 3. Ops in the world frame run on the placed part, before it is repeated.
 	if len(worldOps) > 0 {
-		if !c.applyOps(items, worldOps, len(localOps), vars, scope, matName, fullName, depth) {
+		if !c.applyOps(items, worldOps, len(localOps), true, vars, scope, matName, fullName, depth) {
 			return nil
 		}
 	}
@@ -1514,7 +1516,7 @@ func (c *compiler) evalEdgeSelector(d cadcore.EdgeSelectorDecl, defaultKind stri
 	minAng, ok1 := c.evalOpt(d.MinAngleDeg, 0, vars, field+".minAngleDeg", obj)
 	maxAng, ok2 := c.evalOpt(d.MaxAngleDeg, 0, vars, field+".maxAngleDeg", obj)
 	reg, ok3 := c.evalRegion(d.Region, vars, field+".region", obj)
-	if !ok1 || !ok2 || !ok3 {
+	if !ok1 || !ok2 || !ok3 || !c.checkOptMaterial(d.Material, d.Span, field+".material", obj) {
 		return cadcore.EdgeSelector{}, false
 	}
 	kind := d.Kind
@@ -1559,7 +1561,7 @@ func (c *compiler) evalFaceSelector(d cadcore.FaceSelectorDecl, defaultKind stri
 		hasNorm = true
 	}
 	reg, ok := c.evalRegion(d.Region, vars, field+".region", obj)
-	if !ok {
+	if !ok || !c.checkOptMaterial(d.Material, d.Span, field+".material", obj) {
 		return cadcore.FaceSelector{}, false
 	}
 	kind := d.Kind
@@ -1578,8 +1580,8 @@ func (c *compiler) evalFaceSelector(d cadcore.FaceSelectorDecl, defaultKind stri
 	}, true
 }
 
-// applyOps runs ops in order; first is the index of ops[0] in the part's ops list, for diagnostics.
-func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat, obj string, depth int) bool {
+// applyOps runs ops in order; first is the index of ops[0] in the part's ops list and world whether the part is placed already, for diagnostics.
+func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, world bool, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat, obj string, depth int) bool {
 	for oi, op := range ops {
 		opField := fmt.Sprintf("ops[%d]", first+oi)
 		switch op.Op {
@@ -1621,7 +1623,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 				case br.Width < w*(1-1e-9):
 					c.warn(diag.CodeCADBevelClamped, op.Width.Span, opField+".width", items[i].Name,
 						fmt.Sprintf("bevel on part %q asked for width %.6g but applied %.6g, the most its %d edges allow before a face folds", items[i].Name, w, br.Width, br.Edges),
-						fmt.Sprintf("use width: %.4g or less, or select fewer short edges; clamp: false applies the full width and may fold faces", br.Width))
+						fmt.Sprintf("use width: %.4g or less, or select fewer short edges; clamp: false applies the full width and may fold faces", cadcore.FloorDigits(br.Width, 4)))
 				}
 				items[i].Mesh = res
 			}
@@ -1643,6 +1645,12 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					return false
 				}
 			}
+			if hasOpen {
+				c.warnNoFaces("shell", items, openSel, op.OpenFaces, op.Span, opField+".openFaces", obj, "opens nothing")
+			}
+			if op.OpenTop {
+				c.warnNoFaces("shell", items, cadcore.FaceSelector{Kind: "top"}, cadcore.FaceSelectorDecl{}, op.Span, opField+".openTop", obj, "opens nothing")
+			}
 			for i := range items {
 				res, err := cadcore.Shell(items[i].Mesh, cadcore.ShellOptions{
 					Thickness:     th,
@@ -1659,7 +1667,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 						fix = fmt.Sprintf("use thickness: %.3g or less", fold.MaxThickness)
 					}
 					c.err(diag.CodeCADGeometry, op.Thickness.Span, opField+".thickness", items[i].Name,
-						fmt.Sprintf("shell on part %q with thickness %g %s passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs): the wall is thicker than the part there", items[i].Name, th, units, fold.At.X, fold.At.Y, fold.At.Z, units, fold.Crossings),
+						fmt.Sprintf("shell on part %q with thickness %g %s passes through itself near [%.4g, %.4g, %.4g] %s (%s): the wall is thicker than the part there", items[i].Name, th, units, fold.At.X, fold.At.Y, fold.At.Z, units, fold.How()),
 						fix)
 					return false
 				}
@@ -1667,7 +1675,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check shell thickness and openFaces")
 					return false
 				}
-				items[i].Mesh = res
+				items[i].Mesh, items[i].Shelled = res, true
 			}
 
 		case "inset":
@@ -1681,6 +1689,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 				!c.checkOptMaterial(op.SideMaterial, op.Span, opField+".sideMaterial", obj) {
 				return false
 			}
+			c.warnNoFaces("inset", items, sel, op.Faces, op.Span, opField+".faces", obj, "changes nothing")
 			for i := range items {
 				res, err := cadcore.Inset(items[i].Mesh, cadcore.InsetOptions{
 					Faces:        sel,
@@ -1707,6 +1716,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 				!c.checkOptMaterial(op.SideMaterial, op.Span, opField+".sideMaterial", obj) {
 				return false
 			}
+			c.warnNoFaces("extrude", items, sel, op.Faces, op.Span, opField+".faces", obj, "changes nothing")
 			for i := range items {
 				res, err := cadcore.Extrude(items[i].Mesh, cadcore.ExtrudeOptions{
 					Faces:        sel,
@@ -1973,7 +1983,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 						missed = true
 						c.warn(diag.CodeCADNoEffect, tp.Span, fmt.Sprintf("%s.parts[%d]", opField, ti), items[i].Name,
 							fmt.Sprintf("%s tool %q does not reach part %q: the tool spans %s and the part %s", op.Op, tp.Name, items[i].Name, c.fmtBBox(tp.Mesh.Bounds()), c.fmtBBox(partBounds)),
-							"tools sit in the part's local space, before the part's own rot, move, on and align: place the tool relative to the part's origin, align it to self, or set frame: world on the op")
+							toolFrameFix(world, "place the tool relative to the part's origin, align it to self, or set frame: world on the op", "place the tool where the part ends up, or align it to self"))
 					}
 				}
 				res, err := cadcore.BooleanBatch(items[i].Mesh, toolMeshes, boolOp)
@@ -1990,7 +2000,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					if math.Abs(before-after) <= 1e-9*math.Max(1, math.Abs(before)) {
 						c.warn(diag.CodeCADNoEffect, op.Span, opField, items[i].Name,
 							fmt.Sprintf("subtract removed nothing from part %q: its tools touch the part without cutting into it", items[i].Name),
-							"tools sit in the part's local space, before its rot, move, on and align: make each tool overlap the part")
+							toolFrameFix(world, "make each tool overlap the part", "make each tool overlap the part"))
 					}
 				}
 				items[i].Mesh = res
@@ -2020,6 +2030,21 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 	return true
 }
 
+// warnNoFaces reports an op whose face selector sel, written as decl or at the op when it has none, matches no face of any of items, the part named obj, so that the op does effect.
+func (c *compiler) warnNoFaces(op string, items []CompiledPart, sel cadcore.FaceSelector, decl cadcore.FaceSelectorDecl, at cadcore.Span, field, obj, effect string) {
+	if slices.ContainsFunc(items, func(it CompiledPart) bool { return len(it.Mesh.SelectFaces(sel)) > 0 }) {
+		return
+	}
+	if len(items) == 1 {
+		obj = items[0].Name
+	}
+	if decl.Set {
+		at = decl.Span
+	}
+	c.warn(diag.CodeCADNoEffect, at, field, obj, fmt.Sprintf("%s on part %q matches no face, so it %s", op, obj, effect),
+		"widen the face selector or its region, or select faces the part has: a material or tag selects only the faces that carry it")
+}
+
 // selfIntersectFix names the usual cause of a fold for the op that made it.
 func selfIntersectFix(op string) string {
 	switch op {
@@ -2041,6 +2066,14 @@ func selfIntersectFix(op string) string {
 	return "check the op's dimensions against the part's geometry"
 }
 
+// toolFrameFix says which space a boolean's tools sit in, that of the placed part when world is set, before local or placed, what to do about a tool that misses.
+func toolFrameFix(world bool, local, placed string) string {
+	if world {
+		return "tools of a frame: world op, and of every op after one, sit in the space the part is placed in, after its rot, move, on and align: " + placed
+	}
+	return "tools sit in the part's local space, before the part's own rot, move, on and align: " + local
+}
+
 // buildTools builds an op's tool parts in item's local space, where self is the item's current bounds.
 func (c *compiler) buildTools(op cadcore.OpDecl, item CompiledPart, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat string, depth int) ([]CompiledPart, bool) {
 	toolScope := make(map[string]cadcore.BBox, len(scope)+1)
@@ -2057,6 +2090,9 @@ func fmtBBox(b cadcore.BBox) string {
 	return fmt.Sprintf("[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g]", b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z)
 }
 
+// threadMinEdge is the shortest edge in metres an ISO thread keeps, a little over what kiln check tells apart from none.
+const threadMinEdge = 2.2e-5
+
 // buildISOThread builds a thread given by its nominal diameter, size, as an ISO metric thread; it returns nil and no error after reporting a diagnostic.
 func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, obj string) (*cadcore.PolyMesh, error) {
 	if pd.Radius.Set || pd.Turns.Set || pd.Depth.Set {
@@ -2067,13 +2103,13 @@ func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, 
 	if !ok {
 		return nil, nil
 	}
+	us, _ := cadcore.UnitScale(c.doc.Units)
 	var pitch float64
 	if pd.Pitch.Set {
 		if pitch, ok = c.eval(pd.Pitch, vars, "pitch", obj); !ok {
 			return nil, nil
 		}
 	} else {
-		us, _ := cadcore.UnitScale(c.doc.Units)
 		mm := d * us * 1000
 		p, listed := cadcore.ISOCoarsePitch(mm)
 		if !listed {
@@ -2088,5 +2124,5 @@ func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, 
 		return nil, nil
 	}
 	chamfer := pd.Chamfer == nil || *pd.Chamfer
-	return cadcore.ISOThread(cadcore.ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs})
+	return cadcore.ISOThread(cadcore.ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs, MinEdge: threadMinEdge / us})
 }

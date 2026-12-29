@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -11,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenefactory"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
@@ -170,10 +172,11 @@ type CompiledSculpt struct {
 	Raw        []byte
 	Shells     []scenesculpt.SculptShellInfo
 	Extraction scenesculpt.SculptExtraction
+	Shapes     []*scenestable.SculptShapeField
 }
 
 // SculptBuildFindings returns ds with what kiln sculpt reports on the field and its surface:
-// thin features, colour blends, groups, detail layers, shells, sharp edges, paint, skin and ownership.
+// thin features, colour blends, groups, detail layers, shells, sharp edges, paint, skin, shapes and ownership.
 func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -203,6 +206,11 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 			ds = append(ds, d)
 		}
 	}
+	shapes, err := authorbuild.SculptShapeFindings(ctx, path, raw, cs.Scene, f, cs.Shapes)
+	if err != nil {
+		return ds, err
+	}
+	ds = append(ds, shapes...)
 	own, err := scenewrinkle.AnalyzeSculptOwnersCtx(ctx, cs.Scene, f, toWorld, raw)
 	if err != nil {
 		return ds, err

@@ -59,10 +59,12 @@ type WallThicknessReport struct {
 
 // PartCraftsmanship summarizes geometric craftsmanship metrics for one part.
 type PartCraftsmanship struct {
-	Name            string              `json:"name"`
-	WallThickness   WallThicknessReport `json:"wallThickness"`
-	MidSectionArea  float64             `json:"midSectionArea"`
-	MidSectionLoops int                 `json:"midSectionLoops"`
+	Name          string              `json:"name"`
+	WallThickness WallThicknessReport `json:"wallThickness"`
+	// Shelled is whether a shell op made the part's walls, so its thickness is the number to change.
+	Shelled         bool    `json:"-"`
+	MidSectionArea  float64 `json:"midSectionArea"`
+	MidSectionLoops int     `json:"midSectionLoops"`
 }
 
 // CraftsmanshipReport holds assembly-wide contact graph and per-part craftsmanship metrics.
@@ -429,6 +431,10 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 	}
 	for _, p := range rep.Parts {
 		if p.WallThickness.Samples > 0 && p.WallThickness.Min < o.MinWallThreshold {
+			fix := fmt.Sprintf("thicken the part near %s, where it is thinnest, to at least %s", FormatPoint(p.WallThickness.MinAt, o.Units), FormatLength(o.MinWallThreshold, o.Units))
+			if p.Shelled {
+				fix += ", or increase its shell op's thickness"
+			}
 			ds = append(ds, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeCADGeometry,
@@ -436,7 +442,7 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 				File:     file,
 				Object:   p.Name,
 				Message:  fmt.Sprintf("part %q has thin wall (min=%s, median=%s, threshold=%s)", p.Name, FormatLength(p.WallThickness.Min, o.Units), FormatLength(p.WallThickness.Median, o.Units), FormatLength(o.MinWallThreshold, o.Units)),
-				Fix:      "increase shell thickness or part dimensions",
+				Fix:      fix,
 			})
 		}
 	}

@@ -256,6 +256,7 @@ const (
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptFragment            = "sculpt-fragment"
 	CodeSculptPrimitiveBuried     = "sculpt-primitive-buried"
+	CodeSculptCutUnused           = "sculpt-cut-unused"
 	CodeSculptSharpUnused         = "sculpt-sharp-unused"
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
@@ -268,6 +269,9 @@ const (
 
 	// lip sync
 	CodeLipUnreadText = "lip-unread-text"
+
+	// assembly
+	CodeAssemblyHideUnmatched = "assembly-hide-unmatched"
 
 	// shape key sets
 	CodeShapeSetMissing   = "shape-set-missing"

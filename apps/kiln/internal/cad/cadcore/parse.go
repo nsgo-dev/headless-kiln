@@ -328,6 +328,8 @@ type OpDecl struct {
 	Span Span
 	// World places the part before this op, so this op and every later one run in the space the part is placed in.
 	World bool
+	// localAt is the value of a frame: local the op writes out, which is an error after an op with World set.
+	localAt *yaml.Node
 
 	// bevel
 	Edges    EdgeSelectorDecl
@@ -1734,8 +1736,13 @@ func (p *yamlParser) parseOps(n *yaml.Node, field string) []OpDecl {
 		return nil
 	}
 	out := make([]OpDecl, 0, len(n.Content))
+	world := false
 	for i, elem := range n.Content {
 		if op, ok := p.parseOp(elem, loaderr.Join(field, i)); ok {
+			if world && op.localAt != nil {
+				p.schemaErr(op.localAt, loaderr.Join(field, i, "frame"), "an op after a frame: world op cannot run in the local frame: the part is already placed", "move this op above the first frame: world op, or drop frame: local and give it the placed part's coordinates")
+			}
+			world = world || op.World
 			out = append(out, op)
 		}
 	}
@@ -1840,6 +1847,7 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 				case "world":
 					op.World = true
 				case "local":
+					op.localAt = vn
 				default:
 					p.schemaErr(vn, kf, fmt.Sprintf("frame must be local or world, got %q", f), "")
 				}

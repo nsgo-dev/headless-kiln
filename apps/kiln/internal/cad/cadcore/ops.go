@@ -15,7 +15,7 @@ type ShellOptions struct {
 	InnerMaterial string       // optional material for inner wall faces
 }
 
-// ShellFoldError reports a shell whose inner wall passes through itself or the outer wall even after Shell resolved the folds of narrow corners, as when the wall is thicker than half the part. MaxThickness is the thickest wall of the same sign, found by bisection, that Shell builds, or 0 when none does.
+// ShellFoldError reports a shell whose inner wall passes through itself or the outer wall even after Shell resolved the folds of narrow corners, as when the wall is thicker than half the part. Crossings is 0 for a wall that passed through itself whole and came out turned inside out, crossing nothing any more. MaxThickness is the thickest wall of the same sign, found by bisection, that Shell builds, or 0 when none does.
 type ShellFoldError struct {
 	Thickness    float64
 	Crossings    int
@@ -24,7 +24,15 @@ type ShellFoldError struct {
 }
 
 func (e *ShellFoldError) Error() string {
-	return fmt.Sprintf("shell: thickness %g passes through itself near [%.4g, %.4g, %.4g] (%d crossing triangle pairs)", e.Thickness, e.At.X, e.At.Y, e.At.Z, e.Crossings)
+	return fmt.Sprintf("shell: thickness %g passes through itself near [%.4g, %.4g, %.4g] (%s)", e.Thickness, e.At.X, e.At.Y, e.At.Z, e.How())
+}
+
+// How says what shows the fold: the triangle pairs that cross, or an inner wall turned inside out.
+func (e *ShellFoldError) How() string {
+	if e.Crossings == 0 {
+		return "its inner wall comes out inside out"
+	}
+	return fmt.Sprintf("%d crossing triangle pairs", e.Crossings)
 }
 
 // Shell hollows a solid PolyMesh to a constant wall thickness, optionally opening selected faces (such as the top face) and bridging the boundary rims. Each vertex moves along its miter; where that folds the wall through itself, as a rounded or bevelled corner narrower than the wall does, the shell is rebuilt by shellWithoutFolds instead. A wall that cannot be built, as one thicker than the part, is a *ShellFoldError.
@@ -108,7 +116,7 @@ func shellWithoutFolds(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 		if err != nil || kept == 0 {
 			return res, err
 		}
-		if res = dropStrayComponents(res, wall, math.Abs(kept)*t); len(res.Faces) == 0 {
+		if res = dropStrayComponents(res, wall, math.Abs(kept)*t); len(res.Faces) == 0 || res.CheckTopology().Volume <= shellVolumeEps*m.CheckTopology().Volume {
 			return nil, fmt.Errorf("shell: the wall is thicker than the part")
 		}
 		return res, nil
@@ -282,11 +290,26 @@ func maxShellThickness(m *PolyMesh, opts ShellOptions) float64 {
 			hi = mid
 		}
 	}
-	if lo <= 0 {
-		return 0
+	// Right at the limit a wall may build at one thickness and not at one a hair thinner, so the rounded one must build itself.
+	for range 4 {
+		if lo <= 0 {
+			break
+		}
+		lo = FloorDigits(lo, 3)
+		o := opts
+		o.Thickness = sign * lo
+		if _, err := buildShell(m, o); err == nil {
+			return o.Thickness
+		}
+		lo *= 1 - 1e-4
 	}
-	f := math.Pow(10, math.Floor(math.Log10(lo))-2)
-	return sign * math.Floor(lo/f) * f
+	return 0
+}
+
+// FloorDigits rounds v, which must be positive, down to n significant digits, so a limit named to that many digits is still within it.
+func FloorDigits(v float64, n int) float64 {
+	f := math.Pow(10, math.Floor(math.Log10(v))-float64(n-1))
+	return math.Floor(v/f) * f
 }
 
 // shellOffset builds the shell by moving each vertex of the kept faces inward along its miter, without checking the inner wall for folds.
@@ -382,6 +405,7 @@ func shellOffset(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 	}
 
 	// Emit inner shell faces (reversed winding).
+	innerFirst := len(out.Faces)
 	for _, fi := range keptFaces {
 		f := m.Faces[fi]
 		nv := len(f.Verts)
@@ -412,6 +436,10 @@ func shellOffset(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 		out.SetEdgeSharp(ia, ib, 1.0)
 	}
 
+	if at, ok := out.shellTurned(m, keptFaces, innerFirst); ok {
+		return nil, &ShellFoldError{Thickness: opts.Thickness, At: at}
+	}
+
 	if opts.Thickness < 0 {
 		// Outward shell swapped inner/outer roles; ensure positive signed volume.
 		out.EnsureOutwardWinding()
@@ -421,7 +449,27 @@ func shellOffset(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 	if !rep.Watertight || rep.Volume <= 0 {
 		return nil, fmt.Errorf("shell: produced invalid geometry (watertight=%v, volume=%g); try a smaller thickness", rep.Watertight, rep.Volume)
 	}
+	// An inward wall takes a hollow out of the part, so one that leaves as much as the part holds has none: its opposite sides met or passed each other.
+	if opts.Thickness > 0 && rep.Volume >= (1-shellVolumeEps)*m.CheckTopology().Volume {
+		return nil, &ShellFoldError{Thickness: opts.Thickness, At: out.faceCentroid(innerFirst)}
+	}
 	return out, nil
+}
+
+// shellVolumeEps is the share of the part's volume under which a shell's hollow counts as none.
+const shellVolumeEps = 1e-9
+
+// shellTurned returns the centre of the first inner face of the shell s that the offset turned over, and whether there is one. Faces kept[i] of m and innerFirst+i of s are the same face, before and after, wound opposite ways. A wall thicker than half the part moves a face's edges past each other, which turns it over even when the whole inner wall passes through itself and crosses nothing any more. Faces of negligible area, before or after, have no normal to compare.
+func (s *PolyMesh) shellTurned(m *PolyMesh, kept []int, innerFirst int) (Vec3, bool) {
+	b := m.Bounds()
+	minArea := 1e-12 * b.Max.Sub(b.Min).LenSq()
+	for i, fi := range kept {
+		before, after := m.FaceNormalArea(m.Faces[fi].Verts), s.FaceNormalArea(s.Faces[innerFirst+i].Verts)
+		if before.Len() > minArea && after.Len() > minArea && before.Dot(after) > 0 {
+			return s.faceCentroid(innerFirst + i), true
+		}
+	}
+	return Vec3{}, false
 }
 
 // planeOffsetDirection computes the exact miter offset vector x such that

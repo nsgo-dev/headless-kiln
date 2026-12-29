@@ -33,6 +33,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepalette"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -554,7 +555,11 @@ func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byt
 		}
 		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
 	}
-	cs := &CompiledSculpt{Field: field, Raw: raw}
+	shapes, err := scenestable.CompileSculptShapes(&docCopy, 0, field)
+	if err != nil {
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
+	}
+	cs := &CompiledSculpt{Field: field, Raw: raw, Shapes: shapes}
 	if field.HasShells() {
 		var surf scenesculpt.SculptSurfaces
 		if cs.Scene, surf, err = scenefloristry.BuildSculptShellSceneCtx(env.Ctx, docCopy.Name, field, scenesculpt.SculptSurfaceOptions{}); err != nil {
@@ -630,6 +635,11 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 			if err != nil && errors.Is(err, scenecore2.ErrNotBuilt) && diag.HasErrors(pdiags) {
 				err = nil
 			}
+			if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
+				var hds []diag.Diagnostic
+				hds, err = hidePartMaterials(env, sc, inPath, raw, i, part, partPath)
+				pdiags = append(pdiags, hds...)
+			}
 		}
 		ds = append(ds, pdiags...)
 		if err != nil {
@@ -656,7 +666,7 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 	if err != nil {
 		return nil, nil, ds, err
 	}
-	authorbuild.SyncBuiltIDs(mergedSc.Built)
+	authorbuild.SyncSceneIDs(mergedSc)
 	return mergedSc, asmDoc, ds, nil
 }
 
