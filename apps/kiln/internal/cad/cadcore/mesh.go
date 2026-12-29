@@ -28,6 +28,7 @@ type Face struct {
 	Material string   // per-face material name; empty inherits the part default
 	Smooth   bool     // whether smooth shading averages across non-sharp edges
 	Surface  *Surface // exact analytic surface the face lies on, or nil for a plane or free-form facet
+	Origin   int      // the caller's number for what the face comes from, or 0: a boolean gives it to every piece of the face and joins no faces of different origins
 }
 
 // PolyMesh is a double-precision polygonal B-Rep mesh designed for exact
@@ -131,6 +132,7 @@ func (m *PolyMesh) Clone() *PolyMesh {
 			Material: f.Material,
 			Smooth:   f.Smooth,
 			Surface:  f.Surface,
+			Origin:   f.Origin,
 		}
 	}
 	for k, w := range m.SharpEdges {
@@ -214,6 +216,7 @@ func (m *PolyMesh) Merge(other *PolyMesh) {
 			Material: f.Material,
 			Smooth:   f.Smooth,
 			Surface:  f.Surface,
+			Origin:   f.Origin,
 		})
 	}
 	for k, w := range other.SharpEdges {

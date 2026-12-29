@@ -78,6 +78,8 @@ func TestMadeFacesReadUnmirrored(t *testing.T) {
 
 	cases := map[string][]string{
 		"boolean":               {"boolean", block, post, "-op", "subtract"},
+		"boolean of parts":      {"boolean", crate, barrel},
+		"boolean union":         {"boolean", crate, barrel, "-op", "union", "-auto-uv=false"},
 		"bisect":                {"bisect", crate, "-offset", "0.3"},
 		"cap":                   {"cap", half},
 		"cap fan":               {"cap", half, "-mode", "fan"},

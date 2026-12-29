@@ -184,6 +184,25 @@ func TestMeshUVCheckFlippedTriangle(t *testing.T) {
 	}
 }
 
+// TestMeshUVCheckRoundedSliver has a triangle so thin that rounding its corners to float32 turned it round, as kiln boolean leaves along a cut: it has no direction to read in, while one a thousand times as wide has.
+func TestMeshUVCheckRoundedSliver(t *testing.T) {
+	for width, flipped := range map[float32]int{6e-8: 0, 6e-5: 1} {
+		m := render3d.Mesh{
+			Positions: []math3d.Vec3{{X: 0.31126490}, {X: 0.31126490 + width, Z: width}, {X: 0.32568401, Z: 0.08}},
+			Normals:   []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}},
+			UVs:       []math3d.Vec2{{X: 0.31126490, Y: 0.1}, {X: 0.31126490 + width, Y: 0.1}, {X: 0.32568401, Y: 0.18}},
+			Indices:   []uint32{0, 1, 2},
+		}
+		rep, err := CheckMeshUVBuilt(muvcTestBuiltFromMesh(m), DefaultMeshUVCheckOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.FlippedTriangles != flipped || rep.DegenerateUVTris != 1-flipped {
+			t.Errorf("a triangle %g wide: %d mirrored and %d without UV area, want %d and %d", width, rep.FlippedTriangles, rep.DegenerateUVTris, flipped, 1-flipped)
+		}
+	}
+}
+
 // TestMeshUVCheckMirroringNode checks a node that mirrors its mesh, which turns round what reads mirrored.
 func TestMeshUVCheckMirroringNode(t *testing.T) {
 	built := muvcTestBuiltFromMesh(muvcTestUnitQuad())

@@ -191,6 +191,7 @@ type csgTri struct {
 	Material  string
 	Smooth    bool
 	Surface   *Surface
+	Origin    int
 	Source    int     // 0 = A, 1 = B
 	SharpEdge [3]bool // original sharp edges (v0-v1, v1-v2, v2-v0)
 }
@@ -275,6 +276,7 @@ func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
 				Material: f.Material,
 				Smooth:   f.Smooth,
 				Surface:  f.Surface,
+				Origin:   f.Origin,
 				Source:   src,
 				SharpEdge: [3]bool{
 					m.IsEdgeSharp(t[0], t[1]),
@@ -433,6 +435,7 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 		fi := out.AddFace([]int{v0, v1, v2}, t.Tag, t.Smooth)
 		out.Faces[fi].Material = t.Material
 		out.Faces[fi].Surface = t.Surface
+		out.Faces[fi].Origin = t.Origin
 		vs := [3]int{v0, v1, v2}
 		bit := 1 << t.Source
 		for e := range 3 {
@@ -564,6 +567,7 @@ func closeCracks(m *PolyMesh, eps float64) *PolyMesh {
 		fi := out.AddFace(vs, f.Tag, f.Smooth)
 		out.Faces[fi].Material = f.Material
 		out.Faces[fi].Surface = f.Surface
+		out.Faces[fi].Origin = f.Origin
 	}
 	for k, sw := range m.SharpEdges {
 		if a, b := remap[canon[k.A]], remap[canon[k.B]]; a >= 0 && b >= 0 && a != b {
@@ -1332,6 +1336,7 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder, sea
 				Material: t.Material,
 				Smooth:   t.Smooth,
 				Surface:  t.Surface,
+				Origin:   t.Origin,
 				Source:   t.Source,
 			}
 			vs := [3]int{v0, v1, v2}
