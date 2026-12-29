@@ -118,6 +118,11 @@ func defineCrowd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-width-range: %v", err)
 		}
 
+		locks := authorcrowd.ParseCrowdList(lockMaterials)
+		if err := authorcrowd.CheckCrowdLocks(locks); err != nil {
+			return clicore.Usagef("-lock-materials: %v", err)
+		}
+
 		if outDir == "" {
 			stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 			outDir = filepath.Join("out", stem+"-crowd")
@@ -137,7 +142,7 @@ func defineCrowd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			RoughJitter:       roughJitter,
 			MetalJitter:       metalJitter,
 			Palette:           palette,
-			LockMaterials:     authorcrowd.ParseCrowdList(lockMaterials),
+			LockMaterials:     locks,
 			HeightRange:       heightRange,
 			WidthRange:        widthRange,
 			OptionalNodes:     authorcrowd.ParseCrowdList(optionalNodes),

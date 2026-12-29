@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -162,6 +163,7 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 
 		rep.Diagnostics = append(rep.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "voxelize", "voxelize the model before it is rigged and animated")...)
+		rep.Diagnostics = append(rep.Diagnostics, clibakemaps.HiddenDropped(sc, inPath, "voxelize")...)
 		if keepMat {
 			return voxelizeBlocks(a, sc, &rep, isVox, jsonOut, authormeshweld.MeshVoxelOptions{Resolution: res, VoxelSize: voxelSize, Solid: solid, Bevel: bevel, KeepMaterials: true})
 		}

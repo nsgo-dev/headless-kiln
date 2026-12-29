@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -19,7 +21,7 @@ import (
 // campCommand generates ground-aligned procedural RPG & survival campsite, outpost, and field props.
 var CampCommand = &clikit.Command{
 	Name:    "camp",
-	Summary: "Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles",
+	Summary: "Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles, with a fire's socket_flame as an empty node",
 	Define:  defineCamp,
 }
 
@@ -84,6 +86,13 @@ func defineCamp(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
+			return err
+		}
+		specs := make([]authormeshislands.SocketSpec, 0, len(stats.Sockets))
+		for _, s := range stats.Sockets {
+			specs = append(specs, facingSocket(s.Name, s.Position, [3]float64{0, 0, 1}))
+		}
+		if glbBytes, _, err = authorcrowd.UpsertSockets(glbBytes, specs); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {

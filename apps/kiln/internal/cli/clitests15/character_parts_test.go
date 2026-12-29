@@ -212,7 +212,7 @@ func TestVRMDropsClipsAloud(t *testing.T) {
 	runOK(t, "inspect", "body.vrm")
 }
 
-// TestCreatureSocketsInTheFile: the sockets and hitboxes kiln gen mesh creature reports are in the .glb it writes, where kiln socket and an engine find them, and a cave's too.
+// TestCreatureSocketsInTheFile: the sockets and hitboxes kiln gen mesh creature reports are in the .glb it writes, where kiln socket and an engine find them, and a cave's and a campfire's too.
 func TestCreatureSocketsInTheFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	type socket struct {
@@ -260,20 +260,25 @@ func TestCreatureSocketsInTheFile(t *testing.T) {
 		}
 	}
 
-	var cave struct {
-		Sockets []socket `json:"sockets"`
-	}
-	if err := json.Unmarshal([]byte(runOK(t, "gen", "mesh", "cave", "-o", "cave.glb", "-json")), &cave); err != nil {
-		t.Fatal(err)
-	}
-	doc := clitest1.LoadDoc(t, "cave.glb")
-	if len(cave.Sockets) == 0 {
-		t.Fatal("the cave reports no sockets")
-	}
-	for _, s := range cave.Sockets {
-		want := math3d.Vec3{X: float32(s.Position[0]), Y: float32(s.Position[1]), Z: float32(s.Position[2])}
-		if at := worldOfNode(doc, nodeNamed(t, doc, "socket_"+s.ID)).TransformPoint(math3d.Vec3{}); at.Sub(want).Len() > 1e-3 {
-			t.Errorf("cave: socket_%s at %v, want %v", s.ID, at, want)
+	for _, gen := range [][]string{{"mesh", "cave"}, {"kit", "camp", "-piece", "campfire"}, {"kit", "camp", "-piece", "cooking-pot"}} {
+		var res struct {
+			Sockets []socket `json:"sockets"`
+		}
+		if err := json.Unmarshal([]byte(runOK(t, append(append([]string{"gen"}, gen...), "-o", "place.glb", "-json")...)), &res); err != nil {
+			t.Fatal(err)
+		}
+		doc := clitest1.LoadDoc(t, "place.glb")
+		if len(res.Sockets) == 0 {
+			t.Fatalf("%v reports no sockets", gen)
+		}
+		for _, s := range res.Sockets {
+			if s.Name == "" {
+				s.Name = "socket_" + s.ID
+			}
+			want := math3d.Vec3{X: float32(s.Position[0]), Y: float32(s.Position[1]), Z: float32(s.Position[2])}
+			if at := worldOfNode(doc, nodeNamed(t, doc, s.Name)).TransformPoint(math3d.Vec3{}); at.Sub(want).Len() > 1e-3 {
+				t.Errorf("%v: %s at %v, want %v", gen, s.Name, at, want)
+			}
 		}
 	}
 	if out := runOK(t, "socket", filepath.Clean("quadruped.glb"), "-list"); !strings.Contains(out, "socket") {

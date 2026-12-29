@@ -184,6 +184,7 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				})
 			}
 			rig := scenefbx.ModelRig(sc.Built)
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, modelPath, "parts filter")...)
 			if oneMesh {
 				filtered, err = authormeshtelevision.OneMesh(sc.Built, clicore.SceneBase(modelPath), sortMode, func(p *scenemodel.Part) bool { return rep.KeptParts[p] })
 				if err != nil {

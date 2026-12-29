@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -82,6 +83,7 @@ func defineSwatch(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "swatch", "kiln atlas packs the materials and keeps skins and clips")...)
+		doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, inPath, "swatch")...)
 		opts := authorsolidify.PBRSwatchOptions{
 			CellSize: cellSize,
 			PackPBR:  packPBR,

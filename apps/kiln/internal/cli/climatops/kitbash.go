@@ -161,6 +161,7 @@ func defineKitbash(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 					return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
 				}
 				doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(ch.File, "kitbash", "rig and animate the assembled model, or add parts to an animated one with kiln socket -attach, which keeps its skin and clips")...)
+				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.HiddenDropped(sc, ch.File, "kitbash")...)
 				assets[ch.File] = sc
 			}
 		}

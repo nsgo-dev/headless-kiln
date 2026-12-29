@@ -23,6 +23,17 @@ var (
 // crowdColoredGLB is two meshes of 40 vertices each, "body" and "copy", with a white material of their own and one COLOR_0 accessor of skin, shirt, shaded shirt and trousers between them, in the given component type.
 func crowdColoredGLB(t *testing.T, compType int) []byte {
 	t.Helper()
+	return crowdPaintedGLB(t, compType, 1, func(i int) [3]float64 {
+		if i >= 20 && i < 26 {
+			return crowdTestShade
+		}
+		return [][3]float64{crowdTestSkin, crowdTestShirt, crowdTestShirt, crowdTestTrousers}[i/10]
+	})
+}
+
+// crowdPaintedGLB is crowdColoredGLB with the sRGB colour color gives vertex i, and red for the red of both base colour factors.
+func crowdPaintedGLB(t *testing.T, compType int, red float64, color func(i int) [3]float64) []byte {
+	t.Helper()
 	const n = 40
 	var bin []byte
 	for i := range n {
@@ -32,10 +43,7 @@ func crowdColoredGLB(t *testing.T, compType int) []byte {
 	}
 	colors := len(bin)
 	for i := range n {
-		c := [][3]float64{crowdTestSkin, crowdTestShirt, crowdTestShirt, crowdTestTrousers}[i/10]
-		if i >= 20 && i < 26 {
-			c = crowdTestShade
-		}
+		c := color(i)
 		for k := range 4 {
 			v := 1.0
 			if k < 3 {
@@ -52,7 +60,7 @@ func crowdColoredGLB(t *testing.T, compType int) []byte {
 		}
 	}
 	material := func(name string) map[string]any {
-		return map[string]any{"name": name, "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{1, 1, 1, 1}, "roughnessFactor": 0.7, "metallicFactor": 0}}
+		return map[string]any{"name": name, "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{red, 1, 1, 1}, "roughnessFactor": 0.7, "metallicFactor": 0}}
 	}
 	mesh := func(name string, mat int) map[string]any {
 		return map[string]any{"name": name, "primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 1}, "material": mat}}}
@@ -175,5 +183,26 @@ func TestCrowdPaletteOnVertexColors(t *testing.T) {
 	}
 	if u := man.UnmatchedColorLocks(); !slices.Equal(u, []string{"#00ff00"}) {
 		t.Errorf("unmatched locks %v, want #00ff00", u)
+	}
+}
+
+// TestCrowdKeepsBakedOcclusion: grey vertex colours, such as baked ambient occlusion, only shade the material's colour, so the factor is varied and the shading stays as it is.
+func TestCrowdKeepsBakedOcclusion(t *testing.T) {
+	src := crowdPaintedGLB(t, 5126, 0.2, func(i int) [3]float64 {
+		v := []float64{1, 0.8, 0.5, 0.2}[i/10]
+		return [3]float64{v, v, v}
+	})
+	want, before := crowdTestColors(t, src, 0)
+	for _, palette := range []CrowdPalette{"", CrowdPaletteMedieval} {
+		man, arts, err := GenerateCrowdVariants(src, "man.glb", CrowdOptions{Count: 1, Seed: 3, HueJitterDeg: 90, SatJitter: 0.1, ValJitter: 0.1, Palette: palette})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, factor := crowdTestColors(t, arts[0].GLB, 0); !slices.Equal(got, want) || factor == before {
+			t.Errorf("palette %q: factor %v, was %v; vertex colours kept: %v", palette, factor, before, slices.Equal(got, want))
+		}
+		if rec := man.Variants[0].Materials[0]; len(rec.VertexColors) != 0 {
+			t.Errorf("palette %q: occlusion is told as colours: %+v", palette, rec.VertexColors)
+		}
 	}
 }

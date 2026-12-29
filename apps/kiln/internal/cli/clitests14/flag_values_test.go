@@ -466,8 +466,8 @@ var notColor = map[string]string{
 	"normaledit -vgroup": "a vertex group by name",
 }
 
-// colorOrImage are the tools' flags that take a color or an image file, which a word names.
-var colorOrImage = []string{"appicon -bg", "storeart -bg"}
+// colorOrName are the tools' flags that take a color or an image file or material, which a word names.
+var colorOrName = []string{"appicon -bg", "crowd -lock-materials", "storeart -bg"}
 
 // TestToolColorsRefuseMalformedValues gives every flag of a tool that takes a color, such as -tint and -bg-color, values that are no color: each is a wrong call, which exits 2, and the error names the flag or the value.
 func TestToolColorsRefuseMalformedValues(t *testing.T) {
@@ -491,7 +491,7 @@ func TestToolColorsRefuseMalformedValues(t *testing.T) {
 			}
 			checked++
 			for _, v := range malformedColors {
-				if v == unknownValue && slices.Contains(colorOrImage, name) {
+				if v == unknownValue && slices.Contains(colorOrName, name) {
 					continue
 				}
 				var tries []string

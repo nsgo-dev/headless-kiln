@@ -102,7 +102,18 @@ type pbakeBakedPrim struct {
 
 type pbakeBakedMesh struct {
 	name       string
+	hidden     bool // KHR_node_visibility hides the node, itself or through one above
 	primitives []pbakeBakedPrim
+}
+
+// pbakeHidden reports whether KHR_node_visibility hides node i of doc, on itself or on a node above.
+func pbakeHidden(doc *gltf.Document, i int) bool {
+	for ; i >= 0; i = doc.Nodes[i].Parent {
+		if doc.Nodes[i].Hidden {
+			return true
+		}
+	}
+	return false
 }
 
 // BakePoseGLB evaluates a rigged or animated binary glTF (.glb) at a target
@@ -235,6 +246,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		}
 		bm := pbakeBakedMesh{
 			name:       meshName,
+			hidden:     pbakeHidden(doc, nodeIdx),
 			primitives: make([]pbakeBakedPrim, 0, len(mesh.Primitives)),
 		}
 
@@ -710,8 +722,9 @@ type pbakeGLTFScene struct {
 }
 
 type pbakeGLTFNode struct {
-	Name string `json:"name,omitempty"`
-	Mesh int    `json:"mesh"`
+	Name       string         `json:"name,omitempty"`
+	Mesh       int            `json:"mesh"`
+	Extensions map[string]any `json:"extensions,omitempty"`
 }
 
 type pbakeGLTFMesh struct {
@@ -973,10 +986,11 @@ func pbakeEncodeStaticGLB(rawSrcJSON, rawSrcBIN []byte, meshes []pbakeBakedMesh)
 			gMesh.Primitives = append(gMesh.Primitives, gp)
 		}
 		outMeshes = append(outMeshes, gMesh)
-		outNodes = append(outNodes, pbakeGLTFNode{
-			Name: bm.name,
-			Mesh: mi,
-		})
+		node := pbakeGLTFNode{Name: bm.name, Mesh: mi}
+		if bm.hidden {
+			node.Extensions = map[string]any{gltf.ExtNodeVisibility: map[string]bool{"visible": false}}
+		}
+		outNodes = append(outNodes, node)
 		sceneNodes = append(sceneNodes, mi)
 	}
 
