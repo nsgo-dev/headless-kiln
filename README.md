@@ -39,7 +39,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 
 ## Install
 
-Download the `kiln` archive for your system from [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases). A release goes out every Monday when there are changes. Or install a release with Go, which needs the Go version in `apps/kiln/go.mod`:
+Download the `kiln` archive for your system from [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases); on a minimal Linux, `tar` needs the `xz-utils` package to unpack the `.tar.xz`. A release goes out every Monday when there are changes. Or install a release with Go, which needs the Go version in `apps/kiln/go.mod`:
 
 ```sh
 go install github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln@latest

@@ -39,7 +39,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases) 下载对应系统的 `kiln` 压缩包。有改动时每周一发布一个版本。也可以用 Go 安装发布版本，需要 `apps/kiln/go.mod` 中声明的 Go 版本：
+从 [GitHub Releases](https://github.com/nsgo-dev/headless-kiln/releases) 下载对应系统的 `kiln` 压缩包；在精简版 Linux 上，`tar` 解压 `.tar.xz` 需要先装 `xz-utils`。有改动时每周一发布一个版本。也可以用 Go 安装发布版本，需要 `apps/kiln/go.mod` 中声明的 Go 版本：
 
 ```sh
 go install github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln@latest
