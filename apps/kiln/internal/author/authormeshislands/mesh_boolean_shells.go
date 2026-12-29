@@ -16,17 +16,19 @@ type booleanSoup struct {
 	verts [][3]float64
 	tris  [][3]int32
 	mats  []string
-	diag  float64
+	// origins number the texture mapping of each triangle as its face's Origin, nil where none is kept.
+	origins []int
+	diag    float64
 }
 
 // split takes a mesh apart into its closed shells, for one that is not a single closed solid because its parts touch or overlap, as the planks of a crate do. Parts that only share an edge come apart there, a shell inside out is turned round, one inside another shell stays a cavity of it, and an open one is closed as meshrepair does. sheets are the surfaces that enclose no volume even then, such as a flat card.
 func (s booleanSoup) split(tag string) (shells, sheets []*cadcore.PolyMesh) {
 	var inverted []*cadcore.PolyMesh
 	for _, piece := range s.pieces() {
-		poly := buildTaggedPolyMesh(piece.verts, piece.tris, piece.mats, tag)
+		poly := buildTaggedPolyMesh(piece.verts, piece.tris, piece.mats, piece.origins, tag)
 		if !closedSolid(poly) {
 			res := meshrepair.Repair(piece.verts, piece.tris, meshrepair.Tolerance(s.diag))
-			fixed := buildTaggedPolyMesh(res.Verts, repairedTris(res), repairedMats(res, piece.mats), tag)
+			fixed := buildTaggedPolyMesh(res.Verts, repairedTris(res), repairedMats(res, piece.mats), repairedOrigins(res, piece.origins), tag)
 			if !closedSolid(fixed) {
 				sheets = append(sheets, poly)
 				continue
@@ -66,10 +68,14 @@ func (s booleanSoup) pieces() []booleanSoup {
 	}
 	var tris [][3]int32
 	var mats []string
+	var origins []int
 	for i, t := range s.tris {
 		w := [3]int32{weld[t[0]], weld[t[1]], weld[t[2]]}
 		if w[0] != w[1] && w[1] != w[2] && w[2] != w[0] {
 			tris, mats = append(tris, w), append(mats, s.mats[i])
+			if s.origins != nil {
+				origins = append(origins, s.origins[i])
+			}
 		}
 	}
 
@@ -183,6 +189,9 @@ func (s booleanSoup) pieces() []booleanSoup {
 			lt[c] = l
 		}
 		p.tris, p.mats = append(p.tris, lt), append(p.mats, mats[i])
+		if origins != nil {
+			p.origins = append(p.origins, origins[i])
+		}
 	}
 	return out
 }
@@ -219,6 +228,17 @@ func repairedMats(res meshrepair.Result, mats []string) []string {
 		out[i] = cadcompile.DefaultMaterialName
 		if int(t.Src) >= 0 && int(t.Src) < len(mats) {
 			out[i] = mats[t.Src]
+		}
+	}
+	return out
+}
+
+// repairedOrigins gives each triangle of res the origin of the one it comes from, 0 for one that closes a hole.
+func repairedOrigins(res meshrepair.Result, origins []int) []int {
+	out := make([]int, len(res.Tris))
+	for i, t := range res.Tris {
+		if !t.Fill && int(t.Src) >= 0 && int(t.Src) < len(origins) {
+			out[i] = origins[t.Src]
 		}
 	}
 	return out

@@ -198,103 +198,16 @@ func booleanSRGBToLinear(c uint8) float32 {
 	return float32(math.Pow((s+0.055)/1.055, 2.4))
 }
 
-// uvSourceTri records one original input triangle's world-space geometry and UVs
-// for barycentric UV preservation across boolean clipping.
-type uvSourceTri struct {
-	p      [3]cadcore.Vec3
-	uv     [3]math3d.Vec2
-	normal cadcore.Vec3
-}
-
-type uvSourceIndex struct {
-	tris []uvSourceTri
-	bvh  *cadcore.TriBVH
-}
-
-func buildUVSourceIndex(tris []uvSourceTri) *uvSourceIndex {
-	if len(tris) == 0 {
-		return nil
-	}
-	btris := make([]cadcore.BVHTri, len(tris))
-	for i, t := range tris {
-		bb := cadcore.EmptyBBox()
-		bb.Expand(t.p[0])
-		bb.Expand(t.p[1])
-		bb.Expand(t.p[2])
-		btris[i] = cadcore.BVHTri{
-			V:      t.p,
-			Normal: t.normal,
-			Bounds: bb,
-			Index:  i,
-		}
-	}
-	return &uvSourceIndex{
-		tris: tris,
-		bvh:  cadcore.NewTriBVH(btris),
-	}
-}
-
-func (idx *uvSourceIndex) project(p, faceNormal cadcore.Vec3, eps float64) (math3d.Vec2, bool) {
-	if idx == nil || idx.bvh == nil {
-		return math3d.Vec2{}, false
-	}
-	cands := idx.bvh.QueryPoint(p, eps, nil)
-	bestDistSq := eps * eps
-	bestFound := false
-	var bestUV math3d.Vec2
-	for _, ci := range cands {
-		st := idx.tris[ci]
-		if st.normal.Dot(faceNormal) < 0.5 {
-			continue
-		}
-		uv, distSq, ok := barycentricUVOnTri(p, st.p[0], st.p[1], st.p[2], st.uv[0], st.uv[1], st.uv[2])
-		if ok && distSq <= bestDistSq {
-			bestDistSq = distSq
-			bestUV = uv
-			bestFound = true
-		}
-	}
-	return bestUV, bestFound
-}
-
-func barycentricUVOnTri(p, a, b, c cadcore.Vec3, uvA, uvB, uvC math3d.Vec2) (math3d.Vec2, float64, bool) {
-	v0 := b.Sub(a)
-	v1 := c.Sub(a)
-	v2 := p.Sub(a)
-	d00 := v0.Dot(v0)
-	d01 := v0.Dot(v1)
-	d11 := v1.Dot(v1)
-	denom := d00*d11 - d01*d01
-	if math.Abs(denom) < 1e-20 {
-		return math3d.Vec2{}, 0, false
-	}
-	d20 := v2.Dot(v0)
-	d21 := v2.Dot(v1)
-	v := (d11*d20 - d01*d21) / denom
-	w := (d00*d21 - d01*d20) / denom
-	u := 1.0 - v - w
-	const baryEps = 1e-3
-	if u < -baryEps || v < -baryEps || w < -baryEps {
-		return math3d.Vec2{}, 0, false
-	}
-	proj := a.Scale(u).Add(b.Scale(v)).Add(c.Scale(w))
-	distSq := p.Sub(proj).LenSq()
-	uv := math3d.Vec2{
-		X: float32(u*float64(uvA.X) + v*float64(uvB.X) + w*float64(uvC.X)),
-		Y: float32(u*float64(uvA.Y) + v*float64(uvB.Y) + w*float64(uvC.Y)),
-	}
-	return uv, distSq, true
-}
-
 type extractedMesh struct {
 	// poly is the input as one closed solid, nil when it is none and open says why.
 	poly      *cadcore.PolyMesh
 	open      error
 	soup      booleanSoup
 	materials map[string]scenemodel.Material
-	uvTris    []uvSourceTri
-	verts     int
-	tris      int
+	// charts are the texture mappings the origins of the input's faces number from 1.
+	charts []uvChart
+	verts  int
+	tris   int
 }
 
 func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*extractedMesh, error) {
@@ -304,7 +217,8 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 	var rawVerts [][3]float64
 	var rawTris [][3]int32
 	var rawMats []string
-	var uvTris []uvSourceTri
+	var rawUVs [][3]math3d.Vec2
+	var hasUVs []bool
 	mats := make(map[string]scenemodel.Material)
 
 	for _, d := range sc.Built.Drawables {
@@ -362,19 +276,12 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 				v0, v1, v2 := baseIdx+int32(i0), baseIdx+int32(i1), baseIdx+int32(i2)
 				rawTris = append(rawTris, [3]int32{v0, v1, v2})
 				rawMats = append(rawMats, matName)
+				var uv [3]math3d.Vec2
 				if hasUV {
-					p0 := cadcore.Vec3{X: rawVerts[v0][0], Y: rawVerts[v0][1], Z: rawVerts[v0][2]}
-					p1 := cadcore.Vec3{X: rawVerts[v1][0], Y: rawVerts[v1][1], Z: rawVerts[v1][2]}
-					p2 := cadcore.Vec3{X: rawVerts[v2][0], Y: rawVerts[v2][1], Z: rawVerts[v2][2]}
-					n := p1.Sub(p0).Cross(p2.Sub(p0)).Norm()
-					if n.LenSq() > 0 {
-						uvTris = append(uvTris, uvSourceTri{
-							p:      [3]cadcore.Vec3{p0, p1, p2},
-							uv:     [3]math3d.Vec2{m.UVs[i0], m.UVs[i1], m.UVs[i2]},
-							normal: n,
-						})
-					}
+					uv = [3]math3d.Vec2{m.UVs[i0], m.UVs[i1], m.UVs[i2]}
 				}
+				rawUVs = append(rawUVs, uv)
+				hasUVs = append(hasUVs, hasUV)
 			}
 		}
 	}
@@ -399,11 +306,12 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 		}
 	}
 
-	ext := &extractedMesh{materials: mats, uvTris: uvTris, soup: booleanSoup{verts: rawVerts, tris: rawTris, mats: rawMats, diag: diagLen}}
+	charts, origins := uvCharts(rawVerts, rawTris, rawUVs, hasUVs, diagLen)
+	ext := &extractedMesh{materials: mats, charts: charts, soup: booleanSoup{verts: rawVerts, tris: rawTris, mats: rawMats, origins: origins, diag: diagLen}}
 	solid := func(t cadcore.TopologyReport) bool {
 		return t.Watertight && t.NonManifoldEdges == 0 && t.OrientationErrors == 0 && t.Volume > 0
 	}
-	poly := buildTaggedPolyMesh(rawVerts, rawTris, rawMats, tag)
+	poly := buildTaggedPolyMesh(rawVerts, rawTris, rawMats, origins, tag)
 	topo := poly.CheckTopology()
 	if topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume < 0 {
 		poly.FlipWinding()
@@ -411,7 +319,7 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 	}
 	if !solid(topo) && repair {
 		res := meshrepair.Repair(rawVerts, rawTris, meshrepair.Tolerance(diagLen))
-		poly = buildTaggedPolyMesh(res.Verts, repairedTris(res), repairedMats(res, rawMats), tag)
+		poly = buildTaggedPolyMesh(res.Verts, repairedTris(res), repairedMats(res, rawMats), repairedOrigins(res, origins), tag)
 		topo = poly.CheckTopology()
 	}
 	ext.verts, ext.tris = topo.Vertices, topo.Triangles
@@ -427,7 +335,7 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 	return ext, nil
 }
 
-func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag string) *cadcore.PolyMesh {
+func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, origins []int, tag string) *cadcore.PolyMesh {
 	m := cadcore.NewPolyMesh()
 	for _, v := range verts {
 		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
@@ -439,6 +347,9 @@ func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag
 		fi := m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, tag, false)
 		if i < len(mats) {
 			m.Faces[fi].Material = mats[i]
+		}
+		if i < len(origins) {
+			m.Faces[fi].Origin = origins[i]
 		}
 	}
 	return m
@@ -483,17 +394,10 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		Mul(cadcore.Mat4Scale(cadcore.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
 
 	if cutterMat != cadcore.Mat4Identity() {
-		flip := cutterMat.Det3() < 0
-		for i := range cutterExt.uvTris {
-			t := &cutterExt.uvTris[i]
-			t.p[0] = cutterMat.TransformPoint(t.p[0])
-			t.p[1] = cutterMat.TransformPoint(t.p[1])
-			t.p[2] = cutterMat.TransformPoint(t.p[2])
-			if flip {
-				t.p[1], t.p[2] = t.p[2], t.p[1]
-				t.uv[1], t.uv[2] = t.uv[2], t.uv[1]
+		for i := range cutterExt.charts {
+			for k, p := range cutterExt.charts[i].p {
+				cutterExt.charts[i].p[k] = cutterMat.TransformPoint(p)
 			}
-			t.normal = t.p[1].Sub(t.p[0]).Cross(t.p[2].Sub(t.p[0])).Norm()
 		}
 	}
 
@@ -603,11 +507,8 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		closed = dropped == len(sheets)
 	}
 
-	baseUVIdx := buildUVSourceIndex(baseExt.uvTris)
-	cutterUVIdx := buildUVSourceIndex(cutterExt.uvTris)
-
 	outScene, matNames, resVerts, resTris, cutTris, err := buildBooleanResultScene(
-		opts.Name, resPoly, matTable, baseUVIdx, cutterUVIdx, opts,
+		opts.Name, resPoly, matTable, baseExt.charts, cutterExt.charts, opts,
 	)
 	if err != nil {
 		return nil, MeshBooleanReport{}, err
@@ -650,7 +551,7 @@ func buildBooleanResultScene(
 	name string,
 	m *cadcore.PolyMesh,
 	matTable map[string]scenemodel.Material,
-	baseUV, cutterUV *uvSourceIndex,
+	baseCharts, cutterCharts []uvChart,
 	opts MeshBooleanOptions,
 ) (*sceneclothedit1.Scene, []string, int, int, int, error) {
 	nFaces := len(m.Faces)
@@ -751,10 +652,6 @@ func buildBooleanResultScene(
 		}
 	}
 
-	bb := m.Bounds()
-	diagLen := bb.Size().Len()
-	uvEps := max(1e-4, diagLen*1e-4)
-
 	type boolCornerKey struct {
 		vi         int
 		nx, ny, nz int32
@@ -822,22 +719,16 @@ func buildBooleanResultScene(
 				}
 				triHasUV = true
 			} else {
-				// Try to preserve original UVs via barycentric projection from source mesh.
-				srcIdx := baseUV
+				// The face keeps the texture mapping of the input face it was cut from.
+				charts := baseCharts
 				if isCut {
-					srcIdx = cutterUV
+					charts = cutterCharts
 				}
-				if srcIdx != nil {
-					allFound := true
+				if f.Origin > 0 {
 					for k := range 3 {
-						uv, ok := srcIdx.project(m.Verts[t[k]], fn, uvEps)
-						if !ok {
-							allFound = false
-							break
-						}
-						triUV[k] = uv
+						triUV[k] = charts[f.Origin-1].at(m.Verts[t[k]])
 					}
-					triHasUV = allFound
+					triHasUV = true
 				}
 				if !triHasUV && opts.AutoUV {
 					for k := range 3 {

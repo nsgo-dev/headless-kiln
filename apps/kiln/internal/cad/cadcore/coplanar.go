@@ -14,7 +14,7 @@ const coplanarApexEps = 1e-9
 
 // mergeCoplanarTriangles rebuilds a triangle mesh as convex polygons: it grows
 // each face over neighbouring triangles in the same plane with the same tag, surface,
-// material and smoothing while the polygon stays convex, then drops vertices
+// origin, material and smoothing while the polygon stays convex, then drops vertices
 // that sit on a straight edge between just two faces. Triangle soups from the
 // boolean engine come back as the faces a modeller would have drawn, so later
 // modifiers see one face per flat region and no slivers. The result is
@@ -37,7 +37,7 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 	// joinable reports whether triangle g can join a face grown from triangle f across their shared edge.
 	joinable := func(f, g int) bool {
 		ff, fg := m.Faces[f], m.Faces[g]
-		if ff.Tag != fg.Tag || ff.Material != fg.Material || ff.Smooth != fg.Smooth || ff.Surface != fg.Surface {
+		if ff.Tag != fg.Tag || ff.Material != fg.Material || ff.Smooth != fg.Smooth || ff.Surface != fg.Surface || ff.Origin != fg.Origin {
 			return false
 		}
 		if normals[f].Dot(normals[g]) <= coplanarCos {
@@ -162,6 +162,7 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 		fi := out.AddFace(vs, src.Tag, src.Smooth)
 		out.Faces[fi].Material = src.Material
 		out.Faces[fi].Surface = src.Surface
+		out.Faces[fi].Origin = src.Origin
 	}
 	// Only edges that survive keep their crease.
 	back := make([]int, len(out.Verts))
@@ -211,6 +212,7 @@ func weldCollapsed(m *PolyMesh) *PolyMesh {
 		fi := out.AddFace(vs, f.Tag, f.Smooth)
 		out.Faces[fi].Material = f.Material
 		out.Faces[fi].Surface = f.Surface
+		out.Faces[fi].Origin = f.Origin
 	}
 	for k, w := range m.SharpEdges {
 		if a, b := remap[canon[k.A]], remap[canon[k.B]]; a >= 0 && b >= 0 {

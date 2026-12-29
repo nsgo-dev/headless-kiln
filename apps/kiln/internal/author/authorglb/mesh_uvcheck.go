@@ -99,6 +99,17 @@ type MeshUVCheckReport struct {
 	Pass        bool                   `json:"pass"`
 }
 
+// muvcRoundingArea returns how far the area of the triangle abc can be off through the rounding of its corners to float32.
+func muvcRoundingArea(a, b, c [2]float64) float64 {
+	var size, edge float64
+	for i, p := range [3][2]float64{a, b, c} {
+		q := [3][2]float64{b, c, a}[i]
+		size = max(size, math.Abs(p[0]), math.Abs(p[1]))
+		edge = max(edge, math.Hypot(q[0]-p[0], q[1]-p[1]))
+	}
+	return size * edge * 0x1p-22
+}
+
 type muvcTri2D struct {
 	p    [3][2]float64
 	minU float64
@@ -285,6 +296,11 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 
 				// glTF's V points down the image, so a face whose texture reads as it should has a negative area here and a mirrored one a positive area; a node that mirrors its mesh turns that round.
 				if (signedArea > 0) != mirrored {
+					// The corners of a sliver thinner than a step of float32, as booleans leave along a cut, may have been rounded past one another.
+					if absArea <= muvcRoundingArea(a, b2, c) {
+						rep.DegenerateUVTris++
+						continue
+					}
 					rep.FlippedTriangles++
 				}
 				rep.TotalUVArea += absArea
