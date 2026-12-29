@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritestack"
@@ -115,6 +116,9 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return clicore.Usagef("-cols must be zero or more, got %d", columns)
 		case previewScale < 1 || previewScale > 16:
 			return clicore.Usagef("-preview-scale must be from 1 to 16, got %d", previewScale)
+		}
+		if err := clikit.OnlyWith(fs, preview, "-preview", "preview-angles", "preview-scale"); err != nil {
+			return err
 		}
 		if !set["size"] {
 			width = 0

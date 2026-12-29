@@ -101,6 +101,9 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 		if facadeIn == "" && out != "" {
 			return clicore.Usagef("-o names the tagged facade, so it needs -facade")
 		}
+		if err := clikit.OnlyWith(fs, preview != "", "-preview", "preview-size"); err != nil {
+			return err
+		}
 		if preview != "" && (atlasOut == "" || facadeIn == "") {
 			return clicore.Usagef("-preview needs both -atlas and -facade")
 		}
