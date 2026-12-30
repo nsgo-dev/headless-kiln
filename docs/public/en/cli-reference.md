@@ -2941,7 +2941,7 @@ kiln clothsim [flags] [input]
 | `-simbones N` |  | convert the animation into a skinned mesh of N fitted bones (1-256), as kiln simbones does, for engines without vertex animation, turning on -animate (0 is off, -format glb only) |
 | `-size W,H` |  | cloth sheet W,H in metres for built-in presets (empty uses preset default) |
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
-| `-substeps substeps` | `4` | PBD solver substeps per frame (1-64) |
+| `-substeps substeps` |  | PBD solver substeps per frame (1-128), each sweeping the springs six times; 0 takes 0.4 per edge along the cloth's longest side at 24 fps, at least 10, of one sweep each, so fine cloth stretches no more than coarse |
 | `-target-volume volume` |  | volume in cubic metres the pressure holds (0 is the rest volume) |
 | `-tear-max n` |  | at most n springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold) |
 | `-tear-threshold ratio` |  | stretch ratio (> 1) past which a spring breaks; the mesh splits along edges whose spring broke, and pinned cloth may stretch that far from its pins (0 is off) |
@@ -6335,7 +6335,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
 | `-friction friction` | `0.5` | media (air) friction slowing every point, in \[0, 50\] |
-| `-goal weight` | `0.7` | uniform goal weight in \[0, 1\]; 1 follows the input exactly, 0 is free |
+| `-goal weight` | `0.7` | uniform goal weight in \[0, 1\]; 1 follows the input exactly, 0 is free, and a closed mesh then holds its volume |
 | `-goal-damping damping` | `0.2` | goal spring damping toward the goal's velocity in \[0, 1\] |
 | `-goal-gradient axis` |  | goal weights rising along an axis: x, y or z, signed (+y pins the top, -y the bottom) |
 | `-goal-max weight` | `1` | goal weight that a painted or gradient weight of 1 maps to |

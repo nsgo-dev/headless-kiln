@@ -40,6 +40,8 @@ const (
 	softBodyGoalDampRate = 40.0
 	// softBodyPinnedGoal is the goal weight from which a point follows its goal exactly, as Blender does at goal 1.
 	softBodyPinnedGoal = 1 - 1e-9
+	// softBodyHeldGoal is the goal weight times stiffness, per mass, below which the goal does not hold a closed mesh up: at 0.01 a ball dropped from 1 m folds flat, at 0.05 it keeps 97% of its volume.
+	softBodyHeldGoal = 0.05
 )
 
 // SoftBodyOptions configures BakeSoftBody. Start from DefaultSoftBodyOptions; every field is used as given.
@@ -121,15 +123,18 @@ func DefaultSoftBodyOptions() SoftBodyOptions {
 
 // SoftBodyStats summarizes a soft body bake.
 type SoftBodyStats struct {
-	Format           string     `json:"format"`
-	Clip             string     `json:"clip,omitempty"`
-	Goal             string     `json:"goal"`
-	Vertices         int        `json:"vertices"`
-	Particles        int        `json:"particles"`
-	PinnedParticles  int        `json:"pinnedParticles"`
-	Triangles        int        `json:"triangles"`
-	EdgeSprings      int        `json:"edgeSprings"`
-	BendingSprings   int        `json:"bendingSprings"`
+	Format          string `json:"format"`
+	Clip            string `json:"clip,omitempty"`
+	Goal            string `json:"goal"`
+	Vertices        int    `json:"vertices"`
+	Particles       int    `json:"particles"`
+	PinnedParticles int    `json:"pinnedParticles"`
+	Triangles       int    `json:"triangles"`
+	EdgeSprings     int    `json:"edgeSprings"`
+	BendingSprings  int    `json:"bendingSprings"`
+	// RestVolume and FinalVolume are what the closed pieces of the mesh enclose at rest and in the last frame, in cubic metres; both are 0 without one.
+	RestVolume       float64    `json:"restVolume,omitempty"`
+	FinalVolume      float64    `json:"finalVolume,omitempty"`
 	Frames           int        `json:"frames"`
 	FPS              int        `json:"fps"`
 	Substeps         int        `json:"substeps"`
@@ -155,7 +160,7 @@ type SoftBodyResult struct {
 
 var softBodyExport = clothBakeExport{label: "softbody"}
 
-// BakeSoftBody simulates the visible meshes in built as a Blender-style soft body: a mass-spring network on the mesh edges plus bending springs, each point pulled toward its goal (the input's pose, following its clip) by a goal spring, with media friction, gravity and ground contact. It reuses the cloth bake's mesh welding, constraint graph, constraint projection and morph and VAT export; what differs is the goal pinning, asymmetric pull and push, mass and spring damping that make a closed mesh jiggle around its shape instead of draping.
+// BakeSoftBody simulates the visible meshes in built as a Blender-style soft body: a mass-spring network on the mesh edges plus bending springs, each point pulled toward its goal (the input's pose, following its clip) by a goal spring, with media friction, gravity and ground contact. It reuses the cloth bake's mesh welding, constraint graph, constraint projection and morph and VAT export; what differs is the goal pinning, asymmetric pull and push, mass and spring damping that make a closed mesh jiggle around its shape instead of draping. A closed mesh without a goal, or with one too weak to hold it, is solid: it keeps its volume and pulls back to its shape, so jelly lands and bounces rather than folding up.
 func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResult, error) {
 	if built == nil {
 		return nil, errors.New("softbody: nil built scene")
@@ -229,6 +234,21 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		}
 	}
 
+	// Without a goal, or with too weak a one, nothing but springs along its skin would hold a closed mesh up, so its volume and shape are held too.
+	volumes := softBodyVolumes(meshData.particleRest, meshData.particleTris)
+	var held []*softBodyVolume
+	var shapes []*softBodyShape
+	for _, v := range volumes {
+		goal := 0.0
+		for _, i := range v.parts {
+			goal = max(goal, weights[i])
+		}
+		if goal*opts.GoalStiffness < softBodyHeldGoal*opts.Mass {
+			held = append(held, v)
+			shapes = append(shapes, newSoftBodyShape(meshData.particleRest, v.parts, v.tris))
+		}
+	}
+
 	pos := make([][3]float64, nP)
 	prev := make([][3]float64, nP)
 	vel := make([][3]float64, nP)
@@ -261,6 +281,8 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		return 1 / (stiff * softBodyEdgeK * h2)
 	}
 	pullAlpha, pushAlpha, bendAlpha := alphaFor(opts.Pull), alphaFor(opts.Push), alphaFor(opts.Bending)
+	// The inside of a solid resists being pressed together as its skin does.
+	shapeShare := 1 / (1 + pushAlpha*opts.Mass)
 
 	substep := func(gA, gB [][3]float64, frac, t float64) {
 		for i := range nP {
@@ -300,6 +322,13 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 			if !math.IsInf(alpha, 1) {
 				projectClothBakeConstraint(pos, invMass, c, 1, alpha)
 			}
+		}
+
+		for _, s := range shapes {
+			s.project(pos, shapeShare)
+		}
+		for _, v := range held {
+			v.project(pos, invMass)
 		}
 
 		for i := range nP {
@@ -442,6 +471,10 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 	}
 	if poser != nil {
 		stats.Clip = poser.Name
+	}
+	for _, v := range volumes {
+		stats.RestVolume += math.Abs(v.rest)
+		stats.FinalVolume += v.volume(pos) * math.Copysign(1, v.rest)
 	}
 	if groundOn {
 		y := roundCloth6(groundY)
