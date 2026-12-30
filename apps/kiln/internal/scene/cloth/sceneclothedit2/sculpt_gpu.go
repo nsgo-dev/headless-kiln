@@ -64,27 +64,18 @@ fn combine(d: f32, dp: f32, op: f32, k: f32) -> f32 {
  return smin(d, dp, k);
 }
 
-fn roundCone(rho2: f32, ax: f32, l2: f32, r1: f32, r2: f32) -> f32 {
- let bz = ax - l2;
- let rr = r1 - r2;
- let a2 = l2 - rr*rr;
- if (a2 <= 0.0) {
-  return min(sqrt(rho2 + ax*ax/l2) - r1, sqrt(rho2 + bz*bz/l2) - r2);
- }
- let il2 = 1.0/l2;
- let x2 = rho2*l2*l2;
- let y2 = ax*ax*l2;
- let z2 = bz*bz*l2;
- var k = rr*rr*x2;
- if (rr < 0.0) { k = -k; }
- if (rr == 0.0) { k = 0.0; }
- var cz = a2*z2;
- if (bz < 0.0) { cz = -cz; }
- if (cz > k) { return sqrt(x2 + z2)*il2 - r2; }
- var cy = a2*y2;
- if (ax < 0.0) { cy = -cy; }
- if (cy < k) { return sqrt(x2 + y2)*il2 - r1; }
- return (sqrt(x2*a2*il2) + ax*rr)*il2 - r1;
+// roundCone is the CPU's, in the units of the distances themselves: its products of six lengths would underflow for the sub-segments of a sculpt a centimetre large. x is the place along the segment, l its length.
+fn roundCone(rho2: f32, x: f32, l: f32, r1: f32, r2: f32) -> f32 {
+ let z = x - l;
+ let s = (r1 - r2)/l;
+ let c2 = 1.0 - s*s;
+ let d1 = sqrt(rho2 + x*x) - r1;
+ let d2 = sqrt(rho2 + z*z) - r2;
+ if (c2 <= 0.0) { return min(d1, d2); }
+ let k = s*abs(s)*rho2;
+ if (c2*z*abs(z) > k) { return d2; }
+ if (c2*x*abs(x) < k) { return d1; }
+ return sqrt(rho2*c2) + x*s - r1;
 }
 
 fn segDist(j: u32, p0: vec3<f32>) -> f32 {
@@ -126,8 +117,9 @@ fn segDist(j: u32, p0: vec3<f32>) -> f32 {
  if (b2 <= 1e-12) {
   return length(pa) - max(v4.x, v4.y);
  }
- let ax = dot(pa, ba);
- let t = ax/b2;
+ let l = sqrt(b2);
+ let x = dot(pa, ba)/l;
+ let t = x/l;
  let h = clamp(t, 0.0, 1.0);
  var dv = pa - ba*t;
  var rho2 = dot(dv, dv);
@@ -141,14 +133,14 @@ fn segDist(j: u32, p0: vec3<f32>) -> f32 {
    let u = dot(dv, s);
    if (v1.w > 0.0) {
     let c = v1.w*min(u*u, w*w)/w;
-    dv = dv - cross(ba, s)*(c/sqrt(b2));
+    dv = dv - cross(ba, s)*(c/l);
    }
    let e = max(abs(u) - w, 0.0);
    let off = dv - s*u;
    rho2 = dot(off, off) + e*e;
   }
  }
- return roundCone(rho2, ax, b2, v4.x, v4.y)*v2.w;
+ return roundCone(rho2, x, l, v4.x, v4.y)*v2.w;
 }
 
 fn local(base: u32, p: vec3<f32>) -> vec3<f32> {
