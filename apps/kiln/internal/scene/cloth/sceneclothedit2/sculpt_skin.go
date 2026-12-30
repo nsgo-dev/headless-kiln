@@ -13,7 +13,12 @@ func (f *SculptField) HasBones() bool { return len(f.Bones) > 0 }
 
 // boneWeights returns the four strongest bone influences at (x, y, z) in sculpt space, normalised by render3d.NormalizeSkinWeights. Each primitive's share of the surface comes from SculptField.Blend widened to the skin blend radius, so the weights change smoothly across max(k, skinBlend) even where shapes meet with a hard edge, and goes to the primitive's bone, or to its mirrorBone where its reflection is the nearer side. The share of primitives without a bone is spread over all bones by distance to their segments (envelopeWeights). Ties keep the lower bone index.
 func (f *SculptField) BoneWeights(x, y, z float64, s *scenesculpt.SculptWeightScratch) ([4]uint16, math3d.Vec4) {
-	f.Blend(x, y, z, f.SkinBlend, s.Prim, s.Mirrored, true)
+	return f.BoneWeightsOf(nil, x, y, z, s)
+}
+
+// BoneWeightsOf is BoneWeights blending only the primitives keep lists, or every one when keep is nil; NewKeeps with BlendBones and the field's SkinBlend gives lists it equals BoneWeights over.
+func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float64, s *scenesculpt.SculptWeightScratch) ([4]uint16, math3d.Vec4) {
+	f.BlendOf(keep, x, y, z, f.SkinBlend, s.Prim, s.Mirrored, scenesculpt.BlendBones)
 	clear(s.Bone)
 	unbound := 0.0
 	for i, wi := range s.Prim {

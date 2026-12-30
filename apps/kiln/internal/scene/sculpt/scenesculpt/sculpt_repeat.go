@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -438,13 +439,13 @@ func SculptFindField(data []byte, field string) (line, col int) {
 	field = sculptLabelRE.ReplaceAllString(field, "")
 	head, rest, ok := strings.Cut(field, "#")
 	if !ok {
-		return loaderr.FindField(data, field)
+		return diag.FindField(data, field)
 	}
 	k := strings.IndexAny(rest, ".[")
 	if k < 0 {
-		return loaderr.FindField(data, head+".repeat")
+		return diag.FindField(data, head+".repeat")
 	}
-	return loaderr.FindField(data, head+rest[k:])
+	return diag.FindField(data, head+rest[k:])
 }
 
 // expandContext is what expanding a sculpt's primitives reads besides the primitive at hand: the document, each primitive's frame, the tube profiles, and each primitive's tube points' own frames, indexed like the file's primitives.
