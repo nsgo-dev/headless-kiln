@@ -224,7 +224,9 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 
 		if hw != nil && resBake.Stats.FallbackReason != "" {
 			// NSGo Game's ray-query baker turns some scenes down and bakes them on the CPU.
-			doc.DeviceDoc = clicore.DeviceDocOf(rendercore.CPUDeviceInfo(device, "NSGo Game's ray-query baker cannot bake this scene: "+resBake.Stats.FallbackReason))
+			info = rendercore.CPUDeviceInfo(device, "NSGo Game's ray-query baker cannot bake this scene: "+resBake.Stats.FallbackReason)
+			a.WarnDevice(info)
+			doc.DeviceDoc = clicore.DeviceDocOf(info)
 		}
 		if black, err := blackLightmaps(resBake); err != nil {
 			return err
