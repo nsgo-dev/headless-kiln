@@ -279,7 +279,7 @@ fn sectionCore(ellipse: bool, u: f32, v: f32, a: f32, b: f32) -> f32 {
  return ((u - a)*(u + a) + v*v + 2.0*v*dd)/(length(vec2<f32>(u, v + dd)) + dd + b);
 }
 
-// sectionDist is the distance to sub-segment j at p; code says whether its section is an ellipse and which of its ends are mitred. The two sub-segments of a mitre both count a point within rounding of the plane between them as their own: were both to call it the other's, neither would hold it.
+// sectionDist is the distance to sub-segment j at p; code says whether its section is an ellipse and which of its ends are mitred. The two sub-segments of a mitre measure a point's side of the plane between them from the same corner, so they never both call it the other's.
 fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  let v0 = segs[j*SV];
  let ba = segs[j*SV + 1u].xyz;
@@ -296,12 +296,11 @@ fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  let mitreA = (code & 2u) != 0u;
  let mitreB = (code & 4u) != 0u;
  if (mitreA || mitreB) {
-  let slack = -2.4e-7*(abs(p.x) + abs(p.y) + abs(p.z));
   var ds = t*l;
   var de = (1.0 - t)*l;
   if (mitreA) { ds = dot(pa, v7.xyz); }
-  if (mitreB) { de = -dot(pa - ba, v8.xyz); }
-  if ((!mitreA || ds >= slack) && (!mitreB || de >= slack)) {
+  if (mitreB) { de = -dot(p - segs[j*SV + 9u].yzw, v8.xyz); }
+  if ((!mitreA || ds >= 0.0) && (!mitreB || de >= 0.0)) {
    if (ds + de > 1e-12) { h = clamp(ds/(ds + de), 0.0, 1.0); }
    da = -1.0e18;
    if (!mitreA) { da = -ds; }

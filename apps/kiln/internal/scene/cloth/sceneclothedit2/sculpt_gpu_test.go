@@ -54,11 +54,35 @@ primitives:
   - {shape: sphere, op: paint, pos: [0, 0.1, 0.2], radius: 0.1, color: '#ff0000'}
 `
 
-// TestSculptGPUMatchesCPU polygonizes the test sculpt on the CPU and the hardware GPU: every primitive goes to the GPU, every corner agrees within float32 rounding and none changes sign, so the meshes have the same triangles, each vertex within a hundredth of a voxel of the CPU's surface and a tenth of one of its vertex, and each normal within 2.6 degrees.
+// sculptGPUDetailDoc has detail layers of every kind on primitives, a group and the document, a flat panel and lens and ellipse tubes, plus a separate blend shell with detail of its own.
+const sculptGPUDetailDoc = `version: 1
+resolution: 128
+mirror: x
+detail: [{type: fbm, amplitude: 0.003, scale: 0.05, seed: 3}]
+groups:
+  - {name: plates, k: 0.02, detail: [{type: cracks, amplitude: 0.006, scale: 0.09}]}
+  - {name: frill, surface: separate, blend: true, k: 0.015, detail: [{type: voronoi, amplitude: 0.003, scale: 0.03}]}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.4, 0.25], detail: [{type: ridged, amplitude: 0.008, scale: 0.1}, {type: voronoi, amplitude: 0.006, scale: 0.06, region: {shape: sphere, pos: [0, 0.2, 0.2], radius: 0.15}}]}
+  - {shape: capsule, a: [0.2, -0.1, 0.05], b: [0.5, -0.35, 0.1], radius: 0.07, radiusB: 0.05, k: 0.04, detail: [{type: fbm, amplitude: 0.006, scale: 0.05, flow: {axis: [1, -1, 0]}}, {type: stripes, amplitude: 0.003, scale: 0.05, dir: [1, -0.8, 0]}]}
+  - {shape: box, group: plates, pos: [0.15, 0.35, 0.05], size: [0.2, 0.12, 0.2], round: 0.03, rot: [0, 0.4, 0]}
+  - {shape: sphere, group: plates, pos: [0.3, 0.25, 0.05], radius: 0.09}
+  - {shape: panel, pos: [0, -0.3, 0.27], rot: [0.2, 0, 0], thickness: 0.03, outline: [[-0.15, -0.12, 0.03], [0.15, -0.12, 0.03], [0.1, 0.1], [-0.1, 0.1]], roll: 0.02, detail: [{type: fbm, amplitude: 0.003, scale: 0.04, layer: normal}]}
+  - {shape: tube, section: lens, edge: 0.4, points: [{pos: [0.1, 0.4, -0.05], radius: 0.03, width: 0.03}, {pos: [0.25, 0.6, -0.1], radius: 0.03, width: 0.07}, {pos: [0.45, 0.65, -0.15], radius: 0.02, width: 0.02}]}
+  - {shape: tube, section: ellipse, edge: 0.4, points: [{pos: [0.1, 0, -0.2], radius: 0.03, width: 0.03}, {pos: [0.2, -0.2, -0.3], radius: 0.03, width: 0.06}, {pos: [0.3, -0.4, -0.25], radius: 0.025, width: 0.02}]}
+  - {shape: ellipsoid, group: frill, pos: [0, -0.02, 0.27], radii: [0.12, 0.05, 0.04]}
+`
+
+// TestSculptGPUMatchesCPU polygonizes the test sculpts on the CPU and the hardware GPU: every primitive goes to the GPU, every corner agrees within float32 rounding and none changes sign, so the meshes have the same triangles, each vertex within a hundredth of a voxel of the CPU's surface and a tenth of one of its vertex, and each normal within 2.6 degrees.
 func TestSculptGPUMatchesCPU(t *testing.T) {
 	s := openSculptGPU(t)
-	cpuField := compileTestSculpt(t, sculptGPUTestDoc)
-	gpuField := compileTestSculpt(t, sculptGPUTestDoc)
+	t.Run("shapes", func(t *testing.T) { testSculptGPUMesh(t, s, sculptGPUTestDoc) })
+	t.Run("detail", func(t *testing.T) { testSculptGPUMesh(t, s, sculptGPUDetailDoc) })
+}
+
+func testSculptGPUMesh(t *testing.T, s *SculptGPU, src string) {
+	cpuField := compileTestSculpt(t, src)
+	gpuField := compileTestSculpt(t, src)
 	gpuField.SetGPU(s)
 	if !gpuField.HasShells() {
 		t.Fatal("the test sculpt has no separate shell, so the clip path goes untested")

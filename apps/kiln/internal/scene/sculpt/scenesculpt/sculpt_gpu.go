@@ -9,7 +9,7 @@ import (
 // TubeGPUFloats is the number of float32s PackGPU writes for each sub-segment.
 const TubeGPUFloats = 40
 
-// PackGPU appends the tube's sub-segments to dst, TubeGPUFloats float32s each: a and b2; ba and curl; sa and inv; ds and ta; the radii and half-widths; the gather's flag, omega, depth and flare; its falloff, phase and wmin, and tb; na and qa; nb and qb; and the length along the tube to a, for a detail's flow. A lens or ellipse sub-segment has -1 less its section and mitres (1 for an ellipse, 2 for a mitre at a, 4 for one at b) for curl, which no stadium has below 0. It also returns the factor the tube's gather scales its distance by, 1 without one.
+// PackGPU appends the tube's sub-segments to dst, TubeGPUFloats float32s each: a and b2; ba and curl; sa and inv; ds and ta; the radii and half-widths; the gather's flag, omega, depth and flare; its falloff, phase and wmin, and tb; na and qa; nb and qb; and the length along the tube to a, for a detail's flow, and b. A lens or ellipse sub-segment has -1 less its section and mitres (1 for an ellipse, 2 for a mitre at a, 4 for one at b) for curl, which no stadium has below 0. It also returns the factor the tube's gather scales its distance by, 1 without one.
 func (t *compiledTube) PackGPU(dst []float32) ([]float32, float32) {
 	arc := 0.0
 	for i := range t.Segs {
@@ -40,7 +40,7 @@ func (t *compiledTube) PackGPU(dst []float32) ([]float32, float32) {
 			g[0], g[1], g[2], g[3], g[4], g[5], g[6], float32(s.tb),
 			float32(s.na[0]), float32(s.na[1]), float32(s.na[2]), float32(s.qa),
 			float32(s.nb[0]), float32(s.nb[1]), float32(s.nb[2]), float32(s.qb),
-			float32(arc), 0, 0, 0,
+			float32(arc), float32(s.B[0]), float32(s.B[1]), float32(s.B[2]),
 		)
 		arc += math.Sqrt(s.B2)
 	}
