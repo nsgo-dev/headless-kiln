@@ -168,3 +168,21 @@ func TestDrawCommand(t *testing.T) {
 		t.Errorf("draw -units furlong: exit %d, %s", code, stderr)
 	}
 }
+
+// TestDrawFinishedEdges draws a part whose file finishes its edges: the sizes and bores are those of the bare part.
+func TestDrawFinishedEdges(t *testing.T) {
+	dir := t.TempDir()
+	draw := func(name, body string) clidraw.DrawResult {
+		code, stdout, stderr := clitest1.RunApp(t, nil, "draw", writeFixture(t, dir, name, body), "-json", "-o", filepath.Join(dir, name+".svg"))
+		if code != clicore.ExitOK {
+			t.Fatalf("draw %s failed (%d): %s\n%s", name, code, stdout, stderr)
+		}
+		var doc clidraw.DrawResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		return doc
+	}
+	bare, finished := draw("bare.cad.yaml", holedPlateCAD), draw("finished.cad.yaml", strings.Replace(holedPlateCAD, "name: plate\n", "name: plate\nedges: true\n", 1))
+	if !slices.Equal(bare.Dimensions, finished.Dimensions) || !slices.Equal(bare.Views, finished.Views) {
+		t.Errorf("finished edges draw as %v %v, want %v %v", finished.Dimensions, finished.Views, bare.Dimensions, bare.Views)
+	}
+}

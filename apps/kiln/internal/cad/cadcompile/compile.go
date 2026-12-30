@@ -176,7 +176,10 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 
 	// Build parts in document units.
 	scope := make(map[string]cadcore.BBox)
-	all := c.fileEdges(doc)
+	var all finishSpec
+	if !doc.BareEdges {
+		all = c.fileEdges(doc)
+	}
 	built := c.buildPartList(doc.Parts, c.vars, scope, "", DefaultMaterialName, 0)
 	if c.cancelled() {
 		return nil, nil
@@ -185,7 +188,9 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		return nil, c.sortedDiags()
 	}
 
-	c.finish(built, all, unitScale)
+	if !doc.BareEdges {
+		c.finish(built, all, unitScale)
+	}
 	if c.cancelled() {
 		return nil, nil
 	}

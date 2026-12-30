@@ -131,6 +131,11 @@ func defineDraw(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 // loadDrawInput builds any file kiln draws into a scene of its geometry. The scene is nil when a diagnostic is an error.
 func loadDrawInput(path string, params clicore.ParamFlag) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	if clicore.IsCADFile(path) {
+		// The rounded edges a file's edges entry adds are no sizes of the part, and break up the bores and corners that are.
+		sc, _, ds, err := clicore.CompileCADFile(path, clicore.CadOverrides{Values: params, BareEdges: true})
+		return sc, ds, err
+	}
 	if clispatial.IsModelFile(path) {
 		sc, ds, _, err := clispatial.LoadModelFile(path, clicore.ModelVars{Params: params})
 		return sc, ds, err
