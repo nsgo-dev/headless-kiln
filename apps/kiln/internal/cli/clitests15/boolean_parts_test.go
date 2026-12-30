@@ -170,6 +170,15 @@ func TestBooleanOverlappingParts(t *testing.T) {
 		}
 	}
 
+	// A cutter whose parts overlap is joined as it is placed, shrunk and mirrored.
+	clitest1.WriteCADPolyGLB(t, "base.glb", "base", box(t, 2, 2, 2, cadcore.Vec3{}))
+	clitest1.WriteCADPolyGLB(t, "cutter.glb", "cutter", pushed)
+	for op, volume := range map[string]float64{"difference": 8 - 15*0.064, "intersect": 15 * 0.064, "union": 8} {
+		if code, doc := runBoolean(t, "base.glb", "cutter.glb", "-op", op, "-scale", "-0.4,0.4,0.4", "-o", "out.glb"); code != clicore.ExitOK || !doc.Watertight || math.Abs(doc.ResultVolume-volume) > 1e-4 {
+			t.Errorf("mirrored cutter, %s: exit %d, %s, %+v; want a closed solid of %v m3", op, code, doc.Error, doc.MeshBooleanReport, volume)
+		}
+	}
+
 	clitest1.WriteCADPolyGLB(t, "base.glb", "base", pushed)
 	clitest1.WriteCADPolyGLB(t, "cutter.glb", "cutter", corner)
 	if code, doc := runBoolean(t, "base.glb", "cutter.glb", "-repair=false", "-o", "out.glb"); code != clicore.ExitFailed || !strings.Contains(doc.Error, "parts of the base overlap") {

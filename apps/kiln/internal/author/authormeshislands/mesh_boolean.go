@@ -559,11 +559,13 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		for _, m := range cutParts {
 			place(m)
 		}
+		// The cutter's parts lie as placed by now, so how deep they may touch shrinks and grows with them.
+		placedScale := min(math.Abs(opts.Scale[0]), math.Abs(opts.Scale[1]), math.Abs(opts.Scale[2]))
 		joinedBase, joinedCut, left := baseParts, cutParts, 0
 		if opts.Op != MeshBooleanUnion {
 			var inBase, inCutter int
 			joinedBase, inBase = uniteOverlapping(baseParts, basePairs, booleanTouchDepth*baseExt.soup.diag)
-			joinedCut, inCutter = uniteOverlapping(cutParts, cutPairs, booleanTouchDepth*cutterExt.soup.diag)
+			joinedCut, inCutter = uniteOverlapping(cutParts, cutPairs, booleanTouchDepth*cutterExt.soup.diag*placedScale)
 			left = inBase + inCutter
 		}
 		resPoly, parts, dropped, overlaps, err = booleanShells(joinedBase, joinedCut, sheets, opts.Op, left > 0)
