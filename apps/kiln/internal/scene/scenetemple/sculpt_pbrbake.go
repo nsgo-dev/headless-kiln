@@ -72,12 +72,13 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	needBlend := opts.BakeORM || opts.ModulateBaseColor
 
 	owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
-	b := scenepagoda.NewNormalBaker(f.WithNormalLayers(), toWorld, inv)
+	full := f.ForMap(meshes, inv, size)
+	b := scenepagoda.NewNormalBaker(full, toWorld, inv)
 	cage, err := b.CageCtx(ctx, meshes, sc.SculptShellTags)
 	if err != nil {
 		return res, err
 	}
-	finest := f.WithNormalLayers().FinestDetail()
+	finest := full.FinestDetail()
 	tags := sc.SculptShellTags
 
 	var colorKeeps sync.Map

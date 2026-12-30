@@ -236,8 +236,8 @@ type SculptSurfaceInfo struct {
 // sculptMinShellTriangles is the fewest triangles shareTriangles decimates a surface to, so a small shell keeps a recognisable closed shape however small its share.
 const SculptMinShellTriangles = 32
 
-// shareTriangles splits a triangles budget over surfaces that extracted tris triangles with the given areas: each takes the budget in proportion to its area, so every surface ends up with about the same triangle density whatever grid it was sampled at, a surface whose share is at least what it has keeps all of it and hands the rest to the others, and none is cut below sculptMinShellTriangles. A target of 0 keeps a surface as extracted, as does a budget of 0.
-func ShareTriangles(budget int, tris []int, areas []float64) []int {
+// shareTriangles splits a triangles budget over surfaces that extracted tris triangles with the given weights: each takes the budget in proportion to its weight, whatever grid it was sampled at, a surface whose share is at least what it has keeps all of it and hands the rest to the others, and none is cut below sculptMinShellTriangles. A target of 0 keeps a surface as extracted, as does a budget of 0.
+func ShareTriangles(budget int, tris []int, weights []float64) []int {
 	targets := make([]int, len(tris))
 	if budget <= 0 {
 		return targets
@@ -248,16 +248,16 @@ func ShareTriangles(budget int, tris []int, areas []float64) []int {
 		active[k] = tris[k] > 0
 	}
 	for {
-		var area float64
+		var weight float64
 		for k := range tris {
 			if active[k] {
-				area += areas[k]
+				weight += weights[k]
 			}
 		}
 		// A surface whose share would keep it whole keeps it, and the budget it leaves goes round the others again.
 		kept := false
 		for k := range tris {
-			if active[k] && (area <= 0 || float64(left)*areas[k]/area >= float64(tris[k])) {
+			if active[k] && (weight <= 0 || float64(left)*weights[k]/weight >= float64(tris[k])) {
 				active[k], kept = false, true
 				left -= tris[k]
 			}
@@ -265,7 +265,7 @@ func ShareTriangles(budget int, tris []int, areas []float64) []int {
 		if !kept {
 			for k := range tris {
 				if active[k] {
-					targets[k] = min(tris[k], max(SculptMinShellTriangles, int(float64(left)*areas[k]/area)))
+					targets[k] = min(tris[k], max(SculptMinShellTriangles, int(float64(left)*weights[k]/weight)))
 					if targets[k] >= tris[k] {
 						targets[k] = 0
 					}

@@ -3,14 +3,17 @@ package scenefloristry
 import (
 	"context"
 	"errors"
+	"math"
 	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -34,16 +37,17 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		return nil, rep, err
 	}
 	tris := make([]int, len(pieces))
-	areas := make([]float64, len(pieces))
+	areas, weights := make([]float64, len(pieces)), make([]float64, len(pieces))
 	for k, pc := range pieces {
 		if err := ctx.Err(); err != nil {
 			return nil, rep, err
 		}
 		tris[k] = len(pc.Mesh.Indices) / 3
 		areas[k] = scenesculpt.MeshArea(pc.Mesh)
+		weights[k] = ShareWeight(pc.Mesh)
 		rep.SampledTriangles += tris[k]
 	}
-	targets := scenesculpt.ShareTriangles(opts.TargetTriangles, tris, areas)
+	targets := scenesculpt.ShareTriangles(opts.TargetTriangles, tris, weights)
 	for k := range pieces {
 		if err := ctx.Err(); err != nil {
 			return nil, rep, err
@@ -117,4 +121,17 @@ func TakeShellTags(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField) er
 	p.VertexColors = nil
 	sc.SculptShellTags, sc.SculptShellCarrier = [][]int32{tags}, false
 	return nil
+}
+
+// ShareWeight is the weight a surface takes its share of a triangles budget by: over its separate pieces, the sum of each one's area to the power 2/3. By area alone every piece gets triangles of one size, so a ring or a rivet comes out a polygon; the same number for every piece would starve the large ones. In between, a piece a tenth of another's size gets about a twentieth of its triangles rather than a hundredth.
+func ShareWeight(m render3d.Mesh) float64 {
+	var w float64
+	for _, tris := range scenescatter.MeshLooseIslands(m) {
+		piece := render3d.Mesh{Positions: m.Positions, Indices: make([]uint32, 0, 3*len(tris))}
+		for _, t := range tris {
+			piece.Indices = append(piece.Indices, m.Indices[3*t:3*t+3]...)
+		}
+		w += math.Pow(scenesculpt.MeshArea(piece), 2.0/3)
+	}
+	return w
 }

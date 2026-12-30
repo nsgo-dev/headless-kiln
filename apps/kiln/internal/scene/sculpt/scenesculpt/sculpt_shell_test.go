@@ -5,13 +5,13 @@ import (
 	"testing"
 )
 
-// TestSculptShareTriangles checks the area split of a triangles budget: in proportion to area, a surface whose share covers it kept whole and its leftover shared by the rest, none below the floor, and no budget keeping every surface.
+// TestSculptShareTriangles checks the split of a triangles budget: in proportion to weight, a surface whose share covers it kept whole and its leftover shared by the rest, none below the floor, and no budget keeping every surface.
 func TestSculptShareTriangles(t *testing.T) {
 	for _, tc := range []struct {
-		budget int
-		tris   []int
-		areas  []float64
-		want   []int
+		budget  int
+		tris    []int
+		weights []float64
+		want    []int
 	}{
 		{0, []int{100, 100}, []float64{1, 1}, []int{0, 0}},
 		{100, []int{1000, 1000}, []float64{3, 1}, []int{75, 32}},
@@ -21,8 +21,8 @@ func TestSculptShareTriangles(t *testing.T) {
 		{1000, []int{5000, 0, 2000}, []float64{1, 0, 1}, []int{500, 0, 500}},
 		{100000, []int{50, 60}, []float64{1, 1}, []int{0, 0}},
 	} {
-		if got := ShareTriangles(tc.budget, tc.tris, tc.areas); !slices.Equal(got, tc.want) {
-			t.Errorf("shareTriangles(%d, %v, %v) = %v, want %v", tc.budget, tc.tris, tc.areas, got, tc.want)
+		if got := ShareTriangles(tc.budget, tc.tris, tc.weights); !slices.Equal(got, tc.want) {
+			t.Errorf("shareTriangles(%d, %v, %v) = %v, want %v", tc.budget, tc.tris, tc.weights, got, tc.want)
 		}
 	}
 }

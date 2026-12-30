@@ -352,7 +352,7 @@ func TestSculptSurfaceFusedIsDefault(t *testing.T) {
 	}
 }
 
-// TestSculptShellTriangleBudget checks that the triangles budget is shared by the surfaces in proportion to their areas, each decimated on its own, and that a separate shell is smoothed only by its group's smooth.
+// TestSculptShellTriangleBudget checks that the triangles budget is shared by the surfaces by their ShareWeight, each decimated on its own, and that a separate shell is smoothed only by its group's smooth.
 func TestSculptShellTriangleBudget(t *testing.T) {
 	f := compileShellDoc(t, featherDoc(96, false))
 	pieces, _, err := f.PolygonizeShells(scenesculpt.SculptMaxSampledTriangles)
@@ -372,8 +372,8 @@ func TestSculptShellTriangleBudget(t *testing.T) {
 	if len(shells) != 1 || shells[0].Group != "feather" || shells[0].SampledTriangles != sampled[1] {
 		t.Fatalf("got shells %+v, want the feather's with %d sampled triangles", shells, sampled[1])
 	}
-	areas := [2]float64{scenesculpt.MeshArea(pieces[0].Mesh), scenesculpt.MeshArea(pieces[1].Mesh)}
-	want := int(float64(total/4) * areas[1] / (areas[0] + areas[1]))
+	weights := [2]float64{scenefloristry.ShareWeight(pieces[0].Mesh), scenefloristry.ShareWeight(pieces[1].Mesh)}
+	want := int(float64(total/4) * weights[1] / (weights[0] + weights[1]))
 	if got := shells[0].Triangles; math.Abs(float64(got-want)) > 0.1*float64(want) {
 		t.Errorf("the feather keeps %d triangles, want about %d", got, want)
 	}
@@ -509,7 +509,7 @@ primitives:
 	}
 }
 
-// TestSculptShellBudgetSmallShells checks that many small shells sampled finely do not starve the main surface of the triangles budget: the body keeps about its share by area, where a split by sampled triangles would leave it a fraction of that.
+// TestSculptShellBudgetSmallShells checks that many small shells sampled finely do not starve the main surface of the triangles budget: the body keeps about its share, where a split by sampled triangles would leave it a fraction of that.
 func TestSculptShellBudgetSmallShells(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("version: 1\nresolution: 48\ngroups:\n  - {name: scales, surface: separate, shells: member, resolution: 96}\nprimitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}\n")
@@ -522,10 +522,10 @@ func TestSculptShellBudgetSmallShells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	total, area := 0, 0.0
+	total, weight := 0, 0.0
 	for _, pc := range pieces {
 		total += len(pc.Mesh.Indices) / 3
-		area += scenesculpt.MeshArea(pc.Mesh)
+		weight += scenefloristry.ShareWeight(pc.Mesh)
 	}
 	mainTris := len(pieces[0].Mesh.Indices) / 3
 	if mainTris*2 > total {
@@ -536,9 +536,9 @@ func TestSculptShellBudgetSmallShells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := float64(budget) * scenesculpt.MeshArea(pieces[0].Mesh) / area
+	want := float64(budget) * scenefloristry.ShareWeight(pieces[0].Mesh) / weight
 	if got := float64(surf.Main.Triangles); math.Abs(got-want) > 0.1*want {
-		t.Errorf("the body keeps %v triangles, want about %v, its share of the budget by area", got, want)
+		t.Errorf("the body keeps %v triangles, want about %v, its share of the budget", got, want)
 	}
 	for _, sh := range surf.Shells {
 		if sh.Triangles < scenesculpt.SculptMinShellTriangles || sh.Triangles > sh.SampledTriangles {
@@ -547,6 +547,32 @@ func TestSculptShellBudgetSmallShells(t *testing.T) {
 		if sh.Area <= 0 {
 			t.Errorf("shell %s reports area %v", sh.Member, sh.Area)
 		}
+	}
+}
+
+// TestSculptShellBudgetRoundParts checks that a small ring gets more of the triangles budget than its area alone gives it, without starving the body.
+func TestSculptShellBudgetRoundParts(t *testing.T) {
+	f := compileShellDoc(t, `version: 1
+resolution: 64
+groups:
+  - {name: ring, surface: separate, resolution: 48}
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}
+  - {shape: torus, pos: [0, 0.4, 0], radius: 0.03, tubeRadius: 0.006, group: ring}
+`)
+	pieces, _, err := f.PolygonizeShells(scenesculpt.SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const budget = 4000
+	_, surf, err := scenefloristry.BuildSculptShellScene("ring", f, scenesculpt.SculptSurfaceOptions{TargetTriangles: budget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := [2]float64{scenesculpt.MeshArea(pieces[0].Mesh), scenesculpt.MeshArea(pieces[1].Mesh)}
+	byArea := budget * a[1] / (a[0] + a[1])
+	if got := float64(surf.Shells[0].Triangles); got < 3*byArea || got > 0.2*budget {
+		t.Errorf("the ring keeps %v triangles, want at least three times the %.0f its area gives it and at most a fifth of the budget", got, byArea)
 	}
 }
 

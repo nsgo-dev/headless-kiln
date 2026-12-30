@@ -197,6 +197,48 @@ func (c *CompiledDetail) MaxReach(normals bool) float64 {
 	return c.Amp
 }
 
+// Finest is the wavelength of the layer's finest octave in the units of its frame; ridged stripes peak twice per period, so theirs is half the scale.
+func (l *detailLayer) Finest() float64 {
+	if l.Kind == detailStripes && l.ridge {
+		return l.Scale / 2
+	}
+	return l.Scale / math.Pow(2, float64(l.Octaves-1))
+}
+
+// MinTexels is how many texels a map needs across Finest to carry the layer.
+func (l *detailLayer) MinTexels() float64 {
+	if l.Kind == detailStripes {
+		return SculptStripeMinTexels
+	}
+	return SculptNormalMinTexels
+}
+
+// Stripes reports whether the layer is a stripes layer, which ForTexels fades.
+func (l *detailLayer) Stripes() bool { return l.Kind == detailStripes }
+
+// ForTexels is the detail as a map with texels of the given size in sculpt units samples it: the detail itself, or a copy whose stripes are lowered smoothly from SculptStripeMinTexels texels apart down to nothing at SculptStripeGoneTexels.
+func (c *CompiledDetail) ForTexels(texel float64) *CompiledDetail {
+	cp := c
+	for i := range c.Layers {
+		l := &c.Layers[i]
+		if !l.Stripes() || texel <= 0 {
+			continue
+		}
+		t := (l.Finest()*c.S/texel - SculptStripeGoneTexels) / (SculptStripeMinTexels - SculptStripeGoneTexels)
+		if t >= 1 {
+			continue
+		}
+		if cp == c {
+			dup := *c
+			dup.Layers = slices.Clone(c.Layers)
+			cp = &dup
+		}
+		t = max(0, t)
+		cp.Layers[i].amp = l.amp * t * t * (3 - 2*t)
+	}
+	return cp
+}
+
 // value is the layer's pattern at the frame point p without a flow, clamped to [-1, 1].
 func (l *detailLayer) Value(p [3]float64) float64 { return l.pattern(p, scenecore3.Dot3(p, l.dir)) }
 
