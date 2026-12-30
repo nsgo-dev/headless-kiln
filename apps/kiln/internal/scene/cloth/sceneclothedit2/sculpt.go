@@ -962,10 +962,15 @@ func (f *SculptField) PrimDistanceOf(i int, segs []int32, x, y, z float64) float
 	return d
 }
 
-// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance that is above lose whatever the primitive's detail does may leave the detail out.
+// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance that is above lose whatever the primitive's detail does may leave the detail out, and come out as any value above lose.
 func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float64) (float64, bool) {
 	cp := &f.Prims[i]
-	dp := scenesculpt.EvalPrimSegs(cp, segs, x, y, z)
+	// above is a distance the shape loses at however far its detail moves it.
+	above := lose + scenesculpt.SculptMargin(lose)
+	if cp.Detail != nil {
+		above += cp.Detail.MaxReach(true) * (1 + 1e-9)
+	}
+	dp := scenesculpt.EvalPrimSegs(cp, segs, above, x, y, z)
 	if cp.MirrorAxis == "" {
 		if f.detailLoses(cp.Detail, dp, lose) {
 			return dp, false
@@ -976,7 +981,7 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float6
 	m := [3]float64{x, y, z}
 	m[ax] = -m[ax]
 	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-	dm := scenesculpt.EvalPrimSegs(cp, segs, m[0], m[1], m[2])
+	dm := scenesculpt.EvalPrimSegs(cp, segs, min(dp, above), m[0], m[1], m[2])
 	d := math.Min(dp, dm)
 	// The detail displaces the joined pair once, at the point folded onto the primitive's own side of the plane, so the reflection carries the reflected pattern and a primitive centred on the plane one continuous symmetric pattern; displacing each half before the union would keep only the higher of two patterns there, a surface that only rises.
 	if cp.Detail != nil && !f.noDetail && !f.detailLoses(cp.Detail, d, lose) {
@@ -1061,7 +1066,17 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 				px, py, pz = gdef.Inv(x, y, z)
 			}
 		}
-		dp, mir := f.primDistanceSegs(i, segs, math.Inf(1), px, py, pz)
+		// A primitive that loses by more than the widest band its weight or its distance blends over takes no share and leaves the solid as it is, however far it is; mirrored alone asks for the exact distances.
+		lose := math.Inf(1)
+		if band := max(cp.K, cp.Cb, minK); mirrored != nil {
+		} else if cp.Op == "paint" {
+			lose = band + scenesculpt.SculptMargin(band)
+		} else if cp.Group < 0 && i > 0 {
+			lose = losesAbove(d, cp.Op, band)
+		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] {
+			lose = losesAbove(gd, cp.Op, band)
+		}
+		dp, mir := f.primDistanceSegs(i, segs, lose, px, py, pz)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}

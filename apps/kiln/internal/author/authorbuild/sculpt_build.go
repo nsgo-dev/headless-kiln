@@ -19,7 +19,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
@@ -444,7 +443,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Paints = paint.Paints
 	doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptPaintDiagnostics(inPath, raw, paint)...)
 	doc.VertexColors = paint.VertexColors
-	modulateBase := bakeColors && aoDarkenColors
+	// One bake makes every map it can, since each texel's place on the detailed surface and its blend of the materials serve them all.
+	modulateBase := bakeColors && (bakeAO || bakeORM)
 	if bakeColors && !modulateBase {
 		ct, err := scenetoyshop.BakeSculptColorsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
 		if err != nil {
@@ -453,12 +453,14 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		doc.ColorTexture = &ct
 		doc.VertexColors = false
 	}
-	if bakeAO || bakeORM || modulateBase {
+	var nm scenesculpt.SculptNormalMap
+	if bakeAO || bakeORM || bakeNormals {
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
 			BakeAO:            bakeAO,
 			BakeORM:           bakeORM,
 			ModulateBaseColor: modulateBase,
+			BakeNormals:       bakeNormals,
 			AORadius:          o.AORadius,
 			AOStrength:        o.AOStrength,
 			SetAOStrength:     o.AOStrength >= 0,
@@ -472,13 +474,12 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			doc.ColorTexture = pbrRes.ColorTexture
 			doc.VertexColors = false
 		}
+		if pbrRes.Normal != nil {
+			nm = *pbrRes.Normal
+		}
 	}
 	switch {
 	case bakeNormals:
-		nm, err := scenepagoda.BakeSculptNormalsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
-		if err != nil {
-			return nil, err
-		}
 		doc.NormalMap = &nm
 		if nm.Covered > 0 && float64(nm.Misses) > 0.01*float64(nm.Covered) {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{

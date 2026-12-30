@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetoyshop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -296,4 +299,67 @@ func nrgbaPix(t *testing.T, img image.Image) []byte {
 		t.Fatalf("expected *image.NRGBA, got %T", img)
 	}
 	return n.Pix
+}
+
+// TestBakeSculptPBRSharesBakes checks that one bake of every map gives the maps and reports the separate bakes give, on a mirrored sculpt with a separate shell and normal-only detail, with and without a material that darkens by occlusion.
+func TestBakeSculptPBRSharesBakes(t *testing.T) {
+	const yml = `version: 1
+resolution: 40
+smoothness: 0.02
+mirror: x
+colorBlend: 0.01
+curvatureRoughness: 0.2
+detail: [{type: fbm, amplitude: 0.003, scale: 0.05, layer: normal}]
+materials:
+  - {name: cloth, color: "#335577", roughness: 0.9%s}
+groups:
+  - {name: coat, surface: separate, k: 0, detail: [{type: voronoi, amplitude: 0.002, scale: 0.04, layer: normal}]}
+primitives:
+  - {shape: sphere, radius: 0.2, color: "#aa5533"}
+  - {shape: capsule, a: [0.1, 0, 0], b: [0.3, 0.2, 0], radius: 0.06, color: "#ffee88"}
+  - {shape: ellipsoid, group: coat, material: cloth, pos: [0, -0.05, 0], radii: [0.23, 0.19, 0.22]}
+`
+	const size = 128
+	for _, darken := range []string{"", ", aoDarken: 0.5"} {
+		f := compilePBRSculpt(t, fmt.Sprintf(yml, darken))
+		one, xf := prepSculptForBake(t, f, size)
+		all, err := BakeSculptPBR(one, f, xf, scenesculpt.SculptPBRBakeOptions{Size: size, BakeAO: true, BakeORM: true, ModulateBaseColor: true, BakeNormals: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sep, _ := prepSculptForBake(t, f, size)
+		var colors scenesculpt.SculptColorTexture
+		if darken == "" {
+			if colors, err = scenetoyshop.BakeSculptColors(sep, f, xf, size); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pbr, err := BakeSculptPBR(sep, f, xf, scenesculpt.SculptPBRBakeOptions{Size: size, BakeAO: true, BakeORM: true, ModulateBaseColor: darken != ""})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if darken != "" {
+			colors = *pbr.ColorTexture
+		}
+		nm, err := scenepagoda.BakeSculptNormals(sep, f, xf, size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(all.AO, pbr.AO) || !reflect.DeepEqual(all.ORM, pbr.ORM) || *all.ColorTexture != colors || !reflect.DeepEqual(*all.Normal, nm) {
+			t.Errorf("darken %q: one bake reports %+v, %+v, %+v, %+v, separate ones %+v, %+v, %+v, %+v", darken, all.AO, all.ORM, all.ColorTexture, all.Normal, pbr.AO, pbr.ORM, colors, nm)
+		}
+		a, b := one.Built.Drawables[0].Parts, sep.Built.Drawables[0].Parts
+		for i := range a {
+			if !reflect.DeepEqual(a[i].Mesh, b[i].Mesh) || a[i].VertexColors != nil || b[i].VertexColors != nil {
+				t.Errorf("darken %q: part %d's meshes differ", darken, i)
+			}
+			ma, mb := &a[i].Material, &b[i].Material
+			if !reflect.DeepEqual(ma, mb) {
+				t.Errorf("darken %q: part %d's materials or maps differ", darken, i)
+			}
+			if ma.NormalTexture == nil || ma.BaseColorTexture == nil || ma.MetallicRoughnessTexture == nil || ma.OcclusionTexture == nil {
+				t.Errorf("darken %q: part %d lacks a map", darken, i)
+			}
+		}
+	}
 }

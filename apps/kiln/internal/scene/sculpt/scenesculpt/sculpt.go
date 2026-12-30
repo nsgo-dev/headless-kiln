@@ -633,10 +633,10 @@ func ColorBlendIgnored(file string, data []byte, field, label, why, fix string) 
 	}
 }
 
-// evalPrimSegs is evalPrim with a tube evaluated over only the sub-segments segs lists, all of them when nil.
-func EvalPrimSegs(p *CompiledPrim, segs []int32, x, y, z float64) float64 {
+// evalPrimSegs is evalPrim with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance of lose or more may come out as any value of lose or more.
+func EvalPrimSegs(p *CompiledPrim, segs []int32, lose, x, y, z float64) float64 {
 	if p.Tube != nil {
-		return p.Tube.Eval(segs, x, y, z)
+		return p.Tube.evalUnder(segs, lose, x, y, z)
 	}
 	return EvalPrim(p, x, y, z)
 }

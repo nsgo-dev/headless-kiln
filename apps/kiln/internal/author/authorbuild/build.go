@@ -27,13 +27,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneoffice"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetoyshop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
@@ -275,18 +273,13 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		return nil, sdiags, perr
 	}
 	if needBakePBR {
-		if _, berr := scenetoyshop.BakeSculptColorsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
-			return nil, sdiags, berr
-		}
 		if _, berr := scenetemple.BakeSculptPBRCtx(env.Ctx, sc, field, transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              atlasSize,
 			BakeAO:            true,
 			BakeORM:           true,
-			ModulateBaseColor: field.HasAODarken(),
+			ModulateBaseColor: true,
+			BakeNormals:       true,
 		}); berr != nil {
-			return nil, sdiags, berr
-		}
-		if _, berr := scenepagoda.BakeSculptNormalsCtx(env.Ctx, sc, field, transform, atlasSize); berr != nil {
 			return nil, sdiags, berr
 		}
 	}

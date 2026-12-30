@@ -47,8 +47,10 @@ type SculptPBRBakeOptions struct {
 	BakeAO bool
 	// BakeORM bakes per-texel MetallicRoughnessTexture (G=roughness, B=metallic, R=AO if BakeAO else 1) with optional curvature roughness modulation.
 	BakeORM bool
-	// ModulateBaseColor bakes BaseColorTexture per texel with aoDarken crevice modulation applied in linear space before sRGB encoding.
+	// ModulateBaseColor bakes BaseColorTexture per texel with aoDarken crevice modulation applied in linear space before sRGB encoding. Without a material that sets aoDarken it is the texture BakeSculptColors bakes.
 	ModulateBaseColor bool
+	// BakeNormals also bakes NormalTexture, the map BakeSculptNormals bakes on its own.
+	BakeNormals bool
 	// AORadius overrides the field's AO marching radius in metres when positive.
 	AORadius float64
 	// AOStrength overrides the field's glTF OcclusionStrength when SetAOStrength is true.
@@ -61,6 +63,7 @@ type SculptPBRBakeResult struct {
 	AO           *SculptAOMap
 	ORM          *SculptORMMap
 	ColorTexture *SculptColorTexture
+	Normal       *SculptNormalMap
 }
 
 // sculptAOSteps are the normalized marching fractions (k/5)^1.5 for k=1..5, sampling densely near crevices while reaching out to the full AO radius.
