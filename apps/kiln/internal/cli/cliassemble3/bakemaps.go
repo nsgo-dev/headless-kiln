@@ -758,7 +758,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				} else {
 					clibakemaps.SyncBuiltMeshIDs(lowSc.Built)
 					climesh.SyncBuiltMaterialIDs(lowSc.Built)
-					restoreLight := scenecore8.ApplyStudioLighting(lowSc.Built)
+					restoreLight := scenecore8.ApplyPreviewStudio(lowSc.Built)
 					defer restoreLight()
 					sess, serr := renderanime.NewSession(lowSc.Built, rendercore.Options{
 						W:    480,
