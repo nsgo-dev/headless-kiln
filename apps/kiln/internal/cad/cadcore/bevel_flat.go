@@ -211,6 +211,14 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 	}
 	slices.SortFunc(o.sel, compareEdgeKey)
 	o.mesh, o.norm = d, norms
+	o.numberChains(false)
+	return o
+}
+
+// numberChains groups the vertices of the selected edges that share a width: those of a chain of edges, or with each every vertex on its own.
+func (o *flatOutlines) numberChains(each bool) {
+	d := o.mesh
+	o.limit = nil
 
 	// Number the chains in the order of their lowest vertices.
 	parent := make([]int, len(d.Verts))
@@ -226,8 +234,9 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 	}
 	on := make([]bool, len(d.Verts))
 	for _, e := range o.sel {
-		a, b := find(e.A), find(e.B)
-		parent[max(a, b)] = min(a, b)
+		if a, b := find(e.A), find(e.B); !each {
+			parent[max(a, b)] = min(a, b)
+		}
 		on[e.A], on[e.B] = true, true
 	}
 	number := make(map[int]int)
@@ -243,7 +252,6 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 			o.chain[v] = number[r]
 		}
 	}
-	return o
 }
 
 // bevelFlat is bevelEdges on the outlines of m's flat regions, each chain of edges as wide as it can be on its own. Where two bevels would meet or cross in a flat region, as those of a bore and of a pocket beside it, the chains they belong to stop at nine tenths of the width at which they touch.
@@ -251,6 +259,9 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	o := m.flatten(opts.edges(m))
 	if !opts.Clamp {
 		return bevelEdges(o.mesh, opts, o)
+	}
+	if opts.taper {
+		o.numberChains(true)
 	}
 
 	// Halve the way between a width that fits and one that does not, for every chain that ever folds.
@@ -284,10 +295,20 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 			}
 		}
 	}
+	if opts.taper {
+		o.taper(opts.Width)
+	}
 	o.search = false
 	for range steps {
 		out, res, err := bevelEdges(o.mesh, opts, o)
 		if err != nil || len(o.folded) == 0 {
+			if opts.taper && err == nil {
+				for _, e := range o.sel {
+					if max(o.width[o.chain[e.A]], o.width[o.chain[e.B]]) < tightShare*opts.Width {
+						res.tight = append(res.tight, [2]Vec3{o.mesh.Verts[e.A], o.mesh.Verts[e.B]})
+					}
+				}
+			}
 			return out, res, err
 		}
 		for c := range o.folded {
@@ -295,6 +316,88 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 		}
 	}
 	return nil, BevelResult{}, fmt.Errorf("bevel: no width keeps the bevels of neighbouring edges apart")
+}
+
+const (
+	// taperSlope is the most a tapered bevel's width changes along its edge, as a share of the length it changes over, and tightShare the share of the width asked for below which an edge is as good as sharp.
+	taperSlope = 0.3
+	tightShare = 0.1
+)
+
+// taper evens out the widths that the vertices of the selected edges have room for, so they rise from a tight spot no faster than taperSlope, and adds a vertex to every edge along which the full width, w, is reached well before its other end, so the rest of the edge has it.
+func (o *flatOutlines) taper(w float64) {
+	d := o.mesh
+	at := make([]float64, len(d.Verts))
+	near := make([][]EdgeKey, len(d.Verts))
+	var queue []int
+	for _, e := range o.sel {
+		for _, v := range [2]int{e.A, e.B} {
+			if near[v] == nil {
+				c := o.chain[v]
+				at[v] = min(w, o.width[c], o.limit[c])
+				queue = append(queue, v)
+			}
+			near[v] = append(near[v], e)
+		}
+	}
+	length := func(e EdgeKey) float64 { return d.Verts[e.A].Sub(d.Verts[e.B]).Len() }
+	for i := 0; i < len(queue); i++ {
+		v := queue[i]
+		for _, e := range near[v] {
+			u := e.A + e.B - v
+			if most := at[v] + taperSlope*length(e); at[u] > most*(1+1e-9) {
+				at[u] = most
+				queue = append(queue, u)
+			}
+		}
+	}
+
+	split := map[EdgeKey][]int{} // from A to B
+	var sel []EdgeKey
+	for _, e := range o.sel {
+		l := length(e)
+		a, b := (w-at[e.A])/taperSlope, (w-at[e.B])/taperSlope
+		if a+b > 0.8*l || max(a, b) < 0.3*w/taperSlope {
+			sel = append(sel, e)
+			continue
+		}
+		prev := e.A
+		for i, t := range [2]float64{a, l - b} {
+			if [2]float64{a, b}[i] < 0.3*w/taperSlope {
+				continue
+			}
+			v := d.AddVert(d.Verts[e.A].Lerp(d.Verts[e.B], t/l))
+			at = append(at, w)
+			split[e] = append(split[e], v)
+			sel = append(sel, MakeEdgeKey(prev, v))
+			prev = v
+		}
+		sel = append(sel, MakeEdgeKey(prev, e.B))
+	}
+	if len(split) > 0 {
+		for fi := range d.Faces {
+			vs := d.Faces[fi].Verts
+			var ring []int
+			for i, a := range vs {
+				b := vs[(i+1)%len(vs)]
+				ring = append(ring, a)
+				in := slices.Clone(split[MakeEdgeKey(a, b)])
+				if a > b {
+					slices.Reverse(in)
+				}
+				ring = append(ring, in...)
+			}
+			d.Faces[fi].Verts = ring
+		}
+		slices.SortFunc(sel, compareEdgeKey)
+		o.sel = sel
+	}
+	o.numberChains(true)
+	for v, c := range o.chain {
+		if c >= 0 {
+			o.limit[c] = at[v]
+		}
+	}
 }
 
 // flatRing is one outline of a flat region of the bevelled mesh, with the vertex of the outlines' mesh each of its corners comes from.

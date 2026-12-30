@@ -49,7 +49,7 @@ func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) 
 	var res FinishResult
 	if sel := out.realEdges(); len(sel) > 0 && width > 0 {
 		res.Edges = len(sel)
-		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom}, &res)
+		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom, taper: true}, &res)
 	}
 	for i := range out.Faces {
 		if out.Faces[i].Tag == ownBevelTag {
@@ -90,7 +90,14 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *Finish
 		}
 		o := opts
 		for range tries {
-			if out, _, err := Bevel(m, o); err == nil && soundBevel(m, out) {
+			out, br, err := bevelFlat(m, o)
+			if err != nil || !soundBevel(m, out) {
+				out, br, err = Bevel(m, o)
+			}
+			if err == nil && soundBevel(m, out) {
+				if n := len(br.tight); n > 0 {
+					res.Skipped = append(res.Skipped, SkippedEdges{Count: n, At: br.tight[0][0].Lerp(br.tight[0][1], 0.5)})
+				}
 				for i := range out.Faces {
 					if out.Faces[i].Tag == bevelTag {
 						out.Faces[i].Tag = finishTag

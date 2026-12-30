@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
-func compileSrc(t *testing.T, src string) (*CompiledAssembly, []diag.Diagnostic) {
+func compileFinished(t *testing.T, src string) (*CompiledAssembly, []diag.Diagnostic) {
 	t.Helper()
 	doc, ds := cadcore.Parse("t.cad.yaml", []byte(src))
 	if len(ds) > 0 {
@@ -39,8 +39,8 @@ parts:
 
 // TestEdges checks that one line finishes every part of a file and that parts and groups can say otherwise.
 func TestEdges(t *testing.T) {
-	plain, _ := compileSrc(t, "version: 1"+edgesModel)
-	asm, ds := compileSrc(t, "version: 1\nedges: true"+edgesModel)
+	plain, _ := compileFinished(t, "version: 1"+edgesModel)
+	asm, ds := compileFinished(t, "version: 1\nedges: true"+edgesModel)
 	if len(ds) > 0 || !asm.Watertight || !asm.FinishedEdges || plain.FinishedEdges {
 		t.Fatalf("%v, watertight %v", ds, asm.Watertight)
 	}
@@ -75,8 +75,8 @@ func TestEdgesRoundSegments(t *testing.T) {
 		}
 		return n
 	}
-	plain, _ := compileSrc(t, "version: 1"+parts)
-	fine, _ := compileSrc(t, "version: 1\nedges: true"+parts)
+	plain, _ := compileFinished(t, "version: 1"+parts)
+	fine, _ := compileFinished(t, "version: 1\nedges: true"+parts)
 	if a, b := count(plain, 0), count(plain, 1); a != 32 || b != 32 {
 		t.Errorf("without edges: %d and %d sides", a, b)
 	}
@@ -102,7 +102,7 @@ func TestEdgesErrors(t *testing.T) {
 func TestGearDefaults(t *testing.T) {
 	const gear = "version: 1\nparts:\n  - {name: g, primitive: gear, teeth: 20, module: 2, thickness: 8, bore: 5%s}\n"
 	tags := func(extra string) map[string]int {
-		asm, ds := compileSrc(t, strings.Replace(gear, "%s", extra, 1))
+		asm, ds := compileFinished(t, strings.Replace(gear, "%s", extra, 1))
 		if len(ds) > 0 || !asm.Watertight {
 			t.Fatalf("%s: %v", extra, ds)
 		}
