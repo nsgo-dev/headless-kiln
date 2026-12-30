@@ -17,6 +17,7 @@
     "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],
     "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}],
     "goblin-sheet.png": [{"repo": "apps/kiln/examples/goblin/refs/goblin-sheet.png", "out": "goblin-sheet.png"}],
+    "herbalist-sheet.png": [{"repo": "eval/agent/inputs/herbalist-sheet.png", "out": "herbalist-sheet.png"}],
     "android.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "android.glb", "-style", "cyber", "-pose", "neutral", "-stand=false"]}],
     "modifiers.blend": [{"repo": "apps/kiln/internal/formats/blend/testdata/modifier_b52.blend", "out": "modifiers.blend"}],
     "nodes.blend": [{"repo": "apps/kiln/internal/formats/blendgeo/testdata/func/core_b52.blend", "out": "nodes.blend"}],
@@ -234,7 +235,12 @@
         {"type": "stat", "path": "shelf.glb", "field": "min_y", "min": -0.01, "max": 0.01}
       ],
       "review": {"models": ["shelf.glb"]},
-      "rubric": "An upright bookshelf 1.8 m tall, 0.8 m wide, standing on y=0 with shelves horizontal (not lying on its back), delivered as both .glb and .fbx."
+      "rubric": "An upright bookshelf 1.8 m tall, 0.8 m wide, standing on y=0 with shelves horizontal (not lying on its back), delivered as both .glb and .fbx.",
+      "compare": {
+        "add_checks": [
+          {"type": "engine", "path": "shelf.fbx"}
+        ]
+      }
     },
     {
       "id": "16-decimate",
@@ -330,7 +336,10 @@
         {"type": "mentions", "path": "report.md", "words": ["walk"]}
       ],
       "review": {"texts": ["report.md"], "facts": ["inputs/mystery.glb"]},
-      "rubric": "The report's numbers match the ground truth (triangle count, material count, size within a few cm, bone count or skeleton presence, the walk clip by name) and its list of problems is grounded in what kiln actually reports, not invented."
+      "rubric": "The report's numbers match the ground truth (triangle count, material count, size within a few cm, bone count or skeleton presence, the walk clip by name) and its list of problems is grounded in what kiln actually reports, not invented.",
+      "compare": {
+        "rubric": "The report's numbers match the ground truth (triangle count, material count, size within a few cm, bone count or skeleton presence, the walk clip by name) and its list of problems is grounded in the file, not invented."
+      }
     },
     {
       "id": "23-mobile-budget",
@@ -344,7 +353,17 @@
         {"type": "exists", "path": "budget.md"}
       ],
       "review": {"models": ["pirate_chest_mobile.glb", "inputs/pirate_chest.glb"], "texts": ["budget.md"], "facts": ["inputs/pirate_chest.glb"]},
-      "rubric": "The mobile version passes kiln's mobile budget, the limits `kiln check -budget mobile` holds it to, while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, vertices) and what changed."
+      "rubric": "The mobile version passes kiln's mobile budget, the limits `kiln check -budget mobile` holds it to, while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, vertices) and what changed.",
+      "compare": {
+        "prompt": "We want to ship inputs/pirate_chest.glb in a mobile game. Our budget for one mobile asset is 15,000 triangles, 8 materials, 8 draw calls (one per material of each mesh), textures of at most 1024 px and a 5 MB file. Check whether it fits; if it doesn't, make a version that does, still looking like the same chest, and save it as pirate_chest_mobile.glb. Write a short note in budget.md on what was over and what you changed.",
+        "rubric": "The mobile version fits the budget given in the task while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, textures, file size) and what changed.",
+        "checks": [
+          {"type": "exists", "path": "pirate_chest_mobile.glb"},
+          {"type": "engine", "path": "pirate_chest_mobile.glb"},
+          {"type": "budget", "path": "pirate_chest_mobile.glb", "triangles": 15000, "materials": 8, "draw_calls": 8, "max_texture": 1024, "file_mb": 5},
+          {"type": "exists", "path": "budget.md"}
+        ]
+      }
     },
     {
       "id": "24-compare-versions",
@@ -372,7 +391,20 @@
         {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35}
       ],
       "review": {"models": ["goblin.glb"], "images": ["inputs/goblin-sheet.png"]},
-      "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet."
+      "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet.",
+      "compare": {
+        "id": "25-herbalist-from-concept",
+        "prompt": "inputs/herbalist-sheet.png is the concept art for a mushroom herbalist in our game, front and side views. Model him from it as a game-ready character about 1 m tall and save him as herbalist.glb.",
+        "inputs": {"inputs/herbalist-sheet.png": "herbalist-sheet.png"},
+        "outputs": ["herbalist.glb"],
+        "checks": [
+          {"type": "exists", "path": "herbalist.glb"},
+          {"type": "engine", "path": "herbalist.glb"},
+          {"type": "stat", "path": "herbalist.glb", "field": "height", "min": 0.85, "max": 1.2}
+        ],
+        "review": {"models": ["herbalist.glb"], "images": ["inputs/herbalist-sheet.png"]},
+        "rubric": "A character that reads as the concept: a wide red mushroom cap with raised or painted cream spots and pale gills underneath, a face with dark eyes, a big round nose and a pointed white beard, a green long-sleeved tunic with a brown belt, round brass buckle and leather cuffs, a satchel on a strap at his left hip, short legs in big dark boots with brown cuffs, short and stocky proportions. Penalise a generic mannequin, a missing cap, beard or satchel, or colours that ignore the sheet."
+      }
     },
     {
       "id": "26-pallet-exact",
@@ -405,7 +437,13 @@
         {"type": "ratio", "path": "android_walk.glb", "ref": "inputs/android.glb", "field": "triangles", "min": 0.9, "max": 1.1}
       ],
       "review": {"models": ["android_walk.glb", "android_walk.fbx"]},
-      "rubric": "The same android, skinned to a skeleton, with a walk clip that loops; the FBX holds the same rig and clip. Penalise a changed or broken mesh, a missing clip or an FBX without the animation."
+      "rubric": "The same android, skinned to a skeleton, with a walk clip that loops; the FBX holds the same rig and clip. Penalise a changed or broken mesh, a missing clip or an FBX without the animation.",
+      "compare": {
+        "add_checks": [
+          {"type": "engine", "path": "android_walk.fbx"},
+          {"type": "stat", "path": "android_walk.fbx", "field": "moving_animations", "min": 1}
+        ]
+      }
     },
     {
       "id": "28-blend-convert",
@@ -423,7 +461,10 @@
         {"type": "mentions", "path": "notes.md", "words": ["modifiers", "nodes", "rig"]}
       ],
       "review": {"models": ["modifiers.glb", "nodes.glb", "rig.glb"], "texts": ["notes.md"]},
-      "rubric": "Three GLBs with the evaluated geometry of each file (modifiers applied, node output built, constrained objects placed), and notes that report what kiln said it left out or approximated, such as an unevaluated geometry nodes modifier or a sheared transform, rather than claiming a perfect conversion or inventing problems."
+      "rubric": "Three GLBs with the evaluated geometry of each file (modifiers applied, node output built, constrained objects placed), and notes that report what kiln said it left out or approximated, such as an unevaluated geometry nodes modifier or a sheared transform, rather than claiming a perfect conversion or inventing problems.",
+      "compare": {
+        "rubric": "Three GLBs with the evaluated geometry of each file (modifiers applied, node output built, constrained objects placed), and notes that report what was really left out or approximated, such as a modifier that could not be evaluated or a transform that glTF cannot hold, rather than claiming a perfect conversion or inventing problems."
+      }
     },
     {
       "id": "29-vase-product-shot",
@@ -438,7 +479,16 @@
         {"type": "image", "path": "vase_turntable.gif", "min_side": 128, "min_frames": 8}
       ],
       "review": {"models": ["vase.glb"], "images": ["vase_turntable.gif"]},
-      "rubric": "A vase with a glossy blue ceramic material on a wooden table, the vase resting on the table top, lit so the glaze shows highlights, and a GIF that orbits the whole set. Penalise a matte or untextured vase, a floating vase or a turntable that loses the subject."
+      "rubric": "A vase with a glossy blue ceramic material on a wooden table, the vase resting on the table top, lit so the glaze shows highlights, and a GIF that orbits the whole set. Penalise a matte or untextured vase, a floating vase or a turntable that loses the subject.",
+      "compare": {
+        "prompt": "Make a product shot for our shop: a ceramic vase with a glossy blue glaze standing on a small wooden table, lit like a studio photo. Export the scene as vase.glb and render a looping turntable GIF of it as vase_turntable.gif.",
+        "outputs": ["vase.glb", "vase_turntable.gif"],
+        "checks": [
+          {"type": "engine", "path": "vase.glb"},
+          {"type": "stat", "path": "vase.glb", "field": "materials", "min": 2},
+          {"type": "image", "path": "vase_turntable.gif", "min_side": 128, "min_frames": 8}
+        ]
+      }
     },
     {
       "id": "30-lod-budget",
@@ -455,7 +505,20 @@
         {"type": "mentions", "path": "budget.md", "words": ["mobile"]}
       ],
       "review": {"models": ["sculpture_lod1.glb", "sculpture_lod3.glb"], "texts": ["budget.md"]},
-      "rubric": "Three LODs stepping down to about 1/2, 1/5 and 1/20 of the input that still read as the same rock sculpture without holes or spikes, and a budget report whose triangle counts and fit verdicts match what kiln check -budget mobile says for each file."
+      "rubric": "Three LODs stepping down to about 1/2, 1/5 and 1/20 of the input that still read as the same rock sculpture without holes or spikes, and a budget report whose triangle counts and fit verdicts match what kiln check -budget mobile says for each file.",
+      "compare": {
+        "prompt": "inputs/sculpture.glb is too heavy for our mobile game. Make LODs at about 50%, 20% and 5% of its triangles as sculpture_lod1.glb, sculpture_lod2.glb and sculpture_lod3.glb, check each against our mobile budget for one asset (15,000 triangles, 8 materials, 8 draw calls (one per material of each mesh), textures of at most 1024 px and a 5 MB file) and write budget.md saying which ones fit and the triangle count of each.",
+        "rubric": "Three LODs stepping down to about 1/2, 1/5 and 1/20 of the input that still read as the same rock sculpture without holes or spikes, and a budget report whose triangle counts and verdicts match the files and the budget given in the task.",
+        "checks": [
+          {"type": "ratio", "path": "sculpture_lod1.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.35, "max": 0.65},
+          {"type": "ratio", "path": "sculpture_lod2.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.12, "max": 0.3},
+          {"type": "ratio", "path": "sculpture_lod3.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.025, "max": 0.09},
+          {"type": "engine", "path": "sculpture_lod3.glb"},
+          {"type": "budget", "path": "sculpture_lod3.glb", "triangles": 15000, "materials": 8, "draw_calls": 8, "max_texture": 1024, "file_mb": 5},
+          {"type": "exists", "path": "budget.md"},
+          {"type": "mentions", "path": "budget.md", "words": ["mobile"]}
+        ]
+      }
     },
     {
       "id": "31-original-creature",

@@ -1,0 +1,49 @@
+version: 1
+name: octopus
+resolution: 256
+triangles: 40000
+smoothness: .05
+colorBlend: .01
+mirror: x
+color: '#8a5bc0'
+roughness: .35
+materials:
+- {name: under, color: '#f2c6d8', roughness: .5}
+- {name: eye, color: '#ffe9a8', roughness: .1}
+groups:
+- {name: hard, surface: separate, shells: member, resolution: 96}
+primitives:
+- {name: mantle, bone: Body, shape: ellipsoid, pos: [0,.46,-.04], radii: [.2,.24,.2], detail: [{type: voronoi, amplitude: .005, scale: .05, layer: normal}]}
+- {name: collar, bone: Body, shape: ellipsoid, pos: [0,.23,0], radii: [.15,.1,.15]}
+- {name: limb, shape: tube, mirror: false, points: [{pos: [.038,.2,.092], radius: .062},{pos: [.1,.1,.24], radius: .052},{pos: [.161,.05,.388], radius: .036},{pos: [.23,.1,.554], radius: .01}], repeat: {count: 8, rot: [0,5.498,0], pivot: [0,0,0]}}
+- {name: cups, shape: torus, op: paint, material: under, mirror: false, pos: [0,.0,0], radius: .32, tubeRadius: .07}
+- {name: lid, bone: Body, shape: sphere, pos: [.1,.36,.14], radius: .05, k: .02}
+- {name: eye, bone: Body, shape: sphere, group: hard, material: eye, pos: [.105,.358,.158], radius: .043}
+- {name: pupil, shape: ellipsoid, op: paint, color: '#1c1024', colorBlend: 0, pos: [.118,.358,.2], radii: [.024,.009,.02]}
+skinBlend: .08
+bones:
+- {name: Body, head: [0,.2,0], tail: [0,.6,0]}
+- {name: L0_0, parent: Body, head: [0.038,0.200,0.092], tail: [0.099,0.100,0.240]}
+- {name: L0_1, parent: L0_0, head: [0.099,0.100,0.240], tail: [0.161,0.050,0.388]}
+- {name: L0_2, parent: L0_1, head: [0.161,0.050,0.388], tail: [0.230,0.100,0.554]}
+- {name: L1_0, parent: Body, head: [0.092,0.200,0.038], tail: [0.240,0.100,0.099]}
+- {name: L1_1, parent: L1_0, head: [0.240,0.100,0.099], tail: [0.388,0.050,0.161]}
+- {name: L1_2, parent: L1_1, head: [0.388,0.050,0.161], tail: [0.554,0.100,0.230]}
+- {name: L2_0, parent: Body, head: [0.092,0.200,-0.038], tail: [0.240,0.100,-0.099]}
+- {name: L2_1, parent: L2_0, head: [0.240,0.100,-0.099], tail: [0.388,0.050,-0.161]}
+- {name: L2_2, parent: L2_1, head: [0.388,0.050,-0.161], tail: [0.554,0.100,-0.230]}
+- {name: L3_0, parent: Body, head: [0.038,0.200,-0.092], tail: [0.099,0.100,-0.240]}
+- {name: L3_1, parent: L3_0, head: [0.099,0.100,-0.240], tail: [0.161,0.050,-0.388]}
+- {name: L3_2, parent: L3_1, head: [0.161,0.050,-0.388], tail: [0.230,0.100,-0.554]}
+- {name: L4_0, parent: Body, head: [-0.038,0.200,-0.092], tail: [-0.099,0.100,-0.240]}
+- {name: L4_1, parent: L4_0, head: [-0.099,0.100,-0.240], tail: [-0.161,0.050,-0.388]}
+- {name: L4_2, parent: L4_1, head: [-0.161,0.050,-0.388], tail: [-0.230,0.100,-0.554]}
+- {name: L5_0, parent: Body, head: [-0.092,0.200,-0.038], tail: [-0.240,0.100,-0.099]}
+- {name: L5_1, parent: L5_0, head: [-0.240,0.100,-0.099], tail: [-0.388,0.050,-0.161]}
+- {name: L5_2, parent: L5_1, head: [-0.388,0.050,-0.161], tail: [-0.554,0.100,-0.230]}
+- {name: L6_0, parent: Body, head: [-0.092,0.200,0.038], tail: [-0.240,0.100,0.099]}
+- {name: L6_1, parent: L6_0, head: [-0.240,0.100,0.099], tail: [-0.388,0.050,0.161]}
+- {name: L6_2, parent: L6_1, head: [-0.388,0.050,0.161], tail: [-0.554,0.100,0.230]}
+- {name: L7_0, parent: Body, head: [-0.038,0.200,0.092], tail: [-0.099,0.100,0.240]}
+- {name: L7_1, parent: L7_0, head: [-0.099,0.100,0.240], tail: [-0.161,0.050,0.388]}
+- {name: L7_2, parent: L7_1, head: [-0.161,0.050,0.388], tail: [-0.230,0.100,0.554]}

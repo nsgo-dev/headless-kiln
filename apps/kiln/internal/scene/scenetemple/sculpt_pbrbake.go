@@ -18,6 +18,7 @@ import (
 
 // BakeSculptPBR bakes deterministic SDF Ambient Occlusion (AO), Curvature-modulated Roughness/Metallic (ORM), and optionally AO-darkened BaseColor over the shared UV atlas of sc's parts.
 // When both BakeAO and BakeORM are true, AO is packed into the R channel of the shared ORM texture (R=AO, G=Roughness, B=Metallic) and both OcclusionTexture and MetallicRoughnessTexture reference that single *scenemodel.Texture so glTF export embeds one PNG.
+// With BakeNormals it also bakes the map BakeSculptNormals does, at the points it has already placed on the detailed surface, since finding them costs more than the map itself.
 func BakeSculptPBR(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, opts scenesculpt.SculptPBRBakeOptions) (scenesculpt.SculptPBRBakeResult, error) {
 	return BakeSculptPBRCtx(context.Background(), sc, f, toWorld, opts)
 }
@@ -31,7 +32,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		return scenesculpt.SculptPBRBakeResult{}, err
 	}
 	var res scenesculpt.SculptPBRBakeResult
-	if !opts.BakeAO && !opts.BakeORM && !opts.ModulateBaseColor {
+	if !opts.BakeAO && !opts.BakeORM && !opts.ModulateBaseColor && !opts.BakeNormals {
 		return res, nil
 	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
@@ -46,6 +47,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		return res, errors.New("sculpt PBR bake: the mesh transform is not invertible")
 	}
 	d := sc.Built.Drawables[0]
+	if opts.BakeNormals {
+		if err := scenepagoda.SculptTangents(d); err != nil {
+			return res, err
+		}
+	}
 	meshes := make([]render3d.Mesh, len(d.Parts))
 	for i := range d.Parts {
 		p := &d.Parts[i]
@@ -68,18 +74,18 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		aoStrength = scenesculpt.ClampF64(opts.AOStrength, 0, 1)
 	}
 
-	needAO := opts.BakeAO || opts.ModulateBaseColor
+	needAO := opts.BakeAO || (opts.ModulateBaseColor && f.HasAODarken())
 	needBlend := opts.BakeORM || opts.ModulateBaseColor
 
-	owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
-	full := f.ForMap(meshes, inv, size)
-	b := scenepagoda.NewNormalBaker(full, toWorld, inv)
-	cage, err := b.CageCtx(ctx, meshes, sc.SculptShellTags)
+	at, err := scenepagoda.NewAtlasBake(ctx, f, meshes, sc.SculptShellTags, toWorld, inv, size)
 	if err != nil {
 		return res, err
 	}
-	finest := full.FinestDetail()
-	tags := sc.SculptShellTags
+	owner, finest := at.Owner, at.Field().FinestDetail()
+	var normals *scenepagoda.NormalTexels
+	if opts.BakeNormals {
+		normals = at.NewNormalTexels()
+	}
 
 	var colorKeeps sync.Map
 	colorKeepAt := func(key [4]int64) *scenesculpt.SculptKeep {
@@ -127,34 +133,21 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				return
 			}
 			o := y*size + x
-			bw, t, ok := scenesculpt.AtlasTexelBary(size, meshes, tris, owner[o], x, y)
+			t, ok := at.Texel(&s, x, y)
 			if !ok {
 				continue
 			}
-			tag := int32(0)
-			if tags != nil {
-				tag = tags[t.Mesh][t.Idx[0]]
-			}
-			s.On(b, tag)
-			m := &meshes[t.Mesh]
-			var pos, nrm [3]float64
-			for k := range 3 {
-				vi := t.Idx[k]
-				p, n := m.Positions[vi], m.Normals[vi]
-				pos[0] += bw[k] * float64(p.X)
-				pos[1] += bw[k] * float64(p.Y)
-				pos[2] += bw[k] * float64(p.Z)
-				nrm[0] += bw[k] * float64(n.X)
-				nrm[1] += bw[k] * float64(n.Y)
-				nrm[2] += bw[k] * float64(n.Z)
-			}
-			sp := b.Point(pos)
-			hit, _ := b.Search(&s, sp, scenesculpt.Unit3(b.NormalToSculpt(nrm)), cage)
+			tag, sp, hit := t.Tag, t.Point, t.Hit
 
 			ao := 1.0
-			if needAO {
-				sn := scenesculpt.Unit3(s.Grad(hit))
-				ao = evalSculptAO(&s, hit, sn, aoRadius)
+			if needAO || normals != nil {
+				sn := scenepagoda.BakeUnit(s.Grad(hit))
+				if needAO {
+					ao = evalSculptAO(&s, hit, sn, aoRadius)
+				}
+				if normals != nil {
+					normals.Put(x, y, &t, sn)
+				}
 			}
 
 			var rough, metal, aoDark, curvRough float64
@@ -329,6 +322,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		}
 	}
 
+	if normals != nil {
+		nm := normals.Finish(d, f, inv)
+		res.Normal = &nm
+	}
 	return res, nil
 }
 

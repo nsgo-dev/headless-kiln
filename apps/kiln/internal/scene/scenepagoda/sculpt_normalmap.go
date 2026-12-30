@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -44,38 +45,50 @@ func BakeSculptNormalsCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sce
 		return scenesculpt.SculptNormalMap{}, errors.New("sculpt normal map: the mesh transform is not invertible")
 	}
 	d := sc.Built.Drawables[0]
+	if err := SculptTangents(d); err != nil {
+		return scenesculpt.SculptNormalMap{}, err
+	}
 	meshes := make([]render3d.Mesh, len(d.Parts))
 	for i := range d.Parts {
-		p := &d.Parts[i]
-		n := len(p.Mesh.Positions)
-		if len(p.Mesh.UVs) != n || len(p.Mesh.Normals) != n || n == 0 {
-			return scenesculpt.SculptNormalMap{}, fmt.Errorf("sculpt normal map: part %d has %d UVs and %d normals for %d vertices", i, len(p.Mesh.UVs), len(p.Mesh.Normals), n)
-		}
-		if err := scenemesh.GltfTangents(&p.Mesh); err != nil {
-			return scenesculpt.SculptNormalMap{}, fmt.Errorf("sculpt normal map: part %d tangents: %w", i, err)
-		}
-		meshes[i] = p.Mesh
+		meshes[i] = d.Parts[i].Mesh
 	}
 	if f.HasShells() && sc.SculptShellTags == nil {
 		return scenesculpt.SculptNormalMap{}, errors.New("sculpt normal map: a sculpt with separate shells must be painted by PaintSculpt first")
 	}
-	b := NewNormalBaker(f.ForMap(meshes, inv, size), toWorld, inv)
-	img, rep, err := b.bakeCtx(ctx, size, meshes, sc.SculptShellTags)
+	at, err := NewAtlasBake(ctx, f, meshes, sc.SculptShellTags, toWorld, inv, size)
 	if err != nil {
 		return scenesculpt.SculptNormalMap{}, err
 	}
-	rep.Layers = f.NormalLayerTexels(meshes, inv, size)
-	tex := &scenemodel.Texture{
-		Name:    d.Object + "_normal",
-		Image:   img,
-		Sampler: render3d.SamplerLinearClamp(),
-		Mipmaps: true,
+	nt := at.NewNormalTexels()
+	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
+		var s Sampler
+		for x := range size {
+			if (x&63) == 0 && ctx.Err() != nil {
+				return
+			}
+			if t, ok := at.Texel(&s, x, y); ok {
+				nt.Put(x, y, &t, BakeUnit(s.Grad(t.Hit)))
+			}
+		}
+	}); err != nil {
+		return scenesculpt.SculptNormalMap{}, err
 	}
+	return nt.Finish(d, f, inv), nil
+}
+
+// SculptTangents writes the tangents of every part of d, whose UVs and normals it checks first, in glTF's convention (GltfTangents).
+func SculptTangents(d *scenemodel.Drawable) error {
 	for i := range d.Parts {
-		d.Parts[i].Material.NormalTexture = tex
-		d.Parts[i].Material.NormalScale = 1
+		p := &d.Parts[i]
+		n := len(p.Mesh.Positions)
+		if len(p.Mesh.UVs) != n || len(p.Mesh.Normals) != n || n == 0 {
+			return fmt.Errorf("sculpt normal map: part %d has %d UVs and %d normals for %d vertices", i, len(p.Mesh.UVs), len(p.Mesh.Normals), n)
+		}
+		if err := scenemesh.GltfTangents(&p.Mesh); err != nil {
+			return fmt.Errorf("sculpt normal map: part %d tangents: %w", i, err)
+		}
 	}
-	return rep, nil
+	return nil
 }
 
 // normalBaker holds what every texel of a bake reads: the detailed field, one bakeSurface per surface it extracts (the main solid, then each separate shell, indexed by surface tag), and the matrices between mesh and sculpt space (m maps mesh to sculpt, w sculpt to mesh, both column-major).
@@ -98,6 +111,12 @@ type bakeSurface struct {
 	step  float64
 }
 
+// bakeKeep is one brick's keep, with the bound of how fast the field changes in the brick (SculptField.SlopeIn) once a search asks for it, as float64 bits, 0 before.
+type bakeKeep struct {
+	scenesculpt.SculptKeep
+	slope atomic.Uint64
+}
+
 func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *normalBaker {
 	b := &normalBaker{f: f}
 	finest := f.FinestDetail()
@@ -111,14 +130,22 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 	return b
 }
 
-// sampler evaluates one surface's field with the keep of the brick of bakeBrick voxels holding each point, which gives the whole field's value exactly there, remembering the last brick it used.
+// Sampler evaluates one surface's field with the keep of the brick of bakeBrick voxels holding each point, which gives the whole field's value exactly there. It remembers the last brick it used, and a block of recent ones around it, since the samples around a texel cross back and forth between a few bricks.
 type Sampler struct {
-	S    *bakeSurface `json:"-" yaml:"-" xml:"-"`
-	key  [3]int64
-	keep *scenesculpt.SculptKeep
+	S      *bakeSurface `json:"-" yaml:"-" xml:"-"`
+	key    [3]int64
+	keep   *bakeKeep
+	recent [samplerRecent]struct {
+		s    *bakeSurface
+		key  [3]int64
+		keep *bakeKeep
+	}
 }
 
-// on points the sampler at the surface tagged tag.
+// samplerRecent is how many bricks a Sampler remembers, a block 8 x 8 x 4 of them.
+const samplerRecent = 256
+
+// On points the sampler at the surface tagged tag.
 func (s *Sampler) On(b *normalBaker, tag int32) {
 	if bs := b.surf[tag]; bs != s.S {
 		s.S, s.keep = bs, nil
@@ -126,27 +153,77 @@ func (s *Sampler) On(b *normalBaker, tag int32) {
 }
 
 func (s *Sampler) Sdf(p [3]float64) float64 {
-	bs := s.S
-	key := [3]int64{int64(math.Floor((p[0] - bs.F.MinB[0]) / bs.side)), int64(math.Floor((p[1] - bs.F.MinB[1]) / bs.side)), int64(math.Floor((p[2] - bs.F.MinB[2]) / bs.side))}
-	if s.keep == nil || key != s.key {
-		s.key, s.keep = key, bs.keepAt(key)
+	if key := s.S.brick(p); s.keep == nil || key != s.key {
+		s.key, s.keep = key, s.keepAt(key)
 	}
-	return bs.F.SdfOf(s.keep, p[0], p[1], p[2])
+	return s.S.F.SdfOf(&s.keep.SculptKeep, p[0], p[1], p[2])
 }
 
-// keepAt is the keep of brick key, computed by the first caller that needs it and shared; it depends only on the brick, so which row computes it does not change the bake.
-func (bs *bakeSurface) keepAt(key [3]int64) *scenesculpt.SculptKeep {
-	if k, ok := bs.keeps.Load(key); ok {
-		return k.(*scenesculpt.SculptKeep)
+// keepAt is the keep of brick key of the sampler's surface.
+func (s *Sampler) keepAt(key [3]int64) *bakeKeep {
+	r := &s.recent[key[0]&7|key[1]&7<<3|key[2]&3<<6]
+	if r.s != s.S || r.key != key {
+		r.s, r.key, r.keep = s.S, key, s.S.keepAt(key)
 	}
-	var c [3]float64
+	return r.keep
+}
+
+// brick is the key of the brick holding p, and centre a brick's middle.
+func (bs *bakeSurface) brick(p [3]float64) [3]int64 {
+	return [3]int64{int64(math.Floor((p[0] - bs.F.MinB[0]) / bs.side)), int64(math.Floor((p[1] - bs.F.MinB[1]) / bs.side)), int64(math.Floor((p[2] - bs.F.MinB[2]) / bs.side))}
+}
+
+func (bs *bakeSurface) centre(key [3]int64) (c [3]float64) {
 	for a := range 3 {
 		c[a] = bs.F.MinB[a] + (float64(key[a])+0.5)*bs.side
 	}
-	k := &scenesculpt.SculptKeep{}
-	bs.F.Bound(c[0], c[1], c[2], bs.reach, k)
+	return c
+}
+
+// keepAt is the keep of brick key, computed by the first caller that needs it and shared; it depends only on the brick, so which row computes it does not change the bake.
+func (bs *bakeSurface) keepAt(key [3]int64) *bakeKeep {
+	if k, ok := bs.keeps.Load(key); ok {
+		return k.(*bakeKeep)
+	}
+	c := bs.centre(key)
+	k := &bakeKeep{}
+	bs.F.Bound(c[0], c[1], c[2], bs.reach, &k.SculptKeep)
 	actual, _ := bs.keeps.LoadOrStore(key, k)
-	return actual.(*scenesculpt.SculptKeep)
+	return actual.(*bakeKeep)
+}
+
+// slope bounds how fast the field changes per metre along the segment from p to q, the steepest bound of the bricks it can cross, or is +Inf when one has none or the ends lie more than one brick apart along an axis.
+func (s *Sampler) slope(p, q [3]float64) float64 {
+	bs := s.S
+	kp, kq := bs.brick(p), bs.brick(q)
+	l := 0.0
+	for c := range 8 {
+		key := kp
+		skip := false
+		for a := range 3 {
+			switch d := kq[a] - kp[a]; {
+			case d < -1 || d > 1:
+				return math.Inf(1)
+			case c>>a&1 == 0:
+			case d == 0:
+				skip = true
+			default:
+				key[a] = kq[a]
+			}
+		}
+		if skip {
+			continue
+		}
+		k := s.keepAt(key)
+		v := math.Float64frombits(k.slope.Load())
+		if v == 0 {
+			m := bs.centre(key)
+			v = max(bs.F.SlopeIn(&k.SculptKeep, m[0], m[1], m[2], bs.reach), 1e-9)
+			k.slope.Store(math.Float64bits(v))
+		}
+		l = max(l, v)
+	}
+	return l
 }
 
 // grad is the field's central-difference gradient at p.
@@ -217,64 +294,116 @@ func (b *normalBaker) CageCtx(ctx context.Context, meshes []render3d.Mesh, tags 
 	return 1.5*r + 2*voxel, nil
 }
 
+// Field is the detailed field the bake reads.
+func (b *normalBaker) Field() *sceneclothedit2.SculptField { return b.f }
+
 func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
 	c, _ := b.CageCtx(context.Background(), meshes, tags)
 	return c
 }
 
-// bake bakes the size x size map over meshes' UVs, each texel on the field of its triangle's surface by tags (each mesh's vertex surface tags, nil without separate shells), so a texel of one shell never finds another shell's surface or the main solid's, however close they lie. Rows run in parallel, each writing only its own texels and its own miss count.
-func (b *normalBaker) bakeCtx(ctx context.Context, size int, meshes []render3d.Mesh, tags [][]int32) (*image.NRGBA, scenesculpt.SculptNormalMap, error) {
-	owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
-	cage, err := b.CageCtx(ctx, meshes, tags)
-	if err != nil {
-		return nil, scenesculpt.SculptNormalMap{}, err
+// AtlasBake is one size x size atlas over a sculpt's meshes with everything the maps baked onto it share: the detailed field's baker, the triangle each texel belongs to (RasterizeAtlas) and how far each texel searches for the detailed surface.
+type AtlasBake struct {
+	*normalBaker
+	Size   int
+	Meshes []render3d.Mesh
+	Owner  []int32
+	Cage   float64
+	tris   []scenesculpt.AtlasTri
+	tags   [][]int32
+}
+
+// NewAtlasBake prepares a bake of f, positioned on meshes by toWorld and its inverse inv, onto a size x size atlas over their UVs; tags is each mesh's vertex surface tags, nil without separate shells.
+func NewAtlasBake(ctx context.Context, f *sceneclothedit2.SculptField, meshes []render3d.Mesh, tags [][]int32, toWorld, inv math3d.Mat4, size int) (*AtlasBake, error) {
+	at := &AtlasBake{normalBaker: NewNormalBaker(f.ForMap(meshes, inv, size), toWorld, inv), Size: size, Meshes: meshes, tags: tags}
+	at.Owner, at.tris = scenesculpt.RasterizeAtlas(size, meshes)
+	var err error
+	at.Cage, err = at.CageCtx(ctx, meshes, tags)
+	return at, err
+}
+
+// BakeTexel is one covered texel of an AtlasBake: its triangle and the barycentric coordinates there, the surface it lies on (0 for the main solid, else a shell's tag), its point on the low mesh in sculpt space, the mesh normal interpolated there, and Hit, the detailed surface's point Search finds for it, with Found false when it found no sign change.
+type BakeTexel struct {
+	Tri           scenesculpt.AtlasTri
+	Bary          [3]float64
+	Tag           int32
+	Point, Normal [3]float64
+	Hit           [3]float64
+	Found         bool
+}
+
+// Texel places texel (x, y) on the detailed surface, searching the field of its triangle's surface alone, so a texel of one shell never finds another shell's surface or the main solid's, however close they lie. It leaves s on that surface, and reports false for a texel no triangle covers.
+func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
+	bw, tri, ok := scenesculpt.AtlasTexelBary(at.Size, at.Meshes, at.tris, at.Owner[y*at.Size+x], x, y)
+	if !ok {
+		return BakeTexel{}, false
 	}
-	lin := make([]float32, size*size*3)
-	misses := make([]int, size)
-	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
-		var s Sampler
-		for x := range size {
-			if (x&63) == 0 && ctx.Err() != nil {
-				return
-			}
-			o := y*size + x
-			bw, t, ok := scenesculpt.AtlasTexelBary(size, meshes, tris, owner[o], x, y)
-			if !ok {
-				continue
-			}
-			tag := int32(0)
-			if tags != nil {
-				tag = tags[t.Mesh][t.Idx[0]]
-			}
-			s.On(b, tag)
-			m := &meshes[t.Mesh]
-			var pos, nrm, tan [3]float64
-			var tw float64
-			for k := range 3 {
-				vi := t.Idx[k]
-				p, n, tg := m.Positions[vi], m.Normals[vi], m.Tangents[vi]
-				pos = [3]float64{pos[0] + bw[k]*float64(p.X), pos[1] + bw[k]*float64(p.Y), pos[2] + bw[k]*float64(p.Z)}
-				nrm = [3]float64{nrm[0] + bw[k]*float64(n.X), nrm[1] + bw[k]*float64(n.Y), nrm[2] + bw[k]*float64(n.Z)}
-				tan = [3]float64{tan[0] + bw[k]*float64(tg.X), tan[1] + bw[k]*float64(tg.Y), tan[2] + bw[k]*float64(tg.Z)}
-				tw += bw[k] * float64(tg.W)
-			}
-			hit, found := b.Search(&s, b.Point(pos), scenesculpt.Unit3(b.NormalToSculpt(nrm)), cage)
-			if !found {
-				misses[y]++
-			}
-			nh := scenesculpt.Unit3(b.normalToMesh(scenesculpt.Unit3(s.Grad(hit))))
-			// The tangent frame NSGo Game's shader builds: t is the tangent made perpendicular to the interpolated normal, and b = cross(n, t) * sign(w).
-			n := scenesculpt.Unit3(nrm)
-			tt := scenesculpt.Unit3(scenecore3.Sub3(tan, scenesculpt.Scale3(n, scenecore3.Dot3(n, tan))))
-			bt := scenecore3.Cross3(n, tt)
-			if tw < 0 {
-				bt = scenesculpt.Scale3(bt, -1)
-			}
-			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(scenecore3.Dot3(nh, tt)), float32(scenecore3.Dot3(nh, bt)), float32(scenecore3.Dot3(nh, n))
-		}
-	}); err != nil {
-		return nil, scenesculpt.SculptNormalMap{}, err
+	t := BakeTexel{Tri: tri, Bary: bw}
+	if at.tags != nil {
+		t.Tag = at.tags[tri.Mesh][tri.Idx[0]]
 	}
+	s.On(at.normalBaker, t.Tag)
+	m := &at.Meshes[tri.Mesh]
+	var pos, nrm [3]float64
+	for k, vi := range tri.Idx {
+		p, n := m.Positions[vi], m.Normals[vi]
+		pos = [3]float64{pos[0] + bw[k]*float64(p.X), pos[1] + bw[k]*float64(p.Y), pos[2] + bw[k]*float64(p.Z)}
+		nrm = [3]float64{nrm[0] + bw[k]*float64(n.X), nrm[1] + bw[k]*float64(n.Y), nrm[2] + bw[k]*float64(n.Z)}
+	}
+	t.Point, t.Normal = at.Point(pos), nrm
+	t.Hit, t.Found = at.Search(s, t.Point, BakeUnit(at.NormalToSculpt(nrm)), at.Cage)
+	return t, true
+}
+
+// BakeUnit is Unit3 with the rounding of the length spelled out. On arm64 the compiler fuses one of a sum's first two products into the addition, and picks which by the code around it, so Unit3 can differ in the last bit from one caller to another. Where the field steps by a hair at a joint, that bit can move the point a search settles on, and a texel with it, so everything a bake scales to length 1 goes through here.
+func BakeUnit(v [3]float64) [3]float64 {
+	l := math.Sqrt(v[0]*v[0] + float64(v[1]*v[1]) + v[2]*v[2])
+	if l == 0 {
+		return v
+	}
+	return scenesculpt.Scale3(v, 1/l)
+}
+
+// NormalTexels is a tangent-space normal map being baked onto an atlas: the bake's rows run in parallel and Put each covered texel once, writing only its own texels and its own row's miss count, and Finish then makes the map.
+type NormalTexels struct {
+	at     *AtlasBake
+	lin    []float32
+	misses []int
+}
+
+// NewNormalTexels starts a normal map on the atlas, whose meshes' tangents SculptTangents wrote.
+func (at *AtlasBake) NewNormalTexels() *NormalTexels {
+	return &NormalTexels{at: at, lin: make([]float32, at.Size*at.Size*3), misses: make([]int, at.Size)}
+}
+
+// Put writes texel (x, y), whose place on the detailed surface is t and the field's unit gradient there grad, as grad in the texel's tangent frame.
+func (nt *NormalTexels) Put(x, y int, t *BakeTexel, grad [3]float64) {
+	if !t.Found {
+		nt.misses[y]++
+	}
+	m := &nt.at.Meshes[t.Tri.Mesh]
+	var tan [3]float64
+	var tw float64
+	for k, w := range t.Bary {
+		tg := m.Tangents[t.Tri.Idx[k]]
+		tan = [3]float64{tan[0] + w*float64(tg.X), tan[1] + w*float64(tg.Y), tan[2] + w*float64(tg.Z)}
+		tw += w * float64(tg.W)
+	}
+	nh := BakeUnit(nt.at.normalToMesh(grad))
+	// The tangent frame NSGo Game's shader builds: t is the tangent made perpendicular to the interpolated normal, and b = cross(n, t) * sign(w).
+	n := BakeUnit(t.Normal)
+	tt := BakeUnit(scenecore3.Sub3(tan, scenesculpt.Scale3(n, scenecore3.Dot3(n, tan))))
+	bt := scenecore3.Cross3(n, tt)
+	if tw < 0 {
+		bt = scenesculpt.Scale3(bt, -1)
+	}
+	o := 3 * (y*nt.at.Size + x)
+	nt.lin[o], nt.lin[o+1], nt.lin[o+2] = float32(scenecore3.Dot3(nh, tt)), float32(scenecore3.Dot3(nh, bt)), float32(scenecore3.Dot3(nh, n))
+}
+
+// Finish encodes the map, gives it to every part of d and reports it; f is the sculpt's own field and inv the map from the meshes into its space, for the layers the map may be too coarse for.
+func (nt *NormalTexels) Finish(d *scenemodel.Drawable, f *sceneclothedit2.SculptField, inv math3d.Mat4) scenesculpt.SculptNormalMap {
+	size, lin, owner := nt.at.Size, nt.lin, nt.at.Owner
 	cov := scenesculpt.DilateAtlas(size, lin, owner)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	enc := func(v float32) uint8 { return uint8(math.Round(max(0, min(1, float64(v)*0.5+0.5)) * 255)) }
@@ -294,46 +423,61 @@ func (b *normalBaker) bakeCtx(ctx context.Context, size int, meshes []render3d.M
 			covered++
 		}
 	}
-	for _, n := range misses {
+	for _, n := range nt.misses {
 		missed += n
 	}
-	return img, scenesculpt.SculptNormalMap{
+	tex := &scenemodel.Texture{
+		Name:    d.Object + "_normal",
+		Image:   img,
+		Sampler: render3d.SamplerLinearClamp(),
+		Mipmaps: true,
+	}
+	for i := range d.Parts {
+		d.Parts[i].Material.NormalTexture = tex
+		d.Parts[i].Material.NormalScale = 1
+	}
+	return scenesculpt.SculptNormalMap{
 		Size:     size,
 		Coverage: math.Round(float64(covered)/float64(size*size)*1e4) / 1e4,
-		Cage:     math.Round(cage*1e6) / 1e6,
+		Cage:     math.Round(nt.at.Cage*1e6) / 1e6,
 		Misses:   missed,
 		Covered:  covered,
-	}, nil
+		Layers:   f.NormalLayerTexels(nt.at.Meshes, inv, size),
+	}
 }
 
-// search looks for the detailed surface from p0 along dir: it samples at 0, +h, -h, +2h, -2h ... out to the cage, half a voxel apart, takes the first step whose sign differs from the step before it on the same side, and halves that bracket sculptNormalBisections times. Without a sign change it takes three Newton steps towards the closest surface point and reports false.
+// Search looks for the detailed surface from p0 along dir: it samples at 0, +h, -h, +2h, -2h ... out to the cage, half a voxel apart, takes the first step whose sign differs from the step before it on the same side, and halves that bracket SculptNormalBisections times. Without a sign change it takes three Newton steps towards the closest surface point and reports false.
+//
+// Only the signs decide where that ends, and a sample of value v fixes the sign everywhere within |v| over the field's slope of it, so the steps and halvings that nearby samples already decide are not sampled; the point returned is the one sampling them all gives, bit for bit.
 func (b *normalBaker) Search(s *Sampler, p0, dir [3]float64, cage float64) ([3]float64, bool) {
 	at := func(t float64) [3]float64 { return [3]float64{p0[0] + t*dir[0], p0[1] + t*dir[1], p0[2] + t*dir[2]} }
 	f0 := s.Sdf(p0)
 	if f0 == 0 {
 		return p0, true
 	}
-	prev := [2]float64{f0, f0}
+	slack := searchSlack * (1 + math.Abs(p0[0]) + math.Abs(p0[1]) + math.Abs(p0[2]) + cage)
+	// last is the last sample on either side, and steep the steepest the field gets from there on.
+	last := [2]searchSample{{v: f0}, {v: f0}}
+	steep := [2]float64{}
 	step := s.S.step
 	steps := int(math.Ceil(cage / step))
 	for k := 1; k <= steps; k++ {
 		for side, sign := range [2]float64{1, -1} {
 			t := sign * min(float64(k)*step, cage)
-			v := s.Sdf(at(t))
-			if (v < 0) != (prev[side] < 0) || v == 0 {
-				lo, hi := sign*min(float64(k-1)*step, cage), t
-				flo := prev[side]
-				for range scenesculpt.SculptNormalBisections {
-					mid := (lo + hi) / 2
-					if fm := s.Sdf(at(mid)); (fm < 0) == (flo < 0) {
-						lo, flo = mid, fm
-					} else {
-						hi = mid
-					}
+			l := &last[side]
+			if l.covers(t, slack, 1) {
+				// Few searches start this far from the surface, so only they look up the slope.
+				steep[side] = max(steep[side], s.slope(at(sign*min(float64(k-1)*step, cage)), at(t)))
+				if l.covers(t, slack, steep[side]) {
+					continue
 				}
-				return at((lo + hi) / 2), true
 			}
-			prev[side] = v
+			v := s.Sdf(at(t))
+			if (v < 0) != (l.v < 0) || v == 0 {
+				lo := sign * min(float64(k-1)*step, cage)
+				return at(b.bisect(s, at, *l, searchSample{t, v}, lo, t, slack)), true
+			}
+			*l, steep[side] = searchSample{t, v}, 0
 		}
 	}
 	p := p0
@@ -346,4 +490,85 @@ func (b *normalBaker) Search(s *Sampler, p0, dir [3]float64, cage float64) ([3]f
 		p = scenecore3.Sub3(p, scenesculpt.Scale3(g, s.Sdf(p)/g2))
 	}
 	return p, false
+}
+
+// searchSlack is what a search leaves out of a sample's reach, per metre of the sculpt's extent, for the rounding of the field's evaluation, which is thousands of times smaller.
+const searchSlack = 1e-11
+
+// searchSample is the field's value v at t along a search.
+type searchSample struct{ t, v float64 }
+
+// covers reports whether the sample fixes the field's sign at t, the field changing by at most slope per metre between them.
+func (e searchSample) covers(t, slack, slope float64) bool {
+	return math.Abs(e.v)*(1-1e-6)-slack > slope*math.Abs(t-e.t)
+}
+
+// bisect halves the bracket from lo to hi SculptNormalBisections times, keeping lo where the field has the sign of the sample from, and returns its middle. from lies at or before lo, with the same sign up to lo, and to at hi.
+//
+// A halving point no sample covers yet is not sampled itself: a sample between it and the surface, as close to the surface as still covers it, also covers most of the halvings to come on that side. Where the surface lies is estimated from the nearest sample on either side.
+func (b *normalBaker) bisect(s *Sampler, at func(t float64) [3]float64, from, to searchSample, lo, hi, slack float64) float64 {
+	slope := s.slope(at(lo), at(hi))
+	neg := from.v < 0
+	sample := func(t float64) searchSample { return searchSample{t, s.Sdf(at(t))} }
+	if math.IsInf(slope, 1) || (to.v < 0) == neg {
+		for range scenesculpt.SculptNormalBisections {
+			if mid := (lo + hi) / 2; (sample(mid).v < 0) == neg {
+				lo = mid
+			} else {
+				hi = mid
+			}
+		}
+		return (lo + hi) / 2
+	}
+	var buf [2 * scenesculpt.SculptNormalBisections]searchSample
+	known := append(buf[:0], to)
+	if from.t == lo {
+		known = append(known, from)
+	}
+	// a and z are the samples nearest the surface on lo's side and on hi's.
+	a, z := from, to
+	add := func(e searchSample) {
+		known = append(known, e)
+		if side := &z; (e.v < 0) == neg {
+			side = &a
+			if math.Abs(e.t-hi) < math.Abs(side.t-hi) {
+				*side = e
+			}
+		} else if math.Abs(e.t-lo) < math.Abs(side.t-lo) {
+			*side = e
+		}
+	}
+	for range scenesculpt.SculptNormalBisections {
+		mid := (lo + hi) / 2
+		sign := func() (isNeg, ok bool) {
+			for i := len(known) - 1; i >= 0; i-- {
+				if known[i].covers(mid, slack, slope) {
+					return known[i].v < 0, true
+				}
+			}
+			return false, false
+		}
+		isNeg, ok := sign()
+		if !ok {
+			// root is where the straight line between the nearest samples crosses 0, and c how much of the bound the field uses along it.
+			rise := (z.v - a.v) / (z.t - a.t)
+			root := a.t - a.v/rise
+			c := min(math.Abs(rise)/slope, 1)
+			if t := root + (mid-root)/(1+0.96*c); math.Abs(t-mid) > 4*slack && (t-lo)*(t-hi) < 0 {
+				add(sample(t))
+				isNeg, ok = sign()
+			}
+			if !ok {
+				e := sample(mid)
+				add(e)
+				isNeg = e.v < 0
+			}
+		}
+		if isNeg == neg {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return (lo + hi) / 2
 }

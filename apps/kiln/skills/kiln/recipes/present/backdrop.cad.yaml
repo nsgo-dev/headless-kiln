@@ -1,0 +1,5 @@
+version: 1
+materials: {paper: {color: '#d5d8dc', roughness: 0.9}}
+parts:
+  # a bowl, so that no horizon shows behind the product
+  - {name: bowl, material: paper, primitive: revolve, segments: 96, profile: [[0, 0], [5, 0], {fillet: 2}, [5, 5], [5.05, 5], [5.05, -0.05], [0, -0.05]]}

@@ -1,0 +1,26 @@
+version: 4
+name: camp
+environment:
+  sky: {kind: gradient, zenith: '#0c1630', horizon: '#33466b', ground: '#11151c'}
+  ambientIntensity: 0.3
+  iblIntensity: 0.6
+  fog: {mode: exp2, color: '#1d2a44', density: 0.028}
+  tonemapping: aces
+  exposure: 1.2
+  antialiasing: msaa4x
+  ssao: {intensity: 1, radius: 0.6}
+layers:
+  - name: main
+    objects:
+      - {id: ground, model: a/ground.glb}
+      - {id: forest, model: a/forest.glb}
+      - {id: fire, model: a/fire.glb, x: 0.4, posZ: 1.2, rotY: 0.5}
+      - {id: tent, model: a/tent.glb, x: -2.2, posZ: -1.2, rotY: 0.6}
+      - {id: tent2, model: a/tent.glb, x: 2.9, posZ: -1.6, rotY: -0.5, scaleX: 0.9, scaleY: 0.9, scaleZ: 0.9}
+      - {id: bedroll, model: a/bedroll.glb, x: -1.5, posZ: 2.0, rotY: 1.1}
+      - {id: crate, model: a/crate.glb, x: -3.6, posZ: 1.5, rotY: 0.3, scaleX: 0.7, scaleY: 0.7, scaleZ: 0.7}
+      - {id: lantern, model: a/lantern.glb, x: -3.6, y: 0.7, posZ: 1.5}
+      - {id: moon, x: -6, y: 9, posZ: -4, rotX: -0.8, rotY: -2.2, light: {kind: directional, color: '#8fb0ff', intensity: 1.1, shadows: true}}
+      - {id: flame, x: 0.4, y: 0.75, posZ: 1.2, light: {kind: point, color: '#ff8b3d', intensity: 30, range: 12, shadows: true}}
+      - {id: lampglow, x: -3.6, y: 1.0, posZ: 1.5, light: {kind: point, color: '#ffc27a', intensity: 4, range: 4}}
+      - {id: cam, x: 0.2, y: 1.7, posZ: 7.4, rotX: -0.05, camera: {fov: 45, current: true}}

@@ -23,7 +23,7 @@ kiln skill -install claude,codex
 - It writes the skill as a directory named `kiln` in `~/.claude/skills` and `~/.codex/skills`, or under `$CLAUDE_CONFIG_DIR` and `$CODEX_HOME` when they are set, and prints the files it wrote.
 - `agents` installs it in `~/.agents/skills`, and a path installs it in that skills directory.
 - Re-run it after upgrading Kiln: it replaces the earlier copy as a whole, so the skill always matches the commands of the binary on the PATH. It refuses to replace a `kiln` directory that is not a Kiln skill.
-- `kiln skill` prints the same `SKILL.md` without installing it.
+- `kiln skill` prints the same `SKILL.md` without installing it. It names a recipe for each kind of task: `kiln skill character` prints that recipe, and `kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml` copies one of its finished example files to start from.
 
 ## Install the preview window
 
@@ -73,7 +73,7 @@ For an agent without a shell, add `kiln mcp` to the client's MCP configuration:
 - It serves `check`, `inspect`, `build`, `render`, `views` and `compare`, the author, look and compare loop; every other command is CLI-only.
 - Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory relative paths resolve against, and any other flags of the command in `args`. `views` and `compare` take a `path` but no `text`.
 - Each tool returns the command's `-json` document; `render`, `views` and `compare` can also return the PNG, and `build` its preview.
-- The agent skill `kiln skill` prints is the prompt `kiln-workflow` and the resource `kiln://skill/SKILL.md`, which the server's instructions tell agents to read before authoring a model.
+- The agent skill `kiln skill` prints is the prompt `kiln-workflow` and the resource `kiln://skill/SKILL.md`, which the server's instructions tell agents to read before authoring a model; its recipes and their example files are the resources under `kiln://skill/recipes/`.
 - Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ## Next
