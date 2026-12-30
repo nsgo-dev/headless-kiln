@@ -84,10 +84,42 @@ func TestShortHelp(t *testing.T) {
 	}
 }
 
+// TestOperationHelp checks that an operation before -h narrows the help to its flags and names the usual ones beside them, while any other word there, a file's name or a flag's value, leaves the help whole.
+func TestOperationHelp(t *testing.T) {
+	c := longCommand(&Guide{Examples: []string{"kiln probe a.glb"}, Common: []string{"o", "spp"}, Groups: []FlagGroup{{Title: "Shadows", Flags: "shadow-0"}}})
+	_, _, op := exec(c, "shadows", "-h")
+	if strings.Contains(op, "Examples:") || !strings.Contains(op, "Not tied to one operation of kiln probe: -o -spp\n") || !strings.Contains(op, "-h -full all.") {
+		t.Errorf("shadows -h:\n%s", op)
+	}
+	_, _, short := exec(c, "-h")
+	for _, args := range [][]string{{"model", "-h"}, {"a.glb", "shadows", "-h"}, {"a.glb", "-spp", "4", "-h"}, {"a.glb", "-o", "model", "-h"}} {
+		if _, _, got := exec(c, args...); got != short {
+			t.Errorf("%v is not the help of the command:\n%s", args, got)
+		}
+	}
+}
+
+// TestOperations checks which operations a flag's usage names, each with what the flag does there.
+func TestOperations(t *testing.T) {
+	for _, tc := range []struct{ usage, operation, want string }{
+		{"walk, run: `N` cycles of two steps (default 1); quadruped: N gait cycles", "quadruped", "N gait cycles"},
+		{"walk, run: `N` cycles of two steps (default 1); quadruped: N gait cycles", "run", "`N` cycles of two steps (default 1)"},
+		{"join -match position: farthest a vertex may lie; compress: most it may move", "join", "farthest a vertex may lie"},
+		{"bone map: auto, or a file", "map", ""},
+		{"renderer `backend`: raster or pathtrace", "renderer", ""},
+		{"output file", "output", ""},
+	} {
+		if got, ok := operationText(tc.usage, tc.operation); got != tc.want || ok != (tc.want != "") {
+			t.Errorf("operationText(%q, %q) = %q, %v, want %q", tc.usage, tc.operation, got, ok, tc.want)
+		}
+	}
+}
+
 // TestShortUsage checks that a clause cut out of a list of choices says that there are more.
 func TestShortUsage(t *testing.T) {
 	for _, tc := range []struct{ usage, want string }{
 		{"renderer backend: raster (the machine's GPU), pathtrace (offline, slow) or both", "renderer backend: raster, ..."},
+		{"output file (.glb): the input with the baked motion clip added (default the name of the input with .sim.glb)", "output file (.glb): the input with the baked motion clip added"},
 		{"samples per pixel (1-4096); more is smoother", "samples per pixel"},
 		{"output file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz, .vox or .blend", "output file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, ..."},
 	} {
@@ -107,6 +139,11 @@ func TestFullFlag(t *testing.T) {
 	code, _, full := exec(c, "ok.glb", "-full")
 	if code != ExitOK || !strings.Contains(full, "all is well") {
 		t.Errorf("-full: exit %d, %q", code, full)
+	}
+	for arg, want := range map[string]string{"-full=true": full, "--full": full, "-full=false": short} {
+		if code, _, got := exec(c, "ok.glb", arg); code != ExitOK || got != want {
+			t.Errorf("%s: exit %d, %q", arg, code, got)
+		}
 	}
 }
 

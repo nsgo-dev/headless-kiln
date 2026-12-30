@@ -239,7 +239,7 @@ func (k *kind) position(i int) string {
 	return strings.Join(parts, ":")
 }
 
-// differing returns the words of finding i of k between those every finding has, each run once, a bare number with the words around it that say what it is, and those of the fix after "fix:".
+// differing returns the words of finding i of k between those every finding has, a bare number with the words around it that say what it is, and those of the fix after "fix:". Once one of the names a message quotes differs, all of them are given, since a pair of parts is not told by one of the two.
 func (k *kind) differing(i int, common []bool) string {
 	words, match := k.own[i], k.match[i]
 	shared := make([]bool, len(words))
@@ -248,40 +248,43 @@ func (k *kind) differing(i int, common []bool) string {
 			shared[m] = true
 		}
 	}
-	var out, fix []string
 	fixAt := slices.Index(words, "fix:")
+	message := words
+	if fixAt >= 0 {
+		message = words[:fixAt]
+	}
+	named := false
+	for j, w := range message {
+		named = named || isQuoted(w) && !shared[j]
+	}
+	if named {
+		for j, w := range message {
+			shared[j] = shared[j] && !isQuoted(w)
+		}
+	}
+	var out, fix []string
 	for a := 0; a < len(words); {
 		if shared[a] {
 			a++
 			continue
 		}
 		b := a
-		for b < len(words) && !shared[b] {
+		for b < len(words) && !shared[b] && (b == a || b != fixAt) {
 			b++
 		}
 		run := strings.Join(words[a:b], " ")
 		if isNumber(run) {
-			if a > 0 && isWord(words[a-1]) && !small[words[a-1]] {
-				run = words[a-1] + " " + run
-			}
-			if b < len(words) {
-				if unit := strings.TrimRight(words[b], ",;.)"); len(unit) <= 3 && isWord(unit) && !small[unit] {
-					run += " " + unit
-				}
-			}
+			run = numberContext(words, a, b, run)
 		}
-		run = strings.TrimRight(run, ",;:.")
-		if strings.Count(run, ")") > strings.Count(run, "(") {
-			run = strings.TrimRight(run, ")")
-		} else if strings.Count(run, "(") > strings.Count(run, ")") {
-			run = strings.TrimLeft(run, "(")
-		}
-		if run != "" && !small[run] && !slices.Contains(out, run) && !slices.Contains(fix, run) {
-			if fixAt >= 0 && a > fixAt {
+		run = dropUnmatched(strings.TrimRight(run, ",;:."))
+		switch {
+		case run == "" || small[run]:
+		case fixAt >= 0 && a > fixAt:
+			if !slices.Contains(out, run) && !slices.Contains(fix, run) {
 				fix = append(fix, run)
-			} else {
-				out = append(out, run)
 			}
+		case isQuoted(run) || !slices.Contains(out, run):
+			out = append(out, run)
 		}
 		a = b
 	}
@@ -292,13 +295,78 @@ func (k *kind) differing(i int, common []bool) string {
 	return line
 }
 
+// numberContext returns run, the number words[a:b], with the words beside it that say what it is: the one before, as in resolution 48 or voxels of 0.009, its unit, and without a word before it the one after, as in 0.3 mm thick or 3 octaves.
+func numberContext(words []string, a, b int, run string) string {
+	before := ""
+	if a > 0 && isLabel(words[a-1]) {
+		if !small[words[a-1]] {
+			before = words[a-1] + " "
+		} else if a > 1 && isLabel(words[a-2]) && !small[words[a-2]] {
+			before = words[a-2] + " " + words[a-1] + " "
+		}
+	}
+	bare := func(i int) string {
+		if i >= len(words) {
+			return ""
+		}
+		return strings.TrimRight(words[i], ",;.)")
+	}
+	if strings.ContainsAny(run[len(run)-1:], ",;)") {
+		return before + run
+	}
+	next, open := b, true
+	if unit := bare(b); len(unit) <= 3 && isWord(unit) && !small[unit] {
+		run += " " + unit
+		// A unit that closes its clause has nothing to say about what comes after.
+		next, open = b+1, unit == words[b]
+	}
+	if after := bare(next); before == "" && open && isWord(after) && !small[after] {
+		run += " " + after
+	}
+	return before + run
+}
+
+// dropUnmatched returns s without the parentheses that have no partner in it.
+func dropUnmatched(s string) string {
+	drop := map[int]bool{}
+	var open []int
+	for i := range len(s) {
+		switch s[i] {
+		case '(':
+			open = append(open, i)
+		case ')':
+			if len(open) == 0 {
+				drop[i] = true
+			} else {
+				open = open[:len(open)-1]
+			}
+		}
+	}
+	for _, i := range open {
+		drop[i] = true
+	}
+	var b strings.Builder
+	for i := range len(s) {
+		if !drop[i] {
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
+}
+
 // small are the words that say nothing about the number beside them.
-var small = map[string]bool{"a": true, "an": true, "and": true, "at": true, "by": true, "in": true, "is": true, "it": true, "of": true, "on": true, "or": true, "so": true, "the": true, "to": true}
+var small = map[string]bool{"a": true, "an": true, "and": true, "at": true, "below": true, "between": true, "but": true, "by": true, "from": true, "in": true, "is": true, "it": true, "of": true, "on": true, "or": true, "over": true, "so": true, "than": true, "the": true, "to": true, "under": true, "with": true}
 
 // isNumber reports whether s holds digits and no letters.
 func isNumber(s string) bool {
 	return strings.ContainsAny(s, "0123456789") && !strings.ContainsFunc(s, unicode.IsLetter)
 }
+
+// isQuoted reports whether s starts with a quoted name.
+func isQuoted(s string) bool { return strings.HasPrefix(strings.TrimLeft(s, "("), `"`) }
+
+// isLabel reports whether s is letters and hyphens, as near-gap is.
+func isLabel(s string) bool { return isWord(strings.ReplaceAll(s, "-", "")) }
 
 // isWord reports whether s is only letters.
 func isWord(s string) bool {

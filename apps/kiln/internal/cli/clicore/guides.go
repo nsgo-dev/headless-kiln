@@ -139,7 +139,7 @@ var authorGuides = map[string]*clikit.Guide{
 		},
 		Common: []string{
 			"o: output .glb terrain file",
-			"style", "size", "height", "resolution", "seed",
+			"style: mountains, hills, canyon, island, dunes, plateau, ridges, crater and more", "size", "height", "resolution", "seed",
 			"erode: water droplets of hydraulic erosion, such as 80000",
 			"heightmap: make the terrain from this .png, .r16, .raw or .r32 file",
 			"flatten: level a pad x,z,radius[,height] in metres for a building (repeatable)",
@@ -163,7 +163,7 @@ var authorGuides = map[string]*clikit.Guide{
 		Common: []string{
 			"o", "preview: also render the scene to this PNG file", "size: -preview size in pixels",
 			"unit", "up: the model's up axis, y or z", "ground: put its lowest point at y = 0", "center", "normalize-size: scale its longest side to this many metres",
-			"floor", "look", "json",
+			"floor", "look: pbr, toon, or blend to stage a .blend file's own scene", "json",
 		},
 		Groups: []clikit.FlagGroup{
 			{Title: "Blender files", Flags: "pose evaluate bake-size extras point-cloud"},

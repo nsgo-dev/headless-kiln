@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -49,7 +50,7 @@ func WriteHelp(w io.Writer, c *Command, fs *flag.FlagSet, full bool, topics []st
 		if len(flags) == 0 {
 			return false
 		}
-		writeTopic(w, c, fs, flags, full)
+		writeTopic(w, c, fs, flags, topics, full)
 		return true
 	}
 	var b strings.Builder
@@ -240,7 +241,12 @@ func ShortUsage(usage string) string {
 		for cut = shortFlagWidth - 3; cut > 0 && !utf8.RuneStart(usage[cut]); cut-- {
 		}
 	}
-	return strings.TrimRight(usage[:cut], " .,;:") + "..."
+	short := usage[:cut]
+	if i := strings.LastIndex(short, " ("); i >= 16 && !strings.Contains(short[i:], ")") {
+		// Half a parenthesis says less than none.
+		return strings.TrimRight(short[:i], " .,;:")
+	}
+	return strings.TrimRight(short, " .,;:") + "..."
 }
 
 // topicFlags returns the flags of fs that topics name, in order: a topic is a flag's name, a word of a group's title, a word of flags' names or of the operations that take them, or, when it is none of those, a word of their usage.
@@ -271,7 +277,7 @@ func topicFlags(c *Command, fs *flag.FlagSet, topics []string) []*flag.Flag {
 			}
 		}
 		fs.VisitAll(func(f *flag.Flag) {
-			if hasWord(f.Name, topic) || hasWord(operations(f.Usage), topic) {
+			if _, ok := operationText(f.Usage, topic); ok || hasWord(f.Name, topic) {
 				add(f)
 			}
 		})
@@ -287,13 +293,62 @@ func topicFlags(c *Command, fs *flag.FlagSet, topics []string) []*flag.Flag {
 	return out
 }
 
-// operations returns what a flag's usage says before its first colon, where a command of several operations names those that take the flag, as kiln clip's "walk, run: ..." does; "" for a usage without one.
-func operations(usage string) string {
-	before, _, ok := strings.Cut(usage, ": ")
-	if !ok {
-		return ""
+// operationUse is what a flag's usage says of some operations of its command: their names and the text after them.
+type operationUse struct {
+	names []string
+	text  string
+}
+
+// operations returns the parts of a flag's usage that start with the operations they are for, as those of kiln clip's -cycles do: "walk, run: N cycles of two steps; quadruped: N gait cycles". It is nil for a flag of every operation, and for those of a command without operations.
+func operations(usage string) []operationUse {
+	var out []operationUse
+	for clause := range strings.SplitSeq(usage, "; ") {
+		before, text, ok := strings.Cut(clause, ": ")
+		if !ok {
+			continue
+		}
+		var names []string
+		for item := range strings.SplitSeq(strings.NewReplacer(" and ", ", ", " or ", ", ").Replace(before), ", ") {
+			// An operation may come with a flag that narrows it, as in join -match position; two plain words, as in bone map, are no operation.
+			words := strings.Fields(item)
+			if len(words) == 0 || !isOperation(words[0]) || len(words) > 1 && !strings.HasPrefix(words[1], "-") {
+				names = nil
+				break
+			}
+			names = append(names, words[0])
+		}
+		if len(names) > 0 {
+			out = append(out, operationUse{names, text})
+		}
 	}
-	return before
+	return out
+}
+
+// isOperation reports whether word is written as operations are: small letters, digits, _ and -, a letter first.
+func isOperation(word string) bool {
+	return word[0] >= 'a' && word[0] <= 'z' && !strings.ContainsFunc(word, func(r rune) bool {
+		return r != '_' && r != '-' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	})
+}
+
+// operationText returns what a flag's usage says of operation, and whether it names it.
+func operationText(usage, operation string) (string, bool) {
+	for _, use := range operations(usage) {
+		if slices.Contains(use.names, strings.ToLower(operation)) {
+			return use.text, true
+		}
+	}
+	return "", false
+}
+
+// takesOperation reports whether word is an operation that some flag of fs says it is for.
+func takesOperation(fs *flag.FlagSet, word string) bool {
+	takes := false
+	fs.VisitAll(func(f *flag.Flag) {
+		_, ok := operationText(f.Usage, word)
+		takes = takes || ok
+	})
+	return takes
 }
 
 // hasWord reports whether word is one of the words of s, ignoring case and a plural s.
@@ -304,8 +359,8 @@ func hasWord(s, word string) bool {
 	})
 }
 
-// writeTopic writes the usage line of c and flags, in full when they are few.
-func writeTopic(w io.Writer, c *Command, fs *flag.FlagSet, flags []*flag.Flag, full bool) {
+// writeTopic writes the usage line of c and flags, those topics name, in full when they are few, then, when a topic is an operation, the names of those every operation takes.
+func writeTopic(w io.Writer, c *Command, fs *flag.FlagSet, flags []*flag.Flag, topics []string, full bool) {
 	fmt.Fprintf(w, "usage: %s\n\n", shortLists(UsageLine(c, fs), 6, 3, false))
 	if full || len(flags) <= fullTopicFlags {
 		shown := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
@@ -314,21 +369,42 @@ func writeTopic(w io.Writer, c *Command, fs *flag.FlagSet, flags []*flag.Flag, f
 			shown.Lookup(f.Name).DefValue = f.DefValue
 		}
 		printFlags(w, shown)
+		writeSharedFlags(w, c, fs, flags, topics)
 		return
 	}
 	lines := make([][2]string, len(flags))
 	for i, f := range flags {
 		text := ""
-		// What an operation's flags have in front is the operations that take them, which were asked for.
-		if ops := operations(f.Usage); ops != "" && len(ops) < len(f.Usage)/2 {
-			_, usage := flag.UnquoteUsage(f)
-			_, after, _ := strings.Cut(usage, ": ")
-			text = ShortUsage(after)
+		// Of an operation's flag only what it does there is told, without the operations it names in front.
+		_, usage := flag.UnquoteUsage(f)
+		for _, topic := range topics {
+			if use, ok := operationText(usage, topic); ok {
+				text = ShortUsage(use)
+				break
+			}
 		}
 		lines[i] = flagLine(f, text)
 	}
 	writeFlagLines(w, lines)
+	writeSharedFlags(w, c, fs, flags, topics)
 	fmt.Fprintf(w, "\nkiln %s -h <flag> explains one in full, -h %s all.\n", c.Name, diag.FullFlag)
+}
+
+// writeSharedFlags names the flags of c that no operation keeps to itself, such as -o and -name of kiln clip, when one of topics is an operation: they are not among flags, and a call without them is seldom right.
+func writeSharedFlags(w io.Writer, c *Command, fs *flag.FlagSet, flags []*flag.Flag, topics []string) {
+	if !slices.ContainsFunc(topics, func(t string) bool { return takesOperation(fs, t) }) {
+		return
+	}
+	var names []string
+	fs.VisitAll(func(f *flag.Flag) {
+		if !slices.Contains(flags, f) && operations(f.Usage) == nil {
+			names = append(names, "-"+f.Name)
+		}
+	})
+	if len(names) > 0 {
+		fmt.Fprintln(w)
+		writeNames(w, "Not tied to one operation of kiln "+c.Name, names)
+	}
 }
 
 // hasFlags reports whether fs has any flag.
@@ -346,8 +422,9 @@ func FullArgument(args []string) ([]string, bool) {
 		if arg == "--" {
 			return append(out, args[i:]...), full
 		}
-		if arg == diag.FullFlag || arg == "-"+diag.FullFlag {
-			full = true
+		if name, value, _ := strings.Cut(arg, "="); name == diag.FullFlag || name == "-"+diag.FullFlag {
+			on, err := strconv.ParseBool(value)
+			full = on || err != nil
 			continue
 		}
 		out = append(out, arg)
@@ -355,10 +432,10 @@ func FullArgument(args []string) ([]string, bool) {
 	return out, full
 }
 
-// helpRequest reads args, the arguments of a run that asked for help: whether -all asks for all of it, as -full does, and the words that may name what to explain, those before -h, such as an operation of the command, and those after it.
-func helpRequest(args []string) (all bool, before, after []string) {
+// helpRequest reads args, the arguments of a run that asked for help: whether -all asks for all of it, as -full does, the first one when it may be an operation of the command, as in kiln clip walk -h, and the words after -h, which name what to explain. Any other word before -h is an argument of the call it was put behind and says nothing about the help.
+func helpRequest(args []string) (all bool, operation string, after []string) {
 	seen := false
-	for _, arg := range args {
+	for i, arg := range args {
 		switch name := strings.TrimLeft(arg, "-"); {
 		case strings.HasPrefix(arg, "-") && (name == "h" || name == "help"):
 			seen = true
@@ -366,23 +443,24 @@ func helpRequest(args []string) (all bool, before, after []string) {
 			all = true
 		case seen:
 			after = append(after, arg)
-		case !strings.HasPrefix(arg, "-") && !strings.ContainsAny(arg, "./\\"):
-			before = append(before, arg)
+		case i == 0 && !strings.HasPrefix(arg, "-"):
+			operation = arg
 		}
 	}
-	return all, before, after
+	return all, operation, after
 }
 
 // writeRequestedHelp answers a run of c with -h among args.
 func writeRequestedHelp(w io.Writer, c *Command, fs *flag.FlagSet, args []string, full bool) {
-	all, before, after := helpRequest(args)
+	all, operation, after := helpRequest(args)
 	full = full || all
 	if len(after) > 0 {
 		if WriteHelp(w, c, fs, full, after) {
 			return
 		}
 		fmt.Fprintf(w, "No flag or group of kiln %s matches %q.\n\n", c.Name, strings.Join(after, " "))
-	} else if len(before) > 0 && !full && WriteHelp(w, c, fs, full, before) {
+	} else if operation != "" && !full && takesOperation(fs, operation) {
+		WriteHelp(w, c, fs, full, []string{operation})
 		return
 	}
 	WriteHelp(w, c, fs, full, nil)

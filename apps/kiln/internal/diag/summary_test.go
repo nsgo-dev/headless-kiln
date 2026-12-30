@@ -28,8 +28,8 @@ func TestWriteGroups(t *testing.T) {
 	want := `a.sculpt.yaml:2: error schema: unknown key "colour"; fix: write color: '#rrggbb'
 a.sculpt.yaml:4:5: warning thin-feature: primitive "ear" is 1.5 mm thick, under the 4 mm the grid can hold; fix: make it thicker or raise resolution
   2 more like it:
-    9:5 "claw", 2.0 mm
-    12:5 "horn", 3.5 mm
+    9:5 "claw", 2.0 mm thick
+    12:5 "horn", 3.5 mm thick
 1 note not shown: scale-note (-full shows them)
 `
 	if got := written(ds, false); got != want {
@@ -45,6 +45,31 @@ func TestWriteKeepsListsWhole(t *testing.T) {
 	got := written([]Diagnostic{rot(3, "[0, 90, 0]", "[0, 1.5708, 0]"), rot(7, "[90, 0, 0]", "[1.5708, 0, 0]")}, false)
 	if want := "    7 [90, 0, 0]; fix: [1.5708, 0, 0]\n"; !strings.HasSuffix(got, want) {
 		t.Errorf("Write:\n%s\nwant the last line %q", got, want)
+	}
+}
+
+// TestWriteShortLines checks that the short line of a place says enough to act on: both of a pair of names although one is in every finding, what each number is, and whole parentheses.
+func TestWriteShortLines(t *testing.T) {
+	gap := func(mm, a, b string) Diagnostic {
+		return Diagnostic{Severity: Warning, Code: "cad", Message: "near-gap of " + mm + " mm between parts \"" + a + "\" and \"" + b + "\"", Fix: "snap the parts flush"}
+	}
+	detail := func(prim, scale, octaves, voxel, res, setting, to string) Diagnostic {
+		return Diagnostic{Severity: Warning, Code: "detail", Message: prim + " (fbm, scale " + scale + " m, " + octaves + " octaves) needs voxels of " + voxel + " m or less, but resolution " + res + " is coarser", Fix: "set " + setting + " to " + to + " or more"}
+	}
+	for _, tc := range []struct {
+		ds   []Diagnostic
+		want string
+	}{
+		{[]Diagnostic{gap("0.498", "diamond", "pearl"), gap("0.737", "diamond", "gem")}, "    near-gap of 0.737 mm, \"diamond\", \"gem\"\n"},
+		{[]Diagnostic{gap("0.5", "a", "b"), gap("0.5", "c", "c")}, "    \"c\", \"c\"\n"},
+		{[]Diagnostic{detail("beak", "0.072", "3", "0.009", "230", "resolution", "297"), detail("brow", "0.06", "2", "0.0075", "48", "group \"g\"'s resolution", "356")}, "    brow, scale 0.06 m, 2 octaves, voxels of 0.0075 m, resolution 48; fix: group \"g\"'s, resolution to 356\n"},
+	} {
+		if got := written(tc.ds, false); !strings.HasSuffix(got, tc.want) {
+			t.Errorf("Write:\n%s\nwant the last line %q", got, tc.want)
+		}
+	}
+	if got := dropUnmatched("a(b).c (fbm, x) y)"); got != "a(b).c (fbm, x) y" {
+		t.Errorf("dropUnmatched: %q", got)
 	}
 }
 

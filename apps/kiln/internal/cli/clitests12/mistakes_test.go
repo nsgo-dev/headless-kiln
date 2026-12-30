@@ -34,7 +34,15 @@ func TestMistakes(t *testing.T) {
 		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, colour: '#ffffff'"), "check a.sculpt.yaml", []string{"write color: '#rrggbb'"}},
 		{"a.sculpt.yaml", sculpt("shape: uv_sphere, radius: 0.3"), "check a.sculpt.yaml", []string{"write shape: sphere"}},
 		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3}\n  - {shape: sphere, radius: 0.1, op: difference"), "check a.sculpt.yaml", []string{"write op: subtract"}},
+		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, scale: [1, 2, 1]"), "check a.sculpt.yaml", []string{"write shape: ellipsoid, radii: [x, y, z]"}},
+		{"a.sculpt.yaml", sculpt("shape: cylinder, radius: 0.3, height: 1"), "check a.sculpt.yaml", []string{"a capsule runs from a: [x, y, z] to b: [x, y, z]"}},
+		{"a.sculpt.yaml", sculpt("shape: capsule, start: [0, 0, 0], end: [0, 1, 0], radius: 0.1"), "check a.sculpt.yaml", []string{"write a: [x, y, z] of a capsule", "write b: [x, y, z] of a capsule"}},
+		{"a.sculpt.yaml", sculpt("shape: capsule, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1"), "check a.sculpt.yaml", []string{"write a: and b: for the ends of a capsule"}},
+		{"a.sculpt.yaml", sculpt("shape: torus, major: 0.3, minor: 0.1"), "check a.sculpt.yaml", []string{"write radius instead", "write tubeRadius instead"}},
+		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, smooth: 0.1"), "check a.sculpt.yaml", []string{"write k instead"}},
 		// Vectors, units and colours.
+		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, color: [1, 0, 0]"), "check a.sculpt.yaml", []string{"color must be text, not a list", "write color: '#ff0000'"}},
+		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, color: 0xff0000"), "check a.sculpt.yaml", []string{"write '#ff0000'"}},
 		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, pos: [0, 0.3]"), "check a.sculpt.yaml", []string{"pos must have 3 values, got 2", "write pos: [x, y, z]"}},
 		{"a.sculpt.yaml", sculpt("shape: sphere, radius: 0.3, pos: 0 0.3 0"), "check a.sculpt.yaml", []string{"write pos: [0, 0.3, 0]"}},
 		{"a.sculpt.yaml", sculpt("shape: box, size: 0.3"), "check a.sculpt.yaml", []string{"write size: [0.3, 0.3, 0.3]"}},
@@ -61,6 +69,8 @@ func TestMistakes(t *testing.T) {
 		{"a.scene.yaml", scene("id: sun, light: {type: directional, energy: 3}"), "check a.scene.yaml", []string{"write kind instead", "write intensity instead"}},
 		{"a.scene.yaml", scene("id: sun, light: {kind: sun}"), "check a.scene.yaml", []string{"write kind: directional"}},
 		{"a.scene.yaml", scene("id: ball, mesh: sphere, rotY: 90"), "check a.scene.yaml", []string{"rotY: 1.5708"}},
+		{"a.scene.yaml", scene("id: ball, mesh: sphere, rotY: 45deg"), "check a.scene.yaml", []string{"write rotY: 0.7854, the same in radians"}},
+		{"a.scene.yaml", scene("id: ball, mesh: sphere, material: {color: red}"), "check a.scene.yaml", []string{"write material: <file>.material.yaml", "tint: '#rrggbb'"}},
 		{"a.scene.yaml", scene("id: ball, mesh: sphere, z: 2"), "check a.scene.yaml", []string{"posZ: 2"}},
 		{"a.scene.yaml", "version: 4\nobjects:\n  - {id: ball, mesh: sphere}\n", "check a.scene.yaml", []string{"write layers: [{name: world, space: world, objects: [...]}]"}},
 		// The other formats.
@@ -79,6 +89,11 @@ func TestMistakes(t *testing.T) {
 		{"", "", "export good.glb -format fbx", []string{"-o model.fbx"}},
 		{"", "", "export good.glb -o a.gltf -scale 100", []string{"kiln pivot in.glb -scale 2 -o out.glb"}},
 		{"", "", "turntable good.sculpt.yaml -duration 2", []string{"-frames"}},
+		{"", "", "turntable good.sculpt.yaml -count 8", []string{"did you mean -frames?"}},
+		{"", "", "views good.sculpt.yaml -angles front,back", []string{"did you mean -views?"}},
+		{"", "", "mesh good.glb -subdivision 1 -o a.glb", []string{"did you mean -subdivide?"}},
+		{"", "", "rig good.glb -type biped -o a.glb", []string{"did you mean -template?"}},
+		{"", "", "inspect good.glb -verbose", []string{"-full prints every finding"}},
 		// The wrong file, order or command.
 		{"", "", "sculpt good.sculpt.yaml -o a.xyz", []string{"must end with .glb"}},
 		{"", "", "cad good.sculpt.yaml", []string{"run kiln sculpt good.sculpt.yaml"}},
@@ -89,6 +104,7 @@ func TestMistakes(t *testing.T) {
 		{"", "", "info good.glb", []string{"did you mean kiln inspect?"}},
 		{"", "", "inspect god.sculpt.yaml", []string{"there is good.sculpt.yaml"}},
 		{"", "", "remesh good.glb -o a.glb", []string{"build it with kiln sculpt good.sculpt.yaml -o good.glb"}},
+		{"", "", "union good.glb good.glb -o a.glb", []string{"did you mean kiln boolean?"}},
 		{"", "", "spec sculpts", []string{"did you mean sculpt?"}},
 	} {
 		if tc.file != "" {
