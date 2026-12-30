@@ -385,7 +385,7 @@ func FormatKeepsUVs(format string) bool {
 // FormatKeepsNormalMaps reports whether a format output keeps a material's decoded base colour and normal maps beside its UVs: .glb, .fbx, Collada and USD. An .obj's .mtl keeps only the base colour map.
 func FormatKeepsNormalMaps(format string) bool { return FormatKeepsSkins(format) }
 
-// FormatKeepsORMMaps reports whether a format output keeps a material's decoded occlusion and metallic-roughness maps: .glb and USD, whose UsdPreviewSurface reads them; an .fbx and Collada's common profile have no slot for either.
+// FormatKeepsORMMaps reports whether a format output keeps a material's decoded occlusion and metallic-roughness maps: .glb and USD, whose UsdPreviewSurface reads them; an .fbx has no slot for occlusion, and Collada's common profile for neither.
 func FormatKeepsORMMaps(format string) bool {
 	switch format {
 	case "glb", "usda", "usdz":

@@ -62,8 +62,10 @@ func TestMapsAreWrittenOrNamed(t *testing.T) {
 		called := map[string]string{}
 		at := textureSlots(reflect.ValueOf(m).Elem(), "")
 		for _, name := range names {
-			img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
-			img.Set(0, 0, color.NRGBA{R: uint8(1 + slices.Index(slots, name)), A: 255})
+			// An .fbx holds green and blue of a metallic-roughness map as maps of their own, each a plain value when it is the same all over.
+			img := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+			c := uint8(1 + slices.Index(slots, name))
+			img.Set(0, 0, color.NRGBA{R: c, G: c, B: c, A: 255})
 			*at[name] = &scenemodel.Texture{Name: name, Image: img}
 		}
 		for _, tex := range sceneuvsets.AllTextures(m) {
