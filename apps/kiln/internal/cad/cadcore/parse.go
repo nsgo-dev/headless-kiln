@@ -400,7 +400,9 @@ type Doc struct {
 	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check and kiln cad enforce it (scene.LintPalette).
 	Palette string
 	// Edges finishes the edges of every part that does not say otherwise.
-	Edges     EdgesDecl
+	Edges EdgesDecl
+	// BareEdges leaves every edge sharp whatever Edges and the parts' own entries say, for a drawing, whose sizes are those of the part before its edges are broken.
+	BareEdges bool
 	Params    []ParamDecl
 	Materials []MaterialDecl
 	Templates []TemplateDecl

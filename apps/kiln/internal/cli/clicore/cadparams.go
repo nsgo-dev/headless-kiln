@@ -132,10 +132,13 @@ type CadOverrides struct {
 	file, field string
 	// raw is file's content, to locate field; nil leaves the diagnostic unlocated.
 	raw []byte
+	// BareEdges builds the file without what its edges entries do.
+	BareEdges bool
 }
 
 // apply overrides doc's params for the CAD file at path and returns the diagnostics of names it does not declare.
 func (o CadOverrides) Apply(doc *cadcore.Doc, path string) []diag.Diagnostic {
+	doc.BareEdges = o.BareEdges
 	if len(o.Values) == 0 {
 		return nil
 	}
