@@ -151,11 +151,11 @@ func TestTurntableFitAndMargin(t *testing.T) {
 		return doc.Manifest.Rendered[0].PixelSHA256
 	}
 	def := firstFrame()
-	if got := firstFrame("-fit", "sphere", "-margin", "1.15"); got != def {
-		t.Errorf("-fit sphere -margin 1.15 differs from the default framing")
+	if got := firstFrame("-fit", "box", "-margin", "1.15"); got != def {
+		t.Errorf("-fit box -margin 1.15 differs from the default framing")
 	}
-	if firstFrame("-fit", "box", "-margin", "1") == def {
-		t.Errorf("-fit box -margin 1 rendered the default framing")
+	if firstFrame("-fit", "sphere", "-margin", "1") == def {
+		t.Errorf("-fit sphere -margin 1 rendered the default framing")
 	}
 }
 

@@ -30,7 +30,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -764,9 +763,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				return fmt.Errorf("preview: the rigged model has no bounds: %v", err)
 			}
 			aspect := float32(prevSz.W) / float32(prevSz.H)
-			cam := scenecore7.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+			cam := scenecore8.FittedOrbitCamera(sc.Built, "", wb, viewAz, viewEl, 38, aspect)
 			if viewPreset != "" {
-				if cam, err = scenecore7.ViewCamera(wb, viewPreset, aspect); err != nil {
+				if cam, err = scenecore8.FittedViewCamera(sc.Built, "", wb, viewPreset, aspect); err != nil {
 					return err
 				}
 			}

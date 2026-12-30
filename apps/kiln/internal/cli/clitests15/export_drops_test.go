@@ -196,8 +196,8 @@ func TestShapeWithoutMaterialIsMatte(t *testing.T) {
 				t.Errorf("kiln %s: no material, which glTF reads as full metal", strings.Join(args, " "))
 			}
 			for _, m := range doc.Materials {
-				if m.MetallicFactor != 0 || m.RoughnessFactor < 0.79 || m.RoughnessFactor > 0.81 {
-					t.Errorf("kiln %s: metallic %v roughness %v, want 0 and 0.8", strings.Join(args, " "), m.MetallicFactor, m.RoughnessFactor)
+				if m.MetallicFactor != 0 || m.RoughnessFactor < 0.69 || m.RoughnessFactor > 0.71 || m.BaseColorFactor.X > 0.5 {
+					t.Errorf("kiln %s: metallic %v roughness %v colour %v, want 0, 0.7 and a mid-grey", strings.Join(args, " "), m.MetallicFactor, m.RoughnessFactor, m.BaseColorFactor)
 				}
 			}
 		}

@@ -19,6 +19,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture generators and tools, split as in `meshgen`, and the rest, among them the `kiln gen kit` generators of themed sets and places. |
 | `apps/kiln/internal/author` | Checking, spec and schema rendering, cancellable cached builds and `kiln ugc` platform rules, shared by `pkg/kiln` and `cli`. |
 | `apps/kiln/internal/formspec` | Descriptions of Kiln's own file formats, rendered as `kiln schema` and `kiln spec`, and what to write for a wrong key or value. |
+| `apps/kiln/internal/review` | The visual faults `kiln review` measures: edges, facets, reductions, grounds and materials. |
 | `apps/kiln/internal/diag` | The `Diagnostic` type, stable codes, deterministic sorting and `Write`, the one way findings become text: grouped by kind, notes counted, everything with `-full`. |
 | `apps/kiln/internal/scene` | Scene and model loading, lints, baking, sculpts, assemblies, modifiers, procedural textures, import and export. |
 | `apps/kiln/internal/cad` | Double-precision polyhedral CAD kernel, selectors, modifiers, booleans and the `*.cad.yaml` compiler. |

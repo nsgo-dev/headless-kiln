@@ -48,7 +48,8 @@ func bluePixels(t *testing.T, path string) (n int, middle image.Point) {
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			r, _, bl, _ := img.At(x, y).RGBA()
-			if bl > 2*r+0x1000 {
+			// The studio's softboxes put a sheen on the blue.
+			if 2*bl > 3*r+0x2000 {
 				n++
 				middle = middle.Add(image.Pt(x, y))
 			}

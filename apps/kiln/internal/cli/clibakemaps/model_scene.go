@@ -24,5 +24,6 @@ func LoadBuiltGLB(path, modelPath string, buildDiags []diag.Diagnostic) (*scenec
 		return nil, ds, fmt.Errorf("%s built no scene", path)
 	}
 	sc.Path = path
+	sc.MatteWithoutMaterial()
 	return sc, ds, nil
 }

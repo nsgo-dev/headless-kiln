@@ -28,7 +28,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -403,7 +402,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				Max: scenecore2.Vec{clispatial.R6(float64(wb.Max.X)), clispatial.R6(float64(wb.Max.Y)), clispatial.R6(float64(wb.Max.Z))},
 			}
 			if preview != "" {
-				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
+				cam := scenecore8.FittedOrbitCamera(sc.Built, "", wb, 32, 22, 38, float32(prevSz.W)/float32(prevSz.H))
 				var img *image.RGBA
 				if fast {
 					img, _, _ = renderanime.FastPreview(sc.Built, cam, renderlookdev.FastPreviewOptions{

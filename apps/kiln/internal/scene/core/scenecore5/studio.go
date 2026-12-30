@@ -47,6 +47,10 @@ type StudioRigSpec struct {
 	FloorAmbient bool        `json:"-" yaml:"-" xml:"-"`
 	SkyColor     math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 	SkyClear     core.Color
+	// Softbox is how bright the softbox room of StudioOptions.Softbox is, and StageColor and StageClear its backdrop, in linear light and as drawn; a preset that is dark on purpose keeps its own.
+	Softbox    float32
+	StageColor math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+	StageClear core.Color
 }
 
 // ApplyHDRIOverride replaces b.Environment's sky cubemap and IBL with the equirectangular HDR/EXR file at opts.Path,

@@ -25,7 +25,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -388,7 +387,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preview != "" && doc.Bounds != nil {
-			cam := scenecore7.OrbitCamera(bounds, 32, 22, 0, 38, 1.0)
+			cam := scenecore8.FittedOrbitCamera(mergedSc.Built, "", bounds, 32, 22, 38, 1.0)
 			var img *image.RGBA
 			if fast {
 				var rerr error
@@ -404,7 +403,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				clibakemaps.SyncBuiltMeshIDs(mergedSc.Built)
 				climesh.SyncBuiltMaterialIDs(mergedSc.Built)
-				restoreLight := scenecore8.ApplyStudioLighting(mergedSc.Built)
+				restoreLight := scenecore8.ApplyPreviewStudio(mergedSc.Built)
 				defer restoreLight()
 				sess, serr := renderanime.NewSession(mergedSc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
 				if serr != nil {

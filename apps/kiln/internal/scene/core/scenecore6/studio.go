@@ -33,7 +33,27 @@ func ParseStudioPreset(s string) (string, error) {
 	return "", fmt.Errorf("studio preset %q must be 3-point, rembrandt, rim, product, outdoor, dramatic or flat", s)
 }
 
+// stageGrey is the backdrop of a softbox studio, dark enough for a white model and light enough for a black one to stand out.
+const stageGrey = 0x818489
+
 func StudioRigFor(preset string) scenecore5.StudioRigSpec {
+	rig := studioRig(preset)
+	rig.StageColor, rig.StageClear = rig.SkyColor, rig.SkyClear
+	switch preset {
+	case scenecore3.StudioPresetRembrandt, scenecore3.StudioPresetRim:
+		rig.Softbox = 0.3
+	case scenecore3.StudioPresetDramatic:
+		rig.Softbox = 0.2
+	case scenecore3.StudioPresetOutdoor:
+		rig.Softbox = 0.6
+	default:
+		rig.Softbox = 1
+		rig.StageColor, rig.StageClear = math3d.Vec3{X: 0.22, Y: 0.23, Z: 0.25}, core.RGB(stageGrey)
+	}
+	return rig
+}
+
+func studioRig(preset string) scenecore5.StudioRigSpec {
 	switch preset {
 	case scenecore3.StudioPresetRembrandt:
 		return scenecore5.StudioRigSpec{

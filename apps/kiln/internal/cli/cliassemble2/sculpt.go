@@ -23,7 +23,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -224,14 +223,14 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 					doc.PreviewShape = previewShape
 				}
 				aspect := float32(prevSz.W) / float32(prevSz.H)
-				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, aspect)
+				cam := scenecore8.FittedOrbitCamera(sc.Built, "", wb, 32, 22, 38, aspect)
 				switch {
 				case viewPreset != "":
-					if cam, err = scenecore7.ViewCamera(wb, viewPreset, aspect); err != nil {
+					if cam, err = scenecore8.FittedViewCamera(sc.Built, "", wb, viewPreset, aspect); err != nil {
 						return err
 					}
 				case view != "":
-					cam = scenecore7.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+					cam = scenecore8.FittedOrbitCamera(sc.Built, "", wb, viewAz, viewEl, 38, aspect)
 				}
 				var img *image.RGBA
 				if previewBy == "" {

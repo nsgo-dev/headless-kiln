@@ -23,7 +23,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -876,7 +875,7 @@ func runTextureBake3D(a *cliassemble2.App, set map[string]bool, cfg climesh.Text
 func writeModelPreview(b *scenemodel.Built, path string) error {
 	clibakemaps.SyncBuiltMeshIDs(b)
 	climesh.SyncBuiltMaterialIDs(b)
-	restoreLight := scenecore8.ApplyStudioLighting(b)
+	restoreLight := scenecore8.ApplyPreviewStudio(b)
 	defer restoreLight()
 	wb, ok, _ := scenecore8.TargetBounds(b, "")
 	if !ok {
@@ -887,7 +886,7 @@ func writeModelPreview(b *scenemodel.Built, path string) error {
 		return fmt.Errorf("preview session: %w", err)
 	}
 	defer sess.Close()
-	img, _, err := sess.Frame(scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0))
+	img, _, err := sess.Frame(scenecore8.FittedOrbitCamera(b, "", wb, 32, 22, 38, 1.0))
 	if err != nil {
 		return fmt.Errorf("preview render: %w", err)
 	}

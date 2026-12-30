@@ -214,7 +214,10 @@ func ReadPLY(data []byte) (*scenemodel.Built, PLYReport, error) {
 	}
 	mat := scenemodel.Material{Name: "ply", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.8, NormalScale: 1, OcclusionStrength: 1}
 	part := scenemodel.Part{Mesh: m, Material: mat}
-	if rep.Colors {
+	if !rep.Colors {
+		// The matte grey of sceneclothedit1.MatteWithoutMaterial: white burns out under any light.
+		part.Material.BaseColor, part.Material.Roughness = math3d.Vec4{X: 0.4564, Y: 0.4564, Z: 0.4564, W: 1}, 0.7
+	} else {
 		part.VertexColors = part.Mesh.LinearColors
 	}
 	root := scene3d.NewNode("main")
