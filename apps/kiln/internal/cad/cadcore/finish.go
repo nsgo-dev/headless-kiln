@@ -328,6 +328,66 @@ func (s *Surface) normalAt(p, like Vec3) Vec3 {
 	return n
 }
 
+// folds returns the edges at which two faces that are flat by design, not Smooth, meet at less than realEdgeDeg and yet in no curve: a low ridge, a step or the slopes of a raised panel. Only the walls of an extruded outline are flat facets of a curve, so such an edge is part of one when one of its faces turns the same way at another edge parallel to it, both to walls like itself. flat gives the face that stands for the flat a face is a piece of.
+func (m *PolyMesh) folds(unit []Vec3, edgeFaces map[EdgeKey][]int, flat func(int) int) map[EdgeKey]bool {
+	// turn returns the direction of e and whether the faces turn away from each other there, when f and g may be facets of one curve.
+	turn := func(f, g int, e EdgeKey) (dir Vec3, convex, ok bool) {
+		a, b := m.Faces[f], m.Faces[g]
+		cos := unit[f].Dot(unit[g])
+		if a.Smooth || b.Smooth || a.Tag != b.Tag || cos > bevelFlatCos || m.cornerBetween(a, b, e, cos) {
+			return Vec3{}, false, false
+		}
+		dir = m.Verts[e.B].Sub(m.Verts[e.A]).Norm()
+		k := slices.Index(b.Verts, e.A)
+		return dir, unit[f].Cross(unit[g]).Dot(dir) > 0 == (b.Verts[(k+1)%len(b.Verts)] != e.B), true
+	}
+	other := func(fs []int, f int) int { return fs[0] + fs[1] - f }
+	curved := make(map[EdgeKey]bool)
+	type side struct {
+		e      EdgeKey
+		dir    Vec3
+		convex bool
+	}
+	sides := map[int][]side{} // by flat
+	for f, face := range m.Faces {
+		if face.Smooth {
+			continue
+		}
+		at := flat(f)
+		for i, v := range face.Verts {
+			e := MakeEdgeKey(v, face.Verts[(i+1)%len(face.Verts)])
+			fs := edgeFaces[e]
+			if len(fs) != 2 {
+				continue
+			}
+			dir, convex, ok := turn(f, other(fs, f), e)
+			if !ok {
+				continue
+			}
+			for _, s := range sides[at] {
+				// The pieces of a flat share an edge's line, so the same fold cut in two is not a second one.
+				if s.e != e && !m.inLine(s.e, e) && s.convex == convex && math.Abs(s.dir.Dot(dir)) > 1-1e-6 {
+					curved[s.e], curved[e] = true, true
+				}
+			}
+			sides[at] = append(sides[at], side{e, dir, convex})
+		}
+	}
+	out := make(map[EdgeKey]bool)
+	for e, fs := range edgeFaces {
+		if len(fs) == 2 && !m.Faces[fs[0]].Smooth && !m.Faces[fs[1]].Smooth && !curved[e] && unit[fs[0]].Dot(unit[fs[1]]) <= bevelFlatCos {
+			out[e] = true
+		}
+	}
+	return out
+}
+
+// inLine reports whether edges e and f, which are parallel, lie on one line.
+func (m *PolyMesh) inLine(e, f EdgeKey) bool {
+	d := m.Verts[e.B].Sub(m.Verts[e.A])
+	return m.Verts[f.A].Sub(m.Verts[e.A]).Cross(d).LenSq() < 1e-12*d.LenSq()*d.LenSq()
+}
+
 // finishedNormals returns the normal of every face at each of its corners, by vertex. A corner takes the mean of the faces that run on into one another there, each by the area of the flat it belongs to, so a wide face stays flat right up to a narrow curve beside it, and on a cylinder or the like by its true normal. A bevel Finish made takes the normals of the faces it joins at the edges it shares with them, so it shades from one to the other as if it were round.
 func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFaces map[EdgeKey][]int) []map[int]Vec3 {
 	unit := make([]Vec3, len(m.Faces))
@@ -348,6 +408,7 @@ func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFace
 			parent[max(a, b)] = min(a, b)
 		}
 	}
+	folds := m.folds(unit, edgeFaces, find)
 	area := make([]float64, len(m.Faces))
 	for i := range m.Faces {
 		area[find(i)] += faceNorms[i].Len()
@@ -370,7 +431,7 @@ func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFace
 				for _, w := range [2]int{f.Verts[(k+n-1)%n], f.Verts[(k+1)%n]} {
 					e := MakeEdgeKey(v, w)
 					for _, g := range edgeFaces[e] {
-						if slices.Contains(group, g) || !bevels && (m.Faces[g].Tag == finishTag || m.cornerBetween(f, m.Faces[g], e, unit[group[i]].Dot(unit[g]))) {
+						if slices.Contains(group, g) || !bevels && (m.Faces[g].Tag == finishTag || folds[e] || m.cornerBetween(f, m.Faces[g], e, unit[group[i]].Dot(unit[g]))) {
 							continue
 						}
 						group = append(group, g)

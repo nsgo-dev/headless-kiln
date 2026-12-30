@@ -185,6 +185,48 @@ func TestFinishMaterials(t *testing.T) {
 	}
 }
 
+// TestFinishedFolds checks that faces meeting at a small angle keep their crease where they are flat by design, a low roof's and a raised panel's, and lose it where they are the facets of a round end.
+func TestFinishedFolds(t *testing.T) {
+	roof, err := Extrude2D([]Vec2{{-2, 0}, {2, 0}, {2, 1}, {0, 1.3}, {-2, 1}}, nil, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel, _ := Box(4, 1, 3)
+	panel, err = Inset(panel, InsetOptions{Faces: FaceSelector{Kind: "top"}, Amount: 0.5, Depth: 0.1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var arc []Vec2
+	for i := range 13 {
+		arc = append(arc, polar(1, math.Pi*(float64(i)/12-0.5)))
+	}
+	slot, err := Extrude2D(append(arc, Vec2{-2, 1}, Vec2{-2, -1}), nil, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		m       *PolyMesh
+		creases bool
+	}{{"roof", roof, true}, {"panel", panel, true}, {"slot", slot, false}} {
+		out, _ := Finish(tc.m, 0.02, 1, 2)
+		mesh := out.Triangulate("")[0].Mesh
+		at := map[[3]float32][3]float32{}
+		creased := false
+		for i, p := range mesh.Positions {
+			n := mesh.Normals[i]
+			k, v := [3]float32{p.X, p.Y, p.Z}, [3]float32{n.X, n.Y, n.Z}
+			if o, ok := at[k]; ok && o[0]*v[0]+o[1]*v[1]+o[2]*v[2] < 0.999 {
+				creased = true
+			}
+			at[k] = v
+		}
+		if creased != tc.creases {
+			t.Errorf("%s: creases %v, want %v", tc.name, creased, tc.creases)
+		}
+	}
+}
+
 // TestFinishKeepsOwnBevels checks that an edge the part already bevels is left as it is.
 func TestFinishKeepsOwnBevels(t *testing.T) {
 	box, _ := Box(2, 2, 2)
