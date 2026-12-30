@@ -17,6 +17,8 @@ type BevelOptions struct {
 	// only, when not nil, lists the edges to bevel in place of Edges, and room is the share of an edge a clamped bevel may take at each of its ends, 0 for the most, bevelRoom.
 	only []EdgeKey
 	room float64
+	// taper lets every corner of a chain of edges have a width of its own, so a tight spot narrows the bevel around it and not along the whole chain.
+	taper bool
 }
 
 // bevelRoom is the share of an edge that a bevel's clamp leaves it at each end, a little less than half so the two never meet.
@@ -62,6 +64,9 @@ type BevelResult struct {
 	Edges    int
 	Width    float64
 	Narrowed int
+
+	// tight lists the ends of the edges a tapered bevel left hardly any width.
+	tight [][2]Vec3
 }
 
 // bevelFlatCos is the cosine above which two faces sharing an edge count as
@@ -467,6 +472,23 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 					})
 				}
 			}
+			continue
+		}
+
+		// A vertex added along an edge has only the two faces beside it, whose bevel runs straight on.
+		if k == 2 && deg == 2 && !merged {
+			var ends [2]int
+			var pts [2]Vec3
+			for j, it := range fan {
+				pts[j] = bothInsetPos(it.face, v, it.prevVert, it.nextVert)
+				ends[j] = out.AddVert(pts[j])
+				cornerRepl[bevelCornerKey{it.face, v}] = []int{ends[j]}
+			}
+			prof := buildArcProfile(out, ends[1], ends[0], pts[1], pV, pts[0], segs)
+			edgeProfile[bevelProfileKey{fan[0].edgeNext, v}] = prof
+			back := slices.Clone(prof)
+			slices.Reverse(back)
+			edgeProfile[bevelProfileKey{fan[0].edgePrev, v}] = back
 			continue
 		}
 

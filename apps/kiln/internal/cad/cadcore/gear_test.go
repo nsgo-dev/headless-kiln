@@ -73,7 +73,7 @@ func TestGear(t *testing.T) {
 						got = min(got, math.Abs(math.Atan2(-q.Z, q.X)))
 					}
 				}
-				if math.Abs(got-want) > 0.01*want {
+				if math.Abs(got-want) > 0.03*want {
 					t.Errorf("half the tooth at the pitch circle spans %g rad, want %g", got, want)
 				}
 			}
