@@ -157,7 +157,7 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 		ip, iq := slices.Index(p.verts, v), slices.Index(q.verts, v)
 		u, w := p.verts[(ip+len(p.verts)-1)%len(p.verts)], p.verts[(ip+1)%len(p.verts)]
 		uv, vw := MakeEdgeKey(u, v), MakeEdgeKey(v, w)
-		if q.verts[(iq+1)%len(q.verts)] != u || q.verts[(iq+len(q.verts)-1)%len(q.verts)] != w || isSel[uv] != isSel[vw] || sharp[uv] != sharp[vw] {
+		if q.verts[(iq+1)%len(q.verts)] != u || q.verts[(iq+len(q.verts)-1)%len(q.verts)] != w || isSel[uv] != isSel[vw] || !isSel[uv] && sharp[uv] != sharp[vw] {
 			continue
 		}
 		along := m.Verts[w].Sub(m.Verts[u])
@@ -260,15 +260,24 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	if !opts.Clamp {
 		return bevelEdges(o.mesh, opts, o)
 	}
+	o.search = true
 	if opts.taper {
+		if !opts.still {
+			o.clearCorners(opts.Width)
+		}
 		o.numberChains(true)
+		// The room each corner has sets the widths to start from.
+		if _, _, err := bevelEdges(o.mesh, opts, o); err != nil {
+			return nil, BevelResult{}, err
+		}
+		copy(o.limit, o.width)
+		o.even(opts.Width)
 	}
 
 	// Halve the way between a width that fits and one that does not, for every chain that ever folds.
 	const steps = 10
 	fits, folds := make([]float64, len(o.limit)), make([]float64, len(o.limit))
-	o.search = true
-	for range steps {
+	for range 3 * steps {
 		if _, _, err := bevelEdges(o.mesh, opts, o); err != nil {
 			return nil, BevelResult{}, err
 		}
@@ -286,6 +295,9 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 			}
 			o.limit[c] = (fits[c] + folds[c]) / 2
 		}
+		if opts.taper {
+			o.even(opts.Width)
+		}
 	}
 	for c := range folds {
 		if folds[c] > 0 {
@@ -293,19 +305,27 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 			if opts.room > 0 {
 				o.limit[c] = 2 * opts.room * fits[c]
 			}
+			if opts.taper {
+				o.limit[c] = max(o.limit[c], 0.01*opts.Width)
+			}
 		}
 	}
 	if opts.taper {
 		o.taper(opts.Width)
 	}
 	o.search = false
-	for range steps {
+	for range 3 * steps {
 		out, res, err := bevelEdges(o.mesh, opts, o)
 		if err != nil || len(o.folded) == 0 {
 			if opts.taper && err == nil {
 				for _, e := range o.sel {
 					if max(o.width[o.chain[e.A]], o.width[o.chain[e.B]]) < tightShare*opts.Width {
 						res.tight = append(res.tight, [2]Vec3{o.mesh.Verts[e.A], o.mesh.Verts[e.B]})
+					}
+					for _, v := range [2]int{e.A, e.B} {
+						if o.width[o.chain[v]] < 0.5*opts.Width {
+							res.narrow = append(res.narrow, o.mesh.Verts[v])
+						}
 					}
 				}
 			}
@@ -324,8 +344,126 @@ const (
 	tightShare = 0.1
 )
 
-// taper evens out the widths that the vertices of the selected edges have room for, so they rise from a tight spot no faster than taperSlope, and adds a vertex to every edge along which the full width, w, is reached well before its other end, so the rest of the edge has it.
-func (o *flatOutlines) taper(w float64) {
+// clearCorners moves the lines between the facets of a curved wall away from the selected edges beside them that a bevel w wide would reach past, as where a notch is cut just beside such a line. A line moves in the plane of the facet it moves over and stays parallel to itself, so only one whose ends both lie partway along selected edges can, and it takes along the lines that share an end with it.
+func (o *flatOutlines) clearCorners(w float64) {
+	d := o.mesh
+	straight := d.straightOn(o.sel)
+	isSel := make(map[EdgeKey]bool, len(o.sel))
+	next := make([][]int, len(d.Verts)) // by selected edges
+	for _, e := range o.sel {
+		isSel[e] = true
+		next[e.A], next[e.B] = append(next[e.A], e.B), append(next[e.B], e.A)
+	}
+	beside := map[EdgeKey][]int{} // the outlines either side of a line
+	lines := make([][]EdgeKey, len(d.Verts))
+	var all []EdgeKey
+	for fi, f := range d.Faces {
+		for i, a := range f.Verts {
+			e := MakeEdgeKey(a, f.Verts[(i+1)%len(f.Verts)])
+			if isSel[e] {
+				continue
+			}
+			if beside[e] == nil {
+				all = append(all, e)
+				lines[e.A], lines[e.B] = append(lines[e.A], e), append(lines[e.B], e)
+			}
+			beside[e] = append(beside[e], fi)
+		}
+	}
+	// into returns the unit vector from line e into outline fi, square to e, and how much farther than it need be the nearest selected edge of fi is from e.
+	into := func(e EdgeKey, fi int) (Vec3, float64) {
+		vs := d.Faces[fi].Verts
+		along := d.Verts[e.B].Sub(d.Verts[e.A]).Norm()
+		side := o.norm[fi].Cross(along)
+		if vs[(slices.Index(vs, e.A)+1)%len(vs)] != e.B {
+			side = side.Neg()
+		}
+		spare := math.Inf(1)
+		for _, x := range vs {
+			if len(next[x]) == 0 || x == e.A || x == e.B {
+				continue
+			}
+			need := 1.05 * w / straightRoom
+			if straight[x] {
+				need = 0.5 * w
+			}
+			if gap := d.Verts[x].Sub(d.Verts[e.A]).Dot(side); gap > 0 {
+				spare = min(spare, gap-need)
+			}
+		}
+		return side, spare
+	}
+	moved := make([]bool, len(d.Verts))
+	for _, first := range all {
+		if len(beside[first]) != 2 {
+			continue
+		}
+		side, ahead := into(first, beside[first][0])
+		_, behind := into(first, beside[first][1])
+		if ahead < behind {
+			side, ahead = into(first, beside[first][1])
+			_, behind = into(first, beside[first][0])
+		}
+		if behind >= 0 {
+			continue
+		}
+		// Where neither side has all the room it needs, the line goes halfway.
+		by := -behind
+		if ahead < by {
+			by = (ahead - behind) / 2
+		}
+		type mover struct {
+			v, to int
+			share float64
+		}
+		var with []mover
+		in := map[int]bool{}
+		queue := []EdgeKey{first}
+		seen := map[EdgeKey]bool{first: true}
+		ok := true
+		for i := 0; i < len(queue) && ok; i++ {
+			for _, v := range [2]int{queue[i].A, queue[i].B} {
+				if in[v] {
+					continue
+				}
+				in[v] = true
+				if !straight[v] || moved[v] {
+					ok = false
+					break
+				}
+				a, b := next[v][0], next[v][1]
+				step := d.Verts[a].Sub(d.Verts[v]).Dot(side)
+				if s := d.Verts[b].Sub(d.Verts[v]).Dot(side); s > step {
+					a, step = b, s
+				}
+				if step*0.9 < by {
+					ok = false
+					break
+				}
+				with = append(with, mover{v, a, by / step})
+				for _, e := range lines[v] {
+					if !seen[e] {
+						seen[e] = true
+						queue = append(queue, e)
+					}
+				}
+			}
+		}
+		if !ok {
+			continue
+		}
+		at := make([]Vec3, len(with))
+		for i, g := range with {
+			at[i] = d.Verts[g.v].Lerp(d.Verts[g.to], g.share)
+		}
+		for i, g := range with {
+			d.Verts[g.v], moved[g.v] = at[i], true
+		}
+	}
+}
+
+// even lowers the limits of the vertices of the selected edges, each a chain of its own, to at most w and to widths that rise from a tight spot no faster than taperSlope along the edges, and returns them by vertex.
+func (o *flatOutlines) even(w float64) []float64 {
 	d := o.mesh
 	at := make([]float64, len(d.Verts))
 	near := make([][]EdgeKey, len(d.Verts))
@@ -333,29 +471,41 @@ func (o *flatOutlines) taper(w float64) {
 	for _, e := range o.sel {
 		for _, v := range [2]int{e.A, e.B} {
 			if near[v] == nil {
-				c := o.chain[v]
-				at[v] = min(w, o.width[c], o.limit[c])
+				at[v] = min(w, o.limit[o.chain[v]])
 				queue = append(queue, v)
 			}
 			near[v] = append(near[v], e)
 		}
 	}
-	length := func(e EdgeKey) float64 { return d.Verts[e.A].Sub(d.Verts[e.B]).Len() }
 	for i := 0; i < len(queue); i++ {
 		v := queue[i]
 		for _, e := range near[v] {
 			u := e.A + e.B - v
-			if most := at[v] + taperSlope*length(e); at[u] > most*(1+1e-9) {
+			if most := at[v] + taperSlope*d.length(e); at[u] > most*(1+1e-9) {
 				at[u] = most
 				queue = append(queue, u)
 			}
 		}
 	}
+	for v, c := range o.chain {
+		if c >= 0 {
+			o.limit[c] = at[v]
+		}
+	}
+	return at
+}
 
+// length returns the length of edge e.
+func (m *PolyMesh) length(e EdgeKey) float64 { return m.Verts[e.A].Sub(m.Verts[e.B]).Len() }
+
+// taper evens out the widths that the vertices of the selected edges have room for and adds a vertex to every edge along which the full width, w, is reached well before its other end, so the rest of the edge has it.
+func (o *flatOutlines) taper(w float64) {
+	d := o.mesh
+	at := o.even(w)
 	split := map[EdgeKey][]int{} // from A to B
 	var sel []EdgeKey
 	for _, e := range o.sel {
-		l := length(e)
+		l := d.length(e)
 		a, b := (w-at[e.A])/taperSlope, (w-at[e.B])/taperSlope
 		if a+b > 0.8*l || max(a, b) < 0.3*w/taperSlope {
 			sel = append(sel, e)
