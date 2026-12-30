@@ -1,9 +1,7 @@
 package sceneuvproject
 
 import (
-	"cmp"
 	"math"
-	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -70,104 +68,9 @@ type UVProjectReport struct {
 	SeamEdges int `json:"seamEdges,omitempty"`
 }
 
-// smartProjectCharts clusters triangles by angleLimitDeg into connected charts and projects each chart onto its area-weighted average normal plane in world metres.
+// SmartProjectCharts cuts m into connected charts and projects each one flat, in world metres. A chart does not grow across an edge that turns by more than angleLimitDeg, all its faces are well within that of the direction it is projected along, and it does not cover any place twice.
 func SmartProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64) ([][2]float64, []int) {
 	return SmartProjectChartsSeams(m, world, angleLimitDeg, nil)
-}
-
-// SmartProjectChartsSeams is SmartProjectCharts whose charts never grow across the welded edges in seams.
-func SmartProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seams map[[2]int]bool) ([][2]float64, []int) {
-	pos, tri, normals, areas, edges := ExtractWeldedMesh(m, world)
-	triCount := len(tri)
-	if triCount == 0 {
-		return nil, nil
-	}
-
-	order := make([]int, triCount)
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int {
-		if c := cmp.Compare(areas[b], areas[a]); c != 0 {
-			return c
-		}
-		return cmp.Compare(a, b)
-	})
-
-	cosLimit := math.Cos(angleLimitDeg * math.Pi / 180.0)
-	triChart := make([]int, triCount)
-	for i := range triChart {
-		triChart[i] = -1
-	}
-	var chartTris [][]int
-	var chartNormals [][3]float64
-
-	queue := make([]int, 0, triCount)
-	for _, seed := range order {
-		if triChart[seed] >= 0 {
-			continue
-		}
-		ci := len(chartTris)
-		triChart[seed] = ci
-		tris := []int{seed}
-		w0 := max(areas[seed], 1e-12)
-		sumN := UvScale3(normals[seed], w0)
-		avgN := UvNorm3(sumN, [3]float64{0, 1, 0})
-
-		queue = append(queue[:0], seed)
-		for len(queue) > 0 {
-			cur := queue[0]
-			queue = queue[1:]
-			for k := range 3 {
-				a, b := tri[cur][k], tri[cur][(k+1)%3]
-				e := [2]int{min(a, b), max(a, b)}
-				if seams[e] {
-					continue
-				}
-				for _, nb := range edges[e] {
-					if nb == cur || triChart[nb] >= 0 {
-						continue
-					}
-					if areas[nb] > 1e-18 {
-						if UvDot3(normals[nb], avgN) < cosLimit || UvDot3(normals[nb], normals[cur]) < cosLimit {
-							continue
-						}
-					}
-					triChart[nb] = ci
-					tris = append(tris, nb)
-					queue = append(queue, nb)
-					if areas[nb] > 1e-18 {
-						sumN = UvAdd3(sumN, UvScale3(normals[nb], areas[nb]))
-						avgN = UvNorm3(sumN, avgN)
-					}
-				}
-			}
-		}
-		chartTris = append(chartTris, tris)
-		chartNormals = append(chartNormals, avgN)
-	}
-
-	cornerUV := make([][2]float64, triCount*3)
-	indexed := len(m.Indices) >= 3
-	for ci, tris := range chartTris {
-		n := chartNormals[ci]
-		uAxis, vAxis := ChartBasis(n)
-		for _, t := range tris {
-			for k := range 3 {
-				vi := t*3 + k
-				if indexed {
-					vi = int(m.Indices[vi])
-				}
-				var p [3]float64
-				if vi < len(pos) {
-					p = pos[vi]
-				}
-				// Project with V pointing down (-vAxis) so faces read unmirrored in glTF UV space.
-				cornerUV[t*3+k] = [2]float64{UvDot3(p, uAxis), -UvDot3(p, vAxis)}
-			}
-		}
-	}
-	return cornerUV, triChart
 }
 
 // boxProjectCharts projects every triangle onto its dominant axis plane (via boxProject) and splits each plane into connected face islands.

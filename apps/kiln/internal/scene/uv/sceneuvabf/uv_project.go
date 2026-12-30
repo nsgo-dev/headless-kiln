@@ -241,6 +241,7 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 	rep := sceneuvproject.UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, Quads: nQuads, SeamEdges: seamTally.edges}
 	switch {
 	case needsExplicitPack:
+		opts.PackOpts.Nest = opts.PackOpts.Nest || mode == sceneuvproject.UVProjectSmart
 		packRep, err := sceneuvpack.PackExplicitCharts(meshes, allCharts, opts.PackOpts, mode != sceneuvproject.UVProjectFollowQuads)
 		if err != nil {
 			return sceneuvproject.UVProjectReport{}, err

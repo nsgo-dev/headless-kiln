@@ -172,6 +172,7 @@ func GenerateBuiltUV2(b *scenemodel.Built, objectID string, opts UV2GenerateOpti
 		Size:     size,
 		Margin:   margin,
 		NoRotate: opts.NoRotate,
+		Nest:     true,
 	}, true, 1)
 	if err != nil {
 		return UV2GenerateReport{}, err

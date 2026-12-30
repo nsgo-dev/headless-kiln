@@ -39,6 +39,8 @@ type UVPackOptions struct {
 	pinned []bool
 	// NoRotate locks each island's UV orientation instead of rotating to its minimum-area bounding box or quarter-turning during skyline packing.
 	NoRotate bool
+	// Nest packs charts by their outlines, so that they fill one another's corners and holes, where that is denser than by their rectangles. It has no effect with a TexelDensity or pinned islands.
+	Nest bool
 	// DensityScale optionally multiplies individual meshes' relative texel density (indexed by mesh).
 	DensityScale []float64
 	// MergeOverlapping packs islands that overlap in UV space as one, keeping intentionally stacked islands stacked (Blender's Merge Overlapping).
@@ -245,6 +247,11 @@ func PackExplicitChartsChannel(meshes []*render3d.Mesh, charts []UvPackChart, op
 		if !ok {
 			return UVPackReport{}, errors.New("uv pack: the UV islands do not fit the texture even at a minimal density")
 		}
+		if opts.Nest && len(obstacles) == 0 {
+			if d, pl, ok := nestCharts(meshes, charts, density, total, size, margin, allowRotate); ok {
+				density, best = d, pl
+			}
+		}
 	}
 
 	fs := float64(size)
@@ -253,10 +260,7 @@ func PackExplicitChartsChannel(meshes []*render3d.Mesh, charts []UvPackChart, op
 		pl := best[ci]
 		for k, v := range c.Verts {
 			m := meshes[c.partOf(k)]
-			x, y := c.Pts[k][0]*density, c.Pts[k][1]*density
-			if pl.turned {
-				x, y = c.H*density-y, x
-			}
+			x, y := turnedPoint([2]float64{c.Pts[k][0] * density, c.Pts[k][1] * density}, c.W*density, c.H*density, pl.turned, pl.half)
 			uv := math3d.Vec2{X: float32((pl.x+x)/fs + tileU), Y: float32((pl.y+y)/fs + tileV)}
 			if targetChannel == 1 {
 				m.UV2s[v] = uv
@@ -564,10 +568,10 @@ func ConvexHull2(pts [][2]float64) [][2]float64 {
 	return hull[:len(hull)-1]
 }
 
-// uvPlacement is where skylinePack put a chart: the texel corner of its content and whether it is turned a quarter turn.
+// uvPlacement is where a packer put a chart: the texel corner of its content, whether it is turned a quarter turn and whether it is then turned a half.
 type uvPlacement struct {
-	x, y   float64
-	turned bool
+	x, y         float64
+	turned, half bool
 }
 
 // skylinePackOpts places every chart at density texels per metre in a size x size texture with padding texels between charts and around the border, largest first in the first of three orders that fits them all, each at the bottom-left skyline position that keeps its top lowest (trying a quarter turn when allowRotate is true), and reports false when one does not fit.
