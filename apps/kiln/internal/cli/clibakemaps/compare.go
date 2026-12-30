@@ -2,6 +2,7 @@ package clibakemaps
 
 import (
 	"cmp"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -397,8 +398,11 @@ func CompareView1(m CompareModel, rv ReferenceView, cam *scene3d.Camera, mask me
 	for k, r := range c.Regions {
 		v.Regions[k].Part = m.attribute(cam, mask.W, mask.H, r.Attribution)
 	}
-	if sm, ok := m.(*SculptModel); ok {
-		sm.pairMirrors(&v)
+	switch m := m.(type) {
+	case *SculptModel:
+		m.pairMirrors(&v)
+	case *sculptMeshModel:
+		m.sculpt.pairMirrors(&v)
 	}
 	return c, v
 }
@@ -569,16 +573,22 @@ type CompareModel interface {
 type SculptModel struct {
 	Doc   *scenesculpt.SculptDoc `json:"-" yaml:"-" xml:"-"`
 	field *sceneclothedit2.SculptField
-	Data  []byte `json:"-" yaml:"-" xml:"-"`
+	// depth is the last silhouette's, for a sculpt that is one surface; with shells attribute looks for the nearest one.
 	depth []float64
+	Data  []byte `json:"-" yaml:"-" xml:"-"`
 }
 
 func LoadSculptModel(path string) (CompareModel, []diag.Diagnostic, error) {
+	return LoadSculptModelVars(path, scenecore3.Vars{})
+}
+
+// LoadSculptModelVars is LoadSculptModel with vars in place of the file's own params and seed.
+func LoadSculptModelVars(path string, vars scenecore3.Vars) (CompareModel, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	parsed, ds := sceneparams.ParseSculpt(path, raw)
+	parsed, ds := sceneparams.ParseSculptVars(path, raw, vars)
 	if len(ds) > 0 {
 		return nil, ds, nil
 	}
@@ -602,11 +612,18 @@ func (s *SculptModel) Silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask,
 
 func (s *SculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
 	t := s.depth[px.Y*w+px.X]
+	if s.field.HasShells() {
+		t = s.field.SurfaceDepth(cam, w, h, px.X, px.Y)
+	}
 	if math.IsNaN(t) {
 		return nil
 	}
 	o, d := scenecore5.PixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
-	p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
+	return s.partAt([3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t})
+}
+
+// partAt names the primitives nearest to p, a point on the surface.
+func (s *SculptModel) partAt(p [3]float64) *comparePart {
 	near := s.field.NearestPrimitives(p, 2)
 	for i := range near {
 		near[i].Line, _ = scenesculpt.SculptFieldLine(s.Data, near[i].Path)
@@ -616,6 +633,34 @@ func (s *SculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *
 }
 
 func (s *SculptModel) Close() {}
+
+// sculptMeshModel is a sculpt whose silhouettes come from a mesh built of it, drawn by the preview rasterizer, and whose parts are its primitives.
+type sculptMeshModel struct {
+	*SceneModel
+	sculpt *SculptModel
+}
+
+func (m *sculptMeshModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
+	part := m.SceneModel.attribute(cam, w, h, px)
+	if part == nil || part.Point == nil {
+		return part
+	}
+	return m.sculpt.partAt(*part.Point)
+}
+
+// OverMesh is s compared by sc, a mesh of it in its own space, when it has separate shells: tracing dozens of finely sampled shells through every pixel takes a minute of CPU time where drawing the mesh takes a second. Without shells it is s itself, whose field is quick to trace and exact.
+func (s *SculptModel) OverMesh(path string, sc *sceneclothedit1.Scene) (CompareModel, []diag.Diagnostic, error) {
+	if !s.field.HasShells() {
+		return s, nil, nil
+	}
+	m, ds, err := NewSceneCompareModel(path, sc, "", nil)
+	sm, ok := m.(*SceneModel)
+	if !ok {
+		return m, ds, err
+	}
+	sm.Fast = true
+	return &sculptMeshModel{SceneModel: sm, sculpt: s}, ds, err
+}
 
 // cadModel compares a compiled *.cad.yaml assembly via exact double-precision orthographic triangle rasterization.
 type cadModel struct {
@@ -697,7 +742,7 @@ func LoadAssemblyCompareModel(inPath, target string) (CompareModel, []diag.Diagn
 	if err != nil || sc == nil {
 		return nil, ds, err
 	}
-	return newSceneCompareModel(inPath, sc, target, ds)
+	return NewSceneCompareModel(inPath, sc, target, ds)
 }
 
 // loadAssemblyGeometry compiles a *.assembly.yaml, with vars replacing its params and seed, into a *scene.Scene of its geometry, tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries) without running expensive procedural PBR texture synthesis. The scene is nil when a diagnostic is an error.
@@ -789,7 +834,7 @@ func LoadStandaloneCompareModel(inPath, target string) (CompareModel, []diag.Dia
 		return nil, ds, nil
 	}
 	NameModelNodes(sc)
-	return newSceneCompareModel(inPath, sc, target, ds)
+	return NewSceneCompareModel(inPath, sc, target, ds)
 }
 
 // nameModelNodes attributes the drawables of an imported model to their named child nodes, so a multi-part .glb has one object per part.
@@ -810,7 +855,8 @@ func NameModelNodes(sc *sceneclothedit1.Scene) {
 	}
 }
 
-func newSceneCompareModel(path string, sc *sceneclothedit1.Scene, target string, ds []diag.Diagnostic) (CompareModel, []diag.Diagnostic, error) {
+// NewSceneCompareModel compares sc, or with target only that object of it and its descendants, by what it draws; ds are findings to pass on.
+func NewSceneCompareModel(path string, sc *sceneclothedit1.Scene, target string, ds []diag.Diagnostic) (CompareModel, []diag.Diagnostic, error) {
 	restore := func() {}
 	if target != "" {
 		var err error
@@ -837,6 +883,8 @@ type SceneModel struct {
 	Ids     []idColor
 	idImg   *image.RGBA
 	Restore func() `json:"-" yaml:"-" xml:"-"`
+	// Fast draws the silhouette with the preview rasterizer, seconds sooner than the object-ID pass on the CPU of a big model, and names the object at a pixel by casting a ray through it.
+	Fast bool
 }
 
 // idColor is one object's id colour, 0xrrggbb; a sorted slice of them is the inverse of the id pass.
@@ -870,6 +918,9 @@ func ObjectIDColors(b *scenemodel.Built) []idColor {
 func (s *SceneModel) Bounds() math3d.AABB { return s.Box }
 
 func (s *SceneModel) Silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error) {
+	if s.Fast {
+		return s.fastSilhouette(cam, w, h)
+	}
 	sess, err := renderanime.NewSession(s.Sc.Built, rendercore.Options{W: w, H: h})
 	if err != nil {
 		return mediacore.Mask{}, err
@@ -891,7 +942,32 @@ func (s *SceneModel) Silhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, 
 	return mask, nil
 }
 
+func (s *SceneModel) fastSilhouette(cam *scene3d.Camera, w, h int) (mediacore.Mask, error) {
+	mask := mediacore.NewMask(w, h)
+	img, _, err := renderanime.FastPreview(s.Sc.Built, cam, renderlookdev.FastPreviewOptions{W: w, H: h, Shading: renderlookdev.ShadingSilhouette, Transparent: true})
+	// A view the model lies outside of draws nothing, which its caller reports.
+	if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
+		return mask, err
+	}
+	if img == nil {
+		return mask, nil
+	}
+	for y := range h {
+		for x := range w {
+			mask.Bits[y*w+x] = img.Pix[img.PixOffset(x, y)+3] >= 128
+		}
+	}
+	return mask, nil
+}
+
 func (s *SceneModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
+	if s.Fast {
+		picks := scenetemple.PickPixels(s.Sc, cam, w, h, [][2]int{{px.X, px.Y}})
+		if len(picks) != 1 || !picks[0].Hit {
+			return nil
+		}
+		return &comparePart{Object: picks[0].Object, Point: picks[0].Pos}
+	}
 	i := s.idImg.PixOffset(px.X, px.Y)
 	rgb := uint32(s.idImg.Pix[i])<<16 | uint32(s.idImg.Pix[i+1])<<8 | uint32(s.idImg.Pix[i+2])
 	k, _ := slices.BinarySearchFunc(s.Ids, rgb, func(c idColor, v uint32) int { return cmp.Compare(c.rgb, v) })
