@@ -138,6 +138,12 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if (len(args) > 1 || clips != "") && clicore.FlagSet(fs, "cols") {
 			return clicore.Usagef("-cols does not go with several models or -clip, whose rows are as long as their tiles")
 		}
+		if clips != "" && (draft || ref != "") {
+			return clicore.Usagef("-draft and -ref show a model at rest, so they take no -clip")
+		}
+		if len(args) > 1 && ref != "" {
+			return clicore.Usagef("-ref compares one model with its reference, got %d models", len(args))
+		}
 		if names := strings.Split(clips, ","); len(args) > 1 || len(names) > 1 {
 			return viewsRows(a, fs, c.Json, args, names, out, dir)
 		}
