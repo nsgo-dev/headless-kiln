@@ -205,6 +205,9 @@ primitives:
 	docs["folded wrap"] = `primitives:
   - {shape: panel, pos: [0, 0, 0], thickness: 0.03, wrap: [[0.2, 0.05], [0.3, -0.008], [0.29, -0.1], [0.18, -0.12], [0.3, -0.25]], outline: [[-0.3, 0.03], [0.3, 0.03], [0.35, 0.45], [-0.35, 0.45]]}
 `
+	docs["tiny tube"] = `primitives:
+  - {shape: tube, points: [{pos: [-0.0002, 0, 0], radius: 0.00002}, {pos: [0, 0.0001, 0.00005], radius: 0.000005, width: 0.00002, twist: 2}, {pos: [0.0001, 0, 0], radius: 0.000015}]}
+`
 	docs["thin ellipse"] = `primitives:
   - {shape: tube, section: ellipse, edge: 0, points: [{pos: [-0.4, 0, 0], radius: 0.002, width: 0.15}, {pos: [0, 0.1, 0.1], radius: 0.0001, width: 0.2}, {pos: [0.4, 0, 0], radius: 0, width: 0.1}]}
 `
