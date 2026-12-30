@@ -54,6 +54,17 @@ func (b *TriBVH) Inside(p Vec3) bool {
 	return b.WindingNumber(p) > 0.5
 }
 
+// Deep reports whether p lies inside, as Inside has it, and more than d from every triangle. On the surface, where rounding or the angle of an edge decides what Inside says, it is false.
+func (b *TriBVH) Deep(p Vec3, d float64) bool {
+	var scratch [32]int
+	for _, ti := range b.QueryPoint(p, d, scratch[:0]) {
+		if v := &b.tris[ti].V; pointTriDistSq(p, v[0], v[1], v[2]) <= d*d {
+			return false
+		}
+	}
+	return b.Inside(p)
+}
+
 // closedSurface reports whether each edge of b's triangles is shared by as many running one way along it as the other, so that the winding number is a whole number off the surface. It is false for a surface of too few triangles for a cap, which are soon summed.
 func (b *TriBVH) closedSurface() bool {
 	if len(b.nodes) == 0 {
