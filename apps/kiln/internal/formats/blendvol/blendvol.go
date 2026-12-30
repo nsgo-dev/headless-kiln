@@ -404,7 +404,7 @@ func (g *Grid) dual(iso float32) *dualMesh {
 			vals[n] = g.At(c[0]+n&1, c[1]+n>>1&1, c[2]+n>>2&1)
 			inside[n] = vals[n] >= iso
 		}
-		label := cornerSheets(inside)
+		label := CornerSheets(inside)
 		id := func(a, b int) int {
 			if !inside[a] {
 				a, b = b, a
@@ -417,7 +417,7 @@ func (g *Grid) dual(iso float32) *dualMesh {
 		}
 		var sum vec3
 		count := 0
-		for _, e := range cellEdges {
+		for _, e := range CellEdges {
 			a, b := e[0], e[1]
 			if inside[a] == inside[b] || id(a, b) != want {
 				continue
@@ -464,11 +464,11 @@ func (g *Grid) dual(iso float32) *dualMesh {
 	return d
 }
 
-// cellEdges are the twelve edges of a cell, by the corners they join, each corner numbered by its offset's bits x, y, z.
-var cellEdges = [12][2]int{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
+// CellEdges are the twelve edges of a cell, by the corners they join, each corner numbered by its offset's bits x, y, z.
+var CellEdges = [12][2]int{{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}
 
-// cornerSheets labels the corners of a cell by the part of the cell they lie in: inside corners joined along the cell's edges, outside ones along its edges and across its faces. The sheet crossing an edge is named by the labels of its two corners.
-func cornerSheets(inside [8]bool) [8]int {
+// CornerSheets labels the corners of a cell by the part of the cell they lie in: inside corners joined along the cell's edges, outside ones along its edges and across its faces. The sheet crossing an edge is named by the labels of its two corners.
+func CornerSheets(inside [8]bool) [8]int {
 	var label [8]int
 	for n := range label {
 		label[n] = -1

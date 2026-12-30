@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
@@ -47,6 +48,7 @@ type RemeshResult struct {
 	BeforeTriangles  int            `json:"beforeTriangles"`
 	Vertices         int            `json:"vertices"`
 	Triangles        int            `json:"triangles"`
+	Quads            int            `json:"quads,omitempty"`
 	Resolution       int            `json:"resolution"`
 	VoxelSize        float64        `json:"voxelSize"`
 	Sharp            bool           `json:"sharp"`
@@ -83,6 +85,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		targetTris     int
 		projectDetails bool
 		unwrapUV       bool
+		quads          bool
 		mode           string
 		iso            = authormeshchair.DefaultMeshRemeshOptions()
 		oct            = remeshOctreeOptions{Depth: remeshOctreeDefaultDepth, Scale: remeshOctreeDefaultScale}
@@ -91,12 +94,13 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&mode, "mode", "voxel", "remesh `mode`: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges; blocks, smooth and sharp rebuild it of quads on an octree as Blender's Remesh modifier does in those modes, with Z up, blocks as cubes, smooth at the mean of where the surface crosses each cell and sharp keeping edges and corners")
 	fs.IntVar(&resolution, "resolution", scenemesh.RemeshDefaultResolution, fmt.Sprintf("voxel grid resolution `cells` along the longest axis (%d-%d); excludes -voxel-size", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution))
-	fs.Float64Var(&voxelSize, "voxel-size", 0, "target voxel cell size in `metres` (overrides -resolution when > 0)")
+	fs.Float64Var(&voxelSize, "voxel-size", 0, "voxel cell size in `metres`, instead of -resolution")
 	fs.BoolVar(&sharp, "sharp", false, "preserve sharp creases and corners via dual-contouring QEF placement and split normals")
 	fs.IntVar(&smooth, "smooth", 2, fmt.Sprintf("Taubin volume-preserving smoothing iterations `N` (0-%d)", scenemesh.RemeshMaxSmooth))
 	fs.IntVar(&targetTris, "target-tris", 0, "optional post-remesh QEM decimation target triangle budget `N` (0 disables)")
 	fs.BoolVar(&projectDetails, "project-details", false, "re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate clean non-overlapping UV charts after remeshing")
+	fs.BoolVar(&quads, "quads", false, "write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv")
 	fs.Float64Var(&iso.TargetEdge, "target-edge", iso.TargetEdge, "-mode isotropic: target edge `length` in metres (0 uses half the input's mean edge length)")
 	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
 	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
@@ -188,6 +192,14 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !ok {
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
+		if quads {
+			switch {
+			case isotropic || targetTris > 0 || unwrapUV:
+				return clicore.Usagef("-quads keeps the faces of the voxel grid or octree and excludes -mode isotropic, -target-tris and -unwrap-uv")
+			case !slices.Contains([]string{"obj", "fbx", "usda", "usdz"}, format):
+				return clicore.Usagef("-quads needs an -o ending in .obj, .fbx, .usda or .usdz, got %q", out)
+			}
+		}
 
 		doc := RemeshResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "remesh"},
@@ -238,6 +250,11 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 
+		solid := sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem}
+		if quads {
+			solid.Quads = map[*scenemodel.Part]int{&remeshed.Built.Drawables[0].Parts[0]: rep.Quads}
+			doc.Quads = rep.Quads
+		}
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile
 		switch format {
@@ -248,7 +265,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(remeshed.Built, format, inputPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(remeshed.Built, format, inputPath, out, solid)
 			if err != nil {
 				return err
 			}

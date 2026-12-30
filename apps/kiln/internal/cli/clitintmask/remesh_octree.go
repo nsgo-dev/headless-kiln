@@ -96,12 +96,20 @@ func remeshOctreeBuilt(src *scenemodel.Built, opts remeshOctreeOptions) (*scenec
 	for i, p := range out.Positions {
 		mesh.Positions[i] = math3d.Vec3{X: p[0], Y: p[2], Z: -p[1]}
 	}
+	quads := 0
+	var rest []uint32
 	for f := range faces {
 		c := out.CornerVerts[out.FaceOffsets[f]:out.FaceOffsets[f+1]]
+		if len(c) == 4 {
+			quads++
+			mesh.Indices = append(mesh.Indices, uint32(c[0]), uint32(c[2]), uint32(c[3]), uint32(c[2]), uint32(c[0]), uint32(c[1]))
+			continue
+		}
 		for k := 1; k+1 < len(c); k++ {
-			mesh.Indices = append(mesh.Indices, uint32(c[0]), uint32(c[k]), uint32(c[k+1]))
+			rest = append(rest, uint32(c[0]), uint32(c[k]), uint32(c[k+1]))
 		}
 	}
+	mesh.Indices = append(mesh.Indices, rest...)
 	triangles := len(mesh.Indices) / 3
 	boundary, nonManifold := scenemesh.CountWeldedOpenEdges(mesh)
 	bb := mesh.Bounds()
@@ -120,6 +128,7 @@ func remeshOctreeBuilt(src *scenemodel.Built, opts remeshOctreeOptions) (*scenec
 		BeforeTriangles:  len(tris),
 		Vertices:         len(out.Positions),
 		Triangles:        triangles,
+		Quads:            quads,
 		Resolution:       1 << opts.Depth,
 		VoxelSize:        max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]) / opts.Scale / float64(int64(1)<<opts.Depth),
 		Watertight:       boundary == 0 && nonManifold == 0,

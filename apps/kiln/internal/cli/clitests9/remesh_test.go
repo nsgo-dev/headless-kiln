@@ -91,6 +91,7 @@ func TestRemeshCLIVoxelSizeAndOBJ(t *testing.T) {
 		"-o", outPath,
 		"-voxel-size", "0.08",
 		"-smooth", "0",
+		"-quads",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
@@ -103,8 +104,24 @@ func TestRemeshCLIVoxelSizeAndOBJ(t *testing.T) {
 	if !res.OK || res.Format != "obj" || !res.Watertight {
 		t.Fatalf("unexpected obj remesh result: %+v", res)
 	}
-	if _, err := os.Stat(outPath); err != nil {
+	if res.VoxelSize != 0.08 {
+		t.Errorf("voxels of %v, want the 0.08 asked for", res.VoxelSize)
+	}
+	obj, err := os.ReadFile(outPath)
+	if err != nil {
 		t.Fatalf("output obj missing: %v", err)
+	}
+	faces := 0
+	for line := range strings.Lines(string(obj)) {
+		if fields := strings.Fields(line); len(fields) > 0 && fields[0] == "f" {
+			faces++
+			if len(fields) != 5 {
+				t.Fatalf("a face of %d corners among quads: %s", len(fields)-1, line)
+			}
+		}
+	}
+	if faces != res.Quads || 2*faces != res.Triangles {
+		t.Errorf("%d faces written, %d quads and %d triangles reported", faces, res.Quads, res.Triangles)
 	}
 }
 
@@ -138,6 +155,8 @@ func TestRemeshCLIUsageErrors(t *testing.T) {
 		{"isotropic flag in octree mode", []string{"remesh", inPath, "-mode", "blocks", "-relax", "0.2"}},
 		{"octree depth too low", []string{"remesh", inPath, "-mode", "smooth", "-octree-depth", "0"}},
 		{"octree scale too high", []string{"remesh", inPath, "-mode", "smooth", "-octree-scale", "1"}},
+		{"quads in a GLB", []string{"remesh", inPath, "-quads"}},
+		{"quads of a decimated surface", []string{"remesh", inPath, "-quads", "-target-tris", "100", "-o", filepath.Join(dir, "out.obj")}},
 		{"remove-disconnected above 1", []string{"remesh", inPath, "-mode", "sharp", "-remove-disconnected", "1.5"}},
 	}
 	for _, tc := range cases {
