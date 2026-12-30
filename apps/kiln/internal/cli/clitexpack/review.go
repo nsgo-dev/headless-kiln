@@ -131,7 +131,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			in.Clip.Pose(t)
 		}
-		opts := review.Options{Path: path, Authored: authoredSource(path)}
+		opts := review.Options{Path: path, Authored: authoredSource(path), Quote: clibakemaps.ShellQuote}
 		opts.Unit = authoredUnit(opts.Authored)
 		if source != "" {
 			sc, _, _, err := cliassemble2.LoadModelScene(source, "", 1, clicore.ModelVars{})

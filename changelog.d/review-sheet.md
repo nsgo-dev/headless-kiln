@@ -9,3 +9,7 @@
 - Fitted three-quarter, orbit and turntable views to what the camera sees of the model, which now fills about 87 % of the frame (#3581 by @houko)
 - Shaded hollows and seams a little in `kiln views`; `-cavity=false` turns that off (#3581 by @houko)
 - Drew `.stl`, `.obj` and `.ply` models without a material in a matte mid-grey instead of white (#3581 by @houko)
+
+### Fixed
+
+- Stopped `-cavity` from dotting the outlines of round shapes with dark pixels (#3581 by @houko)

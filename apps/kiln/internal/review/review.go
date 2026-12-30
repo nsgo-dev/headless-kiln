@@ -64,6 +64,15 @@ type Options struct {
 	// Source is the finer model this one was reduced from, or nil, and SourcePath its file.
 	Source     *scenemodel.Built
 	SourcePath string
+	// Quote writes a file name as a shell takes it, in the commands of the fixes; nil leaves names as they are.
+	Quote func(string) string
+}
+
+func (o Options) quote(path string) string {
+	if o.Quote == nil {
+		return path
+	}
+	return o.Quote(path)
 }
 
 // spots is how many close-ups a report asks for.
@@ -89,7 +98,7 @@ func Look(b *scenemodel.Built, o Options) (*Report, error) {
 	if o.Source != nil {
 		if src := newSurface(o.Source, 0); len(src.faces) > len(s.faces)*21/20 {
 			reduced = true
-			for _, f := range compareReduced(src, s, sideSize, "", fmt.Sprintf("kiln mesh %s -target-tris %d -o %s", o.SourcePath, len(s.faces)*3/2, o.Path)) {
+			for _, f := range compareReduced(src, s, sideSize, "", fmt.Sprintf("kiln mesh %s -target-tris %d -o %s", o.quote(o.SourcePath), len(s.faces)*3/2, o.quote(o.Path))) {
 				add(&f)
 			}
 		}
@@ -637,7 +646,7 @@ func onFile(o Options, format string) string {
 	} else if ext != ".glb" {
 		out = strings.TrimSuffix(in, filepath.Ext(in)) + ".glb"
 	}
-	return fmt.Sprintf(format, in, out)
+	return fmt.Sprintf(format, o.quote(in), o.quote(out))
 }
 
 func percent(share float64) string { return strconv.Itoa(int(math.Round(share*100))) + " %" }
