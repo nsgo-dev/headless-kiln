@@ -108,7 +108,7 @@ func cutCharts(pos [][3]float64, corners [][3]int32, m *smartMesh, limitDeg floa
 
 func (m *smartMesh) around(f int32) []int32 { return m.next[m.start[f]:m.start[f+1]] }
 
-// cut covers the group with charts: it grows them from their seeds, plants another where a face is left over, turns every axis to the mean of its faces' normals and starts again from there until nothing is left over and the charts settle.
+// cut covers the group with charts: it grows them from their seeds, plants another where a face is left over, turns every axis to the mean of its faces' normals and starts again from there until nothing is left over and the charts settle. A surface too rough for that, where much is left over round after round, has the rest filled as it comes.
 func (g *smartGroup) cut() {
 	seed := g.faces[0]
 	for _, f := range g.faces {
@@ -120,20 +120,45 @@ func (g *smartGroup) cut() {
 	for round := 0; ; round++ {
 		g.grow()
 		left := g.plantLeft()
-		if !left && round >= smartRounds {
-			return
-		}
-		if left && round >= 4*smartRounds {
-			// Every seed takes its own face, so growing without turning the axes comes to an end.
-			for left {
-				g.grow()
-				left = g.plantLeft()
-			}
-			return
-		}
-		if !left {
-			if !g.turn() {
+		if left == 0 {
+			if round >= smartRounds || !g.turn() {
 				return
+			}
+			continue
+		}
+		if round >= 4*smartRounds || round >= 2*smartRounds && left > len(g.faces)/100 {
+			g.fill()
+			return
+		}
+	}
+}
+
+// fill gives the faces left over to charts that do not turn any more: each grows from a seed over all it reaches that no other has, first from the seeds just planted and then from every face still left.
+func (g *smartGroup) fill() {
+	var set []int32
+	spread := func(c int32) {
+		set = append(set[:0], g.seeds[c])
+		g.chart[g.seeds[c]] = c
+		for i := 0; i < len(set); i++ {
+			for _, n := range g.around(set[i]) {
+				if g.chart[n] < 0 && (g.area[n] == 0 || UvDot3(g.normal[n], g.axes[c]) >= g.reach) {
+					g.chart[n] = c
+					set = append(set, n)
+				}
+			}
+		}
+	}
+	for c, f := range g.seeds {
+		if g.chart[f] < 0 {
+			spread(int32(c))
+		}
+	}
+	// Faces without a side come last, as they have no direction to grow along.
+	for _, flat := range [2]bool{false, true} {
+		for _, f := range g.faces {
+			if g.chart[f] < 0 && (g.area[f] == 0) == flat {
+				g.plant(f)
+				spread(int32(len(g.seeds) - 1))
 			}
 		}
 	}
@@ -190,15 +215,14 @@ func (g *smartGroup) grow() {
 	}
 }
 
-// plantLeft plants a seed in every connected set of faces no chart reached, on the face nearest their mean normal, and reports whether there were any.
-func (g *smartGroup) plantLeft() bool {
-	left := false
+// plantLeft plants a seed in every connected set of faces no chart reached, on the face nearest their mean normal, and returns how many faces there were.
+func (g *smartGroup) plantLeft() int {
+	left := 0
 	var set []int32
 	for _, f := range g.faces {
 		if g.chart[f] != -1 {
 			continue
 		}
-		left = true
 		g.chart[f] = -2
 		set = append(set[:0], f)
 		var sum [3]float64
@@ -211,6 +235,7 @@ func (g *smartGroup) plantLeft() bool {
 				}
 			}
 		}
+		left += len(set)
 		g.plant(g.nearest(set, UvNorm3(sum, g.normal[f])))
 	}
 	return left
@@ -269,6 +294,53 @@ func (g *smartGroup) sets() [][]int32 {
 	return sets
 }
 
+// smartTilt is how far the faces of a chart tilt from an axis: dot is the cosine of the most tilted one's angle, or a little less, and face that face, -1 when none has a side.
+type smartTilt struct {
+	dot  float64
+	face int32
+}
+
+// tilt is the tilt of set from axis, below any other when it is less than atLeast.
+func (g *smartGroup) tilt(set []int32, axis [3]float64, atLeast float64) smartTilt {
+	t := smartTilt{1, -1}
+	for _, f := range set {
+		if g.area[f] == 0 {
+			continue
+		}
+		if d := UvDot3(g.normal[f], axis); d < t.dot || t.face < 0 {
+			if t = (smartTilt{min(d, 1), f}); d < atLeast {
+				return smartTilt{-2, f}
+			}
+		}
+	}
+	return t
+}
+
+// tiltWith is the larger tilt from axis of w and that of set, which is known from another axis. Charts of a rough surface have thousands of neighbours of a few faces each, for which a large chart's axis hardly turns, so its faces are gone through only when the turn leaves its tilt in doubt.
+func (g *smartGroup) tiltWith(w smartTilt, set []int32, known smartTilt, from, axis [3]float64, atLeast float64) smartTilt {
+	if len(set) > 1024 && known.face >= 0 {
+		d := UvAdd3(axis, UvScale3(from, -1))
+		turn := 2 * math.Asin(min(math.Sqrt(UvDot3(d, d))/2, 1))
+		high := UvDot3(g.normal[known.face], axis)
+		low := math.Cos(min(math.Acos(max(min(known.dot, 1), -1))+turn, math.Pi))
+		switch {
+		case high < atLeast:
+			return smartTilt{-2, known.face}
+		case low >= w.dot:
+			return w
+		case high-low < 1e-4:
+			if low < atLeast {
+				return smartTilt{-2, known.face}
+			}
+			return smartTilt{low, known.face}
+		}
+	}
+	if t := g.tilt(set, axis, atLeast); t.dot < w.dot {
+		return t
+	}
+	return w
+}
+
 // merge joins charts, the smallest first, to the neighbour whose faces and its own tilt least from their common axis, while all of them stay close enough to it. A chart smaller than sliver joins one within the angle limit.
 func (g *smartGroup) merge(sliver float64) {
 	sets := g.sets()
@@ -280,18 +352,12 @@ func (g *smartGroup) merge(sliver float64) {
 			areas[c] += g.area[f]
 		}
 	}
-	worst := func(set []int32, axis [3]float64, atLeast float64) float64 {
-		w := 1.0
-		for _, f := range set {
-			if g.area[f] == 0 {
-				continue
-			}
-			if w = min(w, UvDot3(g.normal[f], axis)); w < atLeast {
-				return -2
-			}
-		}
-		return w
+	tilts := make([]smartTilt, len(sets))
+	for c, set := range sets {
+		tilts[c] = g.tilt(set, g.axes[c], -1)
 	}
+	// seen[d] is the last chart d was looked at as a neighbour of, by the count of charts looked at.
+	seen, looks := make([]int, len(sets)), 0
 	order := make([]int32, len(sets))
 	for c := range order {
 		order[c] = int32(c)
@@ -315,22 +381,27 @@ func (g *smartGroup) merge(sliver float64) {
 			if areas[c] < sliver {
 				limit = g.limit
 			}
-			var tried []int32
-			best, bestDot, bestAxis := int32(-1), -1.0, [3]float64{}
+			looks++
+			best, bestTilt, bestAxis := int32(-1), smartTilt{dot: -1}, [3]float64{}
 			for _, f := range sets[c] {
 				for _, n := range g.around(f) {
 					d := g.chart[n]
-					if d == c || slices.Contains(tried, d) {
+					if d == c || seen[d] == looks {
 						continue
 					}
-					tried = append(tried, d)
+					seen[d] = looks
 					axis := UvNorm3(UvAdd3(sums[c], sums[d]), g.axes[d])
-					w := worst(sets[c], axis, max(limit, bestDot))
-					if w > bestDot {
-						w = min(w, worst(sets[d], axis, max(limit, bestDot)))
+					small, large := c, d
+					if len(sets[small]) > len(sets[large]) {
+						small, large = large, small
 					}
-					if w > bestDot {
-						best, bestDot, bestAxis = d, w, axis
+					atLeast := max(limit, bestTilt.dot)
+					w := g.tilt(sets[small], axis, atLeast)
+					if w.dot > bestTilt.dot {
+						w = g.tiltWith(w, sets[large], tilts[large], g.axes[large], axis, atLeast)
+					}
+					if w.dot > bestTilt.dot {
+						best, bestTilt, bestAxis = d, w, axis
 					}
 				}
 			}
@@ -340,8 +411,9 @@ func (g *smartGroup) merge(sliver float64) {
 			for _, f := range sets[c] {
 				g.chart[f] = best
 			}
-			sets[best] = append(slices.Clip(sets[best]), sets[c]...)
+			sets[best] = append(sets[best], sets[c]...)
 			sets[c] = nil
+			tilts[best] = bestTilt
 			sums[best], areas[best], g.axes[best] = UvAdd3(sums[best], sums[c]), areas[best]+areas[c], bestAxis
 			merged = true
 		}

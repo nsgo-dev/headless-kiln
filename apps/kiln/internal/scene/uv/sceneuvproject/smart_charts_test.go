@@ -2,6 +2,7 @@ package sceneuvproject
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -155,6 +156,33 @@ func TestSmartProjectCurvedModels(t *testing.T) {
 				t.Errorf("L2 %.3f, angle p95 %.3f, area spread %.2f octaves", l2, p95, spread)
 			}
 		})
+	}
+}
+
+// TestSmartProjectRough cuts surfaces whose faces turn every way from one to the next, which no few charts can cover: every face must get into a chart within the angle limit of its axis, none over another, and the same way each time.
+func TestSmartProjectRough(t *testing.T) {
+	for _, tall := range []float64{0.7, 1.4, 6} {
+		r := rand.New(rand.NewPCG(1, 2))
+		const n = 150
+		m := sheet(n, n, func(u, v float64) v3 { return v3{u, v, r.Float64() * tall / n} })
+		uv, charts := SmartProjectCharts(m, math3d.Mat4Identity(), DefaultSmartAngleLimit)
+		if least := slices.Min(charts); least != 0 {
+			t.Fatalf("height %v: a face is in chart %d", tall, least)
+		}
+		for f := range charts {
+			p, q, r := uv[3*f], uv[3*f+1], uv[3*f+2]
+			if (q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]) > 0 {
+				t.Fatalf("height %v: face %d is turned over", tall, f)
+			}
+		}
+		covered, doubled := overlap(uv, charts, slices.Max(charts)+1, 2048)
+		t.Logf("height %v: %d charts of %d faces, %d of %d texels covered twice", tall, slices.Max(charts)+1, len(charts), doubled, covered)
+		if doubled > 0 {
+			t.Errorf("height %v: %d texels are covered twice", tall, doubled)
+		}
+		if uv2, charts2 := SmartProjectCharts(m, math3d.Mat4Identity(), DefaultSmartAngleLimit); !slices.Equal(uv, uv2) || !slices.Equal(charts, charts2) {
+			t.Errorf("height %v: the charts differ from one run to the next", tall)
+		}
 	}
 }
 
