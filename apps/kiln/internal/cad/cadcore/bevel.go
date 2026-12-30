@@ -686,7 +686,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		}
 		var sides []sideArc
 		var loopVerts []int
-		through := false
+		oneBevel := false
 		allSelected := (k == deg)
 
 		for j := range deg {
@@ -709,7 +709,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 					// The faces either side of the two edges slide as one, so one bevel runs straight on into the other. Bevel leaves such a seam to filletSweep, which does not narrow it.
 					prof = slices.Clone(sides[0].verts)
 					slices.Reverse(prof)
-					through = true
+					oneBevel = true
 				} else {
 					prof = buildArcProfile(out, c0, c1, p0, ctrl, p1, segs)
 				}
@@ -723,7 +723,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		}
 
 		// Step C3: Emit the corner patch filling loopVerts (CCW around v).
-		if through || len(loopVerts) < 3 {
+		if oneBevel || len(loopVerts) < 3 {
 			continue
 		}
 		if segs == 1 {
