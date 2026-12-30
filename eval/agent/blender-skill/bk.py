@@ -910,8 +910,8 @@ def export_step(path, ob):
 
 
 def load(path):
-    """Import a model file by its extension and return the new objects."""
-    before = set(bpy.data.objects)
+    """Import a model file by its extension and return the new objects. An armature is put back into its rest pose, with each clip on an NLA track: the importers leave it posed by one of the clips, which changes every measurement."""
+    before, acts = set(bpy.data.objects), set(bpy.data.actions)
     path = os.path.abspath(path)
     ext = os.path.splitext(path)[1].lower()
     if ext in (".glb", ".gltf"):
@@ -923,5 +923,16 @@ def load(path):
     else:
         # wm.fbx_import loses the metalness of a file that Blender did not write.
         {".obj": bpy.ops.wm.obj_import, ".stl": bpy.ops.wm.stl_import, ".ply": bpy.ops.wm.ply_import, ".fbx": bpy.ops.import_scene.fbx, ".usdz": bpy.ops.wm.usd_import, ".usda": bpy.ops.wm.usd_import}[ext](filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    arms = [o for o in new if o.type == "ARMATURE" and o.animation_data]
+    for a in arms:
+        if not a.animation_data.nla_tracks and len(arms) == 1:
+            for act in set(bpy.data.actions) - acts:
+                act.use_fake_user = True
+                track = a.animation_data.nla_tracks.new()
+                # "rig|walk|BaseLayer" in an FBX is the clip "walk".
+                track.name = [w for w in act.name.split("|") if w != "BaseLayer"][-1]
+                track.strips.new(track.name, int(act.frame_range[0]), act)
+        rest_pose(a)
     bpy.context.view_layer.update()
-    return [o for o in bpy.data.objects if o not in before]
+    return new

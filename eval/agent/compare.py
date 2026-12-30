@@ -133,7 +133,7 @@ def own_check(c, path, rel, facts):
     f = facts(rel)
     why = neutral.engine_problem(f)
     if c["type"] == "engine" or f.get("error"):
-        return why is None, why or "loads, %d triangles, %d materials, %.3g m" % (f["triangles"], f["materials"], f["max_extent"])
+        return why is None, why or "loads, %d triangles, %d materials, longest side %.3g%s" % (f["triangles"], f["materials"], f["max_extent"], " in a format without units" if rel.lower().endswith(".stl") else " m")
     have = {"triangles": f["triangles"], "materials": f["materials"], "draw_calls": f["draw_calls"], "max_texture": f["max_texture"], "file_mb": round(f["file_bytes"] / 1048576, 2)}
     over = ["%s %s > %s" % (k, v, c[k]) for k, v in have.items() if v > c[k]]
     return not over, "; ".join(over) or ", ".join("%s %s" % kv for kv in have.items())
@@ -229,10 +229,8 @@ def fence(ctx, tool, job):
     rules += ["(deny file-read-data file-write* process-exec* (subpath %s))" % json.dumps(d) for d in hidden]
     rules += ['(deny file-read-data file-write* process-exec* (regex #"%s/job-"))' % re.escape(os.path.dirname(job)), '(deny process-exec* (regex #"%s"))' % other]
     rules += ["(allow file-read-data file-write* process-exec* (subpath %s))" % json.dumps(job), "(allow file-read-data process-exec* (literal %s))" % json.dumps(real)]
-    path = os.path.join(job, "fence.sb")
-    with open(path, "w") as f:
-        f.write("\n".join(rules) + "\n")
-    return ["sandbox-exec", "-f", path]
+    # Not from a file, which the agent would find beside its folder.
+    return ["sandbox-exec", "-p", "\n".join(rules)]
 
 
 def run_arm(ctx, tool, task):
@@ -703,13 +701,14 @@ def summarize(ctx, pairs, arms):
         judged = [p for p in pairs if p["judge"]["passes"]]
         agreement = {"judged": len(judged), "same_vote_twice": sum(bool(p["judge"]["agree"]) for p in judged), "followed_the_order": sum(bool(p["judge"].get("conflict")) for p in judged)}
         lines += ["| Preferred by the judge | %s |" % " | ".join(str(wins[t]) for t in arms)]
+        lines += ["| Preferred both times it was asked | %s |" % " | ".join(str(sum(bool(p["judge"]["preferred"] == t and p["judge"]["agree"]) for p in pairs)) for t in arms)]
         lines += ["| Preferred by a clear or large margin | %s |" % " | ".join(str(sum(p["judge"]["preferred"] == t and p["judge"].get("margin") in ("clear", "large") for p in pairs)) for t in arms), "", "%d ties. Asked again with the order swapped, the judge gave the same answer on %d of %d tasks and the opposite one on %d." % (n - sum(wins.values()), agreement["same_vote_twice"], agreement["judged"], agreement["followed_the_order"])]
     lines += ["", "| Task | Arm | Checks | Score | Preferred | Wall | In tool | In model | Turns | Output tokens | Cost | Calls | Failed | Notes |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for p in sorted(pairs, key=lambda p: p["id"]):
         for t in arms:
             r = p["arms"][t]
             notes = [w for w, on in (("timed out", r["timed_out"]), (r["stopped_by"], r["stopped_by"]), ("reached for the other tool", r["reached_other_tool"]), ("opened files inside Blender.app", r["read_app_bundle"])) if on]
-            better = p["judge"].get("margin") or "yes" if p["judge"]["preferred"] == t else "tie" if p["judge"]["preferred"] == "tie" else ""
+            better = p["judge"].get("margin") or "once, tie once" if p["judge"]["preferred"] == t else "tie" if p["judge"]["preferred"] == "tie" else ""
             lines.append("| %s | %s | %d/%d | %s | %s | %.0f s | %.0f s | %.0f s | %s | %s | %s | %d | %d | %s |" % (p["id"], t, sum(c["pass"] for c in r["checks"]), len(r["checks"]), show(r["score"], "%.1f"), better, r["wall_s"], r["tool_s"], r["model_s"], show(r["turns"]), show(r["output_tokens"]), show(r["cost_usd"], "$%.2f"), r["tool_calls"], r["failed_calls"], ", ".join(notes)))
     if len(arms) == 2:
         lines += ["", "## By category", "", "| Category | Tasks | Mean score %s | Preferred %s, tie |" % (" / ".join(arms), " / ".join(arms)), "|---|---|---|---|"]
