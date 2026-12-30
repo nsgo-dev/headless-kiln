@@ -1,0 +1,243 @@
+// Package scenesurface holds the named surfaces of a sculpt's materials: what stone, bark, hide or horn looks like at a point of a solid, in colour, roughness and relief drawn from one pattern, so the three always agree. A surface is evaluated in object space per texel of the maps kiln sculpt bakes; it knows nothing of sculpts, meshes or textures.
+package scenesurface
+
+import (
+	"math"
+	"slices"
+	"strings"
+)
+
+// RGB is a linear colour.
+type RGB [3]float64
+
+// Defaults are the material values a surface brings, for the keys its material leaves out.
+type Defaults struct {
+	Color, Roughness, Metallic, AODarken, CurvatureRoughness float64
+}
+
+// Kind is one named surface.
+type Kind struct {
+	Name string
+	// Doc says in a few words what it looks like.
+	Doc string
+	// Color is the sRGB base colour it has when its material sets none, and Roughness, Metallic and AODarken the other values.
+	Color                         string
+	Roughness, Metallic, AODarken float64
+	// Vary is how far one primitive's tint strays from the next one's when the material does not say.
+	Vary float64
+	// Grain is set when the pattern runs along the primitive, as bark and horn do, rather than through the sculpt's space.
+	Grain bool
+	// size is the pattern's length scale in metres for a sculpt whose longest side is span and whose parts of this material are about part thick.
+	size func(span, part float64) float64
+	// draw evaluates the pattern.
+	draw func(s *Sample, in *Point, q [3]float64, l *Look)
+	// coats are the coats it wears by itself.
+	coats []Coat
+}
+
+// Point is where a surface is evaluated.
+type Point struct {
+	// P is the point in metres: in the sculpt's space or, for a surface with Grain, in the primitive's own frame with the third coordinate along its length and the first two across it from its centre line.
+	P [3]float64
+	// Up is how far the surface faces up, from -1 to 1, Open the share of the sky it sees, from 0 in a crevice to 1, and Curv the curvature, positive on edges and negative in creases.
+	Up, Open, Curv float64
+	// Side is the unit normal in P's axes, for patterns that lie on the surface such as a weave.
+	Side [3]float64
+	// Along is the fraction of the primitive's length P lies at, from its first point, or -1 when it has none.
+	Along float64
+	// Low is how deep the point lies in the relief of the sculpt's own detail layers, from 0 on top to 1 at the bottom, or -1 without any.
+	Low float64
+	// Member is the primitive's own number in [-1, 1), the same over all of it.
+	Member float64
+	// Base, Rough and Metal are the colour, roughness and metalness the material gives the point.
+	Base         RGB
+	Rough, Metal float64
+	// Texel is the size in metres of what the result is stored in; anything finer fades out rather than turning into noise.
+	Texel float64
+}
+
+// Sample is what a surface looks like at a point. Height is its relief in metres and Shade how much light its own creases keep out, from 0 to 1.
+type Sample struct {
+	Color         RGB
+	Rough, Metal  float64
+	Height, Shade float64
+	// heightOnly skips what does not change Height.
+	heightOnly bool
+}
+
+// Look is a surface as one material wears it.
+type Look struct {
+	Kind *Kind
+	// Scale is the pattern's length scale in metres (Kind.size), Relief and Vary the material's multiplier of the relief and its tint variation.
+	Scale, Relief, Vary float64
+	Coats               []Coat
+	Seed                uint64
+}
+
+// kinds lists the surfaces in the order messages name them.
+var kinds = []Kind{
+	{Name: "stone", Doc: "mottled, chipped rock", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone},
+	{Name: "cracked-stone", Doc: "rock with dark cracks and pale lichen", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.42}}},
+	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#827f77", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.36}, {Name: "moss", Amount: 0.5}}},
+	{Name: "hide", Doc: "thick creased animal skin", Color: "#7a6a52", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
+	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
+	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
+	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#b39a72", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
+	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: girth(0.5), draw: drawBone},
+	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: girth(0.21), draw: drawBark},
+	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: girth(0.16), draw: drawWood},
+	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
+	{Name: "leather", Doc: "grained leather, worn on the edges", Color: "#6b4329", Roughness: 0.58, AODarken: 0.45, Vary: 0.2, size: fine(30, 4), draw: drawLeather},
+	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: fine(90, 18), draw: drawCloth},
+	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
+	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
+	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
+}
+
+// Names are the surfaces' names.
+func Names() []string {
+	out := make([]string, len(kinds))
+	for i := range kinds {
+		out[i] = kinds[i].Name
+	}
+	return out
+}
+
+// Named is the surface called name, or nil.
+func Named(name string) *Kind {
+	name = strings.ToLower(strings.TrimSpace(name))
+	for i := range kinds {
+		if kinds[i].Name == name {
+			return &kinds[i]
+		}
+	}
+	return nil
+}
+
+// NewLook is kind with its own coats, then the given ones, one of which replaces the kind's own coat of the same name.
+func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
+	l := &Look{Kind: k, Relief: relief, Vary: vary, Seed: uint64(seed) * 0x9e3779b97f4a7c15}
+	for _, c := range k.coats {
+		if !slices.ContainsFunc(coats, func(o Coat) bool { return o.Name == c.Name }) {
+			l.Coats = append(l.Coats, c.filled())
+		}
+	}
+	for _, c := range coats {
+		if c.Amount > 0 {
+			l.Coats = append(l.Coats, c.filled())
+		}
+	}
+	return l
+}
+
+// Fit sets the pattern's length scale for a sculpt whose longest side is span, whose parts of this material are about part thick, times the material's own multiplier.
+func (l *Look) Fit(span, part, times float64) { l.Scale = l.Kind.size(span, part) * times }
+
+// The surfaces' length scales. A viewer sees the whole sculpt, so a pattern is a share of its span, but no coarser than a share of the part it lies on.
+func blocky(span, part float64) float64 { return min(span/3, max(span/14, part*0.42)) }
+
+func fine(ofSpan, ofPart float64) func(span, part float64) float64 {
+	return func(span, part float64) float64 { return max(span/140, min(span/ofSpan, part/ofPart)) }
+}
+
+func girth(share float64) func(span, part float64) float64 {
+	return func(span, part float64) float64 { return max(span/160, part*share) }
+}
+
+// tangents are two unit vectors across the unit vector n.
+func tangents(n [3]float64) (u, v [3]float64) {
+	sign := math.Copysign(1, n[2])
+	a := -1 / (sign + n[2])
+	b := n[0] * n[1] * a
+	return [3]float64{1 + sign*n[0]*n[0]*a, sign * b, -sign * n[0]}, [3]float64{b, sign + n[1]*n[1]*a, -n[1]}
+}
+
+// maxSlope is the steepest a surface's relief tilts the normal, about 60 degrees.
+const maxSlope = 1.8
+
+// At is the surface at in and the slope of its relief there: the vector to take from in.Side, before scaling it to length 1 again, to tilt the normal.
+func (l *Look) At(in *Point) (Sample, [3]float64) {
+	s := l.eval(in, false)
+	// The relief is differenced over a texel, the finest the normal map can hold, along two directions on the surface.
+	e := max(in.Texel, l.Scale*0.004)
+	u, v := tangents(in.Side)
+	var g [3]float64
+	o := *in
+	for _, t := range [2][3]float64{u, v} {
+		o.P = [3]float64{in.P[0] + e*t[0], in.P[1] + e*t[1], in.P[2] + e*t[2]}
+		h := l.eval(&o, true)
+		d := (h.Height - s.Height) / e
+		g = [3]float64{g[0] + d*t[0], g[1] + d*t[1], g[2] + d*t[2]}
+	}
+	if n := math.Sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); n > maxSlope {
+		g = scaled(g, maxSlope/n)
+	}
+	return s, g
+}
+
+func (l *Look) eval(in *Point, heightOnly bool) Sample {
+	s := Sample{Color: in.Base, Rough: in.Rough, Metal: in.Metal, heightOnly: heightOnly}
+	q := scaled(in.P, 1/l.Scale)
+	l.Kind.draw(&s, in, q, l)
+	for i := range l.Coats {
+		l.Coats[i].lay(&s, in, q, l)
+	}
+	if l.Vary > 0 && !heightOnly {
+		v := in.Member * l.Vary
+		s.Color = s.Color.times(1+0.38*v).toward(RGB{s.Color[0] * 1.12, s.Color[1], s.Color[2] * 0.84}, 0.5+0.5*v)
+	}
+	s.Height *= l.Relief
+	s.Rough = clamp01(s.Rough)
+	s.Metal = clamp01(s.Metal)
+	s.Shade = clamp01(s.Shade)
+	return s
+}
+
+// see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from three texels across, none at one.
+func (l *Look) see(in *Point, size float64) float64 {
+	if in.Texel <= 0 {
+		return 1
+	}
+	return clamp01((size*l.Scale/in.Texel - 1) * 0.5)
+}
+
+// fbm sums octaves of noise at q times freq, each twice as fine and half as strong as the one before, leaving out what the texels cannot hold.
+func (l *Look) fbm(in *Point, q [3]float64, freq float64, octaves int, seed uint64) float64 {
+	sum, w := 0.0, 1.0
+	for i := range octaves {
+		k := l.see(in, 0.9/freq)
+		if k == 0 {
+			break
+		}
+		sum += w * k * noise(scaled(q, freq), l.Seed+seed+uint64(i)*0x5851f42d4c957f2d)
+		w *= 0.5
+		freq *= 2.03
+	}
+	return sum
+}
+
+// line is a line of the given half-width at distance d, 1 in its middle, never thinner than the texels can hold but fainter instead.
+func (l *Look) line(in *Point, d, half float64) float64 {
+	w := max(half, 0.8*in.Texel/l.Scale)
+	return step(w, w*0.25, d) * half / w
+}
+
+// sharpness of a threshold: edge softened to what the texels can hold.
+func (l *Look) soft(in *Point, width float64) float64 { return max(width, 0.5*in.Texel/l.Scale) }
+
+// times is c scaled by k.
+func (c RGB) times(k float64) RGB { return RGB{c[0] * k, c[1] * k, c[2] * k} }
+
+// toward is c moved a share t of the way to d.
+func (c RGB) toward(d RGB, t float64) RGB {
+	return RGB{c[0] + (d[0]-c[0])*t, c[1] + (d[1]-c[1])*t, c[2] + (d[2]-c[2])*t}
+}
+
+// mul is c times d, channel by channel.
+func (c RGB) mul(d RGB) RGB { return RGB{c[0] * d[0], c[1] * d[1], c[2] * d[2]} }
+
+// luma is c's brightness.
+func (c RGB) luma() float64 { return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2] }
+
+// dark is the colour of c in a crease: darker and a little more saturated, as dirt and shadow make it.
+func (c RGB) dark(k float64) RGB { return RGB{c[0] * k, c[1] * k * 0.95, c[2] * k * 0.88} }
