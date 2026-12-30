@@ -26,7 +26,7 @@ kiln rig in.glb -smooth-weights 4 -o rig.glb -preview weights.png -view front -s
 
 Add `-chains hair,skirt` when there is long hair or a skirt: they then swing in every clip. `-smooth-weights 4` stops clothing from cracking open at the hips.
 
-Look at `weights.png`: every limb its own colours, left and right different, hands free of the leg or skirt colour, chest not in the head's colour. Something wrong, or many `landmarks estimated`: read the joints off `front.png` and give them, both sides: `-landmark neck=0,1.48,0 -landmark head=0,1.54,0 -landmark chest=0,1.2,0 -landmark shoulder.L=.34,1.43,0 -landmark elbow.L=.36,1.2,0 -landmark wrist.L=.36,.88,0 -landmark shoulder.R=-.34,1.43,0 ...` (also hips, spine, handTip, hip, knee, ankle, toe, crotch, armpit).
+Look at `weights.png`: every limb its own colours, left and right different, hands free of the leg or skirt colour, chest not in the head's colour. Something wrong, many `landmarks estimated`, or a stout or thickly dressed figure, whose arm joints are taken for part of the body: read the joints off `front.png` and give them, both sides: `-landmark neck=0,1.48,0 -landmark head=0,1.54,0 -landmark chest=0,1.2,0 -landmark shoulder.L=.34,1.43,0 -landmark elbow.L=.36,1.2,0 -landmark wrist.L=.36,.88,0 -landmark shoulder.R=-.34,1.43,0 ...` (also hips, spine, handTip, hip, knee, ankle, toe, crotch, armpit).
 
 **Robot, armour, mannequin, anything made of separate hard parts, or arms hanging against the body:** give the landmarks, then replace the weights. The skeleton stays, and parts stop shearing:
 
@@ -56,14 +56,17 @@ Clips from elsewhere, Mixamo .fbx or .bvh included: `kiln retarget -from dance.f
 
 ```sh
 kiln skill rig-animate/hand.py > hand.py
-kiln gen mesh sword -style broadsword -hd -o w.glb && kiln texture -auto w.glb -o sword.glb   # or the weapon you were given
+kiln gen mesh sword -style broadsword -hd -o w.glb && kiln texture -auto w.glb -o w.glb   # or the weapon you were given
+kiln socket w.glb -add socket_grip::0,0,0:0,90,0 -o sword.glb
 kiln rig in.glb -o bones.glb && python3 hand.py bones.glb .532,.668,0
 kiln skinbind in.glb -rig bones.glb -method bone-heat -o rig.glb && kiln pose apply -pose arms.pose.yaml -bake-rest rig.glb -o rig.glb
 for c in idle walk run attack; do kiln clip $c rig.glb -o rig.glb && kiln grip rig.glb -prop sword.glb -clip $c -o grip.pose.yaml -glb t.glb >/dev/null && mv t.glb rig.glb; done
 kiln socket rig.glb -attach sword.glb:RightHand -o armed.glb
 ```
 
-The hand holds the weapon by its node `socket_grip`, else by its origin, blade along the weapon's +Y. A given weapon that lies differently: `kiln pivot w.glb -rotate 0,0,90 -origin keep -o w.glb`, or put the origin in the grip with `-origin cursor -cursor x,y,z`. The hand is a mitten or a fist, or there are no fingers: leave out `hand.py` and `grip`, only `socket`. Shield: `-attach shield.glb:LeftLowerArm`; helmet: `:Head`, scaled to the head first with `kiln pivot -fit-height`; something on the back: `-add back:Chest:0,.1,-.15:0,0,140 -attach sword.glb:back`. This route drops `-chains`: choose fingers or swinging hair.
+`socket_grip` is where the hand closes, the shaft along the weapon's +Y; no weapon has the node by itself, and without it `grip` says `no contact`. `0,0,0` is its place, right for a weapon with its origin in the grip (`kiln inspect` shows y from below 0 to above); one that starts at y = 0 needs a height, such as `0,.12,0`. `0,90,0` turns an edge that looks along X, as on generated axes and swords, to the front. A weapon that lies differently: first `kiln pivot w.glb -rotate 0,0,90 -origin keep -o w.glb`.
+
+Axe, hammer, club: `kiln clip attack2 -side right`, an overhead chop, instead of `attack`, a slash. In the wind-up of both a long shaft can brush the ear or hair of a big head for a few frames; that is not worth a script of your own, but say so. The hand is a mitten or a fist, or there are no fingers: leave out `hand.py` and `grip`, only `socket`. Shield: `-attach shield.glb:LeftLowerArm`; helmet: `:Head`, scaled to the head first with `kiln pivot -fit-height`; something on the back: `-add back:Chest:0,.1,-.15:0,0,140 -attach sword.glb:back`. This route drops `-chains`: choose fingers or swinging hair.
 
 ## 5. Look at the motion
 
@@ -82,6 +85,8 @@ kiln check armed.glb
 kiln export armed.glb -o armed.fbx -events-sidecar unity   # unreal, godot
 ```
 
+`kiln clip import-settings armed.glb -engine unity` writes more than the sidecar: which clips loop and the humanoid avatar; it marks every clip as looping, so set `loopTime` to 0 for an attack.
+
 Send the .glb to Godot, the web and NSGo. For Unity and Unreal send the .fbx with the PNGs beside it; the sidecar carries the clip events, such as footsteps and the moment of a hit.
 
 ## Good numbers
@@ -90,6 +95,7 @@ Plant error 0 m, walk 110 to 140 steps a minute, at most 4 influences, `kiln rig
 
 ## What goes wrong
 
+- `no contact` from `kiln grip`: the weapon lacks `socket_grip`, step 4.
 - Skin stretched from the hand to the hip or thigh: hanging arms got the hip's weights: `skinbind` in step 2.
 - Dark cracks or trousers through a skirt: `-smooth-weights 4`; still there: `-chains skirt`.
 - A shoulder or elbow turns about the wrong place: landmarks.

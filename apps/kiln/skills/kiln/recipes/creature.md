@@ -27,7 +27,7 @@ kiln clip quadruped -gait gallop -travel-speed 4 fox-rig.glb -o fox-rig.glb
 kiln frames fox-rig.glb -clip walk -fps 10 -orbit 50,12,2.2 -size 360x300 -o frames 2>/dev/null
 ```
 
-**Six or eight legs**: `-template hexapod` or `spider`, then `for g in idle tripod; do kiln clip creature -gait $g crab-rig.glb -o crab-rig.glb; done` (eight legs: `tetrapod`; an error about the leg's reach asks for a smaller `-stride`). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
+**Six or eight legs**: `-template hexapod` or `spider`, then `for g in idle tripod; do kiln clip creature -gait $g crab-rig.glb -o crab-rig.glb; done` (eight legs: `tetrapod`; an error about the leg's reach asks for a smaller `-stride`, which excludes `-travel-speed`). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
 
 **Drake**, which brings its joints: the quadruped gaits as above on `drake.glb`, then the wings, and one clip over another:
 

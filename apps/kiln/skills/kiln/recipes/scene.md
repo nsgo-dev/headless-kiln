@@ -21,9 +21,16 @@ kiln render study.scene.yaml -view top -hide shell -size 800x640 -o plan.png
 
 For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest.
 
-- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. A piece of a given design: `kiln skill hard-surface`.
+- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or floor lamp: a few lines of CAD each (`kiln skill hard-surface`).
+- **Rug**, placed 5 mm above the floor (`-pattern kilim` too):
+
+```sh
+kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln gen mesh grid -width 2 -depth 1.5 -o a/rug.glb
+kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -color '#ffffff' -roughness 0.95 -o a/rug.glb >/dev/null
+```
+
 - **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. A material named plaster, stone or concrete becomes cracked stone; `wall_paint` stays smooth.
-- **Placing**: angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
+- **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
 - **Contacts**: `check` finds broken files, not pieces that float or stand in a wall; the contact list does. Every standing piece must meet the shell at y = 0 and every small thing its table, and no two pieces of furniture may be in it together.
 - **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
 
@@ -58,6 +65,7 @@ One main light and one or two small ones of another colour; dark corners but no 
 
 ## What goes wrong
 
+- `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp and take it from the others.
 - Lamps and flames glow but light nothing: put a `point` light at each.
 - A halo made of dots: leave `glow` out of the scene and pass `-bloom` to `render`, as above.
 - Trees with rectangular leaves: they need the cut-out twig of `forest.sh`.

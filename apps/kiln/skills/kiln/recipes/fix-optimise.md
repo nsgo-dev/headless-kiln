@@ -20,7 +20,7 @@ Tried on a 144,000 triangle scan in centimetres, Z up, with holes, flipped and d
 kiln pivot in.obj -axis-convert z-up-to-y-up -units cm-to-m -o a.glb
 kiln meshclean a.glb -all -max-hole-edges 400 -o b.glb
 kiln split b.glb -min-tris 200 -o c.glb | tail -1
-kiln mesh c.glb -smooth 8 -o d.glb
+kiln smooth c.glb -iterations 8 -o d.glb
 kiln bakemaps d.glb -target-tris 8000 -size 2048 -device auto -lods 1,0.5,0.25,0.1 -o game.glb
 kiln check -budget desktop -require-whole-watertight game.glb | cut -c1-300
 kiln render d.glb -orbit 40,15 -size 700x550 -o high.png && kiln render game.glb -orbit 40,15 -size 700x550 -o low.png
@@ -29,10 +29,18 @@ kiln render d.glb -orbit 40,15 -size 700x550 -o high.png && kiln render game.glb
 1. `pivot`: leave out the flag you do not need. Units: `mm-to-m`, `in-to-m`, `ft-to-m`; size simply wrong: `-fit-height 1.8` or `-fit-size 0.3`; facing away: `-rotate-y 180`; lying on its side: `-rotate 90,0,0`. The origin goes to the middle of the bottom; `-origin center` or `keep` otherwise. Rigged models keep skin and clips.
 2. `meshclean -all`: welds, drops doubled faces, fills holes, turns faces outward. Its line must say `boundary n->0, non-manifold n->0`. Raise `-max-hole-edges` for bigger holes; add `-fill-holes=false` when the openings are meant (a cup is fine, a cut-off bust, cloth and hair cards are not).
 3. `split`: drops loose crumbs under 200 triangles. Look at what it leaves out (drop the `tail`) when the model has small real parts such as eyes or buttons. `-largest-only` keeps a single shell.
-4. `mesh -smooth 8`: takes the jitter off a scan. Leave it out for a clean model or for hard edges.
+4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or for hard edges. Not `kiln mesh -smooth`, which opens the seams of a textured model again.
 5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). Its warning about low UV coverage is normal; with sharp detail to keep, take `-size 4096`. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
 
-Look at `high.png` and `low.png` together: same outline, same colours, no dark blotches.
+Look at `high.png` and `low.png` together: same outline, same colours, no dark blotches, and turn to where the holes were.
+
+**A textured scan with holes**: the patches show stray bits of the texture. Bake from a copy whose holes stay open onto a new closed skin; the patches then take the colour around them:
+
+```sh
+kiln meshclean a.glb -all -fill-holes=false -o e.glb && kiln split e.glb -min-tris 200 -o e.glb >/dev/null && kiln smooth e.glb -iterations 8 -o open.glb
+kiln remesh d.glb -resolution 300 -smooth 4 -target-tris 8000 -o low.glb
+kiln bakemaps open.glb -low low.glb -unwrap-uv -size 2048 -device auto -lods 1,0.5,0.25 -o game.glb
+```
 
 Still not watertight, or shells that pass through each other and should be one (3D print, AI mesh)? Build a new skin and bake the old look onto it:
 
