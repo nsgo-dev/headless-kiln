@@ -1,15 +1,18 @@
 """Runs inside Blender for the harness, never for an agent: renders the models of both arms of a comparison with the same light, views and settings, or rewrites a file that neutral.py cannot read as a plain .glb.
 
-    blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P judge_render.py -- render <model> <output prefix>
+    blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P judge_render.py -- render <model> <output prefix> [task text]
     blender -b ... -P judge_render.py -- convert <model> <output.glb>
 
-render writes <prefix>_hero.png (three-quarter view on a floor), <prefix>_views.png (front, right, back / left, top, three-quarter back) and, for each of the first three clips, <prefix>_clip<n>.png (four moments from three-quarter front, and the same four from the side), and prints one line "SHEETS <json>".
+render writes <prefix>_hero.png (three-quarter view on a floor), <prefix>_views.png (front, right, back / left, top, three-quarter back) and, for up to three clips, those that the task text names first, <prefix>_clip<n>.png (four moments from three-quarter front, and the same four from the side), and prints one line "SHEETS <json>".
 """
 
 import json
 import math
 import os
+import re
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 
@@ -23,18 +26,63 @@ FRONT_QUARTER, SIDE = (-0.75, -1, 0.5), (1, -0.15, 0.1)
 CLIPS = 3
 
 
-def load(path):
+def unpacked(path, tmp, still):
+    """The .glb as this program can read it: KTX2 textures as PNG, and without its animations when still. An importer leaves a model posed by one of its clips, while a viewer, and neutral.py, show the pose that the file's nodes hold."""
+    with open(path, "rb") as f:
+        data = f.read()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc, rest = json.loads(data[20 : 20 + size]), data[20 + size :]
+    blob = bytearray(rest[8 : 8 + struct.unpack_from("<I", rest)[0]] if len(rest) >= 8 else b"")
+    if still:
+        doc.pop("animations", None)
+    for i, im in enumerate(doc.get("images", [])):
+        view = doc["bufferViews"][im["bufferView"]] if "bufferView" in im else None
+        raw = bytes(blob[view.get("byteOffset", 0) :][: view["byteLength"]]) if view else b""
+        if raw[:7] != b"\xabKTX 20":
+            continue
+        src, out = os.path.join(tmp, "t%d.ktx2" % i), os.path.join(tmp, "t%d" % i)
+        os.makedirs(out, exist_ok=True)
+        with open(src, "wb") as f:
+            f.write(raw)
+        subprocess.run(["basisu", "-unpack", "-file", src, "-output_path", out], check=True, capture_output=True)
+        # One PNG per mip level and target format; the first level of the full RGBA one is the picture.
+        names = sorted(n for n in os.listdir(out) if n.endswith(".png") and "_rgb_" not in n and "_a_" not in n)
+        with open(os.path.join(out, next((n for n in names if "RGBA32" in n and "_0000" in n), names[0])), "rb") as f:
+            png = f.read()
+        blob += b"\0" * (-len(blob) % 4)
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)})
+        blob += png
+        im["bufferView"], im["mimeType"] = len(doc["bufferViews"]) - 1, "image/png"
+    for t in doc.get("textures", []):
+        basis = (t.get("extensions") or {}).pop("KHR_texture_basisu", None)
+        if basis:
+            t["source"] = basis["source"]
+    for key in ("extensionsUsed", "extensionsRequired"):
+        if key in doc:
+            doc[key] = [x for x in doc[key] if x != "KHR_texture_basisu"]
+    if doc.get("buffers") and "uri" not in doc["buffers"][0]:
+        doc["buffers"][0]["byteLength"] = len(blob)
+    head = json.dumps(doc).encode()
+    head, blob = head + b" " * (-len(head) % 4), blob + b"\0" * (-len(blob) % 4)
+    out = os.path.join(tmp, "still.glb" if still else "whole.glb")
+    with open(out, "wb") as f:
+        f.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(head) + len(blob), len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + blob)
+    return out
+
+
+def load(path, tmp, still=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
     ext = os.path.splitext(path)[1].lower()
     if ext in (".glb", ".gltf"):
-        bpy.ops.import_scene.gltf(filepath=path, disable_bone_shape=True)
+        bpy.ops.import_scene.gltf(filepath=unpacked(path, tmp, still) if ext == ".glb" else path, disable_bone_shape=True)
     elif ext == ".stl":
         bpy.ops.wm.stl_import(filepath=path)
     elif ext == ".obj":
         bpy.ops.wm.obj_import(filepath=path)
     elif ext == ".fbx":
-        bpy.ops.wm.fbx_import(filepath=path)
+        # Not wm.fbx_import: it reads a material's metalness only from a file that names Blender as its creator, so another exporter's chrome came out white.
+        bpy.ops.import_scene.fbx(filepath=path)
     else:
         raise SystemExit("no importer for " + path)
     for o in list(bpy.data.objects):
@@ -46,6 +94,67 @@ def load(path):
     bpy.context.view_layer.update()
 
 
+def as_filed():
+    """The pose that the file holds: (object, bone or shape key) to its transform or weight. With clips in the scene the importer has left the bones posed by one of them, so they count as unposed."""
+    out = {}
+    for o in bpy.data.objects:
+        out[o.name, None] = o.matrix_basis.copy()
+        for p in o.pose.bones if o.type == "ARMATURE" else ():
+            out[o.name, p.name] = Matrix() if bpy.data.actions else p.matrix_basis.copy()
+        for k in o.data.shape_keys.key_blocks if o.type == "MESH" and o.data.shape_keys else ():
+            out[o.name, k.name] = k.value
+    return out
+
+
+def cull_backs():
+    """Leave out what an engine leaves out: the back of a face whose material is single-sided, which is glTF's default. Cycles draws it, so an inside-out part would look sound. Light in turn is stopped by backs alone, as in a shadow map: a closed part casts the same shadow, and an inside-out one shows its lit inside instead of a black hole. FBX does not say which materials are single-sided and stays as it is."""
+    plain = None
+    for o in bpy.data.objects:
+        for slot in o.material_slots if o.type == "MESH" else ():
+            if slot.material is None:
+                if plain is None:
+                    plain = bpy.data.materials.new("judge_plain")
+                    plain.use_backface_culling = True
+                    plain.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.7
+                slot.material = plain
+    for m in bpy.data.materials:
+        out = m.node_tree.get_output_node("CYCLES") if m.node_tree else None
+        if not m.use_backface_culling or not out or not out.inputs["Surface"].is_linked:
+            continue
+        nt = m.node_tree
+        path, geo, front, seen, light, either, mix, clear = (nt.nodes.new("ShaderNode" + t) for t in ("LightPath", "NewGeometry", "Math", "Math", "Math", "Math", "MixShader", "BsdfTransparent"))
+        front.operation, seen.operation, light.operation, either.operation = "SUBTRACT", "MULTIPLY", "MULTIPLY", "ADD"
+        front.inputs[0].default_value = 1
+        for a, b in (
+            (geo.outputs["Backfacing"], front.inputs[1]),
+            (path.outputs["Is Camera Ray"], seen.inputs[0]), (geo.outputs["Backfacing"], seen.inputs[1]),
+            (path.outputs["Is Shadow Ray"], light.inputs[0]), (front.outputs[0], light.inputs[1]),
+            (seen.outputs[0], either.inputs[0]), (light.outputs[0], either.inputs[1]), (either.outputs[0], mix.inputs[0]),
+            (out.inputs["Surface"].links[0].from_socket, mix.inputs[1]), (clear.outputs[0], mix.inputs[2]), (mix.outputs[0], out.inputs["Surface"]),
+        ):  # fmt: skip
+            nt.links.new(a, b)
+
+
+def backs_seen(lo, hi, n=48):
+    """Percent of the surface seen from five sides, all but below, that shows the back of a single-sided face, which neither an engine nor these pictures draw."""
+    dg, sc = bpy.context.evaluated_depsgraph_get(), bpy.context.scene
+    reach, hits, backs = float(np.linalg.norm(hi - lo)), 0, 0
+    for axis, sign in ((0, -1), (0, 1), (1, -1), (1, 1), (2, 1)):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        d = Vector((0, 0, 0))
+        d[axis] = -sign
+        for i in range(n * n):
+            p = Vector((0, 0, 0))
+            p[u], p[v] = lo[u] + (hi[u] - lo[u]) * (i % n + 0.5) / n, lo[v] + (hi[v] - lo[v]) * (i // n + 0.5) / n
+            p[axis] = (hi if sign > 0 else lo)[axis] + sign * reach * 0.01
+            ok, _, normal, face, ob, _ = sc.ray_cast(dg, p, d)
+            if ok and ob.data.materials:
+                hits += 1
+                m = ob.data.materials[min(ob.data.polygons[face].material_index, len(ob.data.materials) - 1)]
+                backs += bool(m and m.use_backface_culling and normal.dot(d) > 1e-3)
+    return 100 * backs / max(1, hits)
+
+
 def animated():
     for o in bpy.data.objects:
         for owner in (o, getattr(o.data, "shape_keys", None) if o.type == "MESH" else None):
@@ -53,37 +162,45 @@ def animated():
                 yield owner
 
 
-def clips():
-    """Clip name to a list of (owner, action, slot): NLA tracks named after the glTF animation, or an FBX's actions."""
+def clips(task=""):
+    """Clip name to a list of (owner, action, slot): NLA tracks named after the glTF animation, or an FBX's actions. The clips that the task names come first, then the file's order, or the alphabet for an FBX."""
     out = {}
     for owner in animated():
         for t in owner.animation_data.nla_tracks:
             for s in t.strips:
                 out.setdefault(t.name, []).append((owner, s.action, s.action_slot))
+    # The importer stacks the tracks in reverse.
+    out = dict(reversed(out.items()))
     if not out:
         for act in bpy.data.actions:
             for owner in animated():
                 slot = next((s for s in act.slots if s.target_id_type in ("UNSPECIFIED", owner.id_type) and (owner.animation_data.action != act or s == owner.animation_data.action_slot)), None)
                 if slot:
-                    out.setdefault(act.name, []).append((owner, act, slot))
-    return out
+                    # The importer calls the clip "walk" of a rig "rig|walk" or "rig|walk|BaseLayer", depending on the exporter.
+                    name = [w for w in act.name.split("|") if w != "BaseLayer"][-1]
+                    out.setdefault(name, []).append((owner, act, slot))
+    return dict(sorted(out.items(), key=lambda kv: not any(w in task.lower() for w in re.findall(r"[a-z]{3,}", kv[0].lower()))))
 
 
-def rest():
+def rest(filed):
     for owner in animated():
         ad = owner.animation_data
         ad.action = None
         for t in ad.nla_tracks:
             t.mute = True
-    for o in bpy.data.objects:
-        if o.type == "ARMATURE":
-            for p in o.pose.bones:
-                p.matrix_basis = Matrix()
+    for (name, part), value in filed.items():
+        o = bpy.data.objects[name]
+        if part is None:
+            o.matrix_basis = value
+        elif o.type == "ARMATURE":
+            o.pose.bones[part].matrix_basis = value
+        else:
+            o.data.shape_keys.key_blocks[part].value = value
     bpy.context.scene.frame_set(0)
 
 
-def play(parts):
-    rest()
+def play(parts, filed):
+    rest(filed)
     for owner, act, slot in parts:
         owner.animation_data.action = act
         owner.animation_data.action_slot = slot
@@ -207,14 +324,18 @@ def write(path, tiles, cols):
     bpy.data.images.remove(im)
 
 
-def render(model, prefix):
-    load(model)
-    found = clips()
-    rest()
-    studio()
-    sc, tmp, out = bpy.context.scene, tempfile.mkdtemp(), {}
+def render(model, prefix, task=""):
+    tmp, out = tempfile.mkdtemp(), {}
     try:
+        load(model, tmp, still=True)
+        filed = as_filed()
+        rest(filed)
+        if not model.lower().endswith(".fbx"):
+            cull_backs()
+        studio()
+        sc = bpy.context.scene
         box = bounds()
+        out["backs"] = round(backs_seen(*box), 1)
         ground = floor(*box)
         aim(FRONT_QUARTER, box, HERO)
         out["hero"] = prefix + "_hero.png"
@@ -226,10 +347,17 @@ def render(model, prefix):
             tiles.append(shoot(tmp))
         out["views"] = prefix + "_views.png"
         write(out["views"], tiles, 3)
-        sc.cycles.samples = 16
         out["clips"] = []
-        for n, (name, parts) in enumerate(list(found.items())[:CLIPS]):
-            play(parts)
+        load(model, tmp)
+        found = list(clips(task).items())[:CLIPS]
+        if found:
+            if not model.lower().endswith(".fbx"):
+                cull_backs()
+            studio()
+            sc = bpy.context.scene
+            sc.cycles.samples = 16
+        for n, (name, parts) in enumerate(found):
+            play(parts, filed)
             a, b = min(p[1].frame_range[0] for p in parts), max(p[1].frame_range[1] for p in parts)
             at, boxes = [a + (b - a) * i / 4 for i in range(4)], []
             for t in at:
@@ -251,9 +379,16 @@ def render(model, prefix):
 
 
 def convert(model, out):
-    load(model)
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_animation_mode="NLA_TRACKS" if any(o.animation_data.nla_tracks for o in animated()) else "ACTIONS", export_optimize_animation_size=False)
+    tmp = tempfile.mkdtemp()
+    try:
+        load(model, tmp, still=True)
+        filed = as_filed()
+        load(model, tmp)
+        rest(filed)
+    finally:
+        shutil.rmtree(tmp)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_animation_mode="NLA_TRACKS" if any(o.animation_data.nla_tracks for o in animated()) else "ACTIONS", export_optimize_animation_size=False, export_rest_position_armature=False)
 
 
-mode, model, target = sys.argv[sys.argv.index("--") + 1 :]
-(render if mode == "render" else convert)(os.path.abspath(model), os.path.abspath(target))
+mode, model, target, *task = sys.argv[sys.argv.index("--") + 1 :]
+(render if mode == "render" else convert)(os.path.abspath(model), os.path.abspath(target), *task)

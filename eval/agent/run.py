@@ -532,7 +532,8 @@ def prepare_bin(bindir, tool):
     os.makedirs(bindir, exist_ok=True)
     wrapper = os.path.join(bindir, tool)
     with open(os.path.join(HERE, "kiln_wrapper.py"), encoding="utf-8") as src:
-        body = src.read().split("\n", 1)[1]
+        # Without its description, which speaks of an eval and of both tools to an agent that opens it.
+        body = src.read().split('"""', 2)[2]
     with open(wrapper, "w", encoding="utf-8") as f:
         f.write("#!%s -I\n%s" % (sys.executable, body))
     os.chmod(wrapper, 0o755)
@@ -555,7 +556,7 @@ def reap(log_path, real):
                 pass
 
 
-def run_agent(args, tool, real, task, work, rec, tmp, path_env, fixdir, extra_env=None, extra_flags=()):
+def run_agent(args, tool, real, task, work, rec, tmp, path_env, fixdir, extra_env=None, extra_flags=(), prefix=(), drop=()):
     """Set up the agent's folder with the tool's skill and the task's inputs, run the agent on the task and record how it went."""
     for d in (work, rec, tmp):
         shutil.rmtree(d, ignore_errors=True)
@@ -570,8 +571,10 @@ def run_agent(args, tool, real, task, work, rec, tmp, path_env, fixdir, extra_en
     prompt = task["prompt"] + PROMPT_SUFFIX % tool
     log_path = os.path.join(rec, tool + ".jsonl")
     env = clean_env({"PATH": path_env, "TMPDIR": tmp, "TOOL_EVAL_REAL": real, "TOOL_EVAL_LOG": log_path, **(extra_env or {})})
+    for name in drop:
+        env.pop(name, None)
     try:
-        rc, timed_out, wall = run_group(agent_cmd(args, prompt, work) + list(extra_flags), work, env, args.timeout, os.path.join(rec, "agent.jsonl"))
+        rc, timed_out, wall = run_group(list(prefix) + agent_cmd(args, prompt, work) + list(extra_flags), work, env, args.timeout, os.path.join(rec, "agent.jsonl"))
     finally:
         reap(log_path, real)
     meta = {"rc": rc, "timed_out": timed_out, "wall_s": round(wall, 1), "agent": args.agent, "model": args.model or "default", "tool": tool, "prompt": prompt}
@@ -753,7 +756,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=900, help="seconds per task")
     ap.add_argument("--max-turns", type=int, default=80)
     ap.add_argument("--max-task-usd", type=float, default=3.0)
-    ap.add_argument("--max-run-usd", type=float, default=60.0, help="stop starting tasks once the projected agent cost of the run exceeds this")
+    ap.add_argument("--max-run-usd", type=float, default=60.0, help="stop starting tasks once the projected agent cost of the run exceeds this; with --compare, once the next task could take agents and judge over it")
     ap.add_argument("--keep-judge", action="store_true", help="with --rescore, reuse the earlier judge verdicts")
     ap.add_argument("--rescore", default=None, metavar="RUN_ID", help="re-run checks, judge and summary of an existing run without the agent")
     args = ap.parse_args()
@@ -764,7 +767,7 @@ def main():
     tasks = spec["tasks"]
     if args.only:
         pats = args.only.split(",")
-        tasks = [t for t in tasks if any(fnmatch.fnmatch(t["id"], p) for p in pats)]
+        tasks = [t for t in tasks if any(fnmatch.fnmatch(i, p) for i in (t["id"], t.get("compare", {}).get("id", "")) for p in pats)]
     run_id = args.rescore or args.run_id or datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + args.agent + ("-compare" if args.compare else "-blender" if args.tool == "blender" else "")
     run_dir = os.path.join(args.runs_dir, run_id)
     os.makedirs(run_dir, exist_ok=True)

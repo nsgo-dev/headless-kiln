@@ -50,6 +50,25 @@ def mat(name, color="#808080", metallic=0.0, roughness=0.6, emission=None, stren
     return m
 
 
+def vertex_mat(name, roughness=0.7, metallic=0.0):
+    """A material coloured by the mesh's vertex colours, which vertex_colors writes and glTF carries: moss, dirt, gradients and patches without UVs or textures."""
+    m = mat(name, roughness=roughness, metallic=metallic)
+    node = m.node_tree.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "Color"
+    m.node_tree.links.new(node.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def vertex_colors(ob, color):
+    """Colour every vertex by color(position, normal), which returns '#rrggbb' or a linear (r, g, b)."""
+    apply_all(ob)
+    me = ob.data
+    layer = me.color_attributes.get("Color") or me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    layer.data.foreach_set("color", [x for v in me.vertices for x in rgb(color(v.co, v.normal))])
+    me.color_attributes.active_color = layer
+    return ob
+
+
 def obj(name, bm_or_mesh, material=None, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segments=2, smooth=35):
     """Link a mesh (a bmesh is freed) as an object; rot in degrees, bevel in metres, smooth the angle in degrees under which edges shade smooth (None for flat). The transform is baked into the mesh."""
     me = bm_or_mesh
@@ -646,6 +665,25 @@ def clip(arm, name, keys, loc=None, fps=24):
     return act
 
 
+def shape_clip(ob, name, keys, fps=24):
+    """Animate shape keys from {time in seconds: {key name: 0..1}}. Under the name of an armature's clip it becomes part of that clip."""
+    owner = ob.data.shape_keys
+    ad = owner.animation_data_create()
+    ad.action = act = bpy.data.actions.new(name + "_shapes")
+    for t in sorted(keys):
+        for k, v in keys[t].items():
+            owner.key_blocks[k].value = v
+            owner.key_blocks[k].keyframe_insert("value", frame=t * fps)
+    ad.action = None
+    track = ad.nla_tracks.new()
+    track.name = name
+    # Not muted: the glTF exporter writes a muted shape key track as zeros.
+    track.strips.new(name, 0, act)
+    for k in owner.key_blocks:
+        k.value = 0
+    return act
+
+
 # ---- textures ----
 
 
@@ -771,6 +809,8 @@ def bake(ob, prefix, size=1024, maps=("DIFFUSE", "ROUGHNESS", "NORMAL"), source=
 
 def export_glb(path, objs=None):
     """Write a .glb: metres, Y up, facing +Z, modifiers applied, each clip a named animation, without preview lights and cameras."""
+    # Objects linked since the last update are not in view_layer.objects yet, and would be left out.
+    bpy.context.view_layer.update()
     keep = set(objs or [o for o in bpy.context.scene.objects if o.type in ("MESH", "ARMATURE", "EMPTY")])
     for o in list(keep):
         if o.parent:
@@ -881,6 +921,7 @@ def load(path):
         bpy.context.view_layer.update()
         return list(bpy.context.scene.objects)
     else:
-        {".obj": bpy.ops.wm.obj_import, ".stl": bpy.ops.wm.stl_import, ".ply": bpy.ops.wm.ply_import, ".fbx": bpy.ops.wm.fbx_import, ".usdz": bpy.ops.wm.usd_import, ".usda": bpy.ops.wm.usd_import}[ext](filepath=path)
+        # wm.fbx_import loses the metalness of a file that Blender did not write.
+        {".obj": bpy.ops.wm.obj_import, ".stl": bpy.ops.wm.stl_import, ".ply": bpy.ops.wm.ply_import, ".fbx": bpy.ops.import_scene.fbx, ".usdz": bpy.ops.wm.usd_import, ".usda": bpy.ops.wm.usd_import}[ext](filepath=path)
     bpy.context.view_layer.update()
     return [o for o in bpy.data.objects if o not in before]
