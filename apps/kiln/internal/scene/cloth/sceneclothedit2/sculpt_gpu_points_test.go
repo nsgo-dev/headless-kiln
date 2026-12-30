@@ -12,33 +12,26 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// sculptGPUPointGroups is how many keeps a points test spreads over the field, each folded at sculptGPUPointsPerGroup points around it.
-const (
-	sculptGPUPointGroups    = 512
-	sculptGPUPointsPerGroup = 64
-)
+// sculptGPUPointsPerKeep is how many points a points test evaluates around each of the places it takes a keep at.
+const sculptGPUPointsPerKeep = 64
 
-// sculptGPUTestAspect is the wrapped test panel's depth scale.
-const sculptGPUTestAspect = 0.8
-
-// sculptGPUPointError evaluates f on the GPU and the CPU at random points of its grid, half of them brought to within two voxels of the surface, and returns the largest difference in voxels and how many points near the surface it compared. It leaves out, and counts, the points tie says rounding decides.
-func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, tie func(p [3]float64) bool) (worst float64, near int) {
+// sculptGPUPointError evaluates f on the GPU and the CPU around keeps places in its grid, half of them brought to the surface, at random points within two voxels of each, some of them moved onto a plane of a detail layer's lattice or onto the mirror plane. It returns the largest difference in voxels and how many points near the surface it compared.
+//
+// Where the CPU's field jumps or rises steeply, such as where two sub-segments of a tube are equally near its detail's flow, rounding decides which side a point falls on, so the difference counts from the range of the CPU's values within a thousandth of a voxel of the point.
+func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64, keeps int) (worst float64, near int) {
 	t.Helper()
 	pf, ok := packGPUField(f)
 	if !ok {
-		t.Fatal("the field does not pack for the GPU")
+		return 0, 0
 	}
-	for i, cp := range f.Prims {
-		if cp.Op != "paint" && !pf.ok[i] {
-			t.Fatalf("primitive %d (%s) evaluates on the CPU", i, cp.Shape)
-		}
-	}
-	rng := rand.New(rand.NewPCG(1, 2))
+	rng := rand.New(rand.NewPCG(seed, 2))
 	dims := [3]int{f.Nx, f.Ny, f.Nz}
 	vx := f.InternalVoxel
-	var keeps []*scenesculpt.SculptKeep
+	var details []*scenesculpt.CompiledDetail
+	f.eachDetail(func(c *scenesculpt.CompiledDetail) { details = append(details, c) })
+	var kept []*scenesculpt.SculptKeep
 	var pts []sculptGPUPoint
-	for n := range sculptGPUPointGroups {
+	for n := range keeps {
 		var c [3]float64
 		for k := range 3 {
 			c[k] = f.GridCoord(k, 0) + rng.Float64()*(f.GridCoord(k, dims[k])-f.GridCoord(k, 0))
@@ -53,43 +46,84 @@ func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, tie func(p 
 					break
 				}
 				for k := range 3 {
-					c[k] -= g[k] * d / g2
+					c[k] = min(max(c[k]-g[k]*d/g2, f.GridCoord(k, 0)), f.GridCoord(k, dims[k]))
 				}
 			}
 		}
 		keep := &scenesculpt.SculptKeep{}
-		f.Bound(c[0], c[1], c[2], 4*vx, keep)
-		keeps = append(keeps, keep)
-		for range sculptGPUPointsPerGroup {
+		f.Bound(c[0], c[1], c[2], 6*vx, keep)
+		if !pf.gpuKeep(f, keep) {
+			continue
+		}
+		kept = append(kept, keep)
+		for i := range sculptGPUPointsPerKeep {
 			p := c
 			for k := range 3 {
-				p[k] = float64(float32(p[k] + (rng.Float64()*4-2)*vx))
+				p[k] += (rng.Float64()*4 - 2) * vx
 			}
-			pts = append(pts, sculptGPUPoint{p: p, keep: uint32(n)})
+			if i%4 == 0 && len(details) > 0 {
+				d := details[rng.IntN(len(details))]
+				l := &d.Layers[rng.IntN(len(d.Layers))]
+				q, axis, cell := d.Local(p[0], p[1], p[2]), rng.IntN(3), l.Scale
+				for range rng.IntN(l.Octaves) {
+					cell /= l.Lacunarity
+				}
+				if step := (math.Round(q[axis]/cell)*cell - q[axis]) * d.S; math.Abs(step) < 2*vx {
+					at := p
+					for k := range 3 {
+						e := at
+						e[k] += vx
+						p[k] += (d.Local(e[0], e[1], e[2])[axis] - q[axis]) * d.S / vx * step
+					}
+				}
+			}
+			if i%16 == 1 && f.MirAx >= 0 && math.Abs(c[f.MirAx]) < 2*vx {
+				p[f.MirAx] = []float64{0, 1e-9, -1e-9}[rng.IntN(3)] * vx
+			}
+			for k := range 3 {
+				p[k] = float64(float32(p[k]))
+			}
+			if scenesculpt.Dist3(p, c) < 6*vx {
+				pts = append(pts, sculptGPUPoint{p: p, keep: uint32(len(kept) - 1)})
+			}
 		}
 	}
-	vals, err := s.evalPoints(f, pf, keeps, pts)
+	vals, err := s.evalPoints(f, pf, kept, pts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var at [3]float64
-	ties := 0
+	jumps := 0
 	for n, p := range pts {
-		if tie != nil && tie(p.p) {
-			ties++
-			continue
-		}
-		want := f.SdfOf(keeps[p.keep], p.p[0], p.p[1], p.p[2])
+		keep, got := kept[p.keep], float64(vals[n])
+		want := f.SdfOf(keep, p.p[0], p.p[1], p.p[2])
 		if math.Abs(want) < 2*vx {
 			near++
 		}
-		if e := math.Abs(float64(vals[n])-want) / vx; !(e <= worst) {
+		e := math.Abs(got-want) / vx
+		if !(e <= sculptGPUPointTolerance) {
+			lo, hi := want, want
+			for i := range 48 {
+				r := vx * []float64{1e-3, 1e-5, 1e-7, 1e-10}[i%4]
+				v := f.SdfOf(keep, p.p[0]+r*(2*rng.Float64()-1), p.p[1]+r*(2*rng.Float64()-1), p.p[2]+r*(2*rng.Float64()-1))
+				lo, hi = min(lo, v), max(hi, v)
+			}
+			if e = max(lo-got, got-hi, 0) / vx; e <= sculptGPUPointTolerance {
+				jumps++
+			}
+		}
+		if !(e <= worst) {
 			worst, at = e, p.p
 		}
 	}
-	t.Logf("worst %.3g voxel at %.4f, %d points near the surface, %d ties", worst, at, near, ties)
+	if worst > sculptGPUPointTolerance || testing.Verbose() {
+		t.Logf("worst %.3g voxel at %v, %d points, %d near the surface, %d at jumps", worst, at, len(pts), near, jumps)
+	}
 	return worst, near
 }
+
+// sculptGPUPointTolerance is how many voxels the GPU's field may differ from the CPU's by at a point.
+const sculptGPUPointTolerance = 1e-3
 
 // sculptGPUPointDocs are sculpts of the features the points test holds, each a list of lines after the document's version, resolution and mirror.
 func sculptGPUPointDocs() map[string]string {
@@ -164,6 +198,16 @@ primitives:
 	docs["tube flow"] = `primitives:
   - {shape: tube, points: [{pos: [-0.4, 0, 0], radius: 0.06}, {pos: [-0.1, 0.1, 0.05], radius: 0.08, width: 0.04}, {pos: [0.2, 0, 0], radius: 0.05}, {pos: [0.4, 0.15, 0.1], radius: 0.03}], detail: [{type: fbm, amplitude: 0.006, scale: 0.03, flow: {tube: true}, stretch: 5}, {type: stripes, amplitude: 0.004, scale: 0.05, flow: {tube: true}}]}
 `
+	docs["closed tube flow"] = `mirror: y
+primitives:
+  - {shape: tube, closed: true, points: [{pos: [-0.3, 0.3, 0], radius: 0.05, width: 0.05}, {pos: [0.1, 0.2, 0.25], radius: 0.03, width: 0.09}, {pos: [0.3, 0.3, -0.1], radius: 0.05, width: 0.03}], detail: [{type: voronoi, amplitude: 0.006, scale: 0.03, flow: {tube: true}, stretch: 2}]}
+`
+	docs["folded wrap"] = `primitives:
+  - {shape: panel, pos: [0, 0, 0], thickness: 0.03, wrap: [[0.2, 0.05], [0.3, -0.008], [0.29, -0.1], [0.18, -0.12], [0.3, -0.25]], outline: [[-0.3, 0.03], [0.3, 0.03], [0.35, 0.45], [-0.35, 0.45]]}
+`
+	docs["thin ellipse"] = `primitives:
+  - {shape: tube, section: ellipse, edge: 0, points: [{pos: [-0.4, 0, 0], radius: 0.002, width: 0.15}, {pos: [0, 0.1, 0.1], radius: 0.0001, width: 0.2}, {pos: [0.4, 0, 0], radius: 0, width: 0.1}]}
+`
 	docs["sections"] = `primitives:
   - {shape: tube, section: lens, edge: 0.15, points: [{pos: [-0.4, 0, 0], radius: 0.03, width: 0.02}, {pos: [-0.1, 0.1, 0.05], radius: 0.04, width: 0.1, twist: 0.5}, {pos: [0.2, 0, 0], radius: 0.02, width: 0.05}, {pos: [0.4, 0.15, 0.1], radius: 0.01, width: 0}], detail: [{type: fbm, amplitude: 0.004, scale: 0.05}]}
   - {shape: tube, section: ellipse, edge: 0.3, points: [{pos: [-0.4, 0.3, 0], radius: 0.03, width: 0.05}, {pos: [0, 0.35, 0.1], radius: 0.05, width: 0.12}, {pos: [0.35, 0.3, -0.1], radius: 0.03, width: 0.02}]}
@@ -171,56 +215,6 @@ primitives:
   - {shape: tube, section: lens, gather: {count: 4, depth: 0.01, flare: 0.02}, up: [0, 1, 0], points: [{pos: [-0.3, 0.55, 0], radius: 0.012, width: 0.05}, {pos: [0.3, 0.55, 0], radius: 0.012, width: 0.05}]}
 `
 	return docs
-}
-
-// sculptGPUTie reports whether two sub-segments of a tube its detail flows along, or two edges of a wrapped panel's meridian, are equally near p to within rounding, as everywhere on the outside of a turn. Which of them float64 rounding picks there turns the flow's frame or the sheet's normal by the angle between them, so float32 need not pick the same.
-func sculptGPUTie(f *SculptField, p [3]float64) bool {
-	seg := func(p, a, b [3]float64) float64 {
-		var ab, ap, l2 float64
-		for k := range 3 {
-			ab, ap = b[k]-a[k], p[k]-a[k]
-			l2 += ab * ab
-		}
-		h := 0.0
-		for k := range 3 {
-			h += (p[k] - a[k]) * (b[k] - a[k]) / l2
-		}
-		h, ap = min(max(h, 0), 1), 0
-		for k := range 3 {
-			ap += scenesculpt.Sq(p[k] - a[k] - h*(b[k]-a[k]))
-		}
-		return math.Sqrt(ap)
-	}
-	for i := range f.Prims {
-		cp := &f.Prims[i]
-		d1, d2 := math.Inf(1), math.Inf(1)
-		add := func(d float64) {
-			if d < d1 {
-				d1, d2 = d, d1
-			} else {
-				d2 = min(d2, d)
-			}
-		}
-		switch {
-		case cp.Tube != nil && cp.Detail != nil:
-			for _, sg := range cp.Tube.Segs {
-				add(seg(p, sg.A, sg.B))
-			}
-		case cp.Panel != nil && cp.Panel.Wrap != nil:
-			x, y, z := cp.Local(p[0], p[1], p[2])
-			rho := math.Hypot(x, z/sculptGPUTestAspect)
-			for k := 1; k < len(cp.Panel.Wrap); k++ {
-				a, b := cp.Panel.Wrap[k-1], cp.Panel.Wrap[k]
-				add(seg([3]float64{rho, y}, [3]float64{a[0], a[1]}, [3]float64{b[0], b[1]}))
-			}
-		default:
-			continue
-		}
-		if d2-d1 < 1e-5 {
-			return true
-		}
-	}
-	return false
 }
 
 // TestSculptGPUPoints holds the GPU's field within a thousandth of a voxel of the CPU's at points near the surface and away from it, for each kind of detail layer, its flows, regions and frames, for detail on primitives, groups and documents, with and without the normal layers, and for panels and lens and ellipse tubes.
@@ -234,9 +228,11 @@ func TestSculptGPUPoints(t *testing.T) {
 				fields = append(fields, f.Shells[k].Field)
 			}
 			for _, f := range fields {
-				var tie func(p [3]float64) bool
-				if name == "wrapped panel" || name == "tube flow" {
-					tie = func(p [3]float64) bool { return sculptGPUTie(f, p) }
+				pf, ok := packGPUField(f)
+				for i, cp := range f.Prims {
+					if !ok || !pf.ok[i] {
+						t.Fatalf("primitive %d (%s) evaluates on the CPU", i, cp.Shape)
+					}
 				}
 				for _, normals := range []bool{false, true} {
 					if normals && !f.HasNormalLayers() {
@@ -244,8 +240,8 @@ func TestSculptGPUPoints(t *testing.T) {
 					}
 					g := *f
 					g.NormalLayers = normals
-					worst, near := sculptGPUPointError(t, s, &g, tie)
-					if !(worst <= 1e-3) {
+					worst, near := sculptGPUPointError(t, s, &g, 1, 512)
+					if !(worst <= sculptGPUPointTolerance) {
 						t.Errorf("a point differs by %.3g voxel between the GPU and the CPU (normal layers %v)", worst, normals)
 					}
 					if near < 1000 {
@@ -298,12 +294,22 @@ primitives:
   - {shape: box, group: twisted, pos: [0, 0.5, 0], size: [0.1, 0.2, 0.1]}
   - {shape: sphere, pos: [0, -0.5, 0], radius: 0.1, detail: [{type: fbm, amplitude: 0.0001, scale: 0.0003, octaves: 6}]}
   - {shape: tube, section: lens, points: [{pos: [-0.3, 0.3, 0], radius: 0.03, width: 0.03}, {pos: [-0.6, 0.3, 0], radius: 0.03, width: 0.03}]}
+  - {shape: tube, points: [{pos: [-0.3, 0.3, 0], radius: 0.03}, {pos: [-0.6, 0.3, 0], radius: 0.03}], detail: [{type: fbm, amplitude: 0.0005, scale: 0.001, gain: 1, lacunarity: 3, flow: {tube: true}, stretch: 1}]}
 `)
 	pf, ok := packGPUField(f)
 	if !ok {
 		t.Fatal("no primitive goes to the GPU")
 	}
-	if want := []bool{true, false, false, false, false, true}; !slices.Equal(pf.ok, want) {
+	// The last primitive's noise is coarse enough across the grid but not along its tube, once that is a hundred times as long.
+	if want := []bool{true, false, false, false, false, true, true}; !slices.Equal(pf.ok, want) {
 		t.Errorf("primitives on the GPU: %v, want %v", pf.ok, want)
+	}
+	f.Prims[6].Detail.Layers[0].Arc[0] = 60
+	if pf, _ := packGPUField(f); pf.ok[6] {
+		t.Error("noise too fine for float32 along a long tube evaluates on the GPU")
+	}
+	f = compileTestSculpt(t, "version: 1\nresolution: 48\nprimitives: [{shape: sphere, pos: [200, 0, 0], radius: 0.3}]\n")
+	if _, ok := packGPUField(f); ok {
+		t.Error("a field too far from the origin for float32 evaluates on the GPU")
 	}
 }

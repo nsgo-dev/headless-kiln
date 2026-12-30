@@ -290,7 +290,8 @@ fn ellipseDist(p: vec2<f32>, ab: vec2<f32>) -> f32 {
 }
 
 fn sectionCore(ellipse: bool, u: f32, v: f32, a: f32, b: f32) -> f32 {
- if (b <= 1e-12) { return length(vec2<f32>(max(u - a, 0.0), v)); }
+ // Float32 does not resolve an ellipse much thinner than this, which differs from the segment it flattens to by its thickness.
+ if (b <= 1e-12 || (ellipse && b < 1e-5*a)) { return length(vec2<f32>(max(u - a, 0.0), v)); }
  if (ellipse) { return ellipseDist(vec2<f32>(u, v), vec2<f32>(a, b)); }
  let dd = (a*a/b - b)*0.5;
  if ((u - a)*dd > v*a) { return length(vec2<f32>(u - a, v)); }
