@@ -110,6 +110,9 @@ func TestBakeReportsCPUFallback(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s, stdout=%s", code, stderr, stdout)
 	}
+	if !strings.Contains(stderr, "finite radius") {
+		t.Errorf("stderr %q, want it to say that -device gpu baked on the cpu", stderr)
+	}
 	var doc cliassetgraph.BakeResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if doc.Device != rendercore.DeviceCPU || doc.DeviceBackend != rendercore.BackendSoftware || !strings.Contains(doc.DeviceFallback, "finite radius") {
