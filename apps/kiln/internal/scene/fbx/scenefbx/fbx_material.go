@@ -100,6 +100,11 @@ func (g *fbxGraph) Material(id int64) (scenemodel.Material, []sceneuvsets.Placed
 		case "ShininessExponent":
 			m.RoughnessTexture = tex
 			at = append(at, g.placed(e.id, sceneuvsets.MetallicRoughness))
+		case "specular_roughness": // Kiln writes it beside ShininessExponent
+			if m.RoughnessTexture == nil {
+				m.RoughnessTexture = tex
+				at = append(at, g.placed(e.id, sceneuvsets.MetallicRoughness))
+			}
 		case "Bump":
 			g.Drop("bump_map", name, "a Bump height map is left out; glTF takes a normal map")
 		default:

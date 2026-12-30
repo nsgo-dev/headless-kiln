@@ -665,6 +665,9 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	pr.Number("ShininessExponent", shininess*shininess)
 	pr.Color("ReflectionColor", base)
 	pr.Number("ReflectionFactor", float64(metallic))
+	pr.Number("metalness", float64(metallic))
+	pr.Number("specular_roughness", float64(roughness))
+	w.standardSurface(id, name)
 	second := false
 	for _, mp := range fbxMaps {
 		second = second || slices.Contains(written, mp.tex(&m)) && sceneuvsets.FileUV(&m, mp.uv, false).UVSet == 1
@@ -683,8 +686,47 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 			return 0, err
 		}
 		w.op(tid, id, mp.slot)
+		if mp.slot == "ShininessExponent" {
+			w.op(tid, id, "specular_roughness")
+		}
 	}
 	return id, nil
+}
+
+// fbxStandardSurface are the parameters of Autodesk's Standard Surface and the properties of a Material that hold them.
+var fbxStandardSurface = [][2]string{
+	{"base", "DiffuseFactor"},
+	{"base_color", "DiffuseColor"},
+	{"metalness", "metalness"},
+	{"specular_roughness", "specular_roughness"},
+	{"emission", "EmissiveFactor"},
+	{"emission_color", "EmissiveColor"},
+	{"opacity", "Opacity"},
+	{"NormalMap", "NormalMap"},
+}
+
+// standardSurface says that Material id, named name, is a Standard Surface as well as a Phong material: an Implementation carries the material, as the FBX SDK writes a shader, and a BindingTable names the property that holds each parameter. FBX has no metallic of its own, and readers built on ufbx, Blender 5's importer among them, take metallic and opacity from the shader alone and leave out a Phong material's ReflectionFactor and Opacity.
+func (w *fbxWriter) standardSurface(id int64, name string) {
+	impl, table := w.Id(), w.Id()
+	const root = "standard_surface"
+	shader := w.Object("Implementation", impl, scenefbx.FbxName(name, "Implementation"), "")
+	shader.Add("Version", int32(100))
+	pr := scenefbx.NewProps70(shader)
+	pr.Str("ShaderLanguage", "OSL")
+	pr.Str("ShaderLanguageVersion", "1.0")
+	pr.Str("RenderAPI", "OSL")
+	pr.Str("RenderAPIVersion", "1.0")
+	pr.Str("RootBindingName", root)
+	bindings := w.Object("BindingTable", table, scenefbx.FbxName(root, "BindingTable"), "")
+	bindings.Add("Version", int32(100))
+	pr = scenefbx.NewProps70(bindings)
+	pr.Str("TargetName", root)
+	pr.Str("TargetType", "shader")
+	for _, b := range fbxStandardSurface {
+		bindings.Add("Entry", b[1], "FbxPropertyEntry", b[0], "FbxSemanticEntry")
+	}
+	w.oo(id, impl)
+	w.oo(table, impl)
 }
 
 // video returns the Video of t, writing it and its PNG, named file, the first time.
@@ -967,7 +1009,7 @@ func (w *fbxWriter) document(anims []scenemodel.GLBAnimation, fps, unitScaleFact
 
 	defs := &scenefbx.FbxNode{Name: "Definitions"}
 	defs.Add("Version", int32(100))
-	kinds := []string{"GlobalSettings", "Model", "NodeAttribute", "Geometry", "Material", "Texture", "Video", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"}
+	kinds := []string{"GlobalSettings", "Model", "NodeAttribute", "Geometry", "Material", "Implementation", "BindingTable", "Texture", "Video", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"}
 	w.counts["GlobalSettings"] = 1
 	total := 0
 	for _, k := range kinds {
