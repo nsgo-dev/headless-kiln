@@ -11,8 +11,13 @@ import (
 )
 
 // TestVolumeMeshes holds Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid to the meshes Blender 5.2 makes for testdata/gen/volume/make_volume_mesh_fixtures.py: the same vertex and face counts, the enclosed volume and area within 1% and the bounds within 0.01, flat shaded. Where kiln places a vertex in its cell differs from Blender by a fraction of a voxel, as with the Volume to Mesh modifier.
-func TestVolumeMeshes(t *testing.T) {
-	raw, err := os.ReadFile("testdata/grid/volmesh_b52.json")
+func TestVolumeMeshes(t *testing.T) { testVolumeMeshes(t, "volmesh_b52") }
+
+// TestSDFMeshes holds Grid to Mesh and Volume to Mesh of SDF grids to the meshes Blender 5.2 makes for testdata/gen/volume/make_volume_sdfmesh_fixtures.py, as TestVolumeMeshes does: the surface of a sphere, a boolean, an offset or of points faces out, so it encloses a positive volume. As in Blender, a grid that grid math has made a plain one and a volume that Volume to Mesh resamples face the other way, and so does a grid mirrored by a negative voxel size.
+func TestSDFMeshes(t *testing.T) { testVolumeMeshes(t, "volsdfmesh_b52") }
+
+func testVolumeMeshes(t *testing.T, file string) {
+	raw, err := os.ReadFile("testdata/grid/" + file + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,11 +30,11 @@ func TestVolumeMeshes(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("testdata/grid/volmesh_b52.blend")
+	data, err := os.ReadFile("testdata/grid/" + file + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside("grid/volmesh_b52"), FileName: "volmesh_b52.blend"})
+	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside("grid/" + file), FileName: file + ".blend"})
 	if err != nil {
 		t.Fatal(err)
 	}
