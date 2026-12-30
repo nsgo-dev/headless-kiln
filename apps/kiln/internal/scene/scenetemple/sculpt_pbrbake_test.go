@@ -2,10 +2,14 @@ package scenetemple
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"image"
 	"math"
 	"reflect"
+	"runtime"
+	"sync/atomic"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -359,6 +363,48 @@ primitives:
 			}
 			if ma.NormalTexture == nil || ma.BaseColorTexture == nil || ma.MetallicRoughnessTexture == nil || ma.OcclusionTexture == nil {
 				t.Errorf("darken %q: part %d lacks a map", darken, i)
+			}
+		}
+	}
+}
+
+// cancelAfter is a context cancelled once Err has been asked left times.
+type cancelAfter struct {
+	context.Context
+	left, asked atomic.Int64
+}
+
+func (c *cancelAfter) Err() error {
+	c.asked.Add(1)
+	if c.left.Add(-1) < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// TestBakeSculptPBRCancel checks that a bake of every map cancelled part way stops with the context's error, soon after, and sets no map.
+func TestBakeSculptPBRCancel(t *testing.T) {
+	const size = 128
+	f := compilePBRSculpt(t, `version: 1
+resolution: 32
+primitives:
+  - {shape: sphere, radius: 0.2, color: "#aa5533"}
+`)
+	for _, left := range []int64{0, 1, 3, size / 2, size} {
+		sc, xf := prepSculptForBake(t, f, size)
+		ctx := &cancelAfter{Context: context.Background()}
+		ctx.left.Store(left)
+		_, err := BakeSculptPBRCtx(ctx, sc, f, xf, scenesculpt.SculptPBRBakeOptions{Size: size, BakeAO: true, BakeORM: true, ModulateBaseColor: true, BakeNormals: true})
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("cancelled at check %d: err = %v", left, err)
+		}
+		// Each worker may ask once inside its row and once before the next, and the caller once more at the end.
+		if late := ctx.asked.Load() - left; late > int64(2*runtime.GOMAXPROCS(0)+2) {
+			t.Errorf("cancelled at check %d: %d more checks followed", left, late)
+		}
+		for i, p := range sc.Built.Drawables[0].Parts {
+			if m := p.Material; m.NormalTexture != nil || m.BaseColorTexture != nil || m.MetallicRoughnessTexture != nil || m.OcclusionTexture != nil {
+				t.Errorf("cancelled at check %d: part %d has a map", left, i)
 			}
 		}
 	}
