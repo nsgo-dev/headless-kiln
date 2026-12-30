@@ -24,9 +24,9 @@ func Path(model string) string {
 	return model + Suffix
 }
 
-// Mark is what one edge carries, named and ranged as Blender's edge attributes of the same names; a crease between 0 and 1 shapes the surface its own way, not as Blender's sharpness that counts down each level.
+// Mark is what one edge carries, named and ranged as Blender's edge attributes of the same names.
 type Mark struct {
-	// Crease in [0, 1] keeps the edge sharp through Catmull-Clark and Loop subdivision: 1 fully, 0 not at all, values between blending each level's smooth and crease rules.
+	// Crease in [0, 1] keeps the edge sharp through Catmull-Clark and Loop subdivision: 1 fully, 0 not at all. Between, it is Blender's sharpness in Catmull-Clark, which counts down each level, and blends each level's smooth and crease rules in Loop.
 	Crease float64 `json:"crease,omitempty"`
 	// BevelWeight in [0, 1] selects the edge for `kiln bevel -weights` and scales its bevel width.
 	BevelWeight float64 `json:"bevelWeight,omitempty"`

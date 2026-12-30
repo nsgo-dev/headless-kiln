@@ -3,6 +3,7 @@ package clitests11
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -168,7 +169,7 @@ func TestSubdivCLIUsageErrors(t *testing.T) {
 		{"subdiv"},
 		{"subdiv", inPath, "-scheme", "invalid"},
 		{"subdiv", inPath, "-levels", "0"},
-		{"subdiv", inPath, "-levels", "5"},
+		{"subdiv", inPath, "-levels", "7"},
 		{"subdiv", inPath, "-crease-angle", "200"},
 		{"subdiv", inPath, "-smooth", "-1"},
 		{"subdiv", inPath, "-poke-offset", "0.1"},
@@ -276,5 +277,52 @@ func TestSubdivCLIPoke(t *testing.T) {
 	}
 	if math.Abs(out.Bounds.Max[0]-0.6) > 1e-4 {
 		t.Fatalf("poke -poke-offset 0.1 max X = %v, want 0.6", out.Bounds.Max[0])
+	}
+}
+
+// TestSubdivCLILimitOfPolygonCage subdivides a pentagonal prism written as polygons: each face gives as many quads as it has corners, the default limit surface is as tall at level 1 as at level 4, and -limit=false comes down to it from outside.
+func TestSubdivCLILimitOfPolygonCage(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "prism.obj")
+	var obj strings.Builder
+	for _, y := range []float64{-1, 1} {
+		for i := range 5 {
+			s, c := math.Sincos(2 * math.Pi * float64(i) / 5)
+			fmt.Fprintf(&obj, "v %g %g %g\n", c, y, s)
+		}
+	}
+	obj.WriteString("f 1 2 3 4 5\nf 10 9 8 7 6\n")
+	for i := range 5 {
+		j := (i + 1) % 5
+		fmt.Fprintf(&obj, "f %d %d %d %d\n", i+1, i+6, j+6, j+1)
+	}
+	if err := os.WriteFile(in, []byte(obj.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	height := func(level string, args ...string) float64 {
+		var stdout, stderr bytes.Buffer
+		argv := append([]string{"subdiv", in, "-scheme", "catmull", "-levels", level, "-o", filepath.Join(dir, "out.glb"), "-json"}, args...)
+		if code := cliassetgraph.Run(argv, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v exit=%d stderr=%s stdout=%s", argv, code, stderr.String(), stdout.String())
+		}
+		var doc clitintmask.SubdivResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if level == "1" && doc.After.Triangles != 60 {
+			t.Errorf("%d triangles at level 1, want 60 for the 30 quads of two pentagons and five quads", doc.After.Triangles)
+		}
+		return doc.Bounds.Max[1]
+	}
+	one, four := height("1"), height("4")
+	if math.Abs(one-four) > 1e-5 {
+		t.Errorf("the limit surface is %.6f high at level 1 and %.6f at level 4", one, four)
+	}
+	if outside, near := height("1", "-limit=false"), height("4", "-limit=false"); outside < one+0.05 || near < four || near > four+0.01 {
+		t.Errorf("without the limit the surface is %.4f high at level 1 and %.4f at level 4, want it to come down to %.4f", outside, near, four)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"subdiv", in, "-scheme", "loop", "-limit"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+		t.Errorf("-limit with -scheme loop exits %d, want a usage error", code)
 	}
 }

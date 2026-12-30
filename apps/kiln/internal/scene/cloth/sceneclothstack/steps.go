@@ -67,6 +67,7 @@ type CatmullClarkStep struct {
 	Levels      int      `yaml:"levels,omitempty"`
 	CreaseAngle *float64 `yaml:"creaseAngle,omitempty"`
 	Smooth      int      `yaml:"smooth,omitempty"`
+	Limit       *bool    `yaml:"limit,omitempty"`
 }
 
 // ScatterStep configures a scatter step, as kiln scatter <current> with its per-layer flags does; the scattered instances replace the mesh unless IncludeSurface keeps it.

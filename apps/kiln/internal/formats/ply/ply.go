@@ -342,24 +342,29 @@ func binaryReader(r *bufio.Reader, order binary.ByteOrder) func(Type) (float64, 
 	}
 }
 
-// Write writes a PLY file of header h to w, filling every row through fill, which sets row.Values for scalar properties and row.Lists for list properties of element e's row i.
-func Write(w io.Writer, h Header, fill func(e *Element, i int, row *Row)) error {
-	bw := bufio.NewWriterSize(w, 1<<16)
-	fmt.Fprintf(bw, "ply\nformat %s 1.0\n", h.Format)
+// Append appends the header of h, up to and with end_header, to b, for a caller that lays out the body itself.
+func (h Header) Append(b []byte) []byte {
+	b = fmt.Appendf(b, "ply\nformat %s 1.0\n", h.Format)
 	for _, c := range h.Comments {
-		fmt.Fprintf(bw, "comment %s\n", c)
+		b = fmt.Appendf(b, "comment %s\n", c)
 	}
 	for _, e := range h.Elements {
-		fmt.Fprintf(bw, "element %s %d\n", e.Name, e.Count)
+		b = fmt.Appendf(b, "element %s %d\n", e.Name, e.Count)
 		for _, p := range e.Props {
 			if p.List() {
-				fmt.Fprintf(bw, "property list %s %s %s\n", p.CountType, p.Type, p.Name)
+				b = fmt.Appendf(b, "property list %s %s %s\n", p.CountType, p.Type, p.Name)
 			} else {
-				fmt.Fprintf(bw, "property %s %s\n", p.Type, p.Name)
+				b = fmt.Appendf(b, "property %s %s\n", p.Type, p.Name)
 			}
 		}
 	}
-	bw.WriteString("end_header\n")
+	return append(b, "end_header\n"...)
+}
+
+// Write writes a PLY file of header h to w, filling every row through fill, which sets row.Values for scalar properties and row.Lists for list properties of element e's row i.
+func Write(w io.Writer, h Header, fill func(e *Element, i int, row *Row)) error {
+	bw := bufio.NewWriterSize(w, 1<<16)
+	bw.Write(h.Append(nil))
 	var order binary.ByteOrder = binary.LittleEndian
 	if h.Format == BinaryBigEndian {
 		order = binary.BigEndian
