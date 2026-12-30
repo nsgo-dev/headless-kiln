@@ -106,7 +106,7 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, metres floa
 			}
 			if ok {
 				if rings {
-					if flat, curved := splitRings(hs, br.narrow); len(curved) > 0 {
+					if flat, curved := splitRings(hs, br); len(curved) > 0 {
 						return round(m, flat, curved)
 					}
 				}
@@ -173,10 +173,11 @@ func (m *PolyMesh) isRing(c []EdgeKey) bool {
 	return true
 }
 
-// splitRings returns the chains that a bevel had room for apart from the rings it narrowed at the vertices narrow.
-func splitRings(hs []edgeChain, narrow []Vec3) (fine, tight []edgeChain) {
+// splitRings returns the chains that the bevel br had room for apart from the rings it narrowed, unless another bevel in the way did, which leaves a rolling ball no more room.
+func splitRings(hs []edgeChain, br BevelResult) (fine, tight []edgeChain) {
 	for _, h := range hs {
-		if h.ring && slices.ContainsFunc(narrow, func(p Vec3) bool { return h.at[p] }) {
+		on := func(p Vec3) bool { return h.at[p] }
+		if h.ring && slices.ContainsFunc(br.narrow, on) && !slices.ContainsFunc(br.crowded, on) {
 			tight = append(tight, h)
 		} else {
 			fine = append(fine, h)

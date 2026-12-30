@@ -24,11 +24,12 @@ type finishSpec struct {
 	set, off     bool
 	share, width float64
 	segs         int
+	span         cadcore.Span
 }
 
 // evalEdges evaluates an edges entry.
 func (c *compiler) evalEdges(e cadcore.EdgesDecl, vars map[string]float64, obj string) (finishSpec, bool) {
-	s := finishSpec{set: e.Set, off: e.Off}
+	s := finishSpec{set: e.Set, off: e.Off, span: e.Span}
 	if !e.Set || e.Off {
 		return s, true
 	}
@@ -112,10 +113,12 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) 
 					continue
 				}
 				w := s.width
+				size, widest := p.Mesh.SizeForEdges()
 				if w == 0 {
-					size, widest := p.Mesh.SizeForEdges()
 					w = min(max(s.share*size, edgeSeen*seen), max(widest, s.share*size/2))
 				}
+				// No bevel is wider than about half of what it is on, and one asked to be far wider narrows to nothing instead of to its room.
+				w = min(w, 6*widest)
 				segs := s.segs
 				if segs == 0 {
 					segs = 1
@@ -153,9 +156,22 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) 
 		if len(r.Skipped) > len(at) {
 			at = append(at, fmt.Sprintf("%d more", len(r.Skipped)-len(at)))
 		}
-		c.err(diag.CodeCADEdgesSkipped, parts[i].Span, "edges", parts[i].Name,
+		c.warn(diag.CodeCADEdgesSkipped, parts[i].Span, "edges", parts[i].Name,
 			fmt.Sprintf("edges left %d of the %d edges of part %q sharp, near %s: a bevel there has no room or leaves no sound solid", n, r.Edges, parts[i].Name, strings.Join(at, ", ")),
 			"bevel them with an op before the boolean that cuts them, or leave them")
-		c.diags[len(c.diags)-1].Severity = diag.Warning // the part is sound without them
+	}
+}
+
+// warnToolEdges reports an edges entry on a tool of an op, or below one, which only finished parts read. Tools are built again for every part and copy, so each entry is reported once.
+func (c *compiler) warnToolEdges(tools []CompiledPart, op string) {
+	for _, t := range tools {
+		if !t.edges.set || c.toolEdges[t.edges.span] {
+			continue
+		}
+		if c.toolEdges == nil {
+			c.toolEdges = map[cadcore.Span]bool{}
+		}
+		c.toolEdges[t.edges.span] = true
+		c.warn(diag.CodeCADNoEffect, t.edges.span, "edges", t.Name, fmt.Sprintf("edges does nothing on %q, a tool of %s: a part's edges are finished once all its ops are done", t.Name, op), "set edges on the part itself, or shape the tool with a bevel op")
 	}
 }

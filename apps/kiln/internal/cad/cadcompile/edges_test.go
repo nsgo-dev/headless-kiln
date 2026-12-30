@@ -85,6 +85,24 @@ func TestEdgesRoundSegments(t *testing.T) {
 	}
 }
 
+// TestEdgesTooWide asks for bevels wider than a bored plate has room for: they narrow to what fits instead of being given up.
+func TestEdgesTooWide(t *testing.T) {
+	for _, w := range []string{"0.3", "0.6", "10"} {
+		asm, ds := compileFinished(t, "version: 1\nedges: {width: "+w+"}\nparts:\n  - name: plate\n    primitive: box\n    size: [1, 0.2, 1]\n    ops: [{op: subtract, part: {primitive: cylinder, radius: 0.4, height: 2}}]\n")
+		if v := asm.Parts[0].Mesh.CheckTopology().Volume; len(ds) > 0 || !asm.Watertight || v > 0.097 {
+			t.Errorf("width %s: %v, volume %g", w, ds, v)
+		}
+	}
+}
+
+// TestEdgesOnTool checks that an edges entry on a tool, which no finished part comes from, is reported once however many parts the tool cuts.
+func TestEdgesOnTool(t *testing.T) {
+	_, ds := compileFinished(t, "version: 1\nedges: true\nparts:\n  - name: pair\n    parts:\n      - {name: a, primitive: box}\n      - {name: b, primitive: box, pos: [3, 0, 0]}\n    ops:\n      - {op: subtract, part: {name: slot, primitive: box, size: [9, 0.2, 0.2], pattern: {kind: linear, count: 2, step: [0, 0.4, 0]}, edges: false}}\n")
+	if len(ds) != 1 || ds[0].Code != diag.CodeCADNoEffect || ds[0].Severity != diag.Warning || ds[0].Line != 9 {
+		t.Errorf("got %v, want one cad-no-effect warning on line 9", ds)
+	}
+}
+
 // TestEdgesErrors checks what an edges entry refuses.
 func TestEdgesErrors(t *testing.T) {
 	for _, v := range []string{"0", "2", "-0.1", "{width: 0}", "{segments: 40}", "{share: 0.1, width: 1}", "[1]", "{size: 1}", "{share: nope}"} {

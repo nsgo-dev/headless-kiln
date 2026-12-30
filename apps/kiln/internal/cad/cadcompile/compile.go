@@ -256,6 +256,8 @@ type compiler struct {
 	// size is the diagonal of the whole model when the file finishes its edges, so segment counts nobody gave follow from it (roundSegs), and rough builds the model's bare parts only to find it.
 	size  float64
 	rough bool
+	// toolEdges holds the edges entries on tools that were reported (warnToolEdges).
+	toolEdges map[cadcore.Span]bool
 }
 
 func (c *compiler) cancelled() bool {
@@ -2141,6 +2143,7 @@ func (c *compiler) buildTools(op cadcore.OpDecl, item CompiledPart, vars map[str
 	}
 	toolScope["self"] = item.Mesh.Bounds()
 	toolParts := c.buildPartList(op.Parts, vars, toolScope, item.Name+"."+op.Op, inheritedMat, depth+1)
+	c.warnToolEdges(toolParts, op.Op)
 	return toolParts, !diag.HasErrors(c.diags)
 }
 

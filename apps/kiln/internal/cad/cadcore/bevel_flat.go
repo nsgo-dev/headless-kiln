@@ -22,6 +22,9 @@ type flatOutlines struct {
 	folded map[int]bool
 	// search says bevelFlat is only after folded, so bevelEdges makes no faces.
 	search bool
+	// run numbers the connected selected edges by their vertices as chain does at first, and crowded holds the vertices at which the bevels of two such runs met or crossed.
+	run     []int
+	crowded map[int]bool
 }
 
 // flatten returns the outlines of m's flat regions, with the edges sel that bound them.
@@ -212,6 +215,7 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 	slices.SortFunc(o.sel, compareEdgeKey)
 	o.mesh, o.norm = d, norms
 	o.numberChains(false)
+	o.run, o.crowded = o.chain, map[int]bool{}
 	return o
 }
 
@@ -326,6 +330,11 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 						if o.width[o.chain[v]] < 0.5*opts.Width {
 							res.narrow = append(res.narrow, o.mesh.Verts[v])
 						}
+					}
+				}
+				for v := range o.mesh.Verts {
+					if o.crowded[v] {
+						res.crowded = append(res.crowded, o.mesh.Verts[v])
 					}
 				}
 			}
@@ -614,6 +623,13 @@ func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
 				}
 				fold(a...)
 				fold(b...)
+				for _, v := range a {
+					for _, w := range b {
+						if v < len(o.run) && w < len(o.run) && o.run[v] >= 0 && o.run[w] >= 0 && o.run[v] != o.run[w] {
+							o.crowded[v], o.crowded[w] = true, true
+						}
+					}
+				}
 			})
 		}
 		parts = append(parts, p)
