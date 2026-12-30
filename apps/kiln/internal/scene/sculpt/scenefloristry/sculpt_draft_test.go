@@ -277,3 +277,52 @@ func TestSculptDraftSilhouetteMatchesFullSDF(t *testing.T) {
 		})
 	}
 }
+
+// A sheet far thinner than a draft voxel, flat, wrapped or lying on a body, stays whole in the draft and within its outline.
+func TestSculptDraftKeepsPanelsWhole(t *testing.T) {
+	const size = 96
+	for name, src := range map[string]string{
+		"flat": `
+groups: [{name: wings, surface: separate, shells: member, resolution: 400}]
+frames: [{name: wing, pos: [.1, .9, .2], rot: [0, .5, .35]}]
+primitives:
+  - {shape: sphere, pos: [0, .5, 0], radius: .2}
+  - {frame: wing, shape: panel, group: wings, thickness: .006, outline: [[0,-.04],[.26,.2],[.52,.42],[.88,.4],[1.2,.18],[.98,.12],[.84,-.12],[.66,0],[.48,-.26],[.32,-.12],[.06,-.3]]}
+`,
+		"wrapped": `
+groups: [{name: cape, surface: separate, resolution: 400}]
+primitives:
+  - {shape: sphere, pos: [0, .5, 0], radius: .1}
+  - {shape: panel, group: cape, thickness: .006, wrap: [[.3, 1.4], [.5, .2]], outline: [[-1.2, 0], [1.2, 0], [1.2, 1.1], [-1.2, 1.1]]}
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc, ds := sceneparams.ParseSculpt("x.sculpt.yaml", []byte("version: 1\nmirror: x\nresolution: 64\n"+src))
+			if len(ds) > 0 {
+				t.Fatal(ds)
+			}
+			full, err := sceneclothedit2.CompileSculptCtx(t.Context(), doc, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			draft, err := sceneoffice.CompileSculptDraftCtx(t.Context(), doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sc, _, err := BuildSculptShellSceneCtx(t.Context(), name, draft, scenesculpt.SculptSurfaceOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			box := fullFieldAllBounds(full)
+			sz := box.Size()
+			cam, err := scenecore6.ReferenceCamera(scenecore4.ViewFront, size, size, float64(max(sz.X, sz.Y))*1.1/size, [2]float64{size / 2, size / 2}, box.Center(), box)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok, iou, recall, under := evaluateSilhouetteMatch(meshOrthoSilhouette(sc, cam, size, size), fullFieldSilhouette(full, cam, size, size), draftSilhouetteSpec{minIoU: .9, minRecall: .94, maxUnderDepth: 2})
+			if !ok {
+				t.Errorf("draft against the full field: IoU %.3f, recall %.3f, falls short by %.1f px", iou, recall, under)
+			}
+		})
+	}
+}
