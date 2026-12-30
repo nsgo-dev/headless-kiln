@@ -22,7 +22,33 @@ func finishCases(t *testing.T) map[string]*PolyMesh {
 	housing := must(Box(120, 40, 80))
 	housing = must(Boolean(housing, moved(must(Box(90, 20, 40)), 0, 20, -6), BoolSubtract))
 	housing = must(Boolean(housing, moved(must(Cylinder(9, 60, 40)), 30, 0, 25), BoolUnion))
+	// Faces of two materials that lie in one plane meet along a line that ends partway along the part's edges.
+	joint := must(Box(80, 8, 60))
+	for i := range joint.Faces {
+		joint.Faces[i].Material = "steel"
+	}
+	joint = must(Boolean(joint, moved(must(Box(80, 60, 8)), 0, 26, -26), BoolUnion))
+	// Notches and an arch that end just beside the lines between the facets of a curved wall.
+	rook := must(Cylinder(25, 50, 72))
+	for _, deg := range []float64{0, 45, 90, 135} {
+		notch := must(Box(6, 12, 60))
+		notch.Transform(Mat4RotateY(deg * math.Pi / 180))
+		rook = must(Boolean(rook, moved(notch, 0, 25, 0), BoolSubtract))
+	}
+	rook = must(Boolean(rook, moved(must(Box(12, 20, 30)), 0, -20, 20), BoolSubtract))
+	arch := must(Cylinder(6, 30, 40))
+	arch.Transform(Mat4RotateX(math.Pi / 2))
+	rook = must(Boolean(rook, moved(arch, 0, -10, 20), BoolSubtract))
+	// A hole through a curved wall and a round dimple, whose rims lie in no plane or on a sphere.
+	pin := must(Cylinder(12, 60, 48))
+	hole := must(Cylinder(4, 60, 32))
+	hole.Transform(Mat4RotateX(math.Pi / 2))
+	pin = must(Boolean(pin, hole, BoolSubtract))
+	pin = must(Boolean(pin, moved(must(Sphere(6, 24, 16)), 0, 33, 0), BoolSubtract))
 	return map[string]*PolyMesh{
+		"joint":   joint,
+		"rook":    rook,
+		"pin":     pin,
 		"box":     must(Box(2, 1, 3)),
 		"hex":     must(Cylinder(9, 6, 6)),
 		"can":     must(Cylinder(1, 3, 40)),
@@ -41,7 +67,7 @@ func TestFinish(t *testing.T) {
 			size, widest := m.SizeForEdges()
 			before := m.CheckTopology()
 			for _, segs := range []int{1, 2, 3} {
-				out, res := Finish(m, min(0.02*size, widest), segs)
+				out, res := Finish(m, min(0.02*size, widest), 0.001, segs)
 				rep := out.CheckTopology()
 				if !rep.Watertight || rep.OrientationErrors > 0 || rep.Genus != before.Genus || rep.Shells != 1 {
 					t.Fatalf("%d segments: topology %+v", segs, rep)
@@ -57,13 +83,13 @@ func TestFinish(t *testing.T) {
 				}
 				// Only a corner that stands out, such as a cone's point or a hexagon's, gives way.
 				tol := 1e-6 * size
-				if name == "hex" || name == "slot" || name == "cone" {
+				if name == "hex" || name == "slot" || name == "cone" || name == "rook" {
 					tol = 0.05 * size
 				}
 				if a, b := m.Bounds(), out.Bounds(); a.Max.Sub(b.Max).Len() > tol || a.Min.Sub(b.Min).Len() > tol {
 					t.Errorf("%d segments: bounds %v of %v", segs, b, a)
 				}
-				again, _ := Finish(m, min(0.02*size, widest), segs)
+				again, _ := Finish(m, min(0.02*size, widest), 0.001, segs)
 				if len(again.Verts) != len(out.Verts) || again.Verts[len(again.Verts)-1] != out.Verts[len(out.Verts)-1] {
 					t.Errorf("%d segments: a second run differs", segs)
 				}
@@ -78,7 +104,7 @@ func TestFinish(t *testing.T) {
 // TestFinishFar asks for a width no edge has room for: Finish narrows it and never fails.
 func TestFinishFar(t *testing.T) {
 	box, _ := Box(1, 1, 1)
-	out, res := Finish(box, 2, 2)
+	out, res := Finish(box, 2, 1, 2)
 	if rep := out.CheckTopology(); !rep.Watertight || rep.Volume < 0.5 || res.Edges != 12 || len(res.Skipped) > 0 {
 		t.Errorf("%+v, %+v", res, rep)
 	}
@@ -93,7 +119,7 @@ func TestFinishedNormals(t *testing.T) {
 	box, _ := Box(2, 2, 2)
 	for name, m := range map[string]*PolyMesh{"can": can, "box": box} {
 		for _, segs := range []int{1, 2} {
-			out, _ := Finish(m, 0.1, segs)
+			out, _ := Finish(m, 0.1, 1, segs)
 			mesh := out.Triangulate("")[0].Mesh
 			at := map[[3]float32][3]float32{}
 			for i, p := range mesh.Positions {
@@ -122,7 +148,7 @@ func TestFinishKeepsOwnBevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The top and bottom outlines have four long edges each, which end at the corners the bevels cut.
-	if out, res := Finish(own, 0.05, 1); res.Edges != 8 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
+	if out, res := Finish(own, 0.05, 1, 1); res.Edges != 8 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
 		t.Errorf("%+v, want 8 edges bevelled", res)
 	}
 }

@@ -90,8 +90,8 @@ func (c *compiler) partEdges(items []CompiledPart, e cadcore.EdgesDecl, vars map
 	return true
 }
 
-// finish bevels the real edges of every part that its own edges entry, or the file's, says to finish, and reports those it leaves sharp.
-func (c *compiler) finish(parts []CompiledPart, all finishSpec) {
+// finish bevels the real edges of every part that its own edges entry, or the file's, says to finish, and reports those it leaves sharp. The parts' units are that many metres.
+func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) {
 	bb := cadcore.EmptyBBox()
 	for _, p := range parts {
 		bb.ExpandBox(p.Mesh.Bounds())
@@ -126,7 +126,7 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec) {
 						segs = 3
 					}
 				}
-				p.Mesh, results[i] = cadcore.Finish(p.Mesh, w, segs)
+				p.Mesh, results[i] = cadcore.Finish(p.Mesh, w, metres, segs)
 			}
 		})
 	}
@@ -154,8 +154,8 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec) {
 			at = append(at, fmt.Sprintf("%d more", len(r.Skipped)-len(at)))
 		}
 		c.err(diag.CodeCADEdgesSkipped, parts[i].Span, "edges", parts[i].Name,
-			fmt.Sprintf("edges left %d of the %d edges of part %q sharp, near %s: no bevel there leaves a sound solid", n, r.Edges, parts[i].Name, strings.Join(at, ", ")),
+			fmt.Sprintf("edges left %d of the %d edges of part %q sharp, near %s: a bevel there has no room or leaves no sound solid", n, r.Edges, parts[i].Name, strings.Join(at, ", ")),
 			"bevel them with an op before the boolean that cuts them, or leave them")
-		c.diags[len(c.diags)-1].Severity = diag.Info
+		c.diags[len(c.diags)-1].Severity = diag.Warning // the part is sound without them
 	}
 }
