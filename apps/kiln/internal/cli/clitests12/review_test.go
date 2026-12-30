@@ -164,6 +164,11 @@ func TestViewsShowSteelAndFillTheTile(t *testing.T) {
 	if code, _, _ := clitest1.RunCapture(t, "views", gear, gear, "-cols", "2", "-size", "32", "-device", "cpu"); code != clicore.ExitUsage {
 		t.Errorf("-cols with two models: exit %d, want ExitUsage", code)
 	}
+	for _, args := range [][]string{{gear, gear, "-ref", "gear.reference.yaml"}, {gear, "-clip", "walk", "-draft"}, {gear, "-clip", "walk,"}} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"views"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("views %q: exit %d, want ExitUsage", args, code)
+		}
+	}
 	for _, bad := range []string{"orbit=40,20 on=", "iso,sideways", "orbit=40", "orbit=40,20 zoom=0", "orbit=40,20 on=nothing"} {
 		if code, _, _ := clitest1.RunCapture(t, "views", gear, "-views", bad, "-o", filepath.Join(dir, "bad.png"), "-size", "32", "-device", "cpu"); code != clicore.ExitUsage {
 			t.Errorf("-views %q: exit %d, want ExitUsage", bad, code)

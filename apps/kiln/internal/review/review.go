@@ -377,7 +377,7 @@ func flatGround(s *surface, sides []side, o Options) *Finding {
 	return &Finding{
 		Code:    CodeFlatGround,
 		Message: fmt.Sprintf("the ground is a level plane %s m across whose texture repeats %.0f times, %s", number(worst.size), worst.repeats, what),
-		Fix:     fmt.Sprintf("kiln terrain -style rolling-hills -size %s -height %s -resolution 64 -o ground.glb, with its texture repeated at most 3 times", number(worst.size), number(worst.size*0.04)),
+		Fix:     fmt.Sprintf("kiln gen kit ground -size %s -o ground.glb makes one that is uneven and never repeats (-biome takes forest, desert and more, -prop stands a model on it)", number(worst.size)),
 		spot:    s.spotOf(sides, worst.part, worst.middle, worst.size*0.3),
 	}
 }
