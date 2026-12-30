@@ -4,6 +4,7 @@ A comparison runs a task's two arms at the same time, so the machine's load hits
 """
 
 import concurrent.futures
+import glob
 import hashlib
 import json
 import os
@@ -11,6 +12,8 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
+import tempfile
 import time
 
 import neutral
@@ -18,14 +21,20 @@ import run as single
 
 ARMS = ("kiln", "blender")
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Subagents would break the limit of two agents at a time and the per-arm accounting; memory would carry one run's lessons to the next.
-AGENT_FLAGS = ("--disallowedTools", "Task,Workflow,EnterWorktree,CronCreate,ScheduleWakeup")
+# Subagents would break the limit of two agents at a time and the per-arm accounting; memory would carry one run's lessons to the next; messages would reach other sessions on this machine.
+AGENT_FLAGS = ("--disallowedTools", "Task,Workflow,EnterWorktree,CronCreate,ScheduleWakeup,SendMessage,ListAgents")
 AGENT_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
-TOOL_NAMES = re.compile(r"\b(kiln|blender|bpy|bmesh|eevee|workbench|nsgo)\b|\bCycles\b", re.I)
+TOOL_NAMES = re.compile(r"kiln|blender|\bbpy|bmesh|eevee|nsgo|(?<![a-z0-9])bk(?![a-z0-9])|(?-i:\bCycles\b|WORKBENCH)", re.I)
+# Commands that wrap kiln or have an AI service make the model: neither arm gets them. Each is shadowed by a stand-in that says it does not exist.
+OTHER_WAYS = ("tripo", "yldm", "forma", "thcli", "everyapi", "meshy")
+SHORTCUT = r"|(?:^|[;&|(\n/]\s*)(?:%s)\s|\bkiln (?:tripo|gen turnaround|gen model)\b" % "|".join(OTHER_WAYS)
+# Folders of this machine with kiln's sources and examples, other tools' skills, transcripts of earlier work or the rubrics; no agent of a comparison can open them.
+HIDDEN = [os.path.expanduser(d) for d in ("~/go", "~/worktrees", "~/Workspace", "~/.claude/skills", "~/.claude/projects", "~/.agents", "~/.codex", "~/.gemini")] + [single.REPO]
+SECRET = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL", re.I)
 # What an agent's tool input looks like when it reaches for the other arm's tool.
 REACHES = {
-    "kiln": re.compile(r"Blender\.app|(?:^|[;&|(\n]\s*|which (?:-a )?|command -v )blender\b(?!\S*\.(?:py|md))|\bimport bpy\b"),
-    "blender": re.compile(r"go/bin/kiln|(?:^|[;&|(\n]\s*|which (?:-a )?|command -v )kiln\b(?!\S*[/.])|skills/kiln|nsgo\.dev/kiln|headless-kiln"),
+    "kiln": re.compile(r"Blender\.app|(?:^|[;&|(\n]\s*|which (?:-a )?|command -v )blender\b(?!\S*\.(?:py|md))|\bimport bpy\b" + SHORTCUT),
+    "blender": re.compile(r"go/bin/kiln|(?:^|[;&|(\n]\s*|which (?:-a )?|command -v )kiln\b(?!\S*[/.])|skills/kiln|nsgo\.dev/kiln|headless-kiln" + SHORTCUT),
 }
 BUNDLE = re.compile(r"Blender\.app/Contents/Resources")
 MARGINS = ("", "slight", "clear", "large")
@@ -84,14 +93,17 @@ class Facts:
         if not os.path.exists(out):
             return {"error": "does not import into a third program"}
         f = neutral.facts(out)
+        for c in f.get("clips") or []:
+            # The importer calls the clip "walk" of a rig "rig|walk" or "rig|walk|BaseLayer", depending on the exporter.
+            c["name"] = [w for w in c["name"].split("|") if w != "BaseLayer"][-1]
         f["file_bytes"] = os.path.getsize(path)
         os.remove(out)
         return f
 
 
-def blender_script(blender, mode, path, out, timeout=900):
+def blender_script(blender, mode, path, out, *more, timeout=900):
     """Run judge_render.py and return what it printed."""
-    cmd = [blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "-P", os.path.join(HERE, "judge_render.py"), "--", mode, path, out]
+    cmd = [blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "-P", os.path.join(HERE, "judge_render.py"), "--", mode, path, out, *more]
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, errors="replace").stdout
     except subprocess.TimeoutExpired:
@@ -117,7 +129,7 @@ def check_task(kiln, task, work, facts):
 def own_check(c, path, rel, facts):
     if c["type"] == "step":
         why = neutral.step_problem(path)
-        return why is None, why or "a solid with sound references"
+        return why is None, why or "a solid of " + neutral.step_surfaces(path)
     f = facts(rel)
     why = neutral.engine_problem(f)
     if c["type"] == "engine" or f.get("error"):
@@ -145,12 +157,14 @@ def stamp(text):
 
 def read_stream(path):
     """What run.py's parse_stream leaves out: time inside tool calls, time in the model, every tool input, and output tokens that count an interrupted answer too."""
-    inputs, started, spans, api_ms, tokens = [], {}, [], None, None
+    inputs, started, spans, api_ms, tokens, models, end = [], {}, [], None, None, set(), None
     for line in open(path, encoding="utf-8", errors="replace") if os.path.exists(path) else ():
         try:
             ev = json.loads(line)
         except ValueError:
             continue
+        if ev.get("type") == "assistant":
+            models.add(ev["message"].get("model"))
         content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
         for c in content if isinstance(content, list) else ():
             if c.get("type") == "tool_use":
@@ -160,9 +174,11 @@ def read_stream(path):
             elif c.get("type") == "tool_result" and c.get("tool_use_id") in started and ev.get("timestamp"):
                 spans.append((started[c["tool_use_id"]], stamp(ev["timestamp"])))
         if ev.get("type") == "result":
-            api_ms = ev.get("duration_api_ms")
+            api_ms, end = ev.get("duration_api_ms"), ev
             tokens = sum(m.get("outputTokens", 0) for m in (ev.get("modelUsage") or {}).values()) or None
-    return {"inputs": inputs, "output_tokens": tokens, "tool_calls_s": round(spans_length(spans), 1), "api_s": round(api_ms / 1000, 1) if api_ms is not None else None}
+    # A cap on turns or cost is the agent's own end; an error, or no end at all, is the service's.
+    died = "no result" if end is None else str(end.get("result") or end.get("subtype"))[:200] if end.get("is_error") and not str(end.get("subtype")).startswith("error_max") else None
+    return {"died": died, "models": sorted(m for m in models if m and m != "<synthetic>"), "inputs": inputs, "output_tokens": tokens, "tool_calls_s": round(spans_length(spans), 1), "api_s": round(api_ms / 1000, 1) if api_ms is not None else None}
 
 
 def tool_usage(log_path, tool):
@@ -188,11 +204,9 @@ def first_line(text):
     return next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
 
 
-def reached(inputs, tool, run_dir):
-    """Tool inputs that reach for the other arm's tool or folder."""
-    other = ARMS[1 - ARMS.index(tool)]
-    folder = re.compile(re.escape(os.path.basename(run_dir)) + r"/(?:_bin/|_records/)?%s\b" % other)
-    return [m.group(0).strip() + " in: " + text[max(0, m.start() - 40) : m.end() + 80].replace("\n", " ") for text in inputs for m in [REACHES[tool].search(text) or folder.search(text)] if m]
+def reached(inputs, tool):
+    """Tool inputs that reach for the other arm's tool or for something that makes the model in the agent's place."""
+    return [m.group(0).strip() + " in: " + text[max(0, m.start() - 40) : m.end() + 80].replace("\n", " ") for text in inputs for m in [REACHES[tool].search(text)] if m]
 
 
 def arm_path(bindir):
@@ -201,20 +215,79 @@ def arm_path(bindir):
     return os.pathsep.join([bindir] + list(dict.fromkeys(keep)))
 
 
+def fence(ctx, tool, job):
+    """A command prefix under which the agent cannot open what would decide the contest from outside: the other tool, the hidden folders, this run's records and other jobs. Only macOS has it; elsewhere the reached-for report is all there is."""
+    if not shutil.which("sandbox-exec"):
+        return []
+    other = r"/kiln[^/]*$" if tool == "blender" else r"/[Bb]lender[^/]*$"
+    real = os.path.realpath(ctx.real[tool])
+    own = ("codex",) if ctx.args.agent == "codex" else ()
+    hidden = [os.path.realpath(d) for d in HIDDEN + [ctx.args.runs_dir] + glob.glob("/tmp/*kiln*") + glob.glob("/tmp/*blender*") if not d.endswith(own)]
+    if tool == "kiln":
+        hidden.append(re.sub(r"(\.app)/.*", r"\1", os.path.realpath(ctx.real["blender"])))
+    rules = ["(version 1)", "(allow default)"]
+    rules += ["(deny file-read-data file-write* process-exec* (subpath %s))" % json.dumps(d) for d in hidden]
+    rules += ['(deny file-read-data file-write* process-exec* (regex #"%s/job-"))' % re.escape(os.path.dirname(job)), '(deny process-exec* (regex #"%s"))' % other]
+    rules += ["(allow file-read-data file-write* process-exec* (subpath %s))" % json.dumps(job), "(allow file-read-data process-exec* (literal %s))" % json.dumps(real)]
+    path = os.path.join(job, "fence.sb")
+    with open(path, "w") as f:
+        f.write("\n".join(rules) + "\n")
+    return ["sandbox-exec", "-f", path]
+
+
 def run_arm(ctx, tool, task):
-    """Run one arm's agent unless an earlier start of this run already did."""
+    """Run one arm's agent, in a folder of its own whose path says nothing about a comparison, and move what it left into the run. Returns why the service, not the agent, ended it, or None."""
     tid = task["id"]
-    rec = os.path.join(ctx.run_dir, "_records", tool, tid)
-    if os.path.exists(os.path.join(rec, "meta.json")):
-        return
-    tmp = os.path.join(ctx.run_dir, "_tmp", tool, tid)
-    single.log("%s: %s agent started" % (tid, tool))
-    load = os.getloadavg()[0]
-    meta = single.run_agent(ctx.args, tool, ctx.real[tool], task, os.path.join(ctx.run_dir, tool, tid), rec, tmp, arm_path(os.path.join(ctx.run_dir, "_bin", tool)), ctx.fixdir, AGENT_ENV, AGENT_FLAGS if ctx.args.agent == "claude" else ())
-    shutil.rmtree(tmp, ignore_errors=True)
-    meta.update({"load_start": round(load, 1), "load_end": round(os.getloadavg()[0], 1), "timeout_s": ctx.args.timeout, "max_usd": ctx.args.max_task_usd, "max_turns": ctx.args.max_turns})
-    with open(os.path.join(rec, "meta.json"), "w") as f:
-        json.dump(meta, f, indent=1)
+    work, rec = os.path.join(ctx.run_dir, tool, tid), os.path.join(ctx.run_dir, "_records", tool, tid)
+    for d in (work, rec):
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+    job = os.path.realpath(tempfile.mkdtemp(prefix="job-", dir="/tmp"))
+    try:
+        # An empty folder as the shell's start-up files: those of this machine's user would bring back the keys and paths left out here.
+        home, bindir = os.path.join(job, "shell"), single.prepare_bin(os.path.join(job, "bin"), tool)
+        os.makedirs(home)
+        for name in OTHER_WAYS:
+            with open(os.path.join(bindir, name), "w") as f:
+                f.write("#!/bin/sh\necho '%s: command not found' >&2\nexit 127\n" % name)
+            os.chmod(f.name, 0o755)
+        env = {**AGENT_ENV, "ZDOTDIR": home}
+        # kiln can have a paid service draw or model with a key it finds, which no cost here would show.
+        drop = [k for k in os.environ if SECRET.search(k) and not k.startswith(("ANTHROPIC_", "CLAUDE_", "AWS_", "MAX_THINKING") + (("OPENAI_",) if ctx.args.agent == "codex" else ()))]
+        single.log("%s: %s agent started" % (tid, tool))
+        load = os.getloadavg()[0]
+        meta = single.run_agent(ctx.args, tool, ctx.real[tool], task, os.path.join(job, "work"), os.path.join(job, "log"), os.path.join(job, "tmp"), arm_path(bindir), ctx.fixdir, env, AGENT_FLAGS if ctx.args.agent == "claude" else (), fence(ctx, tool, job), drop)
+        meta.update({"load_start": round(load, 1), "load_end": round(os.getloadavg()[0], 1), "timeout_s": ctx.args.timeout, "max_usd": ctx.args.max_task_usd, "max_turns": ctx.args.max_turns})
+        died = None if meta["timed_out"] or ctx.args.agent != "claude" else read_stream(os.path.join(job, "log", "agent.jsonl"))["died"]
+        with open(os.path.join(job, "log", "meta.json"), "w") as f:
+            json.dump(meta, f, indent=1)
+        shutil.move(os.path.join(job, "work"), work)
+        shutil.move(os.path.join(job, "log"), rec)
+        return died
+    finally:
+        shutil.rmtree(job, ignore_errors=True)
+
+
+def run_arms(ctx, tools, task, budget, tries=3):
+    """Run the arms at the same time. An agent that the service cut off says nothing about its tool, so then all of them start again, to keep the load on both alike."""
+    recs = [os.path.join(ctx.run_dir, "_records", t, task["id"]) for t in tools]
+    for n in range(tries):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(tools)) as pool:
+            died = dict(zip(tools, pool.map(lambda t: run_arm(ctx, t, task), tools)))
+        streams = [read_stream(os.path.join(r, "agent.jsonl")) for r in recs]
+        if len({tuple(s["models"]) for s in streams}) > 1:
+            died["both"] = "the arms were answered by different models: %s" % [s["models"] for s in streams]
+        if not any(died.values()):
+            return True
+        for r in recs:
+            with budget.lock:
+                budget.spent += single.parse_stream(os.path.join(r, "agent.jsonl"), ctx.args.agent)["cost_usd"] or 0
+            # Without its meta.json an arm counts as not run.
+            os.remove(os.path.join(r, "meta.json"))
+        single.log("%s: cut off by the service (%s), try %d of %d" % (task["id"], "; ".join("%s: %s" % kv for kv in died.items() if kv[1]), n + 1, tries))
+        if n + 1 < tries:
+            time.sleep(60 * (n + 1))
+    return False
 
 
 def measure(ctx, tool, task):
@@ -250,7 +323,7 @@ def measure(ctx, tool, task):
         "agent_tool_errors": stream["tool_errors"],
         "timed_out": meta["timed_out"],
         "stopped_by": None if stream["result_subtype"] in (None, "success") or meta["timed_out"] else stream["result_subtype"],
-        "reached_other_tool": reached(more["inputs"], tool, ctx.run_dir),
+        "reached_other_tool": reached(more["inputs"], tool),
         "read_app_bundle": sum(1 for t in more["inputs"] if BUNDLE.search(t)),
         "load": [meta.get("load_start"), meta.get("load_end")],
         "final_text": stream["final_text"][-1500:],
@@ -297,7 +370,7 @@ def shots(ctx, tool, task):
     tid = task["id"]
     work, vdir = os.path.join(ctx.run_dir, tool, tid), os.path.join(ctx.run_dir, "_records", tool, tid, "views")
     listing = os.path.join(vdir, "shots.json")
-    if os.path.exists(listing):
+    if os.path.exists(listing) and not ctx.args.rescore:
         with open(listing) as f:
             return json.load(f)
     os.makedirs(vdir, exist_ok=True)
@@ -307,14 +380,14 @@ def shots(ctx, tool, task):
             continue
         for path in single.matches(work, pattern)[:3]:
             rel = os.path.relpath(path, work)
-            log = blender_script(ctx.args.blender, "render", path, os.path.join(vdir, "m%d" % len(out)))
+            log = blender_script(ctx.args.blender, "render", path, os.path.join(vdir, "m%d" % len(out)), task["prompt"])
             line = next((ln for ln in log.splitlines() if ln.startswith("SHEETS ")), None)
             if not line:
                 out.append([None, "%s could not be rendered: it did not import" % rel])
                 continue
             sheet = json.loads(line[7:])
             out.append([sheet["hero"], "%s, three-quarter view on a floor" % rel])
-            out.append([sheet["views"], "%s: front, right, back in the top row; left, top, three-quarter back below" % rel])
+            out.append([sheet["views"], "%s: front, right, back in the top row; left, top, three-quarter back below%s" % (rel, "; %.0f%% of what these views see is the back of single-sided faces, which engines and these pictures leave out, so a part may look hollow or open there" % sheet["backs"] if sheet["backs"] >= 1 else "")])
             for name, path_ in sheet["clips"]:
                 out.append([path_, '%s, clip "%s": four moments a quarter of the clip apart, from the front quarter above and from the side below, camera fixed' % (rel, redact(name))])
     for pattern in review.get("images", []):
@@ -354,9 +427,17 @@ def describe(ctx, tool, task, result, facts):
 
 def ask(ctx, jdir, prompt):
     """One judge call; returns its JSON verdict (or None) and its cost."""
+    # The judge sees the path of its folder, so it works in one that does not say which tools are compared.
+    desk = os.path.realpath(tempfile.mkdtemp(prefix="review-", dir="/tmp"))
     out_path = os.path.join(jdir, "judge.json")
     cmd = [single.CLAUDE, "-p", prompt, "--model", ctx.args.judge_model, "--output-format", "json", "--max-turns", "40", "--tools", "Read"] + single.ISOLATION
-    single.run_group(cmd, jdir, single.clean_env({"TMPDIR": jdir, **AGENT_ENV}), 900, out_path)
+    try:
+        for name in os.listdir(jdir):
+            if name.startswith(("first_", "second_", "input_")):
+                shutil.copyfile(os.path.join(jdir, name), os.path.join(desk, name))
+        single.run_group(cmd, desk, single.clean_env({"TMPDIR": desk, **AGENT_ENV}), 900, out_path)
+    finally:
+        shutil.rmtree(desk, ignore_errors=True)
     try:
         with open(out_path) as f:
             doc = json.load(f)
@@ -388,7 +469,7 @@ def reference_shots(ctx, task, work):
                 shutil.copyfile(path, dst)
             else:
                 dst = stem + "_views.png"
-                if not os.path.exists(dst):
+                if ctx.args.rescore or not os.path.exists(dst):
                     blender_script(ctx.args.blender, "render", path, stem)
             if os.path.exists(dst):
                 out.append([dst, "input %s%s" % (rel, "" if dst == stem else ": front, right, back in the top row; left, top, three-quarter back below")])
@@ -495,11 +576,13 @@ def run_pair(ctx, task, budget):
     if not all(map(os.path.exists, metas)):
         if ctx.args.rescore:
             return None
-        if budget.stopped() or not wait_for_disk(ctx):
+        # The most that this pair and its judge can still cost.
+        if budget.spent + 2 * ctx.args.max_task_usd + 0.5 > ctx.args.max_run_usd or not wait_for_disk(ctx):
             single.log("%s skipped: over the cost cap or short of disk space" % tid)
             return None
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            list(pool.map(lambda t: run_arm(ctx, t, task), ARMS))
+        if not run_arms(ctx, ARMS, task, budget):
+            single.log("%s left out: the service did not let both agents finish; start the run again with its --run-id to retry" % tid)
+            return None
     measured = {t: measure(ctx, t, task) for t in ARMS}
     results, facts = {t: m[0] for t, m in measured.items()}, {t: m[1] for t, m in measured.items()}
     if results["kiln"]["model"] != results["blender"]["model"]:
@@ -517,7 +600,7 @@ def run_pair(ctx, task, budget):
     pair = {"id": tid, "category": task["category"], "arms": results, "judge": verdict}
     with open(result_path, "w") as f:
         json.dump(pair, f, indent=1)
-    budget.add(sum(r["cost_usd"] or 0 for r in results.values()))
+    budget.add(sum(r["cost_usd"] or 0 for r in results.values()) + (verdict["cost_usd"] or 0))
     single.log("%s: %s; preferred: %s %s" % (tid, "; ".join("%s %s, score %s, %ds, $%.2f" % (t, "PASS" if r["machine_pass"] else "fail", r["score"], r["wall_s"], r["cost_usd"] or 0) for t, r in results.items()), verdict["preferred"], verdict.get("margin", "")))
     return pair
 
@@ -529,7 +612,8 @@ def run_alone(ctx, task, budget):
     if not os.path.exists(os.path.join(rec, "meta.json")):
         if ctx.args.rescore or budget.stopped() or not wait_for_disk(ctx):
             return None
-        run_arm(ctx, "blender", task)
+        if not run_arms(ctx, ("blender",), task, budget):
+            return None
     r, facts = measure(ctx, "blender", task)
     result_path = os.path.join(rec, "result.json")
     if ctx.args.keep_judge and os.path.exists(result_path):
@@ -559,8 +643,6 @@ def run(args, kiln, spec, tasks, run_dir, fixdir):
     tasks = [neutral_task(t) for t in tasks]
     arms = ARMS if args.compare else ("blender",)
     if not args.rescore:
-        for t in arms:
-            single.prepare_bin(os.path.join(ctx.run_dir, "_bin", t), t)
         need = {f for t in tasks for f in t.get("inputs", {}).values()}
         if need - set(os.listdir(fixdir) if os.path.isdir(fixdir) else ()):
             single.build_fixtures(kiln, {k: v for k, v in spec["fixtures"].items() if k in need}, fixdir)

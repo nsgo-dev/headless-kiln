@@ -420,6 +420,14 @@ def step_problem(path):
     return None
 
 
+def step_surfaces(path):
+    """What the faces of a STEP file lie on, such as "10 plane, 4 cylindrical": true cylinders are holes that CAD can dimension, many small planes are facets."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        kinds = re.findall(r"=\s*(PLANE|CYLINDRICAL_SURFACE|CONICAL_SURFACE|SPHERICAL_SURFACE|TOROIDAL_SURFACE|B_SPLINE_SURFACE\w*)\s*\(", f.read())
+    names = {"PLANE": "flat"}
+    return ", ".join("%d %s" % (kinds.count(k), names.get(k, k.split("_SURF")[0].replace("_", "-").lower())) for k in sorted(set(kinds))) + " surfaces"
+
+
 def facts(path):
     """Facts of a .glb, .gltf or .stl, with "error" when it does not load; raises NeedsDecoding for compressed files."""
     ext = os.path.splitext(path)[1].lower()

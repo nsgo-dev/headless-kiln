@@ -17,6 +17,7 @@
     "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],
     "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}],
     "goblin-sheet.png": [{"repo": "apps/kiln/examples/goblin/refs/goblin-sheet.png", "out": "goblin-sheet.png"}],
+    "herbalist-sheet.png": [{"repo": "eval/agent/inputs/herbalist-sheet.png", "out": "herbalist-sheet.png"}],
     "android.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "android.glb", "-style", "cyber", "-pose", "neutral", "-stand=false"]}],
     "modifiers.blend": [{"repo": "apps/kiln/internal/formats/blend/testdata/modifier_b52.blend", "out": "modifiers.blend"}],
     "nodes.blend": [{"repo": "apps/kiln/internal/formats/blendgeo/testdata/func/core_b52.blend", "out": "nodes.blend"}],
@@ -390,7 +391,20 @@
         {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35}
       ],
       "review": {"models": ["goblin.glb"], "images": ["inputs/goblin-sheet.png"]},
-      "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet."
+      "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet.",
+      "compare": {
+        "id": "25-herbalist-from-concept",
+        "prompt": "inputs/herbalist-sheet.png is the concept art for a mushroom herbalist in our game, front and side views. Model him from it as a game-ready character about 1 m tall and save him as herbalist.glb.",
+        "inputs": {"inputs/herbalist-sheet.png": "herbalist-sheet.png"},
+        "outputs": ["herbalist.glb"],
+        "checks": [
+          {"type": "exists", "path": "herbalist.glb"},
+          {"type": "engine", "path": "herbalist.glb"},
+          {"type": "stat", "path": "herbalist.glb", "field": "height", "min": 0.85, "max": 1.2}
+        ],
+        "review": {"models": ["herbalist.glb"], "images": ["inputs/herbalist-sheet.png"]},
+        "rubric": "A character that reads as the concept: a wide red mushroom cap with raised or painted cream spots and pale gills underneath, a face with dark eyes, a big round nose and a pointed white beard, a green long-sleeved tunic with a brown belt, round brass buckle and leather cuffs, a satchel on a strap at his left hip, short legs in big dark boots with brown cuffs, short and stocky proportions. Penalise a generic mannequin, a missing cap, beard or satchel, or colours that ignore the sheet."
+      }
     },
     {
       "id": "26-pallet-exact",

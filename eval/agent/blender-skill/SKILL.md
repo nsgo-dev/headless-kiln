@@ -15,7 +15,7 @@ You write a Python script, run it with `blender`, read its output and look at th
 - Model in metres, Z up, the front facing -Y, standing on z = 0, centred on the origin. The glTF exporter turns that into Y up, facing +Z.
 - Look at every PNG you render, from every side, before you call a model done, and fix what you see. Name objects and materials after what they are.
 - Deliver what was asked, at the exact path: export from the script, then load the file again and check it (see Export). Leave no preview lights, cameras or helper objects in a delivery.
-- Look a name up instead of guessing: `print([p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties])`, `[i.name for i in node.inputs]`, `help(bmesh.ops.bevel)`. Do not open the files inside the Blender application.
+- The Python reference is at https://docs.blender.org/api/current/. Look a name up instead of guessing: `print([p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties])`, `[i.name for i in node.inputs]`, `help(bmesh.ops.bevel)`. Do not open the files inside the Blender application.
 
 ## The shape of a script
 
@@ -51,14 +51,38 @@ for v in grid["verts"]:
 saddle = bk.obj("saddle", bm, paint, loc=(1.5, 0, 0.3))
 ```
 
+Modifiers do most of the work on anything smooth, symmetric or repeated; the helpers and `export_glb` apply them for you, `bk.apply_all(ob)` does it now. A fuselage from half a box, a chain and a tarpaulin:
+
+```python
+half = bk.box("fuselage", (0.5, 1, 0.4), paint, loc=(0.25, 0, 3), smooth=None)
+bm = bmesh.new()
+bm.from_mesh(half.data)
+bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.x < -0.9], context="FACES")
+crease = bm.edges.layers.float.new("crease_edge")
+for e in bm.edges:
+    if all(v.co.z < 2.9 for v in e.verts):
+        e[crease] = 0.8
+bm.to_mesh(half.data)
+half.modifiers.new("mirror", "MIRROR").use_clip = True
+sub = half.modifiers.new("sub", "SUBSURF")
+sub.levels = sub.render_levels = 3
+half.data.polygons.foreach_set("use_smooth", [True] * len(half.data.polygons))
+links = bk.box("chain", (0.1, 0.04, 0.02), steel, loc=(2, 0, 0.5), bevel=0.004)
+row = links.modifiers.new("array", "ARRAY")
+row.count, row.relative_offset_displace = 8, (1.1, 0, 0)
+saddle.modifiers.new("solidify", "SOLIDIFY").thickness = 0.02
+```
+
 ## Modelling well
 
 - Hard surface: build from bevelled parts. Every real edge has a radius: give boxes, prisms and lathes a `bevel` of 1 to 3 % of their size, since a razor-sharp edge catches no light and reads as a placeholder. Add what makes the object itself: panel lines and insets (`bmesh.ops.inset_region`), screws, handles, feet, seams, straps, a base. Three levels of detail, large form, parts, small fittings, make the difference between a stack of primitives and a prop.
+- Curved bodies (vehicles, furniture, helmets, tools): a coarse cage of quads with a `SUBSURF` modifier of level 2 or 3, creased edges where the form breaks and a `MIRROR` for symmetry gives cleaner form than many scaled balls. `SOLIDIFY` gives a sheet its thickness, `SCREW`, `CURVE`, `SIMPLE_DEFORM` and `DISPLACE` do threads, bends, twists and rough ground.
 - Exact dimensions: draw the outline from the numbers and use `prism` with `holes`, then read the size line of `check`. A boolean is for what an outline cannot say. Overlapping parts are fine in a prop but not in a part for printing or CAD: `boolean(a, b, "UNION")` them into one solid.
 - Parts must touch or overlap by a few millimetres; nothing floats, and coplanar faces of two parts flicker, so offset one of them.
 - Organic: block the body with `tube` limbs (radii per point) and scaled `ball`s that overlap well, `join`, then `remesh(ob, voxel=height/150, tris=...)`. Add eyes, teeth, horns, armour, hair cards and clothing as separate objects afterwards, so their edges and materials stay crisp. Displace with numpy or `bmesh` along the normals for muscles, folds and scales. Silhouette first: compare the front and side previews with the reference before any detail.
 - Materials: at least one per kind of material, with a plausible roughness for each, metals `metallic=1`, everything else 0. Base colours of real things lie between sRGB 30 and 240. Glass is `transmission=1, roughness=0.05`, a light is `emission`.
-- Colour and wear lift a model more than triangles: give a hero surface a texture (below) instead of a flat colour.
+- Colour and wear lift a model more than triangles: give a hero surface a texture (below) instead of a flat colour. Where a texture is too much, vertex colours do gradients, moss and dirt without UVs: `bk.vertex_colors(rock, lambda co, n: "#5c7a34" if n.z > 0.6 else "#77716a")` on an object made with `bk.vertex_mat("mossy_rock")`; it needs a mesh dense enough to hold the pattern.
+- Free CC0 textures, HDRIs and models can be fetched: `https://api.polyhaven.com/assets?t=textures&c=wood` lists names, `https://api.polyhaven.com/files/<name>` the download links by map, size and format. Send a User-Agent.
 - A scatter of rocks, planks or plates needs seeded variation in size, rotation and tint: `random.Random(7)`.
 
 ## Check
@@ -145,6 +169,8 @@ bk.check()
 bk.preview_clip("walk.png", "walk", view="right")
 ```
 
+- Shape keys carry faces, breathing and squash, and glTF exports them as morph targets. Add them after skinning, since applying a modifier drops them: `ob.shape_key_add(name="Basis")`, then `k = ob.shape_key_add(name="smile")` and move `k.data[i].co`. `bk.shape_clip(ob, "idle", {0: {"blink": 0}, 0.1: {"blink": 1}, 0.2: {"blink": 0}})` animates them, as part of the armature's clip of the same name.
+- Rigify brings ready skeletons: `bpy.ops.preferences.addon_enable(module="rigify")`, then `bpy.ops.object.armature_human_metarig_add()` puts a 159-bone human of 1.98 m into the scene with face and fingers, which you scale and move onto the mesh and can bind to as it is; for a plain walk or a creature, `bk.armature` with 15 to 25 bones is less work.
 - Place joints inside the mesh, at the real elbow, knee and hip, with a slight bend forward for knees and back for elbows. Put feet, hands, neck, tail and jaw on bones of their own when they should move. A quadruped is the same thing with four legs and a horizontal spine.
 - `skin_auto` works where Blender's own automatic weights fail with "Bone heat weighting: failed", which is on nearly every mesh of overlapping parts. Whole hard parts (helmet, eyes, a sword in the hand bone) take `skin_rigid`. Every mesh must be bound, or it stays behind.
 - `clip` angles turn about the armature's own axes, whatever the bone roll. For a model facing -Y: -X swings a hanging arm or thigh forward and bends an elbow, +X swings it back, bends a knee and leans the torso forward; Y tilts sideways, Z twists. A child adds to its parent.
@@ -155,6 +181,7 @@ bk.preview_clip("walk.png", "walk", view="right")
 
 `bk.load(path)` reads .glb, .gltf, .obj, .stl, .ply, .fbx, .usda, .usdz and .blend. Print `[(o.name, o.type) for o in bpy.data.objects]`, `bk.check()` and `bpy.data.actions` before touching anything.
 
+- Without `bk.load`, call `bpy.ops.import_scene.gltf(filepath=p, disable_bone_shape=True)`: by default the importer adds an `Icosphere` mesh as the bones' shape, which then ends up in counts, renders and exports. For an .fbx, `import_scene.fbx` keeps the metalness that `wm.fbx_import` loses when another program wrote the file.
 - An .obj or .stl has no units and no up axis: read its size, then `bpy.ops.wm.obj_import(filepath=p, up_axis="Z", forward_axis="Y", global_scale=0.01)` for centimetres with Z up.
 - An imported .glb is split along UV and normal seams, so topology checks and decimation must weld first; `bk.check`, `bk.repair` and `bk.decimate` do. Apply `decimate` to each mesh with its share of the budget: `target * bk.triangles(o) / total`.
 - A broken scan: `bk.repair(ob, weld=...)` with about a third of an edge length; if edges are still open, `bk.remesh(ob, size / 150, tris=...)` rebuilds the surface.
@@ -174,7 +201,7 @@ print("CHECK clips", [(a.name, tuple(a.frame_range)) for a in bpy.data.actions])
 bk.preview("final.png")
 ```
 
-- FBX for Unity or Unreal: `bpy.ops.export_scene.fbx(filepath=p, add_leaf_bones=False, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True, path_mode="COPY", embed_textures=True)`. STL in millimetres: `bpy.ops.wm.stl_export(filepath=p, global_scale=1000)`. OBJ: `bpy.ops.wm.obj_export(filepath=p)`. STEP: `bk.export_step(p, ob)` writes planar faces, since Blender has no STEP exporter.
+- FBX for Unity or Unreal: `bpy.ops.export_scene.fbx(filepath=p, add_leaf_bones=False, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True, path_mode="COPY", embed_textures=True)`. It keeps only an image wired straight into the BSDF: a texture that a .glb multiplies by a colour is imported through a Mix node and is lost, so link the image to Base Color, or bake, first. STL in millimetres: `bpy.ops.wm.stl_export(filepath=p, global_scale=1000)`. OBJ: `bpy.ops.wm.obj_export(filepath=p)`. STEP: `bk.export_step(p, ob)` writes planar faces, since Blender has no STEP exporter.
 
 ## What changed in bpy 4 and 5
 
