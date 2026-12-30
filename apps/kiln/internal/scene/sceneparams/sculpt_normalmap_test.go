@@ -169,3 +169,47 @@ primitives:
 		t.Fatalf("only %d interior texels checked", checked)
 	}
 }
+
+// TestBakeSculptNormalsFineStripes bakes ridged stripes a map is too coarse for: at two texels from ridge to ridge or fewer the map leaves them out, flat instead of moiré, and reports the layer whether it is a normal or a mesh layer; a map four times as large carries them and shows their slopes.
+func TestBakeSculptNormalsFineStripes(t *testing.T) {
+	const h = 0.2
+	for _, layer := range []string{"normal", "mesh"} {
+		f := detailSculpt(t, fmt.Sprintf(`version: 1
+resolution: 48
+primitives:
+  - shape: box
+    size: [%v, %v, %v]
+    detail:
+      - {type: stripes, layer: %s, amplitude: 0.002, scale: 0.06, dir: [1, 0, 0], ridge: true}
+`, 2*h, 2*h, 2*h, layer), 0)
+		bake := func(size int) (tilt float64, layers []scenesculpt.SculptNormalLayer) {
+			sc := sceneclothedit2.WrapSculptAsScene("box", []scenemodel.Part{{Mesh: lowBox(h), Material: f.BaseMaterial()}})
+			rep, err := scenepagoda.BakeSculptNormals(sc, f, math3d.Mat4Identity(), size)
+			if err != nil {
+				t.Fatal(err)
+			}
+			img := sc.Built.Drawables[0].Parts[0].Material.NormalTexture.Image
+			// The middle of the +Z face, UV cell (0, 0).
+			for y := size * 3 / 16; y < size*5/16; y++ {
+				for x := size / 8; x < size*5/24; x++ {
+					r, g, _, _ := img.At(x, y).RGBA()
+					tilt = max(tilt, math.Abs(float64(r>>8)/255*2-1), math.Abs(float64(g>>8)/255*2-1))
+				}
+			}
+			return tilt, rep.Layers
+		}
+		tilt, layers := bake(64)
+		if tilt > 0.02 {
+			t.Errorf("%s: a 64-texel map tilts by %.3f, want the stripes left out", layer, tilt)
+		}
+		if len(layers) != 1 || layers[0].Finest != 0.03 || layers[0].Texels > 2 || layers[0].Need != scenesculpt.SculptStripeMinTexels {
+			t.Errorf("%s: a 64-texel map reports %+v, want one layer of 0.03 m with at most 2 texels", layer, layers)
+		}
+		if tilt, layers = bake(256); tilt < 0.3 {
+			t.Errorf("%s: a 256-texel map tilts by %.3f, want the stripes' slope", layer, tilt)
+		}
+		if want := map[string]int{"normal": 1, "mesh": 0}[layer]; len(layers) != want {
+			t.Errorf("%s: a 256-texel map reports %+v, want %d layers", layer, layers, want)
+		}
+	}
+}

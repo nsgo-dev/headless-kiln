@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// BakeSculptNormals bakes the detail the extracted mesh does not hold into one size x size tangent-space normal map over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). The high-resolution source is the field itself with every detail layer, `layer: normal` included, rather than a dense mesh: each covered texel's point on the low mesh is mapped into sculpt space and searched along the interpolated mesh normal, out to the cage on either side, for the detailed surface, whose gradient there, expressed in the texel's tangent frame, is the texel's normal.
+// BakeSculptNormals bakes the detail the extracted mesh does not hold into one size x size tangent-space normal map over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). The high-resolution source is the field itself with every detail layer, `layer: normal` included and stripes finer than the texels faded out (SculptField.ForMap), rather than a dense mesh: each covered texel's point on the low mesh is mapped into sculpt space and searched along the interpolated mesh normal, out to the cage on either side, for the detailed surface, whose gradient there, expressed in the texel's tangent frame, is the texel's normal.
 //
 // The tangents are written on every part first, in glTF's convention (gltfTangents), so the exported TANGENT, the renderer and the bake use one frame. Each part's material then samples the map with a NormalScale of 1. A texel whose search finds no sign change takes the normal at the closest surface point three Newton steps from it, and counts as a miss.
 func BakeSculptNormals(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, size int) (scenesculpt.SculptNormalMap, error) {
@@ -59,7 +59,7 @@ func BakeSculptNormalsCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sce
 	if f.HasShells() && sc.SculptShellTags == nil {
 		return scenesculpt.SculptNormalMap{}, errors.New("sculpt normal map: a sculpt with separate shells must be painted by PaintSculpt first")
 	}
-	b := NewNormalBaker(f.WithNormalLayers(), toWorld, inv)
+	b := NewNormalBaker(f.ForMap(meshes, inv, size), toWorld, inv)
 	img, rep, err := b.bakeCtx(ctx, size, meshes, sc.SculptShellTags)
 	if err != nil {
 		return scenesculpt.SculptNormalMap{}, err
