@@ -954,7 +954,17 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 		}
 	}
 
-	flattenNeedles(sm, posID, posP, triN, triD, triValid, edgeToTris)
+	rounding := flattenNeedles(sm, posID, posP, triN, triD, triValid, edgeToTris, dirEdgeToTri)
+	// level says triangle b lies in the plane of a but for rounding.
+	level := func(a, b int) bool {
+		p := posP[posID[sm.Tris[a][0]]]
+		for _, v := range sm.Tris[b] {
+			if math.Abs(authormeshchair.Dot64(triN[a], vec3Sub64(posP[posID[v]], p))) > rounding {
+				return false
+			}
+		}
+		return true
+	}
 
 	visited := make([]bool, nt)
 	var faces []polyFace
@@ -1157,7 +1167,8 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 				if oi == ti || !triValid[oi] || visited[oi] || tagOf(oi) != tagOf(seed) {
 					continue
 				}
-				if authormeshchair.Dot64(seedN, triN[oi]) >= bevelCoplanarCos && math.Abs(seedD-triD[oi]) <= bevelCoplanarPlaneEps {
+				// Rounding turns the normal of a thin triangle, and far from the origin a small turn moves its plane a lot there.
+				if authormeshchair.Dot64(seedN, triN[oi]) >= bevelCoplanarCos && (math.Abs(seedD-triD[oi]) <= bevelCoplanarPlaneEps || level(ti, oi) || level(oi, ti)) {
 					visited[oi] = true
 					comp = append(comp, oi)
 					queue = append(queue, oi)

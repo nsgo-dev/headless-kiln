@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// boredBlock is the outline, in X and -Z, raised to height h with round bores through it, each x, y, radius and sides. Its positions are rounded to six decimals, as a text file holds them. With needles every side of a bore is split in the middle on its wall alone, and a triangle of three corners in line fills the crack to the flat face, as booleans leave them.
+// boredBlock is the outline, in X and -Z, raised to height h with round bores through it, each x, y, radius and sides. Its positions are rounded to six decimals, as a text file holds them. With needles every side of a bore is split on its wall alone, a quarter of the way along at one end of the bore and three quarters at the other, and a triangle of three corners in line fills the crack to the flat face, as booleans leave them.
 func boredBlock(t *testing.T, outline []cadcore.Vec2, h float64, needles bool, bores ...[4]float64) render3d.Mesh {
 	t.Helper()
 	var m render3d.Mesh
@@ -49,15 +49,15 @@ func boredBlock(t *testing.T, outline []cadcore.Vec2, h float64, needles bool, b
 				tri(a, c, d)
 				continue
 			}
-			mid := cadcore.Vec2{X: (p.X + q.X) / 2, Y: (p.Y + q.Y) / 2}
+			from, to := p.Add(q.Sub(p).Scale(0.25)), p.Add(q.Sub(p).Scale(0.75))
 			a, b, c, d := at(p, 0), at(q, 0), at(q, h), at(p, h)
-			lo, hi := at(mid, 0), at(mid, h)
+			lo, hi := at(from, 0), at(to, h)
 			tri(a, lo, d)
 			tri(lo, hi, d)
 			tri(lo, b, hi)
 			tri(b, c, hi)
-			tri(at(p, h), at(mid, h), at(q, h))
-			tri(at(q, 0), at(mid, 0), at(p, 0))
+			tri(at(p, h), at(to, h), at(q, h))
+			tri(at(q, 0), at(from, 0), at(p, 0))
 		}
 	}
 	for i := 0; i < len(m.Indices); i += 3 {
