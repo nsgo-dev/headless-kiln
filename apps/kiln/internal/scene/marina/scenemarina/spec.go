@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
 )
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
@@ -37,6 +38,15 @@ var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos/capsule a/tub
 	formspec.Key("reach", formspec.Num()).In("m"),
 }}
 
+var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.", Fields: []formspec.Field{
+	formspec.Key("name", formspec.Enum(scenesurface.CoatNames()...)),
+	formspec.Key("color", formspec.Str()).Note("needed without name"),
+	formspec.Key("roughness", formspec.Num()),
+	formspec.Key("metallic", formspec.Num()),
+	formspec.Key("where", formspec.Enum(scenesurface.Masks...)).Note("low, high: of detail"),
+	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
+}}
+
 var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.version":            {Required: true, Doc: strconv.Itoa(scenesculpt.SculptVersion)},
 	"SculptDoc.params":             {Type: formspec.Map(formspec.Expr())},
@@ -52,6 +62,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.aoDarken":           {Default: "0", Doc: "0..1"},
 	"SculptDoc.curvatureRoughness": {Default: "0", Doc: "-1..1"},
 	"SculptDoc.colorBlend":         {Doc: "default k"},
+	"SculptDoc.surface":            {Doc: "to coats: as Material's"},
 	"SculptDoc.frames":             {Doc: "parents first"},
 	"SculptDoc.primitives":         {Required: true},
 	"SculptDoc.detail":             {Doc: "<=4/owner"},
@@ -62,10 +73,15 @@ var SculptNotes = map[string]formspec.Note{
 
 	"SculptMaterial":                {Doc: "Unset keys: the file's."},
 	"SculptMaterial.name":           {Required: true},
+	"SculptMaterial.surface":        {Enum: scenesurface.Names(), Doc: "baked colour, roughness and relief; one word is enough"},
+	"SculptMaterial.surfaceScale":   {Default: "1", Doc: "times the automatic size"},
+	"SculptMaterial.surfaceRelief":  {Default: "1"},
+	"SculptMaterial.variation":      {Doc: "0..1, tint per primitive"},
 	"SculptBone.name":               {Required: true},
 	"SculptBone.parent":             {Doc: "earlier bone"},
 	"SculptBone.head":               {Unit: "m"},
 	"SculptBone.tail":               {Unit: "m"},
+	"SculptBone.mirror":             {Doc: "adds the other side's: x.L gives x.R"},
 	"SculptBone.orient":             {Enum: SculptOrients, Default: "world", Doc: "bone: +Y along, +Z front"},
 	"SculptGroup":                   {Doc: "Members fold first; no nesting."},
 	"SculptGroup.name":              {Required: true},
@@ -103,6 +119,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.b":             {Unit: "m"},
 	"SculptPrimitive.mirror":        {Doc: "override the file's mirror"},
 	"SculptPrimitive.bone":          {Doc: "bone the surface follows"},
+	"SculptPrimitive.mirrorBones":   {Doc: "def bones' other side"},
 	"SculptPrimitive.sharp":         {Doc: "crisp creases; pair with k: 0"},
 	"SculptPrimitive.sharpWith":     {Doc: "earlier primitives"},
 	"SculptPrimitive.rot":           {Doc: "Rz·Ry·Rx"},

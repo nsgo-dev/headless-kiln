@@ -155,10 +155,12 @@ func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (
 			in.Low = f.reliefAt(w, p)
 		}
 		var g scenesculpt.GrainFrame
+		var jac *[3][3]float64
 		flip := -1
 		if surf.Look.Kind.Grain {
-			q, m := p, n
-			if flip = f.reflected(l.prim, p); flip >= 0 {
+			var q, m [3]float64
+			q, m, jac = sh.undeformed(l.prim, p, n)
+			if flip = f.reflected(l.prim, q); flip >= 0 {
 				q[flip], m[flip] = -q[flip], -m[flip]
 			}
 			g = f.Prims[l.prim].Grain(q[0], q[1], q[2])
@@ -178,6 +180,10 @@ func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (
 			if flip >= 0 {
 				v[flip] = -v[flip]
 			}
+			if jac != nil {
+				// The slope is the gradient of a height over the undeformed shape, so the deform's derivative carries it over.
+				v = [3]float64{scenecore3.Dot3(jac[0], v), scenecore3.Dot3(jac[1], v), scenecore3.Dot3(jac[2], v)}
+			}
 			d = v
 		}
 		t := l.w / solid
@@ -196,6 +202,43 @@ func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (
 	out.Normal = scenesculpt.Scale3(out.Normal, 1/l)
 	out.Open = 1 - 0.65*shade
 	return out, true
+}
+
+// undeformed takes the point p and unit normal n back through the document's deform and that of primitive i's group, to where the primitive's grain runs straight along it, with the derivative of that map by each of p's coordinates, nil without a deform.
+func (sh *SurfaceShader) undeformed(i int, p, n [3]float64) (q, m [3]float64, jac *[3][3]float64) {
+	f := sh.f
+	var group *scenesculpt.CompiledDeform
+	if g := f.Prims[i].Group; g >= 0 {
+		group = f.Groups[g].Deform
+	}
+	if f.deform == nil && group == nil {
+		return p, n, nil
+	}
+	at := func(p [3]float64) [3]float64 {
+		if f.deform != nil {
+			p[0], p[1], p[2] = f.deform.Inv(p[0], p[1], p[2])
+		}
+		if group != nil {
+			p[0], p[1], p[2] = group.Inv(p[0], p[1], p[2])
+		}
+		return p
+	}
+	q = at(p)
+	e := 1e-4 * f.span
+	jac = new([3][3]float64)
+	for a := range 3 {
+		b := p
+		b[a] += e
+		jac[a] = scenesculpt.Scale3(scenecore3.Sub3(at(b), q), 1/e)
+		for c := range 3 {
+			m[c] += n[a] * jac[a][c]
+		}
+	}
+	l := scenesculpt.Norm3(m)
+	if !(l > 1e-9) {
+		return p, n, nil
+	}
+	return q, scenesculpt.Scale3(m, 1/l), jac
 }
 
 // tinted is the colour v under a share of the paints that only colour, whose weighted colour is tint over the weight w.

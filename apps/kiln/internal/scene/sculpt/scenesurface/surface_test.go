@@ -1,0 +1,152 @@
+package scenesurface
+
+import (
+	"math"
+	"testing"
+)
+
+// sampleGrid evaluates look on an n x n patch of the plane facing +Z, or +Y when up, side texels of texel metres apart.
+func sampleGrid(l *Look, n int, texel float64, up bool, each func(s Sample, slope [3]float64)) {
+	base := RGB{0.25, 0.22, 0.18}
+	for i := range n {
+		for j := range n {
+			in := Point{P: [3]float64{float64(i) * texel, 0.31, float64(j) * texel}, Up: 1, Open: 1, Side: [3]float64{0, 1, 0}, Along: 0.6, Low: -1, Base: base, Rough: l.Kind.Roughness, Metal: l.Kind.Metallic, Texel: texel}
+			if !up {
+				in.P, in.Side, in.Up = [3]float64{float64(i) * texel, float64(j) * texel, 0.31}, [3]float64{0, 0, 1}, 0
+			}
+			s, g := l.At(&in)
+			each(s, g)
+		}
+	}
+}
+
+func lookOf(name string, coats ...Coat) *Look {
+	k := Named(name)
+	l := NewLook(k, 1, k.Vary, coats, 7)
+	l.Fit(1, 0.4)
+	return l
+}
+
+// TestSurfacesAgree checks that a surface's colour, roughness and relief come from one pattern: where stone, bark and scales lie deep, they are darker and rougher than where they stand proud.
+func TestSurfacesAgree(t *testing.T) {
+	for _, name := range []string{"cracked-stone", "bark", "scaly-hide", "hide", "horn"} {
+		l := lookOf(name)
+		l.Coats = nil
+		var hs, cs, rs []float64
+		sampleGrid(l, 256, 1.0/512, false, func(s Sample, _ [3]float64) {
+			hs, cs, rs = append(hs, s.Height), append(cs, s.Color.luma()), append(rs, s.Rough)
+		})
+		lo, hi := math.Inf(1), math.Inf(-1)
+		for _, h := range hs {
+			lo, hi = min(lo, h), max(hi, h)
+		}
+		var deepC, highC, deepR, highR, nd, nh float64
+		for i, h := range hs {
+			switch u := (h - lo) / (hi - lo); {
+			case u < 0.3:
+				deepC, deepR, nd = deepC+cs[i], deepR+rs[i], nd+1
+			case u > 0.7:
+				highC, highR, nh = highC+cs[i], highR+rs[i], nh+1
+			}
+		}
+		if nd == 0 || nh == 0 || deepC/nd > 0.75*highC/nh || deepR/nd <= highR/nh {
+			t.Errorf("%s: deep places have brightness %.3f and roughness %.3f, high ones %.3f and %.3f", name, deepC/nd, deepR/nd, highC/nh, highR/nh)
+		}
+	}
+}
+
+// TestSurfacesFadeWithTexels checks that a coarse map keeps a surface's brightness and holds no more noise from one texel to the next than a fine one: what its texels cannot draw fades out instead of flickering.
+func TestSurfacesFadeWithTexels(t *testing.T) {
+	for _, name := range Names() {
+		l := lookOf(name)
+		stats := func(texel float64) (mean, step float64) {
+			n := int(1 / texel)
+			prev, c := 0.0, 0
+			sampleGrid(l, n, texel, false, func(s Sample, _ [3]float64) {
+				y := s.Color.luma()
+				mean += y
+				if c%n > 0 {
+					step += math.Abs(y - prev)
+				}
+				prev = y
+				c++
+			})
+			return mean / float64(c), step / mean
+		}
+		fine, _ := stats(1.0 / 512)
+		coarse, noise := stats(1.0 / 64)
+		if math.Abs(coarse-fine) > 0.15*fine {
+			t.Errorf("%s: mean brightness %.3f in fine texels, %.3f in coarse ones", name, fine, coarse)
+		}
+		if noise > 0.45 {
+			t.Errorf("%s: neighbouring coarse texels differ by %.2f of their brightness", name, noise)
+		}
+	}
+}
+
+// TestSurfacesFinite evaluates every surface under every coat at places far away, on edges and in crevices, with odd normals and texels, and checks that nothing leaves its range.
+func TestSurfacesFinite(t *testing.T) {
+	var coats []Coat
+	for _, c := range CoatNames() {
+		coats = append(coats, Coat{Name: c, Amount: 0.7})
+	}
+	for _, m := range Masks {
+		coats = append(coats, Coat{Color: RGB{0.5, 0.1, 0.1}, HasColor: true, On: m, Amount: 1})
+	}
+	finite := func(vs ...float64) bool {
+		for _, v := range vs {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, name := range Names() {
+		l := lookOf(name, coats...)
+		for _, p := range [][3]float64{{0, 0, 0}, {-1e6, 1e6, 3}, {1e-12, 0, -1e-12}, {0.1, 0.2, 0.3}} {
+			for _, side := range [][3]float64{{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {0.6, -0.8, 0}} {
+				for _, edge := range []float64{-1, 0, 1} {
+					for _, texel := range []float64{0, 1e-6, 0.01, 10} {
+						in := Point{P: p, Side: side, Up: side[1], Curv: edge, Open: 0.5 + 0.5*edge, Along: 0.5 * (1 + edge), Low: edge, Member: edge, Rough: 1, Metal: 1, Base: RGB{1, 1, 1}, Texel: texel}
+						s, g := l.At(&in)
+						if !finite(s.Color[0], s.Color[1], s.Color[2], s.Rough, s.Metal, s.Height, g[0], g[1], g[2]) || s.Rough < 0 || s.Rough > 1 || s.Metal < 0 || s.Metal > 1 || min(s.Color[0], s.Color[1], s.Color[2]) < 0 {
+							t.Fatalf("%s at %v: %+v, slope %v", name, in, s, g)
+						}
+						if n := math.Sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); n > maxSlope*1.0001 {
+							t.Fatalf("%s at %v: slope %v", name, in, n)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestCoatsSettle checks where coats lie: moss on top rather than underneath, more of it for a larger amount, and a coat in the detail's low places there alone.
+func TestCoatsSettle(t *testing.T) {
+	green := func(name string, amount float64, up bool) float64 {
+		n, g := 0.0, 0.0
+		sampleGrid(lookOf(name, Coat{Name: "moss", Amount: amount}), 128, 1.0/128, up, func(s Sample, _ [3]float64) {
+			n++
+			if s.Color[1] > 1.3*s.Color[0] {
+				g++
+			}
+		})
+		return g / n
+	}
+	top, side, much := green("cracked-stone", 0.5, true), green("cracked-stone", 0.5, false), green("cracked-stone", 0.9, true)
+	if top < 0.3 || side > 0.5*top || much < top {
+		t.Errorf("moss covers %.2f of the top, %.2f of the side and, at amount 0.9, %.2f of the top", top, side, much)
+	}
+	l := lookOf(Plain, Coat{Color: RGB{1, 0, 0}, HasColor: true, On: "low", Amount: 0.5})
+	if !l.ReadsRelief() || lookOf("bark").ReadsRelief() {
+		t.Error("only a coat in the relief reads it")
+	}
+	at := func(low float64) RGB {
+		s, _ := l.At(&Point{Side: [3]float64{0, 1, 0}, Low: low, Base: RGB{0.2, 0.2, 0.2}, Open: 1, Texel: 0.001})
+		return s.Color
+	}
+	if deep, high, none := at(1), at(0), at(-1); deep[1] > 0.02 || high != (RGB{0.2, 0.2, 0.2}) || none != high {
+		t.Errorf("a coat in the low places colours the bottom %v, the top %v and a place without relief %v", deep, high, none)
+	}
+}

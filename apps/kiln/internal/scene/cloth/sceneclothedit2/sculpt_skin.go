@@ -26,7 +26,7 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 			continue
 		}
 		if t := f.Prims[i].Tube; t != nil && t.Chain != nil {
-			b0, b1, w1 := t.Chain.Weights(f.tubeParam(i, x, y, z))
+			b0, b1, w1 := t.Chain.Weights(f.tubeParam(i, x, y, z), s.Mirrored[i])
 			s.Bone[b0] += wi * (1 - w1)
 			s.Bone[b1] += wi * w1
 			continue

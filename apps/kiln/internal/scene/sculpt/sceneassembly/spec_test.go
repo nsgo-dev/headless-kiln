@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec/formspectest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // TestSculptSpecEnums holds every enumeration of the sculpt description to the switch statement that reads the value, so a shape, op or mode added to the compiler without the description fails here.
@@ -46,6 +47,9 @@ func TestSculptSpecEnums(t *testing.T) {
 		if want := formspectest.Sorted(lower); !slices.Equal(got, want) {
 			t.Errorf("%s switch %s accepts %v, but the description names %v", e.fn, e.tag, got, want)
 		}
+	}
+	if keys := scenesculpt.SculptCoatKeys; !slices.Equal(formspectest.Sorted(keys), formspectest.Sorted(scenemarina.SculptCoatObj.Keys())) {
+		t.Errorf("SculptCoat decodes %v, but the description names %v", keys, scenemarina.SculptCoatObj.Keys())
 	}
 	snapKeys, err := formspectest.SwitchCases("../../sculpt/scenesculpt/sculpt_snap.go", "UnmarshalYAML", "key.Value")
 	if err != nil {

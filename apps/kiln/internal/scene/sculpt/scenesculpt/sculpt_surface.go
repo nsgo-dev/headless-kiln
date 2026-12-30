@@ -36,9 +36,10 @@ func (c *SculptCoat) UnmarshalYAML(n *yaml.Node) error {
 	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where and amount", n.Line)}}
 }
 
-func (*SculptCoat) yamlKeys() []string {
-	return []string{"name", "color", "roughness", "metallic", "where", "amount"}
-}
+// SculptCoatKeys are the keys a coat's mapping takes.
+var SculptCoatKeys = []string{"name", "color", "roughness", "metallic", "where", "amount"}
+
+func (*SculptCoat) yamlKeys() []string { return SculptCoatKeys }
 
 // surfaceKeys are the keys that give a material or the document a surface.
 type surfaceKeys struct {

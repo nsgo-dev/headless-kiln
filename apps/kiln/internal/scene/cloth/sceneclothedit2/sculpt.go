@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -42,6 +43,8 @@ type SculptField struct {
 	SkinBlend float64
 	// snaps lists every anchor surface snapping moved, in file order, in sculpt space.
 	snaps []scenesculpt.SculptSnapUse
+	// notes are the compile's warnings, which SculptNoteDiagnostics reports.
+	notes []scenesculpt.SculptNote
 	// frames are the compiled local frames in file order, pose applied.
 	frames []scenesculpt.InternalSculptFrame
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
@@ -222,6 +225,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	maxK := defaultK
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
+	var notes []scenesculpt.SculptNote
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -277,16 +281,22 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		paint := op == "paint"
 		if paint {
-			// A paint primitive never enters the distance fold, so it has no blend radius and joins no group's fold, its group giving it only a frame, and it exists only to colour, so it must say with what.
+			// A paint primitive never enters the distance fold, so it has no blend radius, no seams and no detail, and joins no group's fold, its group giving it only a frame; keys for those are left out with a warning. It exists only to colour, so it must say with what.
+			for _, kv := range []struct {
+				key, why, fix string
+				set           bool
+			}{
+				{"k", "a paint primitive does not change the surface, so it has no k", "drop k: colorBlend sets how wide the paint's edge fades", p.K != nil},
+				{"sharp", "a paint primitive never moves the surface, so it has no creases", "drop sharp", p.Sharp},
+				{"sharpWith", "a paint primitive never joins the surface, so it has no seam to sharpen", "drop sharpWith", len(p.SharpWith) > 0},
+				{"detail", "a paint primitive does not change the surface, so it has no detail", "drop detail, or put it on the primitives whose surface it should move", len(p.Detail) > 0},
+			} {
+				if kv.set {
+					notes = append(notes, scenesculpt.SculptNote{Src: e.Src, Code: diag.CodeSculptKeyIgnored, Field: field(kv.key), Key: kv.key, Why: kv.why, Fix: kv.fix})
+				}
+			}
+			p.K, p.Sharp, p.SharpWith, p.Detail = nil, false, nil, nil
 			switch {
-			case p.K != nil:
-				return nil, scenesculpt.SculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
-			case p.Sharp:
-				return nil, scenesculpt.SculptFieldErrFix(field("sharp"), "drop sharp", "sharp has no effect on a paint primitive, which never moves the surface")
-			case len(p.SharpWith) > 0:
-				return nil, scenesculpt.SculptFieldErrFix(field("sharpWith"), "drop sharpWith", "a paint primitive never joins the surface, so it has no seam to sharpen")
-			case len(p.Detail) > 0:
-				return nil, scenesculpt.SculptFieldErrFix(field("detail"), "drop detail, or put it on the primitives whose surface it should move", "a paint primitive does not change the surface, so it has no detail")
 			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil):
 				return nil, scenesculpt.SculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
 			}
@@ -495,10 +505,13 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if cp.Tube, err = scenesculpt.CompileTube(e.Path, &p, tubeSegs, xf, snapPts, draft); err != nil {
 				return nil, err
 			}
-			if err := scenesculpt.CompileTubeRamps(e.Sub, &p, cp.Tube, cp.Tube.PointT, boneByName, mAxis != ""); err != nil {
+			if err := scenesculpt.CompileTubeRamps(e.Sub, &p, cp.Tube, cp.Tube.PointT, bones, boneByName, mAxis); err != nil {
 				return nil, err
 			}
 			if cp.Tube.Chain != nil {
+				if strings.TrimSpace(p.Bone) != "" {
+					notes = append(notes, scenesculpt.SculptNote{Src: e.Src, Code: diag.CodeSculptKeyIgnored, Field: field("bone"), Key: "bone", Why: "the bones along the tube bind it, so its single bone does nothing", Fix: "drop bone, or drop the bones along the tube"})
+				}
 				cp.Weighs = true
 				if cp.Group >= 0 {
 					groups[cp.Group].Weighs = true
@@ -534,7 +547,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if p.Gather != nil {
 				return nil, scenesculpt.SculptFieldErr(field("gather"), "only a tube's ribbon gathers, not a %s", p.Shape)
 			}
-			if err := scenesculpt.CompileTubeRamps(e.Sub, &p, nil, nil, boneByName, false); err != nil {
+			if err := scenesculpt.CompileTubeRamps(e.Sub, &p, nil, nil, nil, nil, ""); err != nil {
 				return nil, err
 			}
 		}
@@ -560,6 +573,15 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				cp.B = [3]float64{cp.B[0] + q[0] - cp.A[0], cp.B[1] + q[1] - cp.A[1], cp.B[2] + q[2] - cp.A[2]}
 			}
 			*anchor = q
+		}
+		if cp.Bone >= 0 && cp.MirrorBone < 0 && mAxis != "" && !paint && (cp.Tube == nil || cp.Tube.Chain == nil) {
+			if o := bones[cp.Bone].Other; o >= 0 {
+				cp.MirrorBone = o
+			} else if m, sided := scenecore3.MirrorBoneName(bones[cp.Bone].Name); sided {
+				if _, ok := boneByName[m]; ok {
+					notes = append(notes, scenesculpt.SculptNote{Src: e.Src, Code: diag.CodeSculptMirrorBone, Field: field("bone"), Key: "bone", Why: fmt.Sprintf("the primitive's reflection follows bone %q too, not %q", bones[cp.Bone].Name, m), Fix: fmt.Sprintf("set mirrorBone: %s on it, or declare only %s, with mirror: true", m, bones[cp.Bone].Name)})
+				}
+			}
 		}
 		if cp.Trim, err = scenesculpt.CompileTrim(e.Sub, p.Trim, sh); err != nil {
 			return nil, err
@@ -608,8 +630,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				expandBounds(mlo, mhi)
 			}
 		}
-		if cp.Pairs, err = scenesculpt.SharpPairs(doc, prims, srcs, e.Src, cp.Group); err != nil {
-			return nil, err
+		if !paint {
+			if cp.Pairs, err = scenesculpt.SharpPairs(doc, prims, srcs, e.Src, cp.Group); err != nil {
+				return nil, err
+			}
 		}
 		prims = append(prims, cp)
 		paths = append(paths, e.Path)
@@ -673,7 +697,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
+	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, notes: notes, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
 	for k := range f.snaps {
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
@@ -876,6 +900,19 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 		out = append(out, scenesculpt.ColorBlendIgnored(file, data, loaderr.Path("groups", gi, "colorBlend"), loaderr.Path("groups", gi, "colorBlend"), why, fix))
 	}
 	return out
+}
+
+// SculptErrorDiagnostics are the diagnostics of a document read from file's data that CompileSculptCtx refused with err at resOverride: err's and those of the other mistakes in it (scenesculpt.SculptErrorDiagnostics).
+func SculptErrorDiagnostics(ctx context.Context, file string, data []byte, doc *scenesculpt.SculptDoc, resOverride int, err error) []diag.Diagnostic {
+	return scenesculpt.SculptErrorDiagnostics(file, data, doc, err, func(d *scenesculpt.SculptDoc) error {
+		_, err := CompileSculptCtx(ctx, d, resOverride)
+		return err
+	})
+}
+
+// SculptNoteDiagnostics warns about the keys the compile left out because they do nothing where they stand (sculpt-key-ignored) and the reflections that follow the wrong side's bone (sculpt-mirror-bone).
+func SculptNoteDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	return scenesculpt.NoteDiagnostics(file, data, f.notes, f.Tag)
 }
 
 // SculptGroupDiagnostics warns, with sculpt-empty-group on the group's line, about every declared blend group no primitive joins, which changes nothing.

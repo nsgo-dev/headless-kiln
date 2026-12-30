@@ -1,4 +1,4 @@
-package scenelod
+package scenecore3
 
 import (
 	"testing"
@@ -25,6 +25,7 @@ func TestMirrorBoneName(t *testing.T) {
 		{"ArmLeft", "ArmRight", true},
 		{"left_thigh", "right_thigh", true},
 		{"RIGHT_FOOT", "LEFT_FOOT", true},
+		{"Left1UpperLeg", "Right1UpperLeg", true},
 		{"Hips", "", false},
 		{"Spine", "", false},
 		{"Head", "", false},

@@ -654,7 +654,7 @@ func InspectBones(glb []byte) (*SkeletonReport, error) {
 				Symmetric:     sym,
 				PositionError: PoseRound6(errDist),
 			})
-		} else if _, hasSide := MirrorBoneName(name); hasSide {
+		} else if _, hasSide := scenecore3.MirrorBoneName(name); hasSide {
 			rep.Symmetry.Unpaired = append(rep.Symmetry.Unpaired, name)
 			allSym = false
 		} else {
@@ -816,7 +816,7 @@ func BuildRigMirrorPartners(doc *gltf.Document, rig *anim3d.Rig, skinJoints []in
 		if name == "" {
 			continue
 		}
-		swapped, ok := MirrorBoneName(name)
+		swapped, ok := scenecore3.MirrorBoneName(name)
 		if !ok {
 			continue
 		}
@@ -842,7 +842,7 @@ func isRightSideName(name string) bool {
 		}
 	}
 	for _, tok := range []string{"Right", "RIGHT", "right"} {
-		if _, ok := replaceSideWord(name, tok, "Left"); ok {
+		if _, ok := scenecore3.ReplaceSideWord(name, tok, "Left"); ok {
 			return true
 		}
 	}
@@ -1025,14 +1025,14 @@ func ResolvePoseMask(doc *gltf.Document, rig *anim3d.Rig, skinJoints []int, inSk
 		case "left":
 			for _, j := range skinJoints {
 				name := doc.Nodes[j].Name
-				if _, ok := MirrorBoneName(name); ok && !isRightSideName(name) {
+				if _, ok := scenecore3.MirrorBoneName(name); ok && !isRightSideName(name) {
 					sel[j] = true
 				}
 			}
 		case "right":
 			for _, j := range skinJoints {
 				name := doc.Nodes[j].Name
-				if _, ok := MirrorBoneName(name); ok && isRightSideName(name) {
+				if _, ok := scenecore3.MirrorBoneName(name); ok && isRightSideName(name) {
 					sel[j] = true
 				}
 			}

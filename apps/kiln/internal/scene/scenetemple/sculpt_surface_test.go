@@ -1,0 +1,146 @@
+package scenetemple
+
+import (
+	"context"
+	"image"
+	"image/draw"
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+)
+
+const surfaceSrc = `version: 1
+resolution: 40
+smoothness: 0.02
+mirror: x
+seed: 3
+materials:
+  - {name: rock, surface: mossy-stone}
+  - {name: horn, surface: horn}
+  - {name: eye, color: '#ffffff', roughness: 0.1}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.5, 0.35, 0.4], material: rock}
+  - {shape: tube, points: [{pos: [0.3, 0.2, 0]}, {pos: [0.5, 0.5, 0]}, {pos: [0.45, 0.8, 0.1]}], radius: 0.07, material: horn}
+  - {shape: sphere, pos: [0.15, 0.1, 0.37], radius: 0.06, material: eye, k: 0, colorBlend: 0}
+  - {shape: sphere, op: paint, pos: [0, -0.35, 0], radius: 0.2, color: '#ff0000', colorBlend: 0}
+`
+
+// shadeAt draws the surface of f where the ray from p along dir leaves the solid.
+func shadeAt(t *testing.T, f *sceneclothedit2.SculptField, sh *sceneclothedit2.SurfaceShader, p, dir [3]float64) (sceneclothedit2.ShadedTexel, bool) {
+	t.Helper()
+	lo, hi := 0.0, 2.0
+	for range 60 {
+		m := (lo + hi) / 2
+		if f.SDF(p[0]+m*dir[0], p[1]+m*dir[1], p[2]+m*dir[2]) < 0 {
+			lo = m
+		} else {
+			hi = m
+		}
+	}
+	q := [3]float64{p[0] + lo*dir[0], p[1] + lo*dir[1], p[2] + lo*dir[2]}
+	var n [3]float64
+	const e = 1e-5
+	for a := range 3 {
+		b, c := q, q
+		b[a] += e
+		c[a] -= e
+		n[a] = f.SDF(b[0], b[1], b[2]) - f.SDF(c[0], c[1], c[2])
+	}
+	n = scenesculpt.Scale3(n, 1/scenesculpt.Norm3(n))
+	w := make([]float64, len(f.Prims))
+	f.Blend(q[0], q[1], q[2], 0, w, nil, false)
+	return sh.Shade(w, q, n, 1, 0)
+}
+
+// TestSurfaceShader checks that a horn's rings mirror with it, that a paint naming only a colour tints the rock under it without covering its cracks, and that a material without a surface keeps the plain bake.
+func TestSurfaceShader(t *testing.T) {
+	f := compilePBRSculpt(t, surfaceSrc)
+	// One triangle of 1 m² over half of a 512-texel map gives texels of about 3 mm.
+	mesh := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}, UVs: []math3d.Vec2{{}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}
+	sh := f.NewSurfaceShader([]render3d.Mesh{mesh}, math3d.Mat4Identity(), 512)
+	if sh == nil {
+		t.Fatal("no shader for a sculpt with surfaces")
+	}
+	for _, dir := range [][3]float64{{0, 0, 1}, {0, 0, -1}, {0.8, 0, 0.6}} {
+		r, ok := shadeAt(t, f, sh, [3]float64{0.5, 0.5, 0}, dir)
+		l, _ := shadeAt(t, f, sh, [3]float64{-0.5, 0.5, 0}, [3]float64{-dir[0], dir[1], dir[2]})
+		if !ok {
+			t.Fatal("the horn has no surface")
+		}
+		if d := math.Abs(r.Color[0]-l.Color[0]) + math.Abs(r.Rough-l.Rough) + math.Abs(r.Normal[0]+l.Normal[0]) + math.Abs(r.Normal[1]-l.Normal[1]); d > 1e-3 {
+			t.Errorf("toward %v the horn is %+v and its reflection %+v", dir, r, l)
+		}
+	}
+	// Under the paint the red channel leads everywhere, and still varies as the rock does.
+	var reds []float64
+	for i := range 40 {
+		a := (float64(i)/40 - 0.5) * 0.5
+		s, ok := shadeAt(t, f, sh, [3]float64{}, [3]float64{math.Sin(a), -math.Cos(a), 0})
+		if !ok || s.Color[0] < 3*s.Color[1] {
+			t.Fatalf("painted rock is %+v", s)
+		}
+		reds = append(reds, s.Color[0])
+	}
+	if lo, hi := slices.Min(reds), slices.Max(reds); hi < 1.3*lo {
+		t.Errorf("under the paint the rock's brightness runs from %.3f to %.3f only", lo, hi)
+	}
+	if _, ok := shadeAt(t, f, sh, [3]float64{0.15, 0.1, 0.37}, [3]float64{0, 0, 1}); ok {
+		t.Error("the eye, a material without a surface, was drawn by the shader")
+	}
+	if compilePBRSculpt(t, "version: 1\nprimitives:\n  - {shape: sphere, radius: 1}\n").NewSurfaceShader(nil, math3d.Mat4Identity(), 512) != nil {
+		t.Error("a sculpt without surfaces has a shader")
+	}
+}
+
+// TestBakeSculptSurfaces checks that a bake draws the surfaces into the colour, roughness and normal maps together, the same bytes on every run and whichever of the maps bake.
+func TestBakeSculptSurfaces(t *testing.T) {
+	pix := func(img image.Image) []byte {
+		b := img.Bounds()
+		out := image.NewNRGBA(b)
+		draw.Draw(out, b, img, b.Min, draw.Src)
+		return out.Pix
+	}
+	bake := func(o scenesculpt.SculptPBRBakeOptions) (color, orm, normal []byte) {
+		f := compilePBRSculpt(t, surfaceSrc)
+		sc, xf := prepSculptForBake(t, f, 128)
+		o.Size = 128
+		if _, err := BakeSculptPBRCtx(context.Background(), sc, f, xf, o); err != nil {
+			t.Fatal(err)
+		}
+		m := &sc.Built.Drawables[0].Parts[0].Material
+		if m.BaseColorTexture != nil {
+			color = pix(m.BaseColorTexture.Image)
+		}
+		if m.MetallicRoughnessTexture != nil {
+			orm = pix(m.MetallicRoughnessTexture.Image)
+		}
+		if m.NormalTexture != nil {
+			normal = pix(m.NormalTexture.Image)
+		}
+		return
+	}
+	all := scenesculpt.SculptPBRBakeOptions{BakeAO: true, BakeORM: true, ModulateBaseColor: true, BakeNormals: true}
+	c, o, n := bake(all)
+	c2, o2, n2 := bake(all)
+	if !slices.Equal(c, c2) || !slices.Equal(o, o2) || !slices.Equal(n, n2) {
+		t.Error("two bakes of one sculpt differ")
+	}
+	if alone, _, _ := bake(scenesculpt.SculptPBRBakeOptions{ModulateBaseColor: true}); !slices.Equal(alone, c) {
+		t.Error("the colours differ when the other maps do not bake")
+	}
+	if _, _, alone := bake(scenesculpt.SculptPBRBakeOptions{BakeNormals: true}); !slices.Equal(alone, n) {
+		t.Error("the normal map differs when the other maps do not bake")
+	}
+	shades := map[[3]byte]bool{}
+	for i := 0; i+3 < len(c); i += 4 {
+		shades[[3]byte{c[i] / 8, c[i+1] / 8, c[i+2] / 8}] = true
+	}
+	if len(shades) < 60 {
+		t.Errorf("the colour map holds %d shades", len(shades))
+	}
+}
