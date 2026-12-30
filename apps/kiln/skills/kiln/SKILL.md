@@ -23,9 +23,9 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 | tileable material, sprite sheet | `texture-2d` |
 | product shot, turntable, icon | `present` |
 
-2. **Copy an example, never start from nothing**: `kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml`. Read it and make every edit you already know of in one go.
+2. **Copy an example, never start from nothing**: `kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml`. The one closest to the task is enough; read it and make every edit you already know of in one go.
 3. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there, and you would judge the previous version.
-4. **Look at every picture you make.** Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
+4. **Look at every picture you make**, several at a time: `kiln texsheet a.png b.png -cols 2 -o sheet.png` puts them on one sheet, also for a before and after picture. Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
 5. **Run `kiln check`** on the file you deliver and fix its errors. Its last line names what it did not check and the flags that do.
 
 In an installed skill the recipes are `recipes/<recipe>.md` beside this file, their examples in `recipes/<recipe>/`. Over MCP they are the resources `kiln://skill/recipes/<recipe>.md`.

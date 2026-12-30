@@ -22,7 +22,7 @@ kiln render radio_t.glb -studio-preset product -bg-color '#c8ccd2' -shadow-catch
 kiln check -budget desktop radio_t.glb
 ```
 
-Keep this light grey look: the default studio is dark and hides metal and black parts. `-tile-size 0.08` suits painted things under 1 m, whose paint looks hammered without it; leave it out for wood and for anything bigger.
+Fill the picture: a third number in `-orbit` is the distance in metres, about 2.5 times the longest side. Keep this light grey look: the default studio is dark and hides metal and black parts. `-tile-size 0.08` suits painted things under 1 m, whose paint looks hammered without it; leave it out for wood and for anything bigger.
 
 ## Another object
 
@@ -31,6 +31,8 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front.
 - **Furniture**: one box per board so the grain follows each, a tiny bevel on all. One leg in its final place as a template, then `mirror: x`, `mirror: z`, `mirror: [x, z]`. A wood piece broader than 0.42 m turns its whole material into planks: give it a material of its own.
 - **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read the sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints `dimensions`: the overall sizes, each bore as `4X Ø3.4 THRU` and its position.
+- **Machined faces, a painted casting with bare metal, a rubber lining**: a `material` on the tool of a `subtract` colours every face it cuts: `{material: bare_steel, primitive: cylinder, axis: z, radius: bore / 2, height: 60}`. `-auto` makes metal look worn; for a clean face, after `texture`: `kiln matswap x_t.glb -slot bare_steel -library brushed-steel -o x_t.glb`.
+- **CAD file and drawing**: `kiln cad part.cad.yaml -o part.step` keeps holes and round bosses exact; `kiln draw part.cad.yaml -iso -o part.svg` dimensions the overall sizes, bores and hole places. It calls a counterbore `THRU` and leaves out radii, wall and rib thickness: say so when you hand it over, do not redraw it by hand.
 - **Copies** come from `pattern` (`{kind: points, points: [[0, 0, 0], [40, 0, 0]]}` for free places); `mirror` moves a part, it does not copy it.
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
 - **Worn paint**: between `cad` and `texture`, `kiln chip x.glb -preset metal -amount 0.2 -depth 0.12 -size 0.002,0.008 -mask material:white_paint -o worn.glb`.
