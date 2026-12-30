@@ -711,7 +711,7 @@ func (g lightmapGate) Findings(path string, sc *sceneclothedit1.Scene, isScene b
 	if !isScene {
 		return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, nil, nil)
 	}
-	return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, authorglb.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
+	return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, sceneinspect.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
 }
 
 // writeInspectSummary writes the text form of an inspect report: a few lines of facts before the diagnostics.

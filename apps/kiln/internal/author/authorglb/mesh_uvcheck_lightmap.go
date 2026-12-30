@@ -7,9 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
-	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -462,25 +460,4 @@ func LightmapUVFindings(file string, b *scenemodel.Built, res, minGutterPx int, 
 		}
 	}
 	return ds
-}
-
-// LightmapStaticObjects returns the ids of the objects in visible layers of sc that set lightmap: {static: true}, the objects kiln bake lightmaps; it is empty, not nil, when there are none.
-func LightmapStaticObjects(sc *sceneclothedit1.Scene) map[string]bool {
-	out := map[string]bool{}
-	if sc == nil || sc.Doc == nil {
-		return out
-	}
-	for li := range sc.Doc.Layers {
-		l := &sc.Doc.Layers[li]
-		if l.Visible != nil && !*l.Visible {
-			continue
-		}
-		sceneformat.WalkObjects(l.Objects, func(o, _ *sceneformat.ObjectDoc) bool {
-			if o.Lightmap != nil && o.Lightmap.Static {
-				out[o.ID] = true
-			}
-			return true
-		})
-	}
-	return out
 }
