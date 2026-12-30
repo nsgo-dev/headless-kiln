@@ -108,12 +108,19 @@ func (c *CompiledDetail) PackGPU(recs []uint32, normals bool, region func(*Compi
 		d := [3]uint32{f32Bits(dir[0]), f32Bits(dir[1]), f32Bits(dir[2])}
 		if l.flow == flowTube {
 			d = [3]uint32{segBase, segCount, 0}
+			if l.tube.Closed {
+				d[2] = 1
+			}
 		}
 		reach := far
-		if l.flow == flowToward {
+		switch l.flow {
+		case flowToward:
 			reach += Norm3(l.Fdir) + l.fr
+		case flowTube:
+			last := len(l.Arc) - 1
+			reach = max(reach, (l.Arc[last]+math.Sqrt(l.tube.Segs[last].B2))/c.S)
 		}
-		if kind != 1 && reach*l.inv*math.Pow(lac, float64(l.Octaves-1)) > sculptGPUMaxCells {
+		if reach*l.inv*math.Pow(lac, float64(l.Octaves-1)) > sculptGPUMaxCells {
 			return recs, 0, false
 		}
 		reg := uint32(0)
@@ -167,10 +174,19 @@ func (pn *compiledPanel) PackGPU(recs []uint32) ([]uint32, uint32, bool) {
 	for i, b := range pn.Poly {
 		edge(pn.Poly[(i+len(pn.Poly)-1)%len(pn.Poly)], b)
 	}
-	for _, line := range [][][2]float64{pn.Wrap, pn.reach} {
-		for k := 1; k < len(line); k++ {
-			edge(line[k-1], line[k])
+	for k, b := range pn.Wrap {
+		var off [2]float64
+		if k > 0 {
+			// The end of the edge from a to b as meridian computes it.
+			a := pn.Wrap[k-1]
+			dr, dy := b[0]-a[0], b[1]-a[1]
+			l := math.Hypot(dr, dy)
+			off = [2]float64{a[0] + dr/l*l - b[0], a[1] + dy/l*l - b[1]}
 		}
+		edge(b, off)
+	}
+	for k := 1; k < len(pn.reach); k++ {
+		edge(pn.reach[k-1], pn.reach[k])
 	}
 	return recs, at, true
 }

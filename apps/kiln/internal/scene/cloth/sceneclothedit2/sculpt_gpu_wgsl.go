@@ -3,7 +3,7 @@ package sceneclothedit2
 // sculptGPUWGSL is the whole compute shader of SculptGPU: the entry points and the fold, the detail layers, and the shapes cut from a section.
 const sculptGPUWGSL = sculptSampleWGSL + sculptDetailWGSL + sculptSectionWGSL
 
-// sculptDetailWGSL moves a distance by the detail record at rec, as CompiledDetail.Displace does, leaving it alone where it stays above lose however far the detail moves it. CompiledDetail.PackGPU writes the record: a header of four vec4s, the frame's origin with one integer holding the fold axis (3 for none), whether the frame is rotated and the number of layers, then the rotation's rows, the first with the frame's scale and the second with the detail's reach; and LV vec4s for each layer, its flags, amplitude, inverse scale and lacunarity, then its gain, squash, reference radius and falloff, then the stripes' or the flow's direction, or a tube flow's first sub-segment and count, with the region's primitive record, 0 for none, and three pairs of 64-bit lattice seeds.
+// sculptDetailWGSL moves a distance by the detail record at rec, as CompiledDetail.Displace does, leaving it alone where it stays above lose however far the detail moves it. CompiledDetail.PackGPU writes the record: a header of four vec4s, the frame's origin with one integer holding the fold axis (3 for none), whether the frame is rotated and the number of layers, then the rotation's rows, the first with the frame's scale and the second with the detail's reach; and LV vec4s for each layer, its flags, amplitude, inverse scale and lacunarity, then its gain, squash, reference radius and falloff, then the stripes' or the flow's direction, or a tube flow's first sub-segment, count and 1 for a closed tube, with the region's primitive record, 0 for none, and three pairs of 64-bit lattice seeds.
 //
 // The lattice hashes are the CPU's, 64-bit SplitMix64 on pairs of u32s, low half first, so the noise has the same gradients and feature points in every cell and differs only by float32 rounding. A point that rounds into the neighbouring cell reads the same value there, since both noises are continuous across cells.
 const sculptDetailWGSL = `
@@ -120,6 +120,13 @@ fn tubeUp(t: vec3<f32>) -> vec3<f32> {
  return up;
 }
 
+// gains is how much nearer to a point a segment l long comes than its start does and than its end does, in squared distances, x being the point's place along it and c that place kept on it.
+//
+// They pick the nearer of two segments that share a point: near that point the distances themselves differ by less than float32 rounding, and everywhere on the outside of the turn there they are equal and the first segment counts, which no gain over 0 leaves it.
+fn gains(x: f32, c: f32, l: f32) -> vec2<f32> {
+ return vec2<f32>(c*(2.0*x - c), (l - c)*(l + c - 2.0*x));
+}
+
 // flowMap is detailLayer.flowMap: the layer's noise point and, last, the position along its flow, for the frame point q, which is p in sculpt space.
 fn flowMap(b: u32, flow: u32, q: vec3<f32>, p: vec3<f32>, s: f32) -> vec4<f32> {
  let l1 = recf(b + 1u);
@@ -135,18 +142,26 @@ fn flowMap(b: u32, flow: u32, q: vec3<f32>, p: vec3<f32>, s: f32) -> vec4<f32> {
   if (r < 1e-12) { return vec4<f32>(dir, 0.0); }
   return vec4<f32>(dir + v*(min(l1.z + (r - l1.z)*l1.y, 4.0*r)/r), r);
  }
+ let last = l2.x + l2.y - 1u;
  var near = l2.x;
  var best = FAR;
- for (var j = l2.x; j < l2.x + l2.y; j = j + 1u) {
+ var ends = vec2<f32>(0.0);
+ for (var j = l2.x; j <= last; j = j + 1u) {
   let s0 = segs[j*SV];
   let sb = segs[j*SV + 1u].xyz;
-  var sh = 0.0;
-  if (s0.w > 1e-12) { sh = clamp(dot(p - s0.xyz, sb)/s0.w, 0.0, 1.0); }
-  let d = p - s0.xyz - sb*sh;
-  let d2 = dot(d, d);
-  if (d2 < best) {
-   best = d2;
+  let l = sqrt(s0.w);
+  var x = 0.0;
+  if (s0.w > 1e-12) { x = dot(p - s0.xyz, sb)/l; }
+  let c = clamp(x, 0.0, l);
+  let d = length(p - s0.xyz - sb*(c/max(l, 1e-6)));
+  let g = gains(x, c, l);
+  var nearer = d < best;
+  if (j == last && near == l2.x && l2.z != 0u) { nearer = g.y > ends.x; }
+  if (j > l2.x && j == near + 1u) { nearer = g.x > ends.y; }
+  if (nearer) {
+   best = d;
    near = j;
+   ends = g;
   }
  }
  let v0 = segs[near*SV];
@@ -252,7 +267,7 @@ fn losesAbove(d: f32, op: f32, k: f32) -> f32 {
 }
 `
 
-// sculptSectionWGSL measures the shapes cut from a 2D section: a lens or ellipse sub-segment of a tube, as tubeSeg.distSection does, and a flat or wrapped panel, as compiledPanel.Dist does. compiledPanel.PackGPU writes a panel's record: its half-thickness, aspect, slope bound and scale; the number of its outline's, its wrap's and its reach curve's edges, and its roll; the two corners of its local box; and those edges, one vec4 each.
+// sculptSectionWGSL measures the shapes cut from a 2D section: a lens or ellipse sub-segment of a tube, as tubeSeg.distSection does, and a flat or wrapped panel, as compiledPanel.Dist does. compiledPanel.PackGPU writes a panel's record: its half-thickness, aspect, slope bound and scale; the number of its outline's, its wrap's and its reach curve's edges, and its roll; the two corners of its local box; and those edges, one vec4 each, but for the wrap's, which are its points, each with how far float64 rounding puts the end of the edge before it off it.
 const sculptSectionWGSL = `
 fn ellipseDist(p: vec2<f32>, ab: vec2<f32>) -> f32 {
  let c = ab.x*ab.x - ab.y*ab.y;
@@ -262,7 +277,10 @@ fn ellipseDist(p: vec2<f32>, ab: vec2<f32>) -> f32 {
   let q = p - e;
   let ql = length(q);
   if (ql < 1e-20) { break; }
-  t = clamp((q*(length(ab*t - e)/ql) + e)/ab, vec2<f32>(0.0), vec2<f32>(1.0));
+  let at = ab*t;
+  let rl = length(at - e);
+  // This is q*(rl/ql) + e, whose terms are far larger than their sum where a thin ellipse puts e far off, with 1 - rl/ql taken from the difference of the squares.
+  t = clamp((p*(rl/ql) + e*(dot(p - at, q + at - e)/(ql*(ql + rl))))/ab, vec2<f32>(0.0), vec2<f32>(1.0));
   t = t/max(length(t), 1e-20);
  }
  var d = length(p - ab*t);
@@ -345,28 +363,40 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
  let q = local(base, p)/h.w;
  let outline = rec + 4u;
  let wrap = outline + counts.x;
- let reach = wrap + counts.y;
+ let reach = wrap + counts.y + 1u;
  let rho = length(vec2<f32>(q.x, q.z/h.y));
  var at = q;
  if (counts.y > 0u) {
   // The place along the wrap's meridian and off it, and the radius there.
   var best = FAR;
+  var near = 0u;
+  var ends = 0.0;
   var along = 0.0;
   var r = 0.0;
   for (var k = 0u; k < counts.y; k = k + 1u) {
-   let e = recf(wrap + k);
-   let l = length(e.zw - e.xy);
-   let t = (e.zw - e.xy)/l;
-   let o = vec2<f32>(rho, q.y) - e.xy;
-   var s = dot(o, t);
+   let a = recf(wrap + k);
+   let ab = recf(wrap + k + 1u).xy - a.xy;
+   let l = length(ab);
+   let t = ab/l;
+   let o = vec2<f32>(rho, q.y) - a.xy;
+   let x = dot(o, t);
+   var s = x;
    if (k > 0u) { s = max(s, 0.0); }
    if (k + 1u < counts.y) { s = min(s, l); }
    let w = o - t*s;
    let d = length(w);
-   if (d < best) {
+   let g = gains(x, s, l);
+   var nearer = d < best;
+   if (k > 0u && k == near + 1u) {
+    // Of two edges as near, the CPU picks the second where the end of the first, rounded, lies farther by more than float64 rounds the distance.
+    nearer = g.x > ends || (g.x == 0.0 && ends == 0.0 && dot(a.zw, w) < -8e-17*d*d);
+   }
+   if (nearer) {
     best = d;
+    near = k;
+    ends = g.y;
     at = vec3<f32>(0.0, along + s, w.y*t.x - w.x*t.y);
-    r = e.x + t.x*s;
+    r = a.x + t.x*s;
    }
    along = along + l;
   }

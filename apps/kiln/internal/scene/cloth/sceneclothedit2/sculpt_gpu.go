@@ -137,16 +137,15 @@ fn segDist(j: u32, p0: vec3<f32>) -> f32 {
   s = s - ba*(dot(s, ba)/b2);
   let n = length(s);
   if (n >= 1e-12) {
-   let u = dot(dv, s)/n;
+   s = s/n;
+   let u = dot(dv, s);
    if (v1.w > 0.0) {
     let c = v1.w*min(u*u, w*w)/w;
-    let bl = sqrt(b2)*n;
-    let nn = vec3<f32>(ba.y*s.z - ba.z*s.y, ba.z*s.x - ba.x*s.z, ba.x*s.y - ba.y*s.x)/bl;
-    dv = dv - nn*c;
-    rho2 = dot(dv, dv);
+    dv = dv - cross(ba, s)*(c/sqrt(b2));
    }
    let e = max(abs(u) - w, 0.0);
-   rho2 = max(rho2 - u*u, 0.0) + e*e;
+   let off = dv - s*u;
+   rho2 = dot(off, off) + e*e;
   }
  }
  return roundCone(rho2, ax, b2, v4.x, v4.y)*v2.w;
@@ -376,10 +375,13 @@ const (
 // sculptGPUMinJobs is the fewest pages or cells worth a dispatch; fewer, such as a checkerboard fix's pages, go to the CPU.
 const sculptGPUMinJobs = 64
 
+// sculptGPUMaxVoxels is the farthest from the origin the GPU reads a field, in voxels: farther out, float32 would round a corner's place by more than a few ten-thousandths of a voxel.
+const sculptGPUMaxVoxels = 1 << 13
+
 // sculptGPUStride is the workgroups a dispatch spans along x before it wraps to the next row.
 const sculptGPUStride = 4096
 
-// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise, and every vertex of a draft or of a cell a sharp primitive gates.
+// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise or whose grid lies too far from the origin for float32 (sculptGPUMaxVoxels), and every vertex of a draft or of a cell a sharp primitive gates.
 //
 // Its values differ from the CPU's float64 ones by float32 rounding, detail included, since its lattice hashes are the CPU's 64-bit ones: a corner within about 1e-7 of the surface can change sign, and a vertex move off the surface by about 1e-6 of the sculpt's size, though in a cell where the field's gradient is small, so that the first Newton step overshoots and the cell's box clamps it, the vertex can also slide along the surface by a few hundredths of a voxel. Where the CPU's own field jumps, a point within rounding of the jump can land on its other side: at the plane between two sub-segments of a lens or ellipse tube, and on the outside of a turn of a tube its detail flows along or of a wrapped panel's meridian, where two segments are equally near and rounding picks one.
 type SculptGPU struct {
@@ -524,6 +526,9 @@ func packGPUField(f *SculptField) (*sculptGPUField, bool) {
 	var lo, hi [3]float64
 	for c, n := range [3]int{f.Nx, f.Ny, f.Nz} {
 		lo[c], hi[c] = f.GridCoord(c, 0), f.GridCoord(c, n)
+		if max(-lo[c], hi[c]) > sculptGPUMaxVoxels*f.InternalVoxel {
+			return nil, false
+		}
 	}
 	var regions []float32
 	region := func(cp *scenesculpt.CompiledPrim) uint32 {
