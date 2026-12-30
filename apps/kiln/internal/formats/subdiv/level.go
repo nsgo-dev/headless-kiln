@@ -22,13 +22,17 @@ func (l *level) numFaces() int { return len(l.fo) - 1 }
 // adjacency fills in the edges' faces and the vertices' faces and edges.
 func (l *level) adjacency() {
 	l.efo, l.ef = invert(len(l.ev), len(l.fe), func(yield func(int, int32)) {
-		for c, e := range l.fe {
-			yield(int(e), l.faceOf(c))
+		for f := range l.numFaces() {
+			for _, e := range l.fe[l.fo[f]:l.fo[f+1]] {
+				yield(int(e), int32(f))
+			}
 		}
 	})
 	l.vfo, l.vf = invert(l.nv, len(l.fv), func(yield func(int, int32)) {
-		for c, v := range l.fv {
-			yield(int(v), l.faceOf(c))
+		for f := range l.numFaces() {
+			for _, v := range l.fv[l.fo[f]:l.fo[f+1]] {
+				yield(int(v), int32(f))
+			}
 		}
 	})
 	l.veo, l.ve = invert(l.nv, 2*len(l.ev), func(yield func(int, int32)) {
@@ -39,20 +43,6 @@ func (l *level) adjacency() {
 			}
 		}
 	})
-}
-
-// faceOf is the face corner c belongs to, which the corners' order makes a binary search.
-func (l *level) faceOf(c int) int32 {
-	lo, hi := 0, l.numFaces()
-	for hi-lo > 1 {
-		mid := (lo + hi) / 2
-		if int(l.fo[mid]) <= c {
-			lo = mid
-		} else {
-			hi = mid
-		}
-	}
-	return int32(lo)
 }
 
 // invert lists, for each of n keys, the values pairs gives it, in pairs' order, as offsets and values.

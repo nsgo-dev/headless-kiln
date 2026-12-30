@@ -186,7 +186,7 @@ func init() {
 		{Name: "shell", Aliases: []string{"solidify"}, Params: []formspec.Param{{Name: "thickness", Required: true, Doc: "inward wall"}, formspec.P("openTop", "false"), formspec.PDoc("openFaces", "faces removed"), formspec.P("innerMaterial", "")}},
 		{Name: "inset", Params: []formspec.Param{formspec.P("faces", "all"), formspec.PReq("amount"), {Name: "depth", Default: "0", Doc: ">0 pushes in"}, formspec.P("material", ""), formspec.P("sideMaterial", "")}},
 		{Name: "extrude", Params: []formspec.Param{formspec.P("faces", "top"), {Name: "distance", Required: true, Doc: "along face normal"}, formspec.P("scale", "1"), formspec.P("material", ""), formspec.P("sideMaterial", "")}},
-		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..4"}, formspec.Param{Name: "crease", Default: "true", Doc: "keep sharp"}, formspec.P("smooth", "true")}, Doc: "Catmull-Clark"},
+		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..6"}, formspec.Param{Name: "crease", Default: "true", Doc: "keep sharp"}, formspec.P("smooth", "true")}, Doc: "Catmull-Clark"},
 		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "cells, longest side"}}},
 		{Name: "draft", Params: []formspec.Param{formspec.P("faces", "sides"), {Name: "angle|angleDeg", Required: true, Doc: ">0 narrows up"}, {Name: "neutral", Default: "bottom"}}},
 		{Name: "bend", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},

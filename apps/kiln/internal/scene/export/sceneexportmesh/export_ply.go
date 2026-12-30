@@ -2,6 +2,7 @@ package sceneexportmesh
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"math"
 	"slices"
@@ -59,63 +60,40 @@ func EncodePLY(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 			anyColor = anyColor || plyColors(p) != nil || plyBase(p.Material) != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
 		}
 	}
-	var verts []plyVertex
-	var faces [][3]uint32
+	// Each part's vertices and triangles go into the file after the parts' before it.
+	type placed struct {
+		m      render3d.Mesh
+		wm     math3d.Mat4
+		nMat   [9]float32
+		flip   bool
+		colors []math3d.Vec4
+		factor math3d.Vec4
+		tris   int
+		all    bool
+	}
+	verts, faces := 0, 0
+	pieces := make([]placed, 0, len(parts))
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, pt := range parts {
 		d, p := pt.d, pt.p
-		m := p.Mesh
-		wm := d.Node.WorldMatrix()
+		pc := placed{m: p.Mesh, wm: d.Node.WorldMatrix(), colors: plyColors(p), factor: plyBase(p.Material)}
 		if rm, ok := scenecore.SkinnedRestMesh(d, p, jms); ok {
-			m, wm = rm, math3d.Mat4Identity()
+			pc.m, pc.wm = rm, math3d.Mat4Identity()
 		}
-		nMat := scenecore1.NormalMatrix3(wm)
-		flip := scenecore1.Mat3Det(wm) < 0
-		base := uint32(len(verts))
-		colors := plyColors(p)
-		factor := plyBase(p.Material)
-		n := len(m.Positions)
-		for v := range n {
-			pv := plyVertex{pos: frame.FilePoint(wm.TransformPoint(m.Positions[v]))}
-			if allNormals {
-				wn := scenecore1.MulMat3Vec3(nMat, m.Normals[v])
-				// A unit normal is kept as it is, so a file read back and written again keeps its bytes.
-				if l := wn.LenSq(); l > 1e-12 && math.Abs(float64(l)-1) > 1e-6 {
-					wn = wn.Norm()
-				}
-				pv.nrm = frame.FileDir(wn)
-			}
-			if anyUV && len(m.UVs) == n {
-				// PLY puts t = 0 at the bottom of the image, glTF puts v = 0 at the top.
-				pv.uv = [2]float64{float64(m.UVs[v].X), 1 - float64(m.UVs[v].Y)}
-			}
-			if anyColor {
-				c := factor
-				if colors != nil && v < len(colors) {
-					c = math3d.Vec4{X: c.X * colors[v].X, Y: c.Y * colors[v].Y, Z: c.Z * colors[v].Z, W: c.W * colors[v].W}
-				}
-				pv.rgba = [4]uint8{
-					scenesculpt.LinearToSRGBByte(float64(c.X)), scenesculpt.LinearToSRGBByte(float64(c.Y)), scenesculpt.LinearToSRGBByte(float64(c.Z)),
-					uint8(math.Round(math.Max(0, math.Min(1, float64(c.W))) * 255)),
-				}
-			}
-			verts = append(verts, pv)
-		}
-		for _, t := range plyTriangles(m) {
-			if flip {
-				t[1], t[2] = t[2], t[1]
-			}
-			faces = append(faces, [3]uint32{base + t[0], base + t[1], base + t[2]})
-		}
+		pc.nMat, pc.flip = scenecore1.NormalMatrix3(pc.wm), scenecore1.Mat3Det(pc.wm) < 0
+		pc.tris, pc.all = plyTriangleCount(pc.m)
+		verts += len(pc.m.Positions)
+		faces += pc.tris
+		pieces = append(pieces, pc)
 	}
-	if len(faces) == 0 {
+	if faces == 0 {
 		return nil, 0, errors.New("scene has no visible triangles to export")
 	}
 	format := ply.BinaryLittleEndian
 	if opts.PLYASCII {
 		format = ply.ASCII
 	}
-	vertex := ply.Element{Name: "vertex", Count: len(verts), Props: []ply.Property{{Name: "x", Type: ply.Float32}, {Name: "y", Type: ply.Float32}, {Name: "z", Type: ply.Float32}}}
+	vertex := ply.Element{Name: "vertex", Count: verts, Props: []ply.Property{{Name: "x", Type: ply.Float32}, {Name: "y", Type: ply.Float32}, {Name: "z", Type: ply.Float32}}}
 	if allNormals {
 		vertex.Props = append(vertex.Props, ply.Property{Name: "nx", Type: ply.Float32}, ply.Property{Name: "ny", Type: ply.Float32}, ply.Property{Name: "nz", Type: ply.Float32})
 	}
@@ -125,32 +103,146 @@ func EncodePLY(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	if anyColor {
 		vertex.Props = append(vertex.Props, ply.Property{Name: "red", Type: ply.Uint8}, ply.Property{Name: "green", Type: ply.Uint8}, ply.Property{Name: "blue", Type: ply.Uint8}, ply.Property{Name: "alpha", Type: ply.Uint8})
 	}
-	face := ply.Element{Name: "face", Count: len(faces), Props: []ply.Property{{Name: "vertex_indices", Type: ply.Uint32, CountType: ply.Uint8}}}
-	h := ply.Header{Format: format, Comments: []string{"Exported by kiln"}, Elements: []ply.Element{vertex, face}}
-	var buf bytes.Buffer
-	err = ply.Write(&buf, h, func(e *ply.Element, i int, row *ply.Row) {
-		if e.Name == "face" {
-			f := faces[i]
-			row.Lists[0] = append(row.Lists[0][:0], float64(f[0]), float64(f[1]), float64(f[2]))
-			return
-		}
-		v := verts[i]
-		vals := append(row.Values[:0], v.pos[0], v.pos[1], v.pos[2])
+	faceElement := ply.Element{Name: "face", Count: faces, Props: []ply.Property{{Name: "vertex_indices", Type: ply.Uint32, CountType: ply.Uint8}}}
+	h := ply.Header{Format: format, Comments: []string{"Exported by kiln"}, Elements: []ply.Element{vertex, faceElement}}
+	vertexOf := func(pc *placed, v int) plyVertex {
+		m := &pc.m
+		pv := plyVertex{pos: frame.FilePoint(pc.wm.TransformPoint(m.Positions[v]))}
 		if allNormals {
-			vals = append(vals, v.nrm[0], v.nrm[1], v.nrm[2])
+			wn := scenecore1.MulMat3Vec3(pc.nMat, m.Normals[v])
+			// A unit normal is kept as it is, so a file read back and written again keeps its bytes.
+			if l := wn.LenSq(); l > 1e-12 && math.Abs(float64(l)-1) > 1e-6 {
+				wn = wn.Norm()
+			}
+			pv.nrm = frame.FileDir(wn)
 		}
-		if anyUV {
-			vals = append(vals, v.uv[0], v.uv[1])
+		if anyUV && len(m.UVs) == len(m.Positions) {
+			// PLY puts t = 0 at the bottom of the image, glTF puts v = 0 at the top.
+			pv.uv = [2]float64{float64(m.UVs[v].X), 1 - float64(m.UVs[v].Y)}
 		}
 		if anyColor {
-			vals = append(vals, float64(v.rgba[0]), float64(v.rgba[1]), float64(v.rgba[2]), float64(v.rgba[3]))
+			c := pc.factor
+			if v < len(pc.colors) {
+				q := pc.colors[v]
+				c = math3d.Vec4{X: c.X * q.X, Y: c.Y * q.Y, Z: c.Z * q.Z, W: c.W * q.W}
+			}
+			pv.rgba = [4]uint8{
+				scenesculpt.LinearToSRGBByte(float64(c.X)), scenesculpt.LinearToSRGBByte(float64(c.Y)), scenesculpt.LinearToSRGBByte(float64(c.Z)),
+				uint8(math.Round(math.Max(0, math.Min(1, float64(c.W))) * 255)),
+			}
 		}
-		row.Values = vals
-	})
-	if err != nil {
-		return nil, 0, err
+		return pv
 	}
-	return buf.Bytes(), len(faces), nil
+	if format == ply.ASCII {
+		var buf bytes.Buffer
+		var tris [][3]uint32
+		base := uint32(0)
+		for i := range pieces {
+			pc := &pieces[i]
+			for _, t := range plyTriangles(pc.m) {
+				if pc.flip {
+					t[1], t[2] = t[2], t[1]
+				}
+				tris = append(tris, [3]uint32{base + t[0], base + t[1], base + t[2]})
+			}
+			base += uint32(len(pc.m.Positions))
+		}
+		pi, first := 0, 0
+		err = ply.Write(&buf, h, func(e *ply.Element, i int, row *ply.Row) {
+			if e.Name == "face" {
+				f := tris[i]
+				row.Lists[0] = append(row.Lists[0][:0], float64(f[0]), float64(f[1]), float64(f[2]))
+				return
+			}
+			for i-first >= len(pieces[pi].m.Positions) {
+				first += len(pieces[pi].m.Positions)
+				pi++
+			}
+			v := vertexOf(&pieces[pi], i-first)
+			vals := append(row.Values[:0], v.pos[0], v.pos[1], v.pos[2])
+			if allNormals {
+				vals = append(vals, v.nrm[0], v.nrm[1], v.nrm[2])
+			}
+			if anyUV {
+				vals = append(vals, v.uv[0], v.uv[1])
+			}
+			if anyColor {
+				vals = append(vals, float64(v.rgba[0]), float64(v.rgba[1]), float64(v.rgba[2]), float64(v.rgba[3]))
+			}
+			row.Values = vals
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		return buf.Bytes(), faces, nil
+	}
+
+	// The rows of a binary body all have the same width, so the cores fill it side by side.
+	stride := 12
+	for _, has := range []struct {
+		is    bool
+		bytes int
+	}{{allNormals, 12}, {anyUV, 8}, {anyColor, 4}} {
+		if has.is {
+			stride += has.bytes
+		}
+	}
+	const faceBytes = 1 + 3*4
+	head := h.Append(nil)
+	data := make([]byte, len(head)+verts*stride+faces*faceBytes)
+	copy(data, head)
+	vertData := data[len(head) : len(head)+verts*stride]
+	faceData := data[len(head)+verts*stride:]
+	put := func(b []byte, vs []float64) []byte {
+		for i, v := range vs {
+			binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(float32(v)))
+		}
+		return b[4*len(vs):]
+	}
+	face := func(b []byte, base uint32, t [3]uint32, flip bool) {
+		if flip {
+			t[1], t[2] = t[2], t[1]
+		}
+		b[0] = 3
+		for k, v := range t {
+			binary.LittleEndian.PutUint32(b[1+4*k:], base+v)
+		}
+	}
+	base := 0
+	for i := range pieces {
+		pc := &pieces[i]
+		at := vertData[base*stride:]
+		scenesculpt.ParallelChunks(len(pc.m.Positions), func(lo, hi int) {
+			for v := lo; v < hi; v++ {
+				pv := vertexOf(pc, v)
+				b := put(at[v*stride:(v+1)*stride], pv.pos[:])
+				if allNormals {
+					b = put(b, pv.nrm[:])
+				}
+				if anyUV {
+					b = put(b, pv.uv[:])
+				}
+				if anyColor {
+					copy(b, pv.rgba[:])
+				}
+			}
+		})
+		if pc.all && len(pc.m.Indices) >= 3 {
+			out, idx := faceData, pc.m.Indices
+			scenesculpt.ParallelChunks(pc.tris, func(lo, hi int) {
+				for t := lo; t < hi; t++ {
+					face(out[t*faceBytes:(t+1)*faceBytes], uint32(base), [3]uint32{idx[3*t], idx[3*t+1], idx[3*t+2]}, pc.flip)
+				}
+			})
+		} else {
+			for t, tri := range plyTriangles(pc.m) {
+				face(faceData[t*faceBytes:(t+1)*faceBytes], uint32(base), tri, pc.flip)
+			}
+		}
+		faceData = faceData[pc.tris*faceBytes:]
+		base += len(pc.m.Positions)
+	}
+	return data, faces, nil
 }
 
 // plyColors returns p's linear vertex colours, nil when it has none.
@@ -172,6 +264,21 @@ func plyBase(m scenemodel.Material) math3d.Vec4 {
 		c.W = 1
 	}
 	return c
+}
+
+// plyTriangleCount is how many triangles plyTriangles returns, and whether those are all m has.
+func plyTriangleCount(m render3d.Mesh) (n int, all bool) {
+	if len(m.Indices) < 3 {
+		return len(m.Positions) / 3, true
+	}
+	whole := len(m.Indices) / 3
+	verts := uint32(len(m.Positions))
+	for t := range whole {
+		if i := m.Indices[3*t : 3*t+3]; i[0] < verts && i[1] < verts && i[2] < verts {
+			n++
+		}
+	}
+	return n, n == whole
 }
 
 // plyTriangles returns m's triangles as vertex indices, dropping those that name a vertex past it.

@@ -51,12 +51,16 @@ func markCubeEdges(m edgemarks.Mark) []edgemarks.Edge {
 
 func subdivMarked(t *testing.T, scheme SubdivScheme, levels int, marks []edgemarks.Edge) (render3d.Mesh, SubdivReport, []edgemarks.Edge) {
 	t.Helper()
-	opts := SubdivOptions{Scheme: scheme, Levels: levels, CreaseAngleDeg: 180, Marks: marks}
+	// On the limit surface a semi-sharp crease has run out at every level; before it, Catmull-Clark's first levels are still fully sharp.
+	opts := SubdivOptions{Scheme: scheme, Levels: levels, CreaseAngleDeg: 180, Marks: marks, Limit: scheme == SubdivCatmull}
 	if err := opts.Normalize(); err != nil {
 		t.Fatal(err)
 	}
 	sm := authorseamrepair.NewSeamMesh(markCube(), nil, nil)
-	rep, out := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()), nil)
+	rep, out, err := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	m, _, _ := sm.ToMesh()
 	return m, rep, out
 }
@@ -130,7 +134,7 @@ func TestSubdivMarksDeterministic(t *testing.T) {
 
 func TestSubdivWithoutMarksUnchanged(t *testing.T) {
 	// A crease from -crease-angle is a crease of 1, so marking the same edges with crease 1 must give the same surface.
-	opts := SubdivOptions{Scheme: SubdivCatmull, Levels: 2, CreaseAngleDeg: 30}
+	opts := SubdivOptions{Scheme: SubdivCatmull, Levels: 2, CreaseAngleDeg: 30, Limit: true}
 	byAngle, _, err := SubdivMesh(markCube(), opts)
 	if err != nil {
 		t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -47,17 +48,19 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		creaseAngle      float64
 		smoothIters      int
 		pinBoundaries    bool
+		limit            bool
 		recomputeNormals bool
 		pokeOffset       float64
 		asJSON           bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-subdiv.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&schemeStr, "scheme", string(authormeshdecimate.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre)")
+	fs.StringVar(&schemeStr, "scheme", string(authormeshdecimate.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (Catmull-Clark on the polygons of an .obj or .ply, or on quads found in the triangles), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre)")
 	fs.IntVar(&levels, "levels", authormeshdecimate.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", authormeshdecimate.MaxSubdivLevels))
 	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders")
+	fs.BoolVar(&limit, "limit", true, "place the vertices of -scheme catmull on the limit surface, the one endless subdivision reaches, so the shape and size are the same at every level; false leaves them where the last level puts them, a little outside it")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", true, "recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices")
 	fs.Float64Var(&pokeOffset, "poke-offset", 0, "move each centre -scheme poke adds along its face normal by `metres` (negative pushes it in)")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
@@ -82,6 +85,11 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if math.IsNaN(pokeOffset) || math.IsInf(pokeOffset, 0) {
 			return clicore.Usagef("-poke-offset must be finite, got %v", pokeOffset)
+		}
+		limitSet := false
+		fs.Visit(func(f *flag.Flag) { limitSet = limitSet || f.Name == "limit" })
+		if limitSet && limit && scheme != authormeshdecimate.SubdivCatmull {
+			return clicore.Usagef("-limit needs -scheme catmull")
 		}
 		if pokeOffset != 0 && scheme != authormeshdecimate.SubdivPoke {
 			return clicore.Usagef("-poke-offset needs -scheme poke")
@@ -120,6 +128,10 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		var polygons *authormeshdecimate.PolygonEdges
+		if scheme == authormeshdecimate.SubdivCatmull {
+			polygons = filePolygons(inPath)
+		}
 		rep, outMarks, err := authormeshdecimate.SubdivBuiltMarks(sc.Built, authormeshdecimate.SubdivOptions{
 			Scheme:           scheme,
 			Levels:           levels,
@@ -127,6 +139,8 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			SmoothIterations: smoothIters,
 			Marks:            marks,
 			PinBoundaries:    pinBoundaries,
+			Limit:            limit && scheme == authormeshdecimate.SubdivCatmull,
+			Polygons:         polygons,
 			KeepNormals:      !recomputeNormals,
 			PokeOffset:       pokeOffset,
 		})
@@ -191,4 +205,22 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// filePolygons is the edges of the polygons of the .obj or .ply file at path, which loading it splits into triangles; nil for any other file.
+func filePolygons(path string) *authormeshdecimate.PolygonEdges {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".obj", ".ply":
+	default:
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	f, ok := polymesh.ReadFaces(path, data)
+	if !ok {
+		return nil
+	}
+	return authormeshdecimate.NewPolygonEdges(f.Positions, f.Offsets, f.Corners)
 }

@@ -43,18 +43,15 @@ func (s *Surface) fvarLevels(in []float64, dim int, mode FVarMode) ([]*level, []
 		l.fv[c] = values[v][i]
 	}
 	l.nv = len(owner)
-	index := map[[2]int32]int32{}
+	index := newEdgeTable(len(l.fv) / 2)
 	l.fe = make([]int32, len(l.fv))
 	meshEdge := []int32{}
 	for f := range l.numFaces() {
 		first, n := l.fo[f], l.fo[f+1]-l.fo[f]
 		for k := range n {
 			a, b := l.fv[first+k], l.fv[first+(k+1)%n]
-			key := [2]int32{min(a, b), max(a, b)}
-			e, ok := index[key]
+			e, ok := index.add(a, b, int32(len(l.ev)))
 			if !ok {
-				e = int32(len(l.ev))
-				index[key] = e
 				l.ev = append(l.ev, [2]int32{a, b})
 				meshEdge = append(meshEdge, mesh.fe[first+k])
 			}

@@ -4688,12 +4688,13 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels levels` | `1` | subdivision levels (1-4) |
+| `-levels levels` | `1` | subdivision levels (1-6) |
+| `-limit` | `true` | place the vertices of -scheme catmull on the limit surface, the one endless subdivision reaches, so the shape and size are the same at every level; false leaves them where the last level puts them, a little outside it |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-subdiv.glb) |
 | `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
 | `-poke-offset metres` |  | move each centre -scheme poke adds along its face normal by metres (negative pushes it in) |
 | `-recalc-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
-| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre) |
+| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (Catmull-Clark on the polygons of an .obj or .ply, or on quads found in the triangles), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
 ## kiln multires

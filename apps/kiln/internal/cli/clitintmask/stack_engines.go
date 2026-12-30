@@ -471,6 +471,7 @@ func catmullClarkStepOptions(s *sceneclothstack.CatmullClarkStep) (authormeshdec
 		Levels:           s.Levels,
 		CreaseAngleDeg:   orFloat(s.CreaseAngle, authormeshdecimate.DefaultSubdivCreaseAngleDeg),
 		SmoothIterations: s.Smooth,
+		Limit:            orBool(s.Limit, true),
 	}
 	if o.Levels == 0 {
 		o.Levels = authormeshdecimate.DefaultSubdivLevels

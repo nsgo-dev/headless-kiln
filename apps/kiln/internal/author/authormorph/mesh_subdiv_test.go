@@ -380,7 +380,7 @@ func TestSubdivValidationErrors(t *testing.T) {
 	cube := makeUVCubeMesh()
 	cases := []authormeshdecimate.SubdivOptions{
 		{Scheme: "bogus", Levels: 1, CreaseAngleDeg: 180},
-		{Scheme: authormeshdecimate.SubdivLoop, Levels: 5, CreaseAngleDeg: 180},
+		{Scheme: authormeshdecimate.SubdivLoop, Levels: authormeshdecimate.MaxSubdivLevels + 1, CreaseAngleDeg: 180},
 		{Scheme: authormeshdecimate.SubdivLoop, Levels: 1, CreaseAngleDeg: 200},
 		{Scheme: authormeshdecimate.SubdivLoop, Levels: 1, CreaseAngleDeg: 180, SmoothIterations: -1},
 	}

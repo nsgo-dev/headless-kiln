@@ -1847,7 +1847,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					Smooth: smooth,
 				})
 				if err != nil {
-					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use levels in 1..4")
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use levels in 1..6")
 					return false
 				}
 				items[i].Mesh = res

@@ -34,6 +34,13 @@ type Options struct {
 	Bilinear bool
 	// SharpCorners makes a boundary vertex with a single face an infinitely sharp corner (OpenSubdiv's VTX_BOUNDARY_EDGE_AND_CORNER) rather than a smooth one.
 	SharpCorners bool
+	// PinBoundaries keeps the vertices of boundary and non-manifold edges where they are.
+	PinBoundaries bool
+}
+
+// Sharpness is the sharpness of an edge or vertex of crease c from 0 to 1 as Blender gives it to OpenSubdiv: 10c², infinite at full crease.
+func Sharpness(c float64) float64 {
+	return Infinite * c * c
 }
 
 // FVarMode is how face-varying data, such as UV maps, is interpolated, by OpenSubdiv's names for its face-varying linear interpolation options.
@@ -112,15 +119,12 @@ func baseLevel(m Mesh, o Options) (*level, error) {
 	if len(l.fo) == 0 {
 		l.fo = []int32{0}
 	}
-	index := map[[2]int32]int32{}
-	key := func(a, b int32) [2]int32 { return [2]int32{min(a, b), max(a, b)} }
+	index := newEdgeTable(max(len(m.Edges), len(m.CornerVerts)/2))
 	for _, e := range m.Edges {
 		if e[0] < 0 || e[1] < 0 || int(e[0]) >= m.NumVerts || int(e[1]) >= m.NumVerts {
 			return nil, errors.New("an edge names a vertex the mesh lacks")
 		}
-		if _, ok := index[key(e[0], e[1])]; !ok {
-			index[key(e[0], e[1])] = int32(len(l.ev))
-		}
+		index.add(e[0], e[1], int32(len(l.ev)))
 		l.ev = append(l.ev, e)
 	}
 	l.fe = make([]int32, len(l.fv))
@@ -134,10 +138,8 @@ func baseLevel(m Mesh, o Options) (*level, error) {
 			if a < 0 || b < 0 || int(a) >= m.NumVerts || int(b) >= m.NumVerts {
 				return nil, errors.New("a face names a vertex the mesh lacks")
 			}
-			e, ok := index[key(a, b)]
+			e, ok := index.add(a, b, int32(len(l.ev)))
 			if !ok {
-				e = int32(len(l.ev))
-				index[key(a, b)] = e
 				l.ev = append(l.ev, [2]int32{a, b})
 			}
 			l.fe[first+k] = e
@@ -158,6 +160,13 @@ func baseLevel(m Mesh, o Options) (*level, error) {
 	for v := range l.nv {
 		if o.SharpCorners && len(l.vertFaces(v)) == 1 && len(l.vertEdges(v)) == 2 {
 			l.vs[v] = Infinite
+		}
+	}
+	if o.PinBoundaries {
+		for e, p := range l.ev {
+			if len(l.edgeFaces(e)) != 2 {
+				l.vs[p[0]], l.vs[p[1]] = Infinite, Infinite
+			}
 		}
 	}
 	l.edgeBase = make([]int32, len(l.ev))
