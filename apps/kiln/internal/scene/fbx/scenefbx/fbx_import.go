@@ -100,8 +100,10 @@ type fbxGraph struct {
 	// morphed lists, per drawable with morph targets, the BlendShapeChannel of each target and its default weight.
 	morphed  []fbxMorphed
 	textures map[int64]*scenemodel.Texture
-	nextID   uint32
-	dropped  map[string]bool
+	// packed holds the metallic-roughness maps made of a metallic and a roughness map each.
+	packed  map[[2]*scenemodel.Texture]*scenemodel.Texture
+	nextID  uint32
+	dropped map[string]bool
 }
 
 type fbxEdge struct {

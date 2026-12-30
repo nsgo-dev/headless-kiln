@@ -15,13 +15,14 @@ func WrittenMaps(format, usdMaterial string) func(m *scenemodel.Material) []**sc
 	return func(m *scenemodel.Material) []**scenemodel.Texture {
 		fields := []**scenemodel.Texture{&m.BaseColorTexture, &m.NormalTexture, &m.EmissiveTexture}
 		switch format {
-		case "fbx":
-			fields = append(fields, &m.RoughnessTexture)
-		case "usda", "usdz":
+		case "fbx", "usda", "usdz":
 			if decoded(m.MetallicRoughnessTexture) {
 				fields = append(fields, &m.MetallicRoughnessTexture)
 			} else {
 				fields = append(fields, &m.RoughnessTexture)
+			}
+			if format == "fbx" {
+				break
 			}
 			if usdMaterial != sceneexportmtlx.USDMaterialMaterialX {
 				fields = append(fields, &m.OcclusionTexture)

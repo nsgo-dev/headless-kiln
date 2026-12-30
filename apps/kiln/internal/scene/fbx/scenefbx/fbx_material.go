@@ -7,11 +7,13 @@ import (
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
 	"io/fs"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -25,8 +27,8 @@ import (
 //   - base colour is DiffuseColor × DiffuseFactor, multiplied by the DiffuseColor map where there is one, as glTF multiplies a texture by its factor;
 //   - alpha is Opacity, else 1 − TransparencyFactor × the brightest channel of TransparentColor; below 1 the material blends;
 //   - emissive is EmissiveColor × EmissiveFactor, white under an emissive map whose colour is black;
-//   - roughness is 1 − √ShininessExponent / 10 for Phong (shininess 0 to 100), 1 for Lambert, or the ShininessExponent map read as roughness, as Kiln writes it;
-//   - metallic is ReflectionFactor where ReflectionColor is not black, else 0;
+//   - roughness is 1 − √ShininessExponent / 10 for Phong (shininess 0 to 100), 1 for Lambert, or Roughness, or the map of either read as roughness, as Kiln writes it;
+//   - metallic is ReflectionFactor where ReflectionColor is not black, else 0, or Metallic, or the map of either;
 //   - the NormalMap map is the normal map, BumpFactor its scale; a Bump height map and the remaining slots are reported and left out.
 //
 // The second result is where the file reads each map (placed).
@@ -71,10 +73,19 @@ func (g *fbxGraph) Material(id int64) (scenemodel.Material, []sceneuvsets.Placed
 	if rc := color("ReflectionColor", "", [3]float64{}); rc != ([3]float64{}) {
 		m.Metallic = float32(scenecore1.Clamp01(g.num(o, "ReflectionFactor", 0)))
 	}
+	// Kiln writes the two under their own names too, as do the exporters of physically based materials.
+	if g.Has(o, "Roughness") {
+		m.Roughness = float32(scenecore1.Clamp01(g.num(o, "Roughness", 1)))
+	}
+	if g.Has(o, "Metallic") {
+		m.Metallic = float32(scenecore1.Clamp01(g.num(o, "Metallic", 0)))
+	}
 	if bf := g.num(o, "BumpFactor", 1); bf > 0 {
 		m.NormalScale = float32(bf)
 	}
 	var at []sceneuvsets.Placed
+	var metal *scenemodel.Texture
+	var metalAt sceneuvsets.Placed
 	for _, e := range g.children[id] {
 		to := g.objects[e.id]
 		if to == nil || to.Name != "Texture" || e.prop == "" {
@@ -100,18 +111,85 @@ func (g *fbxGraph) Material(id int64) (scenemodel.Material, []sceneuvsets.Placed
 		case "ShininessExponent":
 			m.RoughnessTexture = tex
 			at = append(at, g.placed(e.id, sceneuvsets.MetallicRoughness))
-		case "specular_roughness": // Kiln writes it beside ShininessExponent
+		case "Roughness": // Kiln writes it beside ShininessExponent
 			if m.RoughnessTexture == nil {
 				m.RoughnessTexture = tex
 				at = append(at, g.placed(e.id, sceneuvsets.MetallicRoughness))
 			}
+		case "Metallic", "ReflectionFactor":
+			if metal != nil {
+				continue
+			}
+			if e.prop == "ReflectionFactor" && color("ReflectionColor", "", [3]float64{}) == ([3]float64{}) {
+				g.Drop("texture_slot", name, "the ReflectionFactor map of a black ReflectionColor is left out")
+				continue
+			}
+			metal, metalAt = tex, g.placed(e.id, sceneuvsets.MetallicRoughness)
 		case "Bump":
 			g.Drop("bump_map", name, "a Bump height map is left out; glTF takes a normal map")
 		default:
 			g.Drop("texture_slot", name, fmt.Sprintf("the %s map is left out", e.prop))
 		}
 	}
+	if metal != nil {
+		at = g.packMetallic(&m, metal, metalAt, at)
+	}
 	return m, at
+}
+
+// packMetallic gives m, whose roughness map is read, the metallic map metal beside it in one image, as glTF holds the two, and returns at with where that is read. Two maps read at different places cannot share one: metal is then left out for its mean, reported.
+func (g *fbxGraph) packMetallic(m *scenemodel.Material, metal *scenemodel.Texture, metalAt sceneuvsets.Placed, at []sceneuvsets.Placed) []sceneuvsets.Placed {
+	rough := m.RoughnessTexture
+	i := slices.IndexFunc(at, func(p sceneuvsets.Placed) bool { return p.Map == sceneuvsets.MetallicRoughness })
+	if i >= 0 && at[i] != metalAt {
+		g.Drop("texture_slot", m.Name, "the metallic map is not read where the roughness map is and is left out for its mean")
+		sum, b := 0.0, metal.Image.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				sum += float64(greyAt(metal.Image, x, y)) / 255
+			}
+		}
+		m.Metallic = float32(sum / float64(max(1, b.Dx()*b.Dy())))
+		return at
+	}
+	if i < 0 {
+		at = append(at, metalAt)
+	}
+	m.Metallic, m.RoughnessTexture = 1, nil
+	key := [2]*scenemodel.Texture{metal, rough}
+	if t, ok := g.packed[key]; ok {
+		m.MetallicRoughnessTexture = t
+		return at
+	}
+	size, mb := metal.Image.Bounds().Size(), metal.Image.Bounds()
+	var rb image.Rectangle
+	if rough != nil {
+		rb = rough.Image.Bounds()
+		size = image.Pt(max(size.X, rb.Dx()), max(size.Y, rb.Dy()))
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, size.X, size.Y))
+	for y := range size.Y {
+		for x := range size.X {
+			c := color.NRGBA{R: 255, G: 255, B: greyAt(metal.Image, mb.Min.X+x*mb.Dx()/size.X, mb.Min.Y+y*mb.Dy()/size.Y), A: 255}
+			if rough != nil {
+				c.G = greyAt(rough.Image, rb.Min.X+x*rb.Dx()/size.X, rb.Min.Y+y*rb.Dy()/size.Y)
+			}
+			img.SetNRGBA(x, y, c)
+		}
+	}
+	t := &scenemodel.Texture{Name: metal.Name, Image: img, Sampler: metal.Sampler, Mipmaps: true}
+	if g.packed == nil {
+		g.packed = map[[2]*scenemodel.Texture]*scenemodel.Texture{}
+	}
+	g.packed[key], m.MetallicRoughnessTexture = t, t
+	return at
+}
+
+func greyAt(img image.Image, x, y int) uint8 {
+	if g, ok := img.(*image.Gray); ok {
+		return g.GrayAt(x, y).Y
+	}
+	return color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y
 }
 
 // placed returns where Texture id reads map s: the UV set it names, and its Scaling, Rotation about the axis across the image, and Translation, applied to the coordinates in that order.

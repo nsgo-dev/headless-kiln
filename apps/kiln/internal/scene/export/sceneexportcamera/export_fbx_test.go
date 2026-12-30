@@ -3,8 +3,11 @@ package sceneexportcamera
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -398,8 +401,8 @@ func TestEncodeFBXStandardSurface(t *testing.T) {
 			slots[l.prop] = true
 		}
 	}
-	if !slots["ShininessExponent"] || !slots["specular_roughness"] {
-		t.Errorf("the roughness map is on %v, want ShininessExponent and specular_roughness", slots)
+	if !slots["ShininessExponent"] || !slots["Roughness"] {
+		t.Errorf("the roughness map is on %v, want ShininessExponent and Roughness", slots)
 	}
 	_, _, rep, err := scenefbx.ReadFBX(data, nil, "")
 	if err != nil {
@@ -407,6 +410,72 @@ func TestEncodeFBXStandardSurface(t *testing.T) {
 	}
 	for _, x := range rep.Dropped {
 		t.Errorf("reading it back leaves out %+v", x)
+	}
+}
+
+// FBX has no slot for a metallic-roughness map, so it goes in as a grey map per channel, multiplied by the factors, and reads back as one; a channel of one value is written as that value.
+func TestEncodeFBXSplitsMetallicRoughness(t *testing.T) {
+	packed := func(px ...color.NRGBA) *scenemodel.Texture {
+		tex := solidTexture("mr")
+		img := image.NewNRGBA(image.Rect(0, 0, len(px), 1))
+		for i, c := range px {
+			img.SetNRGBA(i, 0, c)
+		}
+		tex.Image = img
+		return tex
+	}
+	for name, tc := range map[string]struct {
+		tex                 *scenemodel.Texture
+		metallic, roughness float32
+		slots               string
+		// What reads back: the factors, and the two pixels where a map is left.
+		backM, backR float32
+		px           []color.NRGBA
+	}{
+		"both":           {packed(color.NRGBA{R: 9, G: 100, B: 200, A: 255}, color.NRGBA{G: 50, B: 0, A: 255}), 0.5, 1, "Metallic ReflectionFactor Roughness ShininessExponent", 1, 1, []color.NRGBA{{R: 255, G: 100, B: 100, A: 255}, {R: 255, G: 50, B: 0, A: 255}}},
+		"plain metallic": {packed(color.NRGBA{G: 100, B: 51, A: 255}, color.NRGBA{G: 50, B: 51, A: 255}), 1, 0.5, "Roughness ShininessExponent", 0.2, 1, nil},
+		"plain":          {packed(color.NRGBA{G: 51, B: 0, A: 255}, color.NRGBA{G: 51, B: 0, A: 255}), 1, 1, "", 0, 0.2, nil},
+		"not metal":      {packed(color.NRGBA{G: 100, B: 10, A: 255}, color.NRGBA{G: 100, B: 20, A: 255}), 0, 1, "", 0, 100.0 / 255, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := fbxCubeScene(t)
+			mat := &b.Drawables[0].Parts[0].Material
+			mat.BaseColorTexture, mat.MetallicRoughnessTexture, mat.Metallic, mat.Roughness = nil, tc.tex, tc.metallic, tc.roughness
+			data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := parseFBXDoc(t, data)
+			var slots []string
+			for _, x := range d.Of("Texture", "") {
+				for _, l := range d.parents[x.Props[0].(int64)] {
+					slots = append(slots, l.prop)
+				}
+			}
+			slices.Sort(slots)
+			if got := strings.Join(slots, " "); got != tc.slots {
+				t.Errorf("maps on %q, want %q", got, tc.slots)
+			}
+			back, _, rep, err := scenefbx.ReadFBX(data, nil, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rep.Dropped) > 0 {
+				t.Errorf("reading it back leaves out %+v", rep.Dropped)
+			}
+			m := back.Drawables[0].Parts[0].Material
+			if math.Abs(float64(m.Metallic-tc.backM)) > 1e-5 || math.Abs(float64(m.Roughness-tc.backR)) > 1e-5 {
+				t.Errorf("metallic %v and roughness %v read back, want %v and %v", m.Metallic, m.Roughness, tc.backM, tc.backR)
+			}
+			if (m.MetallicRoughnessTexture != nil) != (tc.px != nil) {
+				t.Fatalf("a packed map reads back: %v", m.MetallicRoughnessTexture != nil)
+			}
+			for i, want := range tc.px {
+				if got := m.MetallicRoughnessTexture.Image.At(i, 0); got != color.Color(want) {
+					t.Errorf("pixel %d = %v, want %v", i, got, want)
+				}
+			}
+		})
 	}
 }
 
