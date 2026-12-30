@@ -3,6 +3,7 @@ package gnvolume
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -41,7 +42,8 @@ func dense(g *gn.Grid) (*blendvol.Grid, error) {
 	if err := blendvol.CheckVoxels(out.Size); err != nil {
 		return nil, err
 	}
-	out.Values = make([]float32, out.Size[0]*out.Size[1]*out.Size[2])
+	// The gaps between the leaves and tiles hold the background too, which is above 0 for an SDF grid.
+	out.Values = slices.Repeat([]float32{out.Outside}, out.Size[0]*out.Size[1]*out.Size[2])
 	set := func(c [3]int32, v float64) {
 		i, j, k := int(c[0])-out.Min[0], int(c[1])-out.Min[1], int(c[2])-out.Min[2]
 		out.Values[(k*out.Size[1]+j)*out.Size[0]+i] = float32(v)
@@ -174,13 +176,19 @@ func meshOf(ms []*blend.Mesh) *gn.Mesh {
 	return out
 }
 
-// surfaceOf is the surface of float grid g at iso, in its object space.
+// surfaceOf is the surface of float grid g at iso, in its object space, facing its lower values, or its higher ones for an SDF grid, which is negative inside.
 func surfaceOf(g *gn.Grid, iso float32) (*blend.Mesh, error) {
 	d, err := dense(g)
 	if err != nil {
 		return nil, err
 	}
-	return d.Surface(iso, blend.Mat4(g.Transform)), nil
+	m := d.Surface(iso, blend.Mat4(g.Transform))
+	if g.LevelSet {
+		for f := range m.Faces() {
+			slices.Reverse(m.CornerVerts[m.FaceOffsets[f]+1 : m.FaceOffsets[f+1]])
+		}
+	}
+	return m, nil
 }
 
 // adaptivity reads the Adaptivity input, which only 0 is evaluated for.
@@ -195,7 +203,7 @@ func adaptivity(x *gn.Exec) error {
 	return nil
 }
 
-// gridToMesh is the surface where the float grid crosses Threshold, a voxel at it counting as inside: a vertex in each cell between eight voxel centres the surface passes through, at the mean of the points where it crosses the cell's edges, and a quad across each pair of neighbouring voxels on either side, facing out. Every face is flat.
+// gridToMesh is the surface where the float grid crosses Threshold, a voxel at it counting as inside: a vertex in each cell between eight voxel centres the surface passes through, at the mean of the points where it crosses the cell's edges, and a quad across each pair of neighbouring voxels on either side, facing out: away from the higher values of a density and from the lower ones of an SDF grid. Every face is flat.
 func gridToMesh(x *gn.Exec) error {
 	g, err := grid(x, "Grid")
 	if err != nil {
@@ -220,7 +228,7 @@ func gridToMesh(x *gn.Exec) error {
 	return nil
 }
 
-// volumeToMesh meshes every float grid of the volume as Grid to Mesh does, one after another: on the grid itself, or resampled at Voxel Size, or at the largest extent of its active voxels over Voxel Amount.
+// volumeToMesh meshes every float grid of the volume as Grid to Mesh does, one after another: on the grid itself, or resampled at Voxel Size, or at the largest extent of its active voxels over Voxel Amount. The resampled grid is no SDF grid, so its surface faces its lower values whatever the grid was, as in Blender.
 func volumeToMesh(x *gn.Exec) error {
 	geo, err := x.Geometry("Volume")
 	if err != nil {
