@@ -147,7 +147,7 @@ func TestPaletteLock(t *testing.T) {
 	dir := t.TempDir()
 	writeSrc(t, dir, "style.hex", "1a1c2c\n5d275d\nb13e53\n")
 	writeSrc(t, dir, "other.hex", "ffffff\n")
-	box := writeSrc(t, dir, "box.cad.yaml", "version: 1\nmaterials:\n  - {name: paint, color: '#5d275d'}\nparts:\n  - {name: box, primitive: box, size: [1, 1, 1], material: paint}\n")
+	box := writeSrc(t, dir, "box.cad.yaml", "version: 1\nmaterials:\n  - {name: paint, color: '#5d275d'}\nparts:\n  - {name: box, primitive: box, size: [1, 1, 1], material: paint}\nedges: false\n")
 	asm := writeSrc(t, dir, "kit.assembly.yaml", "version: 1\npalette: style.hex\nmaterials:\n  m: {preset: stone, color: '#1a1c2c'}\nparts:\n  - {id: box, cad: box.cad.yaml, material: m}\n")
 	off := writeSrc(t, dir, "off.assembly.yaml", "version: 1\npalette: style.hex\nmaterials:\n  m: {preset: stone, color: '#b04050'}\nparts:\n  - {id: box, cad: box.cad.yaml, material: m}\n")
 

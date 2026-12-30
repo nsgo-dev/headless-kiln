@@ -364,7 +364,7 @@ func TestCheckColliders(t *testing.T) {
 	code, stdout, _ := clitest1.RunCapture(t, "check", good, "-json")
 	var doc cliassemble3.CheckResult
 	clitest1.DecodeOne(t, stdout, &doc)
-	if code != clicore.ExitOK || doc.Collision == nil || doc.Collision.Coverage < 0.999 || doc.Collision.ExcessVolume != 0 || len(doc.Diagnostics) != 0 {
+	if code != clicore.ExitOK || doc.Collision == nil || doc.Collision.Coverage < 0.999 || doc.Collision.ExcessVolume != 0 || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeEdgesSharp {
 		t.Fatalf("decomposed bracket: exit %d, collision %+v, diagnostics %v", code, doc.Collision, doc.Diagnostics)
 	}
 	if code, stdout, _ := clitest1.RunCapture(t, "check", plain); code != clicore.ExitOK || strings.Contains(stdout, "collision") {
@@ -409,7 +409,10 @@ func TestCheckColliders(t *testing.T) {
 			clitest1.DecodeOne(t, stdout, &doc)
 			var codes []string
 			for _, d := range doc.Diagnostics {
-				codes = append(codes, d.Code)
+				// The bracket's bare edges get a hint of their own.
+				if d.Code != diag.CodeEdgesSharp {
+					codes = append(codes, d.Code)
+				}
 			}
 			if code != tc.code || strings.Join(codes, ",") != strings.Join(tc.want, ",") {
 				t.Errorf("exit %d, codes %v; want exit %d, codes %v\n%s", code, codes, tc.code, tc.want, stdout)
