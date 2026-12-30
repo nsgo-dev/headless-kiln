@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -360,6 +361,52 @@ func TestEncodeFBXEmbedsMapsAndScalesUnits(t *testing.T) {
 	}
 	if _, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{Up: "z"}); err == nil {
 		t.Error("Up z: no error, want FBX to refuse anything but Y up")
+	}
+}
+
+// A reader that takes metallic and opacity from the shader alone, as Blender 5's does, finds them through the material's Implementation and its BindingTable.
+func TestEncodeFBXStandardSurface(t *testing.T) {
+	b := fbxCubeScene(t)
+	mat := &b.Drawables[0].Parts[0].Material
+	mat.Metallic, mat.Roughness, mat.BaseColor.W, mat.RoughnessTexture = 0.4, 0.35, 0.6, solidTexture("rough")
+	data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := parseFBXDoc(t, data)
+	m, impl, table := d.Of("Material", "")[0], d.Of("Implementation", "")[0], d.Of("BindingTable", "")[0]
+	id := impl.Props[0].(int64)
+	for _, child := range []*scenefbx.FbxNode{m, table} {
+		if !slices.Contains(d.parents[child.Props[0].(int64)], fbxLink{parent: id}) {
+			t.Errorf("%s is not connected to the Implementation", child.Name)
+		}
+	}
+	bound := map[string]string{}
+	for _, e := range table.Children {
+		if e.Name == "Entry" {
+			bound[e.Props[2].(string)] = e.Props[0].(string)
+		}
+	}
+	for param, want := range map[string]float64{"metalness": 0.4, "specular_roughness": 0.35, "opacity": 0.6} {
+		if got := fbxProp70(m, bound[param]); len(got) != 1 || math.Abs(got[0].(float64)-want) > 1e-6 {
+			t.Errorf("%s is bound to %q, which holds %v, want %v", param, bound[param], got, want)
+		}
+	}
+	slots := map[string]bool{}
+	for _, x := range d.Of("Texture", "") {
+		for _, l := range d.parents[x.Props[0].(int64)] {
+			slots[l.prop] = true
+		}
+	}
+	if !slots["ShininessExponent"] || !slots["specular_roughness"] {
+		t.Errorf("the roughness map is on %v, want ShininessExponent and specular_roughness", slots)
+	}
+	_, _, rep, err := scenefbx.ReadFBX(data, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range rep.Dropped {
+		t.Errorf("reading it back leaves out %+v", x)
 	}
 }
 
