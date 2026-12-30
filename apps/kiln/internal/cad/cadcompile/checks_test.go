@@ -184,6 +184,28 @@ parts:
 	if n, about := count(false); n != 2 {
 		t.Errorf("critique: %d warnings, want the rivet and the stray part:\n%s", n, about)
 	}
+	// A lid that holds a knob still hangs over the jar it does not touch, and a gap between two parts of one body is only noted.
+	asm = mustCompile(t, `version: 1
+units: mm
+parts:
+  - {name: jar, primitive: box, size: [40, 20, 40]}
+  - {name: foot, primitive: box, size: [30, 4, 30], pos: [0, -11, 0]}
+  - {name: lid, primitive: box, size: [40, 4, 40], pos: [0, 13, 0]}
+  - {name: knob, primitive: sphere, radius: 4, pos: [0, 17, 0]}
+`)
+	if n, about := count(true); n != 1 || !strings.Contains(about, `"jar" and "lid"`) {
+		t.Errorf("a lid with a knob: %d warnings, want the gap under the lid:\n%s", n, about)
+	}
+	asm = mustCompile(t, `version: 1
+units: mm
+parts:
+  - {name: base, primitive: box, size: [40, 4, 40]}
+  - {name: left, primitive: box, size: [4, 20, 4], pos: [-2.5, 10, 0]}
+  - {name: right, primitive: box, size: [4, 20, 4], pos: [2.5, 10, 0]}
+`)
+	if n, about := count(true); n != 0 {
+		t.Errorf("two posts of one base: %d warnings:\n%s", n, about)
+	}
 }
 
 // TestThreadLeavesNoSliver measures the triangles of ISO threads as written, in single precision: none may have an edge or an area a mesh check counts as none, and the thread stays closed and keeps its volume within a thousandth of the thread's own.

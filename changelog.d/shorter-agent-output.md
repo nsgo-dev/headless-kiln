@@ -10,7 +10,7 @@
 - Group findings of one kind under one explanation, errors first, and count notes instead of printing them (#NUM by @houko)
 - Show examples, the usual flags and the names of the rest in `-h` of commands with a long help (#NUM by @houko)
 - Start `kiln spec <format>` with an example and the names of its keys; `-full` prints the whole reference (#NUM by @houko)
-- Stop `kiln check` warning about CAD parts sunk into each other and near-gaps of parts that are held elsewhere (#NUM by @houko)
+- Stop `kiln check` warning about CAD parts sunk into each other and near-gaps between parts of one connected body (#NUM by @houko)
 - Note rather than warn about sculpt detail finer than the mesh when a normal map is baked (#NUM by @houko)
 
 ### Fixed
