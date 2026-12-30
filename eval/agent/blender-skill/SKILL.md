@@ -181,7 +181,7 @@ bk.preview_clip("walk.png", "walk", view="right")
 
 `bk.load(path)` reads .glb, .gltf, .obj, .stl, .ply, .fbx, .usda, .usdz and .blend. Print `[(o.name, o.type) for o in bpy.data.objects]`, `bk.check()` and `bpy.data.actions` before touching anything.
 
-- Without `bk.load`, call `bpy.ops.import_scene.gltf(filepath=p, disable_bone_shape=True)`: by default the importer adds an `Icosphere` mesh as the bones' shape, which then ends up in counts, renders and exports. For an .fbx, `import_scene.fbx` keeps the metalness that `wm.fbx_import` loses when another program wrote the file.
+- Without `bk.load`, call `bpy.ops.import_scene.gltf(filepath=p, disable_bone_shape=True)`: by default the importer adds an `Icosphere` mesh as the bones' shape, which then ends up in counts, renders and exports. It also leaves an animated model posed by its clip, which changes its measured size; `bk.load` puts it back to rest. For an .fbx, `import_scene.fbx` keeps the metalness that `wm.fbx_import` loses when another program wrote the file.
 - An .obj or .stl has no units and no up axis: read its size, then `bpy.ops.wm.obj_import(filepath=p, up_axis="Z", forward_axis="Y", global_scale=0.01)` for centimetres with Z up.
 - An imported .glb is split along UV and normal seams, so topology checks and decimation must weld first; `bk.check`, `bk.repair` and `bk.decimate` do. Apply `decimate` to each mesh with its share of the budget: `target * bk.triangles(o) / total`.
 - A broken scan: `bk.repair(ob, weld=...)` with about a third of an edge length; if edges are still open, `bk.remesh(ob, size / 150, tris=...)` rebuilds the surface.
