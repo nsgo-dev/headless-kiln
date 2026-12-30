@@ -19,6 +19,8 @@ type brep struct {
 	tol    float64
 	normal [][3]float64
 	area   []float64
+	// thin marks the triangles no higher than coordinates are rounded, whose normals are noise.
+	thin []bool
 	// adj[3*t+k] is the triangle across edge k of t, from vertex k to k+1.
 	adj   []int
 	surfs []stepSurface
@@ -73,6 +75,7 @@ func newBrep(o sceneexportsolid.SolidObject, scale float64) (*brep, error) {
 	n := len(o.Tris)
 	b.normal = make([][3]float64, n)
 	b.area = make([]float64, n)
+	b.thin = make([]bool, n)
 	for i, t := range o.Tris {
 		c := scenecore3.Cross3(scenecore3.Sub3(b.p[t[1]], b.p[t[0]]), scenecore3.Sub3(b.p[t[2]], b.p[t[0]]))
 		l := scenesculpt.Norm3(c)
@@ -80,6 +83,11 @@ func newBrep(o sceneexportsolid.SolidObject, scale float64) (*brep, error) {
 		if l > 0 {
 			b.normal[i] = scenesculpt.Scale3(c, 1/l)
 		}
+		longest := 0.0
+		for k := range 3 {
+			longest = max(longest, scenesculpt.Norm3(scenecore3.Sub3(b.p[t[(k+1)%3]], b.p[t[k]])))
+		}
+		b.thin[i] = l <= longest*b.tol/5
 	}
 	b.adj = make([]int, 3*n)
 	half := make(map[[2]int32]int, 3*n)
@@ -168,7 +176,7 @@ func (b *brep) curvedFace(run []int, s *stepSurface) (brepFace, bool) {
 	}
 	out, back := 0, 0
 	for _, t := range run {
-		if b.area[t] == 0 {
+		if b.thin[t] {
 			continue
 		}
 		f.area += b.area[t]
@@ -491,7 +499,7 @@ func (b *brep) traceLoops(run []int, in map[int]bool, cut map[scenecore3.TopoEdg
 	return loops, len(loops) > 0
 }
 
-// planarFaces groups the triangles flat marks into planar faces. A face grows from its largest triangle over neighbours of the same material whose vertices all lie within tol of the seed's plane and whose normals agree; a zero-area triangle joins the first face whose plane holds it, whatever its material. A group whose boundary touches itself at a vertex, or does not have exactly one outer loop, is split back into its triangles.
+// planarFaces groups the triangles flat marks into planar faces. A face grows from its largest triangle over neighbours of the same material whose vertices all lie within tol of the seed's plane and whose normals agree; a thin triangle joins the first face whose plane holds it, whatever its material, and is a face of its own only when none does. A group whose boundary touches itself at a vertex, or does not have exactly one outer loop, is split back into its triangles.
 func (b *brep) planarFaces(flat []bool) ([]brepFace, error) {
 	o := b.o
 	n := len(o.Tris)
@@ -503,6 +511,11 @@ func (b *brep) planarFaces(flat []bool) ([]brepFace, error) {
 	}
 	slices.SortStableFunc(order, func(x, y int) int {
 		switch {
+		case b.thin[x] != b.thin[y]:
+			if b.thin[y] {
+				return -1
+			}
+			return 1
 		case b.area[x] > b.area[y]:
 			return -1
 		case b.area[x] < b.area[y]:
@@ -531,7 +544,7 @@ func (b *brep) planarFaces(flat []bool) ([]brepFace, error) {
 		nrm := b.normal[seed]
 		d := scenecore3.Dot3(nrm, b.p[o.Tris[seed][0]])
 		onPlane := func(t int) bool {
-			if b.area[t] > 0 && (o.Mat[t] != o.Mat[seed] || scenecore3.Dot3(b.normal[t], nrm) < 1-1e-6) {
+			if !b.thin[t] && (o.Mat[t] != o.Mat[seed] || scenecore3.Dot3(b.normal[t], nrm) < 1-1e-6) {
 				return false
 			}
 			for _, v := range o.Tris[t] {
@@ -557,10 +570,10 @@ func (b *brep) planarFaces(flat []bool) ([]brepFace, error) {
 			faces = append(faces, f)
 			continue
 		}
-		// Split the group back into its triangles, each its own face; a zero-area one is left for another face to take.
+		// Split the group back into its triangles, each its own face; a thin one is left for another face to take.
 		kept := group[:0]
 		for _, t := range group {
-			if b.area[t] == 0 {
+			if b.thin[t] && t != seed {
 				region[t] = -1
 				continue
 			}
@@ -625,10 +638,10 @@ func (b *brep) faceLoops(region []int, group []int) (brepFace, bool) {
 		if v != s || len(loop) < 3 {
 			return f, false
 		}
-		// Newell's area about the face normal: positive for the outer loop, negative for a hole.
+		// Newell's area about the face normal, measured from the loop's first vertex so that small loops far from the origin keep their sign: positive for the outer loop, negative for a hole.
 		var a [3]float64
 		for k, v := range loop {
-			a = scenecore1.Add3(a, scenecore3.Cross3(b.p[v], b.p[loop[(k+1)%len(loop)]]))
+			a = scenecore1.Add3(a, scenecore3.Cross3(scenecore3.Sub3(b.p[v], b.p[s]), scenecore3.Sub3(b.p[loop[(k+1)%len(loop)]], b.p[s])))
 		}
 		if scenecore3.Dot3(a, nrm) > 0 {
 			if outer != nil {

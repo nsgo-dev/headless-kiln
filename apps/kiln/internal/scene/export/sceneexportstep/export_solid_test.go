@@ -571,3 +571,39 @@ func TestEncodeSTEPAnalyticFallsBackToFacets(t *testing.T) {
 		})
 	}
 }
+
+// TestEncodeSTEPNeedleTriangles writes boxes with a triangle about as high as float32 rounds along one edge, as a bevel of one segment leaves. It lies on the top and must not become a face, or a panic.
+func TestEncodeSTEPNeedleTriangles(t *testing.T) {
+	for i := range 60 {
+		o := math3d.Vec3{X: float32(i%7) * 0.37, Y: float32(i%5) * 0.71, Z: float32(i%3) * 1.3}
+		at := func(x, y, z float32) math3d.Vec3 {
+			// Turned about Y so that the edge runs along no axis.
+			return math3d.Vec3{X: o.X + 0.8*x + 0.6*z, Y: o.Y + y, Z: o.Z - 0.6*x + 0.8*z}
+		}
+		c := [8]math3d.Vec3{at(0, 0, 0), at(1, 0, 0), at(1, 0, 1), at(0, 0, 1), at(0, 1, 0), at(1, 1, 0), at(1, 1, 1), at(0, 1, 1)}
+		m := at(0.1+float32(i)*0.013, 1, 0)
+		m.Y -= float32(i%4) * 5e-8
+		tris := [][3]math3d.Vec3{
+			{c[0], c[1], c[2]}, {c[0], c[2], c[3]}, // bottom
+			{c[4], c[7], c[6]}, {c[4], c[6], c[5]}, {c[4], c[5], m}, // top, with the needle
+			{c[0], c[4], m}, {c[0], m, c[1]}, {c[1], m, c[5]}, // back, split at m
+			{c[1], c[5], c[6]}, {c[1], c[6], c[2]},
+			{c[2], c[6], c[7]}, {c[2], c[7], c[3]},
+			{c[3], c[7], c[4]}, {c[3], c[4], c[0]},
+		}
+		var pos []math3d.Vec3
+		for _, tr := range tris {
+			pos = append(pos, tr[:]...)
+		}
+		layer, n := scene3d.NewNode("main"), scene3d.NewNode("box")
+		_ = layer.AddChild(n)
+		b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": layer}, Drawables: []*scenemodel.Drawable{{Node: n, Object: "box", Parts: []scenemodel.Part{{Mesh: render3d.Mesh{Positions: pos}, Material: scenemodel.Material{BaseColor: math3d.Vec4{W: 1}}}}}}}
+		data, _, err := EncodeSTEP(b, sceneexportsolid.SolidOptions{Unit: "mm"})
+		if err != nil {
+			t.Fatalf("box %d: %v", i, err)
+		}
+		if _, _, f, holes, solids := stepTopology(t, parseStep(t, data)); f != 6 || holes != 0 || solids != 1 {
+			t.Errorf("box %d: %d faces with %d holes in %d solids, want 6, 0 and 1", i, f, holes, solids)
+		}
+	}
+}
