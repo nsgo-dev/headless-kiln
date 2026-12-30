@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -187,6 +188,25 @@ func TestMSAA(t *testing.T) {
 		t.Error("msaa 4 renders the same pixels as msaa 1; the edges should be blended")
 	}
 	assertGolden(t, "msaa4", img)
+}
+
+// TestMSAAOfModelFile checks that a model file, which has no environment to choose an antialiasing, renders with 4 samples unless told otherwise.
+func TestMSAAOfModelFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "basic.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := buildScene(t, data, "basic.scene.yaml")
+	for _, n := range b.Objects {
+		n.AddTag(scenecore8.ModelFileTag)
+		break
+	}
+	for msaa, want := range map[int]int{0: 4, 1: 1} {
+		s := newSession(t, b, rendercore.Options{W: 16, H: 9, MSAA: msaa})
+		if got := s.Options().MSAA; got != want {
+			t.Errorf("-msaa %d: %d samples, want %d", msaa, got, want)
+		}
+	}
 }
 
 // TestMSAAFromScene checks that MSAA 0 follows the scene's environment.antialiasing.

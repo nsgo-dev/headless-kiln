@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -73,7 +74,7 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 	msaa, fromScene := o.MSAA, o.MSAA == 0
 	if fromScene {
 		msaa = 1
-		if b.Environment.Antialiasing.IsMSAA() {
+		if b.Environment.Antialiasing.IsMSAA() || ofModelFile(b) {
 			msaa = 4
 		}
 	}
@@ -100,7 +101,7 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 		}
 		if s.info.Device == rendercore.DeviceCPU {
 			fallbackMSAA := firstMSAA
-			if o.Device == rendercore.DeviceAuto && fromScene {
+			if o.Device == rendercore.DeviceAuto && fromScene && !ofModelFile(b) {
 				fallbackMSAA = 1
 			}
 			msaa, err = openMSAA(fallbackMSAA)
@@ -137,6 +138,16 @@ func (s *Session) Options() rendercore.Options { return s.opts }
 
 // DeviceInfo returns the device the session renders on.
 func (s *Session) DeviceInfo() rendercore.DeviceInfo { return s.info }
+
+// ofModelFile is whether b draws a model file on its own, which has no environment to choose an antialiasing.
+func ofModelFile(b *scenemodel.Built) bool {
+	for _, n := range b.Objects {
+		if n != nil && n.HasTag(scenecore8.ModelFileTag) {
+			return true
+		}
+	}
+	return false
+}
 
 // openTarget makes the session's main renderer with a surface of surfaceDepth and surfaceMSAA and, on a hardware device, checks it can draw the session's frames of w x h with msaa and depth; a failing constructor is returned as noHardwareGPUError.
 func (s *Session) openTarget(w, h int, surfaceDepth gpu.TextureFormat, surfaceMSAA, msaa int, depth gpu.TextureFormat) (rendercore.RenderTarget, error) {

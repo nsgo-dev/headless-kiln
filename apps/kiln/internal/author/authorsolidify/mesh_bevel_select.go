@@ -154,27 +154,58 @@ func partGroupWeights(d *scenemodel.Drawable, p *scenemodel.Part, names []string
 
 // bevelJoinedParts bevels the parts pis of d as one mesh so the edges where their materials meet can be cut, then splits the result back into the parts; like bevelSeamMesh it maps positions to world space with world, sets hit for each of opts.Marks the parts have and returns the marks still on the result.
 func bevelJoinedParts(d *scenemodel.Drawable, pis []int, opts BevelOptions, tally *authormeshselect.Tally, world func(math3d.Vec3) [3]float64, hit []bool) (BevelReport, []edgemarks.Edge) {
+	joined := joinParts(d, pis)
+	groups := make([][]float64, len(opts.Select.VGroups))
+	for _, pi := range pis {
+		for i, w := range partGroupWeights(d, &d.Parts[pi], opts.Select.VGroups, tally) {
+			if w == nil {
+				w = make([]float64, len(d.Parts[pi].Mesh.Positions))
+			}
+			groups[i] = append(groups[i], w...)
+		}
+	}
+	sel := resolveBevelSelect(&joined.sm, opts.Select, joined.starts, groups, tally)
+	sel.tags = joined.tags
+	rep, marks := bevelSeamMesh(&joined.sm, opts, sel, world, hit)
+	joined.tags = sel.tags
+	joined.write(d)
+	return rep, marks
+}
+
+// partLayout is which attributes a part's mesh has.
+type partLayout struct{ normals, uvs, uv2s, colors, linColors, tangents, vColors, skin bool }
+
+// joinedParts is some parts of a drawable as one mesh, so that an edit sees the edges where they meet.
+type joinedParts struct {
+	sm authormeshchair.SeamMesh
+	// tags is each triangle's index in pis, and starts each part's first vertex as joined.
+	tags    []int32
+	starts  []int
+	pis     []int
+	layouts []partLayout
+}
+
+// joinParts joins the parts pis of d, giving those without an attribute another has zero values of it.
+func joinParts(d *scenemodel.Drawable, pis []int) *joinedParts {
 	var sm authormeshchair.SeamMesh
 	var tags []int32
 	starts := make([]int, len(pis))
-	groups := make([][]float64, len(opts.Select.VGroups))
-	type layout struct{ normals, uvs, uv2s, colors, linColors, tangents, vColors, skin bool }
-	layouts := make([]layout, len(pis))
+	layouts := make([]partLayout, len(pis))
 	parts := make([]authormeshchair.SeamMesh, len(pis))
-	var union layout
+	var union partLayout
 	for j, pi := range pis {
 		p := &d.Parts[pi]
 		parts[j] = authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 		ps := &parts[j]
 		n := len(ps.Positions)
-		l := layout{len(ps.Normals) == n, len(ps.Uvs) == n, len(ps.Uv2s) == n, len(ps.Colors) == n, len(ps.LinearColors) == n, len(ps.Tangents) == n, len(ps.VertexColors) == n, ps.Skin != nil}
+		l := partLayout{len(ps.Normals) == n, len(ps.Uvs) == n, len(ps.Uv2s) == n, len(ps.Colors) == n, len(ps.LinearColors) == n, len(ps.Tangents) == n, len(ps.VertexColors) == n, ps.Skin != nil}
 		layouts[j] = l
-		union = layout{union.normals || l.normals, union.uvs || l.uvs, union.uv2s || l.uv2s, union.colors || l.colors, union.linColors || l.linColors, union.tangents || l.tangents, union.vColors || l.vColors, union.skin || l.skin}
+		union = partLayout{union.normals || l.normals, union.uvs || l.uvs, union.uv2s || l.uv2s, union.colors || l.colors, union.linColors || l.linColors, union.tangents || l.tangents, union.vColors || l.vColors, union.skin || l.skin}
 	}
 	if union.skin {
 		sm.Skin = &scenemodel.PartSkin{}
 	}
-	for j, pi := range pis {
+	for j := range pis {
 		ps := &parts[j]
 		n := len(ps.Positions)
 		l := layouts[j]
@@ -201,20 +232,15 @@ func bevelJoinedParts(d *scenemodel.Drawable, pis []int, opts BevelOptions, tall
 			sm.Tris = append(sm.Tris, [3]uint32{t[0] + uint32(start), t[1] + uint32(start), t[2] + uint32(start)})
 			tags = append(tags, int32(j))
 		}
-		for i, w := range partGroupWeights(d, &d.Parts[pi], opts.Select.VGroups, tally) {
-			if w == nil {
-				w = make([]float64, n)
-			}
-			groups[i] = append(groups[i], w...)
-		}
 	}
-	sel := resolveBevelSelect(&sm, opts.Select, starts, groups, tally)
-	sel.tags = tags
-	rep, marks := bevelSeamMesh(&sm, opts, sel, world, hit)
+	return &joinedParts{sm: sm, tags: tags, starts: starts, pis: pis, layouts: layouts}
+}
 
-	for j, pi := range pis {
-		sub := splitBevelPart(&sm, sel.tags, int32(j))
-		l := layouts[j]
+// write splits the mesh back into the parts of d it was joined from.
+func (j *joinedParts) write(d *scenemodel.Drawable) {
+	for i, pi := range j.pis {
+		sub := splitBevelPart(&j.sm, j.tags, int32(i))
+		l := j.layouts[i]
 		if !l.normals {
 			sub.Normals = nil
 		}
@@ -242,7 +268,6 @@ func bevelJoinedParts(d *scenemodel.Drawable, pis []int, opts BevelOptions, tall
 		p := &d.Parts[pi]
 		p.Mesh, p.VertexColors, p.Skin = sub.ToMesh()
 	}
-	return rep, marks
 }
 
 // appendOrZero appends src to dst when the joined mesh carries the attribute (want), or n zero values when this part lacks it.

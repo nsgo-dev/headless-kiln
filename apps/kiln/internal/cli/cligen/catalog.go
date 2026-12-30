@@ -65,6 +65,9 @@ var Catalog = build()
 func build() []Generator {
 	var gens []Generator
 	add := func(family, kind string, c *cliassemble2.Command) {
+		if family == Mesh {
+			withHD(c)
+		}
 		c.OutDirShort()
 		gens = append(gens, Generator{Family: family, Kind: kind, Command: c})
 	}

@@ -3,6 +3,7 @@ package authorsolidify
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -353,6 +354,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 		strengths = s
 	}
 
+	hadTangents := len(sm.Tangents) > 0
 	// 2. Edge or vertex bevel.
 	if opts.Width > 0 && opts.Affect == BevelAffectVertices {
 		beveledVertices, clampedWidth, s := vertexBevelSeamMesh(sm, opts)
@@ -370,6 +372,11 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 		if s != nil {
 			strengths = s
 		}
+	}
+
+	if rep.BeveledEdges > 0 || rep.BeveledVertices > 0 {
+		// These are the tangents of the vertices the bevel replaced.
+		sm.Tangents = nil
 	}
 
 	// 3. Normals: flat facets, face-weighted normals or smooth/preserve.
@@ -393,7 +400,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 	}
 
 	// Refresh tangents if present.
-	if len(sm.Tangents) > 0 {
+	if hadTangents {
 		if len(sm.Uvs) == len(sm.Positions) && len(sm.Normals) == len(sm.Positions) {
 			tmp, _, _ := sm.ToMesh()
 			if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.Positions) {
@@ -902,6 +909,7 @@ type polyFace struct {
 	insets [][3]float64         // inset 3D positions per corner
 	attrs  []bevelVertexAttribs // inset vertex attributes per corner
 	tag    int32                // tag shared by the face's triangles
+	ring   int                  // non-zero and shared by the parts of one flat face with a hole
 }
 
 type faceEdgeRef struct {
@@ -960,50 +968,12 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 		})
 	}
 
-	queue := make([]int, 0, 32)
-	for seed := range nt {
-		if !triValid[seed] || visited[seed] {
-			continue
-		}
-		visited[seed] = true
-		comp := []int{seed}
-		queue = append(queue[:0], seed)
-		seedN := triN[seed]
-		seedD := triD[seed]
-
-		for len(queue) > 0 {
-			ti := queue[0]
-			queue = queue[1:]
-			t := sm.Tris[ti]
-			for k := range 3 {
-				pa, pb := posID[t[k]], posID[t[(k+1)%3]]
-				if pa == pb {
-					continue
-				}
-				e := authormeshchair.U32EdgeKey(pa, pb)
-				if len(edgeToTris[e]) != 2 || keep[pa] || keep[pb] {
-					continue
-				}
-				// Must have opposite half-edge in neighbor.
-				rev := dirEdgeToTri[[2]uint32{pb, pa}]
-				if len(rev) != 1 {
-					continue
-				}
-				oi := rev[0]
-				if oi == ti || !triValid[oi] || visited[oi] || tagOf(oi) != tagOf(seed) {
-					continue
-				}
-				if authormeshchair.Dot64(seedN, triN[oi]) >= bevelCoplanarCos && math.Abs(seedD-triD[oi]) <= bevelCoplanarPlaneEps {
-					visited[oi] = true
-					comp = append(comp, oi)
-					queue = append(queue, oi)
-				}
-			}
-		}
-
+	rings := 0
+	var addComp func(comp []int, ring int)
+	addComp = func(comp []int, ring int) {
 		if len(comp) == 1 {
 			addSingleTri(comp[0])
-			continue
+			return
 		}
 
 		// Extract boundary loop of the coplanar component.
@@ -1055,7 +1025,7 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 			for _, ti := range comp {
 				addSingleTri(ti)
 			}
-			continue
+			return
 		}
 
 		// Start from lowest pid for determinism.
@@ -1068,9 +1038,10 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 		pids := make([]uint32, 0, bCount)
 		verts := make([]uint32, 0, bCount)
 		curr := startPID
-		for range bCount {
+		for i := range bCount {
 			he, ok := nextMap[curr]
-			if !ok {
+			// Back at the start with edges left over, the face has a hole, such as a tube's end, which a polygon of one loop would fill.
+			if !ok || i > 0 && curr == startPID {
 				simple = false
 				break
 			}
@@ -1079,13 +1050,28 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 			curr = he.to
 		}
 		if !simple || curr != startPID || len(pids) != bCount {
+			next := make(map[uint32]uint32, len(nextMap))
+			for pid, he := range nextMap {
+				next[pid] = he.to
+			}
+			if parts := cutRing(sm, posID, posP, comp, next); parts != nil {
+				if ring == 0 {
+					rings++
+					ring = rings
+				}
+				for _, part := range parts {
+					addComp(part, ring)
+				}
+				return
+			}
 			for _, ti := range comp {
 				addSingleTri(ti)
 			}
-			continue
+			return
 		}
 
 		// Compute average unit normal of the polygon.
+		normal := triN[comp[0]]
 		var nx, ny, nz float64
 		for _, ti := range comp {
 			t := sm.Tris[ti]
@@ -1096,17 +1082,141 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 		}
 		nl := math.Sqrt(nx*nx + ny*ny + nz*nz)
 		if nl > 1e-12 {
-			seedN = [3]float64{nx / nl, ny / nl, nz / nl}
+			normal = [3]float64{nx / nl, ny / nl, nz / nl}
 		}
 		faces = append(faces, polyFace{
 			pids:   pids,
 			verts:  verts,
-			normal: seedN,
-			planeD: authormeshchair.Dot64(seedN, posP[pids[0]]),
-			tag:    tagOf(seed),
+			normal: normal,
+			planeD: authormeshchair.Dot64(normal, posP[pids[0]]),
+			tag:    tagOf(comp[0]),
+			ring:   ring,
 		})
 	}
+
+	queue := make([]int, 0, 32)
+	for seed := range nt {
+		if !triValid[seed] || visited[seed] {
+			continue
+		}
+		visited[seed] = true
+		comp := []int{seed}
+		queue = append(queue[:0], seed)
+		seedN := triN[seed]
+		seedD := triD[seed]
+
+		for len(queue) > 0 {
+			ti := queue[0]
+			queue = queue[1:]
+			t := sm.Tris[ti]
+			for k := range 3 {
+				pa, pb := posID[t[k]], posID[t[(k+1)%3]]
+				if pa == pb {
+					continue
+				}
+				e := authormeshchair.U32EdgeKey(pa, pb)
+				if len(edgeToTris[e]) != 2 || keep[pa] || keep[pb] {
+					continue
+				}
+				// Must have opposite half-edge in neighbor.
+				rev := dirEdgeToTri[[2]uint32{pb, pa}]
+				if len(rev) != 1 {
+					continue
+				}
+				oi := rev[0]
+				if oi == ti || !triValid[oi] || visited[oi] || tagOf(oi) != tagOf(seed) {
+					continue
+				}
+				if authormeshchair.Dot64(seedN, triN[oi]) >= bevelCoplanarCos && math.Abs(seedD-triD[oi]) <= bevelCoplanarPlaneEps {
+					visited[oi] = true
+					comp = append(comp, oi)
+					queue = append(queue, oi)
+				}
+			}
+		}
+		addComp(comp, 0)
+	}
 	return faces
+}
+
+// cutRing cuts a flat face with a hole in two across the hole, along two edges of its triangles that join the same two of its outlines (next gives each outline position's successor), so that neither part goes round the hole. It returns nil when no two such edges lie apart.
+func cutRing(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, comp []int, next map[uint32]uint32) [][]int {
+	outline := make(map[uint32]uint32, len(next))
+	for _, start := range slices.Sorted(maps.Keys(next)) {
+		for p, ok := start, true; ok; p, ok = next[p] {
+			if _, seen := outline[p]; seen {
+				break
+			}
+			outline[p] = start
+		}
+	}
+	type bridge struct {
+		edge, joins [2]uint32
+	}
+	tris := map[[2]uint32][]int{}
+	var bridges []bridge
+	for _, ti := range comp {
+		t := sm.Tris[ti]
+		for k := range 3 {
+			a, b := posID[t[k]], posID[t[(k+1)%3]]
+			if a == b {
+				continue
+			}
+			e := authormeshchair.U32EdgeKey(a, b)
+			tris[e] = append(tris[e], ti)
+			la, okA := outline[a]
+			lb, okB := outline[b]
+			if okA && okB && la != lb && len(tris[e]) == 1 {
+				bridges = append(bridges, bridge{edge: e, joins: authormeshchair.U32EdgeKey(la, lb)})
+			}
+		}
+	}
+	if len(bridges) == 0 {
+		return nil
+	}
+	slices.SortFunc(bridges, func(a, b bridge) int { return slices.Compare(a.edge[:], b.edge[:]) })
+	first, second, far := bridges[0], bridge{}, 0.0
+	mid := func(b bridge) [3]float64 { return vec3Scale64(vec3Add64(posP[b.edge[0]], posP[b.edge[1]]), 0.5) }
+	for _, b := range bridges[1:] {
+		if b.joins != first.joins || slices.Contains(first.edge[:], b.edge[0]) || slices.Contains(first.edge[:], b.edge[1]) {
+			continue
+		}
+		if d := vec3Len64(vec3Sub64(mid(b), mid(first))); d > far {
+			second, far = b, d
+		}
+	}
+	if far == 0 {
+		return nil
+	}
+	var parts [][]int
+	seen := make(map[int]bool, len(comp))
+	for _, seed := range comp {
+		if seen[seed] {
+			continue
+		}
+		seen[seed] = true
+		part := []int{seed}
+		for i := 0; i < len(part); i++ {
+			t := sm.Tris[part[i]]
+			for k := range 3 {
+				e := authormeshchair.U32EdgeKey(posID[t[k]], posID[t[(k+1)%3]])
+				if e == first.edge || e == second.edge {
+					continue
+				}
+				for _, oi := range tris[e] {
+					if !seen[oi] {
+						seen[oi] = true
+						part = append(part, oi)
+					}
+				}
+			}
+		}
+		parts = append(parts, part)
+	}
+	if len(parts) < 2 {
+		return nil
+	}
+	return parts
 }
 
 func vec3Sub64(a, b [3]float64) [3]float64 {
@@ -1302,6 +1412,29 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bev
 	unitDisp := make([][][3]float64, len(faces))
 	maxAllowedWidth := opts.Width
 
+	// overCuts steps from edge k of face fi, which ends (or, with out, starts) at a corner, over the cuts between the parts of a flat face with a hole to the edge of the whole face there, so that the parts keep one corner between them.
+	overCuts := func(fi, k int, out bool) (inward [3]float64, weight float64) {
+		for range len(faces) {
+			f := &faces[fi]
+			m := len(f.pids)
+			pa, pb := f.pids[k], f.pids[(k+1)%m]
+			twin, ok := dirEdgeFace[[2]uint32{pb, pa}]
+			if f.ring == 0 || !ok || faces[twin.face].ring != f.ring {
+				if ei, ok := sharpSet[authormeshchair.U32EdgeKey(pa, pb)]; ok {
+					weight = sharpEdges[ei].weight
+				}
+				dir, _ := vec3Norm64(vec3Sub64(posP[pb], posP[pa]))
+				return authormeshchair.Cross64(f.normal, dir), weight
+			}
+			mt := len(faces[twin.face].pids)
+			fi, k = twin.face, (twin.corner+mt-1)%mt
+			if out {
+				k = (twin.corner + 1) % mt
+			}
+		}
+		return inward, weight
+	}
+
 	for fi, f := range faces {
 		m := len(f.pids)
 		unitDisp[fi] = make([][3]float64, m)
@@ -1323,14 +1456,19 @@ func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bev
 			prev := (k + m - 1) % m
 			wPrev := edgeW[prev]
 			wNext := edgeW[k]
+			inPrev, inNext := inwards[prev], inwards[k]
+			if f.ring != 0 {
+				inPrev, wPrev = overCuts(fi, prev, false)
+				inNext, wNext = overCuts(fi, k, true)
+			}
 			if wPrev == 0 && wNext == 0 {
 				continue
 			}
 
-			eX := inwards[prev]
+			eX := inPrev
 			eY := authormeshchair.Cross64(f.normal, eX)
-			a := authormeshchair.Dot64(inwards[k], eX)
-			b := authormeshchair.Dot64(inwards[k], eY)
+			a := authormeshchair.Dot64(inNext, eX)
+			b := authormeshchair.Dot64(inNext, eY)
 
 			var disp [3]float64
 			if math.Abs(b) > 1e-4 {
@@ -2119,6 +2257,14 @@ func emitProfileCornerPatch(b *bevelBuilder, arcs [3][]bevelVertexAttribs, apex 
 // Within each smoothing group (bounded by hardAngleDeg), only faces of the highest faceStrength tier
 // contribute, keeping large flat faces razor-flat while beveled strips interpolate smoothly between them.
 func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFaceStrength, hardAngleDeg float64) {
+	cosThresh := math.Cos(hardAngleDeg * math.Pi / 180.0)
+	weightNormals(sm, strengths, func(_, _ int, n0, n1 [3]float64) bool {
+		return authormeshchair.Dot64(n0, n1) < cosThresh-1e-6
+	}, nil)
+}
+
+// weightNormals gives each vertex the mean normal of the strongest faces around it that no sharp edge divides, splitting the vertices on sharp edges. The faces weigh as much as their areas or, with sizes, the area of the flat face each triangle is part of, as their corners' angles, and those much smaller than the largest face around the vertex not at all: a wide face stays flat, and the narrow one beside it bends. sharp tells of the edge between two triangles, given with their normals.
+func weightNormals(sm *authormeshchair.SeamMesh, strengths []bevelFaceStrength, sharp func(t0, t1 int, n0, n1 [3]float64) bool, sizes []float64) {
 	nt := len(sm.Tris)
 	if nt == 0 {
 		return
@@ -2149,14 +2295,13 @@ func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFa
 		}
 	}
 
-	cosThresh := math.Cos(hardAngleDeg * math.Pi / 180.0)
 	sharpEdges := make(map[[2]uint32]bool)
 	for e, ts := range edgeToTris {
 		if len(ts) != 2 {
 			sharpEdges[e] = true
 			continue
 		}
-		if authormeshchair.Dot64(faceNorm[ts[0]], faceNorm[ts[1]]) < cosThresh-1e-6 {
+		if sharp(ts[0], ts[1], faceNorm[ts[0]], faceNorm[ts[1]]) {
 			sharpEdges[e] = true
 		}
 	}
@@ -2183,21 +2328,12 @@ func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFa
 		}
 		slices.Sort(triList)
 
-		visited := make(map[int]bool, len(triList))
-		queue := make([]int, 0, len(triList))
-		for _, seed := range triList {
-			if visited[seed] {
-				continue
-			}
-			gid := nextGroupID
-			nextGroupID++
+		// flood is the triangles around the vertex joined to seed over edges that are not sharp, by way of the ones allowed.
+		flood := func(seed int, visited map[int]bool, allowed func(ti int) bool) []int {
 			visited[seed] = true
-			queue = append(queue[:0], seed)
-			groupTris := []int{seed}
-
-			for len(queue) > 0 {
-				ti := queue[0]
-				queue = queue[1:]
+			found := []int{seed}
+			for i := 0; i < len(found); i++ {
+				ti := found[i]
 				t := sm.Tris[ti]
 				for k := range 3 {
 					pa, pb := posID[t[k]], posID[t[(k+1)%3]]
@@ -2212,17 +2348,26 @@ func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFa
 						continue
 					}
 					for _, oi := range edgeToTris[e] {
-						if oi == ti || visited[oi] {
+						if oi == ti || visited[oi] || !allowed(oi) {
 							continue
 						}
 						if _, ok := triSet[oi]; ok {
 							visited[oi] = true
-							queue = append(queue, oi)
-							groupTris = append(groupTris, oi)
+							found = append(found, oi)
 						}
 					}
 				}
 			}
+			return found
+		}
+		visited := make(map[int]bool, len(triList))
+		for _, seed := range triList {
+			if visited[seed] {
+				continue
+			}
+			gid := nextGroupID
+			nextGroupID++
+			groupTris := flood(seed, visited, func(int) bool { return true })
 
 			maxStr := faceStrengthWeak
 			for _, ti := range groupTris {
@@ -2231,34 +2376,95 @@ func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFa
 				}
 			}
 
-			var acc [3]float64
+			mean := func(counts func(ti int) bool) math3d.Vec3 {
+				maxSize := 0.0
+				if sizes != nil {
+					for _, ti := range groupTris {
+						if strengths[ti] == maxStr && counts(ti) {
+							maxSize = max(maxSize, sizes[ti])
+						}
+					}
+				}
+				var acc [3]float64
+				for _, ti := range groupTris {
+					if strengths[ti] != maxStr || !counts(ti) {
+						continue
+					}
+					w := faceArea[ti]
+					if sizes != nil {
+						if sizes[ti] < refineNarrow*maxSize {
+							continue
+						}
+						if w > 0 {
+							w = cornerAngle(sm, ti, triSet[ti])
+						}
+					}
+					if w <= 0 {
+						w = 1e-12
+					}
+					fn := faceNorm[ti]
+					acc[0] += w * fn[0]
+					acc[1] += w * fn[1]
+					acc[2] += w * fn[2]
+				}
+				var nvec math3d.Vec3
+				if l := math.Sqrt(acc[0]*acc[0] + acc[1]*acc[1] + acc[2]*acc[2]); l > 1e-12 {
+					nvec = math3d.Vec3{X: float32(acc[0] / l), Y: float32(acc[1] / l), Z: float32(acc[2] / l)}
+				} else {
+					fn := faceNorm[groupTris[0]]
+					nvec = math3d.Vec3{X: float32(fn[0]), Y: float32(fn[1]), Z: float32(fn[2])}
+					if nvec.X*nvec.X+nvec.Y*nvec.Y+nvec.Z*nvec.Z < 1e-12 {
+						nvec = math3d.Vec3{Y: 1}
+					}
+				}
+				return nvec
+			}
+			if sizes == nil {
+				nvec := mean(func(int) bool { return true })
+				for _, ti := range groupTris {
+					cornerGroup[ti][triSet[ti]], cornerNormal[ti][triSet[ti]] = gid, nvec
+				}
+				continue
+			}
+			// A bevel joins the faces it runs between, and each still keeps its own normal, which the bevel's faces blend.
+			own := make(map[int]map[int]bool, len(groupTris))
 			for _, ti := range groupTris {
-				if strengths[ti] != maxStr {
+				if strengths[ti] != maxStr || own[ti] != nil {
 					continue
 				}
-				w := faceArea[ti]
-				if w <= 0 {
-					w = 1e-12
-				}
-				fn := faceNorm[ti]
-				acc[0] += w * fn[0]
-				acc[1] += w * fn[1]
-				acc[2] += w * fn[2]
-			}
-			var nvec math3d.Vec3
-			if l := math.Sqrt(acc[0]*acc[0] + acc[1]*acc[1] + acc[2]*acc[2]); l > 1e-12 {
-				nvec = math3d.Vec3{X: float32(acc[0] / l), Y: float32(acc[1] / l), Z: float32(acc[2] / l)}
-			} else {
-				fn := faceNorm[groupTris[0]]
-				nvec = math3d.Vec3{X: float32(fn[0]), Y: float32(fn[1]), Z: float32(fn[2])}
-				if nvec.X*nvec.X+nvec.Y*nvec.Y+nvec.Z*nvec.Z < 1e-12 {
-					nvec = math3d.Vec3{Y: 1}
+				face := make(map[int]bool)
+				for _, o := range flood(ti, face, func(oi int) bool { return strengths[oi] == maxStr }) {
+					own[o] = face
 				}
 			}
 			for _, ti := range groupTris {
-				corner := triSet[ti]
-				cornerGroup[ti][corner] = gid
-				cornerNormal[ti][corner] = nvec
+				if strengths[ti] == maxStr {
+					continue
+				}
+				// The nearest of those faces: the one a strip runs along rather than the next one round the corner.
+				reached, near := map[int]bool{}, map[int]bool{}
+				for _, o := range flood(ti, reached, func(oi int) bool { return strengths[oi] != maxStr || len(near) == 0 }) {
+					if strengths[o] == maxStr {
+						near[o] = true
+					}
+				}
+				own[ti] = near
+			}
+			ids := make(map[math3d.Vec3]int)
+			for _, seen := range groupTris {
+				nvec := mean(func(ti int) bool {
+					return (own[seen] == nil || own[seen][ti]) && authormeshchair.Dot64(faceNorm[ti], faceNorm[seen]) > cosDeg(refineSpreadDeg)
+				})
+				id, ok := ids[nvec]
+				if !ok {
+					id = gid
+					if len(ids) > 0 {
+						id = nextGroupID
+						nextGroupID++
+					}
+					ids[nvec] = id
+				}
+				cornerGroup[seen][triSet[seen]], cornerNormal[seen][triSet[seen]] = id, nvec
 			}
 		}
 	}
@@ -2300,4 +2506,16 @@ func applyBevelWeightedNormals(sm *authormeshchair.SeamMesh, strengths []bevelFa
 			sm.Tris[ti][k] = nv
 		}
 	}
+}
+
+// cornerAngle is the angle of triangle ti at its corner k in radians.
+func cornerAngle(sm *authormeshchair.SeamMesh, ti, k int) float64 {
+	t := sm.Tris[ti]
+	at := func(i int) [3]float64 {
+		p := sm.Positions[t[i%3]]
+		return [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+	}
+	u, _ := vec3Norm64(vec3Sub64(at(k+1), at(k)))
+	v, _ := vec3Norm64(vec3Sub64(at(k+2), at(k)))
+	return math.Acos(min(max(authormeshchair.Dot64(u, v), -1), 1))
 }

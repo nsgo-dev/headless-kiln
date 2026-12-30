@@ -90,7 +90,7 @@ func defineAppicon(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetProduct, "studio lighting `preset`: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", clicore.MaxSS))
-	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (scene default), 1 or 4")
+	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (4 for a model file, the scene's own for a scene), 1 or 4")
 	clicore.AddAssetDeviceFlag(fs, &device)
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")

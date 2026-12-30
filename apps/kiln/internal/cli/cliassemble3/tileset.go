@@ -71,7 +71,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPresetOutdoor, "studio lighting `preset`, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
 	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d); it smooths edges without letting the transparent background into a tile's border pixels", clicore.MaxSS))
-	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (scene default), 1 or 4")
+	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 0 (4 for a model file, the scene's own for a scene), 1 or 4")
 	fs.IntVar(&frames, "frames", 8, fmt.Sprintf("`N` frames (2-%d) of every tile drawn from an animated piece, one whose file has a glTF clip (the first; it moves nodes, not skins or morph targets), sampled evenly over the longest clip with each looping over its own: the first frame in the tile's cell, the others in cells after the layout's and the variants', which the -nsgo file plays as the tile's animation; 0 renders every piece at rest", maxTilesetFrames))
 	fs.Var(&weights, "weight", "relative weight `name=W` (W 0 or more, default 1) in the -nsgo file of a center variant, a center-<name> piece beside the base pieces that renders as a tile of its own after the layout's, or of center, the layout's tile of open terrain; repeat for each, such as -weight center=4 -weight center-flowers=1")
 	clicore.AddAssetDeviceFlag(fs, &device)
