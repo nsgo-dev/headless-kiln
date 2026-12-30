@@ -1,0 +1,66 @@
+version: 1
+name: nightstand
+units: cm
+params: {w: 50, d: 38, h: 60, t: 2, leg: 16, box: h - leg - t, open: (h - leg - 3 * t) / 2}
+materials:
+  walnut_wood: {color: '#6b4226', roughness: 0.55}
+  oak_wood: {color: '#b98a56', roughness: 0.6}
+  brass: {color: '#c9a04a', roughness: 0.3, metallic: 1}
+templates:
+  drawer:
+    params: {dw: 40, dh: 16}
+    parts:
+      - name: front
+        material: oak_wood
+        primitive: box
+        size: [dw, dh, 2]
+        ops:
+          - {op: bevel, edges: sharp, width: 0.25, segments: 2}
+          - {op: inset, faces: front, amount: 2, depth: 0.5}
+      - {name: tray, material: oak_wood, primitive: box, size: [dw - 2, dh - 4, 32], move: [0, -1, -16.5], ops: [{op: shell, thickness: 1, openTop: true}]}
+      - name: pull
+        material: brass
+        primitive: revolve
+        profile: [[0, 0], [1.1, 0], [1.1, 0.3], {fillet: 0.15}, [0.55, 0.5], [0.5, 1.4], [1.5, 2.1], {fillet: 0.2}, [1.5, 2.6], {fillet: 0.25}, [0, 2.8]]
+        segments: 40
+        rotDeg: [90, 0, 0]
+        move: [0, 0, 0.45]
+  # one leg in its final place; mirror makes the other three
+  leg:
+    parts:
+      - {name: post, material: walnut_wood, primitive: frustum, radiusBottom: 1.2, radiusTop: 2.3, height: leg + 1, segments: 32, rotDeg: [-6, 0, 6], move: [w / 2 - 4, leg / 2, d / 2 - 4]}
+      - {name: ferrule, material: brass, primitive: frustum, radiusBottom: 1.25, radiusTop: 1.5, height: 3, segments: 32, rotDeg: [-6, 0, 6], move: [w / 2 - 4 + 0.7, 1.4, d / 2 - 4 + 0.7]}
+parts:
+  - name: top
+    material: walnut_wood
+    primitive: box
+    size: [w + 3, t, d + 2.5]
+    move: [0, h - t / 2, 0]
+    ops:
+      - {op: bevel, edges: vertical, width: 1.5, segments: 4}
+      - {op: bevel, edges: {select: horizontal}, width: 0.6, segments: 3}
+  # the carcass is five boards, so grain runs along each one
+  - name: side
+    material: walnut_wood
+    primitive: box
+    size: [t, box, d]
+    move: [(w - t) / 2, leg + box / 2, 0]
+    ops: [{op: bevel, edges: sharp, width: 0.2, segments: 2}]
+    pattern: {kind: points, points: [[0, 0, 0], [-(w - t), 0, 0]]}
+  - name: shelf
+    material: walnut_wood
+    primitive: box
+    size: [w - 2 * t, t, d - 1]
+    move: [0, leg + t / 2, -0.5]
+    ops: [{op: bevel, edges: sharp, width: 0.2, segments: 2}]
+    pattern: {kind: points, points: [[0, 0, 0], [0, open + t, 0]]}
+  - {name: back, material: oak_wood, primitive: box, size: [w - 2 * t + 0.4, box, 1], move: [0, leg + box / 2 + 0.2, -d / 2 + 1]}
+  - name: drawer
+    use: drawer
+    with: {dw: w - 2 * t - 0.4, dh: open - 0.4}
+    move: [0, leg + t + open / 2, d / 2 - 1.2]
+    pattern: {kind: points, points: [[0, 0, 0], [0, open + t, 0]]}
+  - {name: leg_fr, use: leg}
+  - {name: leg_fl, use: leg, mirror: x}
+  - {name: leg_br, use: leg, mirror: z}
+  - {name: leg_bl, use: leg, mirror: [x, z]}

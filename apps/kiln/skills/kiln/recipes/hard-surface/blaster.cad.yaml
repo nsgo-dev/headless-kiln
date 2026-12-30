@@ -1,0 +1,67 @@
+version: 1
+name: blaster
+units: mm
+materials:
+  white_paint: {color: '#d9dad5', roughness: 0.45}
+  gunmetal: {color: '#565b61', roughness: 0.4, metallic: 1}
+  black_rubber: {color: '#24272b', roughness: 0.75}
+  orange_paint: {color: '#e06a1b', roughness: 0.45}
+  plasma_glow: {color: '#7fe9ff', roughness: 0.2, emissive: '#38c8f0', emissiveIntensity: 2}
+parts:
+  - name: gun
+    rotDeg: [0, -90, 0]          # drawn from the side with the muzzle at +X; this turns it to +Z
+    parts:
+      - name: receiver
+        material: white_paint
+        primitive: extrude2d     # side profile [x, y], rotDeg [90, 0, 0] stands it up
+        profile: [[-62, 18], [-52, 36], [58, 36], [74, 26], [74, 8], [66, 0], [-58, 0]]
+        height: 30
+        rotDeg: [90, 0, 0]
+        ops:
+          - {op: bevel, width: 3, segments: 4}
+          - op: subtract         # panel lines: a slab with a smaller core left standing
+            frame: world
+            part:
+              primitive: box
+              size: [1.4, 60, 40]
+              move: [-26, 18, 0]
+              ops: [{op: subtract, part: {primitive: box, size: [4, 80, 27.6]}}]
+              pattern: {kind: points, points: [[0, 0, 0], [76, 0, 0]]}
+          - {op: subtract, frame: world, part: {primitive: extrude2d, profile: {slot: [8, 2.2]}, height: 60, rotDeg: [90, 0, 0], move: [-12, 19, 0], pattern: {kind: linear, count: 6, step: [10, 0, 0]}}}
+      - {name: core, material: plasma_glow, primitive: box, size: [66, 9, 24], move: [13, 19, 0]}
+      - name: barrel
+        material: gunmetal
+        primitive: revolve
+        profile: [[5, 0], [9, 0], [9, 22], {fillet: 1}, [11.5, 24], {fillet: 1}, [11.5, 30], {fillet: 1}, [9, 32], {fillet: 1}, [9, 36], {fillet: 1}, [11.5, 38], {fillet: 1}, [11.5, 52], {fillet: 2}, [7, 54], {fillet: 0.8}, [5, 50]]
+        segments: 64
+        rotDeg: [0, 0, -90]
+        move: [70, 18, 0]
+      - {name: bore, material: plasma_glow, primitive: cylinder, axis: x, radius: 5.5, height: 4, move: [100, 18, 0]}
+      - name: rail
+        material: gunmetal
+        primitive: box
+        size: [84, 5, 14]
+        move: [4, 38, 0]
+        ops:
+          - {op: bevel, edges: {select: horizontal, axis: x}, width: 1.5, segments: 2}
+          - {op: subtract, part: {primitive: box, size: [4, 4, 20], move: [0, 2.6, 0], pattern: {kind: linear, count: 10, step: [8, 0, 0], center: true}}}
+      - {name: rear_sight, material: orange_paint, primitive: box, size: [6, 9, 12], move: [-44, 40, 0], ops: [{op: bevel, width: 1, segments: 2}, {op: subtract, part: {primitive: box, size: [10, 6, 4], move: [0, 3, 0]}}]}
+      - name: grip
+        material: black_rubber
+        primitive: extrude2d
+        profile: [[-20, 4], [-28, -20], [-31, -33], [-44, -78], [-78, -72], [-64, -30], [-61, -14], [-60, 4]]
+        height: 25
+        rotDeg: [90, 0, 0]
+        ops:
+          - {op: bevel, width: 5, segments: 5}
+          - op: subtract         # finger ribs down both sides
+            frame: world
+            part: {primitive: box, size: [24, 1.6, 2.4], rotDeg: [0, 0, 15], move: [-46, -18, 12.5], pattern: {kind: grid, count: [1, 8, 2], step: [0, -6, -25]}}
+      - {name: grip_base, material: gunmetal, primitive: box, size: [38, 5, 27], rotDeg: [0, 0, -10], move: [-61, -77, 0], ops: [{op: bevel, width: 1.6, segments: 3}]}
+      - name: guard
+        material: gunmetal
+        primitive: sweep
+        profile: {rect: [8, 2.6], radius: 0.8}
+        path: [[-28, -20, 0], [-20, -25, 0], [-13, -27, 0], [4, -27, 0], [9, -25.5, 0], [13, -22, 0], [16, -16, 0], [17.5, -8, 0], [18, 2, 0]]
+      - {name: trigger, material: orange_paint, primitive: extrude2d, profile: [[-14, 2], [-4, 2], [-6, -8], [-5.5, -13], [-2, -19], [-6, -20], [-11, -14], [-13, -8]], height: 6, rotDeg: [90, 0, 0], ops: [{op: bevel, width: 1, segments: 2}]}
+      - {name: screws, material: gunmetal, primitive: cylinder, axis: z, radius: 2.6, height: 31, segments: 24, move: [-46, 26, 0], pattern: {kind: points, points: [[0, 0, 0], [0, -17, 0], [108, -4, 0]]}, ops: [{op: subtract, part: {primitive: cylinder, axis: z, radius: 1.4, height: 1.6, segments: 6, pattern: {kind: points, points: [[0, 0, 15.5], [0, 0, -15.5]]}}}]}

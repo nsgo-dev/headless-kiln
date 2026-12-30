@@ -216,7 +216,7 @@ func (n *commandNames) markdownLine(line string) []string {
 		return slices.ContainsFunc(n.replacements(cmds, name), func(now string) bool { return namesFlag(context, now) })
 	}
 	for _, at := range codeSpan.FindAllStringIndex(line, -1) {
-		span := line[at[0]+1 : at[1]-1]
+		span, _, _ := strings.Cut(line[at[0]+1:at[1]-1], " | ") // what follows a pipe is another program
 		context := clause(line, at[0])
 		if strings.HasPrefix(span, "-") {
 			m := flagWord.FindStringSubmatch(span)
@@ -470,11 +470,11 @@ func TestRemovedFlagsNameFlags(t *testing.T) {
 	}
 }
 
-// TestDocsNameCommands checks the commands and flags in the inline code of the READMEs, the agent skill, the reader docs and the pending changelog fragments, which become the next release's notes. TestDocCommands checks the documents' code blocks.
+// TestDocsNameCommands checks the commands and flags in the inline code of the READMEs, the agent skill and its recipes, the reader docs and the pending changelog fragments, which become the next release's notes. TestDocCommands checks the documents' code blocks.
 func TestDocsNameCommands(t *testing.T) {
 	n := newCommandNames()
 	docs := []string{clitest1.ReadmeEN, clitest1.ReadmeZH, filepath.Join(clitest1.ModuleRoot, "skills", "kiln", "SKILL.md")}
-	for _, pattern := range []string{filepath.Join(clitest1.PublicDocs, "*", "*.md"), filepath.Join(clitest1.RepoRoot, "changelog.d", "*.md")} {
+	for _, pattern := range []string{filepath.Join(clitest1.ModuleRoot, "skills", "kiln", "recipes", "*.md"), filepath.Join(clitest1.PublicDocs, "*", "*.md"), filepath.Join(clitest1.RepoRoot, "changelog.d", "*.md")} {
 		files, err := filepath.Glob(pattern) // changelog.d is empty after a release
 		if err != nil {
 			t.Fatal(err)

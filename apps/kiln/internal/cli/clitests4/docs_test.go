@@ -614,59 +614,65 @@ func TestDocAnchors(t *testing.T) {
 	}
 }
 
-// TestSkillLinks checks the links of the agent skill. An installed skill has no repository beside it, so it links the reader docs by their nsgo.dev URL and the repository's files by their GitHub URL on main: every docs link must name a page of docs/public/en and, when it has a fragment, one of its headings, every repository link a file (blob) or directory (tree) that exists, and every in-page link a heading of the skill. The skill must link the authoring guide and at least one example.
+// TestSkillLinks checks the links of the agent skill and its recipes. An installed skill has no repository beside it, so a relative link stays inside the skill's directory, the reader docs are linked by their nsgo.dev URL and the repository's files by their GitHub URL on main: every relative link must name a file of the skill, every docs link a page of docs/public/en and, when it has a fragment, one of its headings, every repository link a file (blob) or directory (tree) that exists, and every in-page link a heading of its document.
 func TestSkillLinks(t *testing.T) {
 	const (
 		docsURL = "https://nsgo.dev/kiln/docs/"
 		repoURL = "https://github.com/nsgo-dev/headless-kiln/"
 	)
-	path := filepath.Join(clitest1.ModuleRoot, "skills", "kiln", "SKILL.md")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+	root := filepath.Join(clitest1.ModuleRoot, "skills", "kiln")
+	paths, err := filepath.Glob(filepath.Join(root, "recipes", "*.md"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("the skill has no recipes: %v", err)
 	}
-	authoring, example := false, false
-	for _, m := range mdLink.FindAllStringSubmatch(codeSpanRE.ReplaceAllString(fenceRE.ReplaceAllString(string(data), ""), ""), -1) {
-		target, fragment, _ := strings.Cut(m[1], "#")
-		switch {
-		case target == "":
-			checkAnchor(t, path, m[1], path, fragment)
-		case strings.HasPrefix(target, docsURL):
-			page := strings.Trim(strings.TrimPrefix(target, docsURL), "/")
-			if page == "" {
-				page = "index"
-			}
-			linked := filepath.Join(clitest1.PublicDocs, "en", filepath.FromSlash(page)+".md")
-			if _, err := os.Stat(linked); err != nil {
-				t.Errorf("%s links to %s, which is no page of docs/public/en: %v", path, m[1], err)
-				continue
-			}
-			checkAnchor(t, path, m[1], linked, fragment)
-			authoring = authoring || page == "authoring"
-		case strings.HasPrefix(target, repoURL):
-			kind, rel, ok := strings.Cut(strings.TrimPrefix(target, repoURL), "/main/")
-			if !ok || (kind != "tree" && kind != "blob") {
-				t.Errorf("%s links to %s, which is no tree/main or blob/main path", path, m[1])
-				continue
-			}
-			info, err := os.Stat(filepath.Join(clitest1.RepoRoot, filepath.FromSlash(rel)))
-			if err != nil {
-				t.Errorf("%s links to %s: %v", path, m[1], err)
-				continue
-			}
-			if info.IsDir() != (kind == "tree") {
-				t.Errorf("%s links to %s with /%s/, but %s is a directory: %v", path, m[1], kind, rel, info.IsDir())
-			}
-			example = example || strings.HasPrefix(rel, "apps/kiln/examples/")
-		case !strings.Contains(target, "://"):
-			t.Errorf("%s links to %s by a relative path, which an installed skill cannot follow; link %s or %s instead", path, m[1], docsURL, repoURL)
+	for _, path := range append(paths, filepath.Join(root, "SKILL.md")) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !authoring {
-		t.Errorf("%s does not link the authoring guide, %sauthoring/", path, docsURL)
-	}
-	if !example {
-		t.Errorf("%s links no example under %stree/main/apps/kiln/examples/", path, repoURL)
+		for _, m := range mdLink.FindAllStringSubmatch(codeSpanRE.ReplaceAllString(fenceRE.ReplaceAllString(string(data), ""), ""), -1) {
+			target, fragment, _ := strings.Cut(m[1], "#")
+			switch {
+			case target == "":
+				checkAnchor(t, path, m[1], path, fragment)
+			case strings.HasPrefix(target, docsURL):
+				page := strings.Trim(strings.TrimPrefix(target, docsURL), "/")
+				if page == "" {
+					page = "index"
+				}
+				linked := filepath.Join(clitest1.PublicDocs, "en", filepath.FromSlash(page)+".md")
+				if _, err := os.Stat(linked); err != nil {
+					t.Errorf("%s links to %s, which is no page of docs/public/en: %v", path, m[1], err)
+					continue
+				}
+				checkAnchor(t, path, m[1], linked, fragment)
+			case strings.HasPrefix(target, repoURL):
+				kind, rel, ok := strings.Cut(strings.TrimPrefix(target, repoURL), "/main/")
+				if !ok || (kind != "tree" && kind != "blob") {
+					t.Errorf("%s links to %s, which is no tree/main or blob/main path", path, m[1])
+					continue
+				}
+				info, err := os.Stat(filepath.Join(clitest1.RepoRoot, filepath.FromSlash(rel)))
+				if err != nil {
+					t.Errorf("%s links to %s: %v", path, m[1], err)
+					continue
+				}
+				if info.IsDir() != (kind == "tree") {
+					t.Errorf("%s links to %s with /%s/, but %s is a directory: %v", path, m[1], kind, rel, info.IsDir())
+				}
+			case !strings.Contains(target, "://"):
+				linked := filepath.Join(filepath.Dir(path), filepath.FromSlash(target))
+				if rel, err := filepath.Rel(root, linked); err != nil || !filepath.IsLocal(rel) {
+					t.Errorf("%s links to %s outside the skill, which an installed skill cannot follow; link %s or %s instead", path, m[1], docsURL, repoURL)
+					continue
+				}
+				if _, err := os.Stat(linked); err != nil {
+					t.Errorf("%s links to %s: %v", path, m[1], err)
+					continue
+				}
+				checkAnchor(t, path, m[1], linked, fragment)
+			}
+		}
 	}
 }
 

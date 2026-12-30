@@ -8599,10 +8599,10 @@ kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
 
 ## kiln skill
 
-Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present; -install writes it where Claude Code, Codex and other agents load skills from.
+Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change; -install writes the whole skill where Claude Code, Codex and other agents load skills from.
 
 ```sh
-kiln skill [flags]
+kiln skill [flags] [recipe | recipe/file]
 ```
 
 | Flag | Default | Description |
