@@ -655,6 +655,13 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			doc.Charts = packRep.Charts
 			doc.MergedIslands = packRep.MergedIslands
 		}
+		if (packFlag || hasUDIM) && !mergeOverlap {
+			overlaps, err := sceneuvpack.OverlappingUVs(sc.Built, objectID, packOpts, packChannel)
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, packOverlapDiags(args[0], overlaps)...)
+		}
 		if hasTransform {
 			if _, err := sceneuvtransform.TransformBuiltUVs(sc.Built, objectID, transformOpts); err != nil {
 				return err
@@ -828,6 +835,19 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// packOverlapDiags warns of each object whose UVs still overlap after packing, given how many triangles of each do.
+func packOverlapDiags(file string, overlaps map[string]int) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for _, id := range clicore.SortedKeys(overlaps) {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeUVOverlap, Stage: diag.StageBuild, File: file, Object: id,
+			Message: fmt.Sprintf("%d triangles still overlap others in UV space after packing, as in an island folded over itself, so a bake writes several surfaces into the same texels", overlaps[id]),
+			Fix:     "unwrap the object again with -project unfold, which folds no island over itself, or leave it when the overlap is meant, as for mirrored halves that share a texture",
+		})
+	}
+	return ds
 }
 
 func parseUVPairFlag(flagName, raw string, allowSingle bool) (x, y float64, set bool, err error) {

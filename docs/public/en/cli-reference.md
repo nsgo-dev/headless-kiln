@@ -1038,7 +1038,7 @@ kiln bake [flags] <scene.yaml>
 | --- | --- | --- |
 | `-bounces N` | `2` | indirect light bounces N (0 for direct static light only) |
 | `-denoise filter` | `atrous` | post-bake denoise filter: atrous, bilateral or none |
-| `-device device` |  | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
+| `-device device` |  | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). A scene with a point or spot light with a radius, a light with bake: mixed, a narrowed area light, a point light cookie, a blended material or maps at different UVs bakes on the cpu, and deviceFallback gives the reason |
 | `-directional` |  | also bake companion L1 SH directional lightmap atlases |
 | `-format format` | `rgbm` | lightmap atlas format: rgbm or hdr |
 | `-json` |  | write one JSON document to stdout, also on failure |

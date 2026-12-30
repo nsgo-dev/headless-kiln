@@ -104,6 +104,7 @@ var kitGenerators = []*cliassemble2.Command{
 	cliassemble2.FromKit(cmdg.GlassworksCommand),
 	cliassemble2.FromKit(cmdg.GraveyardCommand),
 	cliassemble2.FromKit(cmdg.GreenhouseCommand),
+	cliassemble2.FromKit(cmdg.GroundCommand),
 	cliassemble2.FromKit(cmdg.GymCommand),
 	cliassemble2.FromKit(cmdh.HangarCommand),
 	cliassemble2.FromKit(cmdh.HelipadCommand),

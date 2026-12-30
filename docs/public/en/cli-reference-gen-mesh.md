@@ -12671,7 +12671,7 @@ kiln gen mesh rock [flags]
 | `-moss-vcolor` |  | bake a shader mask into COLOR\_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color; for the fractured types |
 | `-o .glb` |  | output .glb file (required unless -out-dir is set) |
 | `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...); for the fractured types |
-| `-radius radius` | `1` | base scale radius in meters (> 0); for the plain types |
+| `-radius radius` | `1` | base scale radius in meters (> 0), multiplied by -scale |
 | `-roughness-geo amplitude` |  | surface roughness amplitude (0-1.5, omit for the type's default; 0-1 for the plain types) |
 | `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform s (omit for the type's default); for the fractured types |
 | `-scale-y ratio` | `0.75` | vertical aspect ratio (> 0); for the plain types |
