@@ -244,8 +244,7 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		sc = sceneclothedit2.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
 
-	// A sculpt's named surfaces live in its maps, so they bake too, unless the part wears another material.
-	needBakePBR := quality != QualityDraft && (part.BakePBR || field.HasLooks() && part.Material == "")
+	needBakePBR := quality != QualityDraft && part.BakePBR
 	needUV := needBakePBR || part.Material != ""
 	atlasSize := part.TexSize
 	if atlasSize == 0 {

@@ -104,7 +104,7 @@ func TestSurfacesFinite(t *testing.T) {
 	for _, name := range Names() {
 		l := lookOf(name, coats...)
 		for _, p := range [][3]float64{{0, 0, 0}, {-1e6, 1e6, 3}, {1e-12, 0, -1e-12}, {0.1, 0.2, 0.3}} {
-			for _, side := range [][3]float64{{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {0.6, -0.8, 0}} {
+			for _, side := range [][3]float64{{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {0.6, -0.8, 0}, {math.Sqrt(1.0 / 3), math.Sqrt(1.0 / 3), -math.Sqrt(1.0 / 3)}} {
 				for _, edge := range []float64{-1, 0, 1} {
 					for _, texel := range []float64{0, 1e-6, 0.01, 10} {
 						in := Point{P: p, Side: side, Up: side[1], Curv: edge, Open: 0.5 + 0.5*edge, Along: 0.5 * (1 + edge), Low: edge, Member: edge, Rough: 1, Metal: 1, Base: RGB{1, 1, 1}, Texel: texel}
