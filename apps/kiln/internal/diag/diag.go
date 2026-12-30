@@ -138,6 +138,7 @@ const (
 
 	// bake
 	CodeBakeNoStatic = "bake-no-static"
+	CodeBakeNoLight  = "bake-no-light"
 	CodeBakeFailed   = "bake-failed"
 	// kiln bakemaps, kiln lightbake
 	CodeBakeInputIgnored     = "bake-input-ignored"

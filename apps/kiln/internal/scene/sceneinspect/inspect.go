@@ -37,6 +37,9 @@ func Inspect(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) (*scenesca
 	if d, ok := NoLightsDiagnostic(s); ok {
 		in.Ds = append(in.Ds, d)
 	}
+	if d, ok := BakeNoLightDiagnostic(s); ok {
+		in.Ds = append(in.Ds, d)
+	}
 	in.framing()
 	in.floating()
 	in.coarseShadow(rep.Lights)

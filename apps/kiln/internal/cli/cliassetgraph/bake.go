@@ -1,8 +1,10 @@
 package cliassetgraph
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
+	"image/png"
 	"io/fs"
 	"os"
 	"path"
@@ -16,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneinspect"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -75,7 +78,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 	fsFlags.Uint64Var(&seed, "seed", 1, "deterministic path-tracer RNG `seed`")
 	fsFlags.BoolVar(&noProbes, "no-probes", false, "skip baking a LightProbeGrid for dynamic objects; for a probe grid alone or reflection probes use kiln probes")
 	fsFlags.StringVar(&out, "o", "", "output *.lightmaps.yaml sidecar `file` relative to the scene directory (defaults to scene lightmaps: or <scene>.lightmaps.yaml)")
-	fsFlags.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu")
+	fsFlags.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). A scene with a point or spot light with a radius, a light with bake: mixed, a narrowed area light, a point light cookie, a blended material or maps at different UVs bakes on the cpu, and deviceFallback gives the reason")
 	fsFlags.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -191,7 +194,6 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		}
 		if hw != nil {
 			defer hw.Close()
-			// lightbake bakes on the GPU only the scenes its compute shader can shade and quietly bakes the rest on the CPU without saying so (nsgo-dev/nsgo-game#4844), so deviceFallback cannot report it.
 			opts.Hardware = hw
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(info)
@@ -205,10 +207,33 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 			opts.SidecarPath = render3d.LightmapSidecarPath(base)
 		}
 
+		// The scene as kiln check loads it, so both say the same of a scene nothing lights.
+		if sc, _, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{}); err == nil {
+			if d, ok := sceneinspect.BakeNoLightDiagnostic(sc); ok {
+				d.Severity, d.Stage = diag.Error, diag.StageBake
+				doc.Diagnostics = append(doc.Diagnostics, d)
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+		}
+
 		resBake, err := lightbake.BakeScene(resolved, assets, base, opts)
 		if err != nil {
 			doc.Diagnostics = append(doc.Diagnostics, bakeErrorDiag(scenePath, err))
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		if hw != nil && resBake.Stats.FallbackReason != "" {
+			// NSGo Game's ray-query baker turns some scenes down and bakes them on the CPU.
+			doc.DeviceDoc = clicore.DeviceDocOf(rendercore.CPUDeviceInfo(device, "NSGo Game's ray-query baker cannot bake this scene: "+resBake.Stats.FallbackReason))
+		}
+		if black, err := blackLightmaps(resBake); err != nil {
+			return err
+		} else if black {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeBakeNoLight, Stage: diag.StageBake, File: scenePath,
+				Message: "the baked lightmaps are black: no light with bake: static, sky or emissive surface reaches a lightmapped object",
+				Fix:     "aim or move the scene's bake: static lights at its lightmapped objects, and check their color, intensity and range",
+			})
 		}
 
 		root, err := os.OpenRoot(dir)
@@ -241,6 +266,39 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// blackLightmaps reports whether every lightmap atlas of res is black. A bake with mixed lights keeps their direct light out of the lightmaps, in shadowmasks, so it never is.
+func blackLightmaps(res *lightbake.BakeResult) (bool, error) {
+	for _, at := range res.Sidecar.Atlases {
+		if at.ShadowmaskPath != "" {
+			return false, nil
+		}
+		data := bytes.NewReader(res.Files[at.Path])
+		if at.Encoding == string(lightbake.AtlasHDR) {
+			img, err := render3d.DecodeHDR(data)
+			if err != nil {
+				return false, fmt.Errorf("read baked lightmap %s: %w", at.Path, err)
+			}
+			if slices.ContainsFunc(img.RGB, func(c [3]float32) bool { return c != [3]float32{} }) {
+				return false, nil
+			}
+			continue
+		}
+		img, err := png.Decode(data)
+		if err != nil {
+			return false, fmt.Errorf("read baked lightmap %s: %w", at.Path, err)
+		}
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				if r, g, b, _ := img.At(x, y).RGBA(); r|g|b != 0 {
+					return false, nil
+				}
+			}
+		}
+	}
+	return true, nil
 }
 
 func bakeErrorDiag(scenePath string, err error) diag.Diagnostic {
