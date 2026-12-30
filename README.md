@@ -78,7 +78,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-Every command but `mcp`, `schema`, `skill` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help` for the core commands of each purpose, `kiln help -search "<task>"` for the commands that fit a task, and `kiln help <command>` or the [Command reference](docs/public/en/cli-reference.md) for all flags.
+Every command but `mcp`, `schema`, `skill` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help` for the core commands of each purpose, `kiln help -search "<task>"` for the commands that fit a task, `kiln help <command>` for its examples and usual flags, and `kiln help <command> -full` or the [Command reference](docs/public/en/cli-reference.md) for all flags. Findings are grouped and notes only counted; `-full`, which every command takes, lists them all.
 
 | Command | Purpose |
 | --- | --- |
@@ -98,7 +98,7 @@ Every command but `mcp`, `schema`, `skill` and `spec` accepts `-json` and prints
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `mcp` | Serve `check`, `inspect`, `build`, `render`, `views` and `compare` as MCP tools over stdio. |
-| `spec`, `schema` | Print a compact language reference or the JSON Schema of any YAML format kiln reads (`kiln spec` lists them), such as `cad`, `sculpt`, `assembly`, `texture` and `character` or NSGo Game's `scene`, `material` and `animation`. |
+| `spec`, `schema` | Print an example and the keys (`kiln spec scene`, one part with `kiln spec scene light`, all with `-full`) or the JSON Schema of any YAML format kiln reads (`kiln spec` lists them), such as `cad`, `sculpt`, `assembly`, `texture` and `character` or NSGo Game's `scene`, `material` and `animation`. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. With `-device cpu`, output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
 
