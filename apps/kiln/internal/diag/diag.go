@@ -202,6 +202,8 @@ const (
 	CodeColliderTooDense = "collider-too-dense"
 	// coplanar overlaps of different drawn primitives, which z-fight, through kiln check
 	CodeCoplanarOverlap = "coplanar-overlap"
+	// hard edges without a bevel, a hint of kiln check
+	CodeEdgesSharp = "edges-sharp"
 	// engine asset naming, through kiln namelint
 	CodeNameMissing           = "name-missing"
 	CodeNameInvalidChar       = "name-invalid-char"
@@ -312,6 +314,7 @@ const (
 	CodeCADNonManifold  = "cad-non-manifold"
 	CodeCADNoEffect     = "cad-no-effect"
 	CodeCADBevelClamped = "cad-bevel-clamped"
+	CodeCADEdgesSkipped = "cad-edges-skipped"
 
 	// localized text
 	CodeLocalizeOverflow      = "localize-overflow"

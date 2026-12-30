@@ -16,7 +16,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		fn  string
 		obj *formspec.Object
 	}{
-		{"Parse", cadDocObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
+		{"Parse", cadDocObj}, {"parseEdges", cadEdgesObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
 		{"parseOn", cadOnObj}, {"parseSheen", cadSheenObj}, {"parseSubsurface", cadSubsurfaceObj}, {"parseTexture", cadTextureObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseCurve", cadCurveObj},
 		{"parseOp", cadOpObj}, {"parseRegion", cadRegionObj}, {"parseEdgeSelector", cadEdgeSelObj}, {"parseFaceSelector", cadFaceSelObj},
 		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj},

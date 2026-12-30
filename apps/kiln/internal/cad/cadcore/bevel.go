@@ -13,6 +13,21 @@ type BevelOptions struct {
 	Width    float64 // offset distance along adjacent faces (> 0)
 	Segments int     // number of profile segments (>= 1; 1 = flat chamfer, >= 2 = circular fillet)
 	Clamp    bool    // clamp the width of edges that hang together so faces never invert and bevels never cross
+
+	// only, when not nil, lists the edges to bevel in place of Edges, and room is the share of an edge a clamped bevel may take at each of its ends, 0 for the most, bevelRoom.
+	only []EdgeKey
+	room float64
+}
+
+// bevelRoom is the share of an edge that a bevel's clamp leaves it at each end, a little less than half so the two never meet.
+const bevelRoom = 0.45
+
+// edges returns the edges of m to bevel, whether or not they part coplanar faces.
+func (o BevelOptions) edges(m *PolyMesh) []EdgeKey {
+	if o.only != nil {
+		return o.only
+	}
+	return m.SelectEdges(o.Edges)
 }
 
 type bevelCornerKey struct {
@@ -67,7 +82,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	}
 	// A curved seam, such as one a boolean left between two cylinders, borders face fragments of all sizes: the setbacks clamp to the smallest and the corners degenerate. Rolling a ball along the seam rounds it instead.
 	if err != nil && opts.Segments > 1 && strings.Contains(err.Error(), "non-manifold") {
-		if f, n, ferr := filletSweep(m, m.SelectEdges(opts.Edges), opts.Width, opts.Segments); ferr == nil {
+		if f, n, ferr := filletSweep(m, opts.edges(m), opts.Width, opts.Segments); ferr == nil {
 			return f, BevelResult{Edges: n, Width: opts.Width}, nil
 		}
 	}
@@ -135,7 +150,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 	if outlines != nil {
 		selEdges = outlines.sel
 	} else {
-		for _, ek := range m.SelectEdges(opts.Edges) {
+		for _, ek := range opts.edges(m) {
 			if !flat[ek] {
 				selEdges = append(selEdges, ek)
 			}
@@ -201,6 +216,10 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		chain, widths = outlines.chain, slices.Repeat(widths, len(outlines.limit))
 	}
 	if opts.Clamp {
+		room := opts.room
+		if room == 0 {
+			room = bevelRoom
+		}
 		maxW := slices.Repeat([]float64{math.Inf(1)}, len(widths))
 		if outlines != nil {
 			copy(maxW, outlines.limit)
@@ -211,7 +230,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			}
 			limit := func(edgeLen, travel float64) {
 				if travel > 1e-12 {
-					maxW[chain[v]] = math.Min(maxW[chain[v]], 0.45*edgeLen/travel)
+					maxW[chain[v]] = math.Min(maxW[chain[v]], room*edgeLen/travel)
 				}
 			}
 			fan, _ := bevelSectors(vertFans[v], flat)

@@ -630,6 +630,7 @@ tracks:
 			"part.cad.yaml": `version: 1
 name: flange_gear
 units: mm
+edges: true
 params:
   plate_w: 80
   plate_d: 80
@@ -671,7 +672,6 @@ parts:
     outerRadius: boss_r
     innerRadius: bore_r
     height: 16
-    segments: 32
     on: base
     align:
       target: base
@@ -745,12 +745,12 @@ primitives:
 			"antenna.cad.yaml": `version: 1
 name: antenna
 units: mm
+edges: true
 parts:
   - name: mast
     primitive: cylinder
     radius: 8
     height: 180
-    segments: 16
     align:
       y: {anchor: min, to: 0}
   - name: tip

@@ -37,6 +37,10 @@ type CompiledPart struct {
 	Span     cadcore.Span
 	// Shelled is whether one of the part's own ops is a shell.
 	Shelled bool
+	// edges is the part's own say on its edges, or the nearest one above it.
+	edges finishSpec
+	// asIs says the part is a thread or a model from a file, whose edges only its own edges entry finishes.
+	asIs bool
 }
 
 // CompiledAssembly is the complete compiled output of a *.cad.yaml document.
@@ -53,6 +57,8 @@ type CompiledAssembly struct {
 	Triangles   int
 	Vertices    int
 	Watertight  bool
+	// FinishedEdges is whether the file has an edges entry of its own.
+	FinishedEdges bool
 }
 
 const maxTemplateDepth = 16
@@ -170,12 +176,18 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 
 	// Build parts in document units.
 	scope := make(map[string]cadcore.BBox)
+	all := c.fileEdges(doc)
 	built := c.buildPartList(doc.Parts, c.vars, scope, "", DefaultMaterialName, 0)
 	if c.cancelled() {
 		return nil, nil
 	}
 	if diag.HasErrors(c.diags) {
 		return nil, c.sortedDiags()
+	}
+
+	c.finish(built, all)
+	if c.cancelled() {
+		return nil, nil
 	}
 
 	// Convert all parts to metres and verify watertight manifold topology.
@@ -188,6 +200,8 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		MaterialMap: c.matMap,
 		Bounds:      cadcore.EmptyBBox(),
 		Watertight:  len(built) > 0,
+
+		FinishedEdges: doc.Edges.Set,
 	}
 	if asm.Units == "" {
 		asm.Units = "m"
@@ -239,6 +253,9 @@ type compiler struct {
 	// zUp reads the file's coordinates with +Z up (frame.go).
 	zUp  bool
 	opts CompileOptions
+	// size is the diagonal of the whole model when the file finishes its edges, so segment counts nobody gave follow from it (roundSegs), and rough builds the model's bare parts only to find it.
+	size  float64
+	rough bool
 }
 
 func (c *compiler) cancelled() bool {
@@ -405,6 +422,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			Material: matName,
 			Mesh:     mesh,
 			Span:     pd.Span,
+			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread",
 		}}
 
 	case pd.Use != "":
@@ -470,6 +488,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	if k := slices.IndexFunc(pd.Ops, func(o cadcore.OpDecl) bool { return o.World }); k >= 0 {
 		localOps, worldOps = pd.Ops[:k], pd.Ops[k:]
 	}
+	if c.rough {
+		localOps, worldOps = nil, nil
+	}
 	if len(localOps) > 0 {
 		if !c.applyOps(items, localOps, 0, false, vars, scope, matName, fullName, depth) {
 			return nil
@@ -500,6 +521,12 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		}
 	}
 
+	if pd.Edges.Set {
+		if !c.partEdges(items, pd.Edges, vars, fullName) {
+			return nil
+		}
+	}
+
 	// 4. Apply pattern expansion.
 	if pd.Pattern.Set {
 		expanded, ok := c.applyPattern(items, pd.Pattern, vars, fullName)
@@ -512,8 +539,10 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	return items
 }
 
+func kindOf(pd cadcore.PartDecl) string { return strings.ToLower(strings.TrimSpace(pd.Primitive)) }
+
 func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, obj string) (*cadcore.PolyMesh, bool) {
-	kind := strings.ToLower(strings.TrimSpace(pd.Primitive))
+	kind := kindOf(pd)
 	var (
 		mesh *cadcore.PolyMesh
 		err  error
@@ -542,7 +571,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 	case "cylinder":
 		r, okR := c.evalOpt(pd.Radius, 0.5, vars, "radius", obj)
 		h, okH := c.evalOpt(pd.Height, 1.0, vars, "height", obj)
-		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
+		segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(r, 32), vars, "segments", obj)
 		if !okR || !okH || !okS {
 			return nil, false
 		}
@@ -556,7 +585,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		rBot, okB := c.evalOpt(rBotExpr, 0.5, vars, "radiusBottom", obj)
 		rTop, okT := c.evalOpt(pd.RadiusTop, 0, vars, "radiusTop", obj)
 		h, okH := c.evalOpt(pd.Height, 1.0, vars, "height", obj)
-		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
+		segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(max(rBot, rTop), 32), vars, "segments", obj)
 		if !okB || !okT || !okH || !okS {
 			return nil, false
 		}
@@ -564,8 +593,8 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 
 	case "sphere":
 		r, okR := c.evalOpt(pd.Radius, 0.5, vars, "radius", obj)
-		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
-		rings, okRi := c.evalIntOpt(pd.Rings, 16, vars, "rings", obj)
+		segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(r, 32), vars, "segments", obj)
+		rings, okRi := c.evalIntOpt(pd.Rings, c.roundSegs(r, 32)/2, vars, "rings", obj)
 		if !okR || !okS || !okRi {
 			return nil, false
 		}
@@ -574,8 +603,8 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 	case "torus":
 		maj, okMaj := c.evalOpt(pd.MajorRadius, 0.5, vars, "majorRadius", obj)
 		min, okMin := c.evalOpt(pd.MinorRadius, 0.15, vars, "minorRadius", obj)
-		majSegs, okMS := c.evalIntOpt(pd.MajorSegments, 32, vars, "majorSegments", obj)
-		minSegs, okNS := c.evalIntOpt(pd.MinorSegments, 16, vars, "minorSegments", obj)
+		majSegs, okMS := c.evalIntOpt(pd.MajorSegments, c.roundSegs(maj+min, 32), vars, "majorSegments", obj)
+		minSegs, okNS := c.evalIntOpt(pd.MinorSegments, c.roundSegs(min, 16), vars, "minorSegments", obj)
 		if !okMaj || !okMin || !okMS || !okNS {
 			return nil, false
 		}
@@ -585,7 +614,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		outR, okO := c.evalOpt(pd.OuterRadius, 0.5, vars, "outerRadius", obj)
 		inR, okI := c.evalOpt(pd.InnerRadius, 0.3, vars, "innerRadius", obj)
 		h, okH := c.evalOpt(pd.Height, 1.0, vars, "height", obj)
-		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
+		segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(outR, 32), vars, "segments", obj)
 		if !okO || !okI || !okH || !okS {
 			return nil, false
 		}
@@ -609,7 +638,11 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 
 	case "revolve", "lathe":
 		prof, okP := c.evalProfile(pd.Profile, false, vars, "profile", obj)
-		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
+		wide := 0.0
+		for _, p := range prof {
+			wide = max(wide, p.X)
+		}
+		segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(wide, 32), vars, "segments", obj)
 		if !okP || !okS {
 			return nil, false
 		}
@@ -655,7 +688,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 				return nil, false
 			}
 			r, okR := c.eval(pd.Radius, vars, "radius", obj)
-			segs, okS := c.evalIntOpt(pd.Segments, 16, vars, "segments", obj)
+			segs, okS := c.evalIntOpt(pd.Segments, c.roundSegs(r, 16), vars, "segments", obj)
 			if !okR || !okS {
 				return nil, false
 			}
@@ -760,8 +793,24 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		}
 		thick, okTh := c.evalOpt(thickExpr, 0.05, vars, "thickness", obj)
 		bore, okB := c.evalOpt(pd.BoreRadius, 0, vars, "boreRadius", obj)
-		boreSegs, okBS := c.evalIntOpt(pd.BoreSegments, 24, vars, "boreSegments", obj)
-		if !okTe || !okM || !okTh || !okB || !okBS {
+		boreSegs, okBS := c.evalIntOpt(pd.BoreSegments, cadcore.GearBoreSegs, vars, "boreSegments", obj)
+		flank, okF := c.evalIntOpt(pd.FlankSegments, cadcore.GearFlankSegs, vars, "flankSegments", obj)
+		fillet, okRF := c.evalOpt(pd.RootFillet, cadcore.GearRootFillet*mod, vars, "rootFillet", obj)
+		// A gear whose own op bevels it gets no chamfer unasked.
+		cham := cadcore.GearChamfer * mod
+		if pd.Chamfer == nil && slices.ContainsFunc(pd.Ops, func(o cadcore.OpDecl) bool { return o.Op == "bevel" }) || pd.Chamfer != nil && !*pd.Chamfer {
+			cham = 0
+		}
+		cham, okC := c.evalOpt(pd.ChamferWidth, cham, vars, "chamfer", obj)
+		if !okTe || !okM || !okTh || !okB || !okBS || !okF || !okRF || !okC {
+			return nil, false
+		}
+		if fillet < 0 || cham < 0 {
+			c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj, fmt.Sprintf("a gear's rootFillet and chamfer must not be negative, got %g and %g", fillet, cham), "0 leaves the corner square")
+			return nil, false
+		}
+		if flank < 1 {
+			c.err(diag.CodeCADGeometry, pd.FlankSegments.Span, "flankSegments", obj, fmt.Sprintf("flankSegments must be at least 1, got %d", flank), "")
 			return nil, false
 		}
 		var pa float64
@@ -785,6 +834,9 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			PressureAngle: pa,
 			BoreRadius:    bore,
 			BoreSegs:      boreSegs,
+			FlankSegs:     flank,
+			RootFillet:    fillet,
+			Chamfer:       cham,
 		})
 
 	case "mesh":
@@ -849,6 +901,10 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 
 	if err != nil {
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj, err.Error(), "")
+		return nil, false
+	}
+	if kind != "gear" && (pd.RootFillet.Set || pd.FlankSegments.Set || pd.ChamferWidth.Set) {
+		c.err(diag.CodeSchema, pd.Span, "chamfer", obj, fmt.Sprintf("rootFillet, flankSegments and the width of a chamfer shape a gear, not %s", kind), "round other parts with a bevel op or edges")
 		return nil, false
 	}
 	if kind != "mesh" && (pd.File != "" || pd.Repair) {

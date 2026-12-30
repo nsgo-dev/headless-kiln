@@ -153,6 +153,15 @@ type PatternSpec struct {
 	Span          Span
 }
 
+// EdgesDecl is an edges entry: whether, and how wide, the real edges of a part or of every part are bevelled once it is built (Finish).
+type EdgesDecl struct {
+	Set, Off bool
+	// Share is the bevel's width as a share of the part's size and Width the width itself, at most one of them set.
+	Share, Width Expr
+	Segments     Expr
+	Span         Span
+}
+
 // PartDecl is one solid primitive, template instantiation, or nested group.
 type PartDecl struct {
 	Name     string
@@ -204,6 +213,8 @@ type PartDecl struct {
 	PressureAngleDeg Expr
 	BoreRadius       Expr
 	BoreSegments     Expr
+	RootFillet       Expr
+	FlankSegments    Expr
 	Pitch            Expr
 	Turns            Expr
 	// Axis turns a cylinder, cone or pipe from Y onto x or z.
@@ -216,7 +227,9 @@ type PartDecl struct {
 	Length   Expr
 	Internal bool
 	LeftHand bool
-	Chamfer  *bool
+	// Chamfer turns the chamfer of an ISO thread or a gear on or off, and ChamferWidth is a gear's own width of it.
+	Chamfer      *bool
+	ChamferWidth Expr
 	// File and Repair are a mesh part's model file, relative to the CAD file, and whether to repair it first.
 	File   string
 	Repair bool
@@ -235,6 +248,9 @@ type PartDecl struct {
 
 	// Sequential hard-surface modifiers & manifold booleans.
 	Ops []OpDecl
+
+	// Edges overrides the file's edges for this part and those below it.
+	Edges EdgesDecl
 }
 
 // ProfileDecl is a 2D profile: a list of points, arcs and fillets, or one shape (rect, circle or slot).
@@ -382,7 +398,9 @@ type Doc struct {
 	// ZUp reads every coordinate in the file with +Z up; kiln turns the result to its own +Y up.
 	ZUp bool
 	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check and kiln cad enforce it (scene.LintPalette).
-	Palette   string
+	Palette string
+	// Edges finishes the edges of every part that does not say otherwise.
+	Edges     EdgesDecl
 	Params    []ParamDecl
 	Materials []MaterialDecl
 	Templates []TemplateDecl
@@ -444,7 +462,7 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
 		if !cadDocObj.Has(key) {
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, palette, params, materials, templates, parts")
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts")
 			continue
 		}
 		switch key {
@@ -477,6 +495,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			case u != "y":
 				p.schemaErr(vNode, "up", fmt.Sprintf("up must be y or z, got %q", u), "use up: z for a file written with +Z up")
 			}
+		case "edges":
+			doc.Edges = p.parseEdges(vNode, "edges")
 		case "palette":
 			doc.Palette, _ = p.parseString(vNode, "palette")
 		case "params":
@@ -1332,6 +1352,12 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.BoreRadius = p.parseExpr(vn, kf)
 		case "boreSegments":
 			part.BoreSegments = p.parseExpr(vn, kf)
+		case "rootFillet":
+			part.RootFillet = p.parseExpr(vn, kf)
+		case "flankSegments":
+			part.FlankSegments = p.parseExpr(vn, kf)
+		case "edges":
+			part.Edges = p.parseEdges(vn, kf)
 		case "pitch":
 			part.Pitch = p.parseExpr(vn, kf)
 		case "turns":
@@ -1369,8 +1395,10 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 				}
 			}
 		case "chamfer":
-			if b, ok := p.parseBool(vn, kf); ok {
+			if b, err := strconv.ParseBool(vn.Value); err == nil && vn.Tag == "!!bool" {
 				part.Chamfer = &b
+			} else {
+				part.ChamferWidth = p.parseExpr(vn, kf)
 			}
 		case "axis":
 			if ax, ok := p.parseString(vn, kf); ok {
@@ -2189,4 +2217,43 @@ func yamlErrDiag(file string, err error) diag.Diagnostic {
 		Line:     line,
 		Message:  msg,
 	}
+}
+
+// parseEdges reads an edges entry: true, false, a share of the part's size, or a mapping.
+func (p *yamlParser) parseEdges(n *yaml.Node, field string) EdgesDecl {
+	e := EdgesDecl{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind == yaml.ScalarNode {
+		if n.Tag == "!!bool" {
+			on, _ := p.parseBool(n, field)
+			e.Off = !on
+		} else {
+			e.Share = p.parseExpr(n, field)
+		}
+		return e
+	}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "expected true, false, a share of the part's size such as 0.02, or a mapping", "")
+		return EdgesDecl{}
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadEdgesObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown edges key %q", key), "allowed keys: share, width, segments; to choose edges use the part's own bevel op")
+			continue
+		}
+		switch key {
+		case "share":
+			e.Share = p.parseExpr(vn, kf)
+		case "width":
+			e.Width = p.parseExpr(vn, kf)
+		case "segments":
+			e.Segments = p.parseExpr(vn, kf)
+		}
+	}
+	if e.Share.Set && e.Width.Set {
+		p.schemaErr(n, field, "edges takes a share of the part's size or a width, not both", "")
+	}
+	return e
 }

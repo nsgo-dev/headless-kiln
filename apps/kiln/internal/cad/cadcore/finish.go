@@ -1,0 +1,314 @@
+package cadcore
+
+import (
+	"maps"
+	"math"
+	"slices"
+)
+
+const (
+	// realEdgeDeg is the angle in degrees between two faces from which the edge between them is an edge of the shape rather than of the facets a curve is made of, and facetDeg the angle up to which two smooth faces no crease parts are facets of one curve all the same, as those of a cylinder of few sides are.
+	realEdgeDeg = 25
+	facetDeg    = 40
+	// finishRoom is the share of an edge that finishing gives the bevel at each of its ends, and of the width at which two bevels meet.
+	finishRoom = 0.25
+	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
+	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
+)
+
+// SkippedEdges is one run of connected edges that Finish left sharp.
+type SkippedEdges struct {
+	Count int
+	At    Vec3 // the middle of one of the edges
+}
+
+// FinishResult says how many real edges of a part Finish found and which of them it left sharp.
+type FinishResult struct {
+	Edges   int
+	Skipped []SkippedEdges
+}
+
+// SizeForEdges returns the size of a part whose share sets the width of its finished edges, and the widest such edge the part's thickness allows. Both follow from its volume and surface area, so they are the same however it is turned: the size is a cube's side, and lies between the thickness and the breadth of a plate or a rod.
+func (m *PolyMesh) SizeForEdges() (size, widest float64) {
+	rep := m.CheckTopology()
+	if rep.SurfaceArea <= 0 || rep.Volume <= 0 {
+		return 0, 0
+	}
+	thick := 6 * rep.Volume / rep.SurfaceArea
+	return math.Sqrt(thick * math.Sqrt(rep.SurfaceArea/6)), 0.08 * thick
+}
+
+// Finish returns m with its real edges bevelled width wide, in segments steps, and with normals that shade every face as flat or as evenly curved as it is and every bevel as round (PolyMesh.Finished). Edges are those where faces meet at realEdgeDeg or more, but not those of the facets of a curve or of a bevel m already has. It never fails: edges that hang together narrow as far as they need, and those that no width closes stay as they are and are reported.
+func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) {
+	out := m.Clone()
+	for i := range out.Faces {
+		if out.Faces[i].Tag == bevelTag {
+			out.Faces[i].Tag = ownBevelTag
+		}
+	}
+	var res FinishResult
+	if sel := out.realEdges(); len(sel) > 0 && width > 0 {
+		res.Edges = len(sel)
+		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom}, &res)
+	}
+	for i := range out.Faces {
+		if out.Faces[i].Tag == ownBevelTag {
+			out.Faces[i].Tag = bevelTag
+		}
+	}
+	out.Finished = true
+	return out, res
+}
+
+// finishEdges bevels the chains of edges of m together when the result is sound, and otherwise each half of them in turn, down to single chains, which it narrows before it gives them up.
+func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *FinishResult) *PolyMesh {
+	// A bevel renumbers the vertices of what it leaves alone, so chains are carried from one to the next by the places of their vertices.
+	type half struct {
+		at    map[Vec3]bool
+		first EdgeKey
+		mid   Vec3
+		n     int
+	}
+	var bevel func(m *PolyMesh, hs []half) *PolyMesh
+	bevel = func(m *PolyMesh, hs []half) *PolyMesh {
+		at := map[Vec3]bool{}
+		for _, h := range hs {
+			maps.Copy(at, h.at)
+		}
+		opts.only = nil
+		for _, e := range m.realEdges() {
+			if at[m.Verts[e.A]] && at[m.Verts[e.B]] {
+				opts.only = append(opts.only, e)
+			}
+		}
+		if len(opts.only) == 0 {
+			return m
+		}
+		tries := 1
+		if len(hs) == 1 {
+			tries = 4
+		}
+		o := opts
+		for range tries {
+			if out, _, err := Bevel(m, o); err == nil && soundBevel(m, out) {
+				for i := range out.Faces {
+					if out.Faces[i].Tag == bevelTag {
+						out.Faces[i].Tag = finishTag
+					}
+				}
+				return out
+			}
+			o.Width /= 2
+		}
+		if len(hs) == 1 {
+			res.Skipped = append(res.Skipped, SkippedEdges{Count: hs[0].n, At: hs[0].mid})
+			return m
+		}
+		return bevel(bevel(m, hs[:len(hs)/2]), hs[len(hs)/2:])
+	}
+	hs := make([]half, len(chains))
+	for i, c := range chains {
+		h := half{at: map[Vec3]bool{}, n: len(c), mid: m.Verts[c[0].A].Lerp(m.Verts[c[0].B], 0.5)}
+		for _, e := range c {
+			h.at[m.Verts[e.A]], h.at[m.Verts[e.B]] = true, true
+		}
+		hs[i] = h
+	}
+	return bevel(m, hs)
+}
+
+// soundBevel reports whether out, a bevelled m, is still a solid that does not cross itself and is m but for its edges.
+func soundBevel(m, out *PolyMesh) bool {
+	a, b := m.CheckTopology(), out.CheckTopology()
+	if !b.Watertight || b.NonManifoldEdges > 0 || b.OrientationErrors > 0 || b.Genus != a.Genus || b.Shells != a.Shells || b.Volume <= 0.5*a.Volume || b.Volume > 1.5*a.Volume {
+		return false
+	}
+	n, _ := out.SelfIntersections()
+	return n == 0
+}
+
+// realEdges returns the edges of m that are edges of the shape, in order.
+func (m *PolyMesh) realEdges() []EdgeKey {
+	adj := buildAdjacency(m)
+	var out []EdgeKey
+	for _, e := range adj.edges {
+		fs := adj.edgeFaces[e]
+		if len(fs) != 2 {
+			continue
+		}
+		f, g := m.Faces[fs[0]], m.Faces[fs[1]]
+		if f.Tag == ownBevelTag || g.Tag == ownBevelTag || f.Tag == finishTag || g.Tag == finishTag {
+			continue
+		}
+		if m.cornerBetween(f, g, e, adj.faceNorms[fs[0]].Dot(adj.faceNorms[fs[1]])) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// cornerBetween reports whether faces f and g, whose normals' cosine is cos, meet at e in a corner rather than in a curve.
+func (m *PolyMesh) cornerBetween(f, g Face, e EdgeKey, cos float64) bool {
+	limit := float64(realEdgeDeg)
+	if f.Smooth && g.Smooth && !m.IsEdgeSharp(e.A, e.B) {
+		limit = facetDeg
+	}
+	return cos < math.Cos((limit-1e-6)*math.Pi/180)
+}
+
+// edgeChains groups edges that share vertices, in the order of each group's first edge.
+func edgeChains(edges []EdgeKey) [][]EdgeKey {
+	parent := map[int]int{}
+	var find func(int) int
+	find = func(x int) int {
+		p, ok := parent[x]
+		if !ok || p == x {
+			parent[x] = x
+			return x
+		}
+		r := find(p)
+		parent[x] = r
+		return r
+	}
+	for _, e := range edges {
+		a, b := find(e.A), find(e.B)
+		parent[max(a, b)] = min(a, b)
+	}
+	number := map[int]int{}
+	var out [][]EdgeKey
+	for _, e := range edges {
+		r := find(e.A)
+		i, ok := number[r]
+		if !ok {
+			i = len(out)
+			number[r] = i
+			out = append(out, nil)
+		}
+		out[i] = append(out[i], e)
+	}
+	return out
+}
+
+// at returns the outward or inward unit normal of s at p, whichever lies nearer to like, or like itself where s has none.
+func (s *Surface) normalAt(p, like Vec3) Vec3 {
+	d := p.Sub(s.Origin)
+	along := d.Dot(s.Axis)
+	radial := d.Sub(s.Axis.Scale(along))
+	var n Vec3
+	switch s.Kind {
+	case SurfaceCylinder:
+		n = radial
+	case SurfaceCone:
+		n = radial.Norm().Sub(s.Axis.Scale(s.Slope))
+	case SurfaceSphere:
+		n = d
+	case SurfaceTorus:
+		n = d.Sub(radial.Norm().Scale(s.Radius))
+	}
+	if radial.LenSq() < 1e-18*(1+d.LenSq()) && s.Kind != SurfaceSphere || n.LenSq() == 0 {
+		return like
+	}
+	if n = n.Norm(); n.Dot(like) < 0 {
+		n = n.Neg()
+	}
+	// An op that moved the vertices of a face it kept leaves a surface the face no longer lies on.
+	if n.Dot(like) < math.Cos(facetDeg*math.Pi/180) {
+		return like
+	}
+	return n
+}
+
+// finishedNormals returns the normal of every face at each of its corners, by vertex. A corner takes the mean of the faces that run on into one another there, each by the area of the flat it belongs to, so a wide face stays flat right up to a narrow curve beside it, and on a cylinder or the like by its true normal. A bevel Finish made takes the normals of the faces it joins at the edges it shares with them, so it shades from one to the other as if it were round.
+func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFaces map[EdgeKey][]int) []map[int]Vec3 {
+	unit := make([]Vec3, len(m.Faces))
+	parent := make([]int, len(m.Faces))
+	for i, n := range faceNorms {
+		unit[i], parent[i] = n.Norm(), i
+	}
+	find := func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	for _, fs := range edgeFaces {
+		if len(fs) == 2 && m.Faces[fs[0]].Tag != finishTag && m.Faces[fs[1]].Tag != finishTag && unit[fs[0]].Dot(unit[fs[1]]) > bevelFlatCos {
+			a, b := find(fs[0]), find(fs[1])
+			parent[max(a, b)] = min(a, b)
+		}
+	}
+	area := make([]float64, len(m.Faces))
+	for i := range m.Faces {
+		area[find(i)] += faceNorms[i].Len()
+	}
+
+	out := make([]map[int]Vec3, len(m.Faces))
+	for i, f := range m.Faces {
+		out[i] = make(map[int]Vec3, len(f.Verts))
+	}
+	for v, inc := range vertFaces {
+		// around lists the faces that run on into f at v: a bevel's into anything beside it, others where they meet in a curve.
+		around := func(start int, bevels bool) []int {
+			group := []int{start}
+			for i := 0; i < len(group); i++ {
+				f := m.Faces[group[i]]
+				if bevels && f.Tag != finishTag {
+					continue
+				}
+				k, n := slices.Index(f.Verts, v), len(f.Verts)
+				for _, w := range [2]int{f.Verts[(k+n-1)%n], f.Verts[(k+1)%n]} {
+					e := MakeEdgeKey(v, w)
+					for _, g := range edgeFaces[e] {
+						if slices.Contains(group, g) || !bevels && (m.Faces[g].Tag == finishTag || m.cornerBetween(f, m.Faces[g], e, unit[group[i]].Dot(unit[g]))) {
+							continue
+						}
+						group = append(group, g)
+					}
+				}
+			}
+			return group
+		}
+		mean := func(group []int, tag bool) Vec3 {
+			var sum Vec3
+			slices.Sort(group)
+			for _, g := range group {
+				if (m.Faces[g].Tag == finishTag) != tag || unit[g].LenSq() == 0 {
+					continue
+				}
+				n := unit[g]
+				if s := m.Faces[g].Surface; s != nil && !tag {
+					n = s.normalAt(m.Verts[v], n)
+				}
+				sum = sum.Add(n.Scale(area[find(g)]))
+			}
+			return sum.Norm()
+		}
+		for _, f := range inc {
+			if m.Faces[f].Tag != finishTag {
+				out[f][v] = mean(around(f, false), false)
+			}
+		}
+		for _, f := range inc {
+			if m.Faces[f].Tag != finishTag {
+				continue
+			}
+			group := around(f, true)
+			var best Vec3
+			nearest := math.Inf(-1)
+			for _, g := range group {
+				if m.Faces[g].Tag == finishTag {
+					continue
+				}
+				if n := out[g][v]; unit[f].Dot(n) > nearest+1e-9 {
+					best, nearest = n, unit[f].Dot(n)
+				}
+			}
+			if nearest <= 0 {
+				best = mean(group, true)
+			}
+			out[f][v] = best
+		}
+	}
+	return out
+}

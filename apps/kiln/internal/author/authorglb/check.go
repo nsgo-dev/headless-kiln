@@ -344,7 +344,11 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 				return "", 0, 0
 			}
 			buildFindings = func(cur []diag.Diagnostic) ([]diag.Diagnostic, error) {
-				return append(cur, CADBuildFindings(entryPath, sc, asm)...), nil
+				cur = append(cur, CADBuildFindings(entryPath, sc, asm)...)
+				if !asm.FinishedEdges {
+					cur = append(cur, SharpEdgesFinding(entryPath, sc, func(float64) string { return "add edges: true at the top of the file" })...)
+				}
+				return cur, nil
 			}
 		}
 
@@ -482,6 +486,9 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 		if kind == authorbuild.KindModel {
 			// A source file's triangles are not those of the .glb it builds, so only a finished model is judged by them unasked.
 			ds = append(ds, DegenerateWarnings(entryPath, sc, opts.Budget)...)
+			ds = append(ds, SharpEdgesFinding(entryPath, sc, func(size float64) string {
+				return fmt.Sprintf("add edges: true to the CAD file it was built from, or run kiln bevel -width %.2g -segments 2", 0.005*size)
+			})...)
 		}
 		if opts.LightmapRes > 0 {
 			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, nil, nil)...)

@@ -248,7 +248,7 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 
 // bevelFlat is bevelEdges on the outlines of m's flat regions, each chain of edges as wide as it can be on its own. Where two bevels would meet or cross in a flat region, as those of a bore and of a pocket beside it, the chains they belong to stop at nine tenths of the width at which they touch.
 func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
-	o := m.flatten(m.SelectEdges(opts.Edges))
+	o := m.flatten(opts.edges(m))
 	if !opts.Clamp {
 		return bevelEdges(o.mesh, opts, o)
 	}
@@ -279,6 +279,9 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	for c := range folds {
 		if folds[c] > 0 {
 			o.limit[c] = 0.9 * fits[c]
+			if opts.room > 0 {
+				o.limit[c] = 2 * opts.room * fits[c]
+			}
 		}
 	}
 	o.search = false

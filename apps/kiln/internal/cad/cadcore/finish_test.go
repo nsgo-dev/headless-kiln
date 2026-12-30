@@ -1,0 +1,124 @@
+package cadcore
+
+import (
+	"math"
+	"testing"
+)
+
+// finishCases are parts of several kinds as ops leave them.
+func finishCases(t *testing.T) map[string]*PolyMesh {
+	t.Helper()
+	must := func(m *PolyMesh, err error) *PolyMesh {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	moved := func(m *PolyMesh, x, y, z float64) *PolyMesh { m.Translate(Vec3{x, y, z}); return m }
+	plate := must(Box(80, 8, 60))
+	plate = must(Boolean(plate, moved(must(Box(80, 60, 8)), 0, 26, -26), BoolUnion))
+	plate = must(Boolean(plate, moved(must(Cylinder(5, 30, 48)), 20, 0, 10), BoolSubtract))
+	housing := must(Box(120, 40, 80))
+	housing = must(Boolean(housing, moved(must(Box(90, 20, 40)), 0, 20, -6), BoolSubtract))
+	housing = must(Boolean(housing, moved(must(Cylinder(9, 60, 40)), 30, 0, 25), BoolUnion))
+	return map[string]*PolyMesh{
+		"box":     must(Box(2, 1, 3)),
+		"hex":     must(Cylinder(9, 6, 6)),
+		"can":     must(Cylinder(1, 3, 40)),
+		"cone":    must(Cone(2, 0, 3, 32)),
+		"ring":    must(Pipe(3, 2, 1, 48)),
+		"slot":    must(Extrude2D([]Vec2{{-2, -1}, {2, -1}, {2.7, -0.7}, {3, 0}, {2.7, 0.7}, {2, 1}, {-2, 1}}, nil, 0.5)),
+		"bracket": plate,
+		"housing": housing,
+	}
+}
+
+// TestFinish holds finished parts to a sound solid of nearly the same volume inside the same bounds, with no real edge left.
+func TestFinish(t *testing.T) {
+	for name, m := range finishCases(t) {
+		t.Run(name, func(t *testing.T) {
+			size, widest := m.SizeForEdges()
+			before := m.CheckTopology()
+			for _, segs := range []int{1, 2, 3} {
+				out, res := Finish(m, min(0.02*size, widest), segs)
+				rep := out.CheckTopology()
+				if !rep.Watertight || rep.OrientationErrors > 0 || rep.Genus != before.Genus || rep.Shells != 1 {
+					t.Fatalf("%d segments: topology %+v", segs, rep)
+				}
+				if n, at := out.SelfIntersections(); n > 0 {
+					t.Errorf("%d segments: %d crossings near %v", segs, n, at)
+				}
+				if res.Edges == 0 || len(res.Skipped) > 0 {
+					t.Errorf("%d segments: %+v", segs, res)
+				}
+				if rep.Volume < 0.95*before.Volume || rep.Volume > 1.02*before.Volume {
+					t.Errorf("%d segments: volume %g of %g", segs, rep.Volume, before.Volume)
+				}
+				// Only a point, such as a cone's, may give way.
+				if a, b := m.Bounds(), out.Bounds(); name != "cone" && (a.Max.Sub(b.Max).Len() > 1e-6*size || a.Min.Sub(b.Min).Len() > 1e-6*size) {
+					t.Errorf("%d segments: bounds %v of %v", segs, b, a)
+				}
+				again, _ := Finish(m, min(0.02*size, widest), segs)
+				if len(again.Verts) != len(out.Verts) || again.Verts[len(again.Verts)-1] != out.Verts[len(out.Verts)-1] {
+					t.Errorf("%d segments: a second run differs", segs)
+				}
+			}
+			if m.Finished {
+				t.Error("Finish changed its input")
+			}
+		})
+	}
+}
+
+// TestFinishFar asks for a width no edge has room for: Finish narrows it and never fails.
+func TestFinishFar(t *testing.T) {
+	box, _ := Box(1, 1, 1)
+	out, res := Finish(box, 100, 2)
+	if rep := out.CheckTopology(); !rep.Watertight || rep.Volume < 0.5 || res.Edges != 12 || len(res.Skipped) > 0 {
+		t.Errorf("%+v, %+v", res, rep)
+	}
+}
+
+// TestFinishedNormals checks the shading of a finished cylinder and box: flat faces keep their own normals to the edge of the bevel, a cylinder's wall points away from its axis, and the normals run on across each bevel without a step.
+func TestFinishedNormals(t *testing.T) {
+	can, err := Cylinder(1, 2, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, _ := Box(2, 2, 2)
+	for name, m := range map[string]*PolyMesh{"can": can, "box": box} {
+		for _, segs := range []int{1, 2} {
+			out, _ := Finish(m, 0.1, segs)
+			mesh := out.Triangulate("")[0].Mesh
+			at := map[[3]float32][3]float32{}
+			for i, p := range mesh.Positions {
+				n := mesh.Normals[i]
+				k, v := [3]float32{p.X, p.Y, p.Z}, [3]float32{n.X, n.Y, n.Z}
+				if o, ok := at[k]; ok && o[0]*v[0]+o[1]*v[1]+o[2]*v[2] < 0.999 {
+					t.Fatalf("%s: two normals %v and %v at %v", name, o, v, k)
+				}
+				at[k] = v
+				if name == "can" && math.Abs(float64(p.Y)) < 0.91 && math.Abs(math.Hypot(float64(n.X), float64(n.Z))-1) > 1e-3 {
+					t.Errorf("wall normal %v at %v", v, k)
+				}
+				if name == "box" && math.Abs(float64(p.X)) > 0.9999 && math.Abs(float64(n.X)) < 0.9999 {
+					t.Errorf("face normal %v at %v", v, k)
+				}
+			}
+		}
+	}
+}
+
+// TestFinishKeepsOwnBevels checks that an edge the part already bevels is left as it is.
+func TestFinishKeepsOwnBevels(t *testing.T) {
+	box, _ := Box(2, 2, 2)
+	own, _, err := Bevel(box, BevelOptions{Edges: EdgeSelector{Kind: "vertical"}, Width: 0.3, Segments: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The top and bottom outlines have four long edges each, which end at the corners the bevels cut.
+	if out, res := Finish(own, 0.05, 1); res.Edges != 8 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
+		t.Errorf("%+v, want 8 edges bevelled", res)
+	}
+}

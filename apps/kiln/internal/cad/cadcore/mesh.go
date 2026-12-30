@@ -38,6 +38,7 @@ type PolyMesh struct {
 	Verts      []Vec3
 	Faces      []Face
 	SharpEdges map[EdgeKey]float64 // crease weight in (0, 1]; 1.0 = hard crease
+	Finished   bool                // whether Triangulate shades m as Finish leaves it (finishedNormals) and not by each face's Smooth
 }
 
 // NewPolyMesh creates an empty PolyMesh.
@@ -124,6 +125,7 @@ func (m *PolyMesh) Clone() *PolyMesh {
 		Verts:      slices.Clone(m.Verts),
 		Faces:      make([]Face, len(m.Faces)),
 		SharpEdges: make(map[EdgeKey]float64, len(m.SharpEdges)),
+		Finished:   m.Finished,
 	}
 	for i, f := range m.Faces {
 		out.Faces[i] = Face{
@@ -647,6 +649,10 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 		cornerNormal[fi] = make(map[int]Vec3, len(m.Faces[fi].Verts))
 	}
 
+	if m.Finished {
+		cornerNormal = m.finishedNormals(faceNorms, vertFaces, edgeFaces)
+		vertFaces = nil
+	}
 	for vi, inc := range vertFaces {
 		if len(inc) == 0 {
 			continue
