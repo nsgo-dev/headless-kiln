@@ -8,11 +8,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
-// needleHeight is the height, as a share of the mesh's size, under which a triangle with its apex over the middle of its longest side is all rounding: the vertices of a file written with six decimals lie that far off a line they should be on, which turns the triangle's normal anywhere.
+// needleHeight is the height, as a share of the mesh's size, under which a triangle with its apex over the middle of its longest side is all rounding: the vertices of a file written with six decimals lie that far off a line or a plane they should be on, which turns such a triangle's normal anywhere.
 const needleHeight = 4e-6
 
-// flattenNeedles gives each such needle, as booleans and triangulators leave where a vertex lies on a straight edge, the normal and plane of the triangle across its longest side, so it joins that triangle's face rather than being a face of its own with sharp edges to bevel.
-func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, triN [][3]float64, triD []float64, valid []bool, edgeToTris map[[2]uint32][]int) {
+// flattenNeedles gives each such needle, as booleans and triangulators leave where a vertex lies on a straight edge, the normal and plane of the triangle across its longest side, so it joins that triangle's face rather than being a face of its own with sharp edges to bevel. One without any area is not valid and in neither map until it is found to be all that closes the mesh between its neighbours. It returns the height.
+func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, triN [][3]float64, triD []float64, valid []bool, edgeToTris, dirEdgeToTri map[[2]uint32][]int) float64 {
 	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for _, p := range posP {
 		for k := range 3 {
@@ -20,6 +20,19 @@ func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]floa
 		}
 	}
 	limit := needleHeight * max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
+	// on is edgeToTris with the triangles of no area.
+	on := edgeToTris
+	if slices.Contains(valid, false) {
+		on = make(map[[2]uint32][]int, len(edgeToTris))
+		for ti, t := range sm.Tris {
+			if a, b, c := posID[t[0]], posID[t[1]], posID[t[2]]; a != b && b != c && c != a {
+				for _, e := range [3][2]uint32{{a, b}, {b, c}, {c, a}} {
+					e = authormeshchair.U32EdgeKey(e[0], e[1])
+					on[e] = append(on[e], ti)
+				}
+			}
+		}
+	}
 	// across is the triangle over the longest side of needle ti, -1 for none, and -2 when ti is no needle.
 	across := func(ti int) int {
 		t := sm.Tris[ti]
@@ -37,19 +50,16 @@ func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]floa
 		ac := vec3Sub64(posP[c], posP[a])
 		along := authormeshchair.Dot64(ac, dir)
 		h := vec3Len64(authormeshchair.Cross64(ac, dir))
-		if h > limit || min(along, long-along) < 10*h {
+		if h > limit || min(along, long-along) < 10*h || c == a || c == b {
 			return -2
 		}
-		es := edgeToTris[authormeshchair.U32EdgeKey(a, b)]
+		es := on[authormeshchair.U32EdgeKey(a, b)]
 		if len(es) != 2 {
 			return -1
 		}
 		return es[0] + es[1] - ti
 	}
-	for ti := range sm.Tris {
-		if !valid[ti] {
-			continue
-		}
+	for ti, t := range sm.Tris {
 		to := across(ti)
 		if to < 0 {
 			continue
@@ -62,9 +72,28 @@ func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]floa
 			}
 			to = next
 		}
+		if !valid[ti] {
+			closes := valid[to] && across(to) == -2
+			for k := range 3 {
+				closes = closes && len(on[authormeshchair.U32EdgeKey(posID[t[k]], posID[t[(k+1)%3]])]) == 2
+			}
+			if !closes {
+				continue
+			}
+			valid[ti] = true
+			for k := range 3 {
+				a, b := posID[t[k]], posID[t[(k+1)%3]]
+				e := authormeshchair.U32EdgeKey(a, b)
+				edgeToTris[e] = append(edgeToTris[e], ti)
+				dirEdgeToTri[[2]uint32{a, b}] = append(dirEdgeToTri[[2]uint32{a, b}], ti)
+			}
+		} else if !valid[to] {
+			continue
+		}
 		triN[ti] = triN[to]
-		triD[ti] = authormeshchair.Dot64(triN[to], posP[posID[sm.Tris[ti][0]]])
+		triD[ti] = authormeshchair.Dot64(triN[to], posP[posID[t[0]]])
 	}
+	return limit
 }
 
 // componentOutlines returns the closed outlines of the flat component comp, as vertices of sm in the order its triangles wind, so one round a hole runs the other way. It returns nil when an edge has more than two triangles of the component.
