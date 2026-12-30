@@ -89,7 +89,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	return out, res, err
 }
 
-// bevelEdges is Bevel without its fallbacks. With outlines, m is their and each chain of edges is clamped on its own.
+// bevelEdges is Bevel without its fallbacks. With outlines, m is their mesh and each chain of edges is clamped on its own.
 func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMesh, BevelResult, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, BevelResult{}, fmt.Errorf("bevel: empty mesh")
