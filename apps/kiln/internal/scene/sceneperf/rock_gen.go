@@ -69,6 +69,8 @@ type RockSpec struct {
 	FlatBottom   *bool       `json:"flatBottom,omitempty"`
 	MossVColor   *bool       `json:"mossVColor,omitempty"`
 	Color        string      `json:"color,omitempty"`
+	// Radius sizes the rock in metres, multiplying Scale; 0 is 1.
+	Radius float64 `json:"radius,omitempty"`
 }
 
 // RockStats summarizes a generated procedural rock mesh.
@@ -300,6 +302,14 @@ func resolveRockSpec(spec RockSpec) (resolvedRockSpec, error) {
 	for a, s := range scale {
 		if math.IsNaN(s) || math.IsInf(s, 0) || s <= 0 {
 			return resolvedRockSpec{}, fmt.Errorf("rock scale component %d must be > 0, got %v", a, s)
+		}
+	}
+	if spec.Radius != 0 {
+		if math.IsNaN(spec.Radius) || math.IsInf(spec.Radius, 0) || spec.Radius < 0 {
+			return resolvedRockSpec{}, fmt.Errorf("rock radius must be > 0, got %v", spec.Radius)
+		}
+		for a := range scale {
+			scale[a] *= spec.Radius
 		}
 	}
 

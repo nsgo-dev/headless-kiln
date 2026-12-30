@@ -13,49 +13,116 @@ import (
 type Surface string
 
 const (
-	Wood    Surface = "wood"
-	Metal   Surface = "metal"
-	Stone   Surface = "stone"
-	Cloth   Surface = "cloth"
-	Leather Surface = "leather"
-	Rope    Surface = "rope"
-	Foliage Surface = "foliage"
-	Paint   Surface = "paint"
+	Wood Surface = "wood"
+	// Metal is a metal whose finish Finish picks.
+	Metal    Surface = "metal"
+	Polished Surface = "polished"
+	Brushed  Surface = "brushed"
+	Cast     Surface = "cast"
+	Worn     Surface = "worn"
+	Stone    Surface = "stone"
+	Cloth    Surface = "cloth"
+	Leather  Surface = "leather"
+	Rope     Surface = "rope"
+	Foliage  Surface = "foliage"
+	Paint    Surface = "paint"
+	Moss     Surface = "moss"
+	Soil     Surface = "soil"
 	// Plain is a material that keeps its flat colour: glass, light, liquid, skin and what a tile would only dirty.
 	Plain Surface = "plain"
+	// Kept is a material that Options.Only or Skip leaves as it is.
+	Kept Surface = "kept"
 )
+
+// Surfaces are the surfaces a material can be given, in the order a message lists them.
+var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
 	Plain:   "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
 	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk bark branch wicker driftwood plywood parquet crate barrel stave staves piling",
 	Metal:   "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
-	Stone:   "stone rock granite marble limestone sandstone slate basalt cobble cobblestone concrete cement mortar masonry brick bricks plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt sand dirt mud soil earth ground bone ivory moss",
+	Stone:   "stone rock granite marble limestone sandstone slate basalt cobble cobblestone concrete cement mortar masonry brick bricks plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt bone ivory",
 	Cloth:   "cloth fabric velvet canvas linen silk wool cotton denim felt burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
 	Leather: "leather hide rawhide suede strap straps saddle holster",
 	Rope:    "rope ropes twine cord cordage rigging hemp straw thatch",
 	Foliage: "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
+	Moss:    "moss lichen",
+	Soil:    "sand dirt mud soil earth ground",
 	Paint:   "paint painted plastic rubber ceramic porcelain enamel lacquer vinyl tire tyre tread resin fiberglass hull",
 }
 
-var wordSurface = func() map[string]Surface {
+var wordSurface = invert(surfaceWords)
+
+// invert gives the surface of each word of words.
+func invert(words map[Surface]string) map[string]Surface {
 	m := map[string]Surface{}
-	for s, words := range surfaceWords {
-		for w := range strings.FieldsSeq(words) {
+	for s, list := range words {
+		for w := range strings.FieldsSeq(list) {
 			m[w] = s
 		}
 	}
 	return m
-}()
+}
+
+// nameWords splits a material's name into its words, in small letters.
+func nameWords(name string) []string {
+	return strings.FieldsFunc(strings.ToLower(splitCamel(name)), func(r rune) bool { return !unicode.IsLetter(r) })
+}
+
+// workedWords are the words of a metal's name that say how it was worked, and metalWords the metals that are mostly seen in one finish.
+var (
+	workedWords = map[Surface]string{
+		Polished: "polished mirror shiny glossy plated",
+		Brushed:  "brushed satin machined milled anodized anodised",
+		Cast:     "cast wrought forged hammered blackened",
+		Worn:     "worn rust rusty rusted weathered aged old antique tarnished battered scratched corroded galvanized",
+	}
+	metalWords = map[Surface]string{Polished: "chrome chromed gold golden", Brushed: "stainless", Cast: "iron gunmetal"}
+
+	wordWorked, wordMetal = invert(workedWords), invert(metalWords)
+)
+
+// The roughness up to which a metal whose name does not tell its finish is polished, and brushed.
+const (
+	polishedTo = 0.36
+	brushedTo  = 0.55
+)
+
+// Finish tells how the metal m is worked: by the last word of its name that says so, else by how rough it is and which metal it is. A dark metal is no brushed one.
+func Finish(m *scenemodel.Material) Surface {
+	words := nameWords(m.Name)
+	last := func(of map[string]Surface) Surface {
+		for i := len(words) - 1; i >= 0; i-- {
+			if s, ok := of[words[i]]; ok {
+				return s
+			}
+		}
+		return ""
+	}
+	if s := last(wordWorked); s != "" {
+		return s
+	}
+	if m.Roughness <= polishedTo {
+		return Polished
+	}
+	if s := last(wordMetal); s != "" {
+		return s
+	}
+	if _, _, v := hsv(m); m.Roughness <= brushedTo && v > 0.4 {
+		return Brushed
+	}
+	return Cast
+}
 
 // Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
 func Classify(m *scenemodel.Material) Surface {
 	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
 		return Plain
 	}
-	words := strings.FieldsFunc(splitCamel(m.Name), func(r rune) bool { return !unicode.IsLetter(r) })
+	words := nameWords(m.Name)
 	for i := len(words) - 1; i >= 0; i-- {
-		s, ok := wordSurface[strings.ToLower(words[i])]
+		s, ok := wordSurface[words[i]]
 		if !ok {
 			continue
 		}

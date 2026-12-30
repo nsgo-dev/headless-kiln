@@ -1,0 +1,13 @@
+version: 1
+name: moss
+size: 512
+color: '#ffffff'
+roughness: 0.95
+metallic: 1
+bump: 1.6
+occlusion: 0.7
+layers:
+  - {name: cushions, pattern: fbm, period: 6, octaves: 3, levels: [0.25, 0.75], height: 0.8, color: ['#8a9673', '#ffffff'], blend: multiply, opacity: 0.6}
+  - {name: warp, pattern: fbm, period: 16, octaves: 4}
+  - {name: tufts, pattern: voronoi, period: 40, output: f1, warp: warp, warpAmount: 2.5, levels: [0.05, 0.7], invert: true, height: 0.35, color: ['#8c9a70', '#ffffff'], blend: multiply, opacity: 0.45}
+  - {name: fronds, pattern: fbm, period: 60, octaves: 3, levels: [0.3, 0.7], height: 0.6, color: ['#7e8c62', '#fdffe6'], blend: multiply, opacity: 0.6}

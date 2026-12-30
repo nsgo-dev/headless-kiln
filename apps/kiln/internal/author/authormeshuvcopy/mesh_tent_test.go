@@ -302,3 +302,55 @@ func TestTentFileExportGLBAndJSON(t *testing.T) {
 		t.Fatalf("expected error for unsupported .obj extension")
 	}
 }
+
+// TestAFrameTentIsComplete checks what a ridge tent needs besides its two walls: a ground sheet, a back that closes to the ground, a ridge that sags, flaps tied back from an open door, and pegs in the ground.
+func TestAFrameTentIsComplete(t *testing.T) {
+	for _, size := range [][3]float64{{2.6, 3.2, 1.9}, {1.4, 2.2, 1.1}, {4.5, 6, 2.8}} {
+		opts := DefaultMeshTentOptions()
+		opts.Width, opts.Depth, opts.Height, opts.Sag, opts.OpenFront, opts.Ropes = size[0], size[1], size[2], 0.2, true, true
+		built, rep, err := BuildMeshTentBuilt(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(rep.Materials, "tent_groundsheet") {
+			t.Fatalf("%v: no ground sheet among %v", size, rep.Materials)
+		}
+		ridge, back, door := map[bool]float64{}, [3]int{}, 0
+		for _, d := range built.Drawables {
+			for i := range d.Parts {
+				p := &d.Parts[i]
+				for _, q := range p.Mesh.Positions {
+					x, y, z := math.Abs(float64(q.X))/size[0], float64(q.Y)/size[2], float64(q.Z)/size[1]
+					switch p.Material.Name {
+					case "tent_groundsheet":
+						if y > 0.06 || x > 0.5 || math.Abs(z) > 0.5 {
+							t.Fatalf("%v: the ground sheet reaches out to %v", size, q)
+						}
+					case "tent_fabric":
+						if math.Abs(z) < 0.1 || math.Abs(z) > 0.45 {
+							ridge[math.Abs(z) < 0.1] = max(ridge[math.Abs(z) < 0.1], y)
+						}
+						if z < -0.45 && x < 0.1 && y < 0.8 {
+							back[min(2, int(y*3))]++
+						}
+						if z > 0.45 && x < 0.1 && y < 0.3 {
+							door++
+						}
+					}
+				}
+			}
+		}
+		if back[0] == 0 || back[1] == 0 {
+			t.Errorf("%v: the middle of the back wall has %v vertices from the ground up", size, back)
+		}
+		if door > 0 {
+			t.Errorf("%v: %d vertices of cloth hang in the open door", size, door)
+		}
+		if ridge[true] > ridge[false]-0.01 {
+			t.Errorf("%v: the ridge is as high in its middle, %.3f, as at its poles, %.3f", size, ridge[true], ridge[false])
+		}
+		if rep.Bounds.Min[1] < -1e-3 {
+			t.Errorf("%v: the tent reaches %g m into the ground", size, rep.Bounds.Min[1])
+		}
+	}
+}

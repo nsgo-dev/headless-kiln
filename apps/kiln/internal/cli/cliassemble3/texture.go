@@ -84,6 +84,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		mtlxPath         string
 		mtlxShader       string
 		auto             bool
+		only, skip, as   string
+		strength         float64
 		asJSON           bool
 	)
 	presetsHelp := strings.Join(texturePresets(), ", ")
@@ -123,7 +125,11 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
-	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, metal, stone, cloth, leather, rope, foliage, paint) in one step, keeping its colours and the materials that have textures; takes -o, -size, -tile-size, -seed, -preview and -json")
+	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint) in one step, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json")
+	fs.StringVar(&only, "only", "", "with -auto, texture only these comma-separated `materials`, by name or glob")
+	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob")
+	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames())
+	fs.Float64Var(&strength, "strength", 1, "with -auto, how strongly the detail shows, by `factor`: 0 (not at all) to 2")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -146,7 +152,20 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if stackPath != "" {
 				return clicore.Usagef("-auto picks the maps itself and takes no *.texture.yaml, got %s", stackPath)
 			}
-			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, seed, asJSON)
+			opts := scenesurface.Options{Seed: seed, Strength: strength, Only: nameList(only), Skip: nameList(skip)}
+			for _, pair := range nameList(as) {
+				material, surface, ok := strings.Cut(pair, "=")
+				if !ok {
+					return clicore.Usagef("-as %q must be material=surface, one of %s", pair, surfaceNames())
+				}
+				opts.As = append(opts.As, scenesurface.As{Material: strings.TrimSpace(material), Surface: scenesurface.Surface(strings.ToLower(strings.TrimSpace(surface)))})
+			}
+			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, opts, asJSON)
+		}
+		for _, f := range []string{"only", "skip", "as", "strength"} {
+			if set[f] {
+				return clicore.Usagef("-%s applies with -auto", f)
+			}
 		}
 		if mtlxPath != "" || set["mtlx-shader"] {
 			return runTextureMtlx(a, set, stackPath, inPath, mtlxPath, mtlxShader, asJSON)
@@ -875,17 +894,32 @@ func writeModelPreview(b *scenemodel.Built, path string) error {
 	return climesh.WritePNGFile(path, img)
 }
 
+// nameList splits a comma-separated flag into its names.
+func nameList(s string) []string {
+	return strings.FieldsFunc(strings.ReplaceAll(s, ", ", ","), func(r rune) bool { return r == ',' })
+}
+
+func surfaceNames() string {
+	names := make([]string, len(scenesurface.Surfaces))
+	for i, s := range scenesurface.Surfaces {
+		names[i] = string(s)
+	}
+	return strings.Join(names, ", ")
+}
+
 // runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
-func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, seed int64, asJSON bool) error {
+func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, asJSON bool) error {
 	for _, f := range slices.Sorted(maps.Keys(set)) {
-		if !slices.Contains([]string{"auto", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
-			return clicore.Usagef("-%s does not apply to -auto, which takes -o, -size, -tile-size, -seed and -preview", f)
+		if !slices.Contains([]string{"auto", "only", "skip", "as", "strength", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
+			return clicore.Usagef("-%s does not apply to -auto, which takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed and -preview", f)
 		}
 	}
 	if inPath == "" {
 		return clicore.Usagef("-auto needs the model to texture: kiln texture -auto model.glb -o textured.glb")
 	}
-	opts := scenesurface.Options{Seed: seed}
+	if math.IsNaN(opts.Strength) || opts.Strength < 0 || opts.Strength > 2 {
+		return clicore.Usagef("-strength must be between 0 and 2, got %v", opts.Strength)
+	}
 	if set["size"] {
 		w, h, err := sceneproctex.ParseTextureSize(sizeStr)
 		if err != nil {
@@ -905,7 +939,7 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	doc := climesh.TextureResult{
 		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
 		Input:      inPath,
-		Seed:       seed,
+		Seed:       opts.Seed,
 		Scale:      1,
 	}
 	sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)

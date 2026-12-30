@@ -12,5 +12,6 @@ var Commands = []*clikit.Command{
 	GrassCommand,
 	GraveyardCommand,
 	GreenhouseCommand,
+	GroundCommand,
 	GymCommand,
 }
