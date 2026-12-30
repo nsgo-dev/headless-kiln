@@ -108,6 +108,10 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		if !clicore.IsCADFile(inPath) {
 			return clicore.Usagef("%q is not a CAD file: kiln cad reads *.cad.yaml", inPath)
 		}
+		var cache *clicore.BuildCache
+		if !a.ForCache {
+			cache = clicore.OpenDefaultBuildCache(fs, inPath, "cad", out, clicore.ModelVars{Params: *params})
+		}
 		raw, err := os.ReadFile(inPath)
 		if err != nil {
 			return err
@@ -423,6 +427,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintln(a.Stdout, doc.Preview)
 			}
 		}
+		cache.Store(out, doc.Diagnostics)
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
 }
