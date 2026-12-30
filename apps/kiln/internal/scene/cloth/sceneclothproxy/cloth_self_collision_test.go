@@ -2,6 +2,7 @@ package sceneclothproxy
 
 import (
 	"bytes"
+	"math"
 	"strings"
 	"testing"
 
@@ -154,5 +155,24 @@ func TestClothSelfCollisionValidation(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestClothSelfCollisionFineClothKeepsLength crumples cloth of many short substeps on the floor: its layers must stay apart without the contacts and the springs driving each other, which flings such cloth apart.
+func TestClothSelfCollisionFineClothKeepsLength(t *testing.T) {
+	opts := clothFoldOpts(&scenevertex.ClothSelfCollision{})
+	opts.ResX, opts.ResY = 40, 56
+	res, err := SimulateCloth(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Stats
+	n := clothSelfIntersections(t, res)
+	t.Logf("%d substeps, stretch %.2f%% mean and %.1f%% most, %d intersecting pairs, contacts %+v", s.Substeps, 100*s.MeanStretch, 100*s.MaxStretch, n, s.SelfCollision)
+	if s.Iterations != 1 || math.Abs(s.MeanStretch) > 0.03 {
+		t.Errorf("the cloth ends %.1f%% longer than at rest", 100*s.MeanStretch)
+	}
+	if n > 0 {
+		t.Errorf("%d pairs of triangles intersect", n)
 	}
 }

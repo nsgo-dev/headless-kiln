@@ -123,6 +123,8 @@ func TestClothTearAnimatedKeepsSplitCopiesOnTheirParent(t *testing.T) {
 	opts := tearTestOptions(&ClothTear{Threshold: 1.1})
 	opts.Animate = true
 	opts.Frames = 20
+	// Few substeps, with which the sheet holds through its first frame.
+	opts.Substeps = 4
 	res, err := SimulateCloth(opts)
 	if err != nil {
 		t.Fatal(err)

@@ -296,8 +296,8 @@ func (cp *InternalClothPressure) Volume(pos [][3]float64, weighted bool) float64
 	return vol6 / 6
 }
 
-// project moves the particles once along the volume gradient by the pressure at each, as one Gauss-Seidel step of a PBD volume constraint. Blender integrates pressure * area * normal as a force against soft springs; PBD distance constraints are close to inextensible against forces, so the pressure instead asks for a volume change of clothPressureCompliance * pressure of the cloth's reference volume per iteration, capped at clothPressureMaxStep, and the distance constraints push back by the cloth's stiffness.
-func (cp *InternalClothPressure) Project(pos [][3]float64, invMass []float64, gravity float64) {
+// project moves the particles once along the volume gradient by the pressure at each, as one Gauss-Seidel step of a PBD volume constraint. Blender integrates pressure * area * normal as a force against soft springs; PBD distance constraints are close to inextensible against forces, so the pressure instead asks for a volume change of clothPressureCompliance * pressure of the cloth's reference volume per iteration, capped at clothPressureMaxStep, and the distance constraints push back by the cloth's stiffness; scale, how much stiffer they are per sweep than at clothsim's six sweeps per substep, multiplies both so that a balloon settles at the same size.
+func (cp *InternalClothPressure) Project(pos [][3]float64, invMass []float64, gravity, scale float64) {
 	diff, hydro := cp.pressure(pos, gravity)
 	if hydro == nil && math.Abs(diff) <= clothPressureEpsilon {
 		return
@@ -326,7 +326,7 @@ func (cp *InternalClothPressure) Project(pos [][3]float64, invMass []float64, gr
 		return
 	}
 	base := cp.refVol / denom
-	common := scenesculpt.ClampF64(clothPressureCompliance*diff, -clothPressureMaxStep, clothPressureMaxStep)
+	common := scenesculpt.ClampF64(clothPressureCompliance*diff, -clothPressureMaxStep, clothPressureMaxStep) * scale
 	// Air pressure inside a closed mesh pushes on every wall and so cannot move it as a whole; a vertex group leaves the push one-sided, so on a closed mesh the common pressure's net displacement is taken back out. On an open sheet the net push is real, like wind on a sail, and the hydrostatic part keeps the fluid's weight.
 	var drift [3]float64
 	if cp.Closed && cp.weights != nil {
@@ -351,7 +351,7 @@ func (cp *InternalClothPressure) Project(pos [][3]float64, invMass []float64, gr
 		}
 		k := common
 		if hydro != nil {
-			k = scenesculpt.ClampF64(clothPressureCompliance*(diff+hydro[i]), -clothPressureMaxStep, clothPressureMaxStep)
+			k = scenesculpt.ClampF64(clothPressureCompliance*(diff+hydro[i]), -clothPressureMaxStep, clothPressureMaxStep) * scale
 		}
 		s := k * base * invMass[i]
 		pos[i][0] += g[0]*s - drift[0]

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -199,5 +200,38 @@ func TestClothSimCLIInputMeshAndUsageErrors(t *testing.T) {
 		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d)", args, code, clicore.ExitUsage)
 		}
+	}
+}
+
+// TestClothSimCLIReportsStretch checks that cloth stretched by too few substeps is reported, and that the default is not (#3589).
+func TestClothSimCLIReportsStretch(t *testing.T) {
+	dir := t.TempDir()
+	box := filepath.Join(dir, "table.glb")
+	writeClothTestBoxGLB(t, box)
+	run := func(extra ...string) (clirestored.ClothSimResult, bool) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"clothsim", "-preset", "drape", "-resolution", "90,90", "-frames", "30", "-collide", box, "-o", filepath.Join(dir, "cloth.glb"), "-json"}, extra...)
+		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("clothsim %v exit %d: %s", extra, code, stderr.String())
+		}
+		var doc clirestored.ClothSimResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		warned := false
+		for _, d := range doc.Diagnostics {
+			warned = warned || d.Code == diag.CodeClothStretched
+		}
+		return doc, warned
+	}
+	if doc, warned := run(); warned || doc.Stats.MeanStretch > 0.02 {
+		t.Errorf("the default substeps stretch the cloth %.1f%%, warned %v", 100*doc.Stats.MeanStretch, warned)
+	}
+	if doc, warned := run("-substeps", "1"); !warned || doc.Stats.MeanStretch < 0.05 {
+		t.Errorf("one substep stretches the cloth %.1f%%, warned %v", 100*doc.Stats.MeanStretch, warned)
+	}
+	if doc, warned := run("-substeps", "1", "-stiffness", "0.2"); warned {
+		t.Errorf("cloth asked to be stretchy warned at %.1f%%", 100*doc.Stats.MeanStretch)
 	}
 }

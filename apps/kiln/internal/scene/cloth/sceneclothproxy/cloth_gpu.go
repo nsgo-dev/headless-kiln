@@ -45,7 +45,7 @@ type clothGPU struct {
 	floor float64
 }
 
-// newClothGPU uploads the cloth's particles at pos and its constraints and tethers to hw, for frames of dtFrame seconds split into substeps; stiff is each constraint kind's stiffness in [0, 1], indexed by clothConstraintKind.
+// newClothGPU uploads the cloth's particles at pos and its constraints and tethers to hw, for frames of dtFrame seconds split into substeps; stiff is the share of its error each constraint kind loses in a substep, in [0, 1], indexed by clothConstraintKind.
 func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, constraints []clothConstraint, tethers []clothTether, stiff [clothConstraintInternal + 1]float64, norm normalizedClothSimOptions, dtFrame float64) (*clothGPU, error) {
 	dev := hw.Device()
 	if !dev.SupportsCompute() {
@@ -59,7 +59,7 @@ func newClothGPU(hw *gpu.HardwareRenderer, pos [][3]float64, invMass []float64, 
 	sw := &physics3d.SoftWorld{
 		Gravity:    physics3d.Vec3{Y: float32(norm.gravity)},
 		Substeps:   norm.substeps,
-		Iterations: clothSolverIterations,
+		Iterations: norm.iterations,
 	}
 	// The CPU damps each substep's velocity by (1-damping)^(1/substeps); GPUSoftSim by 1/(1+Damping*h).
 	substepDamp := math.Pow(1-norm.damping, 1/float64(norm.substeps))
