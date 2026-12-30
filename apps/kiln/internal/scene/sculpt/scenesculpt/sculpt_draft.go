@@ -103,5 +103,18 @@ func ThickenDraftPrim(cp *CompiledPrim, minR float64) {
 		}
 		t.rebuildBounds()
 		cp.Tube = &t
+	case "panel":
+		if cp.Panel == nil || cp.Panel.half*cp.Panel.Scale >= minR {
+			return
+		}
+		// The sheet grows on both faces; its outline stays.
+		pn := *cp.Panel
+		pn.half = minR / pn.Scale
+		if pn.Body == nil {
+			pn.Bounds()
+		} else {
+			pn.ConformBounds()
+		}
+		cp.Panel = &pn
 	}
 }

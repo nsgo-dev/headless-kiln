@@ -52,11 +52,11 @@ type MeshTentOptions struct {
 	Depth float64
 	// Height is the peak height along +Y in metres (> 0).
 	Height float64
-	// Sag controls catenary cloth sag between poles and ridges ([0, 0.4]).
+	// Sag controls catenary cloth sag between poles and ridges, an aframe's ridge included ([0, 0.4]).
 	Sag float64
 	// Segments controls cloth panel tessellation density ([2, 64]).
 	Segments int
-	// OpenFront leaves an entry opening or folded-back front flaps when true.
+	// OpenFront ties the front flaps back or leaves an entry opening when true.
 	OpenFront bool
 	// Ropes generates angled guy-ropes and ground stakes when true.
 	Ropes bool
@@ -128,6 +128,8 @@ const (
 	mtntMatWood
 	mtntMatRope
 	mtntMatMetal
+	mtntMatSeam
+	mtntMatFloor
 	mtntMatCount
 )
 
@@ -151,6 +153,8 @@ type mtntBuilder struct {
 	parts  [mtntMatCount]*mtntPartBuf
 	rng    mtntRNG
 	phases [6]float64
+	// cord takes the ties and loops of an A-frame tent: rope, or the trim's cloth on a tent without ropes.
+	cord *mtntPartBuf
 }
 
 type mtntRNG struct {
@@ -190,6 +194,8 @@ func mtntNewBuilder(seed int64) *mtntBuilder {
 		"tent_wood",
 		"tent_rope",
 		"tent_metal",
+		"tent_seam_fabric",
+		"tent_groundsheet",
 	}
 	for i := mtntMatKind(0); i < mtntMatCount; i++ {
 		b.parts[i] = &mtntPartBuf{name: names[i]}
@@ -362,147 +368,6 @@ func BuildMeshTentFile(outPath string, opts MeshTentOptions) (MeshTentReport, er
 	rep.Output = outPath
 	rep.Bytes = len(data)
 	return rep, nil
-}
-
-// --- Style 1: A-Frame Camp Tent ---
-
-func mtntBuildAFrame(b *mtntBuilder, o MeshTentOptions) {
-	w, d, h := o.Width, o.Depth, o.Height
-	halfW, halfD := w*0.5, d*0.5
-	segs := o.Segments
-	sagAmt := o.Sag * math.Min(w, h) * 0.45
-	ripAmt := math.Min(w, h) * 0.012
-
-	fabric := b.parts[mtntMatFabric]
-	stripe := b.parts[mtntMatStripe]
-	wood := b.parts[mtntMatWood]
-
-	// Slope inward normal for catenary sag direction.
-	slopeLen := math.Hypot(halfW, h)
-	nx := h / slopeLen
-	ny := halfW / slopeLen
-
-	// Left slope (-X side): u along Z (-halfD..+halfD), v from ridge (0) to eave (1).
-	mtntAddGrid(fabric, segs, segs, func(u, v float64) [3]float64 {
-		z := -halfD + u*d
-		x := -v * halfW
-		y := (1.0 - v) * h
-		sag := sagAmt * math.Sin(math.Pi*u) * math.Sin(math.Pi*v)
-		rip := b.ripple(u, v, ripAmt)
-		// Push slightly inward (towards +X, -Y).
-		x += nx * (sag + rip)
-		y -= ny * (sag + rip)
-		if y < 0 {
-			y = 0
-		}
-		return [3]float64{x, y, z}
-	}, true)
-
-	// Right slope (+X side): u along Z (-halfD..+halfD), v from ridge (0) to eave (1).
-	mtntAddGrid(fabric, segs, segs, func(u, v float64) [3]float64 {
-		z := -halfD + u*d
-		x := v * halfW
-		y := (1.0 - v) * h
-		sag := sagAmt * math.Sin(math.Pi*u) * math.Sin(math.Pi*v)
-		rip := b.ripple(1.0-u, v, ripAmt)
-		// Push slightly inward (towards -X, -Y).
-		x -= nx * (sag + rip)
-		y -= ny * (sag + rip)
-		if y < 0 {
-			y = 0
-		}
-		return [3]float64{x, y, z}
-	}, false)
-
-	// Decorative ridge cap trim strip along the top crest.
-	trimW := math.Min(w*0.04, 0.08)
-	mtntAddGrid(stripe, segs, 2, func(u, v float64) [3]float64 {
-		z := -halfD + u*d
-		side := v*2.0 - 1.0 // -1..+1
-		x := side * trimW
-		y := h + 0.012 - math.Abs(side)*trimW*(h/halfW)*0.6
-		return [3]float64{x, y, z}
-	}, false)
-
-	// Back triangular gable wall (Z = -halfD).
-	gableSegs := mtntMaxInt(4, segs/2)
-	mtntAddGrid(fabric, gableSegs, gableSegs, func(u, v float64) [3]float64 {
-		// v=0 apex, v=1 ground; u=0 left edge, u=1 right edge.
-		x := (u*2.0 - 1.0) * halfW * v
-		y := (1.0 - v) * h
-		z := -halfD + sagAmt*0.35*math.Sin(math.Pi*u)*math.Sin(math.Pi*v) + b.ripple(u, v, ripAmt*0.6)
-		return [3]float64{x, y, z}
-	}, false)
-
-	// Front gable wall (Z = +halfD).
-	if o.OpenFront {
-		// Folded-back left and right entrance flaps leaving a triangular doorway.
-		flapSegs := mtntMaxInt(4, segs/2)
-		for _, sign := range []float64{-1, 1} {
-			mtntAddGrid(fabric, flapSegs, flapSegs, func(u, v float64) [3]float64 {
-				// v=0 apex, v=1 ground; u=0 outer roof edge, u=1 folded flap tip.
-				edgeX := sign * halfW * v
-				edgeY := (1.0 - v) * h
-				// Fold outward and back along the roof slope.
-				flapOut := u * halfW * 0.38 * math.Sin(math.Pi*0.5*v)
-				x := edgeX + sign*flapOut*0.35
-				y := edgeY + flapOut*0.18
-				z := halfD + 0.04 + flapOut*0.25 - u*0.12*v
-				if y < 0 {
-					y = 0
-				}
-				return [3]float64{x, y, z}
-			}, sign > 0)
-		}
-		// Accent trim strips along the folded flap borders.
-		for _, sign := range []float64{-1, 1} {
-			p0 := [3]float64{0, h, halfD + 0.01}
-			p1 := [3]float64{sign * (halfW + 0.06), 0.05, halfD + 0.05}
-			mtntAddCylinder(stripe, p0, p1, 0.016, 0.016, 6, true, true)
-		}
-	} else {
-		mtntAddGrid(fabric, gableSegs, gableSegs, func(u, v float64) [3]float64 {
-			x := (u*2.0 - 1.0) * halfW * v
-			y := (1.0 - v) * h
-			z := halfD - sagAmt*0.35*math.Sin(math.Pi*u)*math.Sin(math.Pi*v) - b.ripple(u, v, ripAmt*0.6)
-			return [3]float64{x, y, z}
-		}, true)
-	}
-
-	// Wooden ridge pole and front/back vertical support poles.
-	poleR := math.Max(0.022, math.Min(w, h)*0.014)
-	overhang := math.Min(0.14, d*0.06)
-	mtntAddCylinder(wood,
-		[3]float64{0, h - poleR*1.2, -halfD - overhang},
-		[3]float64{0, h - poleR*1.2, halfD + overhang},
-		poleR, poleR, 8, true, true)
-	mtntAddCylinder(wood,
-		[3]float64{0, 0, -halfD - overhang*0.5},
-		[3]float64{0, h + poleR*2.0, -halfD - overhang*0.5},
-		poleR*1.15, poleR*0.95, 8, true, true)
-	mtntAddCylinder(wood,
-		[3]float64{0, 0, halfD + overhang*0.5},
-		[3]float64{0, h + poleR*2.0, halfD + overhang*0.5},
-		poleR*1.15, poleR*0.95, 8, true, true)
-
-	// Guy-ropes and ground stakes.
-	if o.Ropes {
-		ropeReach := math.Max(0.45, math.Min(w, d)*0.24)
-		for _, sx := range []float64{-1, 1} {
-			for _, sz := range []float64{-1, 1} {
-				anchor := [3]float64{sx * halfW * 0.72, h * 0.28, sz * halfD * 0.92}
-				stake := [3]float64{sx * (halfW + ropeReach), 0, sz * (halfD + ropeReach*0.4)}
-				mtntAddGuyRopeAndStake(b, anchor, stake)
-			}
-		}
-		// Front & back ridge guy-lines.
-		mtntAddGuyRopeAndStake(b,
-			[3]float64{0, h + poleR, -halfD - overhang*0.5},
-			[3]float64{0, 0, -halfD - ropeReach*1.35})
-		mtntAddGuyRopeAndStake(b,
-			[3]float64{0, h + poleR, halfD + overhang*0.5},
-			[3]float64{0, 0, halfD + ropeReach*1.35})
-	}
 }
 
 // --- Style 2: Medieval / Fantasy Tournament Pavilion ---
@@ -1217,6 +1082,18 @@ func mtntAssembleBuilt(b *mtntBuilder, style string, colors mtntColors) (*scenem
 			Roughness:   0.42,
 			Metallic:    0.85,
 			DoubleSided: false,
+		},
+		{
+			Name:        "tent_seam_fabric",
+			BaseColor:   math3d.Vec4{X: colors.fabric[0] * 0.55, Y: colors.fabric[1] * 0.52, Z: colors.fabric[2] * 0.5, W: 1},
+			Roughness:   0.9,
+			DoubleSided: true,
+		},
+		{
+			Name:        "tent_groundsheet",
+			BaseColor:   math3d.Vec4{X: 0.045, Y: 0.062, Z: 0.075, W: 1},
+			Roughness:   0.7,
+			DoubleSided: true,
 		},
 	}
 

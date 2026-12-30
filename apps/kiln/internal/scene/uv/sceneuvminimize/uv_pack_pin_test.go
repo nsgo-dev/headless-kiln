@@ -83,8 +83,8 @@ func TestPackBuiltUVsPinned(t *testing.T) {
 			if err != nil {
 				t.Fatalf("PackBuiltUVs: %v", err)
 			}
-			if rep.PinnedIslands != 1 || rep.Charts != 12 {
-				t.Errorf("report %+v, want 1 pinned island and 12 packed charts", rep)
+			if rep.PinnedIslands != 6 || rep.Charts != 12 {
+				t.Errorf("report %+v, want the 6 stacked faces of trim pinned and 12 packed charts", rep)
 			}
 			trim := &b.Drawables[0].Parts[0].Mesh
 			if !slices.Equal(uvBits(trim), before) {

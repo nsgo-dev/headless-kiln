@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -43,6 +44,9 @@ type viewTileResult struct {
 	MS          int64  `json:"ms"`
 }
 
+// slowViewsMS is how long the full renderer may draw on the CPU before kiln views names the quicker -fast.
+const slowViewsMS = 10_000
+
 type ViewsResult struct {
 	clicore.JSONResult
 	Scene      string `json:"scene"`
@@ -53,13 +57,19 @@ type ViewsResult struct {
 	Cols       int    `json:"cols"`
 	Shading    string `json:"shading,omitempty"`
 	Fast       bool   `json:"fast,omitempty"`
-	Wireframe  bool   `json:"wireframe,omitempty"`
+	// Draft is whether -draft built the model, and DraftNote what such a build leaves out and does not check.
+	Draft     bool   `json:"draft,omitempty"`
+	DraftNote string `json:"draftNote,omitempty"`
+	Wireframe bool   `json:"wireframe,omitempty"`
 	clicore.DeviceDoc
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
 	// DepthRange is the [near, far] view depths the tiles of -shading depth share, fitted to the views.
 	DepthRange []float32        `json:"depthRange,omitempty"`
 	Views      []viewTileResult `json:"views,omitempty"`
+	// Reference is the -ref file and Compare the model's silhouette against each of its views, as kiln compare reports them.
+	Reference string                    `json:"reference,omitempty"`
+	Compare   []clibakemaps.CompareView `json:"compare,omitempty"`
 }
 
 func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -85,6 +95,8 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		isolateStr     string
 		hideStr        string
 		studio         bool
+		draft          bool
+		ref            string
 	)
 	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
 	fs.StringVar(&dir, "tiles-dir", "", "optional `directory` to also save each individual <view>.png tile")
@@ -100,6 +112,8 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
+	fs.BoolVar(&draft, "draft", false, "for the edit loop: build a *.sculpt.yaml, *.cad.yaml or *.assembly.yaml file coarsely, without baked maps and in seconds, print the findings that need no full mesh and draw 480x480 tiles with the -fast rasterizer (or on -device gpu when given)")
+	fs.StringVar(&ref, "ref", "", "a *.reference.yaml `file` whose views lead the sheet, each as a row of the reference, the model through the same camera and the silhouettes over each other, with the overlap and the worst regions printed as kiln compare finds them; without -views the other views follow")
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {
 			return err
@@ -114,6 +128,27 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-cols must be positive, got %d", cols)
 		}
 		shading = strings.ToLower(strings.TrimSpace(shading))
+		if draft {
+			if c.Anim != "" || c.Camera != "" {
+				return clicore.Usagef("-draft shows the file's model at rest from the -views, so it takes no -anim or -camera")
+			}
+			if err := requireDraftFile(args[0]); err != nil {
+				return err
+			}
+			if !clicore.FlagSet(fs, "size") {
+				c.Size = clicore.Size{W: draftTile, H: draftTile}
+			}
+			// The rasterizer draws the same picture on every machine of a GOARCH, in about a second, so a GPU is used only on request or for a shading it lacks.
+			if c.Device != rendercore.DeviceGPU && renderlookdev.ValidateFastShading(shading) == nil {
+				fast = true
+			}
+		}
+		if ref != "" {
+			if clicore.FlagSet(fs, "cols") && cols != referenceCols {
+				return clicore.Usagef("-ref lays its rows out %d tiles wide, so -cols must be %d or left out, got %d", referenceCols, referenceCols, cols)
+			}
+			cols = referenceCols
+		}
 		if fast {
 			if err := renderlookdev.ValidateFastShading(shading); err != nil {
 				return clicore.Usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
@@ -166,7 +201,16 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if out == "" {
 			out = filepath.Join("out", clicore.SceneBase(scenePath)+"-views.png")
 		}
-		in, err := cliassemble2.LoadRenderInputs(scenePath, c)
+		var (
+			in        *climesh.RenderInputs
+			draftNote string
+			err       error
+		)
+		if draft {
+			in, draftNote, err = loadDraft(scenePath, c.Vars)
+		} else {
+			in, err = cliassemble2.LoadRenderInputs(scenePath, c)
+		}
 		if err != nil {
 			return err
 		}
@@ -178,6 +222,9 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			TileHeight: c.Size.H,
 			Cols:       cols,
 			Fast:       fast,
+			Draft:      draft,
+			DraftNote:  draftNote,
+			Reference:  ref,
 			Wireframe:  wireframe,
 			GOARCH:     runtime.GOARCH,
 		}
@@ -264,6 +311,21 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		tiles := make([]*image.RGBA, 0, len(viewList))
 		labels := make([]string, 0, len(viewList))
+		if ref != "" {
+			rows, rds, err := referenceRows(scenePath, target, ref, c.Vars, in.Sc, shading, fast, c.Size)
+			doc.Diagnostics = append(doc.Diagnostics, rds...)
+			if err != nil {
+				return err
+			}
+			if rows == nil {
+				diag.Sort(doc.Diagnostics)
+				return a.Finish(c.Json, &doc, &doc.JSONResult)
+			}
+			doc.Compare, tiles, labels = rows.Views, append(tiles, rows.Tiles...), append(labels, rows.Labels...)
+			if !clicore.FlagSet(fs, "views") {
+				viewList = slices.DeleteFunc(viewList, func(v string) bool { return rows.Shown[v] })
+			}
+		}
 		var terrainCache renderlookdev.TerrainTextureCache
 		for _, v := range viewList {
 			cam, err := scenecore7.ViewCamera(bounds, v, aspect)
@@ -322,6 +384,13 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if err := sess.Close(); err != nil {
 				return err
 			}
+			var ms int64
+			for _, v := range doc.Views {
+				ms += v.MS
+			}
+			if ms >= slowViewsMS && c.Pinned.Device == rendercore.DeviceCPU && renderlookdev.ValidateFastShading(shading) == nil {
+				fmt.Fprintf(a.Stderr, "kiln views: the views took %d s to draw on the cpu; -fast draws them with a preview rasterizer in about a second\n", ms/1000)
+			}
 		}
 
 		doc.Diagnostics = append(doc.Diagnostics, blank.Diags(scenePath)...)
@@ -334,6 +403,18 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		doc.PixelSHA256 = renderanime.PixelHash(sheet)
 		if !c.Json {
 			fmt.Fprintln(a.Stdout, out)
+			if len(doc.Compare) > 0 {
+				fmt.Fprintln(a.Stdout, "silhouettes: grey both, red the model sticks out, blue it falls short; the numbers are the regions, the largest first")
+			}
+			for _, v := range doc.Compare {
+				fmt.Fprintln(a.Stdout, clibakemaps.CompareLine(v))
+				for _, r := range v.Regions[:min(len(v.Regions), referenceWorst)] {
+					fmt.Fprintln(a.Stdout, regionLine(r))
+				}
+			}
+			if draftNote != "" {
+				fmt.Fprintln(a.Stdout, draftNote)
+			}
 		}
 		return a.Finish(c.Json, &doc, &doc.JSONResult)
 	}

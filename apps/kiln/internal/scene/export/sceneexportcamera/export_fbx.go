@@ -96,18 +96,6 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 // fbxUVSets name the UV sets of a geometry, as Blender names those of a new mesh and of a second one.
 var fbxUVSets = [2]string{"UVMap", "UVMap1"}
 
-// fbxMaps are the maps a Material has a property for, and the name of their files.
-var fbxMaps = []struct {
-	slot, file string
-	uv         sceneuvsets.Map
-	tex        func(m *scenemodel.Material) **scenemodel.Texture
-}{
-	{"DiffuseColor", "basecolor", sceneuvsets.BaseColor, func(m *scenemodel.Material) **scenemodel.Texture { return &m.BaseColorTexture }},
-	{"NormalMap", "normal", sceneuvsets.Normal, func(m *scenemodel.Material) **scenemodel.Texture { return &m.NormalTexture }},
-	{"EmissiveColor", "emissive", sceneuvsets.Emissive, func(m *scenemodel.Material) **scenemodel.Texture { return &m.EmissiveTexture }},
-	{"ShininessExponent", "roughness", sceneuvsets.MetallicRoughness, func(m *scenemodel.Material) **scenemodel.Texture { return &m.RoughnessTexture }},
-}
-
 // fbxTexture is what a Texture record says: its image, where it is read, and the UV set it names, empty in a material that reads the first set alone.
 type fbxTexture struct {
 	tex *scenemodel.Texture
@@ -135,6 +123,7 @@ type fbxWriter struct {
 	matCount   int
 	texs       map[fbxTexture]int64
 	videos     map[*scenemodel.Texture]fbxVideo
+	packed     map[fbxPacked]fbxChannels
 	videoFiles map[string]bool // the videos' file names in lower case, since macOS and Windows keep one file for names that differ in case alone
 	// shapes maps a drawable's node to, per geometry, the BlendShapeChannel of each of its morph targets, which weights tracks key.
 	shapes map[*scene3d.Node][][]int64
@@ -635,7 +624,7 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	w.mats[p.MaterialID] = &sceneexportfbx.FbxMaterial{Id: id, Name: name}
 	m := p.Material
 	written := sceneexportmesh.WrittenMaps("fbx", "")(&m)
-	metallic, roughness := sceneexportmesh.WrittenFactors(&m, written)
+	maps, metallic, roughness := w.materialMaps(&m, written)
 	node := w.Object("Material", id, scenefbx.FbxName(name, "Material"), "")
 	node.Add("Version", int32(102))
 	node.Add("ShadingModel", "Phong")
@@ -665,26 +654,70 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	pr.Number("ShininessExponent", shininess*shininess)
 	pr.Color("ReflectionColor", base)
 	pr.Number("ReflectionFactor", float64(metallic))
-	second := false
-	for _, mp := range fbxMaps {
-		second = second || slices.Contains(written, mp.tex(&m)) && sceneuvsets.FileUV(&m, mp.uv, false).UVSet == 1
-	}
-	for _, mp := range fbxMaps {
-		if !slices.Contains(written, mp.tex(&m)) {
-			continue
+	for _, mp := range maps {
+		if mp.file == "metallic" {
+			// The mean above is for readers without the map, which scales this one.
+			metallic = 1
 		}
+	}
+	pr.Number("Metallic", float64(metallic))
+	pr.Number("Roughness", float64(roughness))
+	w.standardSurface(id, name)
+	second := false
+	for _, mp := range maps {
+		second = second || sceneuvsets.FileUV(&m, mp.uv, false).UVSet == 1
+	}
+	for _, mp := range maps {
 		uv := sceneuvsets.FileUV(&m, mp.uv, false)
-		t := fbxTexture{tex: *mp.tex(&m), at: sceneuvsets.PlacementOf(uv.Transform)}
+		t := fbxTexture{tex: mp.tex, at: sceneuvsets.PlacementOf(uv.Transform)}
 		if second {
 			t.set = fbxUVSets[uv.UVSet]
 		}
-		tid, err := w.Texture(t, sceneexportfbx.FbxFileName(name)+"_"+mp.file, mp.slot == "DiffuseColor")
+		tid, err := w.Texture(t, sceneexportfbx.FbxFileName(name)+"_"+mp.file, mp.uv == sceneuvsets.BaseColor)
 		if err != nil {
 			return 0, err
 		}
-		w.op(tid, id, mp.slot)
+		for _, slot := range mp.slots {
+			w.op(tid, id, slot)
+		}
 	}
 	return id, nil
+}
+
+// fbxStandardSurface are the parameters of Autodesk's Standard Surface and the properties of a Material that hold them.
+var fbxStandardSurface = [][2]string{
+	{"base", "DiffuseFactor"},
+	{"base_color", "DiffuseColor"},
+	{"metalness", "Metallic"},
+	{"specular_roughness", "Roughness"},
+	{"emission", "EmissiveFactor"},
+	{"emission_color", "EmissiveColor"},
+	{"opacity", "Opacity"},
+	{"NormalMap", "NormalMap"},
+}
+
+// standardSurface says that Material id, named name, is a Standard Surface as well as a Phong material: an Implementation carries the material, as the FBX SDK writes a shader, and a BindingTable names the property that holds each parameter. FBX has no metallic of its own, and readers built on ufbx, Blender 5's importer among them, take metallic and opacity from the shader alone and leave out a Phong material's ReflectionFactor and Opacity.
+func (w *fbxWriter) standardSurface(id int64, name string) {
+	impl, table := w.Id(), w.Id()
+	const root = "standard_surface"
+	shader := w.Object("Implementation", impl, scenefbx.FbxName(name, "Implementation"), "")
+	shader.Add("Version", int32(100))
+	pr := scenefbx.NewProps70(shader)
+	pr.Str("ShaderLanguage", "OSL")
+	pr.Str("ShaderLanguageVersion", "1.0")
+	pr.Str("RenderAPI", "OSL")
+	pr.Str("RenderAPIVersion", "1.0")
+	pr.Str("RootBindingName", root)
+	bindings := w.Object("BindingTable", table, scenefbx.FbxName(root, "BindingTable"), "")
+	bindings.Add("Version", int32(100))
+	pr = scenefbx.NewProps70(bindings)
+	pr.Str("TargetName", root)
+	pr.Str("TargetType", "shader")
+	for _, b := range fbxStandardSurface {
+		bindings.Add("Entry", b[1], "FbxPropertyEntry", b[0], "FbxSemanticEntry")
+	}
+	w.oo(id, impl)
+	w.oo(table, impl)
 }
 
 // video returns the Video of t, writing it and its PNG, named file, the first time.
@@ -967,7 +1000,7 @@ func (w *fbxWriter) document(anims []scenemodel.GLBAnimation, fps, unitScaleFact
 
 	defs := &scenefbx.FbxNode{Name: "Definitions"}
 	defs.Add("Version", int32(100))
-	kinds := []string{"GlobalSettings", "Model", "NodeAttribute", "Geometry", "Material", "Texture", "Video", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"}
+	kinds := []string{"GlobalSettings", "Model", "NodeAttribute", "Geometry", "Material", "Implementation", "BindingTable", "Texture", "Video", "Deformer", "Pose", "AnimationStack", "AnimationLayer", "AnimationCurveNode", "AnimationCurve"}
 	w.counts["GlobalSettings"] = 1
 	total := 0
 	for _, k := range kinds {

@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -88,4 +89,33 @@ func rgbmLuminance(img image.Image) []float64 {
 		}
 	}
 	return out
+}
+
+// TestBakeReportsCPUFallback bakes a room lit by a light with a radius, which NSGo Game's ray-query baker turns down, on the hardware GPU: the JSON names the CPU as the device that baked and says why.
+func TestBakeReportsCPUFallback(t *testing.T) {
+	scenePath := filepath.Join(t.TempDir(), "room.scene.yaml")
+	scene := strings.Replace(clitest1.BakeRoomScene, "kind: directional", "kind: point\n          radius: 0.2", 1)
+	if err := os.WriteFile(scenePath, []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hw, info, err := rendercore.OpenRayQueryDevice(rendercore.DeviceAuto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hw == nil {
+		t.Skipf("no hardware GPU with ray queries: %s", info.Fallback)
+	}
+	hw.Close()
+	code, stdout, stderr := clitest1.RunCapture(t, "bake", scenePath, "-resolution", "64", "-texels-per-unit", "4", "-samples", "4", "-no-probes", "-device", "gpu", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d, stderr=%s, stdout=%s", code, stderr, stdout)
+	}
+	if !strings.Contains(stderr, "finite radius") {
+		t.Errorf("stderr %q, want it to say that -device gpu baked on the cpu", stderr)
+	}
+	var doc cliassetgraph.BakeResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if doc.Device != rendercore.DeviceCPU || doc.DeviceBackend != rendercore.BackendSoftware || !strings.Contains(doc.DeviceFallback, "finite radius") {
+		t.Errorf("device %q (%s), fallback %q, want the cpu because of the light's radius", doc.Device, doc.DeviceBackend, doc.DeviceFallback)
+	}
 }

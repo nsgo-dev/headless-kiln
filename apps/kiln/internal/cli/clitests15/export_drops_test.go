@@ -18,7 +18,7 @@ func brickCrate(t *testing.T) {
 	runOK(t, "matswap", "brick.glb", "-variant", "red", "-tint", "#ff4040", "-variant", "blue", "-tint", "#4040ff", "-o", "var.glb")
 }
 
-// TestExportedBrickIsNoMetal: a format without the metallic-roughness map gets the map's mean, not its factor of 1, so brick read back is rough and not metal.
+// TestExportedBrickIsNoMetal: a format without the metallic-roughness map gets the map's mean, not its factor of 1, so brick read back is rough and not metal. An .fbx keeps the roughness map itself.
 func TestExportedBrickIsNoMetal(t *testing.T) {
 	brickCrate(t)
 	for _, format := range []string{"fbx", "obj", "dae"} {
@@ -29,6 +29,12 @@ func TestExportedBrickIsNoMetal(t *testing.T) {
 			t.Fatalf("%s: no materials", format)
 		}
 		for _, m := range doc.Materials {
+			if format == "fbx" {
+				if m.MetallicFactor > 0.01 || m.MetallicRoughnessTexture == nil {
+					t.Errorf("fbx: %s reads back with metallic %.2f and roughness map %v, want the brick's 0 and its map", m.Name, m.MetallicFactor, m.MetallicRoughnessTexture != nil)
+				}
+				continue
+			}
 			if m.MetallicFactor > 0.01 || m.RoughnessFactor < 0.5 || m.RoughnessFactor > 0.99 {
 				t.Errorf("%s: %s reads back with metallic %.2f and roughness %.2f, want the brick's 0 and about 0.85", format, m.Name, m.MetallicFactor, m.RoughnessFactor)
 			}

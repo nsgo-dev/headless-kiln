@@ -106,6 +106,10 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 		if !clicore.IsAssemblyFile(inPath) {
 			return clicore.Usagef("%q is not an assembly file: kiln assemble reads *.assembly.yaml", inPath)
 		}
+		var cache *clicore.BuildCache
+		if !a.ForCache {
+			cache = clicore.OpenDefaultBuildCache(fs, inPath, "assemble", out, vars)
+		}
 		raw, err := os.ReadFile(inPath)
 		if err != nil {
 			return err
@@ -427,6 +431,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintln(a.Stdout, doc.Preview)
 			}
 		}
+		cache.Store(out, doc.Diagnostics)
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
 }

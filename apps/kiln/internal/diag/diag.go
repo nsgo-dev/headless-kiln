@@ -138,12 +138,15 @@ const (
 
 	// bake
 	CodeBakeNoStatic = "bake-no-static"
+	CodeBakeNoLight  = "bake-no-light"
 	CodeBakeFailed   = "bake-failed"
 	// kiln bakemaps, kiln lightbake
 	CodeBakeInputIgnored     = "bake-input-ignored"
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
 	CodeBakeRaysMissed       = "bake-rays-missed"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
+	// kiln uv -pack
+	CodeUVOverlap = "uv-overlap"
 	// kiln tintmask
 	CodeTintNoUV           = "tint-part-no-uv"
 	CodeTintRegionOverlap  = "tint-region-overlap"

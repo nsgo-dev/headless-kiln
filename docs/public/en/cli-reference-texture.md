@@ -21,7 +21,8 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | --- | --- | --- |
 | `-ao file` |  | optional input baked AO PNG file |
 | `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
-| `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, metal, stone, cloth, leather, rope, foliage, paint) in one step, keeping its colours and the materials that have textures; takes -o, -size, -tile-size, -seed, -preview and -json |
+| `-as material=surface` |  | with -auto, comma-separated material=surface pairs that say what a material is when its name does not: wood, metal, polished, brushed, cast, worn, stone, soil, moss, cloth, leather, rope, foliage, paint, plain |
+| `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint) in one step, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json |
 | `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` |  | optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on) |
@@ -41,6 +42,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-name name` |  | base output name for map files and material (default preset name or model stem) |
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
 | `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb file when a model input is given |
+| `-only materials` |  | with -auto, texture only these comma-separated materials, by name or glob |
 | `-palette file` |  | fail on any colour the \*.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex file, in place of the texture file's palette key |
 | `-preset preset` | `brushed-metal` | procedural surface preset used without a \*.texture.yaml (-list describes some): brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon, concrete, bark, sand-ripples, hex-scifi, clay-brick, slate-cobble, nailed-planks, mossy-bark, formed-concrete, asphalt, steel-panel, rust, linen, desert-sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
 | `-preview file` |  | optional studio PBR preview PNG file |
@@ -49,7 +51,9 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-seam-blend fraction` | `0.5` | with -from, the fraction of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges) |
 | `-seed seed` |  | deterministic random seed |
 | `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a \*.texture.yaml's size when not given) |
+| `-skip materials` |  | with -auto, leave these comma-separated materials exactly as they are, by name or glob |
 | `-smart-material preset` |  | built-in 3D smart material preset for -bake-3d: worn-metal, mossy-stone, snowy-rock, muddy-prop |
+| `-strength factor` | `1` | with -auto, how strongly the detail shows, by factor: 0 (not at all) to 2 |
 | `-strip strip` |  | map the model's faces onto this strip of a \*.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size |
 | `-tile-preview file` |  | also write the base colour tiled 3x3 to this PNG file, at most 1536 px a side, to show any seam |
 | `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |

@@ -254,7 +254,9 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return err
 		}
 		if clispatial.IsModelFile(args[0]) {
-			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, featuresOn, isolateStr, hideStr, ps)
+			return cachedReport(a, fs, "inspect", args[0], c.Json, sf.Vars, func(a *cliassemble2.App) error {
+				return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, featuresOn, isolateStr, hideStr, ps)
+			})
 		}
 		if c.TSet && c.Anim == "" {
 			return clicore.Usagef("-t needs -anim: without an animation nothing moves")
@@ -504,7 +506,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	var pf clispatial.PrintFlags
 	pf.Define(fs, &sf)
 	report := clireport.Define(fs)
-	checkOne := func(a *cliassemble2.App, path string) error {
+	checkFile := func(a *cliassemble2.App, path string) error {
 		if animPlatform != "" && animGround != "" {
 			return clicore.Usagef("choose either -anim-platform or -anim-ground")
 		}
@@ -652,6 +654,9 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		return doc.finish(a, c.Json, bOpts.Profile)
 	}
+	checkOne := func(a *cliassemble2.App, path string) error {
+		return cachedReport(a, fs, "check", path, c.Json, sf.Vars, func(a *cliassemble2.App) error { return checkFile(a, path) })
+	}
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {
 			return err
@@ -711,7 +716,7 @@ func (g lightmapGate) Findings(path string, sc *sceneclothedit1.Scene, isScene b
 	if !isScene {
 		return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, nil, nil)
 	}
-	return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, authorglb.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
+	return authorglb.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, sceneinspect.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
 }
 
 // writeInspectSummary writes the text form of an inspect report: a few lines of facts before the diagnostics.

@@ -884,7 +884,7 @@ func SculptGroupDiagnostics(file string, data []byte, f *SculptField) []diag.Dia
 			continue
 		}
 		field := loaderr.Path("groups", gi)
-		line, col := loaderr.FindField(data, field)
+		line, col := diag.FindField(data, field)
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeSculptEmptyGroup,

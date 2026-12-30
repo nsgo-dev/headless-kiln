@@ -293,7 +293,7 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 			})...)
 		}
 		if opts.LightmapRes > 0 {
-			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })...)
+			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, sceneinspect.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })...)
 		}
 		cds, cr := authormeshchest.ColliderFindings(entryPath, sc, opts.ColliderTolerance)
 		ds = append(ds, cds...)

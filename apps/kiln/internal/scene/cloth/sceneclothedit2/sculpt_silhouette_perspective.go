@@ -1,6 +1,7 @@
 package sceneclothedit2
 
 import (
+	"image"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -10,11 +11,9 @@ import (
 )
 
 // perspectiveSilhouette is silhouette through a perspective camera, whose rays start at its position and fan out through the pixel centres (PixelRay); depth is the distance along each unit ray. It searches as the orthographic silhouette does, but a block of rays over depths [t0, t1] lies within θ t1 + (t1 - t0)/2 of its middle ray's middle point, θ the largest chord between the middle ray's direction and a corner ray's, so that is the ball the field is bounded over, and a block is split across its pixels while θ t1 is at least its depth span.
-func (f *SculptField) perspectiveSilhouette(cam *scene3d.Camera, w, h int, lip float64, mask []bool, depth []float64) {
+func (f *SculptField) perspectiveSilhouette(cam *scene3d.Camera, w, h int, lip float64, lo, hi [3]float64, view image.Rectangle, mask []bool, depth []float64) {
 	tile := scenesculpt.SilhouetteTile
 	tx, ty := (w+tile-1)/tile, (h+tile-1)/tile
-	box := f.Bounds()
-	lo, hi := scenecore3.V64(box.Min), scenecore3.V64(box.Max)
 	o := scenecore3.V64(cam.Pos)
 	step := f.InternalVoxel / 2
 	ray := func(x, y float64) [3]float64 {
@@ -32,7 +31,8 @@ func (f *SculptField) perspectiveSilhouette(cam *scene3d.Camera, w, h int, lip f
 	}
 	scenesculpt.Parallel(tx*ty, func(t int) {
 		x0, y0 := (t%tx)*tile, (t/tx)*tile
-		x1, y1 := min(x0+tile, w), min(y0+tile, h)
+		x1, y1 := min(x0+tile, view.Max.X), min(y0+tile, view.Max.Y)
+		x0, y0 = max(x0, view.Min.X), max(y0, view.Min.Y)
 		enter, leave := math.Inf(1), math.Inf(-1)
 		for y := y0; y < y1; y++ {
 			for x := x0; x < x1; x++ {
