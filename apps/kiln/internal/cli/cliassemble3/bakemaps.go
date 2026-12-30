@@ -25,7 +25,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -743,7 +742,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 		if preview != "" {
 			if wb, ok, _ := scenecore8.TargetBounds(lowSc.Built, ""); ok {
-				cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
+				cam := scenecore8.FittedOrbitCamera(lowSc.Built, "", wb, 32, 22, 38, 1.0)
 				var img *image.RGBA
 				if fast {
 					var rerr error

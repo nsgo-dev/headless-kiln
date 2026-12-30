@@ -11,3 +11,16 @@ import (
 func ApplyStudioLighting(b *scenemodel.Built) func() {
 	return scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{Preset: scenecore3.StudioPreset3Point})
 }
+
+// ApplyPreviewStudio lights b for a picture that is looked at to find faults rather than shipped: the 3-point rig in a room of softboxes, whose reflections show the shape of metal and the edges of flat faces, before a mid-grey backdrop.
+func ApplyPreviewStudio(b *scenemodel.Built) func() {
+	return scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{Preset: scenecore3.StudioPreset3Point, Softbox: true})
+}
+
+// PreviewDefaultStudio is ApplyPreviewStudio for a model without lights of its own, which was loaded under the plain rig; it leaves any other scene as it is.
+func PreviewDefaultStudio(b *scenemodel.Built) func() {
+	if !scenecore7.StudioLit(b) {
+		return func() {}
+	}
+	return ApplyPreviewStudio(b)
+}

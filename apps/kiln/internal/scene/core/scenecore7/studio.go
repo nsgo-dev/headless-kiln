@@ -2,6 +2,8 @@ package scenecore7
 
 import (
 	"math"
+	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -21,6 +23,8 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	}
 	origLights := b.Lights
 	origEnv := b.Environment
+	// The backdrop is the rig's to choose when the scene has none or shows the one of an earlier rig.
+	stage := origEnv.SkyKind == "" || StudioLit(b)
 
 	rig := scenecore6.StudioRigFor(opts.Preset)
 	yawOffset := float32(opts.RotateDeg * math.Pi / 180.0)
@@ -46,6 +50,11 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	scale := float32(1)
 	if toon {
 		scale = 0.27
+	}
+	softbox := opts.Softbox && !toon
+	if softbox {
+		// The room lights every side, so the lamps only model the shape and cast the shadows.
+		scale = 1 - 0.75*rig.Softbox
 	}
 	lights := make([]*scenemodel.Light, len(rig.Lights))
 	for i, spec := range rig.Lights {
@@ -82,6 +91,9 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 		env.SkyColor = rig.SkyColor
 		env.SkyClearColor = rig.SkyClear
 	}
+	if softbox {
+		addSoftbox(&env, rig, yawOffset, stage)
+	}
 	if toon {
 		env.ToneMap.Operator = render3d.ToneMapNone
 	}
@@ -91,4 +103,53 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 		b.Lights = origLights
 		b.Environment = origEnv
 	}
+}
+
+const (
+	// softboxIntensity keeps a white surface under the room and the lamps short of burning out.
+	softboxIntensity = 0.6
+	// softboxDirection is how much of the difference between the sides of the room its diffuse light keeps. The whole of it turns level white faces plain white under the ceiling while reflections, which show bevels and facets, need the room as it is.
+	softboxDirection = 0.5
+	// softboxTilt and softboxTurn, in radians, move the large softbox of the ceiling behind and beside the model. Straight above it would turn every level face white in a view from the top, and dark in one from the front.
+	softboxTilt, softboxTurn = -0.6, 0.5
+)
+
+// addSoftbox lights env with the softbox room, unless it already has image-based light, and with stage shows rig's stage behind the model.
+func addSoftbox(env *scenemodel.Environment, rig scenecore5.StudioRigSpec, yaw float32, stage bool) {
+	if stage {
+		env.SkyColor, env.SkyClearColor = rig.StageColor, rig.StageClear
+	}
+	if env.IBLIntensity > 0 {
+		return
+	}
+	room := softboxRoom(yaw)
+	env.IBLIrradiance, env.IBLPrefilter, env.IBLIntensity = room.IBLIrradiance, room.IBLPrefilter, softboxIntensity*rig.Softbox
+	for i := 1; i < len(env.IBLIrradiance.Coeff); i++ {
+		for c := range env.IBLIrradiance.Coeff[i] {
+			env.IBLIrradiance.Coeff[i][c] *= softboxDirection
+		}
+	}
+	// The room already lights every side, so the flat ambient that would wash the shapes out goes.
+	env.Ambient.Intensity = 0
+}
+
+// softboxRooms keeps the rooms softboxRoom built, since a command lights one model after another.
+var softboxRooms sync.Map
+
+// softboxRoom is the environment of NSGo Game's studio sky turned by yaw radians. Its baked light is shared and never written to.
+func softboxRoom(yaw float32) scenemodel.Environment {
+	if room, ok := softboxRooms.Load(yaw); ok {
+		return room.(scenemodel.Environment)
+	}
+	room, err := scenecore3.BuildEnvironment(&sceneformat.EnvironmentDoc{Sky: &sceneformat.SkyDoc{Kind: sceneformat.SkyStudio, Rotation: [3]float32{softboxTilt, yaw + softboxTurn, 0}}})
+	if err != nil {
+		panic("kiln: build the studio room: " + err.Error())
+	}
+	softboxRooms.Store(yaw, room)
+	return room
+}
+
+// StudioLit reports whether b's lights are a studio rig that ApplyStudioLightingWith set up, rather than lights of the scene's own.
+func StudioLit(b *scenemodel.Built) bool {
+	return len(b.Lights) > 0 && strings.HasPrefix(b.Lights[0].Object, "_studio_")
 }

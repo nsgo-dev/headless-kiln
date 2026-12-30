@@ -1148,7 +1148,10 @@ func (o *OutputFlags) ApplyLightingOverrides(b *scenemodel.Built) (func(), error
 		restores = append(restores, scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{
 			Preset:    o.studioPreset,
 			RotateDeg: o.studioRotate,
+			Softbox:   true,
 		}))
+	} else if o.hdriPath == "" && !o.skyActive() {
+		restores = append(restores, scenecore8.PreviewDefaultStudio(b))
 	}
 	if o.hdriPath != "" {
 		r, err := scenecore5.ApplyHDRIOverride(b, scenecore3.HDRIOptions{
@@ -2672,8 +2675,17 @@ func ResolveCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rende
 	return o.lens.apply(cam, aspect), trk, true
 }
 
+// stagedCamera reports whether sc shows the camera that kiln stages a model file with, which is no object of the scene's document, rather than one of its own.
+func stagedCamera(sc *sceneclothedit1.Scene) bool {
+	return !slices.Contains(sc.Order, ModelCameraID) && slices.ContainsFunc(sc.Built.Cameras, func(c *scenemodel.Camera) bool {
+		return c != nil && c.Doc.Current && c.Object == ModelCameraID
+	})
+}
+
 // resolveFramedCamera is ResolveCamera before -ortho-scale and -shift, which change the projection of whatever camera it frames.
 func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *OutputFlags) (*scene3d.Camera, string, bool) {
+	// A posed frame keeps the looser frame around the bounding sphere, which does not breathe with the motion, and so does one with gizmos, whose lights and cameras stand around the model.
+	closeUp := clip == nil && !o.Gizmos
 	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.FocalLength > 0 {
@@ -2688,6 +2700,9 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 		}
 		if o.LookAtSet {
 			return scenecore6.OrbitCameraAround(o.LookAt, bounds, o.OrbitAz, o.OrbitEl, o.OrbitDist, fovDeg, aspect), "", true
+		}
+		if closeUp && o.OrbitDist <= 0 {
+			return scenecore8.FittedOrbitCamera(sc.Built, o.FrameObject, bounds, o.OrbitAz, o.OrbitEl, fovDeg, aspect), "", true
 		}
 		return scenecore7.OrbitCamera(bounds, o.OrbitAz, o.OrbitEl, o.OrbitDist, fovDeg, aspect), "", true
 	}
@@ -2715,6 +2730,9 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 				cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
 			}
 		}
+		if closeUp && !o.LookAtSet && cam.Projection.Kind == scene3d.ProjectionPerspective {
+			cam = scenecore8.FitCameraOn(sc.Built, o.FrameObject, bounds, cam, aspect)
+		}
 		if o.LookAtSet {
 			cam = scenecore5.AimCameraAt(cam, o.LookAt)
 		}
@@ -2740,6 +2758,11 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 	}
 	if o.FocalLength > 0 {
 		cam = o.lens.applyFocal(cam, o.FocalLength, aspect)
+	} else if closeUp && o.FrameObject == "" && !o.LookAtSet && stagedCamera(sc) {
+		// The camera a model file is staged with stands off far enough for its clips; at rest it closes in.
+		if bounds, bok, err := scenecore8.TargetBounds(sc.Built, ""); err == nil && bok {
+			cam = scenecore8.FitCameraOn(sc.Built, "", bounds, cam, aspect)
+		}
 	}
 	if o.FrameObject != "" {
 		bounds, bok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject)

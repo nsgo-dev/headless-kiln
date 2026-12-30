@@ -353,7 +353,7 @@ kiln storyboard [flags] <scene.yaml>
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
 
 ```sh
-kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [more models, each a row]
 ```
 
 | Flag | Default | Description |
@@ -361,6 +361,8 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-cavity` | `true` | with -shading lit or clay, brighten edges and darken creases a little so that flat faces of one colour stay apart |
+| `-clip name` |  | show a model's own animation clips, comma-separated by name or 0-based index: each -views view of a clip is a row of -moments moments of it |
 | `-cols N` | `3` | number of grid columns N in the sheet |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-draft` |  | for the edit loop: build a \*.sculpt.yaml, \*.cad.yaml or \*.assembly.yaml file coarsely, without baked maps and in seconds, print the findings that need no full mesh and draw 480x480 tiles with the -fast rasterizer (or on -device gpu when given) |
@@ -374,6 +376,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
+| `-moments moments` | `6` | with -clip, how many evenly spaced moments of the clip a row shows, 1-24 |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary |
 | `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
@@ -388,9 +391,39 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-tiles-dir directory` |  | optional directory to also save each individual \<view>.png tile |
-| `-views string` | `front,right,back,left,top,iso` | comma-separated viewpoints to render (front, back, right, left, top, bottom, iso, isometric, dimetric) |
+| `-views names` | `front,right,back,left,top,iso` | the tiles, comma-separated: names (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation\[,metres\] in degrees, on=a node or material to frame, look=x,y,z to aim at, zoom=N to come closer and fov=degrees |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each view |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+
+## kiln review
+
+Look a finished model over before handing it in: one sheet with a large picture, the standard views and close-ups, and the faults that kiln can measure, worst first, each with the command or key that fixes it.
+
+```sh
+kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
+| `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
+| `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o file` |  | output sheet PNG file (default out/\<name>-review.png) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
+| `-size N\|WxH` | `320x320` | size N\|WxH of a small tile; the sheet is 4 by 3 of them, and the large picture takes 2 by 2. Without a GPU the default is 200x200 |
+| `-source model` |  | the finer model this one was reduced from, to name what the reduction lost; found by itself for a name\_lod1.glb with a name\_lod0.glb or name.glb beside it; none turns that off |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
+| `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 
 ## kiln turntable
 
@@ -408,7 +441,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-dof-focus id` |  | depth-of-field focus for any camera, including a free one: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
 | `-dof-range metres` |  | depth of field half-width metres either side of the focus over which the blur ramps to its maximum (positive) |
 | `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
-| `-fit sphere` | `sphere` | what the framing keeps in view at every angle: sphere, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model |
+| `-fit box` | `box` | what the framing keeps in view at every angle: box, the corners of the bounding box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |
 | `-format format` | `png` | output image format: png, png16, hdr or exr |
 | `-fov degrees` | `40` | camera vertical field of view in degrees (10 to 120); the camera moves to keep the framing, so it changes only the perspective |

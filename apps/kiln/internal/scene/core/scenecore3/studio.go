@@ -43,6 +43,8 @@ type StudioOptions struct {
 	Preset string
 	// RotateDeg rotates the entire studio light rig around the world Y axis in degrees.
 	RotateDeg float64
+	// Softbox surrounds the model with NSGo Game's studio room of softboxes, which metal and gloss reflect, and shows the rig's mid-grey StageClear behind it instead of the darker SkyClear. The directional lights dim by as much as the room adds. A toon scene takes the lights alone.
+	Softbox bool
 }
 
 type StudioLightSpec struct {

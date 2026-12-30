@@ -24,7 +24,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 )
@@ -32,10 +31,13 @@ import (
 // viewsCommand renders a Blender-style multi-angle orthographic + isometric turnaround sheet of a scene or target object.
 var ViewsCommand = &cliassemble2.Command{
 	Name:    "views",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + "> [more models, each a row]",
 	Summary: "Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso)",
 	Define:  defineViews,
 }
+
+// viewsCavity is how strongly kiln views marks edges and creases, lighter than -cavity of kiln render, which draws them for show.
+const viewsCavity = 0.5
 
 type viewTileResult struct {
 	View        string `json:"view"`
@@ -92,6 +94,9 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		wireframe      bool
 		wireframeColor string
 		probes         string
+		cavity         bool
+		clips          string
+		moments        int
 		isolateStr     string
 		hideStr        string
 		studio         bool
@@ -100,7 +105,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	)
 	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
 	fs.StringVar(&dir, "tiles-dir", "", "optional `directory` to also save each individual <view>.png tile")
-	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso, isometric, dimetric)")
+	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "the tiles, comma-separated: `names` (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation[,metres] in degrees, on=a node or material to frame, look=x,y,z to aim at, zoom=N to come closer and fov=degrees")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw")
@@ -109,6 +114,9 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
 	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
+	fs.BoolVar(&cavity, "cavity", true, "with -shading lit or clay, brighten edges and darken creases a little so that flat faces of one colour stay apart")
+	fs.StringVar(&clips, "clip", "", "show a model's own animation clips, comma-separated by `name` or 0-based index: each -views view of a clip is a row of -moments moments of it")
+	fs.IntVar(&moments, "moments", 6, "with -clip, how many evenly spaced `moments` of the clip a row shows, 1-24")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
@@ -118,8 +126,20 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err := c.Validate(fs); err != nil {
 			return err
 		}
-		if len(args) != 1 {
-			return clicore.Usagef("views takes one scene file, got %d arguments", len(args))
+		if len(args) == 0 {
+			return clicore.Usagef("views takes a scene or model file")
+		}
+		if clips != "" && c.Anim != "" {
+			return clicore.Usagef("-clip plays a model's own clip and -anim a cutscene: use one of them")
+		}
+		if moments < 1 || moments > 24 {
+			return clicore.Usagef("-moments must be between 1 and 24, got %d", moments)
+		}
+		if (len(args) > 1 || clips != "") && clicore.FlagSet(fs, "cols") {
+			return clicore.Usagef("-cols does not go with several models or -clip, whose rows are as long as their tiles")
+		}
+		if names := strings.Split(clips, ","); len(args) > 1 || len(names) > 1 {
+			return viewsRows(a, fs, c.Json, args, names, out, dir)
 		}
 		if c.TSet && c.Anim == "" {
 			return cliassemble2.NoAnimError(args[0])
@@ -182,16 +202,14 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return err
 			}
 		}
-		var viewList []string
-		for _, raw := range strings.Split(viewsStr, ",") {
-			v := strings.ToLower(strings.TrimSpace(raw))
-			if !scenecore6.ValidView(v) {
-				return clicore.Usagef("-views: unknown view %q (want front, back, right, left, top, bottom, iso, isometric or dimetric)", v)
-			}
-			viewList = append(viewList, v)
+		// views holds what each label of viewList shows.
+		viewList, views, viewsErr := parseTileViews(viewsStr)
+		if viewsErr != nil {
+			return viewsErr
 		}
-		if len(viewList) == 0 {
-			return clicore.Usagef("-views must list at least one viewpoint")
+		if clips != "" {
+			c.ModelClip, cols = &clips, moments
+			viewList, views = atMoments(viewList, views, moments)
 		}
 
 		scenePath := args[0]
@@ -248,18 +266,20 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		defer restoreVis()
 		if studio {
-			defer scenecore8.ApplyStudioLighting(in.Sc.Built)()
+			defer scenecore8.ApplyPreviewStudio(in.Sc.Built)()
+		} else {
+			defer scenecore8.PreviewDefaultStudio(in.Sc.Built)()
 		}
 		blank := clicore.BlankRenders{Lit: clicore.LitShading(shading)}
 		doc.Diagnostics = append(doc.Diagnostics, clicore.NoLightsDiags(in.Sc, shading, studio)...)
-		if in.Clip != nil {
+		if in.Clip != nil && clips == "" {
 			t, err := c.PoseTime(in.Clip)
 			if err != nil {
 				return err
 			}
 			in.Clip.Pose(t)
 		}
-		bounds, ok, err := scenecore8.TargetBounds(in.Sc.Built, target)
+		bounds, ok, err := clipBounds(in, target, viewList, views)
 		if err != nil {
 			return clicore.Usagef("-target: %v", err)
 		}
@@ -272,7 +292,8 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if shading == rendercore.ShadingDepth {
 			var fit renderpasses.DepthFit
 			for _, v := range viewList {
-				cam, err := scenecore7.ViewCamera(bounds, v, aspect)
+				views[v].pose(in.Clip)
+				cam, err := views[v].camera(in.Sc.Built, target, bounds, aspect)
 				if err != nil {
 					return err
 				}
@@ -295,6 +316,9 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			opts := c.RenderOptions()
 			opts.Shading = shading
+			if cavity && (shading == rendercore.ShadingLit || shading == rendercore.ShadingClay) {
+				opts.Cavity, opts.CavityStrength = true, viewsCavity
+			}
 			opts.Matcap = matcap
 			opts.DepthNear, opts.DepthFar = depthNear, depthFar
 			sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(opts, in.Clip))
@@ -328,7 +352,8 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		var terrainCache renderlookdev.TerrainTextureCache
 		for _, v := range viewList {
-			cam, err := scenecore7.ViewCamera(bounds, v, aspect)
+			views[v].pose(in.Clip)
+			cam, err := views[v].camera(in.Sc.Built, target, bounds, aspect)
 			if err != nil {
 				return err
 			}
@@ -372,7 +397,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					return err
 				}
-				tilePath := filepath.Join(dir, v+".png")
+				tilePath := filepath.Join(dir, clicore.SanitizeFilePart(v)+".png")
 				if err := mediaexr.WritePNG(tilePath, cp); err != nil {
 					return err
 				}

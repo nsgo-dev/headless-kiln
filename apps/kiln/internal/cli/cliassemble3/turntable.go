@@ -104,7 +104,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", animcore.MaxFPS))
 	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
 	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
-	fs.StringVar(&fit, "fit", "sphere", "what the framing keeps in view at every angle: `sphere`, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model")
+	fs.StringVar(&fit, "fit", "box", "what the framing keeps in view at every angle: `box`, the corners of the bounding box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller")
 	fs.Float64Var(&margin, "margin", scenecore4.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else")
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
@@ -279,7 +279,9 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		defer restoreVis()
 		if studio {
-			defer scenecore8.ApplyStudioLighting(sc.Built)()
+			defer scenecore8.ApplyPreviewStudio(sc.Built)()
+		} else {
+			defer scenecore8.PreviewDefaultStudio(sc.Built)()
 		}
 		blank := clicore.BlankRenders{Lit: clicore.LitShading(shading)}
 		doc.Diagnostics = append(doc.Diagnostics, clicore.NoLightsDiags(sc, shading, studio)...)

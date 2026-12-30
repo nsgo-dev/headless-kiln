@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -479,7 +480,9 @@ func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop
 			addMap("occlusion", m.OcclusionTexture)
 			addMap("emissive", m.EmissiveTexture)
 			addMap("transmission", m.TransmissionTexture)
-			if format == "stl" {
+			if sceneclothedit1.IsNoMaterial(m) {
+				// The model named no surface, so none is lost.
+			} else if format == "stl" {
 				if c := m.BaseColor; len(d.Parts) > 1 || c.X != 1 || c.Y != 1 || c.Z != 1 {
 					looks = addName(looks, p)
 				}
