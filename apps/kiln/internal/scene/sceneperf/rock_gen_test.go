@@ -257,3 +257,26 @@ func TestRockGenValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestRockRadiusScalesEveryType checks that a radius sizes a rock and leaves its form alone.
+func TestRockRadiusScalesEveryType(t *testing.T) {
+	for _, preset := range RockPresets() {
+		_, one, err := BuildRock(RockSpec{Preset: preset, Seed: 5, Subdiv: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, half, err := BuildRock(RockSpec{Preset: preset, Seed: 5, Subdiv: 2, Radius: 0.5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k := range 3 {
+			a, b := one.Bounds.Max[k]-one.Bounds.Min[k], half.Bounds.Max[k]-half.Bounds.Min[k]
+			if math.Abs(b-a/2) > 1e-3*a {
+				t.Errorf("%s: side %d is %g at radius 0.5 and %g at 1", preset, k, b, a)
+			}
+		}
+	}
+	if _, _, err := BuildRock(RockSpec{Radius: -1}); err == nil {
+		t.Error("a radius below 0 is accepted")
+	}
+}

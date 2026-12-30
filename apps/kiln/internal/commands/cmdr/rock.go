@@ -76,6 +76,7 @@ func defineRockFractured(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		facets       int
 		roughnessGeo float64
 		strata       float64
+		radius       float64
 		scaleStr     string
 		flatBottom   bool
 		mossVColor   bool
@@ -95,6 +96,7 @@ func defineRockFractured(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for the type's default)", sceneperf.MaxRockFacets))
 	fs.Float64Var(&roughnessGeo, "roughness-geo", 0, "FBM/ridged geometric roughness `amplitude` (0-1.5; omit for the type's default)")
 	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for the type's default)")
+	fs.Float64Var(&radius, "radius", 1, "base scale `radius` in meters (> 0), multiplied by -scale")
 	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform s (omit for the type's default)")
 	fs.BoolVar(&flatBottom, "flat-bottom", true, "flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set)")
 	fs.BoolVar(&mossVColor, "moss-vcolor", false, "bake a shader mask into COLOR_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color")
@@ -136,6 +138,10 @@ func defineRockFractured(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Subdiv:     subdiv,
 			MossVColor: &mossVColor,
 			Color:      color,
+			Radius:     radius,
+		}
+		if radius <= 0 {
+			return clikit.Usagef("-radius must be > 0, got %v", radius)
 		}
 		if set["facets"] {
 			v := facets

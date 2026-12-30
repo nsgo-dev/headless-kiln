@@ -1297,6 +1297,34 @@ kiln gen kit greenhouse [flags]
 | `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory; kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms, and kiln gen mesh greenhouse makes the building with its size and colors to set |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln gen kit ground
+
+Make the ground of a scene: uneven grass, forest floor, sand or snow with a worn path and a clearing, strewn with tufts, stones and flowers, and stand props on it without floating.
+
+```sh
+kiln gen kit ground [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-at x,z` |  | report the ground's height at x,z; repeat it or separate several by ';'. Without -o it only reports |
+| `-biome biome` | `meadow` | biome: meadow, forest, autumn, desert, snow |
+| `-clearing x,z,radius` |  | worn bare clearing x,z,radius; repeat it or separate several by ';', none for none (default one just in front of the middle) |
+| `-edge edge` | `cut` | edge: cut, a block with its soil showing, or soft, a mound that runs out flat into its surroundings |
+| `-flowers multiple` | `1` | how many flowers, as a multiple of the biome's own; 0 for none |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file: the ground as ground, ground\_sides, ground\_grass, ground\_stones, ground\_flowers and ground\_leaves, and each prop under its own node |
+| `-path "x,z x,z ..."` |  | worn path through the points "x,z x,z ..."; repeat it or separate several by ';', none for none (default from the first clearing to the front edge) |
+| `-path-width metres` |  | path width in metres (default one that suits the size) |
+| `-prop file@x,z[,yaw[,scale]]` |  | stand a model on the ground: file@x,z\[,yaw\[,scale\]\], yaw in degrees about Y; the ground is levelled under it and kept clear around it. Repeat it or separate several by ';' |
+| `-relief metres` |  | height in metres between hollows and rises (default one that suits the size; 0 is flat) |
+| `-seed seed` | `1` | deterministic random seed |
+| `-size metres` | `12` | ground size in metres, W or WxD along X and Z, centred on the origin |
+| `-stones multiple` | `1` | how many stones, as a multiple of the biome's own; 0 for none |
+| `-texture texels` | `2048` | side of the ground's one unrepeated texture in texels: 256, 512, 1024, 2048 or 4096 |
+| `-texture-props` | `true` | give the props' flat-coloured materials the surfaces kiln texture -auto gives; false keeps them as they are |
+| `-tufts multiple` | `1` | how many grass tufts, ferns and leaves, as a multiple of the biome's own; 0 for none |
+
 ## kiln gen kit gym
 
 Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
