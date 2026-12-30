@@ -37,6 +37,7 @@ func TestBakeNamesLeftOutLights(t *testing.T) {
 		{"ambient", strings.Replace(realtime, "layers:", "environment:\n  ambientIntensity: 0.5\nlayers:", 1), "", "", false},
 		{"sky", strings.Replace(realtime, "layers:", "environment:\n  ambientIntensity: 0\n  sky:\n    kind: color\n    color: '#406080'\nlayers:", 1), "", "", false},
 		{"nothing lightmapped", strings.ReplaceAll(realtime, "static: true", "static: false"), "", "", false},
+		{"no intensity", strings.Replace(clitest1.BakeRoomScene, "bake: static", "bake: static\n          intensity: 0", 1), diag.Error, diag.Warning, false},
 		// The black light takes part in the bake and lights nothing.
 		{"black light", strings.Replace(clitest1.BakeRoomScene, "bake: static", "bake: static\n          color: '#000000'", 1), diag.Warning, "", false},
 	} {
@@ -77,5 +78,21 @@ func TestBakeNamesLeftOutLights(t *testing.T) {
 				t.Error("a failed bake wrote a sidecar")
 			}
 		})
+	}
+}
+
+// TestBakeReportsBrokenObjectFirst bakes a room nothing lights but whose block cannot be built: the block might have been its light, so bake reports the block rather than the missing light.
+func TestBakeReportsBrokenObjectFirst(t *testing.T) {
+	scene := filepath.Join(t.TempDir(), "room.scene.yaml")
+	doc := strings.Replace(clitest1.BakeRoomScene, "          bake: static\n", "", 1)
+	doc = strings.Replace(doc, "mesh: box\n", "mesh: box\n        material: missing.material.yaml\n", 1)
+	if err := os.WriteFile(scene, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := clitest1.RunCapture(t, "bake", scene, "-no-probes", "-json")
+	var baked cliassetgraph.BakeResult
+	clitest1.DecodeOne(t, stdout, &baked)
+	if code == clicore.ExitOK || len(baked.Diagnostics) != 1 || baked.Diagnostics[0].Code != diag.CodeBakeFailed || !strings.Contains(baked.Diagnostics[0].Message, "missing.material.yaml") {
+		t.Errorf("exit %d, diagnostics %+v, want %s for the missing material", code, baked.Diagnostics, diag.CodeBakeFailed)
 	}
 }
