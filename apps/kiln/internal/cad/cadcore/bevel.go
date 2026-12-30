@@ -218,6 +218,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 
 	// straight marks the vertices that just two bevelled edges meet at, nearly in line, for a bevel with room.
 	straight := make([]bool, len(m.Verts))
+	through := make([]*[2]bevelSide, len(m.Verts))
 	if opts.room > 0 {
 		straight = m.straightOn(selEdges)
 	}
@@ -259,6 +260,15 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			}
 			fan, _ := bevelSectors(vertFans[v], flat)
 			pV := m.Verts[v]
+			if straight[v] {
+				if sides, ok := runsOn(fan, isSel, faceNorm); ok {
+					through[v] = &sides
+					for _, u := range [2]int{sides[0].prev, sides[0].next} {
+						limit(u, m.Verts[u].Sub(pV).Len(), sides[0].turn(m, v))
+					}
+					continue
+				}
+			}
 			for _, it := range fan {
 				sNext, sPrev := isSel[it.edgeNext], isSel[it.edgePrev]
 				if !sNext && !sPrev {
@@ -494,6 +504,25 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			continue
 		}
 
+		// Where the edges run on through v past lines between the facets of curved walls, the bevel's sides run on beside them and take the lines' ends along, however steeply the lines come in.
+		if through[v] != nil {
+			var ends [2]int
+			var pts [2]Vec3
+			for j, side := range through[v] {
+				pts[j] = side.at(m, v, widths[chain[v]])
+				ends[j] = out.AddVert(pts[j])
+				for _, fi := range side.faces {
+					cornerRepl[bevelCornerKey{fi, v}] = []int{ends[j]}
+				}
+			}
+			prof := buildArcProfile(out, ends[1], ends[0], pts[1], pV, pts[0], segs)
+			edgeProfile[bevelProfileKey{MakeEdgeKey(v, through[v][0].next), v}] = prof
+			back := slices.Clone(prof)
+			slices.Reverse(back)
+			edgeProfile[bevelProfileKey{MakeEdgeKey(v, through[v][0].prev), v}] = back
+			continue
+		}
+
 		// A vertex partway along an edge has only the two faces beside it, or two runs of coplanar ones, whose bevel runs straight on.
 		if k == 2 && deg == 2 {
 			var ends [2]int
@@ -676,8 +705,8 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 				}
 				ctrl := pV.Add(eDir.Scale(tProj))
 				var prof []int
-				if k == 2 && len(sides) == 1 && sides[0].verts[0] == c1 && sides[0].verts[segs] == c0 {
-					// The faces either side of the two edges slide as one, so one bevel runs straight on into the other.
+				if opts.room > 0 && k == 2 && len(sides) == 1 && sides[0].verts[0] == c1 && sides[0].verts[segs] == c0 {
+					// The faces either side of the two edges slide as one, so one bevel runs straight on into the other. Bevel leaves such a seam to filletSweep, which does not narrow it.
 					prof = slices.Clone(sides[0].verts)
 					slices.Reverse(prof)
 					through = true
@@ -871,6 +900,57 @@ func bevelReach(straight bool) float64 {
 		return straightRoom
 	}
 	return bevelRoom
+}
+
+// bevelSide is all there is on one side of two bevelled edges that run nearly straight on through a vertex: its faces, which are one flat or facets of one curve, the vertices the edges come from and lead to with the side on their left, and the side's normal at the vertex.
+type bevelSide struct {
+	faces      []int
+	prev, next int
+	norm       Vec3
+}
+
+// runsOn returns the two sides of the two bevelled edges in a fan, or false where faces on one side meet in more than a curve.
+func runsOn(fan []bevelFanItem, isSel map[EdgeKey]bool, faceNorm []Vec3) ([2]bevelSide, bool) {
+	var sides [2]bevelSide
+	n := 0
+	for start, first := range fan {
+		if !isSel[first.edgeNext] {
+			continue
+		}
+		if n == 2 {
+			return sides, false
+		}
+		s := &sides[n]
+		n++
+		s.next = first.nextVert
+		for j := start; ; j++ {
+			it := fan[j%len(fan)]
+			if j > start && faceNorm[it.face].Dot(faceNorm[fan[(j-1)%len(fan)].face]) < math.Cos(facetDeg*math.Pi/180) {
+				return sides, false
+			}
+			s.faces = append(s.faces, it.faces...)
+			s.norm = s.norm.Add(faceNorm[it.face])
+			if isSel[it.edgePrev] {
+				s.prev = it.prevVert
+				break
+			}
+		}
+		s.norm = s.norm.Norm()
+	}
+	return sides, n == 2
+}
+
+// at returns where the side of a bevel w wide passes vertex v.
+func (s bevelSide) at(m *PolyMesh, v int, w float64) Vec3 {
+	in, out := m.Verts[s.prev].Sub(m.Verts[v]).Norm(), m.Verts[s.next].Sub(m.Verts[v]).Norm()
+	along := out.Sub(in)
+	return m.Verts[v].Add(s.norm.Cross(along).Norm().Scale(2 * w / along.Len()))
+}
+
+// turn returns the tangent of half the angle by which the edges turn at v.
+func (s bevelSide) turn(m *PolyMesh, v int) float64 {
+	in, out := m.Verts[s.prev].Sub(m.Verts[v]).Norm(), m.Verts[s.next].Sub(m.Verts[v]).Norm()
+	return in.Add(out).Len() / out.Sub(in).Len()
 }
 
 // straightOn marks the vertices at which just two of the edges sel meet, less than facetDeg out of line.
