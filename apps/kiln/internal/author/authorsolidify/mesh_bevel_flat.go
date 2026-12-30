@@ -11,15 +11,30 @@ import (
 // needleHeight is the height, as a share of the mesh's size, under which a triangle with its apex over the middle of its longest side is all rounding: the vertices of a file written with six decimals lie that far off a line or a plane they should be on, which turns such a triangle's normal anywhere.
 const needleHeight = 4e-6
 
-// flattenNeedles gives each such needle, as booleans and triangulators leave where a vertex lies on a straight edge, the normal and plane of the triangle across its longest side, so it joins that triangle's face rather than being a face of its own with sharp edges to bevel. One without any area is not valid and in neither map until it is found to be all that closes the mesh between its neighbours. It returns the height.
-func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, triN [][3]float64, triD []float64, valid []bool, edgeToTris, dirEdgeToTri map[[2]uint32][]int) float64 {
-	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, p := range posP {
+// spanOf is the longest side of the box round ps.
+func spanOf(ps [][3]float64) float64 {
+	lo, hi := ps[0], ps[0]
+	for _, p := range ps {
 		for k := range 3 {
 			lo[k], hi[k] = min(lo[k], p[k]), max(hi[k], p[k])
 		}
 	}
-	limit := needleHeight * max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
+	return max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
+}
+
+// sameVertex says a and b come out as one vertex of the mesh.
+func sameVertex(a, b [3]float64) bool {
+	for k := range 3 {
+		if float32(a[k]) != float32(b[k]) {
+			return false
+		}
+	}
+	return true
+}
+
+// flattenNeedles gives each such needle, as booleans and triangulators leave where a vertex lies on a straight edge, the normal and plane of the triangle across its longest side, so it joins that triangle's face rather than being a face of its own with sharp edges to bevel. One without any area is not valid and in neither map until it is found to be all that closes the mesh between its neighbours. It returns the height.
+func flattenNeedles(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, triN [][3]float64, triD []float64, valid []bool, edgeToTris, dirEdgeToTri map[[2]uint32][]int) float64 {
+	limit := needleHeight * spanOf(posP)
 	// on is edgeToTris with the triangles of no area.
 	on := edgeToTris
 	if slices.Contains(valid, false) {
