@@ -3,6 +3,7 @@ package sceneparams
 import (
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -313,9 +314,25 @@ func TestSculptPaintColorBound(t *testing.T) {
 	}
 }
 
-// TestSculptPaintErrors checks that k, group, a paint with neither color nor material and a first paint are each an error on the line at fault with a fix, and that a paint which colours no vertex is a sculpt-paint-unused warning on its line.
+// TestSculptPaintGroup checks that a paint in a group stands in the group's frame and otherwise colours as one outside any group does.
+func TestSculptPaintGroup(t *testing.T) {
+	head := func(groups string) string {
+		return strings.Replace(paintOpSrc, "primitives:\n", "frames:\n  - {name: up, pos: [0, 0.1, 0]}\n"+groups+"primitives:\n", 1)
+	}
+	_, want := paintSculptSrc(t, head("")+"    frame: up\n")
+	_, got := paintSculptSrc(t, head("groups:\n  - {name: g, frame: up}\n")+"    group: g\n")
+	// Only the name of the paint tells the group from the frame.
+	for i := range got.Paints {
+		got.Paints[i].Tag = want.Paints[i].Tag
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("a paint in a group with a frame gave %+v, want what one in the frame gives, %+v", got, want)
+	}
+}
+
+// TestSculptPaintErrors checks that k, a group with a deform, a paint with neither color nor material and a first paint are each an error on the line at fault with a fix, and that a paint which colours no vertex is a sculpt-paint-unused warning on its line.
 func TestSculptPaintErrors(t *testing.T) {
-	withGroups := strings.Replace(paintOpSrc, "primitives:\n", "groups:\n  - name: g\nprimitives:\n", 1)
+	withGroups := strings.Replace(paintOpSrc, "primitives:\n", "groups:\n  - name: g\n    deform: [{type: twist, axis: y, angle: 0.5}]\nprimitives:\n", 1)
 	for _, c := range []struct {
 		name, src, field, line string
 	}{

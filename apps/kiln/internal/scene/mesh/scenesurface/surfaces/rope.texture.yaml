@@ -1,0 +1,11 @@
+version: 1
+name: rope
+size: 256
+color: '#ffffff'
+roughness: 0.95
+metallic: 1
+bump: 1.4
+occlusion: 0.6
+layers:
+  - {name: twist, pattern: wave, period: [20, 20], output: bands, angle: 0.7854, height: 1, color: ['#8a7862', '#ffffff'], blend: multiply, opacity: 0.8}
+  - {name: fibre, pattern: fbm, period: [80, 20], octaves: 3, height: 0.2, color: ['#b5a48e', '#ffffff'], blend: multiply, opacity: 0.6}

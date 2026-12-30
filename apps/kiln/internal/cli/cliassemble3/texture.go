@@ -7,9 +7,11 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -24,20 +26,23 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var TextureCommand = &cliassemble2.Command{
 	Name:    "texture",
 	Args:    "[file.texture.yaml] [model-file]",
-	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps",
+	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or with -auto give all its flat-coloured materials fitting wood, metal, stone, cloth and other maps at once, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps",
 	Define:  defineTexture,
 }
 
@@ -78,6 +83,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		applyTo          string
 		mtlxPath         string
 		mtlxShader       string
+		auto             bool
 		asJSON           bool
 	)
 	presetsHelp := strings.Join(texturePresets(), ", ")
@@ -117,6 +123,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
+	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, metal, stone, cloth, leather, rope, foliage, paint) in one step, keeping its colours and the materials that have textures; takes -o, -size, -tile-size, -seed, -preview and -json")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -134,6 +141,12 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			} else {
 				return clicore.Usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
 			}
+		}
+		if auto {
+			if stackPath != "" {
+				return clicore.Usagef("-auto picks the maps itself and takes no *.texture.yaml, got %s", stackPath)
+			}
+			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, seed, asJSON)
 		}
 		if mtlxPath != "" || set["mtlx-shader"] {
 			return runTextureMtlx(a, set, stackPath, inPath, mtlxPath, mtlxShader, asJSON)
@@ -529,26 +542,10 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 			}
 			if preview != "" {
-				clibakemaps.SyncBuiltMeshIDs(sc.Built)
-				climesh.SyncBuiltMaterialIDs(sc.Built)
-				restoreLight := scenecore8.ApplyStudioLighting(sc.Built)
-				defer restoreLight()
-				if wb, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
-					sess, serr := renderanime.NewSession(sc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
-					if serr != nil {
-						return fmt.Errorf("preview session: %w", serr)
-					}
-					defer sess.Close()
-					cam := scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
-					img, _, rerr := sess.Frame(cam)
-					if rerr != nil {
-						return fmt.Errorf("preview render: %w", rerr)
-					}
-					if err := climesh.WritePNGFile(preview, img); err != nil {
-						return err
-					}
-					doc.Preview = preview
+				if err := writeModelPreview(sc.Built, preview); err != nil {
+					return err
 				}
+				doc.Preview = preview
 			}
 			if !asJSON {
 				fmt.Fprintf(a.Stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, label, res.Width, res.Height, doc.Bytes)
@@ -854,4 +851,107 @@ func runTextureBake3D(a *cliassemble2.App, set map[string]bool, cfg climesh.Text
 		}
 	}
 	return a.Finish(cfg.AsJSON, &doc, &doc.JSONResult)
+}
+
+// writeModelPreview renders b under studio light to the PNG at path.
+func writeModelPreview(b *scenemodel.Built, path string) error {
+	clibakemaps.SyncBuiltMeshIDs(b)
+	climesh.SyncBuiltMaterialIDs(b)
+	restoreLight := scenecore8.ApplyStudioLighting(b)
+	defer restoreLight()
+	wb, ok, _ := scenecore8.TargetBounds(b, "")
+	if !ok {
+		return fmt.Errorf("preview: the model has nothing to draw")
+	}
+	sess, err := renderanime.NewSession(b, rendercore.Options{W: 480, H: 480, MSAA: 4})
+	if err != nil {
+		return fmt.Errorf("preview session: %w", err)
+	}
+	defer sess.Close()
+	img, _, err := sess.Frame(scenecore7.OrbitCamera(wb, 32, 22, 0, 38, 1.0))
+	if err != nil {
+		return fmt.Errorf("preview render: %w", err)
+	}
+	return climesh.WritePNGFile(path, img)
+}
+
+// runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
+func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, seed int64, asJSON bool) error {
+	for _, f := range slices.Sorted(maps.Keys(set)) {
+		if !slices.Contains([]string{"auto", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
+			return clicore.Usagef("-%s does not apply to -auto, which takes -o, -size, -tile-size, -seed and -preview", f)
+		}
+	}
+	if inPath == "" {
+		return clicore.Usagef("-auto needs the model to texture: kiln texture -auto model.glb -o textured.glb")
+	}
+	opts := scenesurface.Options{Seed: seed}
+	if set["size"] {
+		w, h, err := sceneproctex.ParseTextureSize(sizeStr)
+		if err != nil {
+			return clicore.Usagef("-%v", err)
+		}
+		if w != h {
+			return clicore.Usagef("-auto needs a square -size, got %dx%d", w, h)
+		}
+		opts.Size = w
+	}
+	if set["tile-size"] {
+		if math.IsNaN(tileSize) || math.IsInf(tileSize, 0) || tileSize <= 0 {
+			return clicore.Usagef("-tile-size must be a positive number of metres with -auto, got %v", tileSize)
+		}
+		opts.Repeat = tileSize
+	}
+	doc := climesh.TextureResult{
+		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+		Input:      inPath,
+		Seed:       seed,
+		Scale:      1,
+	}
+	sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)
+	if err != nil {
+		return err
+	}
+	if sc == nil || diag.HasErrors(ds) {
+		doc.Diagnostics = ds
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+	if out == "" {
+		out = filepath.Join("out", stem+"-textured.glb")
+	}
+	if strings.ToLower(filepath.Ext(out)) != ".glb" {
+		return clicore.Usagef("-o %q must end with .glb when a model input is given", out)
+	}
+	res, err := scenesurface.Dress(context.Background(), sc.Built, opts, func(p *scenemodel.Part) string { return sceneexportmesh.MaterialName(p, nil) })
+	if err != nil {
+		return err
+	}
+	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := mediaexr.WriteFile(out, raw); err != nil {
+		return err
+	}
+	doc.File, doc.Bytes, doc.Surfaces = out, len(raw), res.Slots
+	doc.Size, doc.Height, doc.TileSize = res.Size, res.Size, res.Repeat
+	if preview != "" {
+		if err := writeModelPreview(sc.Built, preview); err != nil {
+			return err
+		}
+		doc.Preview = preview
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", out, len(raw))
+		for _, s := range res.Slots {
+			fmt.Fprintf(a.Stdout, "  %s: %s\n", s.Material, s.Surface)
+		}
+		if preview != "" {
+			fmt.Fprintln(a.Stdout, preview)
+		}
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
 }

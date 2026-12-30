@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepalette"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -71,6 +72,8 @@ type TextureResult struct {
 	// Library describes a preset of mediasprite's material library.
 	Library *TextureLibrary `json:"library,omitempty"`
 	Preview string          `json:"preview,omitempty"`
+	// Surfaces says which surface -auto took each material for; plain ones keep their flat colour.
+	Surfaces []scenesurface.Slot `json:"surfaces,omitempty"`
 	// Mtlx is the MaterialX document -mtlx wrote, and Notes what it leaves out.
 	Mtlx  string   `json:"mtlx,omitempty"`
 	Notes []string `json:"notes,omitempty"`

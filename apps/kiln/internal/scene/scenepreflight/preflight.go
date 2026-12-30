@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // PreflightProfile selects the target game-engine budget profile for RunPreflight and PreflightFix.
@@ -554,6 +555,7 @@ func checkPreflightUV0Bounds(b *scenemodel.Built) PreflightCheck {
 				continue
 			}
 			hasAnyUV = true
+			tiled := tiles(&d.Parts[pi].Material)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
 			if indexed {
@@ -577,6 +579,9 @@ func checkPreflightUV0Bounds(b *scenemodel.Built) PreflightCheck {
 				area2 := math.Abs((u1-u0)*(v2-v0) - (v1-v0)*(u2-u0))
 				if area2 < 2e-8 {
 					zeroAreaTris++
+				}
+				if tiled {
+					continue
 				}
 				if u0 < -1e-4 || u0 > 1+1e-4 || v0 < -1e-4 || v0 > 1+1e-4 ||
 					u1 < -1e-4 || u1 > 1+1e-4 || v1 < -1e-4 || v1 > 1+1e-4 ||
@@ -614,6 +619,17 @@ func checkPreflightUV0Bounds(b *scenemodel.Built) PreflightCheck {
 		c.Message = "UV0 coordinates have valid non-zero area within [0,1]"
 	}
 	return c
+}
+
+// tiles reports whether m's texture repeats past its edges, so that UVs outside 0..1 are how it is meant to be laid out.
+func tiles(m *scenemodel.Material) bool {
+	repeats := func(a gpu.AddressMode) bool { return a == gpu.AddressRepeat || a == gpu.AddressMirrorRepeat }
+	for _, t := range []*scenemodel.Texture{m.BaseColorTexture, m.NormalTexture, m.MetallicRoughnessTexture} {
+		if t != nil {
+			return repeats(t.Sampler.AddressU) && repeats(t.Sampler.AddressV)
+		}
+	}
+	return false
 }
 
 func checkPreflightTopologyHealth(parts []render3d.Mesh, budget PreflightBudget) PreflightCheck {

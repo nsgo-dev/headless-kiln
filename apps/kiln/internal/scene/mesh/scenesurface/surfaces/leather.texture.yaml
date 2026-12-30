@@ -1,0 +1,12 @@
+version: 1
+name: leather
+size: 512
+color: '#ffffff'
+roughness: 0.82
+metallic: 1
+bump: 1.1
+occlusion: 0.5
+layers:
+  - {name: warp, pattern: fbm, period: 12, octaves: 3}
+  - {name: pores, pattern: voronoi, period: 60, output: edge, warp: warp, warpAmount: 0.8, levels: [0, 0.35], height: 0.6, color: ['#8f7f74', '#ffffff'], blend: multiply, opacity: 0.6, roughness: [0.98, 0.76]}
+  - {name: worn, pattern: fbm, period: 4, octaves: 4, levels: [0.3, 0.7], color: ['#b9aba0', '#ffffff'], blend: multiply, opacity: 0.45}

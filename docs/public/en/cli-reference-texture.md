@@ -11,7 +11,7 @@ Every `kiln tex…` command, with its usage line and flags: the tools that filte
 
 ## kiln texture
 
-Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps.
+Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or with -auto give all its flat-coloured materials fitting wood, metal, stone, cloth and other maps at once, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps.
 
 ```sh
 kiln texture [flags] [file.texture.yaml] [model-file]
@@ -21,6 +21,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | --- | --- | --- |
 | `-ao file` |  | optional input baked AO PNG file |
 | `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
+| `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, metal, stone, cloth, leather, rope, foliage, paint) in one step, keeping its colours and the materials that have textures; takes -o, -size, -tile-size, -seed, -preview and -json |
 | `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` |  | optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on) |

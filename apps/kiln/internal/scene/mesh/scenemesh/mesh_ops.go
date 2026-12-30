@@ -66,6 +66,8 @@ type MeshProcessOptions struct {
 	UVTile [2]float64
 	// UVTrim, when set, makes UnwrapUV map each part's faces onto one strip of a trim sheet instead (TrimProjectUV).
 	UVTrim *scenelod.TrimBand
+	// UVProject, when set, makes UnwrapUV ask it for the repeating UVs of each part, given the part's mesh at rest and the matrix that places it in the world; a part it answers false for keeps the UVs it has.
+	UVProject func(p *scenemodel.Part, m render3d.Mesh, world math3d.Mat4) (lightbake.UnwrapResult, bool)
 	// UnwrapUnfold makes UnwrapUV chart each smooth region by unfolding it flat (unfoldUnwrapper) rather than projecting it onto planes, so a curved CAD face such as a cylinder, fillet or revolve becomes one chart at an even texel density.
 	UnwrapUnfold bool
 	// UnwrapAllowTextured lets UnwrapUV generate initial UVs for parts that have no UVs yet even when their material already carries tileable procedural textures (such as synthesized CAD material textures).
@@ -277,7 +279,7 @@ func CheckMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
 			}
-			if opts.UnwrapUV && materialHasTextureMap(p.Material) && (!opts.UnwrapAllowTextured || len(p.Mesh.UVs) > 0) {
+			if opts.UnwrapUV && opts.UVProject == nil && materialHasTextureMap(p.Material) && (!opts.UnwrapAllowTextured || len(p.Mesh.UVs) > 0) {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
 			}
 		}

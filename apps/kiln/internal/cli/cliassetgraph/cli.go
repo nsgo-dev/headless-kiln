@@ -4,6 +4,8 @@ package cliassetgraph
 import (
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
@@ -31,6 +33,15 @@ func InternalRun(args []string, a *cliassemble2.App) int {
 	if len(args) == 0 {
 		printUsage(a.Stderr)
 		return clicore.ExitUsage
+	}
+	// A shell that does not split a variable, as zsh, hands over "clip quadruped" as one word.
+	if words := strings.Fields(args[0]); len(words) > 1 && Lookup(words[0]) != nil {
+		args = append(words, args[1:]...)
+	}
+	if args[0] == clikit.GenCommand && len(args) > 1 {
+		if words := strings.Fields(args[1]); len(words) == 2 && cligen.IsFamily(words[0]) {
+			args = slices.Concat(args[:1], words, args[2:])
+		}
 	}
 	name, rest := args[0], args[1:]
 	switch name {

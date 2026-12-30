@@ -417,3 +417,26 @@ func TestPreflightPivotGroundAndTopology(t *testing.T) {
 		t.Errorf("topology_health of touching boxes = %+v, want no non-manifold edge and no kiln optimize", c)
 	}
 }
+
+// TestPreflightTiledUVs checks that UVs outside 0..1 are a finding only under a texture that does not repeat.
+func TestPreflightTiledUVs(t *testing.T) {
+	node := scene3d.NewNode("floor")
+	mesh := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}},
+		UVs:       []math3d.Vec2{{}, {X: 4}, {Y: 4}},
+	}
+	for _, c := range []struct {
+		name    string
+		texture *scenemodel.Texture
+		want    PreflightStatus
+	}{
+		{"no texture", nil, PreflightWarn},
+		{"clamped", &scenemodel.Texture{Image: image.NewNRGBA(image.Rect(0, 0, 1, 1)), Sampler: render3d.SamplerLinearClamp()}, PreflightWarn},
+		{"repeating", &scenemodel.Texture{Image: image.NewNRGBA(image.Rect(0, 0, 1, 1)), Sampler: render3d.SamplerLinearRepeat()}, PreflightPass},
+	} {
+		b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: node, Parts: []scenemodel.Part{{Mesh: mesh, Material: scenemodel.Material{BaseColorTexture: c.texture}}}}}}
+		if got := checkPreflightUV0Bounds(b); got.Status != c.want {
+			t.Errorf("%s: %s (%s), want %s", c.name, got.Status, got.Message, c.want)
+		}
+	}
+}
