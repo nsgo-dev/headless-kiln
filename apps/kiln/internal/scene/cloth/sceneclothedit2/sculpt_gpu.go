@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -28,26 +29,28 @@ struct Params {
  clipLo: vec3<f32>,
  stride: u32,
  clipHi: vec3<f32>,
- pad1: u32,
+ detail: u32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var<storage, read> prims: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> segs: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read> groups: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read> recs: array<vec4<u32>>;
 @group(0) @binding(4) var<storage, read> jobs: array<vec4<u32>>;
 @group(0) @binding(5) var<storage, read> keeps: array<vec4<u32>>;
 @group(0) @binding(6) var<storage, read> ksegs: array<u32>;
 @group(0) @binding(7) var<storage, read_write> outv: array<f32>;
 
 const PV: u32 = 9u;
-const SV: u32 = 7u;
+const SV: u32 = 10u;
 const FIRST_MEMBER: u32 = 1u;
 const GROUP_ENDS: u32 = 2u;
 const PRIM_ZERO: u32 = 4u;
 const GROUP_STARTS: u32 = 8u;
 const CLIP_GROUP: u32 = 16u;
 const ALL_SEGS: u32 = 32u;
+
+fn recf(i: u32) -> vec4<f32> { return bitcast<vec4<f32>>(recs[i]); }
 
 fn smin(a: f32, b: f32, k: f32) -> f32 {
  if (k <= 1e-6) { return min(a, b); }
@@ -118,6 +121,7 @@ fn segDist(j: u32, p0: vec3<f32>) -> f32 {
    p = p + n*off;
   }
  }
+ if (v1.w < 0.0) { return sectionDist(j, u32(-v1.w) - 1u, p); }
  let pa = p - v0.xyz;
  if (b2 <= 1e-12) {
   return length(pa) - max(v4.x, v4.y);
@@ -155,18 +159,16 @@ fn local(base: u32, p: vec3<f32>) -> vec3<f32> {
  return q.x*r0.xyz + q.y*prims[base + 3u].xyz + q.z*prims[base + 4u].xyz;
 }
 
-fn shapeDist(base: u32, e: vec4<u32>, p: vec3<f32>) -> f32 {
+// axis is the unit vector along axis a, 0 for any other a. Reflections and steps along an axis multiply by it rather than assign to a component picked by a variable, which Direct3D's compiler takes in no loop it cannot unroll.
+fn axis(a: i32) -> vec3<f32> {
+ return vec3<f32>(select(0.0, 1.0, a == 0), select(0.0, 1.0, a == 1), select(0.0, 1.0, a == 2));
+}
+
+// rigidDist is the distance to a sphere, ellipsoid, capsule, box or torus.
+fn rigidDist(base: u32, p: vec3<f32>) -> f32 {
  let kind = prims[base].x;
  if (kind == 1.0) {
   return length(p - prims[base + 1u].xyz) - prims[base + 3u].w;
- }
- if (kind == 2.0) {
-  let q = local(base, p);
-  let r = prims[base + 5u].xyz;
-  let k0 = length(q/r);
-  if (k0 < 1e-9) { return -min(r.x, min(r.y, r.z)); }
-  let k1 = length(q/(r*r));
-  return k0*(k0 - 1.0)/k1;
  }
  if (kind == 3.0) {
   let a = prims[base + 6u].xyz;
@@ -178,36 +180,52 @@ fn shapeDist(base: u32, e: vec4<u32>, p: vec3<f32>) -> f32 {
   let r1 = prims[base + 3u].w;
   return length(pa - ba*h) - (r1 + (prims[base + 4u].w - r1)*h);
  }
+ let q = local(base, p);
+ if (kind == 2.0) {
+  let r = prims[base + 5u].xyz;
+  let k0 = length(q/r);
+  if (k0 < 1e-9) { return -min(r.x, min(r.y, r.z)); }
+  let k1 = length(q/(r*r));
+  return k0*(k0 - 1.0)/k1;
+ }
  if (kind == 4.0) {
-  let q = abs(local(base, p)) - prims[base + 8u].xyz;
-  return length(max(q, vec3<f32>(0.0))) + min(max(q.x, max(q.y, q.z)), 0.0) - prims[base + 5u].w;
+  let e = abs(q) - prims[base + 8u].xyz;
+  return length(max(e, vec3<f32>(0.0))) + min(max(e.x, max(e.y, e.z)), 0.0) - prims[base + 5u].w;
  }
- if (kind == 5.0) {
-  let q = local(base, p);
-  let qx = length(q.xz) - prims[base + 3u].w;
-  return length(vec2<f32>(qx, q.y)) - prims[base + 4u].w;
- }
- var d = 3.0e38;
- if ((e.w & ALL_SEGS) != 0u) {
-  for (var j = e.y; j < e.y + e.z; j = j + 1u) {
-   d = min(d, segDist(j, p));
-  }
- } else {
-  for (var j = e.y; j < e.y + e.z; j = j + 1u) {
-   d = min(d, segDist(ksegs[j], p));
-  }
+ let qx = length(q.xz) - prims[base + 3u].w;
+ return length(vec2<f32>(qx, q.y)) - prims[base + 4u].w;
+}
+
+fn shapeDist(base: u32, e: vec4<u32>, p: vec3<f32>) -> f32 {
+ let kind = prims[base].x;
+ if (kind < 6.0) { return rigidDist(base, p); }
+ if (kind == 7.0) { return panelDist(base, p); }
+ var d = FAR;
+ for (var n = e.y; n < e.y + e.z; n = n + 1u) {
+  var j = n;
+  if ((e.w & ALL_SEGS) == 0u) { j = ksegs[n]; }
+  d = min(d, segDist(j, p));
  }
  return d*prims[base + 8u].w;
 }
 
-fn primDist(e: vec4<u32>, p: vec3<f32>) -> f32 {
+// primDist is primDistanceSegs: the primitive joined with its reflection, moved by its detail at the point folded onto the primitive's own side of the plane.
+fn primDist(e: vec4<u32>, p: vec3<f32>, lose: f32) -> f32 {
  let base = e.x*PV;
- let d = shapeDist(base, e, p);
  let ax = i32(prims[base].z);
- if (ax < 0) { return d; }
- var m = p;
- m[ax] = -m[ax];
- return min(d, shapeDist(base, e, m));
+ let rec = u32(prims[base + 6u].w);
+ let along = axis(ax);
+ let mirror = vec3<f32>(1.0) - 2.0*along;
+ var q = p;
+ var d = FAR;
+ for (var side = 0; side < 2; side = side + 1) {
+  d = min(d, shapeDist(base, e, q));
+  if (ax < 0) { break; }
+  q = q*mirror;
+ }
+ if (rec == 0u) { return d; }
+ if ((dot(bitcast<vec3<f32>>(recs[rec].xyz), along) >= 0.0) != (dot(p, along) >= 0.0)) { q = q*mirror; }
+ return displace(rec, d, lose, q);
 }
 
 fn coord(c: i32, i: u32) -> f32 {
@@ -215,6 +233,7 @@ fn coord(c: i32, i: u32) -> f32 {
  return P.minB[c] + f32(i)*P.voxel;
 }
 
+// sdf is SdfOf folding the cnt keep entries at off.
 fn sdf(off: u32, cnt: u32, p: vec3<f32>) -> f32 {
  var d = 1e9;
  var gd = 0.0;
@@ -222,29 +241,48 @@ fn sdf(off: u32, cnt: u32, p: vec3<f32>) -> f32 {
  for (var n = off; n < off + cnt; n = n + 1u) {
   let e = keeps[n];
   let pr = prims[e.x*PV];
-  let dp = primDist(e, p);
   let k = prims[e.x*PV + 1u].w;
-  if (pr.w >= 0.0) {
-   if ((e.w & FIRST_MEMBER) != 0u) { gd = dp; } else { gd = combine(gd, dp, pr.y, k); }
-   if ((e.w & GROUP_ENDS) == 0u) { continue; }
-   if ((e.w & CLIP_GROUP) != 0u) { cd = gd; }
-   if ((e.w & GROUP_STARTS) != 0u) {
-    d = gd;
-   } else {
-    let g = groups[u32(pr.w)];
-    d = combine(d, gd, g.x, g.y);
+  let grouped = pr.w >= 0.0;
+  // The first member starts its group and the first primitive the solid, whatever they held.
+  let starts = (e.w & (FIRST_MEMBER | PRIM_ZERO)) != 0u;
+  var to = d;
+  if (grouped) { to = gd; }
+  var lose = FAR;
+  if (!starts) { lose = losesAbove(to, pr.y, k); }
+  let dp = primDist(e, p, lose);
+  if (starts) { to = dp; } else { to = combine(to, dp, pr.y, k); }
+  if (!grouped) {
+   d = to;
+  } else {
+   gd = to;
+   if ((e.w & GROUP_ENDS) != 0u) {
+    let g = recs[u32(pr.w)];
+    let gop = bitcast<f32>(g.x);
+    let gk = bitcast<f32>(g.y);
+    if (g.z != 0u) {
+     var glose = FAR;
+     if ((e.w & (GROUP_STARTS | CLIP_GROUP)) == 0u) { glose = losesAbove(d, gop, gk); }
+     gd = displace(g.z, gd, glose, p);
+    }
+    if ((e.w & CLIP_GROUP) != 0u) { cd = gd; }
+    if ((e.w & GROUP_STARTS) != 0u) { d = gd; } else { d = combine(d, gd, gop, gk); }
    }
-   continue;
   }
-  if ((e.w & PRIM_ZERO) != 0u) {
-   d = dp;
-   continue;
-  }
-  d = combine(d, dp, pr.y, k);
  }
+ if (P.detail != 0u) { d = displace(P.detail, d, FAR, p); }
  if (P.clip == 0u) { return d; }
  let bd = max(max(max(P.clipLo.x - p.x, p.x - P.clipHi.x), max(P.clipLo.y - p.y, p.y - P.clipHi.y)), max(P.clipLo.z - p.z, p.z - P.clipHi.z));
  return max(d, max(cd - P.clipK, bd));
+}
+
+// points evaluates the field at point gid of the jobs, each its position and the index of its keep, whose offset and count follow the points.
+@compute @workgroup_size(64)
+fn points(@builtin(global_invocation_id) gid: vec3<u32>) {
+ let i = gid.y*P.stride*64u + gid.x;
+ if (i >= P.count) { return; }
+ let j = jobs[i];
+ let k = jobs[P.count + j.w];
+ outv[i] = sdf(k.x, k.y, bitcast<vec3<f32>>(j.xyz));
 }
 
 // sample fills the corners of page wid: its job is the brick and the levels it is sampled from and to, then its keep's offset and count.
@@ -282,17 +320,25 @@ fn place(@builtin(global_invocation_id) gid: vec3<u32>) {
  let cnt = j1.w;
  var p = bitcast<vec3<f32>>(j0.xyz);
  let e = P.voxel*0.25;
- let ex = vec3<f32>(e, 0.0, 0.0);
- let ey = vec3<f32>(0.0, e, 0.0);
- let ez = vec3<f32>(0.0, 0.0, e);
- for (var it = 0; it < 2; it = it + 1) {
-  let fv = sdf(off, cnt, p);
-  let g = vec3<f32>(sdf(off, cnt, p + ex) - sdf(off, cnt, p - ex), sdf(off, cnt, p + ey) - sdf(off, cnt, p - ey), sdf(off, cnt, p + ez) - sdf(off, cnt, p - ez))/(2.0*e);
-  let g2 = dot(g, g);
-  if (g2 < 1e-12) { break; }
-  p = clamp(p - g*(fv/g2), lo, hi);
+ var n = vec3<f32>(0.0);
+ // The field is called in one place, since the compiler inlines it: twice for a Newton step, the point's own value and its gradient, then for the normal.
+ for (var it = 0; it < 3; it = it + 1) {
+  var fv = 0.0;
+  var g = vec3<f32>(0.0);
+  for (var s = select(0, 1, it == 2); s < 7; s = s + 1) {
+   var step = vec3<f32>(0.0);
+   if (s > 0) { step = axis((s - 1)/2)*select(-1.0, 1.0, (s & 1) == 1); }
+   let v = sdf(off, cnt, p + step*e);
+   if (s == 0) { fv = v; } else { g = g + step*v; }
+  }
+  if (it == 2) {
+   n = g;
+  } else {
+   g = g/(2.0*e);
+   let g2 = dot(g, g);
+   if (g2 >= 1e-12) { p = clamp(p - g*(fv/g2), lo, hi); }
+  }
  }
- var n = vec3<f32>(sdf(off, cnt, p + ex) - sdf(off, cnt, p - ex), sdf(off, cnt, p + ey) - sdf(off, cnt, p - ey), sdf(off, cnt, p + ez) - sdf(off, cnt, p - ez));
  if (dot(n, n) > 1e-12) { n = normalize(n); } else { n = vec3<f32>(0.0, 1.0, 0.0); }
  outv[6u*ci] = p.x;
  outv[6u*ci + 1u] = p.y;
@@ -319,10 +365,12 @@ const sculptGPUPrimVec4 = 9
 // sculptGPUParamsSize is the size of sculptSampleWGSL's Params uniform.
 const sculptGPUParamsSize = 80
 
-// sculptGPUBatch is the most pages one sample dispatch fills, and sculptGPUPlaceBatch the most cells one place dispatch moves, which bound their buffers to a few tens of megabytes.
+// The field evaluations of one dispatch start at sculptGPUEvals and double or halve, up to sculptGPUMaxEvals, to keep a dispatch between sculptGPUShort and sculptGPULong: Windows resets a GPU that one dispatch holds for two seconds, and how long an evaluation takes varies a hundredfold with the detail layers and the GPU.
 const (
-	sculptGPUBatch      = 16384
-	sculptGPUPlaceBatch = 1 << 20
+	sculptGPUEvals    = 1 << 19
+	sculptGPUMaxEvals = 1 << 24
+	sculptGPUShort    = 100 * time.Millisecond
+	sculptGPULong     = 400 * time.Millisecond
 )
 
 // sculptGPUMinJobs is the fewest pages or cells worth a dispatch; fewer, such as a checkerboard fix's pages, go to the CPU.
@@ -338,8 +386,24 @@ type SculptGPU struct {
 	hw     *gpu.HardwareRenderer
 	dev    *gpu.Device
 	layout *gpu.BindGroupLayout
-	sample *gpu.ComputePipeline
-	place  *gpu.ComputePipeline
+	sample sculptGPUEntry
+	place  sculptGPUEntry
+	points sculptGPUEntry
+	// evals is how many field evaluations the next dispatch may take.
+	evals int
+}
+
+// sculptGPUEntry is one of the shader's entry points: the field evaluations and the floats it writes for each job, how many jobs a workgroup takes, and the most jobs of a dispatch, which bounds its buffers to a few tens of megabytes.
+type sculptGPUEntry struct {
+	pipe                              *gpu.ComputePipeline
+	evals, floats, perGroup, mostJobs int
+}
+
+// batch is how many jobs the next dispatch of e may take.
+func (s *SculptGPU) batch(e *sculptGPUEntry) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return min(max(s.evals/e.evals, sculptGPUMinJobs), e.mostJobs)
 }
 
 // NewSculptGPU compiles the sampler on hw, which must support compute shaders. hw stays the caller's to close, after the SculptGPU.
@@ -351,7 +415,12 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 	if !dev.SupportsCompute() {
 		return nil, errors.New("sculpt: the hardware GPU has no compute shaders")
 	}
-	s := &SculptGPU{hw: hw, dev: dev}
+	s := &SculptGPU{
+		hw: hw, dev: dev, evals: sculptGPUEvals,
+		sample: sculptGPUEntry{evals: scenesculpt.SculptBrickCells, floats: scenesculpt.SculptBrickCells, perGroup: 1, mostJobs: 1 << 14},
+		place:  sculptGPUEntry{evals: 20, floats: 6, perGroup: 64, mostJobs: 1 << 20},
+		points: sculptGPUEntry{evals: 1, floats: 1, perGroup: 64, mostJobs: 1 << 20},
+	}
 	entries := []gpu.BindGroupLayoutEntry{{Binding: 0, Visibility: gpu.StageCompute, Type: gpu.BindingUniform}}
 	for b := uint32(1); b <= 6; b++ {
 		entries = append(entries, gpu.BindGroupLayoutEntry{Binding: b, Visibility: gpu.StageCompute, Type: gpu.BindingStorageRead})
@@ -362,15 +431,15 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 		return nil, err
 	}
 	for _, e := range []struct {
-		name string
-		pipe **gpu.ComputePipeline
-	}{{"sample", &s.sample}, {"place", &s.place}} {
-		mod, err := gpu.CompileWGSL(sculptSampleWGSL)
+		name  string
+		entry *sculptGPUEntry
+	}{{"sample", &s.sample}, {"place", &s.place}, {"points", &s.points}} {
+		mod, err := gpu.CompileWGSL(sculptGPUWGSL)
 		if err != nil {
 			s.Close()
 			return nil, fmt.Errorf("sculpt %s: %w", e.name, err)
 		}
-		if *e.pipe, err = dev.CreateComputePipeline(nil, gpu.ComputePipelineDesc{
+		if e.entry.pipe, err = dev.CreateComputePipeline(nil, gpu.ComputePipelineDesc{
 			Label:   "kiln.sculpt." + e.name,
 			Compute: gpu.ShaderStage{Module: mod, EntryPoint: e.name},
 			Layouts: []*gpu.BindGroupLayout{s.layout},
@@ -387,9 +456,9 @@ func (s *SculptGPU) Close() {
 	if s == nil {
 		return
 	}
-	for _, p := range []*gpu.ComputePipeline{s.sample, s.place} {
-		if p != nil {
-			p.Close()
+	for _, e := range []*sculptGPUEntry{&s.sample, &s.place, &s.points} {
+		if e.pipe != nil {
+			e.pipe.Close()
 		}
 	}
 	if s.layout != nil {
@@ -405,73 +474,100 @@ func (f *SculptField) SetGPU(s *SculptGPU) {
 	}
 }
 
-// sculptGPUField is a field packed for the GPU: its primitive, sub-segment and group records, which primitives the GPU evaluates (ok), and each tube's first sub-segment and count.
+// sculptGPUField is a field packed for the GPU: its primitives' records, followed by those of its detail layers' regions; its tubes' sub-segments; and in recs its groups' records, then its details' and panels'. detail is the document's detail record, 0 for none, ok which primitives the GPU evaluates, and segBase and segCount each tube's first sub-segment and count.
 type sculptGPUField struct {
-	prims, segs, groups []float32
-	ok                  []bool
-	segBase, segCount   []uint32
+	prims, segs       []float32
+	recs              []uint32
+	detail            uint32
+	ok                []bool
+	segBase, segCount []uint32
+}
+
+// sculptGPUOps and sculptGPUKinds are the shader's numbers of the ops and of the rigid shapes; a tube is 6 and a panel 7.
+var (
+	sculptGPUOps   = map[string]float32{"union": 0, "subtract": 1, "intersect": 2}
+	sculptGPUKinds = map[string]float32{"sphere": 1, "ellipsoid": 2, "capsule": 3, "box": 4, "torus": 5}
+)
+
+// sculptGPUPrim is cp's primitive record, detail and panel being its own records' places in recs and scale its gather's distance scale.
+func sculptGPUPrim(cp *scenesculpt.CompiledPrim, kind, op float32, detail, panel uint32, scale float32) []float32 {
+	mir := float32(-1)
+	if cp.MirrorAxis != "" {
+		mir = float32(scenesculpt.AxisIdx(cp.MirrorAxis))
+	}
+	rot := float32(0)
+	if cp.Rotated {
+		rot = 1
+	}
+	r := &cp.Rot
+	return []float32{
+		kind, op, mir, float32(cp.Group),
+		float32(cp.Pos[0]), float32(cp.Pos[1]), float32(cp.Pos[2]), float32(cp.K),
+		float32(r[0][0]), float32(r[0][1]), float32(r[0][2]), rot,
+		float32(r[1][0]), float32(r[1][1]), float32(r[1][2]), float32(cp.R1),
+		float32(r[2][0]), float32(r[2][1]), float32(r[2][2]), float32(cp.R2),
+		float32(cp.Radii[0]), float32(cp.Radii[1]), float32(cp.Radii[2]), float32(cp.Round),
+		float32(cp.A[0]), float32(cp.A[1]), float32(cp.A[2]), float32(detail),
+		float32(cp.B[0]), float32(cp.B[1]), float32(cp.B[2]), float32(panel),
+		float32(cp.HalfSize[0]), float32(cp.HalfSize[1]), float32(cp.HalfSize[2]), scale,
+	}
 }
 
 // packGPUField packs f, or reports false when no brick of it can go to the GPU.
 func packGPUField(f *SculptField) (*sculptGPUField, bool) {
-	if f.deform != nil || (f.Detail != nil && !f.noDetail) {
+	if f.deform != nil {
 		return nil, false
 	}
-	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims))}
-	ops := map[string]float32{"union": 0, "subtract": 1, "intersect": 2}
-	kinds := map[string]float32{"sphere": 1, "ellipsoid": 2, "capsule": 3, "box": 4, "torus": 5}
+	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims)), recs: make([]uint32, 4*max(len(f.Groups), 1))}
+	var lo, hi [3]float64
+	for c, n := range [3]int{f.Nx, f.Ny, f.Nz} {
+		lo[c], hi[c] = f.GridCoord(c, 0), f.GridCoord(c, n)
+	}
+	var regions []float32
+	region := func(cp *scenesculpt.CompiledPrim) uint32 {
+		regions = append(regions, sculptGPUPrim(cp, sculptGPUKinds[cp.Shape], 0, 0, 0, 1)...)
+		return uint32(len(f.Prims) + len(regions)/(4*sculptGPUPrimVec4) - 1)
+	}
+	detail := func(c *scenesculpt.CompiledDetail, segBase, segCount uint32) (at uint32, ok bool) {
+		if c == nil || f.noDetail {
+			return 0, true
+		}
+		p.recs, at, ok = c.PackGPU(p.recs, f.NormalLayers, region, segBase, segCount, lo, hi)
+		return at, ok
+	}
+	groupOK := make([]bool, len(f.Groups))
+	for gi := range f.Groups {
+		g := &f.Groups[gi]
+		at, ok := detail(g.Detail, 0, 0)
+		groupOK[gi] = ok && g.Deform == nil
+		copy(p.recs[4*gi:], []uint32{math.Float32bits(sculptGPUOps[g.Op]), math.Float32bits(float32(g.K)), at})
+	}
 	anyOK := false
 	for i := range f.Prims {
 		cp := &f.Prims[i]
-		kind, ok := kinds[cp.Shape]
-		gatherScale := float32(1)
+		kind, ok := sculptGPUKinds[cp.Shape]
+		scale := float32(1)
+		var panel uint32
 		if cp.Tube != nil {
-			kind = 6
-			base := len(p.segs) / scenesculpt.TubeGPUFloats
-			var segs []float32
-			if segs, gatherScale, ok = cp.Tube.PackGPU(p.segs); ok {
-				p.segs = segs
-				p.segBase[i], p.segCount[i] = uint32(base), uint32(len(cp.Tube.Segs))
-			}
+			kind, ok = 6, true
+			p.segBase[i], p.segCount[i] = uint32(len(p.segs)/scenesculpt.TubeGPUFloats), uint32(len(cp.Tube.Segs))
+			p.segs, scale = cp.Tube.PackGPU(p.segs)
 		}
-		op, opOK := ops[cp.Op]
-		ok = ok && opOK && cp.Sdf == nil && cp.Panel == nil && (cp.Detail == nil || f.noDetail) && (len(cp.Pairs) == 0 || cp.K == 0)
-		if cp.Group >= 0 {
-			g := &f.Groups[cp.Group]
-			ok = ok && g.Deform == nil && (g.Detail == nil || f.noDetail)
+		if cp.Panel != nil {
+			kind = 7
+			p.recs, panel, ok = cp.Panel.PackGPU(p.recs)
 		}
-		mir := float32(-1)
-		if cp.MirrorAxis != "" {
-			mir = float32(scenesculpt.AxisIdx(cp.MirrorAxis))
-		}
-		rot := float32(0)
-		if cp.Rotated {
-			rot = 1
-		}
-		r := &cp.Rot
-		p.prims = append(p.prims,
-			kind, op, mir, float32(cp.Group),
-			float32(cp.Pos[0]), float32(cp.Pos[1]), float32(cp.Pos[2]), float32(cp.K),
-			float32(r[0][0]), float32(r[0][1]), float32(r[0][2]), rot,
-			float32(r[1][0]), float32(r[1][1]), float32(r[1][2]), float32(cp.R1),
-			float32(r[2][0]), float32(r[2][1]), float32(r[2][2]), float32(cp.R2),
-			float32(cp.Radii[0]), float32(cp.Radii[1]), float32(cp.Radii[2]), float32(cp.Round),
-			float32(cp.A[0]), float32(cp.A[1]), float32(cp.A[2]), 0,
-			float32(cp.B[0]), float32(cp.B[1]), float32(cp.B[2]), 0,
-			float32(cp.HalfSize[0]), float32(cp.HalfSize[1]), float32(cp.HalfSize[2]), gatherScale,
-		)
-		p.ok[i] = ok
-		anyOK = anyOK || ok
+		op, opOK := sculptGPUOps[cp.Op]
+		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
+		p.ok[i] = ok && opOK && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.prims = append(p.prims, sculptGPUPrim(cp, kind, op, at, panel, scale)...)
+		anyOK = anyOK || p.ok[i]
 	}
-	if !anyOK {
+	var ok bool
+	if p.detail, ok = detail(f.Detail, 0, 0); !ok || !anyOK {
 		return nil, false
 	}
-	for gi := range f.Groups {
-		p.groups = append(p.groups, ops[f.Groups[gi].Op], float32(f.Groups[gi].K), 0, 0)
-	}
-	if len(p.groups) == 0 {
-		p.groups = make([]float32, 4)
-	}
+	p.prims = append(p.prims, regions...)
 	if len(p.segs) == 0 {
 		p.segs = make([]float32, scenesculpt.TubeGPUFloats)
 	}
@@ -563,14 +659,15 @@ func (g *SculptGrid) samplePagesGPU(ctx context.Context, reqs []scenesculpt.Page
 	if len(onGPU) < sculptGPUMinJobs {
 		return reqs, nil
 	}
-	for b0 := 0; b0 < len(onGPU); b0 += sculptGPUBatch {
+	for b0 := 0; b0 < len(onGPU); {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		b1 := min(b0+sculptGPUBatch, len(onGPU))
+		b1 := min(b0+s.batch(&s.sample), len(onGPU))
 		if err := g.sampleBatch(pf, onGPU[b0:b1], gpuKeeps[b0:b1]); err != nil {
 			return nil, err
 		}
+		b0 = b1
 	}
 	return cpu, nil
 }
@@ -584,7 +681,7 @@ func (g *SculptGrid) sampleBatch(pf *sculptGPUField, reqs []scenesculpt.PageRequ
 		bx, by, bz := r.Brick%g.pbx, (r.Brick/g.pbx)%g.pby, r.Brick/(g.pbx*g.pby)
 		jobs = append(jobs, uint32(bx), uint32(by), uint32(bz), uint32(r.From), uint32(r.To), off, cnt, 0)
 	}
-	data, err := g.f.sampler.run(g.f, pf, &kp, g.f.sampler.sample, jobs, len(reqs), [3]uint32{uint32(min(len(reqs), sculptGPUStride)), uint32((len(reqs) + sculptGPUStride - 1) / sculptGPUStride), 1}, scenesculpt.SculptBrickCells)
+	data, err := g.f.sampler.run(g.f, pf, &kp, &g.f.sampler.sample, jobs, len(reqs))
 	if err != nil {
 		return err
 	}
@@ -676,11 +773,11 @@ func (g *SculptGrid) placeVerticesGPU(ctx context.Context) ([]int32, []sculptGPU
 	}
 	index := make([]int32, len(g.Actives)*scenesculpt.SculptBrickCells)
 	verts := make([]sculptGPUVertex, len(cells))
-	for c0 := 0; c0 < len(cells); c0 += sculptGPUPlaceBatch {
+	for c0 := 0; c0 < len(cells); {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		batch := cells[c0:min(c0+sculptGPUPlaceBatch, len(cells))]
+		batch := cells[c0:min(c0+f.sampler.batch(&f.sampler.place), len(cells))]
 		var kp sculptGPUKeeps
 		keepAt := map[int][2]uint32{}
 		jobs := make([]uint32, 0, 12*len(batch))
@@ -694,8 +791,7 @@ func (g *SculptGrid) placeVerticesGPU(ctx context.Context) ([]int32, []sculptGPU
 			}
 			jobs = append(jobs, f32(c.p[0]), f32(c.p[1]), f32(c.p[2]), k[0], f32(c.lo[0]), f32(c.lo[1]), f32(c.lo[2]), k[1], f32(c.hi[0]), f32(c.hi[1]), f32(c.hi[2]), 0)
 		}
-		groups := (len(batch) + 63) / 64
-		data, err := f.sampler.run(f, pf, &kp, f.sampler.place, jobs, len(batch), [3]uint32{uint32(min(groups, sculptGPUStride)), uint32((groups + sculptGPUStride - 1) / sculptGPUStride), 1}, 6)
+		data, err := f.sampler.run(f, pf, &kp, &f.sampler.place, jobs, len(batch))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -708,14 +804,48 @@ func (g *SculptGrid) placeVerticesGPU(ctx context.Context) ([]int32, []sculptGPU
 			verts[c0+n] = v
 			index[c.s*scenesculpt.SculptBrickCells+c.li] = int32(c0 + n + 1)
 		}
+		c0 += len(batch)
 	}
 	return index, verts, nil
 }
 
-// run dispatches pipe over groups with f's records, kp's keep entries and jobs, n jobs of outPerJob floats each, and reads the results back.
-func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, pipe *gpu.ComputePipeline, jobs []uint32, n int, groups [3]uint32, outPerJob int) ([]byte, error) {
+// sculptGPUPoint is a point to evaluate the field at and the index of the keep it folds.
+type sculptGPUPoint struct {
+	p    [3]float64
+	keep uint32
+}
+
+// evalPoints evaluates f, packed in pf, at pts on the GPU, each folding its keep of keeps, all of which gpuKeep must accept.
+func (s *SculptGPU) evalPoints(f *SculptField, pf *sculptGPUField, keeps []*scenesculpt.SculptKeep, pts []sculptGPUPoint) ([]float32, error) {
+	var kp sculptGPUKeeps
+	spans := make([]uint32, 0, 4*len(keeps))
+	for _, keep := range keeps {
+		off, cnt := kp.add(f, pf, keep)
+		spans = append(spans, off, cnt, 0, 0)
+	}
+	vals := make([]float32, 0, len(pts))
+	for len(vals) < len(pts) {
+		batch := pts[len(vals):min(len(vals)+s.batch(&s.points), len(pts))]
+		jobs := make([]uint32, 0, 4*len(batch)+len(spans))
+		for _, p := range batch {
+			jobs = append(jobs, math.Float32bits(float32(p.p[0])), math.Float32bits(float32(p.p[1])), math.Float32bits(float32(p.p[2])), p.keep)
+		}
+		data, err := s.run(f, pf, &kp, &s.points, append(jobs, spans...), len(batch))
+		if err != nil {
+			return nil, err
+		}
+		for n := range batch {
+			vals = append(vals, math.Float32frombits(binary.LittleEndian.Uint32(data[4*n:])))
+		}
+	}
+	return vals, nil
+}
+
+// run dispatches e with f's records, kp's keep entries and jobs, which hold n jobs, and reads the results back.
+func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, e *sculptGPUEntry, jobs []uint32, n int) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	start := time.Now()
 	entries, ksegs := kp.entries, kp.ksegs
 	if len(entries) == 0 {
 		entries = make([]uint32, 4)
@@ -747,6 +877,7 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 		putF(64+4*c, f.GridCoord(c, dims[c])-m)
 	}
 	put(60, sculptGPUStride)
+	put(76, pf.detail)
 
 	var bufs []*gpu.Buffer
 	var group *gpu.BindGroup
@@ -773,7 +904,7 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 		return b, nil
 	}
 	var gentries []gpu.BindGroupEntry
-	for k, in := range [][]byte{params, f32Bytes(pf.prims), f32Bytes(pf.segs), f32Bytes(pf.groups), u32Bytes(jobs), u32Bytes(entries), u32Bytes(ksegs)} {
+	for k, in := range [][]byte{params, f32Bytes(pf.prims), f32Bytes(pf.segs), u32Bytes(pf.recs), u32Bytes(jobs), u32Bytes(entries), u32Bytes(ksegs)} {
 		usage := gpu.UsageStorage
 		if k == 0 {
 			usage = gpu.UsageUniform
@@ -784,7 +915,7 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 		}
 		gentries = append(gentries, gpu.BindGroupEntry{Binding: uint32(k), Buffer: b})
 	}
-	outSize := uint64(4 * outPerJob * n)
+	outSize := uint64(4 * e.floats * n)
 	out, err := buffer("kiln.sculpt.out", nil, outSize, gpu.UsageStorage|gpu.UsageCopySrc)
 	if err != nil {
 		return nil, err
@@ -795,9 +926,10 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	}
 	enc := s.dev.BeginEncoder()
 	pass := enc.BeginComputePass()
-	pass.SetPipeline(pipe)
+	pass.SetPipeline(e.pipe)
 	pass.SetBindGroup(0, group)
-	err = pass.Dispatch(groups[0], groups[1], groups[2])
+	groups := (n + e.perGroup - 1) / e.perGroup
+	err = pass.Dispatch(uint32(min(groups, sculptGPUStride)), uint32((groups+sculptGPUStride-1)/sculptGPUStride), 1)
 	pass.End()
 	if err != nil {
 		return nil, err
@@ -817,6 +949,11 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	}
 	if uint64(len(data)) != outSize {
 		return nil, fmt.Errorf("sculpt GPU: read back %d bytes, want %d", len(data), outSize)
+	}
+	if took := time.Since(start); took > sculptGPULong {
+		s.evals = max(s.evals/2, 1)
+	} else if took < sculptGPUShort && 2*n*e.evals > s.evals {
+		s.evals = min(2*s.evals, sculptGPUMaxEvals)
 	}
 	return data, nil
 }
