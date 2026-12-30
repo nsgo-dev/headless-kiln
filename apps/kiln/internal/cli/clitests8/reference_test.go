@@ -316,13 +316,13 @@ func TestReferenceCoversEveryCommandAndFlag(t *testing.T) {
 			t.Errorf("%s section neither lists flags nor says it has none:\n%s", s.name, section)
 		}
 	}
-	// The usage lines must be the ones kiln help prints.
+	// The usage lines must be the ones the whole help prints.
 	commands := slices.Clone(cliassetgraph.Commands)
 	for _, g := range cligen.Catalog {
 		commands = append(commands, g.Named())
 	}
 	for _, c := range commands {
-		_, stdout, _ := clitest1.RunCapture(t, append([]string{"help"}, strings.Fields(c.Name)...)...)
+		_, stdout, _ := clitest1.RunCapture(t, append(append([]string{"help"}, strings.Fields(c.Name)...), "-full")...)
 		usage := strings.TrimPrefix(strings.SplitN(stdout, "\n", 2)[0], "usage: ")
 		if !strings.Contains(sections[referencePages[referencePageOf(c.Name)].file+"#"+c.Name], "```sh\n"+usage+"\n```") {
 			t.Errorf("kiln help %s prints a usage line its section does not hold: %q", c.Name, stdout)

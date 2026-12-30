@@ -617,6 +617,13 @@ func (d Diagnostic) String() string {
 	b.WriteByte(' ')
 	b.WriteString(d.Code)
 	b.WriteString(": ")
+	b.WriteString(d.text())
+	return b.String()
+}
+
+// text is what String writes after the code: the message, the frames and the fix.
+func (d Diagnostic) text() string {
+	var b strings.Builder
 	b.WriteString(d.Message)
 	if len(d.Frames) > 0 {
 		b.WriteString(" [frames ")

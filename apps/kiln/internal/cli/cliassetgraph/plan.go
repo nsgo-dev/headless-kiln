@@ -466,7 +466,7 @@ func planGenerator(line, target string) planGen {
 	g.name = name
 	switch {
 	case c == nil:
-		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, stepUnknown(name))
+		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, stepUnknown(name, rest))
 		return g
 	case c.NoStep != "":
 		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: kiln %s cannot run from a plan: %s", line, name, c.NoStep)
@@ -476,7 +476,8 @@ func planGenerator(line, target string) planGen {
 	fs := cliassemble2.NewFlagSet(c, io.Discard)
 	c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
 	fs.Usage = func() {}
-	positional, err := clikit.ParseInterspersed(fs, rest)
+	words, _ := clikit.FullArgument(rest)
+	positional, err := clikit.ParseInterspersed(fs, words)
 	if err != nil {
 		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, err)
 		g.problems[len(g.problems)-1].fix = "kiln help " + name + " lists its flags"

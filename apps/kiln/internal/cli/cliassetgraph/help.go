@@ -28,10 +28,10 @@ func init() {
 	cligen.SetMakers(Lookup)
 	HelpCommand = &cliassemble2.Command{
 		Name:    "help",
-		Args:    "[command | gen mesh|kit|tex <kind>]",
+		Args:    "[command [flag or topic] | gen mesh|kit|tex <kind>]",
 		Summary: clicore.HelpSummary,
 		Define: func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
-			all := fs.Bool("all", false, "list every command, grouped by purpose")
+			all := fs.Bool("all", false, "list every command, grouped by purpose; with a command, show every flag's full text, as -full does")
 			var search, s string
 			fs.StringVar(&search, "search", "", "rank the commands by how well they fit a task described in `words`, English or Chinese and as plain as you like, best first")
 			fs.StringVar(&s, "s", "", "short for -search: rank the commands for a task described in `words`")
@@ -44,18 +44,13 @@ func init() {
 						return clikit.Usagef("-search and -all cannot be combined")
 					}
 					return helpSearch(a, query, *asJSON)
-				case len(args) > 1 && args[0] == clikit.GenCommand:
-					if *all {
-						return clikit.Usagef("-all lists every command; drop it or %s", strings.Join(args, " "))
+				case len(args) > 0:
+					name, topics := args[0], args[1:]
+					if name == clikit.GenCommand && len(args) > 1 {
+						n := min(len(args), 3)
+						name, topics = strings.Join(args[:n], " "), args[n:]
 					}
-					return helpCommandUsage(a, strings.Join(args, " "), *asJSON)
-				case len(args) > 1:
-					return clikit.Usagef("name one command, not %d", len(args))
-				case len(args) == 1:
-					if *all {
-						return clikit.Usagef("-all lists every command; drop it or %s", args[0])
-					}
-					return helpCommandUsage(a, args[0], *asJSON)
+					return helpCommandUsage(a, name, topics, *all || a.Full, *asJSON)
 				}
 				return helpList(a, *all, *asJSON)
 			}
@@ -215,7 +210,7 @@ func printOverview(w io.Writer, groups [][]*cliassemble2.Command, counts []int) 
 	fmt.Fprint(w, `
 Find the commands for a task:  kiln help -search "<what you want to do>"
 List every command by purpose: kiln help -all
-Show a command's flags:        kiln help <command>
+Show how a command is used:    kiln help <command>; -full for every detail
 Find a generator:              kiln gen -search "<what to make>"
 Add -json for one JSON document.
 `)
@@ -303,8 +298,8 @@ func helpLookup(name string) *cliassemble2.Command {
 	return Lookup(name)
 }
 
-// helpCommandUsage writes the usage of the command name: its usage line, summary, the command to prefer and its flags.
-func helpCommandUsage(a *cliassemble2.App, name string, asJSON bool) error {
+// helpCommandUsage writes the help of the command name as its -h does: its usage line, summary, the command to prefer and its flags, all in full with full, or only those topics name.
+func helpCommandUsage(a *cliassemble2.App, name string, topics []string, full, asJSON bool) error {
 	c := helpLookup(name)
 	if c == nil {
 		if f := strings.Fields(name); len(f) > 1 && f[0] == clikit.GenCommand {
@@ -320,12 +315,14 @@ func helpCommandUsage(a *cliassemble2.App, name string, asJSON bool) error {
 				return clikit.Usagef("name one generator, not %q after it", strings.Join(rest, " "))
 			}
 		}
-		return unknownCommand(name)
+		return unknownCommand(name, nil)
 	}
 	if !asJSON {
 		fs := cliassemble2.NewFlagSet(c, a.Stdout)
 		c.Define(a, fs)
-		fs.Usage()
+		if !clikit.WriteHelp(a.Stdout, c.Kit(a), fs, full, topics) {
+			return clikit.Usagef("no flag or group of kiln %s matches %q; kiln help %s lists them", name, strings.Join(topics, " "), name)
+		}
 		return nil
 	}
 	fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)

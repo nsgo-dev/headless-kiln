@@ -110,7 +110,7 @@ func checkFolderOut(out string, maps bool) error {
 	case maps && slices.Contains(imageExts, ext):
 		return Usagef("-o %q must be a folder for the maps or end with .png, which names the albedo", out)
 	case slices.Contains(imageExts, ext):
-		return Usagef("-o %q must be a folder", out)
+		return Usagef("-o %q must be a folder, such as -o %s", out, strings.TrimSuffix(out, filepath.Ext(out)))
 	}
 	return nil
 }

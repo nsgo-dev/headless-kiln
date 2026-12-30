@@ -59,9 +59,9 @@ func newCommandNames() *commandNames {
 	return n
 }
 
-// has reports whether one of the commands takes the flag; -h is every command's.
+// has reports whether one of the commands takes the flag; -h and -full are every command's.
 func (n *commandNames) has(cmds []string, name string) bool {
-	return name == "h" || name == "help" || slices.ContainsFunc(cmds, func(c string) bool {
+	return name == "h" || name == "help" || name == "full" || slices.ContainsFunc(cmds, func(c string) bool {
 		return n.sets[c] != nil && n.sets[c].Lookup(name) != nil
 	})
 }

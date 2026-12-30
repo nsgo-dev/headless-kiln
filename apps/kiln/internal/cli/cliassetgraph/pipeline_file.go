@@ -19,7 +19,7 @@ import (
 var stepLookup func(name string) *cliassemble2.Command
 
 // stepUnknown is unknownCommand, reached the same way.
-var stepUnknown func(name string) error
+var stepUnknown func(name string, args []string) error
 
 func init() { stepLookup, stepUnknown = Lookup, unknownCommand }
 
@@ -40,7 +40,7 @@ func stepCommand(command string, args []string) (c *cliassemble2.Command, msg st
 		if c := stepLookup(command); c != nil {
 			return c, ""
 		}
-		return nil, stepUnknown(command).Error()
+		return nil, stepUnknown(command, args).Error()
 	}
 	return nil, fmt.Sprintf("unknown command %q", command)
 }

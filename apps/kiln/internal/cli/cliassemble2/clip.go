@@ -159,6 +159,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		allowed, ok := clispatial.ClipFlags[op]
 		if !ok {
+			if len(args) > 1 && slices.Contains(ops, args[1]) {
+				return clicore.Usagef("the operation comes before the model: kiln clip %s %s", args[1], op)
+			}
 			return clicore.Usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string

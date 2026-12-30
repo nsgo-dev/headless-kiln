@@ -658,8 +658,8 @@ func TestSchemaAndSpecCommands(t *testing.T) {
 			t.Errorf("kiln spec %s: exit %d, %q, %s", name, code, stdout, stderr)
 		}
 	}
-	if code, stdout, _ := clitest1.RunApp(t, nil, "spec"); code != clicore.ExitOK || strings.Count(stdout, "\n") != len(clibakemaps.FormatNames)+1 {
-		t.Errorf("kiln spec: exit %d\n%s", code, stdout)
+	if code, stdout, _ := clitest1.RunApp(t, nil, "spec", "-full"); code != clicore.ExitOK || strings.Count(stdout, "\n") != len(clibakemaps.FormatNames)+1 {
+		t.Errorf("kiln spec -full: exit %d\n%s", code, stdout)
 	}
 	for _, args := range [][]string{{"spec", "mesh"}, {"schema", "cad", "sculpt"}} {
 		if code, _, _ := clitest1.RunApp(t, nil, args...); code != clicore.ExitUsage {
@@ -743,7 +743,7 @@ func TestGameFormatSchemas(t *testing.T) {
 			t.Errorf("the %s schema accepts the unknown key versoin", g.name)
 		}
 	}
-	_, spec, _ := clitest1.RunApp(t, nil, "spec", "material")
+	_, spec, _ := clitest1.RunApp(t, nil, "spec", "material", "-full")
 	for _, want := range []string{"transmission:n", "ior:n", "clearcoatRoughness:n", "pathtrace"} {
 		if !strings.Contains(spec, want) {
 			t.Errorf("kiln spec material does not mention %s", want)

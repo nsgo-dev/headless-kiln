@@ -137,12 +137,12 @@ func TestPublicCheckMatchesCLIOnExamples(t *testing.T) {
 }
 
 // TestPublicSpecAndSchemaMatchCLI verifies pkg/kiln.Spec, Specs, Formats, and
-// Schema match `kiln spec` and `kiln schema` byte for byte.
+// Schema match `kiln spec -full` and `kiln schema` byte for byte.
 func TestPublicSpecAndSchemaMatchCLI(t *testing.T) {
 	if !slices.Equal(kiln.Formats(), clibakemaps.FormatNames) {
 		t.Fatalf("kiln.Formats() = %v, want %v", kiln.Formats(), clibakemaps.FormatNames)
 	}
-	code, idxOut, stderr := clitest1.RunCapture(t, "spec")
+	code, idxOut, stderr := clitest1.RunCapture(t, "spec", "-full")
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln spec: exit %d %s", code, stderr)
 	}
@@ -151,7 +151,7 @@ func TestPublicSpecAndSchemaMatchCLI(t *testing.T) {
 		t.Fatalf("kiln.Spec(\"\"): %v", err)
 	}
 	if gotIdx != idxOut {
-		t.Errorf("kiln.Spec(\"\") differs from `kiln spec`")
+		t.Errorf("kiln.Spec(\"\") differs from `kiln spec -full`")
 	}
 
 	allSpecs, err := kiln.Specs()
@@ -159,7 +159,7 @@ func TestPublicSpecAndSchemaMatchCLI(t *testing.T) {
 		t.Fatalf("kiln.Specs(): %v", err)
 	}
 	for _, f := range kiln.Formats() {
-		code, specOut, stderr := clitest1.RunCapture(t, "spec", f)
+		code, specOut, stderr := clitest1.RunCapture(t, "spec", f, "-full")
 		if code != clicore.ExitOK {
 			t.Fatalf("kiln spec %s: exit %d %s", f, code, stderr)
 		}
@@ -168,10 +168,10 @@ func TestPublicSpecAndSchemaMatchCLI(t *testing.T) {
 			t.Fatalf("kiln.Spec(%s): %v", f, err)
 		}
 		if gotSpec != specOut {
-			t.Errorf("kiln.Spec(%s) differs from `kiln spec %s`", f, f)
+			t.Errorf("kiln.Spec(%s) differs from `kiln spec %s -full`", f, f)
 		}
 		if allSpecs[f] != specOut {
-			t.Errorf("kiln.Specs()[%s] differs from `kiln spec %s`", f, f)
+			t.Errorf("kiln.Specs()[%s] differs from `kiln spec %s -full`", f, f)
 		}
 
 		code, schemaOut, stderr := clitest1.RunCapture(t, "schema", f)

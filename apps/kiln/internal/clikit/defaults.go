@@ -2,6 +2,7 @@ package clikit
 
 import (
 	"flag"
+	"io"
 	"math"
 	"reflect"
 	"regexp"
@@ -65,10 +66,10 @@ func number(s string) (float64, bool) {
 	return x / y, err == nil && y != 0
 }
 
-// printFlags writes the flags of fs as flag.PrintDefaults does, each with its DefaultText.
-func printFlags(fs *flag.FlagSet) {
+// printFlags writes the flags of fs to w as flag.PrintDefaults does, each with its DefaultText.
+func printFlags(w io.Writer, fs *flag.FlagSet) {
 	shown := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
-	shown.SetOutput(fs.Output())
+	shown.SetOutput(w)
 	fs.VisitAll(func(f *flag.Flag) {
 		shown.Var(f.Value, f.Name, f.Usage)
 		def := f.DefValue

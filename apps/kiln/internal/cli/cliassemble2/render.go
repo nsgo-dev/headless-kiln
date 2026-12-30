@@ -193,7 +193,7 @@ func modelClipCutscene(path string, sc *sceneclothedit1.Scene, selector string) 
 	return "", nil, clicore.Usagef("%s has no animation clip to play; -anim plays a cutscene", path)
 }
 
-// finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
+// finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the findings to stderr as diag.Write does; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
 func (a *App) Finish(asJSON bool, doc any, r *clicore.JSONResult) error {
 	if a.OnResult != nil {
 		a.OnResult(r)
