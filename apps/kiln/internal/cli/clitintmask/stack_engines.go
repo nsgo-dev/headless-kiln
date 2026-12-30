@@ -79,10 +79,11 @@ func (e *stackEngine) ApplyStep(ctx context.Context, b *scenemodel.Built, t scen
 		if err := e.loaded("cutter "+cutterPath, cutter, ds, err); err != nil {
 			return err
 		}
-		res, _, err := authormeshislands.ApplyMeshBoolean(e.current(b), cutter, opts)
+		res, rep, err := authormeshislands.ApplyMeshBoolean(e.current(b), cutter, opts)
 		if err != nil {
 			return err
 		}
+		e.diags = append(e.diags, authormeshislands.BooleanWarnings(rep, e.inPath)...)
 		e.replace(b, res)
 		return nil
 

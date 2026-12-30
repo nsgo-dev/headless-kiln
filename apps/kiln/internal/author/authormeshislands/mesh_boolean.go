@@ -88,12 +88,34 @@ type MeshBooleanReport struct {
 	ResultVolume     float64       `json:"resultVolume"`
 	SurfaceArea      float64       `json:"surfaceArea"`
 	Watertight       bool          `json:"watertight"`
-	// Shells is how many closed parts the result has when an input was no single solid and its parts were cut one by one; ResultVolume then counts what two of them share twice.
+	// Shells is how many closed parts the result has when an input was no single solid and its parts were cut one by one.
 	Shells int `json:"shells,omitempty"`
+	// PartsOverlap counts the pairs of the result's closed parts that still share volume because the boolean could not join them; ResultVolume then counts that volume twice and the result is not Watertight.
+	PartsOverlap int `json:"partsOverlap,omitempty"`
 	// OpenSurfacesLost counts the base's surfaces without volume, such as flat cards, that met the cutter and were left out.
 	OpenSurfacesLost int             `json:"openSurfacesLost,omitempty"`
 	Materials        []string        `json:"materials,omitempty"`
 	Bounds           *scenecore4.Box `json:"bounds,omitempty"`
+}
+
+// BooleanWarnings returns the warnings about what the boolean r reports had to leave out or could not make sound, for the base read from file.
+func BooleanWarnings(r MeshBooleanReport, file string) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	if r.OpenSurfacesLost > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeBooleanSurfaceDropped, Stage: diag.StageMesh, File: file,
+			Message: fmt.Sprintf("%d open surfaces of the base have no volume to cut and were left out", r.OpenSurfacesLost),
+			Fix:     "give them a thickness with kiln solidify, or make the model one closed mesh with kiln remesh",
+		})
+	}
+	if r.PartsOverlap > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeBooleanPartsOverlap, Stage: diag.StageMesh, File: file,
+			Message: fmt.Sprintf("%d pairs of closed parts share volume and could not be joined, so the result has walls inside it, counts that volume twice and is not watertight", r.PartsOverlap),
+			Fix:     "make the model one closed mesh with kiln remesh first",
+		})
+	}
+	return ds
 }
 
 func (o *MeshBooleanOptions) Normalize() error {
@@ -209,6 +231,19 @@ type extractedMesh struct {
 	charts []uvChart
 	verts  int
 	tris   int
+}
+
+// overlappingParts returns the input's closed parts when it is a closed solid as a whole but some of them share volume, which the boolean would count twice, with the pairs that do, and otherwise nil.
+func (e *extractedMesh) overlappingParts(tag string) ([]*cadcore.PolyMesh, [][2]int) {
+	if e.poly == nil || e.poly.SingleShell() {
+		return nil, nil
+	}
+	parts, _ := e.soup.split(tag)
+	pairs := partsOverlap(parts, booleanTouchDepth*e.soup.diag)
+	if len(pairs) == 0 {
+		return nil, nil
+	}
+	return parts, pairs
 }
 
 func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*extractedMesh, error) {
@@ -474,8 +509,17 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 	}
 
 	var resPoly *cadcore.PolyMesh
-	parts, dropped, closed := 0, 0, false
-	if baseExt.poly != nil && cutterExt.poly != nil {
+	parts, dropped, closed, overlaps := 0, 0, false, 0
+	baseParts, basePairs := baseExt.overlappingParts(boolTagBase)
+	cutParts, cutPairs := cutterExt.overlappingParts(boolTagCutter)
+	if !opts.RepairInputs && (baseParts != nil || cutParts != nil) {
+		tag := boolTagBase
+		if baseParts == nil {
+			tag = boolTagCutter
+		}
+		return nil, MeshBooleanReport{}, fmt.Errorf("boolean: closed parts of the %s overlap; leave out -repair=false to have them joined first", tag)
+	}
+	if baseExt.poly != nil && cutterExt.poly != nil && baseParts == nil && cutParts == nil {
 		place(cutterExt.poly)
 		resPoly, err = cadcore.Boolean(baseExt.poly, cutterExt.poly, cadOp)
 		if empty := (*cadcore.EmptyBooleanError)(nil); errors.As(err, &empty) || err != nil && !opts.RepairInputs {
@@ -486,12 +530,19 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		resPoly.EnsureOutwardWinding()
 	} else {
 		// The parts of such a mesh touch or overlap, so it is no single solid; its shells are.
-		baseShells, sheets := baseExt.soup.split(boolTagBase)
-		cutShells, _ := cutterExt.soup.split(boolTagCutter)
+		var sheets []*cadcore.PolyMesh
+		if baseParts == nil {
+			baseParts, sheets = baseExt.soup.split(boolTagBase)
+			basePairs = partsOverlap(baseParts, booleanTouchDepth*baseExt.soup.diag)
+		}
+		if cutParts == nil {
+			cutParts, _ = cutterExt.soup.split(boolTagCutter)
+			cutPairs = partsOverlap(cutParts, booleanTouchDepth*cutterExt.soup.diag)
+		}
 		for _, in := range []struct {
 			ext    *extractedMesh
 			shells []*cadcore.PolyMesh
-		}{{baseExt, baseShells}, {cutterExt, cutShells}} {
+		}{{baseExt, baseParts}, {cutterExt, cutParts}} {
 			if len(in.shells) == 0 {
 				if in.ext.open == nil {
 					return nil, MeshBooleanReport{}, err
@@ -499,10 +550,22 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 				return nil, MeshBooleanReport{}, fmt.Errorf("%w; kiln remesh makes a closed copy of a model to use instead", in.ext.open)
 			}
 		}
-		for _, m := range cutShells {
+		for _, m := range cutParts {
 			place(m)
 		}
-		if resPoly, parts, dropped, err = booleanShells(baseShells, cutShells, sheets, opts.Op); err != nil {
+		joinedBase, joinedCut, left := baseParts, cutParts, 0
+		if opts.Op != MeshBooleanUnion {
+			var inBase, inCutter int
+			joinedBase, inBase = uniteOverlapping(baseParts, basePairs, booleanTouchDepth*baseExt.soup.diag)
+			joinedCut, inCutter = uniteOverlapping(cutParts, cutPairs, booleanTouchDepth*cutterExt.soup.diag)
+			left = inBase + inCutter
+		}
+		resPoly, parts, dropped, overlaps, err = booleanShells(joinedBase, joinedCut, sheets, opts.Op, left > 0)
+		if err != nil && opts.Op != MeshBooleanUnion && len(basePairs)+len(cutPairs) > 0 {
+			// Joined, the parts can have a seam right where the cutter grazes them, which the parts do not. What the operation leaves of each is joined instead.
+			resPoly, parts, dropped, overlaps, err = booleanShells(baseParts, cutParts, sheets, opts.Op, true)
+		}
+		if err != nil {
 			return nil, MeshBooleanReport{}, fmt.Errorf("%w; kiln remesh makes a closed copy of a model to use instead", err)
 		}
 		closed = dropped == len(sheets)
@@ -527,8 +590,9 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		CutFaceTriangles: cutTris,
 		ResultVolume:     roundSig6(topo.Volume),
 		SurfaceArea:      roundSig6(topo.SurfaceArea),
-		Watertight:       topo.Watertight || parts > 0 && closed,
+		Watertight:       (topo.Watertight || parts > 0 && closed) && overlaps == 0,
 		Shells:           parts,
+		PartsOverlap:     overlaps,
 		OpenSurfacesLost: dropped,
 		Materials:        matNames,
 	}

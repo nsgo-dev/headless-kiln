@@ -21,9 +21,10 @@ type booleanSoup struct {
 	diag    float64
 }
 
-// split takes a mesh apart into its closed shells, for one that is not a single closed solid because its parts touch or overlap, as the planks of a crate do. Parts that only share an edge come apart there, a shell inside out is turned round, one inside another shell stays a cavity of it, and an open one is closed as meshrepair does. sheets are the surfaces that enclose no volume even then, such as a flat card.
+// split takes a mesh apart into its closed shells, for one that is not a single closed solid because its parts touch or overlap, as the planks of a crate do. Parts that only share an edge come apart there, a shell inside out is turned round, one that lies within another shell stays a cavity of it, a model inside out as a whole is turned round first, and an open one is closed as meshrepair does. sheets are the surfaces that enclose no volume even then, such as a flat card.
 func (s booleanSoup) split(tag string) (shells, sheets []*cadcore.PolyMesh) {
 	var inverted []*cadcore.PolyMesh
+	var volume float64
 	for _, piece := range s.pieces() {
 		poly := buildTaggedPolyMesh(piece.verts, piece.tris, piece.mats, piece.origins, tag)
 		if !closedSolid(poly) {
@@ -35,18 +36,51 @@ func (s booleanSoup) split(tag string) (shells, sheets []*cadcore.PolyMesh) {
 			}
 			poly = fixed
 		}
-		if poly.CheckTopology().Volume < 0 {
+		v := poly.CheckTopology().Volume
+		if volume += v; v < 0 {
 			inverted = append(inverted, poly)
 			continue
 		}
 		shells = append(shells, poly)
 	}
+	if len(inverted) == 0 {
+		return shells, sheets
+	}
+	depth := booleanTouchDepth * s.diag
+	// Trees over the shells as solids, whichever way round they are wound.
+	trees := map[*cadcore.PolyMesh]*cadcore.TriBVH{}
+	tree := func(m *cadcore.PolyMesh, inverted bool) *cadcore.TriBVH {
+		if trees[m] == nil {
+			o := m
+			if inverted {
+				o = m.Clone()
+				o.FlipWinding()
+			}
+			trees[m] = cadcore.BuildMeshBVH(o)
+		}
+		return trees[m]
+	}
+	if volume < 0 && (len(shells) == 0 || slices.ContainsFunc(inverted, func(o *cadcore.PolyMesh) bool {
+		return slices.ContainsFunc(shells, func(p *cadcore.PolyMesh) bool { return startsIn(p, o) && within(tree(o, true), p, depth) })
+	})) {
+		for _, p := range slices.Concat(shells, inverted) {
+			p.FlipWinding()
+		}
+		shells, inverted = inverted, shells
+		clear(trees)
+	}
+	cavities := map[*cadcore.PolyMesh][]*cadcore.TriBVH{}
 	for _, p := range inverted {
-		if i := slices.IndexFunc(shells, func(o *cadcore.PolyMesh) bool { return encloses(o, p.Verts[p.Faces[0].Verts[0]]) }); i >= 0 {
+		i := slices.IndexFunc(shells, func(o *cadcore.PolyMesh) bool {
+			return startsIn(p, o) && within(tree(o, false), p, depth) && !slices.ContainsFunc(cavities[o], func(c *cadcore.TriBVH) bool { return c.Inside(p.Verts[p.Faces[0].Verts[0]]) })
+		})
+		if i >= 0 {
+			cavities[shells[i]] = append(cavities[shells[i]], tree(p, true))
 			shells[i].Merge(p)
 			continue
 		}
 		p.FlipWinding()
+		delete(trees, p)
 		shells = append(shells, p)
 	}
 	return shells, sheets
@@ -203,15 +237,25 @@ func closedSolid(m *cadcore.PolyMesh) bool {
 	return t.Watertight && math.Abs(t.Volume) > 1e-9*size*size*size
 }
 
-// encloses reports whether p lies inside the closed mesh m, by the solid angle its triangles cover seen from p.
-func encloses(m *cadcore.PolyMesh, p cadcore.Vec3) bool {
-	var total float64
-	for _, t := range m.Triangles() {
-		a, b, c := t[0].Sub(p), t[1].Sub(p), t[2].Sub(p)
-		la, lb, lc := a.Len(), b.Len(), c.Len()
-		total += 2 * math.Atan2(a.Dot(b.Cross(c)), la*lb*lc+a.Dot(b)*lc+b.Dot(c)*la+c.Dot(a)*lb)
+// startsIn reports whether the first vertex of p lies within the bounds of o.
+func startsIn(p, o *cadcore.PolyMesh) bool {
+	q, b := p.Verts[p.Faces[0].Verts[0]], o.Bounds()
+	return q.X >= b.Min.X && q.X <= b.Max.X && q.Y >= b.Min.Y && q.Y <= b.Max.Y && q.Z >= b.Min.Z && q.Z <= b.Max.Z
+}
+
+// within reports whether shell p lies inside the closed solid o: its first vertex does, and none of some hundred spread over it lies outside by more than depth, as those of a shell that reaches through o's surface do.
+func within(o *cadcore.TriBVH, p *cadcore.PolyMesh, depth float64) bool {
+	if !o.Inside(p.Verts[p.Faces[0].Verts[0]]) {
+		return false
 	}
-	return total > 2*math.Pi
+	around := []cadcore.Vec3{{}, {X: depth}, {X: -depth}, {Y: depth}, {Y: -depth}, {Z: depth}, {Z: -depth}}
+	for k := 0; k < len(p.Faces); k += 1 + len(p.Faces)/128 {
+		q := p.Verts[p.Faces[k].Verts[0]]
+		if !slices.ContainsFunc(around, func(s cadcore.Vec3) bool { return o.Inside(q.Add(s)) }) {
+			return false
+		}
+	}
+	return true
 }
 
 func repairedTris(res meshrepair.Result) [][3]int32 {
@@ -244,12 +288,18 @@ func repairedOrigins(res meshrepair.Result, origins []int) []int {
 	return out
 }
 
-// booleanShells runs op between two meshes taken apart into shells: a difference cuts each base shell on its own and an intersection keeps what each pair shares, so parts that touch stay apart as they were, and a union joins the shells it can and leaves the ones that only touch beside each other. A surface without volume is kept when op leaves it whole and otherwise left out and counted in dropped.
-func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (out *cadcore.PolyMesh, parts, dropped int, err error) {
+// booleanShells runs op between two meshes taken apart into shells: a difference cuts each base shell on its own and an intersection keeps what each pair shares, so parts that touch stay apart as they were, and a union joins the shells it can and leaves the ones that only touch beside each other. A surface without volume is kept when op leaves it whole and otherwise left out and counted in dropped. Where parts of one input overlap, which overlapping says and a union has anyway, so can those of the result, which are then joined; overlaps counts the pairs of them that still share volume because they could not be.
+func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp, overlapping bool) (out *cadcore.PolyMesh, parts, dropped, overlaps int, err error) {
+	bounds := cadcore.EmptyBBox()
+	for _, m := range slices.Concat(base, cutter) {
+		bounds.ExpandBox(m.Bounds())
+	}
+	touch := booleanTouchDepth * bounds.Size().Len()
 	var done []*cadcore.PolyMesh
 	switch op {
 	case MeshBooleanUnion:
 		done = uniteShells(slices.Clone(cutter), base)
+		overlapping = true
 	case MeshBooleanDifference:
 		for _, m := range base {
 			for _, c := range cutter {
@@ -265,7 +315,7 @@ func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (
 				continue
 			}
 			if err != nil {
-				return nil, 0, 0, err
+				return nil, 0, 0, 0, err
 			}
 			done = append(done, m)
 		}
@@ -280,14 +330,30 @@ func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (
 					continue
 				}
 				if rerr != nil {
-					return nil, 0, 0, rerr
+					return nil, 0, 0, 0, rerr
 				}
 				done = append(done, r)
 			}
 		}
 	}
 	if len(done) == 0 {
-		return nil, 0, 0, fmt.Errorf("boolean: the %s leaves nothing of the base", op)
+		return nil, 0, 0, 0, fmt.Errorf("boolean: the %s leaves nothing of the base", op)
+	}
+	if overlapping {
+		solids, left := uniteOverlapping(done, partsOverlap(done, touch), touch)
+		if left > 0 && op == MeshBooleanUnion {
+			// The solids are what joining the shells one by one came to. From the shells themselves, joined another way, there may be a way on.
+			shells := slices.Concat(cutter, base)
+			if again, n := uniteOverlapping(shells, partsOverlap(shells, touch), touch); n < left {
+				again = uniteShells(nil, again)
+				if again, n = uniteOverlapping(again, partsOverlap(again, touch), touch); n < left {
+					solids, left = again, n
+				}
+			}
+		}
+		if done = solids; left > 0 {
+			overlaps = len(partsOverlap(done, touch))
+		}
 	}
 	out = cadcore.NewPolyMesh()
 	for _, m := range done {
@@ -300,7 +366,7 @@ func booleanShells(base, cutter, sheets []*cadcore.PolyMesh, op MeshBooleanOp) (
 			dropped++
 		}
 	}
-	return out, len(done), dropped, nil
+	return out, len(done), dropped, overlaps, nil
 }
 
 // uniteShells adds shells to done one by one, each joined to the solids of done it unites with, and leaves the ones that only touch beside each other.

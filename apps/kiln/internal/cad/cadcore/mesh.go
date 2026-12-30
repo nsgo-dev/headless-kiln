@@ -799,3 +799,45 @@ func makeCornerKey(vi int, n Vec3) cornerKey {
 		nz: int32(math.Round(n.Z * 1e4)),
 	}
 }
+
+// SingleShell reports whether all of m's faces hang together across edges, by vertex index. Faces that only meet at a vertex do not, where CheckTopology's Shells counts them as one.
+func (m *PolyMesh) SingleShell() bool {
+	parent := make([]int32, len(m.Faces))
+	for i := range parent {
+		parent[i] = int32(i)
+	}
+	find := func(x int32) int32 {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	// at[a] starts the chain of the edges whose lower vertex is a.
+	type edge struct {
+		b, face, next int32
+	}
+	at := make([]int32, len(m.Verts))
+	edges := make([]edge, 1, len(m.Faces)*3/2+1)
+	shells := len(m.Faces)
+	for fi, f := range m.Faces {
+		for i, a := range f.Verts {
+			b := f.Verts[(i+1)%len(f.Verts)]
+			a, b := min(a, b), max(a, b)
+			e := at[a]
+			for e != 0 && edges[e].b != int32(b) {
+				e = edges[e].next
+			}
+			if e == 0 {
+				edges = append(edges, edge{int32(b), int32(fi), at[a]})
+				at[a] = int32(len(edges) - 1)
+				continue
+			}
+			if p, q := find(int32(fi)), find(edges[e].face); p != q {
+				parent[max(p, q)] = min(p, q)
+				shells--
+			}
+		}
+	}
+	return shells <= 1
+}
