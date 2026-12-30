@@ -145,6 +145,8 @@ const (
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
 	CodeBakeRaysMissed       = "bake-rays-missed"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
+	// kiln uv -pack
+	CodeUVOverlap = "uv-overlap"
 	// kiln tintmask
 	CodeTintNoUV           = "tint-part-no-uv"
 	CodeTintRegionOverlap  = "tint-region-overlap"

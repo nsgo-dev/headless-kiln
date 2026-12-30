@@ -5880,6 +5880,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `bake-uv-coverage-low` | bake | warning | The low-poly UV charts cover under 30% of the `kiln bakemaps` atlas, so most texels are wasted; the fix names a `-size` or triangle target, or `-unwrap-uv` for a `-low` mesh. |
 | `bake-rays-missed` | bake | warning | The rays of more than 10% of the `kiln bakemaps` texels do not reach the high-poly mesh, so the maps hold no detail there: the low-poly mesh strays too far from it; the fix names the triangle target, `-cage-offset`, `-max-ray-dist` or `-cage`. |
 | `bake-skin-transfer-failed` | bake | error | `kiln bakemaps` without `-low` cannot move the skinned input's skin onto the merged mesh, such as when the input deforms with more than one skin; nothing is written. |
+| `uv-overlap` | build | warning | Triangles of an object still overlap others in UV space after `kiln uv -pack` or `-udim`, as in an island folded over itself; islands that only share UVs are packed apart unless `-merge-overlapping` is given. |
 | `tint-part-no-uv` | bake | warning | `kiln tintmask` leaves out a visible part without UVs, which no mask texel can reach. |
 | `tint-region-overlap` | bake | warning | The UVs of two different `kiln tintmask` regions overlap, so the shared texels take the later one's channel. |
 | `tint-color-unmatched` | bake | warning | Covered texels or vertices of a `kiln tintmask` ID source match no listed colour, or blend of two, within `-tolerance`, and stay untinted. |

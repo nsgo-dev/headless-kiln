@@ -11,7 +11,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -59,6 +58,8 @@ type UvPackChart struct {
 	Pts    [][2]float64 `json:"-" yaml:"-" xml:"-"`
 	W, H   float64      `json:"-" yaml:"-" xml:"-"` // the rectangle's size in metres
 	Area   float64      `json:"-" yaml:"-" xml:"-"` // the island's UV triangles' area in metres squared
+	// scale is the factor from the UVs the chart was read at to pts, 0 for a chart without UV area or one an unwrap built.
+	scale float64
 }
 
 // partOf is the part chart vertex k belongs to.
@@ -78,9 +79,12 @@ type UVPackReport struct {
 	MergedIslands int `json:"mergedIslands,omitempty"`
 	// PinnedIslands is how many islands stayed in place for PinMaterials and PinObjects; Charts does not count them.
 	PinnedIslands int `json:"pinnedIslands,omitempty"`
+
+	// density is TexelDensity before rounding.
+	density float64
 }
 
-// repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
+// repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or a mesh edge whose UVs agree on both sides, so islands that only share UVs, such as copies stacked on one another, pack apart. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
 func RepackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, density []float64) (UVPackReport, error) {
 	return PackUVCharts(meshes, pos, UVPackOptions{
 		Size:         size,
@@ -113,7 +117,12 @@ func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOption
 	if opts.MergeOverlapping {
 		charts, merged = mergeOverlappingCharts(meshes, pos, charts, !opts.NoRotate)
 	}
+	kept := layoutOf(meshes, charts, opts)
 	rep, err := PackExplicitChartsChannel(meshes, charts, opts, false, opts.Channel)
+	if err == nil && kept.density > keptDensityGain*rep.density {
+		kept.restore(meshes, charts, opts.Channel)
+		rep.Coverage, rep.TexelDensity = scenecore3.Round4Topo(kept.coverage), scenecore3.Round4Topo(kept.density)
+	}
 	rep.MergedIslands = merged
 	return rep, err
 }
@@ -265,6 +274,7 @@ func PackExplicitChartsChannel(meshes []*render3d.Mesh, charts []UvPackChart, op
 		PinnedIslands: pinnedN,
 		Coverage:      scenecore3.Round4Topo(covered / (fs * fs)),
 		TexelDensity:  scenecore3.Round4Topo(density),
+		density:       density,
 	}, nil
 }
 
@@ -407,73 +417,22 @@ func TranslateToOrigin(pts [][2]float64) ([][2]float64, float64, float64) {
 
 // UVIslands labels each vertex of a triangle list with its UV island, numbered from 0 in the order of each island's lowest vertex, or -1 for a vertex no triangle uses: an island is the triangles linked through a shared vertex or an identical UV, what an unwrap that splits vertices along chart seams writes. indices may be nil for an unindexed list.
 func UVIslands(uvs []math3d.Vec2, indices []uint32) ([]int, int) {
-	n := len(uvs)
-	tri := func(t, k int) int {
-		if len(indices) > 0 {
-			return int(indices[3*t+k])
-		}
-		return 3*t + k
-	}
-	nt := n / 3
-	if len(indices) > 0 {
-		nt = len(indices) / 3
-	}
-	parent := make([]int32, n)
-	for i := range parent {
-		parent[i] = int32(i)
-	}
-	find := func(i int32) int32 {
-		for parent[i] != i {
-			parent[i] = parent[parent[i]]
-			i = parent[i]
-		}
-		return i
-	}
-	union := func(a, b int32) {
-		ra, rb := find(a), find(b)
-		if ra == rb {
-			return
-		}
-		if ra < rb {
-			parent[rb] = ra
-		} else {
-			parent[ra] = rb
-		}
-	}
-	byUV := make(map[math3d.Vec2]int32, n)
-	used := make([]bool, n)
-	for t := range nt {
-		a, b, c := tri(t, 0), tri(t, 1), tri(t, 2)
-		union(int32(a), int32(b))
-		union(int32(a), int32(c))
-		for _, v := range [3]int{a, b, c} {
-			used[v] = true
-			if o, ok := byUV[uvs[v]]; ok {
-				union(o, int32(v))
-			} else {
-				byUV[uvs[v]] = int32(v)
-			}
-		}
-	}
-	island := make([]int, n)
-	index := map[int32]int{}
-	for v := range n {
-		island[v] = -1
-		if !used[v] {
+	l := linkTriangles(len(uvs), indices)
+	byUV := make(map[math3d.Vec2]int32, len(uvs))
+	for v, uv := range uvs {
+		if !l.used[v] {
 			continue
 		}
-		r := find(int32(v))
-		ci, ok := index[r]
-		if !ok {
-			ci = len(index)
-			index[r] = ci
+		if o, ok := byUV[uv]; ok {
+			l.union(o, int32(v))
+		} else {
+			byUV[uv] = int32(v)
 		}
-		island[v] = ci
 	}
-	return island, len(index)
+	return l.label()
 }
 
-// uvIslands splits mesh m of part into its UV islands, with each island's vertices placed on its plane in metres: its UVs scaled by the square root of its world area over its UV area.
+// uvIslands splits mesh m of part into its UV islands, with each island's vertices placed on its plane in metres: its UVs scaled by islandSize.scale.
 func UvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]UvPackChart, error) {
 	return UvIslandsOpts(m, pos, part, true)
 }
@@ -482,7 +441,7 @@ func UvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate boo
 	return uvIslandsOf(m, m.UVs, pos, part, allowRotate, false)
 }
 
-// uvIslandsOf is UvIslandsOpts over the UV set uvs of m; keepScale leaves each island at its UV size instead of scaling it by the square root of its world area over its UV area.
+// uvIslandsOf is UvIslandsOpts over the UV set uvs of m; keepScale leaves each island at its UV size instead of scaling it by islandSize.scale.
 func uvIslandsOf(m *render3d.Mesh, uvs []math3d.Vec2, pos [][3]float64, part int, allowRotate, keepScale bool) ([]UvPackChart, error) {
 	n := len(m.Positions)
 	if len(uvs) != n || len(pos) != n {
@@ -498,9 +457,9 @@ func uvIslandsOf(m *render3d.Mesh, uvs []math3d.Vec2, pos [][3]float64, part int
 	if len(m.Indices) > 0 {
 		nt = len(m.Indices) / 3
 	}
-	island, count := UVIslands(uvs, m.Indices)
+	island, count := packIslands(m.Positions, uvs, m.Indices)
 	charts := make([]UvPackChart, count)
-	uvArea, worldArea := make([]float64, count), make([]float64, count)
+	sizes := make([]islandSize, count)
 	for v := range n {
 		if island[v] < 0 {
 			continue
@@ -513,18 +472,16 @@ func uvIslandsOf(m *render3d.Mesh, uvs []math3d.Vec2, pos [][3]float64, part int
 		a, b, c := tri(t, 0), tri(t, 1), tri(t, 2)
 		ci := island[a]
 		ua, ub, uc := uvs[a], uvs[b], uvs[c]
-		uvArea[ci] += 0.5 * math.Abs(float64((ub.X-ua.X)*(uc.Y-ua.Y)-(ub.Y-ua.Y)*(uc.X-ua.X)))
-		worldArea[ci] += 0.5 * scenesculpt.Norm3(scenecore3.Cross3(scenecore3.Sub3(pos[b], pos[a]), scenecore3.Sub3(pos[c], pos[a])))
+		sizes[ci].uvArea += uvTriArea(ua, ub, uc)
+		sizes[ci].addTriangle(ua, ub, uc, pos[a], pos[b], pos[c])
 	}
 	for ci := range charts {
 		c := &charts[ci]
-		scale := 0.0
-		if keepScale {
-			scale = 1
-		} else if uvArea[ci] > 1e-18 && worldArea[ci] > 0 {
-			scale = math.Sqrt(worldArea[ci] / uvArea[ci])
+		scale := 1.0
+		if !keepScale {
+			scale = sizes[ci].scale()
 		}
-		c.Area = uvArea[ci] * scale * scale
+		c.Area, c.scale = sizes[ci].uvArea*scale*scale, scale
 		pts := make([][2]float64, len(c.Verts))
 		for k, v := range c.Verts {
 			pts[k] = [2]float64{float64(uvs[v].X) * scale, float64(uvs[v].Y) * scale}
