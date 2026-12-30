@@ -1391,6 +1391,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-octree-scale fraction` | `0.9` | -mode blocks, smooth or sharp: the input's largest extent over the octree's fraction (above 0, at most 0.99) |
 | `-pin-boundaries` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
+| `-quads` |  | write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv |
 | `-recalc-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
 | `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
 | `-remove-disconnected fraction` |  | -mode blocks, smooth or sharp: drop each piece whose face count plus one is below this fraction of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default) |
@@ -1400,7 +1401,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-target-edge length` |  | -mode isotropic: target edge length in metres (0 uses half the input's mean edge length) |
 | `-target-tris N` |  | optional post-remesh QEM decimation target triangle budget N (0 disables) |
 | `-unwrap-uv` |  | generate clean non-overlapping UV charts after remeshing |
-| `-voxel-size metres` |  | target voxel cell size in metres (overrides -resolution when > 0) |
+| `-voxel-size metres` |  | voxel cell size in metres, instead of -resolution |
 
 ## kiln sdfbake
 

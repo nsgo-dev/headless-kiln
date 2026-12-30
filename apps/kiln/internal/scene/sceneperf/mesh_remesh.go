@@ -9,20 +9,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshtransfer"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenevoxel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// RemeshBuilt converts any visible triangle mesh in src into a clean, watertight,
-// uniform-density surface by evaluating its signed distance field (exact BVH
-// distance signed by a hierarchical generalized winding number) onto a sparse
-// voxel grid and extracting it with Kiln's Surface Nets / sharp dual-contouring
-// polygonizer. Optional Taubin smoothing, QEM target-triangle decimation, UV
-// unwrapping and attribute re-projection run on the extracted mesh.
+// RemeshBuilt converts any visible triangle mesh in src into a clean, watertight, uniform-density surface on a grid of voxels (scenevoxel). Optional Taubin smoothing, QEM target-triangle decimation, UV unwrapping and attribute re-projection run on it.
 func RemeshBuilt(src *scenemodel.Built, opts scenemesh.RemeshOptions) (*sceneclothedit1.Scene, scenemesh.RemeshReport, error) {
 	if src == nil {
 		return nil, scenemesh.RemeshReport{}, errors.New("remesh: nil source scene")
@@ -48,58 +45,23 @@ func RemeshBuilt(src *scenemodel.Built, opts scenemesh.RemeshOptions) (*sceneclo
 		return nil, scenemesh.RemeshReport{}, errors.New("remesh: input mesh has zero-sized bounds")
 	}
 
-	res := opts.Resolution
-	if opts.VoxelSize > 0 {
-		// sculptPadVoxel adds 2.5 exterior voxels on each side so voxel = span / (res - 5).
-		derived := int(math.Round(maxSpan/opts.VoxelSize)) + 5
-		res = max(scenesculpt.SculptMinResolution, min(scenesculpt.SculptMaxResolution, derived))
-	} else {
+	voxel := opts.VoxelSize
+	if voxel == 0 {
+		res := opts.Resolution
 		if res == 0 {
 			res = scenemesh.RemeshDefaultResolution
 		}
 		if res < scenesculpt.SculptMinResolution || res > scenesculpt.SculptMaxResolution {
 			return nil, scenemesh.RemeshReport{}, fmt.Errorf("remesh: resolution must be between %d and %d, got %d", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution, res)
 		}
+		_, voxel = scenesculpt.SculptPadVoxel(maxSpan, 0, res)
 	}
-
-	bvh := scenecore8.NewSurfaceBVH(tris)
-	wn := scenemesh.NewWindingBVH(bvh)
-	sdf := func(x, y, z float64) float64 {
-		p := [3]float64{x, y, z}
-		_, dist := bvh.Closest(p, nil)
-		if math.Abs(wn.Eval(p)) >= 0.5 {
-			return -dist
-		}
-		return dist
-	}
-
-	var pos, size [3]float64
-	for c := range 3 {
-		pos[c] = 0.5 * (lo[c] + hi[c])
-		size[c] = max(hi[c]-lo[c], 1e-6)
-	}
-	k := 0.0
-	doc := &scenesculpt.SculptDoc{
-		Version:    1,
-		Resolution: res,
-		Primitives: []scenesculpt.SculptPrimitive{{
-			Shape: "box",
-			Pos:   pos,
-			Size:  size,
-			K:     &k,
-			Sharp: opts.Sharp,
-		}},
-	}
-	f, err := sceneclothedit2.CompileSculpt(doc, 0)
+	surface, err := scenevoxel.Remesh(tris, voxel, opts.Sharp)
 	if err != nil {
-		return nil, scenemesh.RemeshReport{}, fmt.Errorf("remesh: compile grid: %w", err)
+		return nil, scenemesh.RemeshReport{}, fmt.Errorf("remesh: %w", err)
 	}
-	f.Prims[0].Sdf = sdf
-
-	mesh, _, ext, err := f.PolygonizeStats()
-	if err != nil {
-		return nil, scenemesh.RemeshReport{}, fmt.Errorf("remesh: polygonize: %w", err)
-	}
+	mesh, features := voxelMesh(surface)
+	quads := len(surface.Quads)
 
 	if opts.Smooth > 0 {
 		mesh = scenemesh.TaubinSmoothMesh(mesh, opts.Smooth, opts.Sharp)
@@ -159,10 +121,10 @@ func RemeshBuilt(src *scenemodel.Built, opts scenemesh.RemeshOptions) (*sceneclo
 		BeforeTriangles:  len(tris),
 		Vertices:         len(finalMesh.Positions),
 		Triangles:        len(finalMesh.Indices) / 3,
-		Resolution:       res,
-		VoxelSize:        f.InternalVoxel,
+		Resolution:       int(math.Round(maxSpan/voxel)) + 5,
+		VoxelSize:        voxel,
 		Sharp:            opts.Sharp,
-		FeatureVertices:  ext.FeatureVertices,
+		FeatureVertices:  features,
 		Smooth:           opts.Smooth,
 		TargetTriangles:  opts.TargetTriangles,
 		Watertight:       boundary == 0 && nonManifold == 0,
@@ -170,10 +132,49 @@ func RemeshBuilt(src *scenemodel.Built, opts scenemesh.RemeshOptions) (*sceneclo
 		NonManifoldEdges: nonManifold,
 		ProjectedAttrs:   projectedAttrs,
 		UVCharts:         uvCharts,
+		Quads:            quads,
 		Bounds: scenecore4.Box{
 			Min: scenecore2.Vec{float64(bb.Min.X), float64(bb.Min.Y), float64(bb.Min.Z)},
 			Max: scenecore2.Vec{float64(bb.Max.X), float64(bb.Max.Y), float64(bb.Max.Z)},
 		},
 	}
 	return sc, report, nil
+}
+
+// voxelMesh is s as triangles, two for each quad in turn as author.QuadLayout pairs them, smooth but for the edges of its feature vertices, and the number of those.
+func voxelMesh(s *scenevoxel.Surface) (render3d.Mesh, int) {
+	mesh := render3d.Mesh{
+		Positions: make([]math3d.Vec3, len(s.Positions)),
+		Normals:   make([]math3d.Vec3, len(s.Positions)),
+		Indices:   make([]uint32, 0, 6*len(s.Quads)),
+	}
+	for i, p := range s.Positions {
+		mesh.Positions[i] = math3d.Vec3{X: p[0], Y: p[1], Z: p[2]}
+	}
+	for _, q := range s.Quads {
+		mesh.Indices = append(mesh.Indices, uint32(q[0]), uint32(q[2]), uint32(q[3]), uint32(q[2]), uint32(q[0]), uint32(q[1]))
+		// The product of the diagonals is the quad's normal, twice its area long.
+		n := mesh.Positions[q[2]].Sub(mesh.Positions[q[0]]).Cross(mesh.Positions[q[3]].Sub(mesh.Positions[q[1]]))
+		for _, v := range q {
+			mesh.Normals[v] = mesh.Normals[v].Add(n)
+		}
+	}
+	for i, n := range mesh.Normals {
+		// Scaled up first, as the areas of small voxels squared can be too small for a float32.
+		if m := max(n.X, -n.X, n.Y, -n.Y, n.Z, -n.Z); m > 0 {
+			mesh.Normals[i] = n.Scale(1 / m).Norm()
+		} else {
+			mesh.Normals[i] = math3d.Vec3{Y: 1}
+		}
+	}
+	features := 0
+	for _, f := range s.Feature {
+		if f {
+			features++
+		}
+	}
+	if features > 0 {
+		scenesculpt.SplitCreaseNormals(&mesh, s.Feature)
+	}
+	return mesh, features
 }

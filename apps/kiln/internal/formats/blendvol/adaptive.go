@@ -199,9 +199,9 @@ func blockSafe(in func([3]int) bool, b [3]int, s int) bool {
 		}
 	}
 	// One sheet.
-	label := cornerSheets(corner)
+	label := CornerSheets(corner)
 	sheet := -1
-	for _, e := range cellEdges {
+	for _, e := range CellEdges {
 		a, c := e[0], e[1]
 		if corner[a] == corner[c] {
 			continue

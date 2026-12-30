@@ -28,9 +28,7 @@ type RemeshOptions struct {
 	// Resolution is the voxel count along the longest side of the input bounds
 	// (SculptMinResolution..SculptMaxResolution, defaults to 64 when VoxelSize == 0).
 	Resolution int
-	// VoxelSize, when > 0, sizes the voxel grid to this target cell size in metres
-	// instead of using Resolution (the derived resolution is clamped to
-	// SculptMinResolution..SculptMaxResolution).
+	// VoxelSize, when > 0, is the width of the voxels in metres, instead of using Resolution.
 	VoxelSize float64
 	// Sharp enables dual-contouring QEF crease and corner preservation with split
 	// normals along sharp features.
@@ -51,22 +49,24 @@ type RemeshOptions struct {
 // RemeshReport summarizes before/after geometry, voxel sizing, watertightness
 // and attribute re-projection results from RemeshBuilt.
 type RemeshReport struct {
-	BeforeVertices   int            `json:"beforeVertices"`
-	BeforeTriangles  int            `json:"beforeTriangles"`
-	Vertices         int            `json:"vertices"`
-	Triangles        int            `json:"triangles"`
-	Resolution       int            `json:"resolution"`
-	VoxelSize        float64        `json:"voxelSize"`
-	Sharp            bool           `json:"sharp"`
-	FeatureVertices  int            `json:"featureVertices,omitempty"`
-	Smooth           int            `json:"smooth,omitempty"`
-	TargetTriangles  int            `json:"targetTriangles,omitempty"`
-	Watertight       bool           `json:"watertight"`
-	BoundaryEdges    int            `json:"boundaryEdges,omitempty"`
-	NonManifoldEdges int            `json:"nonManifoldEdges,omitempty"`
-	ProjectedAttrs   []string       `json:"projectedAttrs,omitempty"`
-	UVCharts         int            `json:"uvCharts,omitempty"`
-	Bounds           scenecore4.Box `json:"bounds"`
+	BeforeVertices   int      `json:"beforeVertices"`
+	BeforeTriangles  int      `json:"beforeTriangles"`
+	Vertices         int      `json:"vertices"`
+	Triangles        int      `json:"triangles"`
+	Resolution       int      `json:"resolution"`
+	VoxelSize        float64  `json:"voxelSize"`
+	Sharp            bool     `json:"sharp"`
+	FeatureVertices  int      `json:"featureVertices,omitempty"`
+	Smooth           int      `json:"smooth,omitempty"`
+	TargetTriangles  int      `json:"targetTriangles,omitempty"`
+	Watertight       bool     `json:"watertight"`
+	BoundaryEdges    int      `json:"boundaryEdges,omitempty"`
+	NonManifoldEdges int      `json:"nonManifoldEdges,omitempty"`
+	ProjectedAttrs   []string `json:"projectedAttrs,omitempty"`
+	UVCharts         int      `json:"uvCharts,omitempty"`
+	// Quads is how many quads the surface is made of; the mesh starts with them as pairs of triangles, as SolidOptions.Quads takes them, unless it was decimated or unwrapped.
+	Quads  int            `json:"quads,omitempty"`
+	Bounds scenecore4.Box `json:"bounds"`
 }
 
 // collectRemeshSource extracts world-space triangles, bounds, vertex count, dominant
@@ -138,6 +138,7 @@ type windingNode struct {
 	centroid [3]float64
 	areaVec  [3]float64
 	radiusSq float64
+	area     float64
 }
 
 type WindingBVH struct {
@@ -207,6 +208,7 @@ func (w *WindingBVH) BuildNode(idx int32) float64 {
 		r2 += d * d
 	}
 	wn.radiusSq = r2
+	wn.area = totalArea
 	return totalArea
 }
 
@@ -249,6 +251,32 @@ func (w *WindingBVH) Eval(p [3]float64) float64 {
 		sp += 2
 	}
 	return sum / (4 * math.Pi)
+}
+
+// EvalNear is Eval at p along with a bound on how much the winding number changes within r of p, which is infinite where a triangle may be that near: about a point D or more away from a surface of area A it changes by at most A/(2 pi D^3) per unit of distance.
+func (w *WindingBVH) EvalNear(p [3]float64, r float64) (value, change float64) {
+	value = w.Eval(p)
+	if len(w.nodes) == 0 || r <= 0 {
+		return value, 0
+	}
+	var stack [64]int32
+	sp := 1
+	for sp > 0 {
+		sp--
+		n := &w.bvh.Nodes[stack[sp]]
+		wn := &w.nodes[stack[sp]]
+		away := math.Sqrt(scenecore1.PointAABBDistSq(p, n.Lo, n.Hi))
+		if d := away - r; d > 0 && (n.Left < 0 || away*away > wn.radiusSq) {
+			change += wn.area * r / (2 * math.Pi * d * d * d)
+			continue
+		}
+		if n.Left < 0 {
+			return value, math.Inf(1)
+		}
+		stack[sp], stack[sp+1] = n.Right, n.Left
+		sp += 2
+	}
+	return value, change
 }
 
 // countWeldedOpenEdges checks topological watertightness by welding vertices that
