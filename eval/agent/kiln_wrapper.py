@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Stand-in for the kiln binary during an eval run.
+"""Stand-in for the tested binary during an eval run.
 
-The runner puts this script on the agent's PATH as `kiln`. It runs the real binary (KILN_EVAL_REAL) with the same arguments, passes stdin, stdout and stderr through, and appends one JSON line per call to KILN_EVAL_LOG: the arguments, exit code, wall time and the tails of both streams. The log is what the runner scores the agent's kiln usage from, so it is the same for every agent.
+The runner puts this script on the agent's PATH as `kiln` or, in the Blender arm, as `blender`. It runs the real binary (TOOL_EVAL_REAL) with the same arguments, passes stdin, stdout and stderr through, and appends one JSON line per call to TOOL_EVAL_LOG: the arguments, exit code, wall time and the tails of both streams. The log is what the runner scores the agent's use of the tool from, so it is the same for every agent. As `blender` it first adds the flags of a headless, clean start when they are absent. TOOL_EVAL_LOG with .pids appended lists the processes started, so the runner can stop those that outlive the agent.
 """
 
 import json
@@ -13,6 +13,7 @@ import threading
 import time
 
 TAIL = 4096
+BLENDER_FLAGS = (("-b", "--background"), ("--factory-startup",), ("--disable-autoexec", "-Y"))
 
 
 def pump(src, dst, keep):
@@ -33,11 +34,21 @@ def tail(chunks):
     return data.decode("utf-8", "replace")
 
 
+def with_defaults(argv):
+    """Blender's arguments with -b --factory-startup --disable-autoexec put in front where the caller left them out."""
+    own = argv[: argv.index("--")] if "--" in argv else argv
+    return [names[0] for names in BLENDER_FLAGS if not any(n in own for n in names)] + argv
+
+
 def main():
-    real = os.environ["KILN_EVAL_REAL"]
-    log = os.environ.get("KILN_EVAL_LOG")
+    real = os.environ["TOOL_EVAL_REAL"]
+    log = os.environ.get("TOOL_EVAL_LOG")
+    argv = with_defaults(sys.argv[1:]) if os.path.basename(sys.argv[0]) == "blender" else sys.argv[1:]
     start = time.time()
-    child = subprocess.Popen([real] + sys.argv[1:], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    child = subprocess.Popen([real] + argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if log:
+        with open(log + ".pids", "a", encoding="utf-8") as f:
+            f.write("%d\n" % child.pid)
 
     def forward(signum, _frame):
         child.send_signal(signum)
