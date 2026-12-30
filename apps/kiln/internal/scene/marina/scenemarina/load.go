@@ -45,6 +45,9 @@ func SchemaMessage(msg string) (string, string) {
 // wrongChoice matches the issue of a value that is none of those its key takes: the value, then the choices.
 var wrongChoice = regexp.MustCompile(`^("(?:[^"\\]|\\.)*") is not one of (".*")$`)
 
+// wrongString matches the issue of a string where a number belongs.
+var wrongString = regexp.MustCompile(`: want number, got the string ("(?:[^"\\]|\\.)*")$`)
+
 // ExplainValue adds to d, an issue the scene schema has with the value of a key, the key it is about, which the schema leaves to the position, and how to write the value when another tool's word or shape for it is likely.
 func ExplainValue(d *diag.Diagnostic) {
 	key := d.Field[strings.LastIndexByte(d.Field, '.')+1:]
@@ -68,6 +71,11 @@ func ExplainValue(d *diag.Diagnostic) {
 		return
 	}
 	d.Message = key + ": " + d.Message
+	if m := wrongString.FindStringSubmatch(d.Message); m != nil && d.Fix == "" && strings.HasPrefix(key, "rot") {
+		if s, err := strconv.Unquote(m[1]); err == nil {
+			d.Fix = formspec.AngleFix(key, s)
+		}
+	}
 	if d.Fix != "" || !strings.HasPrefix(d.Message, key+": want string") && !strings.HasPrefix(d.Message, key+": want number") {
 		return
 	}
@@ -76,6 +84,8 @@ func ExplainValue(d *diag.Diagnostic) {
 		d.Fix = "write " + key + ": '#rrggbb'"
 	case "rotation":
 		d.Fix = "a 3D object turns with rotX, rotY and rotZ, each in radians (90 degrees is 1.5708)"
+	case "material":
+		d.Fix = "write material: <file>.material.yaml (kiln spec material), or tint: '#rrggbb' for a plain colour"
 	case "model":
 		d.Fix = "write model: <file>.glb"
 	case "mesh":

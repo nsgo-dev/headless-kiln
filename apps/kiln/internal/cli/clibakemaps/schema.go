@@ -46,7 +46,7 @@ func FormatSections(name string, topics []string) (string, error) {
 		text, err = authoruv.SpecSections(name, topics)
 	}
 	if err != nil {
-		return "", clicore.Usagef("spec: %v", err)
+		return "", clicore.Usagef("%v", err)
 	}
 	return text, nil
 }

@@ -313,6 +313,8 @@ func ResolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 	gen := p.generatedTubeKeys()
 	if strings.ToLower(strings.TrimSpace(p.Shape)) != "tube" {
 		switch {
+		case len(gen) > 0 && (gen[0] == "from" || gen[0] == "to") && strings.EqualFold(strings.TrimSpace(p.Shape), "capsule"):
+			return SculptFieldErrFix(field(gen[0]), "write a: and b: for the ends of a capsule", "only a tube has %s, not a %s", gen[0], p.Shape)
 		case len(gen) > 0:
 			return SculptFieldErr(field(gen[0]), "only a tube has %s, not a %s", gen[0], p.Shape)
 		case p.RadiusIn.Keys != nil:

@@ -46,6 +46,13 @@ func (w *StrictWalker) Walk(n *yaml.Node, t reflect.Type, field string) {
 		return
 	}
 	switch t.Kind() {
+	case reflect.String:
+		what := map[yaml.Kind]string{yaml.SequenceNode: "a list", yaml.MappingNode: "a mapping"}[n.Kind]
+		if what != "" {
+			name := field[strings.LastIndexAny(field, ".]")+1:]
+			w.schemaErr(n, field, fmt.Sprintf("%s must be text, not %s", name, what), formspec.TextFix(name, n))
+			_ = n.Encode("")
+		}
 	case reflect.Struct:
 		if n.Kind != yaml.MappingNode {
 			return

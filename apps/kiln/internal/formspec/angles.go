@@ -67,7 +67,7 @@ func degrees(n *yaml.Node) (deg, rad string, ok bool) {
 		}
 		ok = ok || math.Abs(v) > 2*math.Pi+1e-3
 		in = append(in, e.Value)
-		out = append(out, strconv.FormatFloat(math.Round(v*math.Pi/180*1e4)/1e4, 'f', -1, 64))
+		out = append(out, radians(v))
 	}
 	return "[" + strings.Join(in, ", ") + "]", "[" + strings.Join(out, ", ") + "]", ok
 }
