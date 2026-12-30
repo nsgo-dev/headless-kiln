@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"path/filepath"
 	"slices"
@@ -356,10 +357,15 @@ func flatGround(s *surface, sides []side, o Options) *Finding {
 	uneven := 0.0
 	for i := range s.parts {
 		g := s.levelPart(int32(i), base)
-		if g == nil || g.repeats < 5 || worst != nil && g.size <= worst.size {
+		if g == nil || worst != nil && g.size <= worst.size {
 			continue
 		}
-		if u := unevenness(s.parts[i].material.BaseColorTexture); u > 0 {
+		t := s.parts[i].material.BaseColorTexture
+		within := repeatsWithin(t)
+		if g.repeats *= float64(within); g.repeats < groundRepeats {
+			continue
+		}
+		if u := unevenness(t, within); u > 0 {
 			worst, uneven = g, u
 		}
 	}
@@ -393,6 +399,9 @@ func flatGround(s *surface, sides []side, o Options) *Finding {
 
 // groundSize is the least width, in metres, of a ground: below it a level textured face is a table top, a rug or a tile.
 const groundSize = 3
+
+// groundRepeats is how many times a texture must repeat across a ground to show as a pattern. A little less than 4, which the sum of the UVs may miss by a rounding.
+const groundRepeats = 3.95
 
 // levelPart measures part i when it is a textured level plane under most of the model's footprint, base, or returns nil.
 func (s *surface) levelPart(i int32, base float64) *ground {
@@ -432,52 +441,118 @@ func (s *surface) levelPart(i int32, base float64) *ground {
 	return &ground{part: i, size: size, repeats: math.Sqrt(uvArea/level) * size, middle: mid}
 }
 
-// unevenness is how much, in sRGB steps, t still varies when a repeat is a few pixels wide, which is what lines repeats up into a pattern. An even grain has next to none, and tiles, planks and bricks, which repeat within the texture itself, count as 0: they are meant to.
-func unevenness(t *scenemodel.Texture) float64 {
-	const n, coarse, taps = 48, 6, 3
+// greyGrid is part r of t's picture as n by n brightnesses in sRGB steps, each the mean of taps by taps points.
+type greyGrid struct {
+	n           int
+	at          []float64
+	mean, whole float64
+}
+
+func newGreyGrid(t *scenemodel.Texture, r image.Rectangle, n, taps int) *greyGrid {
+	g := &greyGrid{n: n, at: make([]float64, n*n)}
+	for i := range g.at {
+		for k := range taps * taps {
+			x, y := i%n*taps+k%taps, i/n*taps+k/taps
+			cr, cg, cb, _ := t.Image.At(r.Min.X+x*r.Dx()/(n*taps), r.Min.Y+y*r.Dy()/(n*taps)).RGBA()
+			g.at[i] += (0.299*float64(cr) + 0.587*float64(cg) + 0.114*float64(cb)) / 257 / float64(taps*taps)
+		}
+		g.mean += g.at[i] / float64(n*n)
+	}
+	for _, v := range g.at {
+		g.whole += (v - g.mean) * (v - g.mean)
+	}
+	return g
+}
+
+// alike is how alike, from -1 to 1, the picture and itself shifted by dx and dy cells are.
+func (g *greyGrid) alike(dx, dy int) float64 {
+	sum := 0.0
+	for i, v := range g.at {
+		sum += (v - g.mean) * (g.at[(i/g.n+dy)%g.n*g.n+(i%g.n+dx)%g.n] - g.mean)
+	}
+	return sum / g.whole
+}
+
+// lined is the share of the picture's contrast that lines straight across the whole of it make, as joints and planks do: how alike the profiles of its quarters are, the least alike two of them.
+func (g *greyGrid) lined() float64 {
+	const bands = 4
+	most := 0.0
+	for axis := range 2 {
+		profile := make([]float64, bands*g.n)
+		for i, v := range g.at {
+			along, across := i%g.n, i/g.n
+			if axis == 1 {
+				along, across = across, along
+			}
+			profile[across*bands/g.n*g.n+along] += (v - g.mean) / float64(g.n/bands)
+		}
+		least := math.Inf(1)
+		for a := range bands {
+			for b := range a {
+				sum := 0.0
+				for i := range g.n {
+					sum += profile[a*g.n+i] * profile[b*g.n+i]
+				}
+				least = min(least, sum*float64(g.n)/g.whole)
+			}
+		}
+		most = max(most, least)
+	}
+	return most
+}
+
+// repeatsWithin is how many times t's picture repeats within itself, across and down, such as a small tile of grass painted side by side into one picture of the whole ground, or 1.
+func repeatsWithin(t *scenemodel.Texture) int {
+	// All the counts below divide it, and half of each step too.
+	const n = 240
+	if t == nil || t.Image == nil || t.Image.Bounds().Dx() < n/2 || t.Image.Bounds().Dy() < n/2 {
+		return 1
+	}
+	g := newGreyGrid(t, t.Image.Bounds(), n, 2)
+	if g.whole < n*n {
+		return 1
+	}
+	for _, k := range []int{12, 10, 8, 6, 5, 4, 3, 2} {
+		// Something may be painted over the tiles in places. A smooth picture is like itself at any short step, but no less so at half of it.
+		step := n / k
+		if x, y := g.alike(step, 0), g.alike(0, step); min(x, y) > 0.6 && x > g.alike(step/2, 0)+0.2 && y > g.alike(0, step/2)+0.2 {
+			return k
+		}
+	}
+	return 1
+}
+
+// unevenness is how much, in sRGB steps, the tile that t's picture holds within times across still varies when it is a few pixels wide, which is what lines repeats up into a pattern. An even grain has next to none, and tiles, planks, bricks and checkers count as 0: they are meant to repeat.
+func unevenness(t *scenemodel.Texture, within int) float64 {
+	const n, coarse = 48, 6
 	if t == nil || t.Image == nil {
 		return 0
 	}
 	b := t.Image.Bounds()
+	b.Max = b.Min.Add(b.Size().Div(within))
 	if b.Dx() < coarse || b.Dy() < coarse {
 		return 0
 	}
-	var fine [n * n]float64
-	var cells [coarse * coarse]float64
-	for i := range fine {
-		for k := range taps * taps {
-			x, y := i%n*taps+k%taps, i/n*taps+k/taps
-			r, g, bl, _ := t.Image.At(b.Min.X+x*b.Dx()/(n*taps), b.Min.Y+y*b.Dy()/(n*taps)).RGBA()
-			fine[i] += (0.299*float64(r) + 0.587*float64(g) + 0.114*float64(bl)) / 257 / taps / taps
-		}
-		cells[i/n*coarse/n*coarse+i%n*coarse/n] += fine[i] / (n / coarse * n / coarse)
-	}
-	mean, whole := 0.0, 0.0
-	for _, v := range fine {
-		mean += v / (n * n)
-	}
-	for _, v := range fine {
-		whole += (v - mean) * (v - mean)
-	}
-	alike := func(dx, dy int) float64 {
-		sum := 0.0
-		for i, v := range fine {
-			sum += (v - mean) * (fine[(i/n+dy)%n*n+(i%n+dx)%n] - mean)
-		}
-		return sum / whole
+	g := newGreyGrid(t, b, n, 3)
+	if g.whole == 0 || g.lined() > 0.15 || min(g.alike(n/2, 0), g.alike(0, n/2)) < -0.6 {
+		return 0
 	}
 	for _, step := range []int{n / 8, n / 6, n / 4, n / 3, n / 2} {
 		// A pattern is more like itself a whole step on than half a step on, which soft blotches are not.
-		if a := alike(step, 0); a > regular && a > alike(step/2, 0) {
+		if a := g.alike(step, 0); a > regular && a > g.alike(step/2, 0) {
 			return 0
 		}
-		if a := alike(0, step); a > regular && a > alike(0, step/2) {
+		if a := g.alike(0, step); a > regular && a > g.alike(0, step/2) {
 			return 0
 		}
 	}
+	var cells [coarse * coarse]float64
+	for i, v := range g.at {
+		cells[i/n*coarse/n*coarse+i%n*coarse/n] += v / (n / coarse * n / coarse)
+	}
 	dev := 0.0
 	for _, c := range cells {
-		dev += (c - mean) * (c - mean) / (coarse * coarse)
+		dev += (c - g.mean) * (c - g.mean) / (coarse * coarse)
 	}
 	return math.Sqrt(dev)
 }

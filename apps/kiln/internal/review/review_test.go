@@ -142,15 +142,42 @@ func plane(size, repeats float32) render3d.Mesh {
 	return m
 }
 
-// patchy is a texture with a dark and a light half, grainy one of fine even noise and tiled one of four by four tiles.
+// patchy is a texture with a dark blot, grainy one of fine even noise, tiled one of four by four tiles and checkered one of two by two squares.
 func patchy() *scenemodel.Texture {
 	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
 	for i := range 64 * 64 {
-		v := uint8(70)
-		if i%64 > 32 {
-			v = 120
-		}
+		x, y := float64(i%64-24), float64(i/64-38)
+		v := uint8(150 - 60*math.Exp(-(x*x+y*y)/200))
 		img.Set(i%64, i/64, color.RGBA{R: v, G: v, B: v / 2, A: 255})
+	}
+	return &scenemodel.Texture{Image: img}
+}
+
+func checkered() *scenemodel.Texture {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range 64 * 64 {
+		v := uint8(230)
+		if (i%64 < 32) == (i/64 < 32) {
+			v = 30
+		}
+		img.Set(i%64, i/64, color.RGBA{R: v, G: v, B: v, A: 255})
+	}
+	return &scenemodel.Texture{Image: img}
+}
+
+// painted is one picture of a whole ground: t, times across and down, with a round clearing painted over it.
+func painted(t *scenemodel.Texture, times int) *scenemodel.Texture {
+	const n = 256
+	img := image.NewRGBA(image.Rect(0, 0, n, n))
+	from := t.Image.Bounds().Dx()
+	for i := range n * n {
+		x, y := i%n, i/n
+		if (x-140)*(x-140)+(y-120)*(y-120) < 45*45 {
+			img.Set(x, y, color.RGBA{R: 140, G: 100, B: 60, A: 255})
+			continue
+		}
+		tile := n / times
+		img.Set(x, y, t.Image.At(x%tile*from/tile, y%tile*from/tile))
 	}
 	return &scenemodel.Texture{Image: img}
 }
@@ -254,6 +281,11 @@ func TestLook(t *testing.T) {
 		{"ground with an even grain", ground(12, grainy()), []string{CodeFlatGround}},
 		{"ground with tiles", ground(12, tiled()), []string{}},
 		{"ground with one texture", ground(1, patchy()), []string{}},
+		{"checkered floor", ground(12, checkered()), []string{}},
+		{"ground with a pattern painted into one picture", ground(1, painted(patchy(), 4)), []string{CodeFlatGround}},
+		{"ground with a grain painted into one picture", ground(1, painted(grainy(), 4)), []string{CodeFlatGround}},
+		{"floor with tiles painted into one picture", ground(1, painted(tiled(), 2)), []string{}},
+		{"checkered floor painted into one picture", ground(1, painted(checkered(), 4)), []string{}},
 	} {
 		rep, err := Look(tc.b, Options{Path: "m.glb"})
 		if err != nil {
