@@ -278,6 +278,25 @@ func TestRemeshSharp(t *testing.T) {
 	}
 }
 
+// TestRemeshSharpTouching remeshes two boxes that share an edge, whose surfaces must stay apart there by position too, as a file or a weld would join them.
+func TestRemeshSharpTouching(t *testing.T) {
+	s, err := Remesh(slices.Concat(box(vec3{}, vec3{1, 1, 1}, false), box(vec3{1, 1, 0}, vec3{2, 2, 1}, false)), 0.05, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkClosed(t, s)
+	seen := map[[3]float32]bool{}
+	for _, p := range s.Positions {
+		if seen[p] {
+			t.Fatalf("two vertices lie at %v", p)
+		}
+		seen[p] = true
+	}
+	if v := volume(s); math.Abs(v-2) > 1e-3 {
+		t.Errorf("volume %v, want 2", v)
+	}
+}
+
 // TestRemeshThin remeshes slanted sheets about a voxel thick, where voxels touch by their corners only, and expects closed surfaces.
 func TestRemeshThin(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
@@ -295,6 +314,45 @@ func TestRemeshThin(t *testing.T) {
 			t.Fatal(err)
 		}
 		checkClosed(t, s)
+	}
+}
+
+// TestRemeshMixedWinding remeshes boxes whose faces do not all face the same way, about which the winding number is over a half well outside, and expects closed surfaces that go no more than half a voxel past the input.
+func TestRemeshMixedWinding(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	good := box(vec3{}, vec3{1, 1, 1}, false)
+	one := slices.Clone(good)
+	copy(one, turned(good[:2]))
+	for n := range 30 {
+		tris := one
+		if n > 0 {
+			tris = slices.Clone(good)
+			for i, u := range turned(good) {
+				if r.IntN(2) == 0 {
+					tris[i] = u
+				}
+			}
+			// Some fins between corners of the box as well.
+			for range r.IntN(3) {
+				a, b, c := good[r.IntN(12)][0], good[r.IntN(12)][1], good[r.IntN(12)][2]
+				tris = append(tris, [3]vec3{a, b, c})
+			}
+		}
+		s, err := Remesh(tris, 0.05, n%2 != 0)
+		if errors.Is(err, ErrEmpty) && n > 0 {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkClosed(t, s)
+		for _, p := range s.Positions {
+			for _, x := range p {
+				if x < -0.0251 || x > 1.0251 {
+					t.Fatalf("a vertex lies at %v, well outside the box", p)
+				}
+			}
+		}
 	}
 }
 

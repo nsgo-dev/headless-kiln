@@ -71,6 +71,7 @@ func Remesh(tris [][3]vec3, voxel float64, sharp bool) (*Surface, error) {
 		}
 		b.fill(b.closed)
 		b.uncap(b.closed, b.caps)
+		b.clip()
 	}
 	b.resolveFaces()
 	if sharp {
@@ -272,6 +273,10 @@ func (b *builder) placeVertices() *Surface {
 			}
 			for i := range t.count {
 				q, sharp := b.place(&fits[i], p)
+				if sharp && t.count > 1 {
+					// Solids that touch along an edge have it in common, and their surfaces must not.
+					q = add3(q, scale3(sub3(fits[i].mean(), q), inset))
+				}
 				q = b.toWorld(q)
 				n := b.cells[c].first + i
 				s.Positions[n] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
@@ -300,13 +305,17 @@ func (f *fit) add(at vec3, tri int32) {
 	f.n++
 }
 
+func (f *fit) mean() vec3 {
+	var m vec3
+	for _, x := range f.at[:f.n] {
+		m = add3(m, x)
+	}
+	return scale3(m, 1/float64(f.n))
+}
+
 // place returns the vertex of the sheet f of the cell at p, and whether it is on an edge or corner.
 func (b *builder) place(f *fit, p [3]int) (vec3, bool) {
-	var mean vec3
-	for _, x := range f.at[:f.n] {
-		mean = add3(mean, x)
-	}
-	mean = scale3(mean, 1/float64(f.n))
+	mean := f.mean()
 	box := [2]vec3{}
 	for a := range 3 {
 		box[0][a], box[1][a] = float64(p[a])+inset, float64(p[a])+1-inset

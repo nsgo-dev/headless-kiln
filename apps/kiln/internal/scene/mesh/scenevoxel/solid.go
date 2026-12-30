@@ -236,6 +236,24 @@ func (s *solid) uncapBox(x *lines, c *caps, lo [3]int, size int) {
 	}
 }
 
+// clip turns outside the voxels beyond the box around the input, which newGrid leaves two of at either end of each axis. The winding number of a surface whose triangles do not all face the same way can be over a half well outside it, up to the edge of the grid and past it.
+func (s *solid) clip() {
+	end := [3]int{s.n[0] - 2, s.n[1] - 2, s.n[2] - 2}
+	parallel(s.n[2], func(k int) {
+		for j := range s.n[1] {
+			row := s.row(j, k)
+			if j < 2 || j >= end[1] || k < 2 || k >= end[2] {
+				clear(row)
+				continue
+			}
+			row[0] &^= 3
+			for i := end[0]; i < s.n[0]; i++ {
+				row[i>>6] &^= 1 << (i & 63)
+			}
+		}
+	})
+}
+
 // excess is how far the winding number of the open surface at voxel p, either way, is above a half.
 func (s *solid) excess(x *lines, c *caps, p [3]int) float64 {
 	n := 0
