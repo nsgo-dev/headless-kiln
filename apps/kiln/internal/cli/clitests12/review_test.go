@@ -82,7 +82,7 @@ func TestReviewNamesTheFaults(t *testing.T) {
 		t.Errorf("sheet is %v", got)
 	}
 
-	white := filepath.Join(dir, "white.cad.yaml")
+	white := filepath.Join(dir, "white egg.cad.yaml")
 	clitest2.WriteFile(t, white, `version: 1
 name: white
 materials:
@@ -97,7 +97,11 @@ parts:
 	}
 	clitest1.DecodeOne(t, stdout, &doc)
 	if len(doc.Findings) != 1 || doc.Findings[0].Code != "pure-white" || doc.PixelSHA256 == "" {
-		t.Errorf("review of a white egg found %+v", doc.Findings)
+		t.Fatalf("review of a white egg found %+v", doc.Findings)
+	}
+	// The command can be pasted into a shell although the name has a space.
+	if fix := doc.Findings[0].Fix; !strings.Contains(fix, "white egg.glb' -preset") {
+		t.Errorf("the fix leaves the file name unquoted: %s", fix)
 	}
 }
 

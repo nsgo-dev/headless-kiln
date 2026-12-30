@@ -26,6 +26,21 @@ func ApplyCavity(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, full
 	ApplyCavityFromGBuffer(dst, gb, cam, strength)
 }
 
+// seenNormal is the surface normal n as a viewer in the direction toCam sees it. The back of a face is seen with its normal turned round, but at the outline of a smooth shape the interpolated normal leans just past the outline while the face still faces the viewer: turning it round there would make the rim of a ball a hollow, and dot its outline with dark pixels, so it is only laid square to the view.
+func seenNormal(n, toCam math3d.Vec3) math3d.Vec3 {
+	// The cosine of 114 degrees: a shape of a dozen sides leans up to 15 degrees past its outline.
+	const back = -0.4
+	toCam = toCam.Norm()
+	c := n.Dot(toCam)
+	switch {
+	case c >= 0:
+		return n
+	case c < back*n.Len():
+		return n.Scale(-1)
+	}
+	return n.Sub(toCam.Scale(c)).Norm()
+}
+
 // ApplyCavityFromGBuffer computes screen-space curvature ridges and local concave valleys from gb and modulates dst in place.
 func ApplyCavityFromGBuffer(dst image.Image, gb *GBuffer, cam *scene3d.Camera, strength float32) {
 	if dst == nil || gb == nil || cam == nil || gb.W <= 0 || gb.H <= 0 {
@@ -47,10 +62,7 @@ func ApplyCavityFromGBuffer(dst image.Image, gb *GBuffer, cam *scene3d.Camera, s
 		if !gb.Hit[i] {
 			continue
 		}
-		n := gb.Normal[i]
-		if n.Dot(cam.Pos.Sub(gb.Pos[i])) < 0 {
-			n = n.Scale(-1)
-		}
+		n := seenNormal(gb.Normal[i], cam.Pos.Sub(gb.Pos[i]))
 		vn := math3d.Vec3{
 			X: n.Dot(camRight),
 			Y: n.Dot(camUp),
@@ -128,10 +140,7 @@ func ApplyCavityFromGBuffer(dst image.Image, gb *GBuffer, cam *scene3d.Camera, s
 
 			// 2. Local world-space concave valley occlusion.
 			p0 := gb.Pos[idx]
-			n0 := gb.Normal[idx]
-			if n0.Dot(cam.Pos.Sub(p0)) < 0 {
-				n0 = n0.Scale(-1)
-			}
+			n0 := seenNormal(gb.Normal[idx], cam.Pos.Sub(p0))
 			var valley float64
 			for t := range numTaps {
 				nx, ny := x+tapDX[t], y+tapDY[t]
