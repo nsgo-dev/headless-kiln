@@ -70,9 +70,9 @@ type BevelResult struct {
 	Width    float64
 	Narrowed int
 
-	// tight lists the ends of the edges a tapered bevel left hardly any width, and narrow the vertices where it is less than half as wide as asked.
-	tight  [][2]Vec3
-	narrow []Vec3
+	// tight lists the ends of the edges a tapered bevel left hardly any width, narrow the vertices where it is less than half as wide as asked, and crowded those where it met the bevel of edges that do not hang together with its own.
+	tight           [][2]Vec3
+	narrow, crowded []Vec3
 }
 
 // bevelFlatCos is the cosine above which two faces sharing an edge count as
