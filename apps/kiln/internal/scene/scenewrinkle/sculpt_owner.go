@@ -105,6 +105,14 @@ func sculptVertexOwners(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptFiel
 func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, inv math3d.Mat4, by string, shapes []atomic.Bool) ([][]int32, error) {
 	d := sc.Built.Drawables[0]
 	out := make([][]int32, len(d.Parts))
+	mode, minK := scenesculpt.BlendShape, 0.0
+	switch by {
+	case scenesculpt.SculptOwnerMaterial:
+		mode = scenesculpt.BlendColour
+	case scenesculpt.SculptOwnerBone:
+		mode, minK = scenesculpt.BlendBones, f.SkinBlend
+	}
+	keeps := f.NewKeeps(mode, minK)
 	for pi := range d.Parts {
 		pos := d.Parts[pi].Mesh.Positions
 		ids := make([]int32, len(pos))
@@ -115,16 +123,17 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 			if by == scenesculpt.SculptOwnerBone && len(f.Bones) > 0 {
 				ws = scenesubway.NewSculptWeightScratch(f)
 			}
+			near := keeps.Cursor()
 			for v := lo; v < hi; v++ {
 				if (v&63) == 0 && ctx.Err() != nil {
 					return
 				}
 				q := inv.TransformPoint(pos[v])
 				x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
-				sf := f.SurfaceField(sc.ShellTag(pi, v))
+				sf, keep := near.At(sc.ShellTag(pi, v), x, y, z)
 				switch by {
 				case scenesculpt.SculptOwnerMaterial:
-					sf.Blend(x, y, z, 0, w, nil, false)
+					sf.BlendOf(keep, x, y, z, minK, w, nil, mode)
 					clear(matW)
 					for i, wi := range w {
 						matW[f.Prims[i].Mat] += wi
@@ -133,14 +142,16 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 				case scenesculpt.SculptOwnerBone:
 					ids[v] = -1
 					if ws != nil {
-						js, bw := sf.BoneWeights(x, y, z, ws)
+						js, bw := sf.BoneWeightsOf(keep, x, y, z, ws)
 						ids[v] = int32(js[scenesculpt.Argmax([]float64{float64(bw.X), float64(bw.Y), float64(bw.Z), float64(bw.W)})])
 					}
 				default:
-					sf.ShapeBlend(x, y, z, w)
-					for i := range shapes {
-						if w[i] > 0 && !shapes[i].Load() {
-							shapes[i].Store(true)
+					sf.BlendOf(keep, x, y, z, minK, w, nil, mode)
+					if shapes != nil {
+						for _, i := range keep.Prims {
+							if w[i] > 0 && !shapes[i].Load() {
+								shapes[i].Store(true)
+							}
 						}
 					}
 					i := scenesculpt.Argmax(w)
@@ -270,17 +281,21 @@ func (o *SculptOwnership) UseShapes(ctx context.Context, sc *sceneclothedit1.Sce
 		if len(idle) == 0 {
 			return nil
 		}
+		keeps := sf.NewKeeps(scenesculpt.BlendShape, 0)
 		shapes := make([]atomic.Bool, len(f.Prims))
 		for pi := range parts {
 			pos, off := parts[pi].Mesh.Positions, targets[pi][si].Positions
 			if err := scenesculpt.ParallelChunksCtx(ctx, len(pos), func(lo, hi int) {
 				w := make([]float64, len(f.Prims))
+				near := keeps.Cursor()
 				for v := lo; v < hi; v++ {
 					if off[v] == (math3d.Vec3{}) {
 						continue
 					}
 					q := inv.TransformPoint(pos[v].Add(off[v]))
-					sf.SurfaceField(sc.ShellTag(pi, v)).ShapeBlend(float64(q.X), float64(q.Y), float64(q.Z), w)
+					x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
+					surf, keep := near.At(sc.ShellTag(pi, v), x, y, z)
+					surf.BlendOf(keep, x, y, z, 0, w, nil, scenesculpt.BlendShape)
 					for _, i := range idle {
 						if w[i] > 0 && !shapes[i].Load() {
 							shapes[i].Store(true)
@@ -317,11 +332,13 @@ func (o *SculptOwnership) useFaces(ctx context.Context, sc *sceneclothedit1.Scen
 	}
 	step := f.Voxel()
 	found := make([]atomic.Bool, len(f.Prims))
+	keeps := f.NewKeeps(scenesculpt.BlendShape, 0)
 	parts := sc.Built.Drawables[0].Parts
 	for pi := range parts {
 		m := &parts[pi].Mesh
 		if err := scenesculpt.ParallelChunksCtx(ctx, len(m.Indices)/3, func(lo, hi int) {
 			w := make([]float64, len(f.Prims))
+			near := keeps.Cursor()
 			for t := lo; t < hi; t++ {
 				if (t&63) == 0 && ctx.Err() != nil {
 					return
@@ -335,11 +352,13 @@ func (o *SculptOwnership) useFaces(ctx context.Context, sc *sceneclothedit1.Scen
 				if n <= 3 {
 					continue
 				}
-				sf := f.SurfaceField(sc.ShellTag(pi, first))
+				tag := sc.ShellTag(pi, first)
 				for i := 0; i <= n; i++ {
 					for j := 0; i+j <= n; j++ {
 						q := a.Add(ab.Scale(float32(i) / float32(n))).Add(ac.Scale(float32(j) / float32(n)))
-						sf.ShapeBlend(float64(q.X), float64(q.Y), float64(q.Z), w)
+						x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
+						sf, keep := near.At(tag, x, y, z)
+						sf.BlendOf(keep, x, y, z, 0, w, nil, scenesculpt.BlendShape)
 						for _, k := range idle {
 							if w[k] > 0 && !found[k].Load() {
 								found[k].Store(true)

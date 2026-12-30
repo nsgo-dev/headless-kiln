@@ -165,6 +165,7 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 
 // coplanarOverlaps returns every pair of parts with coplanar overlapping triangles, ordered by part.
 func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []coplanarHit {
+	tris = trisNearOtherParts(parts, tris, tol)
 	bt := make([]cadcore.BVHTri, len(tris))
 	for i, t := range tris {
 		bb := cadcore.EmptyBBox()
@@ -221,6 +222,80 @@ func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []c
 		out = append(out, *h)
 	}
 	slices.SortFunc(out, func(x, y coplanarHit) int { return cmp.Or(cmp.Compare(x.a, y.a), cmp.Compare(x.b, y.b)) })
+	return out
+}
+
+const (
+	// partGridSide is how many cells trisNearOtherParts lays along the longest side of the geometry, and partGridMin how many triangles make the grid worth filling.
+	partGridSide = 160
+	partGridMin  = 4096
+	// partGridReach is the most cells one triangle may cover: a surface of small triangles, such as a sculpt's, keeps far below it, and geometry with larger ones is searched whole.
+	partGridReach = 4096
+)
+
+// trisNearOtherParts returns, in order, the triangles whose box, grown by tol, shares a cell of a grid over the geometry with another part's, the only ones that can overlap another part. A sculpt's millions of small triangles meet another part's along narrow seams alone, so the BVH need not hold them all.
+func trisNearOtherParts(parts []coplanarPart, tris []coplanarTri, tol float64) []coplanarTri {
+	if len(tris) < partGridMin || len(parts) >= math.MaxInt16 {
+		return tris
+	}
+	bounds := cadcore.EmptyBBox()
+	for i := range tris {
+		for _, v := range tris[i].v {
+			bounds.Expand(v)
+		}
+	}
+	bounds.Min, bounds.Max = bounds.Min.Sub(cadcore.Vec3{X: tol, Y: tol, Z: tol}), bounds.Max.Add(cadcore.Vec3{X: tol, Y: tol, Z: tol})
+	size := bounds.Max.Sub(bounds.Min)
+	cell := max(size.X, size.Y, size.Z) / partGridSide
+	if !(cell > 0) || math.IsInf(cell, 0) {
+		return tris
+	}
+	n := [3]int{int(size.X/cell) + 1, int(size.Y/cell) + 1, int(size.Z/cell) + 1}
+	// owner is each cell's part plus one, 0 while empty and -1 once two parts reach it.
+	owner := make([]int16, n[0]*n[1]*n[2])
+	cells := func(t *coplanarTri) (lo, hi [3]int) {
+		at := func(v, base float64, c int) int { return min(max(int((v-base)/cell), 0), n[c]-1) }
+		a, b, c := t.v[0], t.v[1], t.v[2]
+		lo = [3]int{at(min(a.X, b.X, c.X)-tol, bounds.Min.X, 0), at(min(a.Y, b.Y, c.Y)-tol, bounds.Min.Y, 1), at(min(a.Z, b.Z, c.Z)-tol, bounds.Min.Z, 2)}
+		hi = [3]int{at(max(a.X, b.X, c.X)+tol, bounds.Min.X, 0), at(max(a.Y, b.Y, c.Y)+tol, bounds.Min.Y, 1), at(max(a.Z, b.Z, c.Z)+tol, bounds.Min.Z, 2)}
+		return lo, hi
+	}
+	for i := range tris {
+		lo, hi := cells(&tris[i])
+		if (hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1) > partGridReach {
+			return tris
+		}
+		id := int16(tris[i].part + 1)
+		for z := lo[2]; z <= hi[2]; z++ {
+			for y := lo[1]; y <= hi[1]; y++ {
+				row := owner[(z*n[1]+y)*n[0]:]
+				for x := lo[0]; x <= hi[0]; x++ {
+					if row[x] == 0 {
+						row[x] = id
+					} else if row[x] != id {
+						row[x] = -1
+					}
+				}
+			}
+		}
+	}
+	shared := func(t *coplanarTri) bool {
+		lo, hi := cells(t)
+		for z := lo[2]; z <= hi[2]; z++ {
+			for y := lo[1]; y <= hi[1]; y++ {
+				if slices.Contains(owner[(z*n[1]+y)*n[0]+lo[0]:(z*n[1]+y)*n[0]+hi[0]+1], -1) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	var out []coplanarTri
+	for i := range tris {
+		if shared(&tris[i]) {
+			out = append(out, tris[i])
+		}
+	}
 	return out
 }
 
