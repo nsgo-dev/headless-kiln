@@ -3824,7 +3824,7 @@ An edges file is JSON, an array of edges or an object with an `edges` array, or 
 ```
 
 - A list without an angle mode cuts only at its sources. Charts that are still closed or ring-shaped are then opened as usual, so a sphere with no seams still unwraps.
-- `smart` keeps its own angle clustering and reads only `material`, `vgroup`, `edges` and `keep`. Follow Active Quads does not grow a quad grid across a seam. Other projections reject the explicit sources.
+- `smart` groups triangles that face within `-angle-limit` of one direction, lays each group flat along it, or face by face where that would fold it over itself, and packs the charts by their outlines, so no two triangles share texels. It reads only `material`, `vgroup`, `edges` and `keep`. Follow Active Quads does not grow a quad grid across a seam. Other projections reject the explicit sources.
 - A vertex group that no unwrapped part has, and an edges entry that matches no connected pair of vertices, are usage errors, so a mistyped seam never goes missing silently. `-json` reports the explicit cuts as `seamEdges`.
 
 ### Edge creases, bevel weights and sharp edges

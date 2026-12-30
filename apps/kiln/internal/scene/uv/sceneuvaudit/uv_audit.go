@@ -68,12 +68,15 @@ func RasterizeUVTriStretch(stretchMax []float32, stretchHit []bool, size int, x0
 	}
 }
 
+// RasterizeUVTri counts the pixels whose centres the triangle covers in objHits and totalHits. A centre on a side two triangles share belongs to one of them, so triangles side by side never count as overlapping.
 func RasterizeUVTri(objHits, totalHits []uint16, size int, x0, y0, x1, y1, x2, y2 float64) {
 	area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
 	if math.Abs(area) < 1e-6 {
 		return
 	}
-	invA := 1.0 / area
+	if area < 0 {
+		x1, y1, x2, y2 = x2, y2, x1, y1
+	}
 	minX := max(0, int(math.Floor(min(x0, min(x1, x2)))))
 	maxX := min(size-1, int(math.Ceil(max(x0, max(x1, x2)))))
 	minY := max(0, int(math.Floor(min(y0, min(y1, y2)))))
@@ -86,10 +89,7 @@ func RasterizeUVTri(objHits, totalHits []uint16, size int, x0, y0, x1, y1, x2, y
 		row := y * size
 		for x := minX; x <= maxX; x++ {
 			px := float64(x) + 0.5
-			w0 := ((x1-px)*(y2-py) - (y1-py)*(x2-px)) * invA
-			w1 := ((x2-px)*(y0-py) - (y2-py)*(x0-px)) * invA
-			w2 := 1 - w0 - w1
-			if w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4 {
+			if leftOf(x0, y0, x1, y1, px, py) && leftOf(x1, y1, x2, y2, px, py) && leftOf(x2, y2, x0, y0, px, py) {
 				idx := row + x
 				if objHits[idx] < math.MaxUint16 {
 					objHits[idx]++
@@ -100,6 +100,15 @@ func RasterizeUVTri(objHits, totalHits []uint16, size int, x0, y0, x1, y1, x2, y
 			}
 		}
 	}
+}
+
+// leftOf reports whether (px, py) is left of the line from (ax, ay) to (bx, by), a point on it being left of just one of its two directions. It computes both directions alike, so rounding cannot put a point on both sides or on neither.
+func leftOf(ax, ay, bx, by, px, py float64) bool {
+	back := ax > bx || ax == bx && ay > by
+	if back {
+		ax, ay, bx, by = bx, by, ax, ay
+	}
+	return ((bx-ax)*(py-ay)-(by-ay)*(px-ax) >= 0) != back
 }
 
 func DrawUVLine(img *image.RGBA, size int, x0, y0, x1, y1 float64, col color.RGBA) {
