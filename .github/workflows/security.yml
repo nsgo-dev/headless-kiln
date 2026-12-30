@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   govulncheck:
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'blacksmith-2vcpu-ubuntu-2604' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

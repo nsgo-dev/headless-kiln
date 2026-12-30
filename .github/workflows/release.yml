@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 10
     permissions:
       contents: read
@@ -91,7 +91,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.version != ''
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 60
     strategy:
       fail-fast: true
@@ -152,7 +152,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: needs.plan.outputs.version != '' && !inputs.dry_run
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     permissions:
       # Push the tags, publish the release and commit the fragment removal to main.

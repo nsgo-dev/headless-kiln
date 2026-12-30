@@ -22,7 +22,7 @@ jobs:
   # Fast checks that need no build: a malformed changelog.d fragment would otherwise only fail the weekly Release run, after the pull request that added it merged.
   lint:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'blacksmith-2vcpu-ubuntu-2604' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,8 +53,8 @@ jobs:
 
   scope:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to ubuntu-latest.
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to blacksmith-2vcpu-ubuntu-2604.
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'blacksmith-2vcpu-ubuntu-2604' }}
     timeout-minutes: 10
     outputs:
       legs: ${{ steps.scope.outputs.legs }}
@@ -74,10 +74,10 @@ jobs:
           FULL_DESKTOP: ${{ vars.NSGO_PR_FULL_DESKTOP_TESTS }}
         run: |
           leg() { jq -cn --arg os "$1" --arg packages "$2" '{os: $os, packages: $packages}'; }
-          legs=$(leg ubuntu-latest ./...)
+          legs=$(leg blacksmith-2vcpu-ubuntu-2604 ./...)
           if [ "$EVENT" != pull_request ]; then
             # main tests everything on all three; its macOS leg is a leg of the test job.
-            legs+=$(leg macos-latest ./...; leg windows-latest ./...)
+            legs+=$(leg blacksmith-6vcpu-macos-latest ./...; leg blacksmith-4vcpu-windows-2025 ./...)
           else
             macos=./... macos_preview=true windows=./... arm64=./...
             # A failure, such as a merge commit without its parent, keeps every leg.
@@ -91,8 +91,8 @@ jobs:
             else
               echo "::warning::desktop-scope.sh failed; running every leg"
             fi
-            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows"); fi
-            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64"); fi
+            if [ -n "$windows" ]; then legs+=$(leg blacksmith-4vcpu-windows-2025 "$windows"); fi
+            if [ -n "$arm64" ]; then legs+=$(leg blacksmith-2vcpu-ubuntu-2404-arm "$arm64"); fi
             {
               echo "macos=$macos"
               echo "macos_preview=$macos_preview"
@@ -115,10 +115,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.legs) }}
     # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
+    runs-on: ${{ matrix.os == 'blacksmith-2vcpu-ubuntu-2604' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'blacksmith-4vcpu-windows-2025' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
     # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. Even with the build cache of a recent main run its test step took 24 to 44 minutes in the last week of 2026, depending on the machine, and once ran into a cap of 45. The cap sits on the vet and test steps rather than the job: a step that times out still lets the cache save run, so a cold macOS cache (vet alone takes over 70 minutes from scratch) fills over a few runs instead of never being saved. The job cap only backs them up.
     # Linux and Windows had the 6-hour default, which a hung run would hold a shared runner for. Over 159 runs on 2026-12-19 their legs took at most 35 (Linux) and 55 (Windows) minutes, vet at most 10 and the test step at most 32 on either; their caps, 30 for vet, 60 for the tests and 120 for the job, leave about twice that for a partly cold cache and the Windows cache save.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 150 || 120 }}
+    timeout-minutes: ${{ matrix.os == 'blacksmith-6vcpu-macos-latest' && 150 || 120 }}
     defaults:
       run:
         working-directory: apps/kiln
@@ -145,7 +145,7 @@ jobs:
             echo "start=$(date +%s)"
           } >> "$GITHUB_OUTPUT"
       # main has no arm64 Linux leg to save a cache from.
-      - if: matrix.os != 'ubuntu-24.04-arm'
+      - if: matrix.os != 'blacksmith-2vcpu-ubuntu-2404-arm'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -156,19 +156,19 @@ jobs:
             go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
             go-${{ runner.os }}-
       - name: Tidy
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'blacksmith-2vcpu-ubuntu-2604'
         working-directory: apps
         run: |
           for m in kiln preview; do
             (cd "$m" && go mod tidy -diff) || { echo "::error file=apps/$m/go.mod::run go mod tidy in apps/$m"; exit 1; }
           done
-      # The arm64 leg only checks output; vet finds nothing there that it does not find on ubuntu-latest.
+      # The arm64 leg only checks output; vet finds nothing there that it does not find on blacksmith-2vcpu-ubuntu-2604.
       - name: Vet
-        if: matrix.os != 'ubuntu-24.04-arm'
+        if: matrix.os != 'blacksmith-2vcpu-ubuntu-2404-arm'
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
         run: go vet ./...
       - name: Build
-        if: matrix.os == 'windows-latest' && matrix.packages != './...'
+        if: matrix.os == 'blacksmith-4vcpu-windows-2025' && matrix.packages != './...'
         timeout-minutes: 30
         run: go build ./...
       - name: Test
@@ -186,7 +186,7 @@ jobs:
           exit "$rc"
       # The desktop viewer the Release workflow ships beside kiln; it builds on apps/kiln through a replace directive, so with the kiln packages cached it takes a minute or two.
       - name: Preview
-        if: matrix.os != 'ubuntu-24.04-arm'
+        if: matrix.os != 'blacksmith-2vcpu-ubuntu-2404-arm'
         timeout-minutes: 20
         working-directory: apps/preview
         # bash stops at a failing vet; Windows' default pwsh would only report the last command's exit code.
@@ -237,12 +237,12 @@ jobs:
             ${{ steps.go-env.outputs.mod }}
           key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
 
-  # A pull request's macOS leg. NSGO_MACOS_RUNNER=getmac-tahoe moves it to GetMac, whose minutes are limited each month and whose new jobs only queue once they run out; unset it to go back to macos-latest. It therefore starts only after every other leg passes, so a pull request that fails on Linux or is pushed again meanwhile spends none, and tests only the per-system packages and the ones whose change reached macOS-specific code. The whole suite runs on macOS for every push to main, on GitHub's runners, where it takes no longer than the Windows leg beside it.
+  # A pull request's macOS leg. NSGO_MACOS_RUNNER=getmac-tahoe moves it to GetMac, whose minutes are limited each month and whose new jobs only queue once they run out; unset it to go back to blacksmith-6vcpu-macos-latest. It therefore starts only after every other leg passes, so a pull request that fails on Linux or is pushed again meanwhile spends none, and tests only the per-system packages and the ones whose change reached macOS-specific code. The whole suite runs on macOS for every push to main, where it takes no longer than the Windows leg beside it.
   macos:
-    name: test (macos-latest)
+    name: test (blacksmith-6vcpu-macos-latest)
     needs: [scope, test]
     if: ${{ github.event_name == 'pull_request' && needs.scope.outputs.macos != '' }}
-    runs-on: ${{ vars.NSGO_MACOS_RUNNER || 'macos-latest' }}
+    runs-on: ${{ vars.NSGO_MACOS_RUNNER || 'blacksmith-6vcpu-macos-latest' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -272,7 +272,7 @@ jobs:
           restore-keys: |
             go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
             go-${{ runner.os }}-
-      # No vet: no file builds only on macOS, so ubuntu-latest vets every file this leg compiles.
+      # No vet: no file builds only on macOS, so blacksmith-2vcpu-ubuntu-2604 vets every file this leg compiles.
       - name: Test
         id: test
         timeout-minutes: 30
@@ -293,7 +293,7 @@ jobs:
         if: failure() && steps.test.outputs.finished == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: golden-mismatches-macos-latest
+          name: golden-mismatches-blacksmith-6vcpu-macos-latest
           path: |
             apps/kiln/**/*.got.png
             apps/kiln/**/*.diff.png
