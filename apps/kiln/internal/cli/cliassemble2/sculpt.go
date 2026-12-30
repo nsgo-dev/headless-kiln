@@ -135,6 +135,10 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
+		var cache *clicore.BuildCache
+		if !a.ForCache {
+			cache = clicore.OpenDefaultBuildCache(fs, inPath, "sculpt", out, vars)
+		}
 		raw, err := os.ReadFile(inPath)
 		if err != nil {
 			return err
@@ -272,6 +276,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintln(a.Stdout, doc.Legend)
 			}
 		}
+		cache.Store(out, doc.Diagnostics)
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
 }

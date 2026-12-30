@@ -37,7 +37,7 @@ var BuildCacheDir = func() string {
 }
 
 // noCacheUsage is the help of -no-cache.
-const NoCacheUsage = "build a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary"
+const NoCacheUsage = "build a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary"
 
 // buildCacheEntry is what the cache keeps beside a built .glb: the build's own diagnostics.
 type BuildCacheEntry struct {
@@ -48,6 +48,9 @@ type BuildCacheEntry struct {
 // buildCache is the cache slot of one model build: the files of the entry under dir named by key.
 type BuildCache struct {
 	dir, Key string `json:"-" yaml:"-" xml:"-"`
+	// path, kind and args are what the slot was opened for, so store can see whether the files changed since.
+	path, kind string
+	args       []string
 }
 
 // openBuildCache returns the slot of building the model file at path, of kind, with the flags args, or nil when the cache is off or the key cannot be made. The key covers the kiln binary, GOARCH, the path, the flags, and the bytes of the file and of every file it references, followed through YAML, glTF, OBJ and MTL files, as well as which referenced files are missing.
@@ -95,7 +98,7 @@ func OpenBuildCache(path, kind string, args []string) *BuildCache {
 		write(p)
 		write(deps[p])
 	}
-	return &BuildCache{dir: dir, Key: hex.EncodeToString(h.Sum(nil))}
+	return &BuildCache{dir: dir, Key: hex.EncodeToString(h.Sum(nil)), path: path, kind: kind, args: args}
 }
 
 // lookup returns the cached .glb and its build's diagnostics, marking the entry used, or nil when the slot holds none.
@@ -122,9 +125,9 @@ func (c *BuildCache) Lookup() ([]byte, []diag.Diagnostic, bool) {
 	return glb, e.Diagnostics, true
 }
 
-// store keeps the .glb built at glbFile and its build's diagnostics ds, then trims the cache to its size bound. A cache that cannot be written is skipped: the build is still good.
+// store keeps the .glb built at glbFile and its build's diagnostics ds, then trims the cache to its size bound. A build whose files changed while it ran is not kept, since it may hold the new content under the old content's key, and a cache that cannot be written is skipped: the build is still good.
 func (c *BuildCache) Store(glbFile string, ds []diag.Diagnostic) {
-	if c == nil {
+	if c == nil || !c.current() {
 		return
 	}
 	glb, err := os.ReadFile(glbFile)
@@ -144,6 +147,12 @@ func (c *BuildCache) Store(glbFile string, ds []diag.Diagnostic) {
 		return
 	}
 	pruneBuildCache(c.dir, buildCacheMaxBytes)
+}
+
+// current reports whether the files the slot was opened for are still what they were.
+func (c *BuildCache) current() bool {
+	now := OpenBuildCache(c.path, c.kind, c.args)
+	return now != nil && now.Key == c.Key
 }
 
 func (c *BuildCache) paths() (glb, meta string) {

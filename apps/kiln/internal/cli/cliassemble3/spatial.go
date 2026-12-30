@@ -1,6 +1,7 @@
 package cliassemble3
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -102,6 +103,29 @@ func budgetScene(path string, sc *sceneclothedit1.Scene, vars clicore.ModelVars)
 		return cliassemble2.LoadModelGLB(path, vars)
 	}
 	return sc, nil, "", nil
+}
+
+// cachedReport runs run, the command name on the model file at path, or writes what an earlier run of it wrote when the file, every file it refers to and the flags are the same. Only a run without errors is kept, and only of a file kiln has to build.
+func cachedReport(a *cliassemble2.App, fs *flag.FlagSet, name, path string, asJSON bool, vars clicore.ModelVars, run func(a *cliassemble2.App) error) error {
+	kind, _ := cliassemble2.ModelBuilder(path)
+	if kind == "" || a.OnResult != nil {
+		return run(a)
+	}
+	cache := clicore.OpenReportCache(fs, name, path, asJSON, vars)
+	if stdout, stderr, ok := cache.LookupReport(); ok {
+		_, err := a.Stdout.Write(stdout)
+		_, eerr := a.Stderr.Write(stderr)
+		return errors.Join(err, eerr)
+	}
+	var stdout, stderr bytes.Buffer
+	sub := *a
+	sub.Stdout, sub.Stderr = io.MultiWriter(a.Stdout, &stdout), io.MultiWriter(a.Stderr, &stderr)
+	if err := run(&sub); err != nil {
+		return err
+	}
+	// A later run that writes this report again did take its build from the cache.
+	cache.StoreReport(bytes.Replace(stdout.Bytes(), []byte(`"buildCache": "miss"`), []byte(`"buildCache": "hit"`), 1), stderr.Bytes())
+	return nil
 }
 
 // inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.

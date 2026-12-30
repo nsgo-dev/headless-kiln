@@ -47,6 +47,8 @@ type App struct {
 	Generator string `json:"-" yaml:"-" xml:"-"`
 	// OnResult, when set, sees the result of every document Finish and FinishReport end a command with, as -report collects a command's diagnostics.
 	OnResult func(r *clikit.Result) `json:"-" yaml:"-" xml:"-"`
+	// ForCache is set on the app LoadModelGLB runs a build command with: it keeps the build in the cache itself, when it may.
+	ForCache bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // command is one subcommand of kiln.
