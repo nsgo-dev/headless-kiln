@@ -45,6 +45,9 @@ type SoftBodyResult struct {
 	Fields       []scenesculpt.ForceField          `json:"fields,omitempty"`
 }
 
+// softBodyVolumeWarn is the share of its volume a closed body must keep not to be reported as collapsed.
+const softBodyVolumeWarn = 0.9
+
 func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	o := authormorph.DefaultSoftBodyOptions()
 	var (
@@ -61,7 +64,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&o.Frames, "frames", 0, fmt.Sprintf("baked `frames` (0 covers the clip, or %d for a static model; max %d)", authormorph.DefaultSoftBodyStaticFrames, authormorph.MaxClothBakeFrames))
 	fs.IntVar(&o.FPS, "fps", o.FPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS))
 	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("fixed solver `steps` per frame (1-%d)", authormorph.MaxSoftBodySubsteps))
-	fs.Float64Var(&o.Goal, "goal", o.Goal, "uniform goal `weight` in [0, 1]; 1 follows the input exactly, 0 is free")
+	fs.Float64Var(&o.Goal, "goal", o.Goal, "uniform goal `weight` in [0, 1]; 1 follows the input exactly, 0 is free, and a closed mesh holds its volume by itself where the goal is too weak to")
 	fs.Float64Var(&o.GoalMin, "goal-min", o.GoalMin, "goal `weight` that a painted or gradient weight of 0 maps to")
 	fs.Float64Var(&o.GoalMax, "goal-max", o.GoalMax, "goal `weight` that a painted or gradient weight of 1 maps to")
 	fs.Float64Var(&o.GoalStiffness, "goal-stiffness", o.GoalStiffness, "goal spring `stiffness` in [0, 1]")
@@ -205,6 +208,17 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		stats := res.Stats
 		doc.Stats = &stats
+		volume := ""
+		if stats.RestVolume > 0 {
+			volume = fmt.Sprintf(", volume %.4g -> %.4g m^3", stats.RestVolume, stats.FinalVolume)
+			if stats.FinalVolume < softBodyVolumeWarn*stats.RestVolume {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning, Code: diag.CodeSoftBodyCollapsed, Stage: diag.StageBake, File: inPath,
+					Message: fmt.Sprintf("the body ends with %.0f%% of its volume", 100*stats.FinalVolume/stats.RestVolume),
+					Fix:     "raise -goal, -push or -substeps, or use -goal 0, which holds the volume of a closed mesh",
+				})
+			}
+		}
 		doc.File = glbPath
 		doc.Bytes = len(res.GLB)
 
@@ -216,8 +230,8 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				return err
 			}
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-				fmt.Fprintf(w, "softbody: wrote %s (%d bytes, %d morph targets @ %d fps, %d points, %d pinned, goal %s, max deviation %.3f m)\n",
-					glbPath, len(res.GLB), stats.MorphTargets, stats.FPS, stats.Particles, stats.PinnedParticles, stats.Goal, stats.MaxGoalDeviation)
+				fmt.Fprintf(w, "softbody: wrote %s (%d bytes, %d morph targets @ %d fps, %d points, %d pinned, goal %s, max deviation %.3f m%s)\n",
+					glbPath, len(res.GLB), stats.MorphTargets, stats.FPS, stats.Particles, stats.PinnedParticles, stats.Goal, stats.MaxGoalDeviation, volume)
 			})
 		}
 
@@ -250,8 +264,8 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		vat := *res.VATMetadata
 		doc.VAT = &vat
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-			fmt.Fprintf(w, "softbody: wrote VAT bundle to %s (%d verts, %d frames @ %d fps, %dx%d 16-bit, goal %s)\n",
-				bundleDir, stats.Vertices, stats.Frames, stats.FPS, vat.TexWidth, vat.TexHeight, stats.Goal)
+			fmt.Fprintf(w, "softbody: wrote VAT bundle to %s (%d verts, %d frames @ %d fps, %dx%d 16-bit, goal %s%s)\n",
+				bundleDir, stats.Vertices, stats.Frames, stats.FPS, vat.TexWidth, vat.TexHeight, stats.Goal, volume)
 		})
 	}
 }
