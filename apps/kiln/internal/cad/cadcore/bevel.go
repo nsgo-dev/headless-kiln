@@ -404,6 +404,21 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		return m.Verts[v].Add(inward.Scale(effWidth))
 	}
 
+	// Finishing gives a bevel between two materials that of which the part has less, a boss's or a bore's rather than the body's, all the way round, and a corner that of most of the bevels that meet at it.
+	area := map[string]float64{}
+	if opts.only != nil {
+		for fi, f := range m.Faces {
+			area[f.Material] += m.FaceNormalArea(f.Verts).Dot(faceNorm[fi])
+		}
+	}
+	edgeMaterial := func(e EdgeKey) string {
+		a, b := m.Faces[heFace[halfEdge{e.A, e.B}]].Material, m.Faces[heFace[halfEdge{e.B, e.A}]].Material
+		if a == "" || b != "" && opts.only != nil && (area[b] < area[a] || area[b] == area[a] && b < a) {
+			return b
+		}
+		return a
+	}
+
 	// Process every vertex v that has at least 1 selected incident edge.
 	for v := range m.Verts {
 		k := vertSelCount[v]
@@ -419,6 +434,19 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 
 		// Determine primary material for corner patches at v.
 		patchMat := m.Faces[fan[0].face].Material
+		if opts.only != nil {
+			most, count := 0, map[string]int{}
+			for _, it := range fan {
+				if !isSel[it.edgeNext] {
+					continue
+				}
+				mat := edgeMaterial(it.edgeNext)
+				count[mat]++
+				if n := count[mat]; n > most || n == most && (area[mat] < area[patchMat] || area[mat] == area[patchMat] && mat < patchMat) {
+					most, patchMat = n, mat
+				}
+			}
+		}
 
 		// Case A: k == 1 (dead-end of a single selected edge).
 		if k == 1 && (!merged || deg == 3) {
@@ -805,8 +833,8 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 	// Emit bevel ribbon quads along every selected edge.
 	for _, ek := range selEdges {
 		// Find the two incident faces: fL has half-edge (ek.A -> ek.B), fR has (ek.B -> ek.A).
-		fL, okL := heFace[halfEdge{ek.A, ek.B}]
-		fR, okR := heFace[halfEdge{ek.B, ek.A}]
+		_, okL := heFace[halfEdge{ek.A, ek.B}]
+		_, okR := heFace[halfEdge{ek.B, ek.A}]
 		if !okL || !okR {
 			continue
 		}
@@ -845,10 +873,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			return out
 		}
 
-		mat := m.Faces[fL].Material
-		if mat == "" {
-			mat = m.Faces[fR].Material
-		}
+		mat := edgeMaterial(ek)
 		isSmooth := segs >= 2
 		for i := range segs {
 			// fL has profA[0] -> profB[0], so quad must have profB[0] -> profA[0]:

@@ -45,7 +45,15 @@ func finishCases(t *testing.T) map[string]*PolyMesh {
 	hole.Transform(Mat4RotateX(math.Pi / 2))
 	pin = must(Boolean(pin, hole, BoolSubtract))
 	pin = must(Boolean(pin, moved(must(Sphere(6, 24, 16)), 0, 33, 0), BoolSubtract))
+	// A tray whose walls an op rounded and hollowed, its rims running round the bevels' facets.
+	tray := must(Box(80, 30, 50))
+	tray, _, err := Bevel(tray, BevelOptions{Edges: EdgeSelector{Kind: "vertical"}, Width: 9, Segments: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tray = must(Boolean(tray, moved(must(Box(60, 30, 30)), 0, 5, 0), BoolSubtract))
 	return map[string]*PolyMesh{
+		"tray":    tray,
 		"joint":   joint,
 		"rook":    rook,
 		"pin":     pin,
@@ -140,6 +148,43 @@ func TestFinishedNormals(t *testing.T) {
 	}
 }
 
+// TestFinishMaterials checks that where a boss and a bore of a second material meet the body, every face of the bevel round them has that material, corners included.
+func TestFinishMaterials(t *testing.T) {
+	body, _ := Box(1, 1, 1)
+	boss, _ := Box(0.4, 0.4, 2)
+	bore, _ := Cylinder(0.3, 2, 24)
+	body.SetDefaultMaterial("red")
+	boss.SetDefaultMaterial("green")
+	bore.SetDefaultMaterial("green")
+	m, err := Boolean(body, bore, BoolSubtract)
+	if err == nil {
+		m, err = Boolean(m, boss, BoolUnion)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, res := Finish(m, 0.02, 1, 2)
+	if len(res.Skipped) > 0 {
+		t.Fatal(res)
+	}
+	n := 0
+	for fi, f := range out.Faces {
+		if f.Tag != finishTag {
+			continue
+		}
+		c := out.faceCentroid(fi)
+		boss := math.Max(math.Abs(c.X), math.Abs(c.Y)) < 0.25
+		bore := math.Hypot(c.X, c.Z) < 0.35
+		if want := map[bool]string{true: "green", false: "red"}[boss || bore]; f.Material != want {
+			t.Errorf("a bevel face at %v is %s", c, f.Material)
+		}
+		n++
+	}
+	if n == 0 {
+		t.Error("no bevels")
+	}
+}
+
 // TestFinishKeepsOwnBevels checks that an edge the part already bevels is left as it is.
 func TestFinishKeepsOwnBevels(t *testing.T) {
 	box, _ := Box(2, 2, 2)
@@ -147,8 +192,8 @@ func TestFinishKeepsOwnBevels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The top and bottom outlines have four long edges each, which end at the corners the bevels cut.
-	if out, res := Finish(own, 0.05, 1, 1); res.Edges != 8 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
-		t.Errorf("%+v, want 8 edges bevelled", res)
+	// The top and bottom outlines have four long edges and four across the corners the bevels cut; the bevels' own eight edges stay.
+	if out, res := Finish(own, 0.05, 1, 1); res.Edges != 16 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
+		t.Errorf("%+v, want 16 edges bevelled", res)
 	}
 }
