@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/subdiv"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -22,6 +23,8 @@ const (
 	DefaultSubdivLevels = 1
 	// MaxSubdivLevels is the maximum subdivision level count.
 	MaxSubdivLevels = 6
+	// maxSubdivTriangles is the most triangles a mesh is subdivided into, as many as Catmull-Clark makes at most.
+	maxSubdivTriangles = 2 * subdiv.MaxFaces
 	// DefaultSubdivCreaseAngleDeg is the default crease dihedral threshold in degrees (180 smooths all edges).
 	DefaultSubdivCreaseAngleDeg = 180.0
 
@@ -447,6 +450,16 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
 		rep.After = rep.Before
 		return rep, nil, nil
+	}
+
+	if opts.Scheme != SubdivCatmull {
+		each := 4.0
+		if opts.Scheme == SubdivPoke {
+			each = 3
+		}
+		if n := float64(len(sm.Tris)) * math.Pow(each, float64(opts.Levels)); n > maxSubdivTriangles {
+			return SubdivReport{}, nil, fmt.Errorf("subdiv: %d levels would make %.0f million triangles of these %d, over the %d million allowed; use fewer levels", opts.Levels, n/1e6, len(sm.Tris), maxSubdivTriangles/1000000)
+		}
 	}
 
 	// Detect initial sharp crease edges in positional topology so crease edges stay crisp across UV seams.

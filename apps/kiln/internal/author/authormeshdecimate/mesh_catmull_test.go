@@ -99,3 +99,16 @@ func TestSmoothNormalsMatchWeighted(t *testing.T) {
 		}
 	}
 }
+
+func TestSubdivRefusesHugeMeshes(t *testing.T) {
+	m := markCube()
+	idx := m.Indices
+	for len(m.Indices) < 3*20000 {
+		m.Indices = append(m.Indices, idx...)
+	}
+	for _, scheme := range []SubdivScheme{SubdivLoop, SubdivSimple, SubdivCatmull} {
+		if _, _, err := SubdivMesh(m, SubdivOptions{Scheme: scheme, Levels: 6, CreaseAngleDeg: 180}); err == nil {
+			t.Errorf("%s: no error for 80 million triangles", scheme)
+		}
+	}
+}
