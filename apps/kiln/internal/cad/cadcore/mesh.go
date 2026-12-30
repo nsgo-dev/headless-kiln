@@ -127,9 +127,10 @@ func (m *PolyMesh) Clone() *PolyMesh {
 		SharpEdges: make(map[EdgeKey]float64, len(m.SharpEdges)),
 		Finished:   m.Finished,
 	}
+	var corners cornerPool
 	for i, f := range m.Faces {
 		out.Faces[i] = Face{
-			Verts:    slices.Clone(f.Verts),
+			Verts:    corners.copyOf(f.Verts),
 			Tag:      f.Tag,
 			Material: f.Material,
 			Smooth:   f.Smooth,
@@ -250,16 +251,15 @@ const topoWeldEps = 1e-7
 // weldedVerts maps every vertex of m to the lowest-indexed vertex within topoWeldEps of it, scaled to m's size, so two vertices at one position count as one.
 func (m *PolyMesh) weldedVerts() []int {
 	w := newPointWelder(topoWeldEps / normScale(m.Bounds()))
-	firstOf := make(map[int]int, len(m.Verts))
+	w.reserve(len(m.Verts))
+	firstOf := make([]int, 0, len(m.Verts))
 	canon := make([]int, len(m.Verts))
 	for i, p := range m.Verts {
 		wi := w.Add(p)
-		if f, ok := firstOf[wi]; ok {
-			canon[i] = f
-		} else {
-			firstOf[wi] = i
-			canon[i] = i
+		if wi == len(firstOf) {
+			firstOf = append(firstOf, i)
 		}
+		canon[i] = firstOf[wi]
 	}
 	return canon
 }
@@ -270,9 +270,9 @@ func (m *PolyMesh) weldedVerts() []int {
 // first, so a mesh that only looks closed because two faces end on different
 // vertices at one point reports the open or non-manifold edges it really has.
 func (m *PolyMesh) CheckTopology() TopologyReport {
-	type halfEdge struct{ a, b int }
-	undirected := make(map[EdgeKey]int, len(m.Faces)*3)
-	directed := make(map[halfEdge]int, len(m.Faces)*4)
+	edges := newEdgeIndex(len(m.Verts), len(m.Faces)*3/2+16)
+	// ways counts the triangles that run along each edge from its lower vertex to its higher one and the other way.
+	ways := make([][2]int32, 0, len(m.Faces)*3/2+16)
 	canon := m.weldedVerts()
 
 	usedVerts := make([]bool, len(m.Verts))
@@ -301,11 +301,12 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 
 	var area, vol float64
 	triCount, eulerFaces := 0, 0
+	var one [1][3]int
 	for _, f := range m.Faces {
 		if len(f.Verts) < 3 {
 			continue
 		}
-		tris := m.TriangulateFace(f.Verts)
+		tris := m.faceTriangles(f.Verts, &one)
 		triCount += len(tris)
 		for _, t := range tris {
 			p0, p1, p2 := m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]
@@ -322,41 +323,48 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 				a, b := c[i], c[(i+1)%3]
 				usedVerts[a] = true
 				union(a, b)
-				undirected[MakeEdgeKey(a, b)]++
-				directed[halfEdge{a, b}]++
+				e := edges.add(a, b)
+				if e == len(ways) {
+					ways = append(ways, [2]int32{})
+				}
+				if a < b {
+					ways[e][0]++
+				} else {
+					ways[e][1]++
+				}
 			}
 		}
 	}
 
-	vCount := 0
-	roots := make(map[int]struct{})
+	vCount, shells := 0, 0
 	for i, u := range usedVerts {
 		if u {
 			vCount++
-			roots[find(i)] = struct{}{}
+			if find(i) == i {
+				shells++
+			}
 		}
 	}
 
 	boundary := 0
 	nonManifold := 0
 	orientErr := 0
-	for k, cnt := range undirected {
-		switch {
+	for _, w := range ways {
+		switch cnt := w[0] + w[1]; {
 		case cnt == 1:
 			boundary++
 		case cnt > 2:
 			nonManifold++
 		case cnt == 2:
 			// For consistent manifold orientation, each undirected edge must appear once as (A->B) and once as (B->A).
-			if directed[halfEdge{k.A, k.B}] != 1 || directed[halfEdge{k.B, k.A}] != 1 {
+			if w[0] != 1 {
 				orientErr++
 			}
 		}
 	}
 
-	eCount := len(undirected)
+	eCount := len(ways)
 	fCount := len(m.Faces)
-	shells := len(roots)
 	euler := vCount - eCount + eulerFaces
 	watertight := eulerFaces >= 4 && boundary == 0 && nonManifold == 0 && orientErr == 0
 	genus := 0
@@ -418,6 +426,39 @@ func (m *PolyMesh) FaceNormalArea(verts []int) Vec3 {
 		nz += (c.X - nxp.X) * (c.Y + nxp.Y)
 	}
 	return Vec3{nx, ny, nz}
+}
+
+// faceTriangles is TriangulateFace, but returns the one triangle of a triangular face in buf instead of allocating it.
+func (m *PolyMesh) faceTriangles(verts []int, buf *[1][3]int) [][3]int {
+	if len(verts) == 3 {
+		buf[0] = [3]int(verts)
+		return buf[:]
+	}
+	return m.TriangulateFace(verts)
+}
+
+// cornerPool hands out the vertex lists of faces from blocks that grow with the mesh, for meshes of so many faces that allocating each list would take longer than making the mesh.
+type cornerPool struct {
+	free  []int
+	block int
+}
+
+// take returns a list of n vertices with no room to grow, so that a face that does moves out of the block.
+func (p *cornerPool) take(n int) []int {
+	if len(p.free) < n {
+		p.block = min(max(24, 2*p.block), 12<<10)
+		p.free = make([]int, max(n, p.block))
+	}
+	vs := p.free[:n:n]
+	p.free = p.free[n:]
+	return vs
+}
+
+// copyOf returns a copy of vs from the pool.
+func (p *cornerPool) copyOf(vs []int) []int {
+	c := p.take(len(vs))
+	copy(c, vs)
+	return c
 }
 
 // triangulateFace deterministically triangulates a polygon face into vertex index triples.
@@ -813,27 +854,17 @@ func (m *PolyMesh) SingleShell() bool {
 		}
 		return x
 	}
-	// at[a] starts the chain of the edges whose lower vertex is a.
-	type edge struct {
-		b, face, next int32
-	}
-	at := make([]int32, len(m.Verts))
-	edges := make([]edge, 1, len(m.Faces)*3/2+1)
+	edges := newEdgeIndex(len(m.Verts), len(m.Faces)*3/2+16)
+	first := make([]int32, 0, len(m.Faces)*3/2+16)
 	shells := len(m.Faces)
 	for fi, f := range m.Faces {
 		for i, a := range f.Verts {
-			b := f.Verts[(i+1)%len(f.Verts)]
-			a, b := min(a, b), max(a, b)
-			e := at[a]
-			for e != 0 && edges[e].b != int32(b) {
-				e = edges[e].next
-			}
-			if e == 0 {
-				edges = append(edges, edge{int32(b), int32(fi), at[a]})
-				at[a] = int32(len(edges) - 1)
+			e := edges.add(a, f.Verts[(i+1)%len(f.Verts)])
+			if e == len(first) {
+				first = append(first, int32(fi))
 				continue
 			}
-			if p, q := find(int32(fi)), find(edges[e].face); p != q {
+			if p, q := find(int32(fi)), find(first[e]); p != q {
 				parent[max(p, q)] = min(p, q)
 				shells--
 			}

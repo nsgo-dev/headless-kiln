@@ -37,6 +37,9 @@ func (c *uvChart) at(p cadcore.Vec3) math3d.Vec2 {
 func uvCharts(verts [][3]float64, tris [][3]int32, uvs [][3]math3d.Vec2, hasUV []bool, diag float64) (charts []uvChart, of []int) {
 	vec := func(i int32) cadcore.Vec3 { return cadcore.Vec3{X: verts[i][0], Y: verts[i][1], Z: verts[i][2]} }
 	of = make([]int, len(tris))
+	if !slices.Contains(hasUV, true) {
+		return nil, of
+	}
 	normals := make([]cadcore.Vec3, len(tris))
 	areas := make([]float64, len(tris))
 	var order []int
