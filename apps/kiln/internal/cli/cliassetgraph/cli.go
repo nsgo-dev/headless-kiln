@@ -85,6 +85,10 @@ var verbCommands = map[string][]string{
 	"decimate":   {"meshdecimate"},
 	"unwrap-uv":  {"uv"},
 	"animate":    {"clip"},
+	"union":      {"boolean"},
+	"subtract":   {"boolean"},
+	"difference": {"boolean"},
+	"intersect":  {"boolean"},
 	"docs":       {"help", "spec"},
 	"format":     {"spec"},
 }

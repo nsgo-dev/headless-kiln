@@ -32,7 +32,7 @@ func init() {
 		"backend gpu":                           {flags: []string{"device"}},
 		"angle azimuth yaw rotation rotate rot": {flags: []string{"orbit"}, note: "azimuth,elevation in degrees, such as -orbit 30,15"},
 		"pitch":                                 {flags: []string{"elevation", "orbit"}},
-		"angles directions rotations":           {flags: []string{"dirs"}},
+		"angles directions rotations":           {flags: []string{"dirs", "views"}},
 		"camera-pos camera-position eye":        {flags: []string{"cam-pos"}, note: "x,y,z in metres"},
 		"zoom distance dist":                    {flags: []string{"fit", "orbit", "margin"}},
 		"lens focal":                            {flags: []string{"focal-length"}},
@@ -49,15 +49,18 @@ func init() {
 		"res":                                   {flags: []string{"resolution", "size"}},
 		"resolution":                            {flags: []string{"size"}, note: "pixels, such as -size 960x540"},
 		"voxel-size voxels":                     {flags: []string{"resolution"}, note: "samples along the longest side"},
-		"tris triangles faces max-tris polycount target-triangles count": {flags: []string{"target-tris"}},
-		"ratio simplify reduce factor":                                   {flags: []string{"decimate", "ratio"}, note: "the share of triangles to keep, such as 0.5"},
-		"smoothing smooth-iterations":                                    {flags: []string{"smooth"}},
-		"normals normalmap bake-normal bake-normals":                     {flags: []string{"normal-map"}},
-		"ao bake-ao":                     {flags: []string{"ao-map"}},
-		"texture-size tex-size map-size": {flags: []string{"color-texture", "texsize", "size"}},
-		"var define set":                 {flags: []string{"param"}, note: "name=value"},
-		"ext type file-format":           {flags: []string{"format"}},
-		"threads jobs":                   {flags: []string{"workers"}},
+		"tris triangles faces max-tris polycount target-triangles": {flags: []string{"target-tris"}},
+		"count":                                      {flags: []string{"target-tris", "frames"}},
+		"ratio simplify reduce factor":               {flags: []string{"decimate", "ratio"}, note: "the share of triangles to keep, such as 0.5"},
+		"smoothing smooth-iterations":                {flags: []string{"smooth"}},
+		"normals normalmap bake-normal bake-normals": {flags: []string{"normal-map"}},
+		"ao bake-ao":                                 {flags: []string{"ao-map"}},
+		"texture-size tex-size map-size":             {flags: []string{"color-texture", "texsize", "size"}},
+		"var define set":                             {flags: []string{"param"}, note: "name=value"},
+		"ext file-format":                            {flags: []string{"format"}},
+		"type kind":                                  {flags: []string{"format", "template", "preset", "style"}},
+		"subdivision subdivisions subdiv subsurf":    {flags: []string{"subdivide", "levels"}},
+		"threads jobs":                               {flags: []string{"workers"}},
 	} {
 		for name := range strings.FieldsSeq(names) {
 			foreignFlags[name] = f
@@ -81,24 +84,42 @@ func foreignFlagHint(fs *flag.FlagSet, old string) *RenamedFlagError {
 		}
 		return e
 	}
-	if fs.Lookup("o") == nil {
-		return nil
-	}
 	switch old {
-	case "format", "ext", "type", "file-format":
-		return &RenamedFlagError{Old: old, New: "o", Hint: "the ending of -o chooses the format, such as -o model.fbx"}
-	case "f", "force", "y", "yes", "overwrite":
-		return &RenamedFlagError{Old: old, Hint: "kiln overwrites -o without asking, so leave -" + old + " out"}
 	case "v", "verbose", "debug":
 		return &RenamedFlagError{Old: old, Hint: "-full prints every finding"}
 	case "q", "quiet", "silent":
 		return &RenamedFlagError{Old: old, Hint: "kiln prints only results and findings, so leave -" + old + " out"}
-	case "scale":
-		return &RenamedFlagError{Old: old, Hint: "kiln pivot resizes a model: kiln pivot in.glb -scale 2 -o out.glb"}
 	case "i", "input", "in", "file":
 		return &RenamedFlagError{Old: old, Hint: "the input file is an argument without a flag"}
 	}
+	o := fs.Lookup("o")
+	if o == nil {
+		return nil
+	}
+	switch old {
+	case "format", "ext", "type", "file-format":
+		// Where -o takes one kind of file its ending chooses nothing, and -type asks for something else.
+		if old == "type" && !severalFormats(o.Usage) {
+			return nil
+		}
+		return &RenamedFlagError{Old: old, New: "o", Hint: "the ending of -o chooses the format, such as -o model.fbx"}
+	case "f", "force", "y", "yes", "overwrite":
+		return &RenamedFlagError{Old: old, Hint: "kiln overwrites -o without asking, so leave -" + old + " out"}
+	case "scale":
+		return &RenamedFlagError{Old: old, Hint: "kiln pivot resizes a model: kiln pivot in.glb -scale 2 -o out.glb"}
+	}
 	return nil
+}
+
+// severalFormats reports whether the usage of -o names more than one model format.
+func severalFormats(usage string) bool {
+	n := 0
+	for _, ext := range modelExts {
+		if strings.Contains(usage, ext) {
+			n++
+		}
+	}
+	return n > 1
 }
 
 // authoringCommands maps the ending of an authoring file to the command that builds it.

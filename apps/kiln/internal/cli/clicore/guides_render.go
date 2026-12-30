@@ -122,7 +122,7 @@ var renderGuides = map[string]*clikit.Guide{
 		},
 		Common: []string{
 			"o", "clip: the model's own clip to bake, by name", "anim: the *.cutscene.yaml to bake",
-			"dirs", "size: cell size in pixels", "fps", "elevation: camera height angle in degrees",
+			"dirs: evenly spaced directions: 1, 2, 4, 8 or 16", "size: cell size in pixels", "fps", "elevation: camera height angle in degrees",
 			"projection: isometric or dimetric camera angle",
 			"pixel-art: shrink a larger render to hard pixels", "palette: with -pixel-art, a number of colours or a palette",
 			"trim: crop each frame to its opaque pixels", "studio: light it with a studio rig", "json",

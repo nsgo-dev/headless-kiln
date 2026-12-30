@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
@@ -126,6 +127,23 @@ func TestHelpSizes(t *testing.T) {
 	}
 }
 
+// TestClipOperationHelp holds what kiln clip <operation> -h names to the flags the operation takes, so none is left out unsaid.
+func TestClipOperationHelp(t *testing.T) {
+	for op, flags := range clispatial.ClipFlags {
+		_, _, help := clitest1.RunCapture(t, "clip", op, "-h")
+		if strings.Contains(help, "Examples:") {
+			t.Errorf("kiln clip %s -h is the help of every operation", op)
+			continue
+		}
+		named := strings.Fields(help)
+		for _, name := range append(slices.Clone(flags), clispatial.ClipCommon...) {
+			if !slices.Contains(named, "-"+name) {
+				t.Errorf("kiln clip %s -h does not name -%s", op, name)
+			}
+		}
+	}
+}
+
 // TestFullIsEveryCommands checks that no command or generator has a -full of its own, which the one every command takes would hide.
 func TestFullIsEveryCommands(t *testing.T) {
 	cmds := slices.Clone(cliassetgraph.Commands)
@@ -172,6 +190,10 @@ func TestSpecBrief(t *testing.T) {
 		{[]string{"sculpt", "detail"}, "Detail: "},
 		{[]string{"cad", "bevel"}, " bevel: edges:"},
 		{[]string{"cad", "rotDeg"}, "rotDeg:v3"},
+		// A key of an object is told from a section of its name: an object's camera is no 2D Camera and its material no AcousticMaterial.
+		{[]string{"scene", "camera"}, "Object has camera:Camera3D\nCamera3D: "},
+		{[]string{"scene", "material"}, "Object has material:s\n"},
+		{[]string{"scene", "tint"}, ", Object, ObjectOverride have tint:s\n"},
 	} {
 		if code, text, stderr := clitest1.RunCapture(t, append([]string{"spec"}, tc.args...)...); code != clicore.ExitOK || !strings.Contains(text, tc.want) || len(text) > 5000 {
 			t.Errorf("kiln spec %v: exit %d, %d bytes, lacks %q: %s%.300s", tc.args, code, len(text), tc.want, stderr, text)
@@ -179,6 +201,9 @@ func TestSpecBrief(t *testing.T) {
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "spec", "scene", "zebra"); code != clicore.ExitUsage || !strings.Contains(stderr, "its sections are ") {
 		t.Errorf("kiln spec scene zebra: exit %d, %s", code, stderr)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "spec", "scene", "ligth"); code != clicore.ExitUsage || !strings.Contains(stderr, "did you mean Light?") {
+		t.Errorf("kiln spec scene ligth: exit %d, %s", code, stderr)
 	}
 	if _, list, _ := clitest1.RunCapture(t, "spec"); len(list) > 2500 {
 		t.Errorf("kiln spec is %d bytes", len(list))
