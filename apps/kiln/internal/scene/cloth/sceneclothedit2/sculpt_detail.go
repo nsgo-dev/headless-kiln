@@ -14,6 +14,23 @@ func (f *SculptField) primDetail(cp *scenesculpt.CompiledPrim, d, x, y, z float6
 	return cp.Detail.Displace(d, x, y, z, f.NormalLayers)
 }
 
+// losesAbove is the distance above which an operand joined to the solid d by op over at most k leaves it exactly as it is: +Inf for an intersect, which such an operand changes.
+func losesAbove(d float64, op string, k float64) float64 {
+	switch op {
+	case "subtract":
+		d = -d
+	case "intersect":
+		return math.Inf(1)
+	}
+	d += scenesculpt.SminTerm(k)
+	return d + scenesculpt.SculptMargin(d)
+}
+
+// detailLoses reports whether the distance d stays above lose however far the detail c moves it, so evaluating c is wasted.
+func (f *SculptField) detailLoses(c *scenesculpt.CompiledDetail, d, lose float64) bool {
+	return c != nil && d-c.MaxReach(f.NormalLayers) > lose
+}
+
 // detailReach is how far primitive cp's detail can move its surface in the ball of radius r about (x, y, z) or, when it mirrors, about the reflected centre (mx, my, mz): the wider of the two, which widens the hard union of both halves' intervals.
 func (f *SculptField) detailReach(cp *scenesculpt.CompiledPrim, x, y, z, mx, my, mz, r float64) float64 {
 	if cp.Detail == nil || f.noDetail {

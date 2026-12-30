@@ -953,20 +953,23 @@ func (f *SculptField) GridCoord(c, i int) float64 {
 
 // primDistance is primitive i's signed distance at (x, y, z), joined with its reflection by a hard union when it mirrors, and whether the reflection was the nearer of the two.
 func (f *SculptField) PrimDistance(i int, x, y, z float64) (float64, bool) {
-	return f.primDistanceSegs(i, nil, x, y, z)
+	return f.primDistanceSegs(i, nil, math.Inf(1), x, y, z)
 }
 
 // primDistanceOf is primDistance's distance evaluating a tube over only the sub-segments segs lists (all of them when nil), as a region's sculptKeep gives them.
 func (f *SculptField) PrimDistanceOf(i int, segs []int32, x, y, z float64) float64 {
-	d, _ := f.primDistanceSegs(i, segs, x, y, z)
+	d, _ := f.primDistanceSegs(i, segs, math.Inf(1), x, y, z)
 	return d
 }
 
-// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil.
-func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (float64, bool) {
+// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance that is above lose whatever the primitive's detail does may leave the detail out.
+func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float64) (float64, bool) {
 	cp := &f.Prims[i]
 	dp := scenesculpt.EvalPrimSegs(cp, segs, x, y, z)
 	if cp.MirrorAxis == "" {
+		if f.detailLoses(cp.Detail, dp, lose) {
+			return dp, false
+		}
 		return f.primDetail(cp, dp, x, y, z), false
 	}
 	ax := scenesculpt.AxisIdx(cp.MirrorAxis)
@@ -976,7 +979,7 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (fl
 	dm := scenesculpt.EvalPrimSegs(cp, segs, m[0], m[1], m[2])
 	d := math.Min(dp, dm)
 	// The detail displaces the joined pair once, at the point folded onto the primitive's own side of the plane, so the reflection carries the reflected pattern and a primitive centred on the plane one continuous symmetric pattern; displacing each half before the union would keep only the higher of two patterns there, a surface that only rises.
-	if cp.Detail != nil && !f.noDetail {
+	if cp.Detail != nil && !f.noDetail && !f.detailLoses(cp.Detail, d, lose) {
 		q := [3]float64{x, y, z}
 		if (cp.Detail.Origin[ax] >= 0) != (q[ax] >= 0) {
 			q = m
@@ -1058,7 +1061,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 				px, py, pz = gdef.Inv(x, y, z)
 			}
 		}
-		dp, mir := f.primDistanceSegs(i, segs, px, py, pz)
+		dp, mir := f.primDistanceSegs(i, segs, math.Inf(1), px, py, pz)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}

@@ -85,6 +85,9 @@ type normalBaker struct {
 	m, w [16]float64
 }
 
+// bakeBrick is the side in voxels of the bricks a bake finds its keeps for. A bake reads the field many times around each texel, so it gains from smaller bricks, which keep fewer primitives, than the ones the mesh is extracted by; below 3 their number costs more memory than they save time.
+const bakeBrick = 3.0
+
 // bakeSurface is one surface's field and grid as a bake reads them: the brick keeps shared across rows, the brick side and reach, the gradient step and the search's step, all from the surface's own voxel, so a texel of a separate shell searches that shell's field alone, on its grid.
 type bakeSurface struct {
 	F     *sceneclothedit2.SculptField `json:"-" yaml:"-" xml:"-"`
@@ -100,7 +103,7 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 	finest := f.FinestDetail()
 	for tag := range 1 + len(f.Shells) {
 		sf := f.SurfaceField(int32(tag))
-		b.surf = append(b.surf, &bakeSurface{F: sf, side: scenesculpt.SculptBrick * sf.InternalVoxel, reach: (scenesculpt.SculptBrickReach*math.Sqrt(3) + 0.01) * sf.InternalVoxel, step: sf.InternalVoxel / 2, Eps: min(sf.InternalVoxel, finest) / 8})
+		b.surf = append(b.surf, &bakeSurface{F: sf, side: bakeBrick * sf.InternalVoxel, reach: (bakeBrick/2*math.Sqrt(3) + 0.01) * sf.InternalVoxel, step: sf.InternalVoxel / 2, Eps: min(sf.InternalVoxel, finest) / 8})
 	}
 	for i := range 16 {
 		b.m[i], b.w[i] = float64(inv[i]), float64(toWorld[i])
@@ -108,7 +111,7 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 	return b
 }
 
-// sampler evaluates one surface's field with the keep of the 8-voxel brick holding each point, which gives the whole field's value exactly there, remembering the last brick it used.
+// sampler evaluates one surface's field with the keep of the brick of bakeBrick voxels holding each point, which gives the whole field's value exactly there, remembering the last brick it used.
 type Sampler struct {
 	S    *bakeSurface `json:"-" yaml:"-" xml:"-"`
 	key  [3]int64

@@ -269,7 +269,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		view = strings.ToLower(strings.TrimSpace(view))
 		if view != "" {
 			if !scenecore6.ValidView(view) {
-				return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, got %q", view)
+				return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, or use -orbit az,el for any other angle; got %q", view)
 			}
 			if c.Camera != "" {
 				return clicore.Usagef("-view and -camera cannot be used together")

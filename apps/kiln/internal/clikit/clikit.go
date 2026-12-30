@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // Exit codes a command run returns.
@@ -866,7 +867,7 @@ var RemovedFlags = map[string]map[string]string{
 	},
 }
 
-// RenamedFlagError is an unknown flag the command takes under another name or dropped: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, one of RemovedFlags, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
+// RenamedFlagError is an unknown flag the command takes under another name or dropped: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, one of RemovedFlags, -width or -height on a command whose -size takes WxH (sizeFlagFor), or a name close to the command's own flags (nearFlags).
 type RenamedFlagError struct {
 	// New is empty for a flag of RemovedFlags.
 	Old, New string
@@ -885,7 +886,7 @@ func (e *RenamedFlagError) hint() string {
 	return "-" + e.Old + " is now -" + e.New
 }
 
-// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of fs's command in CommandRenamedFlags, or of RenamedFlags, whose new name fs defines, or in RemovedFlags, after adding the hint to the error the flag package wrote to fs's output.
+// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of fs's command in CommandRenamedFlags, or of RenamedFlags, whose new name fs defines, or in RemovedFlags, or close to flags fs defines, after adding the hint to the error the flag package wrote to fs's output.
 func renamedFlag(fs *flag.FlagSet, err error) error {
 	old, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -")
 	if !ok {
@@ -905,7 +906,9 @@ func renamedFlag(fs *flag.FlagSet, err error) error {
 	} else if why := RemovedFlags[cmd][old]; why != "" {
 		e = &RenamedFlagError{Old: old, Hint: "-" + old + " was removed: " + why}
 	} else if e = sizeFlagFor(fs, old); e == nil {
-		return err
+		if e = nearFlags(fs, old); e == nil {
+			return err
+		}
 	}
 	fmt.Fprintln(fs.Output(), e.hint())
 	return e
@@ -924,6 +927,50 @@ func sizeFlagFor(fs *flag.FlagSet, old string) *RenamedFlagError {
 		return nil
 	}
 	return &RenamedFlagError{Old: old, New: "size", Hint: "-" + old + ": this command takes -size WxH, such as -size 640x360"}
+}
+
+// foreignFlags maps names other tools and agents give a flag to kiln's, where no spelling leads from one to the other.
+var foreignFlags = map[string]string{
+	"cam-look-at":   "look-at",
+	"cam-target":    "look-at",
+	"camera-target": "look-at",
+	"lookat":        "look-at",
+}
+
+// maxNearFlags is the most flags nearFlags suggests.
+const maxNearFlags = 3
+
+// nearFlags suggests the flags of fs an unknown name may mean: the one foreignFlags gives, else the ones it is a small typo of, else the ones that share a word with it. It is nil when there are none, or too many share a word to tell.
+func nearFlags(fs *flag.FlagSet, old string) *RenamedFlagError {
+	var near, share []string
+	if name := foreignFlags[old]; name != "" && fs.Lookup(name) != nil {
+		near = []string{"-" + name}
+	} else {
+		words := strings.Split(old, "-")
+		fs.VisitAll(func(f *flag.Flag) {
+			if _, ok := formspec.Typo(old, f.Name); ok {
+				near = append(near, "-"+f.Name)
+			}
+			for _, w := range strings.Split(f.Name, "-") {
+				if len(w) > 2 && slices.Contains(words, w) {
+					share = append(share, "-"+f.Name)
+					break
+				}
+			}
+		})
+	}
+	if len(near) == 0 {
+		near = share
+	}
+	if len(near) == 0 || len(near) > maxNearFlags {
+		return nil
+	}
+	e := &RenamedFlagError{Old: old, Hint: "did you mean " + strings.Join(near, " or ") + "?"}
+	if len(near) == 1 {
+		// The usage error describes the one flag it names.
+		e.New = near[0][1:]
+	}
+	return e
 }
 
 // NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.

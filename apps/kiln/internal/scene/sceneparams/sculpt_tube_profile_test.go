@@ -469,3 +469,42 @@ func TestSculptTubeProfileKeysKept(t *testing.T) {
 		t.Errorf("neck radius %v, want the key's 0.004", thinnest)
 	}
 }
+
+// TestSculptTubeNearestSegment checks that a tube of any section, mitred, bent or gathered, is exactly as far as the nearest of its sub-segments, near it and away from it.
+func TestSculptTubeNearestSegment(t *testing.T) {
+	rng := rand.New(rand.NewPCG(4, 9))
+	for _, c := range []struct{ name, keys string }{
+		{"stadium", "up: [0, 0, 1]"},
+		{"lens", "up: [0, 0, 1]\n    section: lens\n    edge: 0.2"},
+		{"ellipse", "up: [0, 0, 1]\n    section: ellipse\n    edge: 0.3"},
+		{"crescent", "up: [0, 0, 1]\n    section: crescent\n    edge: 0.5"},
+		{"gather", "up: [0, 0, 1]\n    gather: {count: 5, depth: 0.004, flare: 0.002}"},
+	} {
+		f := compileSculptYAML(t, `version: 1
+resolution: 40
+primitives:
+  - shape: tube
+    points:
+      - {pos: [-0.4, 0, 0], radius: 0.02, width: 0.05}
+      - {pos: [-0.1, 0.3, 0.05], radius: 0.03, width: 0.09, twist: 0.5}
+      - {pos: [0.15, -0.1, 0.1], radius: 0.015, width: 0.03}
+      - {pos: [0.4, 0.2, 0], radius: 0.01, width: 0}
+    `+c.keys+"\n")
+		tube := f.Prims[0].Tube
+		for range 20000 {
+			s := &tube.Segs[rng.IntN(len(tube.Segs))]
+			spread := []float64{0.02, 0.1, 0.6}[rng.IntN(3)]
+			x, y, z := s.A[0]+spread*rng.NormFloat64(), s.A[1]+spread*rng.NormFloat64(), s.A[2]+spread*rng.NormFloat64()
+			want := math.Inf(1)
+			for j := range tube.Segs {
+				want = min(want, tube.Segs[j].Dist(x, y, z))
+			}
+			if tube.Gather != nil {
+				want = tube.Gather.Scale(want)
+			}
+			if got := tube.Eval(nil, x, y, z); got != want {
+				t.Fatalf("%s: the distance at (%v, %v, %v) is %v; the nearest sub-segment is at %v", c.name, x, y, z, got, want)
+			}
+		}
+	}
+}

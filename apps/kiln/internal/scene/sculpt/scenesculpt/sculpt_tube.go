@@ -74,6 +74,18 @@ type tubeChunk struct {
 	cosh float64
 }
 
+// tubeBall is the sphere of radius rad about c that holds a sub-segment's centre line, with pad the most its surface stands off the line and icosh the inverse of its cosh, both scaled as a tubeChunk's are.
+type tubeBall struct {
+	c               [3]float64
+	rad, pad, icosh float64
+}
+
+// loses reports whether the sub-segment is farther than d from (x, y, z), so it cannot be the nearest where another one is at d. It may miss that, and never says so wrongly.
+func (b *tubeBall) loses(x, y, z, d float64) bool {
+	reach := (d+SculptMargin(d)+b.pad)*b.icosh + b.rad
+	return reach > 0 && Sq(x-b.c[0])+Sq(y-b.c[1])+Sq(z-b.c[2]) > reach*reach
+}
+
 // compiledTube is a tube primitive divided into straight sub-segments, the field's only use of it: its distance is the hard minimum over them.
 type compiledTube struct {
 	Segs   []tubeSeg `json:"-" yaml:"-" xml:"-"`
@@ -86,6 +98,8 @@ type compiledTube struct {
 	Section uint8   `json:"-" yaml:"-" xml:"-"`
 	Edge    float64 `json:"-" yaml:"-" xml:"-"`
 	curl    float64
+	// balls bounds each sub-segment on its own, as chunks bounds runs of them.
+	balls []tubeBall
 	// all bounds every chunk: each chunk's sphere lies within all.rad of all.c, and all.pad is their largest pad.
 	all tubeChunk
 	// pointT is the fraction of the length at each control point, colors and chain the colour ramp and bone chain along the length (nil for none), and gather the waves folding a ribbon (sculpt_tube_gather.go).
@@ -177,11 +191,11 @@ func (s *tubeSeg) segDist(x, y, z float64) float64 {
 // interval bounds the sub-segment's distance over the ball of radius r about (x, y, z). The distance lies between the centre-line distance less the radius and half-width and the centre-line distance less the radius, whatever the twist, and the centre-line distance changes by at most 1 per metre. A mitred end reaches past its end of the centre line by up to its half-angle, so there the centre-line distance counts only times cosh (distSection).
 func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	seg := s.segDist(x, y, z)
-	lo = math.Max(0, seg-r)*s.cosh - (math.Max(s.Ra, s.Rb) + math.Max(s.Wa, s.Wb))
+	lo = max(0, seg-r)*s.cosh - (max(s.Ra, s.Rb) + max(s.Wa, s.Wb))
 	if s.sec != tubeStadium {
 		hi = s.sectionHi(x, y, z, r, seg)
 	} else {
-		hi = seg + r - math.Min(s.Ra, s.Rb)
+		hi = seg + r - min(s.Ra, s.Rb)
 	}
 	if s.g != nil {
 		// The gather moves the ribbon by up to its amplitude along its normal.
@@ -189,7 +203,7 @@ func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	}
 	if s.curl > 0 {
 		// The crescent's sheet lies within curl times the half-width of the flat one.
-		c := s.curl * math.Max(s.Wa, s.Wb)
+		c := s.curl * max(s.Wa, s.Wb)
 		lo, hi = (lo-c)*s.inv, (hi+c)*s.inv
 	}
 	return lo, hi
@@ -198,7 +212,7 @@ func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 // chunkLower is a lower bound of the distance of every sub-segment of c over the ball of radius r about (x, y, z).
 func (c *tubeChunk) Lower(x, y, z, r float64) float64 {
 	d := math.Sqrt(Sq(x-c.c[0]) + Sq(y-c.c[1]) + Sq(z-c.c[2]))
-	return math.Max(0, d-c.rad-r)*c.cosh - c.pad
+	return max(0, d-c.rad-r)*c.cosh - c.pad
 }
 
 // eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
@@ -215,6 +229,9 @@ func (t *compiledTube) evalWarped(segs []int32, x, y, z float64) float64 {
 	if segs != nil {
 		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
 		for _, j := range segs {
+			if t.balls[j].loses(x, y, z, d) {
+				continue
+			}
 			if v := t.Segs[j].Dist(x, y, z); v < d {
 				d = v
 			}
@@ -227,6 +244,9 @@ func (t *compiledTube) evalWarped(segs []int32, x, y, z float64) float64 {
 			continue
 		}
 		for j := c.from; j < c.to; j++ {
+			if t.balls[j].loses(x, y, z, d) {
+				continue
+			}
 			if v := t.Segs[j].Dist(x, y, z); v < d {
 				d = v
 			}
@@ -676,8 +696,20 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 	return t, nil
 }
 
-// rebuildBounds builds the per-chunk and overall bounding spheres from t.segs.
+// rebuildBounds builds the bounding spheres of each sub-segment, each chunk and the whole tube from t.segs.
 func (t *compiledTube) rebuildBounds() {
+	t.balls = make([]tubeBall, len(t.Segs))
+	for j := range t.Segs {
+		s := &t.Segs[j]
+		b := &t.balls[j]
+		for k := range 3 {
+			b.c[k] = (s.A[k] + s.B[k]) * 0.5
+		}
+		b.rad = max(Dist3(b.c, s.A), Dist3(b.c, s.B))
+		b.rad += 1e-9 * (1 + b.rad)
+		b.pad = (max(s.Ra, s.Rb) + max(s.Wa, s.Wb)*(1+s.curl) + s.g.Reach()) * s.inv
+		b.icosh = 1 / (s.cosh * s.inv)
+	}
 	t.chunks = t.chunks[:0]
 	for from := 0; from < len(t.Segs); from += sculptTubeChunk {
 		to := min(from+sculptTubeChunk, len(t.Segs))
