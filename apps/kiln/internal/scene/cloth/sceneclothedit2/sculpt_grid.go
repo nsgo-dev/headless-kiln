@@ -62,18 +62,29 @@ func (f *SculptField) tubeDrops(i int, x, y, z, r, hi, band float64) bool {
 // A kept tube also keeps only its sub-segments that can be nearest in the ball (primDistanceInterval), which gives it exactly its whole distance there.
 func (f *SculptField) Bound(x, y, z, r float64, keep *scenesculpt.SculptKeep) (lo, hi float64) {
 
-	return f.boundBands(x, y, z, r, keep, false)
+	return f.boundBands(x, y, z, r, keep, keepBands{})
 }
 
 // colorBound is bound keeping, besides the primitives that can change the field in the ball, every painting primitive whose operand comes within its colour band of the solid's there, so blendOf's colour weights over the kept primitives equal Blend's exactly at every point of the ball: a dropped primitive's operand loses by at least the wider of its k and its colorBlend, so its blend term and its share of the colour are both exactly 0.
 func (f *SculptField) ColorBound(x, y, z, r float64, keep *scenesculpt.SculptKeep) (lo, hi float64) {
-	return f.boundBands(x, y, z, r, keep, true)
+	return f.boundBands(x, y, z, r, keep, keepBands{color: true, paints: true})
 }
 
-// boundBands is bound, widening the band a painting primitive must lose by to be dropped to its colorBlend when color is set.
+// keepBands is what boundBands keeps besides the primitives that can change the field: with color those within their colour band of it, with paints the paint primitives that colour or weigh the surface there, and with wide over 0 every operand and paint within that many metres.
+type keepBands struct {
+	color, paints bool
+	wide          float64
+}
+
+// drop is how far an operand blended over k, and over the colour band cb when painted, must lose for dropping it to change nothing keepBands keeps.
+func (b keepBands) drop(k, cb float64, painted bool) float64 {
+	return max(scenesculpt.DropBand(k, cb, b.color && painted), scenesculpt.SminTerm(b.wide))
+}
+
+// boundBands is bound, widening the band a primitive must lose by to be dropped to what bands asks for.
 //
 // A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
-func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKeep, color bool) (lo, hi float64) {
+func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKeep, bands keepBands) (lo, hi float64) {
 	ox, oy, oz, or := x, y, z, r
 	if f.deform != nil {
 		qx, qy, qz, qr, ok := f.deform.InvBound(x, y, z, r)
@@ -96,12 +107,12 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		if cp.Op == "paint" {
 			n++
 			// A paint never changes the field, so bound drops it; colorBound keeps it wherever its operand comes within half its colour band of 0, the only places its share of the colour is not exactly 0 (paintShare).
-			if !color {
+			if !bands.paints {
 				continue
 			}
 			start := int32(len(keep.Segs))
 			plo, _ := f.primDistanceInterval(i, x, y, z, r, &keep.Segs)
-			if h := scenesculpt.SminTerm(cp.Cb) / 2; plo > h+scenesculpt.SculptMargin(h) {
+			if h := scenesculpt.SminTerm(max(cp.Cb, bands.wide)) / 2; plo > h+scenesculpt.SculptMargin(h) {
 				keep.Segs = keep.Segs[:start]
 				continue
 			}
@@ -111,7 +122,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		}
 		if cp.Group < 0 {
 			n++
-			if i != 0 && f.tubeDrops(i, x, y, z, r, hi, scenesculpt.DropBand(cp.K, cp.Cb, color && cp.Paints)) {
+			if i != 0 && f.tubeDrops(i, x, y, z, r, hi, bands.drop(cp.K, cp.Cb, cp.Paints)) {
 				continue
 			}
 			start := int32(len(keep.Segs))
@@ -123,7 +134,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 				continue
 			}
 			var drop bool
-			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, scenesculpt.DropBand(cp.K, cp.Cb, color && cp.Paints)); drop {
+			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, bands.drop(cp.K, cp.Cb, cp.Paints)); drop {
 				keep.Segs = keep.Segs[:start]
 				continue
 			}
@@ -149,7 +160,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		} else {
 			for mi, m := range g.Members {
 				mcp := &f.Prims[m]
-				if mi != 0 && f.tubeDrops(int(m), gx, gy, gz, gr, ghi, scenesculpt.DropBand(mcp.K, mcp.Cb, color && (mcp.Paints || mcp.Op == "union"))) {
+				if mi != 0 && f.tubeDrops(int(m), gx, gy, gz, gr, ghi, bands.drop(mcp.K, mcp.Cb, mcp.Paints || mcp.Op == "union")) {
 					continue
 				}
 				start := int32(len(keep.Segs))
@@ -158,7 +169,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 					glo, ghi = plo, phi
 				} else {
 					var drop bool
-					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, scenesculpt.DropBand(mcp.K, mcp.Cb, color && (mcp.Paints || mcp.Op == "union"))); drop {
+					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, bands.drop(mcp.K, mcp.Cb, mcp.Paints || mcp.Op == "union")); drop {
 						keep.Segs = keep.Segs[:start]
 						continue
 					}
@@ -184,7 +195,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		}
 		var drop bool
 		// A blend shell keeps its own group wherever the group cannot change the fold, since the cut still reads its field.
-		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, scenesculpt.DropBand(g.K, g.Cb, color && g.Paints)); drop && !clip {
+		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, bands.drop(g.K, g.Cb, g.Paints)); drop && !clip {
 			keep.Prims, keep.Span, keep.Segs = keep.Prims[:prims], keep.Span[:prims], keep.Segs[:segs]
 		}
 	}

@@ -239,18 +239,9 @@ func defineProject(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			for _, rv := range rvs {
 				img := cropNRGBA(rv.Img, rv.Rect)
 				if rv.Spec.Color != "" {
-					path := rv.Spec.Color
-					if !filepath.IsAbs(path) {
-						path = filepath.Join(filepath.Dir(refPath), filepath.FromSlash(path))
-					}
-					ci, err := clibakemaps.ReadImage(path)
-					field := fmt.Sprintf("views[%d].color", rv.Index)
-					if err != nil {
-						doc.JSONResult.Diagnostics = append(doc.JSONResult.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, field, "point color at a PNG or JPEG file, relative to the reference file", "cannot read the %s colour image: %v", rv.Spec.View, err))
-						continue
-					}
-					if b := ci.Bounds(); b.Dx() != rv.Rect.Dx() || b.Dy() != rv.Rect.Dy() {
-						doc.JSONResult.Diagnostics = append(doc.JSONResult.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, field, fmt.Sprintf("give a %dx%d colour image, the size of the view's rectangle", rv.Rect.Dx(), rv.Rect.Dy()), "the %s colour image is %dx%d, but the view's rectangle is %dx%d", rv.Spec.View, b.Dx(), b.Dy(), rv.Rect.Dx(), rv.Rect.Dy()))
+					ci, cds := clibakemaps.ReferenceColor(refPath, data, rv)
+					if ci == nil {
+						doc.JSONResult.Diagnostics = append(doc.JSONResult.Diagnostics, cds...)
 						continue
 					}
 					img = cropNRGBA(ci, ci.Bounds())

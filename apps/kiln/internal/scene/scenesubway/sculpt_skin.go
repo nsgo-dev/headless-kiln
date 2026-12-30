@@ -109,18 +109,22 @@ func SkinSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecloth
 			out.Bones[i].Parent = f.Bones[bn.Parent].Name
 		}
 	}
+	keeps := f.NewKeeps(scenesculpt.BlendBones, f.SkinBlend)
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
 		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
 		if err := scenesculpt.ParallelChunksCtx(ctx, len(p.Mesh.Positions), func(lo, hi int) {
 			ws := NewSculptWeightScratch(f)
+			near := keeps.Cursor()
 			for v := lo; v < hi; v++ {
 				if (v&63) == 0 && ctx.Err() != nil {
 					return
 				}
 				q := inv.TransformPoint(p.Mesh.Positions[v])
 				// A vertex takes its weights from the surface it came from: the main solid, or its separate shell.
-				ps.Joints[v], ps.Weights[v] = f.SurfaceField(sc.ShellTag(pi, v)).BoneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+				x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
+				sf, keep := near.At(sc.ShellTag(pi, v), x, y, z)
+				ps.Joints[v], ps.Weights[v] = sf.BoneWeightsOf(keep, x, y, z, ws)
 			}
 		}); err != nil {
 			return out, err

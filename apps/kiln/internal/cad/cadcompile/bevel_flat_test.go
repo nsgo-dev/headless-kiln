@@ -94,3 +94,27 @@ parts:
 		t.Fatalf("volume %.6f, want %.6f", rep.Volume, want)
 	}
 }
+
+// TestBevelNarrowsBesideTwoHoles bevels a plate whose two holes stand closer than two widths. The pieces the booleans cut its faces into hide that the rims' bevels cross, which failed the part as passing through itself.
+func TestBevelNarrowsBesideTwoHoles(t *testing.T) {
+	for _, segs := range []int{1, 3} {
+		src := fmt.Sprintf(`version: 1
+parts:
+  - name: plate
+    primitive: box
+    size: [1, 0.2, 0.6]
+    ops:
+      - {op: subtract, part: {primitive: cylinder, radius: 0.1, height: 1, segments: 32, move: [-0.15, 0, 0]}}
+      - {op: subtract, part: {primitive: cylinder, radius: 0.1, height: 1, segments: 32, move: [0.15, 0, 0]}}
+      - {op: bevel, edges: sharp, width: 0.08, segments: %d}
+`, segs)
+		asm, ds := compileSrc(t, src)
+		if diag.HasErrors(ds) || asm == nil {
+			t.Fatalf("%d segments: %+v", segs, ds)
+		}
+		if len(ds) != 1 || ds[0].Code != diag.CodeCADBevelClamped || !strings.Contains(ds[0].Message, "narrowed 128 of its 140 edges, down to 0.04") {
+			t.Fatalf("%d segments: %+v, want the rims of both holes narrowed", segs, ds)
+		}
+		assertClean(t, "plate", asm.Parts[0].Mesh, 2)
+	}
+}

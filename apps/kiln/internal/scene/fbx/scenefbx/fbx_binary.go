@@ -2,7 +2,6 @@ package scenefbx
 
 import (
 	"bytes"
-	"compress/zlib"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -214,20 +213,13 @@ func writeFBXArray(buf *bytes.Buffer, code byte, n int, raw []byte) error {
 		buf.Write(raw)
 		return nil
 	}
-	var z bytes.Buffer
-	zw, err := zlib.NewWriterLevel(&z, zlib.BestSpeed)
+	z, err := deflateFBX(raw)
 	if err != nil {
 		return err
 	}
-	if _, err := zw.Write(raw); err != nil {
-		return err
-	}
-	if err := zw.Close(); err != nil {
-		return err
-	}
 	writeU32(buf, 1)
-	writeU32(buf, uint32(z.Len()))
-	buf.Write(z.Bytes())
+	writeU32(buf, uint32(len(z)))
+	buf.Write(z)
 	return nil
 }
 

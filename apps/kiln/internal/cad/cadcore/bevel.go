@@ -88,8 +88,16 @@ const bevelFlatCos = 1 - 1e-9
 // a copy of m and a zero BevelResult.
 func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	out, res, err := bevelEdges(m, opts, nil)
-	if err == nil && res.Narrowed == 0 || m == nil || len(m.Faces) == 0 || opts.Width <= 0 {
+	if m == nil || len(m.Faces) == 0 || opts.Width <= 0 || err == nil && res.Edges == 0 {
 		return out, res, err
+	}
+	crosses := func(p *PolyMesh) bool {
+		n, _ := p.SelfIntersections()
+		return n > 0
+	}
+	crossed := err == nil && crosses(out)
+	if err == nil && res.Narrowed == 0 && !crossed {
+		return out, res, nil
 	}
 	// A curved seam, such as one a boolean left between two cylinders, borders face fragments of all sizes: the setbacks clamp to the smallest and the corners degenerate. Rolling a ball along the seam rounds it instead.
 	if err != nil && opts.Segments > 1 && strings.Contains(err.Error(), "non-manifold") {
@@ -97,14 +105,17 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 			return f, BevelResult{Edges: n, Width: opts.Width}, nil
 		}
 	}
-	// The pieces booleans cut flat faces into, or edges elsewhere on the part, can hold the whole bevel to a sliver's width or fold its corners. Whole flat faces and a width for each chain of edges narrow only what has no room.
-	if f, fres, ferr := bevelFlat(m, opts); ferr == nil && (err != nil || fres.Narrowed < res.Narrowed || fres.Width > res.Width*(1+1e-9)) {
-		return f, fres, nil
+	// The pieces booleans cut flat faces into, or edges elsewhere on the part, can hold the whole bevel to a sliver's width, fold its corners or hide that two bevels cross. Whole flat faces and a width for each chain of edges narrow only what has no room.
+	if f, fres, ferr := bevelFlat(m, opts); ferr == nil {
+		wider := fres.Narrowed < res.Narrowed || fres.Width > res.Width*(1+1e-9)
+		if err != nil || (crossed || wider) && !crosses(f) {
+			return f, fres, nil
+		}
 	}
 	return out, res, err
 }
 
-// bevelEdges is Bevel without its fallbacks. With outlines, m is their and each chain of edges is clamped on its own.
+// bevelEdges is Bevel without its fallbacks. With outlines, m is their mesh and each chain of edges is clamped on its own.
 func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMesh, BevelResult, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, BevelResult{}, fmt.Errorf("bevel: empty mesh")

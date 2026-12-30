@@ -57,7 +57,7 @@ func LoadModelGLB(path string, vars clicore.ModelVars) (sc *sceneclothedit1.Scen
 		var out bytes.Buffer
 		fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
-		exec := define(&App{Stdin: bytes.NewReader(nil), Stdout: &out, Stderr: io.Discard}, fs)
+		exec := define(&App{Stdin: bytes.NewReader(nil), Stdout: &out, Stderr: io.Discard, ForCache: true}, fs)
 		args := append([]string{"-o", modelPath, "-json"}, vars.Args()...)
 		if err := fs.Parse(args); err != nil {
 			return nil, nil, use, err
