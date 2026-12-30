@@ -54,8 +54,35 @@ func TestSkillPrintsSkill(t *testing.T) {
 	if !strings.HasPrefix(stdout, "---\nname: kiln\ndescription: ") {
 		t.Errorf("the skill lacks its name and description front matter:\n%.200s", stdout)
 	}
-	if code, _, _ := clitest1.RunCapture(t, "skill", "extra"); code != clicore.ExitUsage {
-		t.Errorf("kiln skill extra: exit %d, want %d", code, clicore.ExitUsage)
+}
+
+// TestSkillPrintsRecipes holds kiln skill <name> to the files of the skill directory: a recipe by its name, an example file by its path under recipes/, either by its path in the skill directory too, and an error that lists what there is for any other name.
+func TestSkillPrintsRecipes(t *testing.T) {
+	for arg, file := range map[string]string{
+		"character":                           "recipes/character.md",
+		"character.md":                        "recipes/character.md",
+		"recipes/character.md":                "recipes/character.md",
+		"character/hero.sculpt.yaml":          "recipes/character/hero.sculpt.yaml",
+		"recipes/hard-surface/radio.cad.yaml": "recipes/hard-surface/radio.cad.yaml",
+		"SKILL.md":                            "SKILL.md",
+	} {
+		want, err := fs.ReadFile(skills.Kiln(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code, stdout, stderr := clitest1.RunCapture(t, "skill", arg); code != clicore.ExitOK || stdout != string(want) {
+			t.Errorf("kiln skill %s: exit %d, %d bytes, want %s, %d bytes\nstderr: %s", arg, code, len(stdout), file, len(want), stderr)
+		}
+	}
+	for arg, want := range map[string]string{"extra": "hard-surface", "character/heroine.sculpt.yaml": "character/hero.sculpt.yaml", "../skills.go": "hard-surface"} {
+		if code, stdout, stderr := clitest1.RunCapture(t, "skill", arg); code != clicore.ExitUsage || stdout != "" || !strings.Contains(stderr, want) {
+			t.Errorf("kiln skill %s: exit %d, stdout %q, stderr %q; want exit %d and a list with %s", arg, code, stdout, stderr, clicore.ExitUsage, want)
+		}
+	}
+	for _, args := range [][]string{{"skill", "character", "creature"}, {"skill", "character", "-install", t.TempDir()}} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("kiln %s: exit %d, want %d", strings.Join(args, " "), code, clicore.ExitUsage)
+		}
 	}
 }
 
@@ -118,7 +145,8 @@ func TestSkillInstall(t *testing.T) {
 			wantOut = append(wantOut, filepath.Join(dir, filepath.FromSlash(p)))
 		}
 	}
-	if got := strings.Fields(stdout); !slices.Equal(got, wantOut) {
+	slices.Sort(wantOut)
+	if got := slices.Sorted(strings.FieldsSeq(stdout)); !slices.Equal(got, wantOut) {
 		t.Errorf("kiln skill -install printed %q, want the files it wrote, %q", got, wantOut)
 	}
 
@@ -242,70 +270,58 @@ func TestSkillInstall(t *testing.T) {
 	}
 }
 
-// TestSkillCommands holds the skill to the command table: every kiln command and flag it names exists, and it names every step of the workflow it teaches.
+// skillDocs reads SKILL.md and the recipes, by their path in the skill directory.
+func skillDocs(t *testing.T) map[string]string {
+	t.Helper()
+	recipes, err := fs.Glob(skills.Kiln(), "recipes/*.md")
+	if err != nil || len(recipes) == 0 {
+		t.Fatalf("the skill has no recipes: %v", err)
+	}
+	docs := map[string]string{}
+	for _, p := range append(recipes, "SKILL.md") {
+		data, err := fs.ReadFile(skills.Kiln(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs[p] = string(data)
+	}
+	return docs
+}
+
+// fencedBlock matches a fenced code block, its language and its body.
+var fencedBlock = regexp.MustCompile("(?ms)^```(\\w*)\n(.*?)^```$")
+
+// TestSkillCommands holds the prose of the skill and its recipes to the command table: every kiln command and flag in a code span exists, and together they name every step of the workflow. TestSkillRecipeCommands checks their code blocks.
 func TestSkillCommands(t *testing.T) {
-	text, err := clirestored.SkillText()
-	if err != nil {
-		t.Fatal(err)
-	}
 	var named []string
-	for _, m := range skillCommandSpan.FindAllStringSubmatch(string(text), -1) {
-		words := strings.Fields(m[1])
-		name := words[0]
-		named = append(named, name)
-		if name == "help" || strings.HasPrefix(name, "<") {
-			continue
-		}
-		c := cliassetgraph.Lookup(name)
-		if name == "gen" && len(words) > 1 && cligen.IsFamily(words[1]) {
-			// kiln gen <family> <kind> names a generator, whose flags follow its kind.
-			if len(words) < 3 || strings.HasPrefix(words[2], "<") {
-				continue
-			}
-			g, _, err := cligen.Resolve(words[1:])
-			if err != nil {
-				t.Errorf("the skill names `kiln %s`: %v", m[1], err)
-				continue
-			}
-			c, words = g.Named(), append([]string{g.Name()}, words[3:]...)
-		}
-		if c == nil {
-			t.Errorf("the skill names `kiln %s`, which is no command", m[1])
-			continue
-		}
-		if name == "spec" && len(words) > 1 && !strings.HasPrefix(words[1], "<") {
-			if _, err := clibakemaps.FormatSpec(words[1]); err != nil {
-				t.Errorf("the skill names `kiln %s`, but %s is no format: %v", m[1], words[1], err)
+	for doc, text := range skillDocs(t) {
+		prose := fencedBlock.ReplaceAllString(text, "")
+		for _, m := range skillCommandSpan.FindAllStringSubmatch(prose, -1) {
+			for _, args := range shellCommands(t, "kiln "+m[1]) {
+				named = append(named, args[0])
+				checkSkillCommand(t, doc, args, true)
 			}
 		}
-		fs := flagsOf(c)
-		for i, w := range words[1:] {
-			flagName, ok := strings.CutPrefix(w, "-")
-			if !ok {
-				continue
-			}
-			f := fs.Lookup(flagName)
-			if f == nil {
-				t.Errorf("the skill names `kiln %s`, but kiln %s has no flag %s", m[1], name, w)
-				continue
-			}
-			// A flag taking a value must be shown with one, or the flag package takes the next argument, such as the file, as its value.
-			if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
-				continue
-			}
-			if rest := words[2+i:]; len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
-				t.Errorf("the skill names `kiln %s`, but its flag %s takes a value it does not show", m[1], w)
+		// A flag named on its own, such as `-json`, must belong to some command.
+		for _, m := range skillFlagSpan.FindAllStringSubmatch(prose, -1) {
+			if !slices.ContainsFunc(cliassetgraph.Commands, func(c *cliassemble2.Command) bool { return flagsOf(c).Lookup(m[1]) != nil }) &&
+				!slices.ContainsFunc(cligen.Catalog, func(g cligen.Generator) bool { return flagsOf(g.Named()).Lookup(m[1]) != nil }) {
+				t.Errorf("%s names `-%s`, which no command has", doc, m[1])
 			}
 		}
 	}
-	// A flag named on its own, such as `-json`, must belong to some command.
-	for _, m := range skillFlagSpan.FindAllStringSubmatch(string(text), -1) {
-		if !slices.ContainsFunc(cliassetgraph.Commands, func(c *cliassemble2.Command) bool { return flagsOf(c).Lookup(m[1]) != nil }) &&
-			!slices.ContainsFunc(cligen.Catalog, func(g cligen.Generator) bool { return flagsOf(g.Named()).Lookup(m[1]) != nil }) {
-			t.Errorf("the skill names `-%s`, which no command has", m[1])
+	for doc, text := range skillDocs(t) {
+		for _, m := range fencedBlock.FindAllStringSubmatch(text, -1) {
+			if m[1] != "sh" {
+				t.Errorf("%s has a %q code block; keep YAML and scripts as example files, which an agent copies without retyping them", doc, m[1])
+				continue
+			}
+			for _, args := range shellCommands(t, m[2]) {
+				named = append(named, args[0])
+			}
 		}
 	}
-	steps := []string{"help", "spec", "init", "sculpt", "cad", "assemble", "import", "check", "inspect", "views", "reference", "compare", "fit", "bakemaps", "project", "rig", "clip", "retarget", "frames", "export", "turntable", "sprite"}
+	steps := []string{"help", "spec", "sculpt", "cad", "check", "inspect", "views", "render", "reference", "compare", "fit", "bakemaps", "project", "rig", "clip", "retarget", "frames", "export", "convert", "texture", "turntable", "sprite"}
 	for _, s := range steps {
 		if !slices.Contains(named, s) {
 			t.Errorf("the skill never names `kiln %s`", s)
@@ -313,40 +329,46 @@ func TestSkillCommands(t *testing.T) {
 	}
 }
 
-// TestSkillSculptKeys holds the skill's Sculpt quality section to the *.sculpt.yaml format kiln spec sculpt describes: every key it names, such as `surface: separate`, is a key of some object of the format, and a value it shows is one that key takes. TestSkillCommands checks the section's commands and flags.
-func TestSkillSculptKeys(t *testing.T) {
-	text, err := clirestored.SkillText()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, section, ok := strings.Cut(string(text), "\n## Sculpt quality\n")
-	if !ok {
-		t.Fatal("the skill has no Sculpt quality section")
-	}
-	section, _, _ = strings.Cut(section, "\n## ")
-	format, err := clibakemaps.KilnFormat("sculpt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	objects := format.Objects()
-	spans := skillKeySpan.FindAllStringSubmatch(section, -1)
-	if len(spans) == 0 {
-		t.Fatal("the skill's Sculpt quality section names no sculpt key")
-	}
-	for _, m := range spans {
-		key, value := m[1], m[2]
-		var fields []*formspec.Field
-		for _, o := range objects {
-			if f, ok := o.Field(key); ok {
-				fields = append(fields, f)
+// skillKeyFormats is the authoring format whose keys each document of the skill names in its code spans.
+var skillKeyFormats = map[string]string{
+	"SKILL.md":                "sculpt",
+	"recipes/character.md":    "sculpt",
+	"recipes/creature.md":     "sculpt",
+	"recipes/hard-surface.md": "cad",
+	"recipes/texture-2d.md":   "texture",
+}
+
+// plainValue matches a value of a YAML key that is a single word or number.
+var plainValue = regexp.MustCompile(`^[\w.+-]+$`)
+
+// TestSkillKeys holds the YAML keys the skill names in code spans, such as `surface: separate`, to the format they are for: each is a key of some object of that format, and a value it shows is one that key takes.
+func TestSkillKeys(t *testing.T) {
+	docs := skillDocs(t)
+	for doc, name := range skillKeyFormats {
+		format, err := clibakemaps.KilnFormat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		objects := format.Objects()
+		spans := skillKeySpan.FindAllStringSubmatch(fencedBlock.ReplaceAllString(docs[doc], ""), -1)
+		if len(spans) == 0 {
+			t.Errorf("%s names no key of kiln spec %s", doc, name)
+		}
+		for _, m := range spans {
+			key, value := m[1], m[2]
+			var fields []*formspec.Field
+			for _, o := range objects {
+				if f, ok := o.Field(key); ok {
+					fields = append(fields, f)
+				}
 			}
-		}
-		if len(fields) == 0 {
-			t.Errorf("the skill names `%s`, but no object of kiln spec sculpt has the key %s", strings.Trim(m[0], "`"), key)
-			continue
-		}
-		if value != "" && !slices.ContainsFunc(fields, func(f *formspec.Field) bool { return takesValue(f.Type, value) }) {
-			t.Errorf("the skill names `%s`, but %s takes no %s", strings.Trim(m[0], "`"), key, value)
+			if len(fields) == 0 {
+				t.Errorf("%s names %s, but no object of kiln spec %s has the key %s", doc, m[0], name, key)
+				continue
+			}
+			if plainValue.MatchString(value) && !slices.ContainsFunc(fields, func(f *formspec.Field) bool { return takesValue(f.Type, value) }) {
+				t.Errorf("%s names %s, but %s takes no %s", doc, m[0], key, value)
+			}
 		}
 	}
 }

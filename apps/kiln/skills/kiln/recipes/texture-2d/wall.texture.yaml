@@ -1,0 +1,25 @@
+version: 1
+name: wall
+size: 1024
+seed: 3
+color: '#57514a'   # what shows in the gaps
+roughness: 0.92
+bump: 3
+occlusion: 0.9
+layers:
+  # shape: noise bends the bricks into hand-cut stones
+  - {name: wobble, pattern: fbm, period: 8, octaves: 5, opacity: 0}
+  - {name: block, pattern: bricks, period: [3, 6], gap: 0.07, bevel: 0.22, jitter: 0.5, warp: wobble, warpAmount: 0.3, height: 1}
+  - {name: face, pattern: bricks, period: [3, 6], gap: 0.07, bevel: 0.22, output: mask, warp: wobble, warpAmount: 0.3, opacity: 0}
+  # colour: one tone per stone, then broad, cracked and fine variation
+  - {pattern: bricks, period: [3, 6], gap: 0.07, output: cell, warp: wobble, warpAmount: 0.3, mask: face, color: ['#6f6a60', '#948b7c', '#7f817f', '#a1937b', '#6c6e72'], roughness: [0.72, 0.9]}
+  - {pattern: fbm, period: 4, octaves: 7, gain: 0.6, mask: face, color: ['#4a443b', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.35}
+  - {pattern: ridged, period: 7, octaves: 5, levels: [0.62, 0.95], mask: face, color: '#3f3a33', opacity: 0.45, height: -0.25}
+  - {pattern: perlin, period: 64, octaves: 3, mask: face, color: ['#9a9a9a', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.12}
+  # moss: where a noise patch meets low ground
+  - {name: patch, pattern: fbm, period: 5, octaves: 7, levels: [0.48, 0.72], warp: wobble, warpAmount: 0.6, opacity: 0}
+  - {name: low, pattern: product, of: [height], levels: [0.3, 1], invert: true, opacity: 0}
+  - {name: moss, pattern: product, of: [patch, low], levels: [0.12, 0.42], opacity: 0}
+  - {pattern: perlin, period: 48, octaves: 4, gain: 0.7, mask: moss, color: ['#23290f', '#4a5222', '#77793a'], roughness: 0.97, height: 0.5}
+  # dirt in every hollow
+  - {pattern: product, of: [cavity], levels: [0.5, 0.9], color: '#2a251e', blend: multiply, opacity: 0.5}

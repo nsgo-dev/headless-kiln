@@ -244,7 +244,7 @@ func McpError(err error) *mcp.CallToolResult {
 }
 
 // mcpInstructions points agents at the skill and the format resources, which cost no context until read.
-const McpInstructions = "Before authoring a model, read the prompt " + McpSkillPrompt + " or the resource " + McpSkillURI + "SKILL.md, the Kiln workflow. Before writing a *.<format>.yaml file, where format is one the kiln://spec/ resources list, such as cad, sculpt, assembly, texture, character, scene, material or animation, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
+const McpInstructions = "Before authoring a model, read the prompt " + McpSkillPrompt + " or the resource " + McpSkillURI + "SKILL.md, the Kiln workflow, then the recipe it names for the task, " + McpSkillURI + "recipes/<recipe>.md, and one of the example files that recipe lists. Before writing a *.<format>.yaml file, where format is one the kiln://spec/ resources list, such as cad, sculpt, assembly, texture, character, scene, material or animation, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
 
 // addMCPFormatResources serves kiln spec and kiln schema of every authoring format as resources rather than tools, so they add nothing to the tool list an agent pays for on every turn; schemas come without indentation.
 func AddMCPFormatResources(s *mcp.Server) {
@@ -281,7 +281,7 @@ const McpSkillURI = "kiln://skill/"
 // AddMCPSkill serves the agent skill kiln skill prints as the prompt kiln-workflow and every file of the skill directory as a resource under kiln://skill/, so an agent that reaches Kiln only through MCP learns its workflow as well as its formats.
 func AddMCPSkill(s *mcp.Server) {
 	skill := skills.Kiln()
-	const desc = "The Kiln workflow: author or import, check, review, match concept pictures, bake, rig, animate, export and present"
+	const desc = "The Kiln workflow and the recipe to read for each kind of task: characters, creatures, hard surfaces, scenes, concept art, rigs and clips, repair, textures and pictures"
 	s.AddPrompt(&mcp.Prompt{Name: McpSkillPrompt, Description: desc},
 		func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 			data, err := fs.ReadFile(skill, "SKILL.md")

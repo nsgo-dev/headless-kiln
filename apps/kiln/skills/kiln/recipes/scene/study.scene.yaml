@@ -1,0 +1,26 @@
+version: 4
+name: study
+environment:
+  sky: {kind: gradient, zenith: '#5d7fb0', horizon: '#c9d6e8', ground: '#6b6a66'}
+  ambientIntensity: 0.25
+  iblIntensity: 0.25
+  tonemapping: aces
+  exposure: 1.1
+  antialiasing: msaa4x
+  ssao: {intensity: 1, radius: 0.4}
+layers:
+  - name: main
+    objects:
+      - {id: shell, model: a/shell.glb}
+      - {id: window, model: a/window.glb, y: 0.95, posZ: -2.1}
+      - {id: desk, model: a/desk.glb, posZ: -1.5}
+      - {id: chair, model: a/chair.glb, posZ: -0.85, rotY: 3.14}
+      - {id: shelf, model: a/shelf.glb, x: -1.65, posZ: -1.8}
+      - {id: fireplace, model: a/fireplace.glb, x: 2.2, posZ: -0.1, rotY: -1.57}
+      - {id: armchair, model: a/armchair.glb, x: 0.75, posZ: 0.55, rotY: 0.6}
+      - {id: lantern, model: a/lantern.glb, x: 0.55, y: 0.78, posZ: -1.4}
+      - {id: books, model: a/books.glb, x: -0.55, y: 0.78, posZ: -1.4, rotY: 0.4}
+      - {id: sun, rotX: -0.7, rotY: 2.8, light: {kind: directional, color: '#ffe2b8', intensity: 5, shadows: true}}
+      - {id: fireglow, x: 1.75, y: 0.45, posZ: -0.1, light: {kind: point, color: '#ff8a3c', intensity: 6, range: 5}}
+      - {id: lamp, x: 0.55, y: 0.98, posZ: -1.4, light: {kind: point, color: '#ffc27a', intensity: 2, range: 3}}
+      - {id: cam, x: -1, y: 1.5, posZ: 4.4, rotX: -0.07, rotY: -0.2, camera: {fov: 40, current: true}}

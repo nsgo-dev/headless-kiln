@@ -1,0 +1,14 @@
+version: 1
+name: plate
+size: 1024
+seed: 3
+color: '#15181b'
+roughness: 0.6
+bump: 3
+occlusion: 0.9
+layers:
+  - {pattern: bricks, period: [2, 4], gap: 0.03, bevel: 0.03, jitter: 0.6, height: 1}
+  - {name: face, pattern: bricks, period: [2, 4], gap: 0.03, jitter: 0.6, output: mask, opacity: 0}
+  - {pattern: bricks, period: [2, 4], jitter: 0.6, output: cell, mask: face, color: ['#66727a', '#717d84', '#5b666e'], roughness: [0.35, 0.5]}
+  - {pattern: gradient, period: 16, levels: [0.8, 0.86], mask: face, height: 0.4, color: '#8c979e'}
+  - {pattern: fbm, period: 6, octaves: 7, gain: 0.65, levels: [0.62, 0.68], mask: face, color: '#a9adb0', metallic: 1, roughness: 0.3, height: -0.12}

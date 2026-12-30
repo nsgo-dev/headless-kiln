@@ -1,0 +1,42 @@
+version: 1
+name: desk_lamp
+units: mm
+params: {base_r: 85, arm: 220, th1: 20, th2: 65}
+materials:
+  teal_paint: {color: '#1f6f73', roughness: 0.4}
+  dark_steel: {color: '#6d7278', roughness: 0.35, metallic: 1}
+  brass: {color: '#c9a04a', roughness: 0.3, metallic: 1}
+  white_paint: {color: '#eeeae0', roughness: 0.6}
+  black_rubber: {color: '#23262a', roughness: 0.8}
+  bulb_glow: {color: '#fff1c9', roughness: 0.3, emissive: '#ffd98a', emissiveIntensity: 1.5}
+templates:
+  # joint disc with a knurled brass thumb screw, axis along Z
+  joint:
+    parts:
+      - {name: disc, material: teal_paint, primitive: cylinder, axis: z, radius: 15, height: 20, segments: 48, ops: [{op: bevel, width: 1.5, segments: 3}]}
+      - {name: screw, material: brass, primitive: cylinder, axis: z, radius: 9, height: 12, segments: 40, move: [0, 0, 16], ops: [{op: bevel, edges: {select: sharp, minZ: 1}, width: 1, segments: 2}, {op: subtract, part: {primitive: cylinder, axis: z, radius: 1, height: 20, segments: 8, pattern: {kind: radial, axis: z, count: 16, radius: 9.3}}}]}
+  # one arm of the parallelogram: two rods and a spring, from the origin up
+  arm:
+    parts:
+      - {name: rods, material: dark_steel, primitive: cylinder, radius: 3, height: arm, segments: 20, move: [-7, arm / 2, 0], pattern: {kind: points, points: [[0, 0, 0], [14, 0, 0]]}}
+      - {name: spring, material: brass, primitive: sweep, radius: 1, segments: 8, path: [[0, 20, 0], [0, 30, 0], [5, 32, 0], [0, 34, 5], [-5, 36, 0], [0, 38, -5], [5, 40, 0], [0, 42, 5], [-5, 44, 0], [0, 46, -5], [5, 48, 0], [0, 50, 5], [-5, 52, 0], [0, 54, -5], [5, 56, 0], [0, 58, 5], [-5, 60, 0], [0, 62, -5], [5, 64, 0], [0, 66, 5], [-5, 68, 0], [0, 70, -5], [0, 74, 0], [0, 100, 0]]}
+      - {name: bridge, material: teal_paint, primitive: box, size: [24, 10, 9], move: [0, 100, 0], ops: [{op: bevel, width: 1.5, segments: 3}]}
+parts:
+  - {name: base, material: teal_paint, primitive: revolve, segments: 96, profile: [[0, 0], [base_r, 0], [base_r, 12], {fillet: 5}, [30, 20], {fillet: 20}, [16, 26], {fillet: 3}, [16, 44], {fillet: 2}, [0, 44]]}
+  - {name: foot, material: black_rubber, primitive: cylinder, radius: base_r - 3, height: 3, segments: 96, move: [0, -1, 0]}
+  - {name: switch, material: brass, primitive: cylinder, radius: 8, height: 8, segments: 40, move: [55, 18, 0], ops: [{op: bevel, edges: top_rim, width: 2, segments: 4}]}
+  - {name: joint_low, use: joint, move: [0, 54, 0]}
+  - {name: arm_low, use: arm, rotDeg: [0, 0, th1], move: [0, 54, 0]}
+  - {name: joint_mid, use: joint, move: [-arm * sin(th1 * pi / 180), 54 + arm * cos(th1 * pi / 180), 0]}
+  - {name: arm_high, use: arm, rotDeg: [0, 0, -th2], move: [-arm * sin(th1 * pi / 180), 54 + arm * cos(th1 * pi / 180), 0]}
+  - name: head
+    move: [arm * (sin(th2 * pi / 180) - sin(th1 * pi / 180)), 54 + arm * (cos(th1 * pi / 180) + cos(th2 * pi / 180)), 0]
+    rotDeg: [0, 0, 20]
+    parts:
+      - {name: joint, use: joint}
+      - {name: neck, material: teal_paint, primitive: cylinder, axis: x, radius: 7, height: 30, move: [14, 0, 0]}
+      - {name: shade, material: teal_paint, primitive: revolve, segments: 96, move: [36, 0, 0], profile: [[0, 24], [18, 23], {fillet: 4}, [21, 2], {fillet: 8}, [53, -68], {fillet: 8}, [56, -78], [58, -78], [58, -74], {fillet: 1}, [55, -66], {fillet: 8}, [24, 2], {fillet: 8}, [21, 26], {fillet: 5}, [0, 28]]}
+      - {name: liner, material: white_paint, primitive: revolve, segments: 96, move: [36, 0, 0], profile: [[0, 5], [19, -2], [51, -68], [53, -67], [21.5, 0], [0, 7]]}
+      - {name: cap, material: brass, primitive: cylinder, radius: 7, height: 10, segments: 40, move: [36, 32, 0], ops: [{op: bevel, edges: top_rim, width: 2, segments: 3}]}
+      - {name: bulb, material: bulb_glow, primitive: sphere, radius: 22, segments: 40, rings: 24, move: [36, -48, 0]}
+      - {name: socket, material: dark_steel, primitive: cylinder, radius: 11, height: 36, segments: 40, move: [36, -14, 0]}

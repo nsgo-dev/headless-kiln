@@ -1,0 +1,42 @@
+version: 1
+name: hermit
+resolution: 256
+triangles: 50000
+smoothness: .03
+colorBlend: .004
+mirror: x
+color: '#c8503a'
+roughness: .5
+materials:
+- {name: belly, color: '#f0b48a', roughness: .6}
+- {name: shell, color: '#e9d3a6', roughness: .45}
+- {name: dark, color: '#5b2a2a', roughness: .4}
+- {name: eye, color: '#1c1a22', roughness: .1}
+groups:
+- {name: shell, surface: separate, resolution: 200, k: .02}
+- {name: hard, surface: separate, shells: member, resolution: 160}
+frames:
+- {name: claw, pos: [.27,.34,.34], rot: [.1,-.5,.15]}
+primitives:
+- {name: thorax, shape: ellipsoid, pos: [0,.3,.14], radii: [.2,.13,.22], detail: [{type: voronoi, amplitude: .004, scale: .035, layer: normal}]}
+- {name: brow, shape: ellipsoid, pos: [0,.36,.28], radii: [.13,.07,.1]}
+- {name: abdomen, shape: ellipsoid, pos: [0,.32,-.12], radii: [.16,.13,.16]}
+- {name: under, shape: ellipsoid, op: paint, material: belly, colorBlend: .03, pos: [0,.16,.16], radii: [.2,.1,.24]}
+- {name: stalk, shape: tube, points: [{pos: [.06,.4,.3], radius: .024}, {pos: [.075,.48,.34], radius: .018}, {pos: [.08,.54,.35], radius: .022}]}
+- {name: eye, shape: sphere, group: hard, material: eye, pos: [.081,.565,.355], radius: .036}
+- {name: glint, shape: sphere, op: paint, color: '#ffffff', mirror: false, pos: [.092,.582,.386], radius: .01, repeat: {count: 2, offset: [-.162,0,0]}}
+- {name: mouthparts, shape: tube, points: [{pos: [.03,.27,.35], radius: .022}, {pos: [.04,.2,.37], radius: .014}, {pos: [.02,.16,.36], radius: .005}]}
+- {name: antenna, shape: tube, group: hard, material: dark, points: [{pos: [.1,.39,.33], radius: .01}, {pos: [.18,.5,.5], radius: .006}, {pos: [.3,.52,.66], radius: .002}]}
+# legs: hip, knee up high, foot
+- {name: legA, shape: tube, points: [{pos: [.15,.27,.22], radius: .05}, {pos: [.4,.42,.34], radius: .036}, {pos: [.5,.2,.42], radius: .026}, {pos: [.54,0,.46], radius: .006}]}
+- {name: legB, shape: tube, points: [{pos: [.16,.27,.1], radius: .05}, {pos: [.45,.42,.1], radius: .036}, {pos: [.58,.2,.1], radius: .026}, {pos: [.63,0,.1], radius: .006}]}
+- {name: legC, shape: tube, points: [{pos: [.15,.27,-.02], radius: .05}, {pos: [.4,.42,-.16], radius: .036}, {pos: [.52,.2,-.26], radius: .026}, {pos: [.56,0,-.3], radius: .006}]}
+- {name: toes, shape: ellipsoid, op: paint, material: dark, colorBlend: .02, pos: [.57,0,.1], radii: [.12,.09,.5]}
+# claws
+- {name: clawArm, frame: claw, shape: tube, points: [{pos: [-.14,-.06,-.14], radius: .05}, {pos: [.02,.02,-.02], radius: .05}, {pos: [0,0,.08], radius: .04}]}
+- {name: clawPalm, frame: claw, shape: ellipsoid, pos: [0,.02,.18], radii: [.065,.09,.12], k: .02, detail: [{type: voronoi, amplitude: .005, scale: .03, layer: normal}]}
+- {name: pincerTop, frame: claw, shape: tube, points: [{pos: [0,.06,.24], radius: .045}, {pos: [0,.09,.36], radius: .034}, {pos: [0,.03,.45], radius: .006}], k: .015}
+- {name: pincerLow, frame: claw, shape: tube, points: [{pos: [0,-.02,.25], radius: .036}, {pos: [0,-.04,.35], radius: .024}, {pos: [0,0,.43], radius: .005}], k: .015}
+- {name: pincerTip, frame: claw, shape: ellipsoid, op: paint, material: dark, colorBlend: .015, pos: [0,.02,.46], radii: [.08,.1,.09]}
+# shell: one sphere repeated round a spiral, each copy smaller
+- {name: whorl, shape: sphere, group: shell, color: '#e9d3a6', mirror: false, pos: [0,.52,-.22], radius: .22, repeat: {count: 60, rot: [-15,0,0], pivot: [.06,.62,-.2], scale: [[0,1], [1,.12]], offset: [.26,0,0], color: '#a4552f', ease: out}}
