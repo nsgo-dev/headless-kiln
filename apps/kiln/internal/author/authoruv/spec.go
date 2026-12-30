@@ -73,7 +73,7 @@ func ValidFormat(name string) bool {
 // When name is empty, it returns the format index `kiln spec` prints.
 func Spec(name string) (string, error) {
 	if name == "" {
-		return SpecIndex()
+		return SpecIndex(true)
 	}
 	if !ValidFormat(name) {
 		return "", fmt.Errorf("unknown format %q (want %s)", name, strings.Join(formatNames, ", "))
@@ -86,20 +86,6 @@ func Spec(name string) (string, error) {
 		return "", err
 	}
 	return formspec.Spec(f), nil
-}
-
-// SpecIndex returns the one-line-per-format index printed by `kiln spec` without arguments.
-func SpecIndex() (string, error) {
-	var b strings.Builder
-	b.WriteString("kiln spec <format> prints a format's reference; kiln schema <format> its JSON Schema.\n")
-	for _, name := range formatNames {
-		title, err := formatTitle(name)
-		if err != nil {
-			return "", err
-		}
-		fmt.Fprintf(&b, "%s: %s\n", name, strings.TrimPrefix(title, "kiln "+name+": "))
-	}
-	return b.String(), nil
 }
 
 // Specs returns a map from every format name in Formats() to its language reference.
@@ -317,11 +303,32 @@ func skyNote() string {
 	return b.String()
 }
 
+// sceneExample is a whole small scene: a sky, a camera, a sun and three ways to put something in it.
+const sceneExample = `version: 4
+name: yard
+environment:
+  sky: {kind: gradient, zenith: '#6f9fd8', horizon: '#dfe8ee', ground: '#6b675f'}
+layers:
+  - name: world
+    space: world
+    objects:
+      - {id: cam, x: 0, y: 1.6, posZ: 5, rotX: -0.2, camera: {fov: 40, current: true}}
+      - {id: sun, rotX: -0.9, rotY: 0.6, light: {kind: directional, intensity: 3, shadows: true}}
+      - {id: floor, mesh: plane, scaleX: 10, scaleY: 1, scaleZ: 10, tint: '#8b8f7a'}
+      - {id: ball, x: -1, y: 0.5, posZ: 0, mesh: sphere, tint: '#c0392b'}
+      - id: table
+        x: 1
+        children:
+          - {id: top, y: 0.7, mesh: box, scaleX: 1.2, scaleY: 0.05, scaleZ: 0.7, tint: '#a9743f'}
+          - {id: leg, y: 0.35, mesh: cylinder, scaleX: 0.1, scaleY: 0.7, scaleZ: 0.1, tint: '#7d5330'}
+`
+
 var gameFormats = map[string]gameFormat{
 	"scene": {
-		root:  "Scene",
-		title: "kiln scene: *.scene.yaml, NSGo Game scenes (version 4) of objects, cameras, lights, materials and models; check with kiln check <file>, render with kiln render <file>",
-		notes: []string{"Axes: +Y up, +Z toward the default camera. Lengths m, rot* and angles rad unless named *Deg. " + gameTypes + " Full descriptions: kiln schema scene.", skyNote()},
+		root:    "Scene",
+		title:   "kiln scene: *.scene.yaml, NSGo Game scenes (version 4) of objects, cameras, lights, materials and models; check with kiln check <file>, render with kiln render <file>",
+		notes:   []string{"Axes: +Y up, +Z toward the default camera. Lengths m, rot* and angles rad unless named *Deg. " + gameTypes + " Full descriptions: kiln schema scene.", skyNote()},
+		example: sceneExample,
 		schema: func() (*jsonschema.Schema, error) {
 			return sceneformat.SceneSchema(nil)
 		},
@@ -418,11 +425,24 @@ func gameSpec(name string, g gameFormat) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString(g.title + "\n")
-	for _, n := range g.notes {
-		b.WriteString(n + "\n")
+	b.WriteString(g.head())
+	for _, s := range schemaSections(g, root) {
+		b.WriteString(s.text)
 	}
-	writeSchemaObject(&b, g.root, root)
+	if g.example != "" {
+		b.WriteString("Example:\n" + g.example)
+	}
+	return b.String(), nil
+}
+
+// head is the lines the reference starts with: the title and the conventions.
+func (g gameFormat) head() string {
+	return g.title + "\n" + strings.Join(append(slices.Clone(g.notes), ""), "\n")
+}
+
+// schemaSections returns the file's object of root, the JSON Schema of g, then each of its definitions by name.
+func schemaSections(g gameFormat, root map[string]any) []specSection {
+	out := []specSection{schemaSection(g.root, root)}
 	defs, _ := root["definitions"].(map[string]any)
 	names := make([]string, 0, len(defs))
 	for k := range defs {
@@ -431,13 +451,26 @@ func gameSpec(name string, g gameFormat) (string, error) {
 	slices.Sort(names)
 	for _, n := range names {
 		if d, ok := defs[n].(map[string]any); ok {
-			writeSchemaObject(&b, strings.TrimSuffix(n, "Doc"), d)
+			out = append(out, schemaSection(strings.TrimSuffix(n, "Doc"), d))
 		}
 	}
-	if g.example != "" {
-		b.WriteString("Example:\n" + g.example)
+	return out
+}
+
+func schemaSection(name string, s map[string]any) specSection {
+	var b strings.Builder
+	writeSchemaObject(&b, name, s)
+	sec := specSection{name: name, text: b.String()}
+	props, _ := s["properties"].(map[string]any)
+	required, _ := s["required"].([]any)
+	for k := range props {
+		if slices.Contains(required, any(k)) {
+			k += "!"
+		}
+		sec.keys = append(sec.keys, k)
 	}
-	return b.String(), nil
+	slices.Sort(sec.keys)
+	return sec
 }
 
 func writeSchemaObject(b *strings.Builder, name string, s map[string]any) {
@@ -486,6 +519,11 @@ func schemaLabel(s map[string]any) string {
 			vs[i] = fmt.Sprint(v)
 		}
 		return strings.Join(vs, "|")
+	}
+	if all, ok := s["allOf"].([]any); ok && len(all) == 1 {
+		// A key's own description wraps the definition it takes in an allOf of one.
+		only, _ := all[0].(map[string]any)
+		return schemaLabel(only)
 	}
 	for _, k := range []string{"anyOf", "oneOf"} {
 		if alts, ok := s[k].([]any); ok {

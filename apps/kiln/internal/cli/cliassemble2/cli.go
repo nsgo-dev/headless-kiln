@@ -45,6 +45,8 @@ type App struct {
 	GenUpload func(ctx context.Context, line string) ([]byte, error) `json:"-" yaml:"-" xml:"-"`
 	// Generator is the catalog entry, such as mesh/backhoe, of the generator the app runs as kiln gen <family> <kind>; empty for every other command. See clikit.IO.
 	Generator string `json:"-" yaml:"-" xml:"-"`
+	// Full is whether the run has -full; see clikit.IO.
+	Full bool `json:"-" yaml:"-" xml:"-"`
 	// OnResult, when set, sees the result of every document Finish and FinishReport end a command with, as -report collects a command's diagnostics.
 	OnResult func(r *clikit.Result) `json:"-" yaml:"-" xml:"-"`
 	// ForCache is set on the app LoadModelGLB runs a build command with: it keeps the build in the cache itself, when it may.
@@ -73,17 +75,17 @@ type Command struct {
 
 // kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
 func (c *Command) Kit(a *App) *clikit.Command {
-	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: c.HelpNote(), NoStep: c.NoStep, OutExts: c.OutExts, Out: c.Out,
+	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: c.HelpNote(), NoStep: c.NoStep, OutExts: c.OutExts, Out: c.Out, Guide: clicore.Guides[c.Name],
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
-			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator = io.Stdin, io.Stdout, io.Stderr, io.Generator
+			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator, ca.Full = io.Stdin, io.Stdout, io.Stderr, io.Generator, io.Full
 			return c.Define(&ca, fs)
 		}}
 }
 
 // kitIO returns a's streams.
 func (a *App) KitIO() *clikit.IO {
-	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator, ImportModel: climesh.ImportModelGLB, ExportModel: clibakemaps.ExportModelGLB}
+	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator, Full: a.Full, ImportModel: climesh.ImportModelGLB, ExportModel: clibakemaps.ExportModelGLB}
 }
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.

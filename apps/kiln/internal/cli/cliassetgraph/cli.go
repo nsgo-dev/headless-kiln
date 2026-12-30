@@ -61,16 +61,49 @@ func InternalRun(args []string, a *cliassemble2.App) int {
 	}
 	c := Lookup(name)
 	if c == nil {
-		return clikit.FailUnknown(args, unknownCommand(name), *a.KitIO())
+		return clikit.FailUnknown(args, unknownCommand(name, rest), *a.KitIO())
 	}
 	return clikit.Exec(c.Kit(a), rest, *a.KitIO())
 }
 
 // verbCommands are the commands that together do what a verb kiln has no command for asks, as the MCP server's build tool runs one of the three by the file's name.
-var verbCommands = map[string][]string{"build": {"cad", "sculpt", "assemble"}}
+var verbCommands = map[string][]string{
+	"build":      {"cad", "sculpt", "assemble"},
+	"compile":    {"cad", "sculpt", "assemble"},
+	"make":       {"cad", "sculpt", "assemble"},
+	"info":       {"inspect"},
+	"stats":      {"inspect"},
+	"describe":   {"inspect"},
+	"validate":   {"check"},
+	"verify":     {"check"},
+	"lint":       {"check"},
+	"view":       {"render", "views"},
+	"show":       {"render", "views"},
+	"preview":    {"render", "views"},
+	"screenshot": {"render", "views"},
+	"simplify":   {"meshdecimate"},
+	"decimate":   {"meshdecimate"},
+	"unwrap-uv":  {"uv"},
+	"animate":    {"clip"},
+	"docs":       {"help", "spec"},
+	"format":     {"spec"},
+}
+
+// verbFor returns the commands to run instead of name with args: those of verbCommands, or of the three that build a file the one that takes the file args name.
+func verbFor(name string, args []string) []string {
+	names := verbCommands[name]
+	if len(names) == 3 {
+		for _, arg := range args {
+			if c := clikit.BuildCommand(arg); c != "" {
+				return []string{c}
+			}
+		}
+	}
+	return names
+}
 
 // unknownCommand returns the error of name, which is no command: what to run instead of a removed one, the generator whose kind it is, the names it is a small typo of, or else the commands and generators that kiln help -search finds for it by their name or by the everyday phrases for them. A word found only in the middle of a summary says too little to suggest the command.
-func unknownCommand(name string) error {
+func unknownCommand(name string, args []string) error {
 	if m, ok := clicore.MergedInto(name); ok {
 		return cligen.UnknownName(m.Into, nil, "%s", RemovedMessage(name))
 	}
@@ -81,8 +114,8 @@ func unknownCommand(name string) error {
 	if names := cligen.OfKind(name); len(names) > 0 {
 		return cligen.RunInstead(msg, names)
 	}
-	if names := verbCommands[name]; len(names) > 0 {
-		return cligen.UnknownName("", names, "%s; did you mean %s?", msg, cligen.Runs(names, ", "))
+	if names := verbFor(name, args); len(names) > 0 {
+		return cligen.RunInstead(msg, names)
 	}
 	commands := make([]string, len(Commands))
 	for i, c := range Commands {

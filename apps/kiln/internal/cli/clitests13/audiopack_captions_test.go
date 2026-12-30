@@ -48,7 +48,7 @@ func TestAudiopackCaptionsCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code, stdout, stderr := clitest1.RunCapture(t, "audiopack", "raw", "-o", "audio/sfx", "-captions", "-captions-table", "sfx.captions.yaml")
+	code, stdout, stderr := clitest1.RunCapture(t, "audiopack", "raw", "-o", "audio/sfx", "-captions", "-captions-table", "sfx.captions.yaml", "-full")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
 	}

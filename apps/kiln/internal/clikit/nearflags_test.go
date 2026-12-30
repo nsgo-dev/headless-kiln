@@ -12,7 +12,7 @@ func TestNearFlags(t *testing.T) {
 	for _, c := range []struct{ arg, hint, one string }{
 		{"-cam-target", "did you mean -look-at?", "look-at"},
 		{"-resolutoin", "did you mean -resolution?", "resolution"},
-		{"-shadow", "did you mean -fog-shadow-samples or -shadow-res?", ""},
+		{"-shadow", "the flags named like it: -fog-shadow-samples, -shadow-res", ""},
 		{"-glare", "", ""},
 		{"-bogus", "", ""},
 		{"-o", "", ""},

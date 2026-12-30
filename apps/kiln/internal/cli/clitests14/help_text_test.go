@@ -42,10 +42,10 @@ func TestHelpSaysWhichCommand(t *testing.T) {
 		{"gen kit distillery", []string{"kiln gen kit winery"}},
 		{"gen kit winery", []string{"kiln gen kit distillery"}},
 	} {
-		_, stdout, stderr := clitest1.RunCapture(t, append(strings.Fields(c.command), "-h")...)
+		_, stdout, stderr := clitest1.RunCapture(t, append(strings.Fields(c.command), "-h", "-full")...)
 		for _, want := range c.want {
 			if !strings.Contains(stdout+stderr, want) {
-				t.Errorf("kiln %s -h does not say %q", c.command, want)
+				t.Errorf("kiln %s -h -full does not say %q", c.command, want)
 			}
 		}
 	}

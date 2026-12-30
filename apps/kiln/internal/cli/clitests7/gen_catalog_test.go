@@ -260,7 +260,7 @@ func TestGenRun(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &fail); err != nil || code != clicore.ExitUsage || fail["command"] != "gen" || fail["generator"] != "mesh/crate" || fail["ok"] != false {
 		t.Errorf("kiln gen mesh crate -bogus -json: exit %d, %q, %v", code, stdout, err)
 	}
-	if _, _, stderr = clitest1.RunCapture(t, "gen", "mesh", "crate", "-bogus"); !strings.Contains(stderr, "usage: kiln gen mesh crate [flags]") || !strings.Contains(stderr, "Run 'kiln gen mesh crate -h' for all its flags.") {
+	if _, _, stderr = clitest1.RunCapture(t, "gen", "mesh", "crate", "-bogus"); !strings.Contains(stderr, "usage: kiln gen mesh crate [flags]") || !strings.Contains(stderr, "Run 'kiln gen mesh crate -h' for its flags.") {
 		t.Errorf("kiln gen mesh crate -bogus: %q", stderr)
 	}
 	code, _, help := clitest1.RunCapture(t, "gen", "mesh", "crate", "-h")
@@ -427,8 +427,10 @@ func TestUnknownNameJSON(t *testing.T) {
 		{[]string{"barrel", "-style", "oak", "-json=true"}, "barrel", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
 		{[]string{"meshbarel", "-json"}, "meshbarel", "", "gen mesh barrel", "did you mean kiln gen mesh barrel"},
 		{[]string{"turntabel", "-json"}, "turntabel", "", "turntable", "did you mean kiln turntable"},
-		{[]string{"decimate", "-json"}, "decimate", "", "meshdecimate", "kiln meshdecimate"},
-		{[]string{"build", "a.cad.yaml", "-json"}, "build", "", "cad", `unknown command "build"; did you mean kiln cad, kiln sculpt, kiln assemble?`},
+		{[]string{"decimate", "-json"}, "decimate", "meshdecimate", "", "kiln meshdecimate"},
+		{[]string{"build", "a.cad.yaml", "-json"}, "build", "cad", "", `unknown command "build"; did you mean kiln cad?`},
+		{[]string{"build", "-json"}, "build", "", "cad", `unknown command "build"; did you mean kiln cad or kiln sculpt or kiln assemble?`},
+		{[]string{"info", "a.glb", "-json"}, "info", "inspect", "", `unknown command "info"; did you mean kiln inspect?`},
 		// These words are in summaries and in no name or everyday phrase, so they suggest nothing.
 		{[]string{"provenance", "-json"}, "provenance", "", "", `unknown command "provenance"; find one with kiln help -search`},
 		{[]string{"sidecar", "-json"}, "sidecar", "", "", `unknown command "sidecar"; find one with kiln help -search`},

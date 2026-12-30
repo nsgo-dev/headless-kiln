@@ -312,7 +312,7 @@ func TestMCPFormatResources(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s %s: %v", kind, name, err)
 			}
-			_, want, _ := clitest1.RunApp(t, nil, kind, name)
+			_, want, _ := clitest1.RunApp(t, nil, kind, name, "-full")
 			if kind == "schema" {
 				var b bytes.Buffer
 				if err := json.Compact(&b, []byte(want)); err != nil {

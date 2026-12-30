@@ -442,7 +442,7 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 	in := filepath.Join(dir, "in.gltf")
 	writeUVSetCube(t, in, uvsetKinds[0], uvsetMixed, false)
 	out := filepath.Join(dir, "atlas.glb")
-	if log := runUVSets(t, "atlas", in, "-size", "256", "-o", out); !strings.Contains(log, "normal map of material") {
+	if log := runUVSets(t, "atlas", in, "-size", "256", "-o", out, "-full"); !strings.Contains(log, "normal map of material") {
 		t.Errorf("atlas does not say that the normal map is left out: %s", log)
 	}
 	if colour, _ := uvsetErrors(drawnUVSets(t, in), drawnUVSets(t, out)); colour > 3 {
@@ -482,7 +482,7 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said := runUVSets(t, "atlas", sheen, "-size", "256", "-o", filepath.Join(dir, "sheen-atlas.glb")); !strings.Contains(said, `sheen colour map of material "Skin"`) {
+	if said := runUVSets(t, "atlas", sheen, "-size", "256", "-o", filepath.Join(dir, "sheen-atlas.glb"), "-full"); !strings.Contains(said, `sheen colour map of material "Skin"`) {
 		t.Errorf("atlas does not say that the sheen map is left out: %s", said)
 	}
 	usda := filepath.Join(dir, "sheen.usda")

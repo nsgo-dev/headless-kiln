@@ -81,9 +81,9 @@ func TestCheckModelReportsBuildFindings(t *testing.T) {
 			_, stdout, _ = clitest1.RunCapture(t, "check", tc.file, "-json")
 			var checked clicore.JSONResult
 			clitest1.DecodeOne(t, stdout, &checked)
-			// The messages' measurements can differ: check reads the surface before kiln sculpt's smoothing and triangles budget.
+			// The messages' measurements can differ: check reads the surface before kiln sculpt's smoothing and triangles budget. So can the severity: kiln check only notes the parts seated in one another that kiln cad -critique warns of.
 			key := func(d diag.Diagnostic) string {
-				return strings.Join([]string{d.Severity, d.Code, d.Field, d.Object, strconv.Itoa(d.Line)}, "|")
+				return strings.Join([]string{d.Code, d.Field, d.Object, strconv.Itoa(d.Line)}, "|")
 			}
 			have := map[string]bool{}
 			for _, d := range checked.Diagnostics {
@@ -104,7 +104,7 @@ func TestCheckModelReportsBuildFindings(t *testing.T) {
 // TestCheckCADReportsIntersectingParts checks that kiln check names the parts of a CAD file that intersect without -critique.
 func TestCheckCADReportsIntersectingParts(t *testing.T) {
 	path := clitest1.WriteTestFile(t, filepath.Join(t.TempDir(), "bracket.cad.yaml"), intersectingBracketCAD)
-	_, stdout, stderr := clitest1.RunCapture(t, "check", path)
+	_, stdout, stderr := clitest1.RunCapture(t, "check", path, "-full")
 	if !strings.Contains(stdout+stderr, `parts "upright" and "rib" intersect`) {
 		t.Fatalf("check output:\n%s%s\nwant the upright and rib intersection", stdout, stderr)
 	}

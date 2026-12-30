@@ -3595,10 +3595,10 @@ No flags.
 
 ## kiln spec
 
-Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
+Show how an authoring format is written: an example and the names of its keys; with a section, such as light of scene or tube of sculpt, the types, defaults and units of its keys; with -full the whole reference; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|cardset|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [<format> [<section or key>...]] [-full]
 ```
 
 No flags.
@@ -8944,12 +8944,12 @@ kiln weld [flags] <input.glb|.gltf|.obj|.stl>
 Show the core commands by purpose, every command with -all, the commands that fit a task with -search, or one command's flags.
 
 ```sh
-kiln help [flags] [command | gen mesh|kit|tex <kind>]
+kiln help [flags] [command [flag or topic] | gen mesh|kit|tex <kind>]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-all` |  | list every command, grouped by purpose |
+| `-all` |  | list every command, grouped by purpose; with a command, show every flag's full text, as -full does |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-s words` |  | short for -search: rank the commands for a task described in words |
 | `-search words` |  | rank the commands by how well they fit a task described in words, English or Chinese and as plain as you like, best first |

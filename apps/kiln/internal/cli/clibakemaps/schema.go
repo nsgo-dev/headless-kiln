@@ -23,7 +23,7 @@ func FormatArg(cmd string, args []string, def string) (string, error) {
 	case len(args) > 1:
 		return "", clicore.Usagef("%s takes at most one format, got %d arguments", cmd, len(args))
 	case !slices.Contains(FormatNames, args[0]):
-		return "", clicore.Usagef("%s: unknown format %q (want %s)", cmd, args[0], strings.Join(FormatNames, ", "))
+		return "", clicore.Usagef("%s: %v", cmd, authoruv.UnknownFormat(args[0]))
 	}
 	return args[0], nil
 }
@@ -34,4 +34,19 @@ func FormatSchema(name string) ([]byte, error) { return authoruv.Schema(name) }
 
 func FormatSpec(name string) (string, error) { return authoruv.Spec(name) }
 
-func SpecIndex() (string, error) { return authoruv.SpecIndex() }
+func SpecIndex(full bool) (string, error) { return authoruv.SpecIndex(full) }
+
+// FormatSections returns the parts of the reference of format name that topics name, or the brief one without topics.
+func FormatSections(name string, topics []string) (string, error) {
+	var text string
+	var err error
+	if len(topics) == 0 {
+		text, err = authoruv.SpecBrief(name)
+	} else {
+		text, err = authoruv.SpecSections(name, topics)
+	}
+	if err != nil {
+		return "", clicore.Usagef("spec: %v", err)
+	}
+	return text, nil
+}

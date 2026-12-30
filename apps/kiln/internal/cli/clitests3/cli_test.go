@@ -135,11 +135,11 @@ func TestUsageErrorsAreShort(t *testing.T) {
 	withProbe(t)
 	_, _, stderr := clitest1.RunCapture(t, "probe", "-size", "big", "ok")
 	want := "invalid value \"big\" for flag -size: want N or WxH with whole numbers, such as 512 or 960x540\nusage: kiln probe [flags] <mode> [args]\n  -size N|WxH\n"
-	if !strings.HasPrefix(stderr, want) || !strings.HasSuffix(stderr, "Run 'kiln help probe' for all its flags.\n") || strings.Contains(stderr, "Flags:") {
+	if !strings.HasPrefix(stderr, want) || !strings.HasSuffix(stderr, "Run 'kiln help probe' for its flags.\n") || strings.Contains(stderr, "Flags:") {
 		t.Errorf("bad flag value stderr = %q", stderr)
 	}
 	_, _, stderr = clitest1.RunCapture(t, "probe", "-bogus", "ok")
-	if stderr != "flag provided but not defined: -bogus\nusage: kiln probe [flags] <mode> [args]\nRun 'kiln help probe' for all its flags.\n" {
+	if stderr != "flag provided but not defined: -bogus\nusage: kiln probe [flags] <mode> [args]\nRun 'kiln help probe' for its flags.\n" {
 		t.Errorf("unknown flag stderr = %q", stderr)
 	}
 	for _, args := range [][]string{{"render", "-json", "-bogus"}, {"render", "-bogus", "-json"}, {"probe", "-json", "what"}} {

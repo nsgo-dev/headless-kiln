@@ -37,7 +37,7 @@ func CheckFolderFlag(name, out string) error {
 	if info, err := os.Stat(out); err == nil && info.IsDir() {
 		return nil
 	}
-	return Usagef("-%s %q must be a folder", name, out)
+	return Usagef("-%s %q must be a folder, such as -%s %s", name, out, name, strings.TrimSuffix(out, filepath.Ext(out)))
 }
 
 // dataExts are the extensions, besides those of models and images, that no output folder has.

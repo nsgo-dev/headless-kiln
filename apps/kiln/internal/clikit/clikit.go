@@ -15,7 +15,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // Exit codes a command run returns.
@@ -32,6 +31,8 @@ type IO struct {
 	Stdout, Stderr io.Writer
 	// Generator is the catalog entry, such as mesh/backhoe, of a generator run as kiln gen <family> <kind>: Finish and FinishReport then report command gen and this generator. It is empty for every other command.
 	Generator string
+	// Full is whether the run has -full, which every command takes: Finish and FinishReport then write every finding on a line of its own, notes included, instead of a summary.
+	Full bool
 	// ImportModel converts a model file other than a .glb, such as an .fbx or a .blend, to .glb bytes as kiln import reads it; ok is false for a file it does not convert. The command table sets it, so a command outside internal/cli reads every model format (ModelGLB) without compiling the importers.
 	ImportModel func(path string) (glb []byte, ok bool, err error)
 	// ExportModel writes the .glb file glb to out in the mesh format out's extension names, any but .glb, and returns the files it wrote beside out and what the format leaves out. The command table sets it, so a command outside internal/cli writes every mesh format (ModelOut) without compiling the exporters.
@@ -48,6 +49,8 @@ type Command struct {
 	Summary string
 	// Note is a paragraph kiln help shows after the summary, such as the command to run instead of this one; empty for most commands.
 	Note string
+	// Guide is what -h shows when the full help is long; nil shows every flag on one line.
+	Guide *Guide
 	// Define adds the command's flags to fs and returns what runs once they are parsed; args are the positional arguments, which may come before, between or after the flags.
 	Define func(io *IO, fs *flag.FlagSet) func(args []string) error
 	// NoStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can.
@@ -159,16 +162,16 @@ func Exec(c *Command, rest []string, streams IO) int {
 	cio := streams
 	cio.Stdout = out
 	cio.Generator = c.Generator
+	rest, cio.Full = FullArgument(rest)
 	fs := NewFlagSet(c, streams.Stderr)
 	exec := c.Define(&cio, fs)
-	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
-	fullUsage := fs.Usage
+	// The flag package calls Usage on every parse error; a mistake gets only a pointer to the help.
 	fs.Usage = func() {}
 	rest = splitFlagWords(fs, rest)
 	positional, err := ParseInterspersed(fs, rest)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fullUsage()
+			writeRequestedHelp(streams.Stderr, c, fs, rest, cio.Full)
 			return ExitOK
 		}
 		failJSON(c, fs, rest, false, nil, out, err)
@@ -202,6 +205,14 @@ func Exec(c *Command, rest []string, streams IO) int {
 			err = pointer
 		}
 		fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, err)
+		if hint := callHint(c, fs, positional, err); hint != "" {
+			fmt.Fprintln(streams.Stderr, hint)
+			failJSON(c, fs, rest, true, inputs, out, err)
+			if IsUsage(err) {
+				return ExitUsage
+			}
+			return ExitFailed
+		}
 		failJSON(c, fs, rest, true, inputs, out, err)
 		if IsUsage(err) {
 			shortUsage(c, fs, rest, true, err, streams.Stderr)
@@ -253,11 +264,13 @@ func Run(cmds []*Command, args []string, stdin io.Reader, stdout, stderr io.Writ
 		return ExitUsage
 	}
 	if args[0] == "help" && len(args) > 1 {
-		if c, rest := lookupRun(cmds, args[1:]); c != nil && len(rest) == 0 {
+		if c, rest := lookupRun(cmds, args[1:]); c != nil {
 			fs := NewFlagSet(c, stdout)
 			c.Define(&IO{Stdin: stdin, Stdout: stdout, Stderr: stderr, Generator: c.Generator}, fs)
-			fs.Usage()
-			return ExitOK
+			rest, full := FullArgument(rest)
+			if WriteHelp(stdout, c, fs, full, rest) {
+				return ExitOK
+			}
 		}
 	}
 	c, rest := lookupRun(cmds, args)
@@ -302,20 +315,31 @@ func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err er
 	if jsonRequested(fs, rest, parsed) {
 		return
 	}
-	fmt.Fprintf(w, "usage: %s\n", UsageLine(c, fs))
+	fmt.Fprintf(w, "usage: %s\n", shortLists(UsageLine(c, fs), 6, 3, false))
 	named := flagNamed(err.Error())
 	if r, ok := errors.AsType[*RenamedFlagError](err); ok {
 		named = r.New
 	}
 	if f := fs.Lookup(named); f != nil {
 		name, usage := flag.UnquoteUsage(f)
-		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
+		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, errorUsage(c, f.Name, usage))
 	}
 	if c.Generator != "" {
-		fmt.Fprintf(w, "Run 'kiln %s -h' for all its flags.\n", c.Name)
+		fmt.Fprintf(w, "Run 'kiln %s -h' for its flags.\n", c.Name)
 		return
 	}
-	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.Name)
+	fmt.Fprintf(w, "Run 'kiln help %s' for its flags.\n", c.Name)
+}
+
+// errorUsage is what an error tells of the flag it is about: all of a usage of a line or two, else what the guide says or the first clause, which kiln help completes.
+func errorUsage(c *Command, name, usage string) string {
+	if len(usage) <= 240 {
+		return strings.ReplaceAll(usage, "\n", " ")
+	}
+	if text := c.Guide.common(name); text != "" {
+		return text
+	}
+	return ShortUsage(usage)
 }
 
 // flagNamed returns the name of the flag an error message is about, such as size in the flag package's `invalid value "big" for flag -size: ...` or a command's `-size "big" ...`, or "" when it names none.
@@ -929,38 +953,20 @@ func sizeFlagFor(fs *flag.FlagSet, old string) *RenamedFlagError {
 	return &RenamedFlagError{Old: old, New: "size", Hint: "-" + old + ": this command takes -size WxH, such as -size 640x360"}
 }
 
-// foreignFlags maps names other tools and agents give a flag to kiln's, where no spelling leads from one to the other.
-var foreignFlags = map[string]string{
-	"cam-look-at":   "look-at",
-	"cam-target":    "look-at",
-	"camera-target": "look-at",
-	"lookat":        "look-at",
-}
-
 // maxNearFlags is the most flags nearFlags suggests.
 const maxNearFlags = 3
 
-// nearFlags suggests the flags of fs an unknown name may mean: the one foreignFlags gives, else the ones it is a small typo of, else the ones that share a word with it. It is nil when there are none, or too many share a word to tell.
+// nearFlags suggests the flags of fs an unknown name may mean: the ones it is a small typo of, else the ones other tools call that (foreignFlagHint), else the ones that share a word with it. It is nil when there are none, or too many to tell.
 func nearFlags(fs *flag.FlagSet, old string) *RenamedFlagError {
-	var near, share []string
-	if name := foreignFlags[old]; name != "" && fs.Lookup(name) != nil {
-		near = []string{"-" + name}
-	} else {
-		words := strings.Split(old, "-")
-		fs.VisitAll(func(f *flag.Flag) {
-			if _, ok := formspec.Typo(old, f.Name); ok {
-				near = append(near, "-"+f.Name)
-			}
-			for _, w := range strings.Split(f.Name, "-") {
-				if len(w) > 2 && slices.Contains(words, w) {
-					share = append(share, "-"+f.Name)
-					break
-				}
-			}
-		})
-	}
+	near := typoFlags(fs, old)
 	if len(near) == 0 {
-		near = share
+		if e := foreignFlagHint(fs, old); e != nil {
+			return e
+		}
+		if near = sharedWordFlags(fs, old); len(near) > 0 {
+			// A shared word is a weaker sign, so the usage error does not describe the flag.
+			return &RenamedFlagError{Old: old, Hint: "the flags named like it: " + strings.Join(near, ", ")}
+		}
 	}
 	if len(near) == 0 || len(near) > maxNearFlags {
 		return nil
@@ -973,31 +979,18 @@ func nearFlags(fs *flag.FlagSet, old string) *RenamedFlagError {
 	return e
 }
 
-// NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
+// NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its full help, which -h shortens (WriteHelp).
 func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
 	fs.SetOutput(w)
-	fs.Usage = func() {
-		fmt.Fprintf(w, "usage: %s\n\n%s.\n", UsageLine(c, fs), c.Summary)
-		if c.Note != "" {
-			fmt.Fprintf(w, "\n%s\n", c.Note)
-		}
-		hasFlags := false
-		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
-		if hasFlags {
-			fmt.Fprint(w, "\nFlags:\n")
-			printFlags(fs)
-		}
-	}
+	fs.Usage = func() { writeFullHelp(w, c, fs) }
 	return fs
 }
 
 // UsageLine returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.
 func UsageLine(c *Command, fs *flag.FlagSet) string {
 	line := "kiln " + c.Name
-	hasFlags := false
-	fs.VisitAll(func(*flag.Flag) { hasFlags = true })
-	if hasFlags {
+	if hasFlags(fs) {
 		line += " [flags]"
 	}
 	if c.Args != "" {
@@ -1006,7 +999,7 @@ func UsageLine(c *Command, fs *flag.FlagSet) string {
 	return line
 }
 
-// Finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
+// Finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the findings to stderr as diag.Write does; r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
 func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
 	s.stamp(r)
 	if r.Diagnostics == nil {
@@ -1019,11 +1012,7 @@ func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
 			return err
 		}
 	} else {
-		for _, d := range r.Diagnostics {
-			if d.Severity != diag.Info {
-				fmt.Fprintln(s.Stderr, d.String())
-			}
-		}
+		diag.Write(s.Stderr, r.Diagnostics, s.Full)
 	}
 	if r.Error != "" {
 		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", s.name(r), r.Error)
@@ -1046,7 +1035,7 @@ func (s *IO) Fail(asJSON bool, doc any, r *Result, err error) error {
 	return s.Finish(asJSON, doc, r)
 }
 
-// FinishReport ends a command whose findings are its output, such as inspect and check: with -json it writes doc, whose embedded result is r, as Finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout. r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
+// FinishReport ends a command whose findings are its output, such as inspect and check: with -json it writes doc, whose embedded result is r, as Finish does; without it, it writes summary (when set) and then the findings, as diag.Write does, to stdout. r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
 func (s *IO) FinishReport(asJSON bool, doc any, r *Result, summary func(w io.Writer)) error {
 	if asJSON {
 		return s.Finish(true, doc, r)
@@ -1060,9 +1049,7 @@ func (s *IO) FinishReport(asJSON bool, doc any, r *Result, summary func(w io.Wri
 	if summary != nil {
 		summary(s.Stdout)
 	}
-	for _, d := range r.Diagnostics {
-		fmt.Fprintln(s.Stdout, d.String())
-	}
+	diag.Write(s.Stdout, r.Diagnostics, s.Full)
 	if r.Error != "" {
 		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", s.name(r), r.Error)
 	}
