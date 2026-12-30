@@ -42,6 +42,8 @@ const (
 	softBodyPinnedGoal = 1 - 1e-9
 	// softBodyHeldGoal is the goal weight times stiffness, per mass, below which the goal does not hold a closed mesh up: at 0.01 a ball dropped from 1 m folds flat, at 0.05 it keeps 97% of its volume.
 	softBodyHeldGoal = 0.05
+	// softBodyFallShare is the largest share of its thickness that a body holding its own shape may fall from rest in one solver step. The ground takes about twice that off it each step, so one that falls further goes flat faster than its volume brings it back.
+	softBodyFallShare = 1.0 / 48
 )
 
 // SoftBodyOptions configures BakeSoftBody. Start from DefaultSoftBodyOptions; every field is used as given.
@@ -57,7 +59,7 @@ type SoftBodyOptions struct {
 	// Frames is the captured frame count; 0 covers the clip, or DefaultSoftBodyStaticFrames for a static input.
 	Frames int
 	FPS    int
-	// Substeps is the fixed number of solver steps per frame.
+	// Substeps is the number of solver steps per frame. A closed mesh that holds its own shape takes more, up to MaxSoftBodySubsteps, when it is so thin that it would fall flat within one.
 	Substeps int
 
 	// Goal is the uniform goal weight when neither GoalVColor nor GoalGradient is set.
@@ -273,7 +275,12 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		}
 	}
 
-	h := 1 / (float64(fps) * float64(opts.Substeps))
+	substeps := opts.Substeps
+	for _, v := range held {
+		need := math.Sqrt(math.Abs(opts.Gravity)/(softBodyFallShare*v.thickness)) / float64(fps)
+		substeps = max(substeps, int(math.Ceil(min(need, MaxSoftBodySubsteps))))
+	}
+	h := 1 / (float64(fps) * float64(substeps))
 	drag := math.Exp(-opts.Friction * h)
 	h2 := h * h
 	edgeDamp := min(1, opts.Damping*softBodyEdgeDampRate*h)
@@ -281,8 +288,10 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		return 1 / (stiff * softBodyEdgeK * h2)
 	}
 	pullAlpha, pushAlpha, bendAlpha := alphaFor(opts.Pull), alphaFor(opts.Push), alphaFor(opts.Bending)
-	// The inside of a solid resists being pressed together as its skin does.
-	shapeShare := 1 / (1 + pushAlpha*opts.Mass)
+	// The inside of a solid resists being pressed together as its skin does, and more in one under 1 m, which would otherwise sink into a puddle under its own weight: springs of one strength give by the same length at any size.
+	for i, s := range shapes {
+		s.share = 1 / (1 + pushAlpha*opts.Mass*min(1, held[i].size))
+	}
 
 	substep := func(gA, gB [][3]float64, frac, t float64) {
 		for i := range nP {
@@ -325,7 +334,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		}
 
 		for _, s := range shapes {
-			s.project(pos, shapeShare)
+			s.project(pos, invMass)
 		}
 		for _, v := range held {
 			v.project(pos, invMass)
@@ -424,8 +433,8 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 				goalVel[i][c] = (gB[i][c] - gA[i][c]) * float64(fps)
 			}
 		}
-		for s := range opts.Substeps {
-			substep(gA, gB, float64(s+1)/float64(opts.Substeps), (float64(fi-1)+float64(s)/float64(opts.Substeps))/float64(fps))
+		for s := range substeps {
+			substep(gA, gB, float64(s+1)/float64(substeps), (float64(fi-1)+float64(s)/float64(substeps))/float64(fps))
 		}
 		record(fi, gB)
 		gA = gB
@@ -460,7 +469,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		BendingSprings:   len(constraints) - edgeCount,
 		Frames:           frames,
 		FPS:              fps,
-		Substeps:         opts.Substeps,
+		Substeps:         substeps,
 		MinGoalWeight:    roundCloth6(minW),
 		MaxGoalWeight:    roundCloth6(maxW),
 		MaxGoalDeviation: roundCloth6(maxDev),
