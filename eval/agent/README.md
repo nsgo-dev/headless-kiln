@@ -14,6 +14,8 @@ python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id> # checks, judg
 python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id> --keep-judge  # summary only
 ```
 
+To run the same tasks with Blender, see [Against Blender](#against-blender).
+
 Python 3 standard library only. `--model`, `--judge-model` (default `sonnet`), `--jobs`, `--timeout` (seconds per task, default 900), `--max-turns` (80), `--max-task-usd` (3) and `--max-run-usd` (60, stops starting tasks once the run's projected agent cost is over it) tune a run; `--no-judge` skips the judge.
 
 Each run writes to `~/worktrees/kiln-agent-eval-runs/<run-id>/` (`--runs-dir` moves it):
@@ -42,5 +44,25 @@ Changes to a task's checks, which make its results differ from runs before them:
 - Per task: machine checks, a judge score, kiln calls, failed calls (exit code not 0, except `kiln check` reporting a diagnostic such as an exceeded budget on a sound file, counted as a finding instead), usage errors (exit 2), retries of a failed command, `kiln help`/`-h`/`spec` calls, `help -search` and `gen -search` queries, undefined flags tried, moved/merged/prefer hints shown, shell commands that ran the agent's own scripts (a sign kiln lacked something) or touched `/tmp` (shared between parallel tasks, so a source of cross-talk), turns, tokens, cost and wall time.
 - The judge is `claude -p --model sonnet` with only the Read tool. It sees the task, rubric, machine check results, file listing, text outputs, ground truth about the inputs and a six-view sheet the harness renders on the CPU of each output model, and returns `{score 0-5, reasons}`. A task with no output file scores 0 without a judge call.
 - A task passes when every machine check passes and the judge scores 3 or more. `summary.md` reports the pass rate, machine pass rate, mean judge score, median kiln errors per task, the commands that fail most with an example, undefined flags, tasks that hit a moved/merged hint and help-search use.
+
+## Against Blender
+
+```sh
+python3 eval/agent/run.py --kiln /path/to/kiln --compare --only '03-*'          # kiln and Blender side by side
+python3 eval/agent/run.py --kiln /path/to/kiln --compare --run-id <run-id>      # go on with a run: finished tasks are not run again
+python3 eval/agent/run.py --kiln /path/to/kiln --compare --rescore <run-id>     # checks, judge and summary again
+python3 eval/agent/run.py --kiln /path/to/kiln --tool blender                   # the Blender arm alone
+```
+
+It needs Blender 5.x (`--blender`, by default the one in `/Applications`), and `ffmpeg` to show the judge a GIF's frames. `--jobs` counts tasks, and each runs two agents, so it defaults to 1. No task starts with less than `--min-free-gb` (6) of free disk space.
+
+- **Two arms.** Each task goes to two fresh agents at the same time, with the same model, limits and prompt but for the tool named in its last line. One gets kiln and kiln's skill; the other gets `blender` and `blender-skill/`: a `SKILL.md` and `bk.py`, a library of tested bpy helpers. `blender` is the same logging wrapper and adds `-b --factory-startup --disable-autoexec` when they are absent. Neither arm has the other's tool on its `PATH`, both run without memory and subagents, and an agent that reaches for the other tool by path is reported.
+- **Neutral checks.** `neutral.py` reads the files without either tool. `kiln_check` becomes `engine`: the file loads, is not empty, holds valid indices and skin weights, and an animation in it moves the mesh. A required animation has to move the mesh, a `.step` has to hold a sound solid, and a mobile budget is written out in the prompt and checked as numbers (`budget`). A task's `compare` block in `tasks.json` replaces wording that names kiln. FBX and compressed files are first rewritten by Blender, whichever arm made them.
+- **Blind, paired judging.** `judge_render.py` renders both results in Blender (Cycles) with the same light and views: a 1024x768 picture, six 512x448 views and four moments of up to three clips from two sides. The judge sees them as "first" and "second", with tool names removed from texts and image metadata, scores each 0 to 5 and names the better one and by how much. It is asked twice with the order swapped; a preference counts when the two answers do not contradict each other. `summary.md` says how often they did.
+- **Recorded per arm:** pass, score, preference, wall time, time inside the tool and in the model, turns, output tokens, cost, tool calls, failed calls (for Blender a Python traceback too, since Blender exits 0 after one) and time-outs. Results are in `_records/<task>.json`, `results.json` and `summary.md`; the judge's prompts and pictures are in `_judge/<task>/`.
+
+Work and records are split by arm: `<arm>/<task>/` and `_records/<arm>/<task>/`.
+
+## Trusting the judge
 
 The judge can be wrong, especially on small renders: spot-check its verdicts against the images in `_records/<task>/views/` before trusting a change in the mean score.
