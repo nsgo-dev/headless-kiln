@@ -19,10 +19,15 @@ type BevelOptions struct {
 	room float64
 	// taper lets every corner of a chain of edges have a width of its own, so a tight spot narrows the bevel around it and not along the whole chain.
 	taper bool
+	// still leaves the lines between the facets of curved walls where they are, for a tapered bevel that would otherwise move those in its way.
+	still bool
 }
 
 // bevelRoom is the share of an edge that a bevel's clamp leaves it at each end, a little less than half so the two never meet.
 const bevelRoom = 0.45
+
+// straightRoom is that share for an edge whose other end the bevel hardly moves.
+const straightRoom = 0.8
 
 // edges returns the edges of m to bevel, whether or not they part coplanar faces.
 func (o BevelOptions) edges(m *PolyMesh) []EdgeKey {
@@ -65,8 +70,9 @@ type BevelResult struct {
 	Width    float64
 	Narrowed int
 
-	// tight lists the ends of the edges a tapered bevel left hardly any width.
-	tight [][2]Vec3
+	// tight lists the ends of the edges a tapered bevel left hardly any width, and narrow the vertices where it is less than half as wide as asked.
+	tight  [][2]Vec3
+	narrow []Vec3
 }
 
 // bevelFlatCos is the cosine above which two faces sharing an edge count as
@@ -210,6 +216,12 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		vertFans[v] = fan
 	}
 
+	// straight marks the vertices that just two bevelled edges meet at, nearly in line, for a bevel with room.
+	straight := make([]bool, len(m.Verts))
+	if opts.room > 0 {
+		straight = m.straightOn(selEdges)
+	}
+
 	// Clamp bevel width so no affected edge collapses or inverts: a corner may
 	// travel at most 0.45 of any edge it moves along, so the two ends of an edge
 	// never meet. A corner between two bevelled edges travels along each by
@@ -225,6 +237,13 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		if room == 0 {
 			room = bevelRoom
 		}
+		// The bevel hardly moves a vertex its edges run nearly straight on through, so the corner at the other end of an edge to one may take most of it.
+		roomTo := func(u int) float64 {
+			if straight[u] {
+				return straightRoom
+			}
+			return room
+		}
 		maxW := slices.Repeat([]float64{math.Inf(1)}, len(widths))
 		if outlines != nil {
 			copy(maxW, outlines.limit)
@@ -233,9 +252,9 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			if vertSelCount[v] == 0 {
 				continue
 			}
-			limit := func(edgeLen, travel float64) {
+			limit := func(u int, edgeLen, travel float64) {
 				if travel > 1e-12 {
-					maxW[chain[v]] = math.Min(maxW[chain[v]], room*edgeLen/travel)
+					maxW[chain[v]] = math.Min(maxW[chain[v]], roomTo(u)*edgeLen/travel)
 				}
 			}
 			fan, _ := bevelSectors(vertFans[v], flat)
@@ -248,10 +267,10 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 				uIn, uOut := m.Verts[it.prevVert].Sub(pV), m.Verts[it.nextVert].Sub(pV)
 				lIn, lOut := uIn.Len(), uOut.Len()
 				if !sPrev {
-					limit(lIn, 1)
+					limit(it.prevVert, lIn, 1)
 				}
 				if !sNext {
-					limit(lOut, 1)
+					limit(it.nextVert, lOut, 1)
 				}
 				if lIn < 1e-12 || lOut < 1e-12 {
 					continue
@@ -265,13 +284,13 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 				switch {
 				case sNext && sPrev:
 					if cr.Dot(faceNorm[it.face]) >= 0 {
-						limit(lIn, (1+cosT)/sinT)
-						limit(lOut, (1+cosT)/sinT)
+						limit(it.prevVert, lIn, (1+cosT)/sinT)
+						limit(it.nextVert, lOut, (1+cosT)/sinT)
 					}
 				case sNext:
-					limit(lOut, cosT/sinT)
+					limit(it.nextVert, lOut, cosT/sinT)
 				default:
-					limit(lIn, cosT/sinT)
+					limit(it.prevVert, lIn, cosT/sinT)
 				}
 			}
 		}
@@ -335,8 +354,8 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		if sinT > 1e-4 {
 			dist /= sinT
 		}
-		if dist > 0.45*eLen {
-			dist = 0.45 * eLen
+		if most := bevelReach(straight[u]) * eLen; dist > most {
+			dist = most
 		}
 		return dist
 	}
@@ -363,11 +382,11 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			// The corner where the two offset edges meet, pulled straight back toward v when it would travel more than 0.45 of either edge.
 			d := dIn.Add(dOut).Scale(sign * effWidth / sinT)
 			scale := 1.0
-			if t := d.Dot(dIn); t > 0.45*lIn {
-				scale = math.Min(scale, 0.45*lIn/t)
+			if t, most := d.Dot(dIn), bevelReach(straight[prevV])*lIn; t > most {
+				scale = math.Min(scale, most/t)
 			}
-			if t := d.Dot(dOut); t > 0.45*lOut {
-				scale = math.Min(scale, 0.45*lOut/t)
+			if t, most := d.Dot(dOut), bevelReach(straight[nextV])*lOut; t > most {
+				scale = math.Min(scale, most/t)
 			}
 			return m.Verts[v].Add(d.Scale(scale))
 		}
@@ -475,14 +494,16 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			continue
 		}
 
-		// A vertex added along an edge has only the two faces beside it, whose bevel runs straight on.
-		if k == 2 && deg == 2 && !merged {
+		// A vertex partway along an edge has only the two faces beside it, or two runs of coplanar ones, whose bevel runs straight on.
+		if k == 2 && deg == 2 {
 			var ends [2]int
 			var pts [2]Vec3
 			for j, it := range fan {
 				pts[j] = bothInsetPos(it.face, v, it.prevVert, it.nextVert)
 				ends[j] = out.AddVert(pts[j])
-				cornerRepl[bevelCornerKey{it.face, v}] = []int{ends[j]}
+				for _, fi := range it.faces {
+					cornerRepl[bevelCornerKey{fi, v}] = []int{ends[j]}
+				}
 			}
 			prof := buildArcProfile(out, ends[1], ends[0], pts[1], pV, pts[0], segs)
 			edgeProfile[bevelProfileKey{fan[0].edgeNext, v}] = prof
@@ -636,6 +657,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		}
 		var sides []sideArc
 		var loopVerts []int
+		through := false
 		allSelected := (k == deg)
 
 		for j := range deg {
@@ -653,7 +675,15 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 					tProj = 0
 				}
 				ctrl := pV.Add(eDir.Scale(tProj))
-				prof := buildArcProfile(out, c0, c1, p0, ctrl, p1, segs)
+				var prof []int
+				if k == 2 && len(sides) == 1 && sides[0].verts[0] == c1 && sides[0].verts[segs] == c0 {
+					// The faces either side of the two edges slide as one, so one bevel runs straight on into the other.
+					prof = slices.Clone(sides[0].verts)
+					slices.Reverse(prof)
+					through = true
+				} else {
+					prof = buildArcProfile(out, c0, c1, p0, ctrl, p1, segs)
+				}
 				edgeProfile[bevelProfileKey{fj.edgeNext, v}] = prof
 				sides = append(sides, sideArc{verts: prof, ctrl: ctrl})
 				loopVerts = append(loopVerts, prof[:len(prof)-1]...)
@@ -664,7 +694,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		}
 
 		// Step C3: Emit the corner patch filling loopVerts (CCW around v).
-		if len(loopVerts) < 3 {
+		if through || len(loopVerts) < 3 {
 			continue
 		}
 		if segs == 1 {
@@ -833,6 +863,33 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors)
 	}
 	return out, res, nil
+}
+
+// bevelReach is the share of an edge a corner of a bevel may travel along it: all but half, or most of it when straight says the edge ends at a vertex the bevel hardly moves.
+func bevelReach(straight bool) float64 {
+	if straight {
+		return straightRoom
+	}
+	return bevelRoom
+}
+
+// straightOn marks the vertices at which just two of the edges sel meet, less than facetDeg out of line.
+func (m *PolyMesh) straightOn(sel []EdgeKey) []bool {
+	n, dirs := make([]int, len(m.Verts)), make([][2]Vec3, len(m.Verts))
+	for _, e := range sel {
+		d := m.Verts[e.B].Sub(m.Verts[e.A]).Norm()
+		for v, d := range map[int]Vec3{e.A: d, e.B: d.Neg()} {
+			if n[v] < 2 {
+				dirs[v][n[v]] = d
+			}
+			n[v]++
+		}
+	}
+	out := make([]bool, len(m.Verts))
+	for v := range out {
+		out[v] = n[v] == 2 && dirs[v][0].Dot(dirs[v][1]) < -math.Cos(facetDeg*math.Pi/180)
+	}
+	return out
 }
 
 // bevelSectors joins each run of fan items separated by flat edges into one

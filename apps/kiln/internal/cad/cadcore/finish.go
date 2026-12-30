@@ -1,6 +1,8 @@
 package cadcore
 
 import (
+	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -15,6 +17,9 @@ const (
 	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
 	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
 )
+
+// errNarrow says the only bevel of some edges is too narrow to see.
+var errNarrow = errors.New("finish: no room for a bevel")
 
 // SkippedEdges is one run of connected edges that Finish left sharp.
 type SkippedEdges struct {
@@ -63,38 +68,48 @@ func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) 
 // finishEdges bevels the chains of edges of m together when the result is sound, and otherwise each half of them in turn, down to single chains, which it narrows before it gives them up.
 func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *FinishResult) *PolyMesh {
 	// A bevel renumbers the vertices of what it leaves alone, so chains are carried from one to the next by the places of their vertices.
-	type half struct {
-		at    map[Vec3]bool
-		first EdgeKey
-		mid   Vec3
-		n     int
-	}
-	var bevel func(m *PolyMesh, hs []half) *PolyMesh
-	bevel = func(m *PolyMesh, hs []half) *PolyMesh {
+	edgesOf := func(m *PolyMesh, hs []edgeChain) []EdgeKey {
 		at := map[Vec3]bool{}
 		for _, h := range hs {
 			maps.Copy(at, h.at)
 		}
-		opts.only = nil
+		var out []EdgeKey
 		for _, e := range m.realEdges() {
 			if at[m.Verts[e.A]] && at[m.Verts[e.B]] {
-				opts.only = append(opts.only, e)
+				out = append(out, e)
 			}
 		}
-		if len(opts.only) == 0 {
+		return out
+	}
+	rings := true
+	var bevel func(m *PolyMesh, hs []edgeChain) *PolyMesh
+	var round func(m *PolyMesh, flat, curved []edgeChain) *PolyMesh
+	bevel = func(m *PolyMesh, hs []edgeChain) *PolyMesh {
+		if opts.only = edgesOf(m, hs); len(opts.only) == 0 {
 			return m
 		}
-		tries := 1
+		tries := 2
 		if len(hs) == 1 {
-			tries = 4
+			tries = 5
 		}
 		o := opts
-		for range tries {
+		for try := range tries {
+			// The first try moves the lines of curved walls out of the way; the later ones, which narrow a single chain, leave them.
+			if o.still = try > 0; try > 1 {
+				o.Width /= 2
+			}
 			out, br, err := bevelFlat(m, o)
 			if err != nil || !soundBevel(m, out) {
-				out, br, err = Bevel(m, o)
+				if out, br, err = Bevel(m, o); err == nil && br.Width < tightShare*o.Width {
+					err = errNarrow
+				}
 			}
 			if err == nil && soundBevel(m, out) {
+				if rings {
+					if flat, curved := splitRings(hs, br.narrow); len(curved) > 0 {
+						return round(m, flat, curved)
+					}
+				}
 				if n := len(br.tight); n > 0 {
 					res.Skipped = append(res.Skipped, SkippedEdges{Count: n, At: br.tight[0][0].Lerp(br.tight[0][1], 0.5)})
 				}
@@ -105,7 +120,6 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *Finish
 				}
 				return out
 			}
-			o.Width /= 2
 		}
 		if len(hs) == 1 {
 			res.Skipped = append(res.Skipped, SkippedEdges{Count: hs[0].n, At: hs[0].mid})
@@ -113,15 +127,83 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *Finish
 		}
 		return bevel(bevel(m, hs[:len(hs)/2]), hs[len(hs)/2:])
 	}
-	hs := make([]half, len(chains))
+	// round bevels the chains flat and rounds each of the seams curved with a rolling ball, or bevels it too where that fails.
+	round = func(m *PolyMesh, flat, curved []edgeChain) *PolyMesh {
+		rings = false
+		m = bevel(m, flat)
+		for _, h := range curved {
+			o := opts
+			o.only = edgesOf(m, []edgeChain{h})
+			if out, err := roundRing(m, o); err == nil {
+				m = out
+			} else {
+				m = bevel(m, []edgeChain{h})
+			}
+		}
+		rings = true
+		return m
+	}
+	hs := make([]edgeChain, len(chains))
 	for i, c := range chains {
-		h := half{at: map[Vec3]bool{}, n: len(c), mid: m.Verts[c[0].A].Lerp(m.Verts[c[0].B], 0.5)}
+		h := edgeChain{at: map[Vec3]bool{}, n: len(c), mid: m.Verts[c[0].A].Lerp(m.Verts[c[0].B], 0.5), ring: m.isRing(c)}
 		for _, e := range c {
 			h.at[m.Verts[e.A]], h.at[m.Verts[e.B]] = true, true
 		}
 		hs[i] = h
 	}
 	return bevel(m, hs)
+}
+
+// edgeChain is a run of connected edges by the places of their vertices.
+type edgeChain struct {
+	at   map[Vec3]bool
+	mid  Vec3 // the middle of one of the edges
+	n    int
+	ring bool // the edges close a loop with no corner
+}
+
+// isRing reports whether the chain c of edges is one loop with no corner in it.
+func (m *PolyMesh) isRing(c []EdgeKey) bool {
+	straight := m.straightOn(c)
+	for _, e := range c {
+		if !straight[e.A] || !straight[e.B] {
+			return false
+		}
+	}
+	return true
+}
+
+// splitRings returns the chains that a bevel had room for apart from the rings it narrowed at the vertices narrow.
+func splitRings(hs []edgeChain, narrow []Vec3) (fine, tight []edgeChain) {
+	for _, h := range hs {
+		if h.ring && slices.ContainsFunc(narrow, func(p Vec3) bool { return h.at[p] }) {
+			tight = append(tight, h)
+		} else {
+			fine = append(fine, h)
+		}
+	}
+	return fine, tight
+}
+
+// roundRing rounds the ring of edges opts.only of m, such as a hole's in a curved wall, with filletSweep, which needs no room between the lines of the wall's facets.
+func roundRing(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
+	out, _, err := filletSweep(m, opts.only, opts.Width, max(opts.Segments, 2))
+	if err != nil {
+		return nil, err
+	}
+	long := 0.0
+	for _, e := range opts.only {
+		long += m.length(e)
+	}
+	if !soundBevel(m, out) || math.Abs(out.CheckTopology().Volume-m.CheckTopology().Volume) > 2*opts.Width*opts.Width*long {
+		return nil, fmt.Errorf("finish: rounding the ring at %v leaves no sound solid", m.Verts[opts.only[0].A])
+	}
+	for i := range out.Faces {
+		if out.Faces[i].Tag == bevelTag {
+			out.Faces[i].Tag = finishTag
+		}
+	}
+	return out, nil
 }
 
 // soundBevel reports whether out, a bevelled m, is still a solid that does not cross itself and is m but for its edges.
