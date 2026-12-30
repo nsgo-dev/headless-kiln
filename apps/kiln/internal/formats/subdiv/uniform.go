@@ -52,12 +52,26 @@ type sharpVert struct {
 	s float64
 }
 
+// facesAt is how many quads a mesh of so many corners has at a level.
+func facesAt(corners, level int) float64 {
+	return float64(corners) * math.Pow(4, float64(level-1))
+}
+
+// limitDepth is the level to take the limit at: the last one, or a deeper one up to the quality where creases as sharp as deepest run out, as long as that level is not too large to make.
+func limitDepth(corners int, o Options, deepest float64) int {
+	depth := max(o.Levels, min(o.Quality, int(math.Ceil(deepest))))
+	for depth > o.Levels && facesAt(corners, depth) > MaxFaces {
+		depth--
+	}
+	return depth
+}
+
 // Refine prepares m to be refined o.Levels times by the Catmull-Clark rules, for positions and for data that follows them linearly.
 func Refine(m Mesh, o Options) (*Uniform, error) {
 	if o.Levels < 1 || o.Levels > 10 {
 		return nil, errors.New("subdivision levels must be from 1 to 10")
 	}
-	if n := float64(len(m.CornerVerts)) * math.Pow(4, float64(o.Levels-1)); n > MaxFaces {
+	if facesAt(len(m.CornerVerts), o.Levels) > MaxFaces {
 		return nil, errors.New("subdividing this often would make more than 67 million triangles; use fewer levels")
 	}
 	b, err := baseLevel(m, o)
@@ -106,7 +120,7 @@ func Refine(m Mesh, o Options) (*Uniform, error) {
 		}
 	}
 	if o.Limit {
-		u.depth = max(o.Levels, min(o.Quality, int(math.Ceil(deepest))))
+		u.depth = limitDepth(len(m.CornerVerts), o, deepest)
 	}
 	u.refine(base, o.Levels, u.depth)
 	return u, nil

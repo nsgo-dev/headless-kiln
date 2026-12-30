@@ -198,6 +198,22 @@ func TestRefineRefusesHugeMeshes(t *testing.T) {
 	}
 }
 
+func TestLimitDepth(t *testing.T) {
+	for _, c := range []struct {
+		corners, levels int
+		deepest         float64
+		want            int
+	}{
+		{24, 1, 0, 1}, {24, 1, 1.5, 2}, {24, 1, 9, 3}, {24, 5, 9, 5},
+		// Creases on a mesh of a million quads do not refine it to tens of millions.
+		{4 << 20, 1, 2.5, 2}, {8 << 20, 2, 9, 2},
+	} {
+		if got := limitDepth(c.corners, Options{Levels: c.levels, Quality: 3}, c.deepest); got != c.want {
+			t.Errorf("%d corners, level %d, sharpness %v: depth %d, want %d", c.corners, c.levels, c.deepest, got, c.want)
+		}
+	}
+}
+
 // BenchmarkRefine takes a torus of 32,768 quads to 2.1 million on the limit surface.
 func BenchmarkRefine(b *testing.B) {
 	const n, k = 256, 128
