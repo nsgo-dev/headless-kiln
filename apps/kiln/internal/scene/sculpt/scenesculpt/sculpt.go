@@ -114,6 +114,8 @@ type SculptBone struct {
 	Tail   [3]float64 `yaml:"tail"`
 	Frame  string     `yaml:"frame"`
 	Orient string     `yaml:"orient"`
+	// Mirror adds the bone's reflection across the document's mirror plane, named by swapping the bone's side marker (scenecore3.MirrorBoneName) and parented to its parent's reflection where the parent has one. The reflections of mirrored primitives bound to the bone follow it.
+	Mirror bool `yaml:"mirror"`
 }
 
 // SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness, metallic, aoDarken or curvatureRoughness.
@@ -211,6 +213,8 @@ type SculptPrimitive struct {
 	Gradient SculptKeys        `yaml:"gradient"`
 	Bones    SculptKeys        `yaml:"bones"`
 	Gather   *SculptTubeGather `yaml:"gather"`
+	// MirrorBones are the bones a mirrored tube's reflection follows, one for each key of Bones, or each point with a bone, in order; without it the reflection follows their namesakes on the other side.
+	MirrorBones []string `yaml:"mirrorBones"`
 	// Outline, Thickness, Wrap and Aspect are a panel's: a thin sheet cut from a 2D outline, flat or wrapped about its Y axis (sculpt_panel.go).
 	Outline   [][]float64  `yaml:"outline"`
 	Thickness float64      `yaml:"thickness"`
@@ -431,6 +435,8 @@ type InternalSculptBone struct {
 	Head, Tail [3]float64
 	// alongBone turns the joint's rest axes to the bone (orient: bone).
 	AlongBone bool `json:"-" yaml:"-" xml:"-"`
+	// Src is the index in SculptDoc.Bones of the bone the file declares, which a reflection made by mirror: true shares with it, and Other the index of the bone's reflection or of the bone it reflects, -1 for a bone without mirror: true.
+	Src, Other int `json:"-" yaml:"-" xml:"-"`
 }
 
 // sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.

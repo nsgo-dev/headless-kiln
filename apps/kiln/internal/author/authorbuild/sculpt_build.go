@@ -258,7 +258,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		if isCanceled(err) {
 			return nil, err
 		}
-		doc.Diagnostics = []diag.Diagnostic{scenesculpt.SculptDiagnostic(inPath, raw, err)}
+		doc.Diagnostics = sceneclothedit2.SculptErrorDiagnostics(ctx, inPath, raw, &sdoc, o.Resolution, err)
 		return nil, nil
 	}
 	b.Field = field
@@ -313,6 +313,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, thin...)
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptColorBlendDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptGroupDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptNoteDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, scenevetclinic.SculptDetailDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, formspec.AngleUnits(inPath, raw, "sculpt")...)
 	// The file's triangles budget applies unless a setting sets the decimation.

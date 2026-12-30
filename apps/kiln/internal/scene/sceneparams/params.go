@@ -33,6 +33,7 @@ var ExprOpaque = map[reflect.Type]exprShape{
 	reflect.TypeFor[scenesculpt.SculptRepeatColor](): {},
 	reflect.TypeFor[scenesculpt.SculptRepeatAlong](): {},
 	reflect.TypeFor[scenesculpt.SculptSnap]():        {strKeys: []string{"mode", "to"}},
+	reflect.TypeFor[scenesculpt.SculptCoat]():        {strKeys: []string{"name", "color", "where"}},
 }
 
 // exprScope evaluates the expressions of one file: its params, then every number written as a string.

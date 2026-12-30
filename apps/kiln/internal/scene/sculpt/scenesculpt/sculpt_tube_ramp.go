@@ -65,23 +65,29 @@ func (r *tubeRamp) At(t float64) math3d.Vec4 {
 type tubeChain struct {
 	t    []float64
 	bone []int
+	// mirror are the bones the reflection of a mirrored tube follows, one for each of bone.
+	mirror []int
 }
 
-// weights are the bones and their weights at t: one bone, or the two keys around t.
-func (c *tubeChain) Weights(t float64) (b0, b1 int, w1 float64) {
+// Weights are the bones and their weights at t, on the tube or on its reflection: one bone, or the two keys around t.
+func (c *tubeChain) Weights(t float64, mirrored bool) (b0, b1 int, w1 float64) {
 	n := len(c.t)
+	bone := c.bone
+	if mirrored && c.mirror != nil {
+		bone = c.mirror
+	}
 	if t <= c.t[0] || n == 1 {
-		return c.bone[0], c.bone[0], 0
+		return bone[0], bone[0], 0
 	}
 	if t >= c.t[n-1] {
-		return c.bone[n-1], c.bone[n-1], 0
+		return bone[n-1], bone[n-1], 0
 	}
 	k := 1
 	for k < n-1 && c.t[k] < t {
 		k++
 	}
 	u := (t - c.t[k-1]) / (c.t[k] - c.t[k-1])
-	return c.bone[k-1], c.bone[k], u * u * (3 - 2*u)
+	return bone[k-1], bone[k], u * u * (3 - 2*u)
 }
 
 // checkKeyTimes refuses keys whose t is not finite, outside [0, 1] or not increasing.
@@ -100,8 +106,8 @@ func checkKeyTimes(field func(parts ...any) string, key string, ts []float64) er
 	return nil
 }
 
-// compileTubeRamps reads a tube's colours and bones along its length, from its points' color and bone or its gradient and bones keys, into t's colour ramp and bone chain. pointT is the fraction of the tube's length at each point. A primitive that is not a tube refuses them.
-func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *compiledTube, pointT []float64, boneByName map[string]int, mirrored bool) error {
+// compileTubeRamps reads a tube's colours and bones along its length, from its points' color and bone or its gradient and bones keys, into t's colour ramp and bone chain. pointT is the fraction of the tube's length at each point, and mirror the axis a mirrored tube reflects across, "" for another. A primitive that is not a tube refuses them.
+func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *compiledTube, pointT []float64, bones []InternalSculptBone, boneByName map[string]int, mirror string) error {
 	pointColor, pointBone := -1, -1
 	for j, q := range p.Points {
 		if strings.TrimSpace(q.Color) != "" && pointColor < 0 {
@@ -117,6 +123,8 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 			return SculptFieldErr(field("gradient"), "only a tube has a gradient, not a %s", p.Shape)
 		case len(p.Bones) > 0:
 			return SculptFieldErr(field("bones"), "only a tube has bones along it, not a %s; bind one with bone", p.Shape)
+		case len(p.MirrorBones) > 0:
+			return SculptFieldErr(field("mirrorBones"), "only a tube has bones along it, not a %s; bind its reflection with mirrorBone", p.Shape)
 		}
 		return nil
 	}
@@ -125,10 +133,10 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 		return SculptFieldErrFix(field("gradient"), "keep the points' colours or the gradient, and drop the other", "the tube's points set colours, so it takes no gradient")
 	case len(p.Bones) > 0 && pointBone >= 0:
 		return SculptFieldErrFix(field("bones"), "keep the points' bones or the bones keys, and drop the other", "the tube's points set bones, so it takes no bones keys")
-	case (len(p.Bones) > 0 || pointBone >= 0) && strings.TrimSpace(p.Bone) != "":
-		return SculptFieldErrFix(field("bone"), "drop bone: the bones along the tube bind it", "the tube is bound to bones along its length, so it takes no single bone")
-	case (len(p.Bones) > 0 || pointBone >= 0) && mirrored:
-		return SculptFieldErrFix(field("bones"), "set mirror: false on the tube and write each side's tube with its own bones", "a mirrored tube's reflection would follow the same bones as the tube")
+	case len(p.MirrorBones) > 0 && len(p.Bones) == 0 && pointBone < 0:
+		return SculptFieldErrFix(field("mirrorBones"), "set bones on the tube, or bone and mirrorBone", "the tube has no bones along it, so its reflection has none either")
+	case len(p.MirrorBones) > 0 && mirror == "":
+		return SculptFieldErrFix(field("mirrorBones"), "set the document's mirror, or drop mirrorBones", "the tube is not mirrored, so it has no reflection to bind")
 	}
 	if len(p.Gradient) > 0 {
 		ts := make([]float64, len(p.Gradient))
@@ -174,6 +182,29 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 		}
 		return b, nil
 	}
+	// at are the fields of the chain's keys, and mirrorChain finds the bones its reflection follows.
+	var at []string
+	mirrorChain := func(c *tubeChain) error {
+		if mirror == "" {
+			return nil
+		}
+		if n := len(p.MirrorBones); n > 0 && n != len(c.bone) {
+			return SculptFieldErrFix(field("mirrorBones"), "give one bone for each of the tube's bones, in their order", "names %d bones for the reflection of a tube with %d", n, len(c.bone))
+		}
+		c.mirror = make([]int, len(c.bone))
+		for k, b := range c.bone {
+			var err error
+			if len(p.MirrorBones) > 0 {
+				c.mirror[k], err = bone(field("mirrorBones", k), p.MirrorBones[k])
+			} else {
+				c.mirror[k], err = MirroredBone(at[k], mirror, bones, boneByName, b)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	if len(p.Bones) > 0 {
 		c := &tubeChain{}
 		for k, key := range p.Bones {
@@ -182,8 +213,12 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 				return err
 			}
 			c.t, c.bone = append(c.t, key.T), append(c.bone, b)
+			at = append(at, field("bones", k))
 		}
 		if err := checkKeyTimes(field, "bones", c.t); err != nil {
+			return err
+		}
+		if err := mirrorChain(c); err != nil {
 			return err
 		}
 		t.Chain = c
@@ -198,9 +233,17 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 				return err
 			}
 			c.t, c.bone = append(c.t, pointT[j]), append(c.bone, b)
+			at = append(at, field("points", j, "bone"))
+		}
+		if err := mirrorChain(c); err != nil {
+			return err
 		}
 		if t.Closed {
-			c.t, c.bone = wrapKeys(c.t, c.bone)
+			ts := c.t
+			c.t, c.bone = wrapKeys(ts, c.bone)
+			if c.mirror != nil {
+				_, c.mirror = wrapKeys(ts, c.mirror)
+			}
 		}
 		t.Chain = c
 	}

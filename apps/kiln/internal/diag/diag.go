@@ -264,6 +264,8 @@ const (
 	CodeSculptThinFeature         = "sculpt-thin-feature"
 	CodeSculptColorBlendIgnored   = "sculpt-color-blend-ignored"
 	CodeSculptEmptyGroup          = "sculpt-empty-group"
+	CodeSculptKeyIgnored          = "sculpt-key-ignored"
+	CodeSculptMirrorBone          = "sculpt-mirror-bone"
 	CodeSculptShellEmpty          = "sculpt-shell-empty"
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptFragment            = "sculpt-fragment"

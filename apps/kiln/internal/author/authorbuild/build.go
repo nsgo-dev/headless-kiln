@@ -213,7 +213,7 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, sdiags, err
 		}
-		return nil, append(sdiags, scenesculpt.SculptDiagnostic(srcPath, raw, err)), nil
+		return nil, append(sdiags, sceneclothedit2.SculptErrorDiagnostics(env.Ctx, srcPath, raw, &docCopy, 0, err)...), nil
 	}
 
 	var shapes []*scenestable.SculptShapeField
@@ -244,7 +244,8 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		sc = sceneclothedit2.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
 
-	needBakePBR := quality != QualityDraft && part.BakePBR
+	// A sculpt's named surfaces live in its maps, so they bake too, unless the part wears another material.
+	needBakePBR := quality != QualityDraft && (part.BakePBR || field.HasLooks() && part.Material == "")
 	needUV := needBakePBR || part.Material != ""
 	atlasSize := part.TexSize
 	if atlasSize == 0 {

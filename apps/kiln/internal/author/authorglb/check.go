@@ -561,7 +561,7 @@ func compileSculptForCheck(env *authorbuild.SourceEnv, srcPath string, raw []byt
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, ds, err
 		}
-		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(srcPath, raw, err)}, nil
+		return nil, sceneclothedit2.SculptErrorDiagnostics(env.Ctx, srcPath, raw, &docCopy, 0, err), nil
 	}
 	shapes, err := scenestable.CompileSculptShapes(&docCopy, 0, field)
 	if err != nil {

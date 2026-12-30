@@ -36,6 +36,7 @@ func buildFormats() {
 			reflect.TypeFor[scenesculpt.SculptRepeatColor](): formspec.AnyOf(formspec.Str(), formspec.List(formspec.Tuple(formspec.Num(), formspec.Str()))).Labeled("hex|[[t,hex]]"),
 			reflect.TypeFor[scenesculpt.SculptRepeatAlong](): formspec.AnyOf(formspec.Str(), formspec.List(v3)).Labeled("s|[v3]"),
 			reflect.TypeFor[scenesculpt.SculptSnap]():        formspec.AnyOf(formspec.Ref(scenemarina.SculptSnapObj), formspec.Bool()).Labeled("Snap|false"),
+			reflect.TypeFor[scenesculpt.SculptCoat]():        formspec.AnyOf(formspec.Str(), formspec.Ref(scenemarina.SculptCoatObj)).Labeled("name|Coat"),
 			reflect.TypeFor[scenesculpt.SculptKeys]():        formspec.List(formspec.Tuple(formspec.Num(), formspec.Str())).Labeled("[[t,s]]"),
 			reflect.TypeFor[[]float64]():                     formspec.List(formspec.Num()),
 		},
@@ -54,7 +55,7 @@ func buildFormats() {
 		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
 		{Name: "box", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
 		{Name: "torus", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
-		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("mirrorBones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
 		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
@@ -73,11 +74,12 @@ version: 1
 resolution: 128
 smoothness: 0.04
 mirror: x
+surface: scaly-hide
 color: '#5f8a5a'
-materials: [{name: horn, color: '#ece0c4'}]
+materials: [{name: horn, surface: horn}]
 groups: [{name: fin, surface: separate}]
 primitives:
-  - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: voronoi, amplitude: 0.004, scale: 0.04}]}
+  - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: fbm, amplitude: 0.006, scale: 0.12}]}
   - {shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
   - {shape: sphere, op: paint, color: '#101010', colorBlend: 0, pos: [0.06, 0.55, 0.42], radius: 0.025}
   - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, 0.45, 0.43], size: [0.14, 0.016, 0.06]}

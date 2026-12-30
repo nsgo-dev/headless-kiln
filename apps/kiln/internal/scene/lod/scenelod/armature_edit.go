@@ -213,7 +213,7 @@ func SymmetrizeRig(glb []byte, opts scenecore1.SymmetrizeRigOptions) ([]byte, sc
 			continue
 		}
 		srcName := ed.NodeName(srcIdx)
-		mirrorName, hasSide := MirrorBoneName(srcName)
+		mirrorName, hasSide := scenecore3.MirrorBoneName(srcName)
 		if !hasSide || mirrorName == srcName {
 			continue
 		}
@@ -268,7 +268,7 @@ func SymmetrizeRig(glb []byte, opts scenecore1.SymmetrizeRigOptions) ([]byte, sc
 		srcParent := liveParents[srcIdx]
 		dstParent := srcParent
 		if srcParent >= 0 {
-			if pMirror, ok := MirrorBoneName(ed.NodeName(srcParent)); ok {
+			if pMirror, ok := scenecore3.MirrorBoneName(ed.NodeName(srcParent)); ok {
 				if mpIdx, found := byName[pMirror]; found {
 					dstParent = mpIdx
 				}

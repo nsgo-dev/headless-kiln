@@ -1,6 +1,7 @@
 package cliassemble2
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"math"
@@ -166,7 +167,7 @@ func defineFit(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			field, err := sceneclothedit2.CompileSculpt(sculptDoc, 0)
 			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, data, err))
+				doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptErrorDiagnostics(context.Background(), inPath, data, sculptDoc, 0, err)...)
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 			initBox = field.Bounds()

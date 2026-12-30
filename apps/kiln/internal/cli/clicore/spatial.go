@@ -1,6 +1,7 @@
 package clicore
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,7 +95,7 @@ func CompileSculptFile(path string, vars scenecore3.Vars) (*CompiledSculpt, []di
 	}
 	field, err := sceneclothedit2.CompileSculpt(sdoc, 0)
 	if err != nil {
-		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
+		return nil, sceneclothedit2.SculptErrorDiagnostics(context.Background(), path, raw, sdoc, 0, err), nil
 	}
 	shapes, err := scenestable.CompileSculptShapes(sdoc, 0, field)
 	if err != nil {

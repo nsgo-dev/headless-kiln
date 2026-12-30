@@ -151,13 +151,12 @@ primitives:
 	if len(ds) > 0 {
 		t.Fatal(ds)
 	}
-	_, err := CompileSculpt(doc, 0)
-	fe, ok := err.(*scenesculpt.SculptFieldError)
-	if !ok || fe.Field != "primitives[1].sharp" || fe.Msg != "sharp has no effect on a paint primitive, which never moves the surface" {
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
 		t.Fatalf("sharp on paint: %v", err)
 	}
-	if d := scenesculpt.SculptDiagnostic("t.sculpt.yaml", []byte(src), err); d.Line != 11 {
-		t.Errorf("the error is on line %d, want 11", d.Line)
+	if ds := SculptNoteDiagnostics("t.sculpt.yaml", []byte(src), f); len(ds) != 1 || ds[0].Code != diag.CodeSculptKeyIgnored || ds[0].Field != "primitives[1].sharp" || ds[0].Line != 11 {
+		t.Errorf("sharp on paint warns %+v, want one sculpt-key-ignored on line 11", ds)
 	}
 
 	// sharp must be a bool.

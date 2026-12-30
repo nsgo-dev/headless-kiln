@@ -1,9 +1,11 @@
 package scenesculpt
 
 import (
+	"fmt"
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -74,9 +76,68 @@ func CompileSculptBones(doc *SculptDoc, frames *SculptFrames) ([]InternalSculptB
 			head, tail = xf.Point(head), xf.Point(tail)
 		}
 		byName[name] = len(bones)
-		bones = append(bones, InternalSculptBone{Name: name, Parent: parent, Head: head, Tail: tail, AlongBone: alongBone})
+		bones = append(bones, InternalSculptBone{Name: name, Parent: parent, Head: head, Tail: tail, AlongBone: alongBone, Src: i, Other: -1})
+	}
+	if err := mirrorBones(doc, &bones, byName); err != nil {
+		return nil, nil, err
 	}
 	return bones, byName, nil
+}
+
+// mirrorBones appends the reflections of the bones that set mirror, after all the others so a bone keeps its index in doc.Bones.
+func mirrorBones(doc *SculptDoc, bones *[]InternalSculptBone, byName map[string]int) error {
+	n := len(*bones)
+	axis := strings.ToLower(strings.TrimSpace(doc.Mirror))
+	for i := range n {
+		if !doc.Bones[i].Mirror {
+			continue
+		}
+		b := (*bones)[i]
+		field := loaderr.Path("bones", i, "mirror")
+		if axis == "" {
+			return SculptFieldErrFix(field, "set the document's mirror, such as mirror: x", "bone %q has no plane to be mirrored across", b.Name)
+		}
+		name, ok := scenecore3.MirrorBoneName(b.Name)
+		if !ok {
+			return SculptFieldErrFix(field, fmt.Sprintf("name the bone for its side, such as %s.L", b.Name), "bone %q has no side in its name, so its reflection has no name", b.Name)
+		}
+		if _, dup := byName[name]; dup {
+			return SculptFieldErrFix(field, "drop mirror, or drop the bone "+name, "bone %q, the reflection of %q, is declared too", name, b.Name)
+		}
+		if len(*bones) == render3d.MaxSkinJoints {
+			return SculptFieldErr("bones", "has more bones, with the mirrored ones, than the %d joints a skin holds", render3d.MaxSkinJoints)
+		}
+		a := AxisIdx(axis)
+		m := InternalSculptBone{Name: name, Parent: b.Parent, Head: b.Head, Tail: b.Tail, AlongBone: b.AlongBone, Src: i, Other: i}
+		m.Head[a], m.Tail[a] = -m.Head[a], -m.Tail[a]
+		if b.Parent >= 0 && (*bones)[b.Parent].Other >= 0 {
+			m.Parent = (*bones)[b.Parent].Other
+		}
+		byName[name] = len(*bones)
+		(*bones)[i].Other = len(*bones)
+		*bones = append(*bones, m)
+	}
+	return nil
+}
+
+// MirroredBone is the bone the reflection across axis of a surface bound to bone b follows, for a tube whose key at field binds b: its reflection or its namesake on the other side, or b itself for a bone in the mirror plane.
+func MirroredBone(field, axis string, bones []InternalSculptBone, byName map[string]int, b int) (int, error) {
+	bn := &bones[b]
+	if bn.Other >= 0 {
+		return bn.Other, nil
+	}
+	name, sided := scenecore3.MirrorBoneName(bn.Name)
+	if m, ok := byName[name]; sided && ok {
+		return m, nil
+	}
+	a := AxisIdx(axis)
+	if !sided && math.Max(math.Abs(bn.Head[a]), math.Abs(bn.Tail[a])) <= 0.1*Dist3(bn.Head, bn.Tail) {
+		return b, nil
+	}
+	if sided {
+		return 0, SculptFieldErrFix(field, fmt.Sprintf("set mirror: true on bone %s, declare %s, or name the reflection's bones in mirrorBones", bn.Name, name), "the mirrored tube's reflection follows bone %q, which the sculpt does not declare", name)
+	}
+	return 0, SculptFieldErrFix(field, "name the reflection's bones in mirrorBones, or give the bones side names such as "+bn.Name+".L and mirror: true", "bone %q lies on one side and its name has no side to swap, so the mirrored tube's reflection has no bone to follow", bn.Name)
 }
 
 // SculptBoneInfo reports one bone of a skinned sculpt.

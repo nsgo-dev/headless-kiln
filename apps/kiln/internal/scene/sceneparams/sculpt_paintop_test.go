@@ -383,13 +383,12 @@ func TestSculptPaintGroup(t *testing.T) {
 	}
 }
 
-// TestSculptPaintErrors checks that k, a group with a deform, a paint with neither color nor material and a first paint are each an error on the line at fault with a fix, and that a paint which colours no vertex is a sculpt-paint-unused warning on its line.
+// TestSculptPaintErrors checks that a group with a deform, a paint with neither color nor material and a first paint are each an error on the line at fault with a fix, and that a paint which colours no vertex is a sculpt-paint-unused warning on its line.
 func TestSculptPaintErrors(t *testing.T) {
 	withGroups := strings.Replace(paintOpSrc, "primitives:\n", "groups:\n  - name: g\n    deform: [{type: twist, axis: y, angle: 0.5}]\nprimitives:\n", 1)
 	for _, c := range []struct {
 		name, src, field, line string
 	}{
-		{"k", paintOpSrc + "    k: 0.01\n", "primitives[1].k", "    k: 0.01"},
 		{"group", withGroups + "    group: g\n", "primitives[1].group", "    group: g"},
 		{"no colour", strings.Replace(paintOpSrc, "    color: '#ff2000'\n", "", 1), "primitives[1].op", "    op: paint"},
 		{"first", strings.Replace(paintOpSrc, "  - shape: sphere\n", "  - shape: sphere\n    op: paint\n    color: '#ff0000'\n", 1), "primitives[0].op", "    op: paint"},
@@ -410,6 +409,25 @@ func TestSculptPaintErrors(t *testing.T) {
 		if c.name != "first" && d.Fix == "" {
 			t.Errorf("%s: no fix in %+v", c.name, d)
 		}
+	}
+
+	// Keys that only a shape has are left out of a paint with a warning, and change nothing.
+	src := paintOpSrc + "    k: 0.01\n    detail: [{type: fbm, amplitude: 0.01, scale: 0.1}]\n"
+	doc, ds := ParseSculpt("blush.sculpt.yaml", []byte(src))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := sceneclothedit2.CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := sceneclothedit2.SculptNoteDiagnostics("blush.sculpt.yaml", []byte(src), f)
+	if len(notes) != 2 || notes[0].Field != "primitives[1].k" || notes[0].Line != paintLineOf(t, src, "    k: 0.01") || notes[1].Field != "primitives[1].detail" || notes[0].Code != diag.CodeSculptKeyIgnored || notes[0].Fix == "" {
+		t.Errorf("k and detail on a paint warn %+v", notes)
+	}
+	plain, _ := paintSculptSrc(t, paintOpSrc)
+	if extra, _ := paintSculptSrc(t, src); !reflect.DeepEqual(extra.Built.Drawables[0].Parts, plain.Built.Drawables[0].Parts) {
+		t.Error("k and detail on a paint change the sculpt")
 	}
 
 	for _, c := range []struct{ name, src string }{

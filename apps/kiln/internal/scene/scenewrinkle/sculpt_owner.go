@@ -487,7 +487,7 @@ func (o *SculptOwnership) View(sc *sceneclothedit1.Scene, f *sceneclothedit2.Scu
 				field = loaderr.Path("materials", int(id)-1)
 			}
 		default:
-			field, e.Name = loaderr.Path("bones", int(id)), f.Bones[id].Name
+			field, e.Name = loaderr.Path("bones", f.Bones[id].Src), f.Bones[id].Name
 		}
 		if field != "" {
 			e.Line, _ = scenesculpt.SculptFindField(data, field)
