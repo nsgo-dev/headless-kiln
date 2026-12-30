@@ -1,0 +1,15 @@
+version: 1
+name: wood
+size: 1024
+seed: 3
+color: '#1d1611'   # what shows in the gaps
+roughness: 0.92
+bump: 2
+occlusion: 0.9
+layers:
+  - {pattern: planks, period: [2, 7], gap: 0.05, bevel: 0.08, height: 1}
+  - {name: face, pattern: planks, period: [2, 7], gap: 0.05, output: mask, opacity: 0}
+  - {name: shift, pattern: planks, period: [2, 7], output: cell, opacity: 0}
+  - {pattern: planks, period: [2, 7], output: cell, mask: face, color: ['#7a5232', '#96683f', '#684327', '#a47a50'], roughness: [0.6, 0.8]}
+  - {pattern: fbm, period: [3, 90], octaves: 4, gain: 0.6, warp: shift, warpAmount: 40, mask: face, color: ['#5b4632', '#ffffff'], blend: multiply, opacity: 0.8, height: 0.25}
+  - {pattern: ridged, period: [2, 26], octaves: 4, warp: shift, warpAmount: 20, levels: [0.6, 1], mask: face, color: '#3b2716', opacity: 0.5, height: -0.3}

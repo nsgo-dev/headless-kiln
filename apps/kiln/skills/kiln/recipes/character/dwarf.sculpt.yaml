@@ -1,0 +1,71 @@
+version: 1
+name: dwarf
+resolution: 256
+triangles: 60000
+smoothness: .02
+colorBlend: .002
+mirror: x
+color: '#f0c6a4'
+roughness: .6
+materials:
+- {name: hair, color: '#b5651d', roughness: .6}
+- {name: shirt, color: '#efe6d2', roughness: .85}
+- {name: tunic, color: '#45597a', roughness: .9}
+- {name: trousers, color: '#4b4540', roughness: .9}
+- {name: leather, color: '#8b5a33', roughness: .55}
+- {name: dark, color: '#4a2f20', roughness: .5}
+- {name: brass, color: '#d9a441', roughness: .3, metallic: 1}
+- {name: iron, color: '#8b929b', roughness: .4, metallic: 1}
+groups:
+- {name: hair, frame: head, surface: separate, shells: member, resolution: 128}
+- {name: cloth, surface: separate, shells: member, resolution: 200}
+frames:
+- {name: head, pos: [0,.98,.02], scale: 1.05}
+primitives:
+# head
+- {name: cranium, frame: head, shape: ellipsoid, pos: [0,.14,-.005], radii: [.125,.135,.135]}
+- {name: jaw, frame: head, shape: ellipsoid, pos: [0,.055,.02], radii: [.108,.09,.095], k: .05}
+- {name: chin, frame: head, shape: sphere, pos: [0,-.01,.065], radius: .024, k: .05}
+- {name: cheek, frame: head, shape: ellipsoid, pos: [.05,.065,.06], radii: [.045,.045,.045], k: .03}
+- {name: nose, frame: head, shape: ellipsoid, pos: [0,.078,.142], radii: [.028,.026,.028], k: .012}
+- {name: ear, frame: head, shape: ellipsoid, pos: [.128,.085,-.005], radii: [.013,.032,.02], rot: [0,-.4,0], k: .01}
+- {name: neck, shape: capsule, a: [0,.98,0], b: [0,.85,-.01], radius: .07}
+# body
+- {name: chest, shape: ellipsoid, material: tunic, pos: [0,.77,0], radii: [.2,.16,.14]}
+- {name: shoulder, shape: sphere, material: tunic, pos: [.2,.83,-.005], radius: .085}
+- {name: waist, shape: ellipsoid, material: tunic, pos: [0,.58,.02], radii: [.19,.14,.165], k: .06}
+- {name: hips, shape: ellipsoid, material: trousers, pos: [0,.44,0], radii: [.17,.09,.13], k: .03}
+- {name: upperArm, shape: capsule, material: tunic, a: [.22,.82,-.005], b: [.36,.67,-.01], radius: .075, radiusB: .07}
+- {name: forearm, shape: capsule, a: [.36,.67,-.01], b: [.47,.54,.01], radius: .062, radiusB: .05, k: .004}
+- {name: cuff, shape: torus, material: leather, pos: [.465,.545,.01], rot: [0,0,.7], radius: .05, tubeRadius: .018, k: .004}
+- {name: palm, shape: ellipsoid, pos: [.505,.49,.012], radii: [.04,.066,.06], rot: [0,0,.7], k: .012}
+- {name: finger, shape: capsule, a: [.53,.46,.055], b: [.57,.385,.062], radius: .022, radiusB: .019, k: .006, repeat: {count: 4, offset: [0,0,-.114]}}
+- {name: thumb, shape: capsule, a: [.48,.5,.055], b: [.49,.43,.11], radius: .025, radiusB: .02, k: .012}
+- {name: thigh, shape: capsule, material: trousers, a: [.1,.42,0], b: [.115,.25,.005], radius: .105, radiusB: .075, k: .03}
+- {name: shin, shape: capsule, material: trousers, a: [.115,.25,.005], b: [.12,.15,-.005], radius: .075, radiusB: .07}
+- {name: bootLeg, shape: capsule, material: leather, a: [.12,.19,-.01], b: [.125,.09,-.01], radius: .085, radiusB: .07, k: .004}
+- {name: bootTop, shape: torus, material: dark, pos: [.12,.22,-.008], radius: .075, tubeRadius: .022, k: .004}
+- {name: foot, shape: ellipsoid, material: leather, pos: [.13,.065,.05], radii: [.077,.068,.135], k: .03}
+- {name: sole, shape: ellipsoid, material: dark, pos: [.13,.03,.05], radii: [.084,.03,.145], k: .003}
+# painted face: ellipsoids long in z always reach the surface
+- {name: eyeWhite, frame: head, shape: ellipsoid, op: paint, color: '#fbf6f0', pos: [.05,.1,.13], radii: [.027,.026,.05]}
+- {name: iris, frame: head, shape: ellipsoid, op: paint, color: '#4f9a55', pos: [.047,.102,.13], radii: [.0185,.024,.05]}
+- {name: pupil, frame: head, shape: ellipsoid, op: paint, color: '#14201a', pos: [.047,.102,.13], radii: [.009,.013,.05]}
+- {name: glint, frame: head, shape: ellipsoid, op: paint, color: '#ffffff', mirror: false, pos: [.053,.114,.13], radii: [.006,.007,.05], repeat: {count: 2, offset: [-.092,0,0]}}
+- {name: lash, frame: head, shape: tube, op: paint, color: '#3a2018', points: [{pos: [.022,.115,.135], radius: .004}, {pos: [.05,.125,.125], radius: .005}, {pos: [.078,.112,.105], radius: .004}]}
+- {name: brow, frame: head, group: hair, material: hair, shape: tube, k: 0, points: [{pos: [.018,.142,.138], radius: .01}, {pos: [.05,.158,.128], radius: .013}, {pos: [.09,.145,.1], radius: .005}]}
+- {name: mouth, frame: head, shape: tube, op: paint, color: '#a14d42', points: [{pos: [-.028,.031,.108], radius: .004}, {pos: [0,.022,.118], radius: .005}, {pos: [.028,.031,.108], radius: .004}]}
+# clothes: panels wrap the body at [radius, y], u and v in metres
+- {name: bib, shape: panel, group: cloth, material: leather, thickness: .016, conform: .012, roll: .006, wrap: [[.2,.84], [.22,.5]], outline: [[-.11,0,.03], [.11,0,.03], [.13,.2,.05], [.22,.3], [.22,.34], [-.22,.34], [-.22,.3], [-.13,.2,.05]]}
+- {name: apron, shape: panel, group: cloth, material: leather, thickness: .014, roll: .006, wrap: [[.2,.52], [.225,.4], [.245,.2]], outline: [[-.24,0], [.24,0], [.26,.29,.05], [-.26,.29,.05]]}
+- {name: belt, shape: panel, group: cloth, material: dark, thickness: .024, conform: .022, roll: .01, wrap: [[.2,.55], [.2,.47]], outline: [[-.75,0], [.75,0], [.75,.065], [-.75,.065]]}
+- {name: buckle, shape: box, group: cloth, material: brass, pos: [0,.515,.2], size: [.09,.08,.03], round: .01}
+- {name: pouch, shape: box, group: cloth, material: leather, mirror: false, pos: [.19,.47,.1], size: [.08,.1,.07], rot: [0,.9,0], round: .02}
+- {name: scarf, shape: torus, group: cloth, material: leather, pos: [0,.9,.0], rot: [.12,0,0], radius: .1, tubeRadius: .03}
+- {name: strap, shape: tube, group: cloth, material: dark, up: [0,0,1], points: [{pos: [.09,.8,.145], radius: .007, width: .014}, {pos: [.125,.915,.02], radius: .007, width: .014}, {pos: [.1,.86,-.12], radius: .007, width: .014}, {pos: [.05,.56,-.17], radius: .007, width: .014}]}
+# hair: a cap under layers of locks, around in radians from the front (0) towards +x
+- {name: cap, shape: ellipsoid, group: hair, material: iron, pos: [0,.17,-.005], radii: [.137,.12,.142]}
+- {name: beard, shape: tube, group: hair, material: hair, mirror: false, section: crescent, edge: .4, radius: [[0,.014],[.6,.015],[1,.003]], width: [[0,.012],[.5,.026],[1,.003]], gradient: [[0,'#9a5216'],[1,'#d98a3a']], strands: {guides: [[[-.112,.075,.03],[-.112,0,.055],[-.07,-.11,.09]],[[0,.015,.13],[0,-.08,.145],[0,-.22,.13]],[[.112,.075,.03],[.112,0,.055],[.07,-.11,.09]]], count: 15, length: [.75,1], jitter: .006, seed: 3}}
+- {name: moustache, shape: tube, group: hair, material: hair, points: [{pos: [.004,.05,.145], radius: .014}, {pos: [.04,.042,.145], radius: .017}, {pos: [.085,.015,.125], radius: .011}, {pos: [.115,.025,.105], radius: .003}]}
+- {name: rim, shape: torus, group: hair, material: brass, pos: [0,.182,-.005], radius: .136, tubeRadius: .012}
+- {name: horn, shape: tube, group: hair, color: '#e8dcc0', points: [{pos: [.12,.215,-.005], radius: .026}, {pos: [.18,.235,0], radius: .02}, {pos: [.215,.29,.01], radius: .012}, {pos: [.215,.34,.02], radius: .002}]}

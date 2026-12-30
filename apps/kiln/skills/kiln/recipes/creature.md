@@ -1,0 +1,66 @@
+# Creature: animals and invented beings, any number of limbs, wings, shells, horns
+
+One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bodies, the joints. About 10 calls. Good for any organic shape: leave the animation out for a statue, a stump or food.
+
+## Files
+
+- `creature/fox.sculpt.yaml`: four-legged mammal, 0.8 m at the ears; joints found by `kiln rig`. Start here for dog, cat, bear, horse, deer.
+- `creature/drake.sculpt.yaml`: winged dragon with scales, horns, claws, back plates and its own joints. For anything with wings and legs.
+- `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
+- `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs and writes a swaying clip.
+
+Take the closest, read it, make every edit you already know of, then build:
+
+```sh
+kiln skill creature/drake.sculpt.yaml > drake.sculpt.yaml
+kiln sculpt drake.sculpt.yaml -o drake.glb -color-texture 2048 -normal-map 2048 -device auto && kiln views drake.glb -o views.png -size 480x420 && kiln render drake.glb -orbit 35,8,1.1 -look-at 0,1.12,0.85 -o head.png -size 640x640
+```
+
+Look at both pictures; aim `-look-at` at the head. The maps carry markings, scales and fur. Then animate; each clip is added to the same file.
+
+**Mammal**; `-gait canter` exists too:
+
+```sh
+kiln rig fox.glb -template quadruped -o fox-rig.glb -preview weights.png -view 60,10 >/dev/null
+for g in idle walk trot; do kiln clip quadruped -gait $g fox-rig.glb -o fox-rig.glb; done
+kiln clip quadruped -gait gallop -travel-speed 4 fox-rig.glb -o fox-rig.glb
+kiln frames fox-rig.glb -clip walk -fps 10 -orbit 50,12,2.2 -size 360x300 -o frames 2>/dev/null
+```
+
+**Six or eight legs**: `-template hexapod` or `spider`, then `for g in idle tripod; do kiln clip creature -gait $g crab-rig.glb -o crab-rig.glb; done` (eight legs: `tetrapod`; an error about the leg's reach asks for a smaller `-stride`, which excludes `-travel-speed`). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
+
+**Drake**, which brings its joints: the quadruped gaits as above on `drake.glb`, then the wings, and one clip over another:
+
+```sh
+for g in flap glide; do kiln clip creature -gait $g drake.glb -o drake.glb; done
+kiln clip layer drake.glb -clip gallop -overlay flap -mask LeftWingUpper,RightWingUpper -name takeoff -repeat 0 -o drake.glb
+```
+
+**Limbs all round**: `python3 limbs.py octopus.sculpt.yaml` after every change of the limbs and before the build, then `kiln clip tween octopus.glb -spec sway.tween.yaml -o octopus.glb`.
+
+In the contact sheet nothing may stretch and feet must stay on the ground; end with `kiln check` on the rigged file.
+
+## Another creature
+
+- **Silhouette first**: the points and radii of the `trunk` tube, tail to skull. Then head frame, legs, extras, colours. Short thick legs and a head 1/4 of the body look young; long thin legs and a head 1/7 grown up. Move joints with the limbs.
+- **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on every part of the head when the file has joints.
+- **Fur**: the fox's `detail` on trunk and tail; scales: the drake's `voronoi`. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
+- **Leg of an insect**: one tube, hip, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes in one frame.
+- **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
+- **Horns, claws, plates, teeth**: group `hard`; for an edge as sharp as a blade add `sharp: true, k: 0`.
+- **Other number of limbs all round**: `repeat: {count: 8, rot: [0,5.498,0]}` where `rot` is (count - 1)/count of a turn; the same count and the limb's points go into `limbs.py` as `N` and `J`. `bone: Body` on the body parts.
+- **Rig clips for wings and legs together**: only with joints named as in the drake; `kiln rig` alone would hang wings on the front legs.
+
+## Good numbers
+
+40k to 50k triangles, 5 to 8 materials, 2048 maps, 3 to 8 MB; low budget `triangles: 15000`, the normal map keeps the scales. Plant error 0 m in every gait.
+
+## What goes wrong
+
+- Wing full of holes: one grid spans both wings, so its cells are large. Raise the group's `resolution` (480 in the drake) or `thickness`.
+- Shell or wings move with a leg: give the part a `bone:` and write the joints as in the drake.
+- A layered clip jumps at its end: both clips must last equally long; `-travel-speed` sets that of a gallop.
+- A crease where a limb meets the body: start the limb inside the body, make it as thick there as the shoulder or haunch it leaves (a bear from the fox needs legs twice as thick), or raise its `k`.
+- A pale nose or eye rim: a painted mask colours everything it touches, in the order of the file; end it before the nose, or paint the nose again after it.
+
+Stop when six views read as the creature asked for, the face is clean close up and the widest clip shows no stretching.

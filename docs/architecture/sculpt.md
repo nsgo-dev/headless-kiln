@@ -21,8 +21,12 @@
 - A `blend` shell's fold is the fused sculpt's, cut to where its group's field is within the group's `k`, so it carries the fused fillet and meets the main solid tangentially where the fillet ends.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
 - `-device gpu|auto` hands each field a `SculptGPU` (`sculpt_gpu.go`): one compute shader samples the requested corners of 8³ pages in float32, another runs a cell's two Newton steps and gradient normal, and the CPU still sweeps bricks, builds the topology and places the vertices of sharp cells by QEF.
-  - The shaders fold every primitive kind, group, mirror, clip, `gather` and crescent tube; a brick whose kept primitives include a panel, custom `sdf`, `pairs` blend or detail layer, or a field with a deform, samples on the CPU, which stays the bit-exact `-device cpu` reference.
-  - `sculpt_gpu_test.go` holds the GPU's corners within 1e-3 voxel and its vertices within 0.01 voxel of the CPU's; it skips without a GPU.
+  - The shaders fold every primitive kind, tube section, group, mirror, clip and detail layer; a brick whose kept primitives include a `conform` panel, custom `sdf`, `pairs` blend or deformed group, or a field with a deform, samples on the CPU, which stays the bit-exact `-device cpu` reference.
+  - Detail noise hashes its lattice with the CPU's 64-bit SplitMix64 on pairs of `u32`, so both devices draw the same pattern.
+  - The nearest of two segments that share a point is picked by how far along each the point projects (`gains`), since their distances differ by less than float32 rounding there.
+  - A field, or a noise lattice, that reaches too far from its origin for float32 stays on the CPU (`sculptGPUMaxVoxels`, `sculptGPUMaxCells`).
+  - Dispatches grow and shrink to stay under half a second, since Windows resets a GPU held for two.
+  - `sculpt_gpu_test.go`, `sculpt_gpu_points_test.go` and `sculpt_gpu_fuzz_test.go`, on random sculpts, hold the GPU's field within 1e-3 voxel and its vertices within 0.01 voxel of the CPU's; they skip without a GPU.
 - Pruning needs every distance to change by at most 1 per metre, so primitives that warp space keep that bound:
   - A `gather` and a crescent tube's bend scale their distance by their worst slope and widen their bounds by their reach; `k`, `colorBlend` and skin bands against them therefore act on the scaled distance.
   - A wrapped `panel` can overstate its distance, so pruning bounds it below by its box and the shell its meridian sweeps; snapping onto one is approximate.
@@ -33,6 +37,8 @@
 - Cells within 1.5 voxels of a `sharp` primitive place their vertex by QEF dual contouring (`sculpt_sharp.go`), splitting quads along the crease and splitting normals per side after the closed-mesh check. One vertex per cell keeps topology manifold.
 - Surface `detail` layers (at document, group or primitive level) use deterministic float64 Perlin noise and 3D cellular fields clamped to `[-1, 1]`. Interval bounds widen by layer amplitudes so sparse brick pruning remains exact.
 - `BakeSculptColors`, `BakeSculptNormals` and `BakeSculptPBR` share one UV atlas and its chart padding, and sample the field per texel, so colour edges, normal detail, occlusion, curvature and packed ORM stay crisp on decimated and skinned meshes.
+- A build that bakes AO or ORM makes every map in one `BakeSculptPBR` pass, so each texel's surface point (`AtlasBake.Texel`) is found once; each function alone gives the same bytes.
+- `normalBaker.Search` skips the samples whose sign a nearby one already fixes, given `SculptField.SlopeIn`'s bound of the slope in the brick. A new shape, section or detail needs a bound there that holds everywhere, or `+Inf`, which samples every step; `TestSlopeInBounds` checks it.
 - `PaintSculpt` splits by material, since materials can differ in more than the maps that bake; `MergeSculptMaterials` then rejoins identical parts before skinning, shapes and ownership read them.
   - Rejoining concatenates parts without welding their seams, so the triangles drawn and the pixels rendered are unchanged.
 - `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-cut-unused`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.

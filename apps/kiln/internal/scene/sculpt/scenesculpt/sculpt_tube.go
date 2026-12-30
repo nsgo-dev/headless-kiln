@@ -110,12 +110,15 @@ type compiledTube struct {
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
-func (s *tubeSeg) Dist(x, y, z float64) float64 {
+func (s *tubeSeg) Dist(x, y, z float64) float64 { return s.distUnder(x, y, z, math.Inf(1)) }
+
+// distUnder is dist, or +Inf as soon as it is certain to be above lose: most of a tube's sub-segments lose to the nearest one by their distance from the centre line alone.
+func (s *tubeSeg) distUnder(x, y, z, lose float64) float64 {
 	if s.g != nil {
 		x, y, z = s.warp(x, y, z)
 	}
 	if s.sec != tubeStadium {
-		return s.distSection(x, y, z)
+		return s.distSection(x, y, z, lose)
 	}
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
@@ -129,6 +132,9 @@ func (s *tubeSeg) Dist(x, y, z float64) float64 {
 	// The offset from the centre line, perpendicular to the segment.
 	dx, dy, dz := pax-bax*t, pay-bay*t, paz-baz*t
 	rho2 := dx*dx + dy*dy + dz*dz
+	if s.curl == 0 && s.beyond(rho2, t, lose) {
+		return math.Inf(1)
+	}
 	if w := s.Wa + (s.Wb-s.Wa)*h; w > 0 {
 		sx, sy, sz := s.Sa[0]+s.ds[0]*h, s.Sa[1]+s.ds[1]*h, s.Sa[2]+s.ds[2]*h
 		k := (sx*bax + sy*bay + sz*baz) / b2
@@ -148,6 +154,13 @@ func (s *tubeSeg) Dist(x, y, z float64) float64 {
 		}
 	}
 	return roundCone(rho2, ax, b2, s.Ra, s.Rb) * s.inv
+}
+
+// beyond reports whether a point is farther than lose from the sub-segment, given its squared distance rho2 from the line through its ends and its place t along it, 0 at a and 1 at b: the surface stands off the centre line by at most the radius and the half-width.
+func (s *tubeSeg) beyond(rho2, t, lose float64) bool {
+	over := max(-t, t-1, 0)
+	reach := lose + SculptMargin(lose) + max(s.Ra, s.Rb) + max(s.Wa, s.Wb)
+	return reach < 0 || rho2+over*over*s.B2 > reach*reach
 }
 
 // roundCone is the distance from a point to the round cone of radius r1 at a and r2 at b, the convex hull of those two balls, given the point's squared distance rho2 from the line through a and b and ax, its position along it times l2 = |b - a|² (0 at a, l2 at b), by Inigo Quilez's closed form. When one ball holds the other the hull is the larger ball.
@@ -217,22 +230,26 @@ func (c *tubeChunk) Lower(x, y, z, r float64) float64 {
 
 // eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
 func (t *compiledTube) Eval(segs []int32, x, y, z float64) float64 {
-	if t.Gather != nil {
-		return t.Gather.Scale(t.evalWarped(segs, x, y, z))
-	}
-	return t.evalWarped(segs, x, y, z)
+	return t.evalUnder(segs, math.Inf(1), x, y, z)
 }
 
-// evalWarped is eval before a gather's distance scaling: the minimum over the sub-segments of the distance at the point each one's gather moves (x, y, z) to.
-func (t *compiledTube) evalWarped(segs []int32, x, y, z float64) float64 {
-	d := math.Inf(1)
+// evalUnder is eval, except that a distance of lose or more may come out as any value of lose or more.
+func (t *compiledTube) evalUnder(segs []int32, lose, x, y, z float64) float64 {
+	if t.Gather != nil {
+		return t.Gather.Scale(t.evalWarped(segs, math.Inf(1), x, y, z))
+	}
+	return t.evalWarped(segs, lose, x, y, z)
+}
+
+// evalWarped is eval before a gather's distance scaling: the minimum over the sub-segments of the distance at the point each one's gather moves (x, y, z) to, or d when none is under it.
+func (t *compiledTube) evalWarped(segs []int32, d, x, y, z float64) float64 {
 	if segs != nil {
 		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
 		for _, j := range segs {
 			if t.balls[j].loses(x, y, z, d) {
 				continue
 			}
-			if v := t.Segs[j].Dist(x, y, z); v < d {
+			if v := t.Segs[j].distUnder(x, y, z, d); v < d {
 				d = v
 			}
 		}
@@ -247,7 +264,7 @@ func (t *compiledTube) evalWarped(segs []int32, x, y, z float64) float64 {
 			if t.balls[j].loses(x, y, z, d) {
 				continue
 			}
-			if v := t.Segs[j].Dist(x, y, z); v < d {
+			if v := t.Segs[j].distUnder(x, y, z, d); v < d {
 				d = v
 			}
 		}

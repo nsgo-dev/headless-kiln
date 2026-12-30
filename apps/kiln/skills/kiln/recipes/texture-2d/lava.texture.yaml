@@ -1,0 +1,13 @@
+version: 1
+name: lava
+size: 1024
+seed: 3
+color: '#ff5a10'
+roughness: 0.92
+bump: 4
+occlusion: 0.9
+layers:
+  - {name: wobble, pattern: fbm, period: 6, octaves: 5, opacity: 0}
+  - {name: crust, pattern: cells, period: 5, output: edge, levels: [0.05, 0.22], warp: wobble, warpAmount: 0.5, height: 1}
+  - {pattern: fbm, period: 5, octaves: 5, color: ['#d42a04', '#ff8a1c', '#ffe07a'], emissive: ['#a81800', '#ff5a08', '#ffc040']}
+  - {pattern: fbm, period: 12, octaves: 6, mask: crust, color: ['#17120f', '#3a312b'], emissive: ['#000000', '#000000'], roughness: 0.93, height: 0.4}

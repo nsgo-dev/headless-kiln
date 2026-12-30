@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""End-to-end agent eval for kiln: give a fresh coding agent a real task, a copy of SKILL.md and the kiln binary, then score what it produced.
+"""End-to-end agent eval for kiln: give a fresh coding agent a real task, a copy of SKILL.md and the kiln binary, then score what it produced. The same tasks can be given to an agent with Blender, alone or side by side with kiln.
 
 Usage (from anywhere):
 
     python3 eval/agent/run.py --kiln /path/to/kiln [--only id,id] [--jobs 3] [--agent claude|codex]
     python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id>   # checks, judge and summary again, no agent
+    python3 eval/agent/run.py --kiln /path/to/kiln --compare [--only id,id]     # kiln against Blender, judged blind
+    python3 eval/agent/run.py --kiln /path/to/kiln --tool blender               # the Blender arm alone
 
 See README.md for what is measured.
 """
@@ -28,13 +30,14 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-SKILL_DIR = os.path.join(REPO, "apps", "kiln", "skills", "kiln")
+SKILL_DIRS = {"kiln": os.path.join(REPO, "apps", "kiln", "skills", "kiln"), "blender": os.path.join(HERE, "blender-skill")}
 sys.path.insert(0, HERE)
 import fixtures  # noqa: E402
 
 CLAUDE = os.path.expanduser("~/.local/bin/claude")
 CODEX = os.path.expanduser("~/.npm-global/bin/codex")
-PROMPT_SUFFIX = "\n\nUse the kiln CLI described in SKILL.md."
+BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender" if sys.platform == "darwin" else shutil.which("blender") or "blender"
+PROMPT_SUFFIX = "\n\nUse the %s CLI described in SKILL.md."
 # Session variables of a parent Claude Code that must not leak into the agent or the judge; the gateway and auth settings stay.
 STRIP_ENV_PREFIXES = (
     "CLAUDECODE",
@@ -77,6 +80,12 @@ def run_group(cmd, cwd, env, timeout, stdout_path=None):
         rc = proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
+        # An interrupted Claude Code still reports its turns, tokens and cost.
+        os.kill(proc.pid, signal.SIGINT)
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
         _killpg(proc.pid, signal.SIGTERM)
         try:
             rc = proc.wait(timeout=20)
@@ -232,7 +241,9 @@ def in_range(value, check):
     return any(lo <= value <= hi for lo, hi in ranges)
 
 
-def run_check(kiln, work, check, cache):
+def run_check(kiln, work, check, cache, facts=None):
+    """Run one machine check. facts(path relative to work) reads a model's facts: kiln inspect unless a comparison passes a neutral reader."""
+    facts = facts or (lambda rel: inspect_facts(kiln, rel, work))
     kind, path = check["type"], check.get("path", "")
     found = matches(work, path) if path else []
     if kind == "exists":
@@ -250,12 +261,12 @@ def run_check(kiln, work, check, cache):
         return p.returncode == 0, "exit %d %s" % (p.returncode, " | ".join(e[:160] for e in errs))
     if kind in ("stat", "ratio"):
         if rel not in cache:
-            cache[rel] = inspect_facts(kiln, rel, work)
+            cache[rel] = facts(rel)
         value = cache[rel].get(check["field"])
         if kind == "ratio":
             ref = check["ref"]
             if ref not in cache:
-                cache[ref] = inspect_facts(kiln, ref, work)
+                cache[ref] = facts(ref)
             base = cache[ref].get(check["field"])
             value = value / base if value is not None and base else None
         if isinstance(check.get("equals"), bool) or "equals" in check:
@@ -284,7 +295,7 @@ def run_check(kiln, work, check, cache):
         if "fact" in check:
             src, field = check["fact"]
             if src not in cache:
-                cache[src] = inspect_facts(kiln, src, work)
+                cache[src] = facts(src)
             needles.append(str(cache[src].get(field)))
         missing = [n for n in needles if not _mentions(text, n.lower())]
         return not missing, "missing %s" % missing if missing else "all mentioned"
@@ -441,14 +452,15 @@ def render_reviews(kiln, task, work, rec):
     return shots
 
 
-def judge(args, kiln, task, work, rec, checks):
-    shots = render_reviews(kiln, task, work, rec)
+def judge(args, kiln, task, work, rec, checks, pictures=None, truth=None):
+    """Have a model score one result. pictures and truth, given for a run without kiln, stand in for kiln's renders and its facts about the inputs."""
+    shots = render_reviews(kiln, task, work, rec) if pictures is None else pictures
     texts = []
     for pattern in task.get("review", {}).get("texts", []):
         for f in matches(work, pattern)[:2]:
             texts.append("--- %s ---\n%s" % (os.path.relpath(f, work), open(f, encoding="utf-8", errors="replace").read()[:5000]))
-    facts = []
-    for spec in task.get("review", {}).get("facts", []):
+    facts = list(truth or [])
+    for spec in task.get("review", {}).get("facts", []) if truth is None else []:
         facts.append("%s: %s" % (spec, json.dumps(inspect_facts(kiln, spec, work))))
         try:
             p = subprocess.run([kiln, "check", spec], cwd=work, capture_output=True, timeout=300)
@@ -462,7 +474,8 @@ def judge(args, kiln, task, work, rec, checks):
             listing.append("%s (%d bytes)" % (os.path.relpath(full, work), os.path.getsize(full)))
     prompt = "\n\n".join(
         [
-            "You grade whether a coding agent finished a 3D asset task using the kiln command line. Judge the result, not the effort: only the deliverables the task names count, so do not open the agent's drafts and previews in other folders, which may show versions it later replaced.",
+            "You grade whether a coding agent finished a 3D asset task using %s. Judge the result, not the effort: only the deliverables the task names count, so do not open the agent's drafts and previews in other folders, which may show versions it later replaced."
+            % ("the kiln command line" if pictures is None else "a 3D tool"),
             "TASK GIVEN TO THE AGENT:\n" + task["prompt"],
             "RUBRIC:\n" + task["rubric"],
             "MACHINE CHECKS (already run by the harness):\n" + "\n".join("- %s: %s (%s)" % (c["check"], "pass" if c["pass"] else "FAIL", c["detail"]) for c in checks),
@@ -515,16 +528,58 @@ def build_fixtures(kiln, spec, dest):
     log("fixtures ready in %s" % dest)
 
 
-def prepare_bin(run_dir, kiln):
-    bindir = os.path.join(run_dir, "_bin")
+def prepare_bin(bindir, tool):
     os.makedirs(bindir, exist_ok=True)
-    wrapper = os.path.join(bindir, "kiln")
+    wrapper = os.path.join(bindir, tool)
     with open(os.path.join(HERE, "kiln_wrapper.py"), encoding="utf-8") as src:
-        body = src.read().split("\n", 1)[1]
+        # Without its description, which speaks of an eval and of both tools to an agent that opens it.
+        body = src.read().split('"""', 2)[2]
     with open(wrapper, "w", encoding="utf-8") as f:
         f.write("#!%s -I\n%s" % (sys.executable, body))
     os.chmod(wrapper, 0o755)
     return bindir
+
+
+def reap(log_path, real):
+    """Stop the processes of the tested binary that a run started and left behind, and no other's: the machine may be running the same binary for someone else."""
+    try:
+        with open(log_path + ".pids", encoding="utf-8") as f:
+            pids = [int(p) for p in f.read().split()]
+    except OSError:
+        return
+    for pid in pids:
+        cmd = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+        if cmd.startswith(real):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def run_agent(args, tool, real, task, work, rec, tmp, path_env, fixdir, extra_env=None, extra_flags=(), prefix=(), drop=()):
+    """Set up the agent's folder with the tool's skill and the task's inputs, run the agent on the task and record how it went."""
+    for d in (work, rec, tmp):
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+    for name in os.listdir(SKILL_DIRS[tool]):
+        src = os.path.join(SKILL_DIRS[tool], name)
+        if name != "__pycache__":
+            (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, os.path.join(work, name))
+    for dst, fixture in task.get("inputs", {}).items():
+        os.makedirs(os.path.dirname(os.path.join(work, dst)), exist_ok=True)
+        shutil.copy2(os.path.join(fixdir, fixture), os.path.join(work, dst))
+    prompt = task["prompt"] + PROMPT_SUFFIX % tool
+    log_path = os.path.join(rec, tool + ".jsonl")
+    env = clean_env({"PATH": path_env, "TMPDIR": tmp, "TOOL_EVAL_REAL": real, "TOOL_EVAL_LOG": log_path, **(extra_env or {})})
+    for name in drop:
+        env.pop(name, None)
+    try:
+        rc, timed_out, wall = run_group(list(prefix) + agent_cmd(args, prompt, work) + list(extra_flags), work, env, args.timeout, os.path.join(rec, "agent.jsonl"))
+    finally:
+        reap(log_path, real)
+    meta = {"rc": rc, "timed_out": timed_out, "wall_s": round(wall, 1), "agent": args.agent, "model": args.model or "default", "tool": tool, "prompt": prompt}
+    json.dump(meta, open(os.path.join(rec, "meta.json"), "w"), indent=1)
+    return meta
 
 
 def run_task(args, kiln, task, run_dir, bindir, fixdir, budget):
@@ -537,21 +592,8 @@ def run_task(args, kiln, task, run_dir, bindir, fixdir, budget):
         if budget.stopped():
             log("%s skipped: projected cost over the cap" % tid)
             return None
-        for d in (work, rec, tmp):
-            shutil.rmtree(d, ignore_errors=True)
-            os.makedirs(d)
-        for name in os.listdir(SKILL_DIR):
-            src = os.path.join(SKILL_DIR, name)
-            (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, os.path.join(work, name))
-        for dst, fixture in task.get("inputs", {}).items():
-            os.makedirs(os.path.dirname(os.path.join(work, dst)), exist_ok=True)
-            shutil.copy2(os.path.join(fixdir, fixture), os.path.join(work, dst))
-        prompt = task["prompt"] + PROMPT_SUFFIX
-        env = clean_env({"PATH": bindir + os.pathsep + os.environ["PATH"], "TMPDIR": tmp, "KILN_EVAL_REAL": kiln, "KILN_EVAL_LOG": os.path.join(rec, "kiln.jsonl")})
         log("%s: agent started" % tid)
-        rc, timed_out, wall = run_group(agent_cmd(args, prompt, work), work, env, args.timeout, os.path.join(rec, "agent.jsonl"))
-        meta = {"rc": rc, "timed_out": timed_out, "wall_s": round(wall, 1), "agent": args.agent, "model": args.model or "default", "prompt": prompt}
-        json.dump(meta, open(os.path.join(rec, "meta.json"), "w"), indent=1)
+        run_agent(args, "kiln", kiln, task, work, rec, tmp, bindir + os.pathsep + os.environ["PATH"], fixdir)
     meta = json.load(open(os.path.join(rec, "meta.json")))
     stream = parse_stream(os.path.join(rec, "agent.jsonl"), meta["agent"])
     shell = stream["bash_commands"]
@@ -697,7 +739,11 @@ def summarize(run_dir, results, args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kiln", required=True, help="kiln binary to test")
+    ap.add_argument("--kiln", required=True, help="kiln binary to test; it also builds the task inputs of a Blender run")
+    ap.add_argument("--tool", choices=["kiln", "blender"], default="kiln", help="tool the agent gets")
+    ap.add_argument("--compare", action="store_true", help="run every task with kiln and with Blender at the same time and judge the two results blind")
+    ap.add_argument("--blender", default=BLENDER, help="Blender 5.x binary of the Blender arm and of a comparison's renders")
+    ap.add_argument("--min-free-gb", type=float, default=6.0, help="with Blender: start no task with less free disk space than this")
     ap.add_argument("--tasks", default=os.path.join(HERE, "tasks.json"))
     ap.add_argument("--runs-dir", default=os.path.expanduser("~/worktrees/kiln-agent-eval-runs"))
     ap.add_argument("--run-id", default=None)
@@ -706,37 +752,39 @@ def main():
     ap.add_argument("--model", default=None, help="agent model (default: the agent's own default)")
     ap.add_argument("--judge-model", default="sonnet")
     ap.add_argument("--no-judge", action="store_true")
-    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--jobs", type=int, default=None, help="tasks at a time (default 3; 1 with --compare, which runs two agents per task)")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per task")
     ap.add_argument("--max-turns", type=int, default=80)
     ap.add_argument("--max-task-usd", type=float, default=3.0)
-    ap.add_argument("--max-run-usd", type=float, default=60.0, help="stop starting tasks once the projected agent cost of the run exceeds this")
+    ap.add_argument("--max-run-usd", type=float, default=60.0, help="stop starting tasks once the projected agent cost of the run exceeds this; with --compare, once the next task could take agents and judge over it")
     ap.add_argument("--keep-judge", action="store_true", help="with --rescore, reuse the earlier judge verdicts")
     ap.add_argument("--rescore", default=None, metavar="RUN_ID", help="re-run checks, judge and summary of an existing run without the agent")
     args = ap.parse_args()
 
     kiln = os.path.abspath(args.kiln)
+    args.jobs = args.jobs or (1 if args.compare else 3)
     spec = json.load(open(args.tasks))
     tasks = spec["tasks"]
     if args.only:
         pats = args.only.split(",")
-        tasks = [t for t in tasks if any(fnmatch.fnmatch(t["id"], p) for p in pats)]
-    run_id = args.rescore or args.run_id or datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + args.agent
+        tasks = [t for t in tasks if any(fnmatch.fnmatch(i, p) for i in (t["id"], t.get("compare", {}).get("id", "")) for p in pats)]
+    run_id = args.rescore or args.run_id or datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + args.agent + ("-compare" if args.compare else "-blender" if args.tool == "blender" else "")
     run_dir = os.path.join(args.runs_dir, run_id)
     os.makedirs(run_dir, exist_ok=True)
     fixdir = os.path.join(run_dir, "_fixtures")
+    if args.compare or args.tool == "blender":
+        import compare
+
+        compare.run(args, kiln, spec, tasks, run_dir, fixdir)
+        return
     bindir = os.path.join(run_dir, "_bin")
     if not args.rescore:
-        bindir = prepare_bin(run_dir, kiln)
+        prepare_bin(bindir, "kiln")
         build_fixtures(kiln, spec["fixtures"], fixdir)
     budget = Budget(len(tasks), args.max_run_usd)
     log("run %s: %d tasks, %d at a time" % (run_dir, len(tasks), args.jobs))
-    try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(lambda t: run_task(args, kiln, t, run_dir, bindir, fixdir, budget), tasks))
-    finally:
-        # A render the agent left running would outlive the run: stop every process of the tested binary.
-        subprocess.run(["pkill", "-f", "^" + re.escape(kiln)], check=False)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(lambda t: run_task(args, kiln, t, run_dir, bindir, fixdir, budget), tasks))
     agg = summarize(run_dir, results, args)
     log("done: pass %.0f%%, mean judge %s, agent $%.2f, judge $%.2f -> %s" % (100 * agg["pass_rate"], agg["mean_judge"], agg["agent_cost_usd"], agg["judge_cost_usd"], os.path.join(run_dir, "summary.md")))
 

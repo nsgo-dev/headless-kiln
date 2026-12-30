@@ -1,0 +1,73 @@
+# Scene: rooms, camps, levels and their light
+
+A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights them. 6 to 12 calls.
+
+## Files
+
+- Room: `scene/pieces.sh` (furniture from generators), `scene/shell.cad.yaml` (floor, walls, window hole, skirting), `scene/study.scene.yaml` (placing, light, camera).
+- Outdoors: `scene/forest.sh` (props, trees, ground), `scene/forest.yaml` (what grows where), `scene/camp.scene.yaml` (night camp in a clearing).
+- Level: `scene/level.txt` (map drawn in characters).
+
+## A room
+
+```sh
+for f in pieces.sh shell.cad.yaml study.scene.yaml; do kiln skill scene/$f > $f; done
+sh pieces.sh
+kiln cad shell.cad.yaml -o a/shell.glb && kiln texture -auto a/shell.glb -o a/shell.glb
+kiln check study.scene.yaml && kiln inspect -contacts study.scene.yaml | sed -n '/^contacts/,$p'
+kiln render study.scene.yaml -size 1280x720 -shadow-res 2048 -o study.png
+kiln render study.scene.yaml -view top -hide shell -size 800x640 -o plan.png
+```
+
+For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest.
+
+- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or floor lamp: a few lines of CAD each (`kiln skill hard-surface`).
+- **Rug**, placed 5 mm above the floor (`-pattern kilim` too):
+
+```sh
+kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln gen mesh grid -width 2 -depth 1.5 -o a/rug.glb
+kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -color '#ffffff' -roughness 0.95 -o a/rug.glb >/dev/null
+```
+
+- **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. A material named plaster, stone or concrete becomes cracked stone; `wall_paint` stays smooth.
+- **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
+- **Contacts**: `check` finds broken files, not pieces that float or stand in a wall; the contact list does. Every standing piece must meet the shell at y = 0 and every small thing its table, and no two pieces of furniture may be in it together.
+- **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
+
+## A clearing in a forest
+
+```sh
+for f in forest.sh forest.yaml camp.scene.yaml; do kiln skill scene/$f > $f; done
+sh forest.sh
+kiln render camp.scene.yaml -size 1280x720 -shadow-res 2048 -bloom 0.5 -bloom-radius 14 -o camp.png
+```
+
+`forest.yaml` keeps trees and rocks out of the polygon in `keepOut`, whose `distance` is the reach of the branches. Put the props in that clearing. `kiln check` warns that the camera is inside `forest`: ignore it.
+
+By day: `zenith: '#4f7fc0', horizon: '#e8d3b0', ground: '#4a4a3a'`, no fog, and instead of the moon a directional sun (`rotX: -0.6, rotY: -0.7`, `#ffd9a0`, intensity 4, shadows).
+
+## A level from a map
+
+`#` wall, `.` floor, `D` door, `P` pillar, `L` light, `C` chest, `S` stairs, `@` start; a cell is 2 m.
+
+```sh
+kiln skill scene/level.txt > level.txt
+kiln gen kit dungeon -map level.txt -ceiling -scene level.scene.yaml -o level.glb
+for s in wall:brick floor:cobblestone; do kiln texture -preset ${s#*:} -color '#7d766b' -size 1024 -o t/${s#*:}
+kiln matswap level.glb -slot ${s%:*} -color '#ffffff' -metallic 1 -roughness 1 -basecolor-tex t/${s#*:}/${s#*:}_basecolor.png -normal-tex t/${s#*:}/${s#*:}_normal.png -orm-tex t/${s#*:}/${s#*:}_orm.png -o level.glb >/dev/null; done
+```
+
+It is a bare base: add props, brighter lights and a camera at eye height to the scene it wrote. Column c, row r (from 0) lies at x = 2c - columns + 1, z = 2r - rows + 1.
+
+## Good numbers
+
+One main light and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and wall; chairs turned the way people leave them; camera 1.4 to 1.7 m high, fov 40 to 50.
+
+## What goes wrong
+
+- `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp and take it from the others.
+- Lamps and flames glow but light nothing: put a `point` light at each.
+- A halo made of dots: leave `glow` out of the scene and pass `-bloom` to `render`, as above.
+- Trees with rectangular leaves: they need the cut-out twig of `forest.sh`.
+
+Stop when nothing floats or cuts another piece and the picture reads at thumbnail size.
