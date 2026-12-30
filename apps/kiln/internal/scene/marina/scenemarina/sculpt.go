@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
@@ -29,7 +30,7 @@ func CompileSculptGroups(doc *scenesculpt.SculptDoc, defaultK float64, docCB *fl
 			op = "union"
 		}
 		if !slices.Contains(sculptGroupOps, op) {
-			return nil, nil, scenesculpt.SculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", g.Op)
+			return nil, nil, scenesculpt.SculptFieldErrFix(field("op"), formspec.ValueFix("op", g.Op, []string{"union", "subtract", "intersect"}, ""), "unknown op %q (want union, subtract or intersect)", g.Op)
 		}
 		gx, err := frames.Xform(field("frame"), g.Frame)
 		if err != nil {

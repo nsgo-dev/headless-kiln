@@ -85,6 +85,8 @@ type CraftsmanshipOptions struct {
 	IncludeDisjoint  bool    // include DISJOINT pairs in Contacts slice
 	// Units are the file's units, which critique messages give lengths in; empty is metres.
 	Units string
+	// Seated is whether parts may sit in one another, as a rivet does in a plate and a lens in its rim: overlaps are then notes, and a near-gap is a warning only beside a part that nothing touches, which hangs in the air.
+	Seated bool
 }
 
 func (o *CraftsmanshipOptions) WithDefaults() CraftsmanshipOptions {
@@ -405,11 +407,21 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 	}
 	o := opts.WithDefaults()
 	var ds []diag.Diagnostic
+	held := map[string]bool{}
+	for _, c := range rep.Contacts {
+		if c.State == ContactIntersecting || c.State == ContactTouching {
+			held[c.PartA], held[c.PartB] = true, true
+		}
+	}
+	overlap := diag.Warning
+	if o.Seated {
+		overlap = diag.Info
+	}
 	for _, c := range rep.Contacts {
 		switch c.State {
 		case ContactIntersecting:
 			ds = append(ds, diag.Diagnostic{
-				Severity: diag.Warning,
+				Severity: overlap,
 				Code:     diag.CodeCADGeometry,
 				Stage:    diag.StageCAD,
 				File:     file,
@@ -418,8 +430,12 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 				Fix:      "separate the parts with on/align or combine them with a union/subtract boolean op",
 			})
 		case ContactNearGap:
+			severity := diag.Warning
+			if o.Seated && held[c.PartA] && held[c.PartB] {
+				severity = diag.Info
+			}
 			ds = append(ds, diag.Diagnostic{
-				Severity: diag.Warning,
+				Severity: severity,
 				Code:     diag.CodeCADGeometry,
 				Stage:    diag.StageCAD,
 				File:     file,

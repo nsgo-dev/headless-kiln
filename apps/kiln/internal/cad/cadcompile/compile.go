@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -913,7 +914,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 	default:
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj,
 			fmt.Sprintf("unknown primitive %q", pd.Primitive),
-			"supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread, text, mesh")
+			formspec.ValueFix("primitive", pd.Primitive, []string{"box", "cylinder", "cone", "sphere", "torus", "pipe", "extrude2d", "revolve", "loft", "sweep", "gear", "thread", "text", "mesh"}, "supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread, text, mesh"))
 		return nil, false
 	}
 

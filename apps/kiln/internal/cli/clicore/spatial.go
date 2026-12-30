@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -60,7 +61,7 @@ func CompileCADFile(path string, ov CadOverrides) (*sceneclothedit1.Scene, *cadc
 		parsed.Name = SanitizeFilePart(CadStem(path))
 	}
 	asm, compDiags := CompileCAD(parsed)
-	ds = append(ds, compDiags...)
+	ds = append(append(ds, compDiags...), formspec.AngleUnits(path, raw, "cad")...)
 	if diag.HasErrors(ds) {
 		return nil, nil, ds, nil
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -313,6 +314,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptColorBlendDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptGroupDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, scenevetclinic.SculptDetailDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, formspec.AngleUnits(inPath, raw, "sculpt")...)
 	// The file's triangles budget applies unless a setting sets the decimation.
 	decimate, targetTris := o.Decimate, o.TargetTris
 	if targetTris == 0 && decimate == 0 {
@@ -381,6 +383,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	// The normal map bakes with an explicit size, or by default when a detail layer exists only for it.
 	bakeNormals := sculptKeepsNormalMaps(format) && (normalMapSize > 0 || (o.NormalMap == "auto" && field.HasNormalLayers()))
+	if bakeNormals {
+		scenevetclinic.SculptDetailBaked(doc.Diagnostics)
+	}
 
 	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
 	bakeSize, bakeMax := 0, 0

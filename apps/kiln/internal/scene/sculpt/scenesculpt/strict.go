@@ -69,11 +69,16 @@ func (w *StrictWalker) Walk(n *yaml.Node, t reflect.Type, field string) {
 		}
 	case reflect.Array:
 		if n.Kind != yaml.SequenceNode {
+			if n.Kind == yaml.ScalarNode && n.ShortTag() != "!!null" {
+				name := field[strings.LastIndexAny(field, ".]")+1:]
+				w.schemaErr(n, field, fmt.Sprintf("%s must be a list of %d values, got %q", name, t.Len(), n.Value), formspec.VectorFix(n, field, t.Len()))
+				_ = n.Encode(reflect.Zero(t).Interface())
+			}
 			return
 		}
 		if got := len(n.Content); got != t.Len() {
 			name := field[strings.LastIndexAny(field, ".]")+1:]
-			w.schemaErr(n, field, fmt.Sprintf("%s must have %d values, got %d", name, t.Len(), got), fmt.Sprintf("write %d values", t.Len()))
+			w.schemaErr(n, field, fmt.Sprintf("%s must have %d values, got %d", name, t.Len(), got), formspec.VectorFix(n, field, t.Len()))
 			if got > t.Len() {
 				n.Content = n.Content[:t.Len()]
 			}

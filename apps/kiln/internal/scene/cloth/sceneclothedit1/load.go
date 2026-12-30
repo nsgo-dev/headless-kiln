@@ -254,6 +254,7 @@ func (s *Scene) checkSchema() []diag.Diagnostic {
 			Message:  msg,
 			Fix:      fix,
 		}
+		scenemarina.ExplainValue(&d)
 		d.Locate(s.Data)
 		ds = append(ds, d)
 	}

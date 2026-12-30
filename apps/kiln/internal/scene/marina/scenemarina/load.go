@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/jsonschema"
@@ -39,6 +40,47 @@ func SchemaMessage(msg string) (string, string) {
 		return m[1], "remove the key"
 	}
 	return m[1], formspec.UnknownKeyFix(key, strings.Split(m[3], ", "), "scene")
+}
+
+// wrongChoice matches the issue of a value that is none of those its key takes: the value, then the choices.
+var wrongChoice = regexp.MustCompile(`^("(?:[^"\\]|\\.)*") is not one of (".*")$`)
+
+// ExplainValue adds to d, an issue the scene schema has with the value of a key, the key it is about, which the schema leaves to the position, and how to write the value when another tool's word or shape for it is likely.
+func ExplainValue(d *diag.Diagnostic) {
+	key := d.Field[strings.LastIndexByte(d.Field, '.')+1:]
+	if key == "" || strings.HasSuffix(key, "]") {
+		return
+	}
+	if m := wrongChoice.FindStringSubmatch(d.Message); m != nil {
+		value, err := strconv.Unquote(m[1])
+		if err != nil {
+			return
+		}
+		var choices []string
+		for c := range strings.SplitSeq(m[2], ", ") {
+			choices = append(choices, strings.Trim(c, `"`))
+		}
+		d.Message = key + ": " + d.Message
+		d.Fix = formspec.ValueFix(key, value, choices, d.Fix)
+		return
+	}
+	if !strings.HasPrefix(d.Message, "want ") {
+		return
+	}
+	d.Message = key + ": " + d.Message
+	if d.Fix != "" || !strings.HasPrefix(d.Message, key+": want string") && !strings.HasPrefix(d.Message, key+": want number") {
+		return
+	}
+	switch strings.ToLower(key) {
+	case "tint", "color", "basecolor", "emissive", "groundcolor", "skycolor", "horizon", "zenith", "ground":
+		d.Fix = "write " + key + ": '#rrggbb'"
+	case "rotation":
+		d.Fix = "a 3D object turns with rotX, rotY and rotZ, each in radians (90 degrees is 1.5708)"
+	case "model":
+		d.Fix = "write model: <file>.glb"
+	case "mesh":
+		d.Fix = "write mesh: box, sphere, plane, capsule or cylinder"
+	}
 }
 
 // lenientDecode decodes data into a scene document without rejecting unknown keys or values of the wrong type, so the lints can still look at a file that does not parse. It returns nil for data that is not YAML.

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
@@ -458,7 +459,7 @@ func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[st
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, diags, err
 	}
-	diags = append(diags, compDiags...)
+	diags = append(append(diags, compDiags...), formspec.AngleUnits(srcPath, raw, "cad")...)
 	if diag.HasErrors(diags) {
 		return nil, nil, diags, nil
 	}

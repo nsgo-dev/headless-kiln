@@ -647,7 +647,7 @@ func (p *yamlParser) parseExpr(n *yaml.Node, field string) Expr {
 
 func (p *yamlParser) parseVec2Expr(n *yaml.Node, field string) (Vec2Expr, bool) {
 	if n.Kind != yaml.SequenceNode || len(n.Content) != 2 {
-		p.schemaErr(n, field, "expected a 2-element sequence [x, y]", "")
+		p.schemaErr(n, field, "expected a 2-element sequence [x, y]", formspec.VectorFix(n, field, 2))
 		return Vec2Expr{}, false
 	}
 	x := p.parseExpr(n.Content[0], loaderr.Join(field, 0))
@@ -657,7 +657,7 @@ func (p *yamlParser) parseVec2Expr(n *yaml.Node, field string) (Vec2Expr, bool) 
 
 func (p *yamlParser) parseVec3Expr(n *yaml.Node, field string) (Vec3Expr, bool) {
 	if n.Kind != yaml.SequenceNode || len(n.Content) != 3 {
-		p.schemaErr(n, field, "expected a 3-element sequence [x, y, z]", "")
+		p.schemaErr(n, field, "expected a 3-element sequence [x, y, z]", formspec.VectorFix(n, field, 3))
 		return Vec3Expr{}, false
 	}
 	x := p.parseExpr(n.Content[0], loaderr.Join(field, 0))
@@ -1203,9 +1203,12 @@ func (p *yamlParser) parseParts(n *yaml.Node, field string) []PartDecl {
 	return out
 }
 
+// cadOpNames are the names of the ops a part's ops list takes.
+var cadOpNames = []string{"bevel", "shell", "solidify", "inset", "extrude", "subsurf", "remesh", "draft", "bend", "twist", "taper", "shear", "wireframe", "hull", "union", "subtract", "intersect"}
+
 func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 	if n.Kind != yaml.MappingNode {
-		p.schemaErr(n, field, "part must be a YAML mapping", "")
+		p.schemaErr(n, field, "part must be a YAML mapping", "write a part in place, as in part: {primitive: cylinder, radius: 2, height: 9}")
 		return PartDecl{}, false
 	}
 	part := PartDecl{Span: Span{Line: n.Line, Col: n.Column}}
@@ -1476,7 +1479,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		kinds++
 	}
 	if kinds == 0 {
-		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), or nested parts", "")
+		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), or nested parts", "write what the part is, as in primitive: box, size: [4, 2, 1]")
 	} else if kinds > 1 {
 		p.schemaErr(n, field, "part may only specify one of primitive, use, or nested parts", "")
 	}
@@ -1938,12 +1941,12 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		// tools are optional: the part alone is hulled
 	case "union", "subtract", "intersect":
 		if len(op.Parts) == 0 {
-			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "")
+			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "write the tool in place, as in {op: "+op.Op+", part: {primitive: cylinder, radius: 2, height: 9}}")
 		}
 	case "":
 		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, bend, twist, taper, shear, wireframe, hull, union, subtract, intersect)", "")
 	default:
-		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, bend, twist, taper, shear, wireframe, hull, union, subtract or intersect")
+		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), formspec.ValueFix("op", op.Op, cadOpNames, "use "+strings.Join(cadOpNames[:len(cadOpNames)-1], ", ")+" or "+cadOpNames[len(cadOpNames)-1]))
 	}
 	if op.Clearance.Set && op.Op != "union" && op.Op != "subtract" && op.Op != "intersect" {
 		p.schemaErr(n, loaderr.Join(field, "clearance"), "clearance grows the tools of union, subtract or intersect", "")

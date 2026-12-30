@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -131,6 +132,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 		doc.Params, doc.Seed = asmDoc.Params, asmDoc.Seed
+		doc.Diagnostics = append(doc.Diagnostics, formspec.AngleUnits(inPath, raw, "assembly")...)
 
 		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
 		stem = strings.TrimSuffix(stem, ".assembly")
