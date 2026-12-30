@@ -62,7 +62,7 @@ func TestValueFix(t *testing.T) {
 func TestVectorFix(t *testing.T) {
 	for in, want := range map[string]string{
 		"0 0.3 0":      "write pos: [0, 0.3, 0]",
-		"0.5":          "write pos: [0.5, 0.5, 0.5]",
+		"0.5":          "write pos: [x, y, z]",
 		"[1, 2]":       "write pos: [x, y, z]",
 		"[1, 2, 3, 4]": "write pos: [x, y, z]",
 		"wide":         "write pos: [x, y, z]",
@@ -74,6 +74,10 @@ func TestVectorFix(t *testing.T) {
 		if got := VectorFix(n.Content[0], "primitives[2].pos", 3); got != want {
 			t.Errorf("VectorFix(%s) = %q, want %q", in, got, want)
 		}
+	}
+	// A cube's one size is every side's, while one number of a position is on no known axis.
+	if got := VectorFix(&yaml.Node{Kind: yaml.ScalarNode, Value: "0.5"}, "primitives[2].size", 3); got != "write size: [0.5, 0.5, 0.5]" {
+		t.Errorf("size: 0.5 gives %q", got)
 	}
 }
 

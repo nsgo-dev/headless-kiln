@@ -17,16 +17,18 @@ type specSection struct {
 	variants   []specVariant
 }
 
-// specVariant is one variant of an object: its names, its line of the reference and the keys it cannot do without.
+// specVariant is one variant of an object: its names, its line of the reference and the names of its keys, ! after a required one.
 type specVariant struct {
-	names    []string
-	text     string
-	required []string
+	names []string
+	text  string
+	keys  []string
 }
 
 const (
 	// briefSpecSize is the size in bytes up to which SpecBrief writes a format's whole reference.
 	briefSpecSize = 2500
+	// maxVariantKeys is how many keys of a variant SpecBrief names.
+	maxVariantKeys = 8
 	// maxReferred is how many bytes of the objects a section's keys take SpecSections writes after it.
 	maxReferred = 1600
 )
@@ -127,10 +129,11 @@ func specParts(name string) (head string, sections []specSection, example string
 		for _, v := range o.Variants {
 			sv := specVariant{names: append([]string{v.Name}, v.Aliases...), text: formspec.VariantText(o, v)}
 			for _, p := range v.Params {
+				key, _, _ := strings.Cut(p.Name, "|")
 				if p.Required {
-					first, _, _ := strings.Cut(p.Name, "|")
-					sv.required = append(sv.required, first)
+					key += "!"
 				}
+				sv.keys = append(sv.keys, key)
 			}
 			s.variants = append(s.variants, sv)
 		}
@@ -198,8 +201,12 @@ func SpecBrief(name string) (string, error) {
 			names := make([]string, len(s.variants))
 			for i, v := range s.variants {
 				names[i] = v.names[0]
-				if len(v.required) > 0 {
-					names[i] += " (" + strings.Join(v.required, "! ") + "!)"
+				keys := v.keys
+				if len(keys) > maxVariantKeys {
+					keys = append(slices.Clone(keys[:maxVariantKeys]), "...")
+				}
+				if len(keys) > 0 {
+					names[i] += " (" + strings.Join(keys, " ") + ")"
 				}
 			}
 			b.WriteString(" one of: " + strings.Join(names, ", ") + "\n")
@@ -224,7 +231,7 @@ func (s specSection) ownKeys() []string {
 	})
 }
 
-// SpecSections returns the parts of format name's reference that topics name: an object such as Light, a variant such as tube, or a key such as detail, with the objects their keys take while those are short.
+// SpecSections returns the parts of format name's reference that topics name: an object such as Light, a variant such as tube, or a key such as detail, with the objects their keys take while those are short. A topic that is a key as well as an object's name gives both, since the key may take another object: a scene's own camera is a 2D Camera, while that of an object takes a Camera3D.
 func SpecSections(name string, topics []string) (string, error) {
 	_, sections, _, err := specParts(name)
 	if err != nil {
@@ -268,9 +275,38 @@ func SpecSections(name string, topics []string) (string, error) {
 		show(names)
 		refer(text.String())
 	}
+	// keys writes which of the sections in from have the key topic and what it takes, and reports whether any does. Those that say the same of it share a line.
+	keys := func(topic string, from []specSection) bool {
+		var texts []string
+		owners := map[string][]string{}
+		for _, s := range from {
+			if text, ok := s.keyText(topic); ok {
+				if owners[text] == nil {
+					texts = append(texts, text)
+				}
+				owners[text] = append(owners[text], s.name)
+			}
+		}
+		for _, text := range texts {
+			verb := " has "
+			if len(owners[text]) > 1 {
+				verb = " have "
+			}
+			b.WriteString(strings.Join(owners[text], ", ") + verb + text + "\n")
+			refer(text)
+		}
+		return len(texts) > 0
+	}
+	var usual []specSection
+	for i, s := range sections {
+		if i == 0 || slices.Contains(specEssentials[name], s.name) {
+			usual = append(usual, s)
+		}
+	}
 	for _, topic := range topics {
-		if i := slices.IndexFunc(sections, func(s specSection) bool { return strings.EqualFold(s.name, topic) }); i >= 0 {
-			explain([]string{sections[i].name})
+		if own := sectionNamed(sections, topic); own != "" {
+			explain([]string{own})
+			keys(topic, usual)
 			continue
 		}
 		found := false
@@ -285,27 +321,14 @@ func SpecSections(name string, topics []string) (string, error) {
 				refer(v.text)
 			}
 		}
-		if found {
+		if found || keys(topic, sections) {
 			continue
 		}
-		if names := sectionsNamed(sections, topic); len(names) > 0 {
+		if names := sectionsWithWord(sections, topic); len(names) > 0 {
 			explain(names)
 			continue
 		}
-		for _, s := range sections {
-			if text, ok := s.keyText(topic); ok {
-				found = true
-				fmt.Fprintf(&b, "%s has %s\n", s.name, text)
-				refer(text)
-			}
-		}
-		if !found {
-			names := make([]string, len(sections))
-			for i, s := range sections {
-				names[i] = s.name
-			}
-			return "", fmt.Errorf("kiln spec %s has no section, variant or key %q; its sections are %s", name, topic, strings.Join(names, " "))
-		}
+		return "", unknownTopic(name, sections, topic)
 	}
 	return b.String(), nil
 }
@@ -346,19 +369,70 @@ func (s specSection) keyText(topic string) (string, bool) {
 	return "", false
 }
 
-// sectionsNamed returns the sections topic names, which is no section's own name, ignoring case and a plural s: the one it is the plural of, else those with it as a word of their name, as light is of LightProbeGrid.
-func sectionsNamed(sections []specSection, topic string) []string {
-	fold := func(s string) string { return strings.TrimSuffix(strings.ToLower(s), "s") }
-	var words []string
+// unknownTopic is the error of a topic that names nothing of format name: what it is a small typo of, or else the sections there are.
+func unknownTopic(name string, sections []specSection, topic string) error {
+	var names, all []string
 	for _, s := range sections {
-		if fold(s.name) == fold(topic) {
-			return []string{s.name}
+		names = append(names, s.name)
+		all = append(all, s.name)
+		for _, k := range s.keys {
+			all = append(all, strings.TrimSuffix(k, "!"))
 		}
-		if slices.ContainsFunc(camelWords(s.name), func(w string) bool { return fold(w) == fold(topic) }) {
-			words = append(words, s.name)
+		for _, v := range s.variants {
+			all = append(all, v.names...)
 		}
 	}
-	return words
+	best, fewest := "", 0
+	for _, n := range all {
+		edits, ok := formspec.Typo(topic, n)
+		// Two letters in the wrong order are two edits, and one slip all the same.
+		if !ok && len(topic) >= 4 && formspec.Nearest(topic, []string{n}) != "" && sameLetters(topic, n) {
+			edits, ok = 1, true
+		}
+		if ok && (best == "" || edits < fewest) {
+			best, fewest = n, edits
+		}
+	}
+	if best != "" {
+		return fmt.Errorf("the %s format has no section or key %q; did you mean %s? kiln spec %s lists them", name, topic, best, name)
+	}
+	return fmt.Errorf("the %s format has no section or key %q; its sections are %s", name, topic, strings.Join(names, " "))
+}
+
+// sameLetters reports whether a and b are the same letters in some order, ignoring case.
+func sameLetters(a, b string) bool {
+	x, y := []byte(strings.ToLower(a)), []byte(strings.ToLower(b))
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
+}
+
+// foldPlural returns s in lower case without a plural s.
+func foldPlural(s string) string { return strings.TrimSuffix(strings.ToLower(s), "s") }
+
+// sectionNamed returns the section topic is the name of, ignoring case and a plural s, or "".
+func sectionNamed(sections []specSection, topic string) string {
+	plural := ""
+	for _, s := range sections {
+		if strings.EqualFold(s.name, topic) {
+			return s.name
+		}
+		if plural == "" && foldPlural(s.name) == foldPlural(topic) {
+			plural = s.name
+		}
+	}
+	return plural
+}
+
+// sectionsWithWord returns the sections with topic as a word of their name, as light is of LightProbeGrid, ignoring case and a plural s.
+func sectionsWithWord(sections []specSection, topic string) []string {
+	var names []string
+	for _, s := range sections {
+		if slices.ContainsFunc(camelWords(s.name), func(w string) bool { return foldPlural(w) == foldPlural(topic) }) {
+			names = append(names, s.name)
+		}
+	}
+	return names
 }
 
 // camelWords splits a name such as LightProbeGrid or Camera3D into its words.
