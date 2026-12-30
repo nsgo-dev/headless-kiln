@@ -76,7 +76,7 @@ func BakeNoLightDiagnostic(s *sceneclothedit1.Scene) (diag.Diagnostic, bool) {
 	}
 	d := diag.Diagnostic{
 		Severity: diag.Warning, Code: diag.CodeBakeNoLight, Stage: diag.StageScene, File: s.Path,
-		Message: "nothing lights kiln bake, so its lightmaps would be black: the scene has no light with bake: static, no ambient light or sky, and no lightmapped object with an emissive material",
+		Message: "nothing lights kiln bake, so its lightmaps would be black: the scene has no visible light with bake: static and an intensity above 0, no ambient light or sky, and no lightmapped object with an emissive material",
 		Fix:     "add a light with bake: static, or an environment section with an ambientIntensity above 0 or a sky",
 	}
 	if all := append(left, others...); len(all) > 0 {

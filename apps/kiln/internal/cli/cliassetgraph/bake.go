@@ -207,8 +207,8 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 			opts.SidecarPath = render3d.LightmapSidecarPath(base)
 		}
 
-		// The scene as kiln check loads it, so both say the same of a scene nothing lights.
-		if sc, _, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{}); err == nil {
+		// The scene as kiln check loads it, so both say the same of a scene nothing lights. Loading leaves out objects with errors, which might light it, and the bake below reports those.
+		if sc, ds, err := sceneclothedit1.Load(scenePath, scenecore2.LoadOptions{}); err == nil && !diag.HasErrors(ds) {
 			if d, ok := sceneinspect.BakeNoLightDiagnostic(sc); ok {
 				d.Severity, d.Stage = diag.Error, diag.StageBake
 				doc.Diagnostics = append(doc.Diagnostics, d)
