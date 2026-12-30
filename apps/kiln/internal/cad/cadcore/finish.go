@@ -11,6 +11,8 @@ const (
 	// realEdgeDeg is the angle in degrees between two faces from which the edge between them is an edge of the shape rather than of the facets a curve is made of, and facetDeg the angle up to which two smooth faces no crease parts are facets of one curve all the same, as those of a cylinder of few sides are.
 	realEdgeDeg = 25
 	facetDeg    = 40
+	// ownBevelDeg is that angle where one of the faces is of a bevel the part already has, whose faces meet the ones they join at half the angle of the edge they took away.
+	ownBevelDeg = 70
 	// finishRoom is the share of an edge that finishing gives the bevel at each of its ends, and of the width at which two bevels meet.
 	finishRoom = 0.25
 	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
@@ -243,7 +245,7 @@ func (m *PolyMesh) realEdges() []EdgeKey {
 			continue
 		}
 		f, g := m.Faces[fs[0]], m.Faces[fs[1]]
-		if f.Tag == ownBevelTag || g.Tag == ownBevelTag || f.Tag == finishTag || g.Tag == finishTag {
+		if f.Tag == finishTag || g.Tag == finishTag {
 			continue
 		}
 		if m.cornerBetween(f, g, e, adj.faceNorms[fs[0]].Dot(adj.faceNorms[fs[1]])) {
@@ -256,7 +258,9 @@ func (m *PolyMesh) realEdges() []EdgeKey {
 // cornerBetween reports whether faces f and g, whose normals' cosine is cos, meet at e in a corner rather than in a curve.
 func (m *PolyMesh) cornerBetween(f, g Face, e EdgeKey, cos float64) bool {
 	limit := float64(realEdgeDeg)
-	if f.Smooth && g.Smooth && !m.IsEdgeSharp(e.A, e.B) {
+	if f.Tag == ownBevelTag || g.Tag == ownBevelTag {
+		limit = ownBevelDeg
+	} else if f.Smooth && g.Smooth && !m.IsEdgeSharp(e.A, e.B) {
 		limit = facetDeg
 	}
 	return cos < math.Cos((limit-1e-6)*math.Pi/180)
