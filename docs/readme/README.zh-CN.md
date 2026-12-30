@@ -78,7 +78,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-除 `mcp`、`schema`、`skill` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令，`kiln help <命令>` 或[命令参考](../../docs/public/en/cli-reference.md)查看完整参数。
+除 `mcp`、`schema`、`skill` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令，`kiln help <命令>` 查看示例和常用参数，`kiln help <命令> -full` 或[命令参考](../../docs/public/en/cli-reference.md)查看完整参数。检查结果按种类归并，提示只计数；每个命令都支持的 `-full` 会逐条列出全部。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -98,7 +98,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |
-| `spec`、`schema` | 输出 kiln 读取的任一 YAML 格式（`kiln spec` 列出全部）的精简语言参考或 JSON Schema，例如 `cad`、`sculpt`、`assembly`、`texture`、`character`，或 NSGo Game 的 `scene`、`material`、`animation`。 |
+| `spec`、`schema` | 输出 kiln 读取的任一 YAML 格式（`kiln spec` 列出全部）的示例和键（`kiln spec scene`，用 `kiln spec scene light` 查看一部分，用 `-full` 查看全部）或 JSON Schema，例如 `cad`、`sculpt`、`assembly`、`texture`、`character`，或 NSGo Game 的 `scene`、`material`、`animation`。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。使用 `-device cpu` 时，同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
 
