@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -194,5 +195,66 @@ func TestSculptSilhouetteSteepDetail(t *testing.T) {
 				t.Fatalf("sampling every half voxel misses %d crests, the tracer %d; want several and none", oldMissed, missed)
 			}
 		})
+	}
+}
+
+// TestSculptSilhouetteSeesShells checks that a sculpt's silhouette and bounds hold its separate shells, on both sides of the mirror plane, and that a ray's depth is that of the nearest surface.
+func TestSculptSilhouetteSeesShells(t *testing.T) {
+	const text = `version: 1
+resolution: 48
+mirror: x
+groups:
+  - {name: hair, surface: separate, resolution: 40}
+  - {name: studs, surface: separate, shells: member, resolution: 32}
+primitives:
+%s  - {shape: sphere, pos: [0, 0.5, 0.05], radius: 0.12, group: hair}
+  - {shape: sphere, pos: [0.4, 0, 0], radius: 0.05, group: studs}
+  - {shape: sphere, pos: [0.4, 0.2, 0], radius: 0.05, group: studs}
+`
+	const w, h, mpp = 100, 100, 0.012
+	at := func(x, y float64) int { return int(50-y/mpp)*w + int(50+x/mpp) }
+	for _, main := range []string{"  - {shape: sphere, radius: 0.2}\n", ""} {
+		doc, ds := sceneparams.ParseSculpt("s.sculpt.yaml", []byte(strings.Replace(text, "%s", main, 1)))
+		if doc == nil {
+			t.Fatal(ds)
+		}
+		f, err := CompileSculpt(doc, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := f.Bounds(); b.Max.Y < 0.62 || b.Min.X > -0.45 || b.Max.X < 0.45 {
+			t.Errorf("bounds %+v leave a shell out", b)
+		}
+		cam, err := scenecore6.ReferenceCamera(scenecore4.ViewFront, w, h, mpp, [2]float64{50, 50}, math3d.Vec3{}, f.Bounds())
+		if err != nil {
+			t.Fatal(err)
+		}
+		persp := *cam
+		persp.Pos = math3d.Vec3{Z: 3}
+		persp.Projection = scene3d.Projection{Kind: scene3d.ProjectionPerspective, FOVY: 0.4, Aspect: 1, Near: 0.1, Far: 10}
+		for _, c := range []*scene3d.Camera{cam, &persp} {
+			mask, depth := f.Silhouette(c, w, h)
+			scale := 1.0
+			if c == &persp {
+				scale = mpp * h / 2 / (3 * math.Tan(0.2))
+			}
+			for _, p := range [][2]float64{{0, 0.5}, {0.4, 0}, {-0.4, 0}, {0.4, 0.2}, {-0.4, 0.2}} {
+				if i := at(p[0]*scale, p[1]*scale); !mask[i] || math.IsNaN(depth[i]) {
+					t.Errorf("main %q, perspective %v: the shell at %v is missing", main, c == &persp, p)
+				}
+			}
+			if i := at(0, 0); mask[i] != (main != "") {
+				t.Errorf("main %q, perspective %v: the body's pixel is %v", main, c == &persp, mask[i])
+			}
+		}
+		if main != "" {
+			// The hair's front is at z 0.17 and the body's at 0.2.
+			if d := f.SurfaceDepth(cam, w, h, 50, 8) - f.SurfaceDepth(cam, w, h, 50, 50); math.Abs(d-0.03) > 0.01 {
+				t.Errorf("the hair is %.3f m behind the body's front, want 0.03", d)
+			}
+			if d := f.SurfaceDepth(cam, w, h, 2, 2); !math.IsNaN(d) {
+				t.Errorf("a ray past everything has depth %v", d)
+			}
+		}
 	}
 }

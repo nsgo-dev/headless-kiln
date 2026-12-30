@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/jpeg"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -19,8 +18,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
-	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // compareCommand compares a model's silhouettes with reference images framed by the reference's own scale and anchor, or seen through its own perspective camera.
@@ -92,25 +89,18 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var (
-			refData []byte
-			views   []clibakemaps.ReferenceView
-			ds      []diag.Diagnostic
+			src   clibakemaps.ReferenceSource
+			views []clibakemaps.ReferenceView
+			ds    []diag.Diagnostic
 		)
 		if !useDirect {
 			var err error
-			refData, err = os.ReadFile(refPath)
+			src, views, ds, err = clibakemaps.LoadReference(refPath)
 			if err != nil {
 				return err
 			}
-			var refDoc *scenecore6.ReferenceDoc
-			refDoc, ds = sceneparams.ParseReference(refPath, refData)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			if refDoc == nil {
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
-			}
-			views, ds = clibakemaps.LoadReferenceViews(refPath, refData, refDoc)
-			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			if diag.HasErrors(doc.Diagnostics) {
+			if views == nil || diag.HasErrors(doc.Diagnostics) {
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 		}
@@ -148,72 +138,22 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		src.Direct, src.Subject = useDirect, "the model"
+		if target != "" {
+			src.Subject = fmt.Sprintf("%q", target)
+		}
+		src.WholeScene = target == "" && !isSculpt && !isCAD && !isAssembly && !isModel
+		cmps, ds, err := clibakemaps.CompareReference(m, views, src)
+		if err != nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		tiles := make([]*image.RGBA, 0, len(views))
 		labels := make([]string, 0, len(views))
-		for _, rv := range views {
-			w, h := rv.Rect.Dx(), rv.Rect.Dy()
-			cam, err := rv.FullCamera(m.Bounds())
-			if err != nil {
-				return err
-			}
-			mask, err := m.Silhouette(cam, w, h)
-			if err != nil {
-				return err
-			}
-			diagFile := refPath
-			field := fmt.Sprintf("views[%d]", rv.Index)
-			imgField := field + ".image"
-			if useDirect {
-				diagFile = rv.Spec.Image
-				field = "ref-" + rv.Spec.View
-				imgField = field
-			}
-			share := float64(rv.Mask.Count()) / float64(w*h)
-			if share < clibakemaps.CompareMaskMin || share > clibakemaps.CompareMaskMax {
-				var line, col int
-				if !useDirect {
-					line, col = loaderr.FindField(refData, imgField)
-				}
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning, Code: diag.CodeReferenceMask, Stage: diag.StageCompare, File: diagFile, Line: line, Column: col, Field: imgField,
-					Message: fmt.Sprintf("the %s reference's silhouette covers %.1f%% of its rectangle, so the background was probably not separated from the subject", rv.Spec.View, share*100),
-					Fix:     "give the image an alpha channel, set background to the colour around the subject, or close the subject's outline so the background fill cannot leak inside",
-				})
-			}
-			if empty := mask.Count() == 0; empty || mask.TouchesBorder() {
-				var line, col int
-				if !useDirect {
-					line, col = loaderr.FindField(refData, field)
-				}
-				what := "the model"
-				if target != "" {
-					what = fmt.Sprintf("%q", target)
-				}
-				msg := fmt.Sprintf("%s reaches the edge of the %s view, so its area and extent are cut off there", what, rv.Spec.View)
-				fix := "widen rect or lower metresPerPixel so the whole model fits, or check the anchor"
-				if rv.Spec.Camera != nil {
-					fix = "check the camera: solve it again with kiln reference -perspective, from lines along the model's own axes and a scale in metres"
-				}
-				if empty {
-					msg = fmt.Sprintf("none of %s falls inside the %s view, so nothing was compared", what, rv.Spec.View)
-					fix = "check that anchor.pixel is inside the rectangle (it counts from rect's top-left corner), that anchor.point lies on the model, and that metresPerPixel is metres, not millimetres or centimetres"
-					if rv.Spec.Camera != nil {
-						fix = "check that the camera faces the model: its solve origin must be a point of the model, its scale in metres, and its lines along the model's own axes"
-					}
-				}
-				if target == "" && !isSculpt && !isCAD && !isAssembly && !isModel {
-					fix += "; pass -target with the subject's id when the scene has a ground or backdrop"
-				}
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning, Code: diag.CodeReferenceClipped, Stage: diag.StageCompare, File: diagFile, Line: line, Column: col, Field: field,
-					Message: msg,
-					Fix:     fix,
-				})
-			}
-			c, v := clibakemaps.CompareView1(m, rv, cam, mask)
-			doc.Views = append(doc.Views, v)
-			tiles = append(tiles, mediacore.DrawSilhouetteOverlay(rv.Img, rv.Rect, mask, rv.Mask, c))
-			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(rv.Spec.View), c.IoU))
+		for _, c := range cmps {
+			doc.Views = append(doc.Views, c.View)
+			tiles = append(tiles, mediacore.DrawSilhouetteOverlay(c.Reference.Img, c.Reference.Rect, c.Mask, c.Reference.Mask, c.Masks))
+			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(c.View.View), c.Masks.IoU))
 		}
 		if suggest {
 			sm := m.(*clibakemaps.SculptModel)
