@@ -3,16 +3,14 @@ package sceneuvpack
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // uvMergeGridCells is how many grid cells mergeOverlappingCharts lays across the longer side of all islands' UV bounds to find overlapping triangles.
 const uvMergeGridCells = 256
 
-// mergeOverlappingCharts joins islands whose UV triangles share inside area, across parts too, into one chart each, as Blender's Pack Islands does with Merge Overlapping: islands an artist stacked on purpose, such as mirrored halves or repeated bolts, then move as one and keep sharing their texels. A merged chart takes one scale for all its islands, the square root of their summed world area over their summed UV area, so they stay stacked, and its area is its largest island's, as the rest reuse those texels. Islands that only touch along an edge or at a corner stay apart. It reads the meshes' current UVs, so it must run before anything rewrites them, and returns the charts unchanged with 0 when no islands overlap; otherwise it returns the new charts and how many islands were merged into others. Its order depends only on the inputs.
+// mergeOverlappingCharts joins islands whose UV triangles share inside area, across parts too, into one chart each, as Blender's Pack Islands does with Merge Overlapping: islands an artist stacked on purpose, such as mirrored halves or repeated bolts, then move as one and keep sharing their texels. A merged chart takes one scale for all its islands, islandSize.scale of their sum, so they stay stacked, and its area is its largest island's, as the rest reuse those texels. Islands that only touch along an edge or at a corner stay apart. It reads the meshes' current UVs, so it must run before anything rewrites them, and returns the charts unchanged with 0 when no islands overlap; otherwise it returns the new charts and how many islands were merged into others. Its order depends only on the inputs.
 func mergeOverlappingCharts(meshes []*render3d.Mesh, pos [][][3]float64, charts []UvPackChart, allowRotate bool) ([]UvPackChart, int) {
 	if len(charts) < 2 {
 		return charts, 0
@@ -136,13 +134,12 @@ func mergeOverlappingCharts(meshes []*render3d.Mesh, pos [][][3]float64, charts 
 		return charts, 0
 	}
 
-	uvArea := make([]float64, len(charts))
-	worldArea := make([]float64, len(charts))
+	sizes := make([]islandSize, len(charts))
 	for _, t := range tris {
 		a, b, c := t.uv[0], t.uv[1], t.uv[2]
-		uvArea[t.chart] += 0.5 * math.Abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))
-		pp := pos[t.part]
-		worldArea[t.chart] += 0.5 * scenesculpt.Norm3(scenecore3.Cross3(scenecore3.Sub3(pp[t.v[1]], pp[t.v[0]]), scenecore3.Sub3(pp[t.v[2]], pp[t.v[0]])))
+		sizes[t.chart].uvArea += 0.5 * math.Abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))
+		pp, uvs := pos[t.part], meshes[t.part].UVs
+		sizes[t.chart].addTriangle(uvs[t.v[0]], uvs[t.v[1]], uvs[t.v[2]], pp[t.v[0]], pp[t.v[1]], pp[t.v[2]])
 	}
 
 	out := make([]UvPackChart, len(roots))
@@ -155,17 +152,14 @@ func mergeOverlappingCharts(meshes []*render3d.Mesh, pos [][][3]float64, charts 
 			out[gi] = charts[ms[0]]
 			continue
 		}
-		sumUV, sumWorld, maxUV := 0.0, 0.0, 0.0
+		var sum islandSize
+		maxUV := 0.0
 		for _, ci := range ms {
-			sumUV += uvArea[ci]
-			sumWorld += worldArea[ci]
-			maxUV = max(maxUV, uvArea[ci])
+			sum.add(sizes[ci])
+			maxUV = max(maxUV, sizes[ci].uvArea)
 		}
-		s := 0.0
-		if sumUV > 1e-18 && sumWorld > 0 {
-			s = math.Sqrt(sumWorld / sumUV)
-		}
-		g := UvPackChart{Part: charts[ms[0]].Part}
+		s := sum.scale()
+		g := UvPackChart{Part: charts[ms[0]].Part, scale: s}
 		var pts [][2]float64
 		for _, ci := range ms {
 			c := charts[ci]
