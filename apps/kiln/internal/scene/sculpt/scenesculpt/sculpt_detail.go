@@ -878,8 +878,8 @@ func DetailNeeds(l *detailLayer, s float64) float64 {
 // perlinSlope bounds improved Perlin noise's slope per lattice unit: along each axis at most 1 + 7.5 (the gradients' share is at most 1, and the fade's slope, at most 15/8, times a corner difference of at most 4), so at most 8.5·√3 in all, though 3.2 is the most seen. A Worley distance F1 or F2 changes by at most 1 per lattice unit, so F2 - F1 by at most 2.
 const perlinSlope = 8.5 * 1.7320508075688772
 
-// slope bounds how fast the layer's displacement amp·mask·n changes per unit of its frame: the pattern's slope through its flow's map (at most 4 toward a point, 1 + the side vectors' turn per unit length times the tube's reach along a tube), plus amp times the mask's slope, 1.5 / falloff times the region's own.
-func (l *detailLayer) Slope() float64 {
+// patternSlope bounds how fast the layer's pattern changes per unit of its noise space, taking Perlin noise to change by at most perlin per lattice unit.
+func (l *detailLayer) patternSlope(perlin float64) float64 {
 	// octaves is the multi-octave sum's slope over its first octave's: octave i weighs gain^i at lacunarity^i times the frequency, and the sum is divided by the weights' sum.
 	lac, gain := l.Lacunarity, l.gain
 	if lac == 0 {
@@ -911,12 +911,18 @@ func (l *detailLayer) Slope() float64 {
 		// 2·min(1, 2·(F2 - F1)) - 1.
 		g = 8 * l.inv * octaves
 	default:
-		g = perlinSlope * l.inv * octaves
+		g = perlin * l.inv * octaves
 	}
 	// A ridge folds the pattern with 1 - 2·abs(n), doubling its slope.
 	if l.Kind == detailRidged || (l.ridge && l.Kind != detailVoronoi) {
 		g *= 2
 	}
+	return g
+}
+
+// slope bounds how fast the layer's displacement amp·mask·n changes per unit of its frame: the pattern's slope through its flow's map (at most 4 toward a point, 1 + the side vectors' turn per unit length times the tube's reach along a tube), plus amp times the mask's slope, 1.5 / falloff times the region's own.
+func (l *detailLayer) Slope() float64 {
+	g := l.patternSlope(perlinSlope)
 	switch l.flow {
 	case flowToward:
 		if l.Kind != detailStripes {

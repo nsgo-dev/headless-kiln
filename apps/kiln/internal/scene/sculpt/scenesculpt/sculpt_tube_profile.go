@@ -516,9 +516,9 @@ func ellipseDist(u, v, a, b float64) float64 {
 
 // distSection is the sub-segment's distance for a lens or ellipse section: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it and rounded by the edge q, all lerped along the segment as the stadium's radius and width are.
 // Where the sub-segment meets a neighbour, it ends at the mitre plane halfway between their directions instead of flat, and has no face there: within its mitred length it is the extrusion alone, so neither a crack opens on the outside of a turn (flat ends meeting at an angle leave a wedge, wider the farther from the centre line, which would serrate the rim of a ribbon curved in the plane of its width) nor does the distance inside rise to 0 at every joint. The lerp runs from one end plane to the other, so both neighbours give the same section on their shared plane. Beyond a mitre plane the point belongs to the neighbour, and the flat-ended extrusion (prismDist), which lies within the tube, gives a distance no lower than the tube's.
-func (s *tubeSeg) distSection(x, y, z float64) float64 {
+func (s *tubeSeg) distSection(x, y, z, lose float64) float64 {
 	if !s.mitreA && !s.mitreB {
-		return s.prismDist(x, y, z)
+		return s.prismDist(x, y, z, lose)
 	}
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
@@ -529,12 +529,12 @@ func (s *tubeSeg) distSection(x, y, z float64) float64 {
 	dS, dE := t*l, (1-t)*l
 	if s.mitreA {
 		if dS = pax*s.na[0] + pay*s.na[1] + paz*s.na[2]; dS < 0 {
-			return s.prismDist(x, y, z)
+			return s.prismDist(x, y, z, lose)
 		}
 	}
 	if s.mitreB {
 		if dE = -((x-s.B[0])*s.nb[0] + (y-s.B[1])*s.nb[1] + (z-s.B[2])*s.nb[2]); dE < 0 {
-			return s.prismDist(x, y, z)
+			return s.prismDist(x, y, z, lose)
 		}
 	}
 	h := ClampF64(t, 0, 1)
@@ -586,8 +586,8 @@ func mitre(a, next *tubeSeg) {
 	a.cosh, next.cosh = min(a.cosh, c), min(next.cosh, c)
 }
 
-// prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q.
-func (s *tubeSeg) prismDist(x, y, z float64) float64 {
+// prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q. Like distUnder it is +Inf where it is certain to be above lose.
+func (s *tubeSeg) prismDist(x, y, z, lose float64) float64 {
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
 	b2 := s.B2
@@ -598,9 +598,13 @@ func (s *tubeSeg) prismDist(x, y, z float64) float64 {
 	h := ClampF64(t, 0, 1)
 	dx, dy, dz := pax-bax*t, pay-bay*t, paz-baz*t
 	rho2 := dx*dx + dy*dy + dz*dz
+	if s.beyond(rho2, t, lose) {
+		return math.Inf(1)
+	}
 	var u float64
 	sx, sy, sz := s.Sa[0]+s.ds[0]*h, s.Sa[1]+s.ds[1]*h, s.Sa[2]+s.ds[2]*h
-	k := (sx*bax + sy*bay + sz*baz) / b2
+	// Rounding the second product spells out which of the first two arm64 fuses into the sum, which the compiler otherwise picks by the code around it.
+	k := (sx*bax + float64(sy*bay) + sz*baz) / b2
 	sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
 	if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 		u = math.Abs(dx*sx+dy*sy+dz*sz) / n
@@ -609,8 +613,12 @@ func (s *tubeSeg) prismDist(x, y, z float64) float64 {
 	r := s.Ra + (s.Rb-s.Ra)*h
 	w := s.Wa + (s.Wb-s.Wa)*h
 	q := s.qa + (s.qb-s.qa)*h
-	dc := sectionCore(s.sec, u, v, r+w-q, r-q)
 	da := max(-t, t-1) * math.Sqrt(b2)
+	// The core lies within its half-axes, so outside them it is at least as far as they are, which costs far less than the core's own distance.
+	if off := max(u-(r+w-q), v-(r-q), da); off > 0 && off-q > lose+SculptMargin(lose) {
+		return math.Inf(1)
+	}
+	dc := sectionCore(s.sec, u, v, r+w-q, r-q)
 	ox, oy := max(dc, 0), max(da, 0)
 	return math.Sqrt(ox*ox+oy*oy) + min(max(dc, da), 0) - q
 }

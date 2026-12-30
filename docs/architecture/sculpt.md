@@ -33,6 +33,8 @@
 - Cells within 1.5 voxels of a `sharp` primitive place their vertex by QEF dual contouring (`sculpt_sharp.go`), splitting quads along the crease and splitting normals per side after the closed-mesh check. One vertex per cell keeps topology manifold.
 - Surface `detail` layers (at document, group or primitive level) use deterministic float64 Perlin noise and 3D cellular fields clamped to `[-1, 1]`. Interval bounds widen by layer amplitudes so sparse brick pruning remains exact.
 - `BakeSculptColors`, `BakeSculptNormals` and `BakeSculptPBR` share one UV atlas and its chart padding, and sample the field per texel, so colour edges, normal detail, occlusion, curvature and packed ORM stay crisp on decimated and skinned meshes.
+- A build that bakes AO or ORM makes every map in one `BakeSculptPBR` pass, so each texel's surface point (`AtlasBake.Texel`) is found once; each function alone gives the same bytes.
+- `normalBaker.Search` skips the samples whose sign a nearby one already fixes, given `SculptField.SlopeIn`'s bound of the slope in the brick. A new shape, section or detail needs a bound there that holds everywhere, or `+Inf`, which samples every step; `TestSlopeInBounds` checks it.
 - `PaintSculpt` splits by material, since materials can differ in more than the maps that bake; `MergeSculptMaterials` then rejoins identical parts before skinning, shapes and ownership read them.
   - Rejoining concatenates parts without welding their seams, so the triangles drawn and the pixels rendered are unchanged.
 - `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-cut-unused`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.
