@@ -1,6 +1,7 @@
 version: 1
 name: studio_dial
 units: mm
+edges: true
 materials:
   body:
     color: "#3b4252"
@@ -21,7 +22,6 @@ parts:
     primitive: cylinder
     radius: 36
     height: 16
-    segments: 32
     ops:
       - {op: bevel, edges: top_rim, width: 2.5, segments: 2}
   - name: knob
@@ -29,7 +29,6 @@ parts:
     primitive: cylinder
     radius: 24
     height: 22
-    segments: 32
     on: base
     ops:
       - {op: bevel, edges: top_rim, width: 3.0, segments: 2}

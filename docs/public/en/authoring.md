@@ -3580,6 +3580,7 @@ A CAD file (`*.cad.yaml`) declares a parametric, watertight polyhedral hard-surf
 version: 1
 name: bracket
 units: mm
+edges: true
 params:
   w: 80
   d: 50
@@ -3645,6 +3646,7 @@ A mug written +Z up, its handle a circle swept along half an ellipse and its fee
 ```yaml
 version: 1
 up: z
+edges: true
 parts:
   - name: mug
     primitive: cylinder
@@ -6007,7 +6009,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `cad-non-manifold` | cad | error | A `*.cad.yaml` part is not a closed manifold over vertices welded by position (boundary edges, non-manifold edges, or inconsistent half-edge orientation). The diagnostic points at the op that broke it, or at the part when its primitive, its `mesh` file (even after `repair`, which cannot split an edge shared by three faces or close a flat sheet) or the exported mesh is open; `watertight` in `-json` is then false. |
 | `cad-no-effect` | cad | warning | A `*.cad.yaml` op changed nothing: a `subtract` or `intersect` tool does not reach the part (tools sit in the part's local space, or where the part ends up from the first `frame: world` op on), a `subtract` only touches it, a `bevel` selector matches no edge, or a `draft`, `inset`, `extrude` or `shell` `openFaces` selector no face. The fix names the tool or selector to move or widen. |
 | `cad-bevel-clamped` | cad | warning | A `bevel` with `clamp` (the default) applied a narrower width than asked to edges with no room for it, so two corners of an edge would not meet, a face fold or two bevels cross; edges that do not hang together with them keep the full width. The message gives both widths and, when only some edges are narrower, how many; the fix is the applied width or less, or fewer short edges. |
-| `cad-edges-skipped` | cad | info | The file's or part's `edges` left some edges sharp because no bevel there leaves a sound solid; the message says how many of the part's edges and where. Bevel them with an op before the boolean that cuts them, or leave them. |
+| `cad-edges-skipped` | cad | warning | The file's or part's `edges` left some edges sharp because a bevel there has no room or leaves no sound solid; the message says how many of the part's edges and where. Bevel them with an op before the boolean that cuts them, or leave them. |
 | `lip-unread-text` | anim | warning | `kiln lip -lang ja` or `ko` met characters it has no reading for, kanji, hanja or another script, and left them out of the visemes. The fix is a reading in braces after them, such as `漢字{かんじ}`. |
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text, or a `kiln storeshots` caption or subtitle, does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error or warning | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. It is a warning for a `kiln storeshots` caption, which falls back to the captions file's text. |

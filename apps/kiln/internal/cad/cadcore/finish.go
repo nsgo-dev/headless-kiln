@@ -1,7 +1,6 @@
 package cadcore
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -17,9 +16,6 @@ const (
 	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
 	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
 )
-
-// errNarrow says the only bevel of some edges is too narrow to see.
-var errNarrow = errors.New("finish: no room for a bevel")
 
 // SkippedEdges is one run of connected edges that Finish left sharp.
 type SkippedEdges struct {
@@ -43,8 +39,8 @@ func (m *PolyMesh) SizeForEdges() (size, widest float64) {
 	return math.Sqrt(thick * math.Sqrt(rep.SurfaceArea/6)), 0.08 * thick
 }
 
-// Finish returns m with its real edges bevelled width wide, in segments steps, and with normals that shade every face as flat or as evenly curved as it is and every bevel as round (PolyMesh.Finished). Edges are those where faces meet at realEdgeDeg or more, but not those of the facets of a curve or of a bevel m already has. It never fails: edges that hang together narrow as far as they need, and those that no width closes stay as they are and are reported.
-func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) {
+// Finish returns m, whose units measure that many metres, with its real edges bevelled width wide, in segments steps, and with normals that shade every face as flat or as evenly curved as it is and every bevel as round (PolyMesh.Finished). Edges are those where faces meet at realEdgeDeg or more, but not those of the facets of a curve or of a bevel m already has. It never fails: edges that hang together narrow as far as they need, and those that no width closes stay as they are and are reported.
+func Finish(m *PolyMesh, width, metres float64, segments int) (*PolyMesh, FinishResult) {
 	out := m.Clone()
 	for i := range out.Faces {
 		if out.Faces[i].Tag == bevelTag {
@@ -54,7 +50,7 @@ func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) 
 	var res FinishResult
 	if sel := out.realEdges(); len(sel) > 0 && width > 0 {
 		res.Edges = len(sel)
-		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom, taper: true}, &res)
+		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom, taper: true}, metres, &res)
 	}
 	for i := range out.Faces {
 		if out.Faces[i].Tag == ownBevelTag {
@@ -66,7 +62,7 @@ func Finish(m *PolyMesh, width float64, segments int) (*PolyMesh, FinishResult) 
 }
 
 // finishEdges bevels the chains of edges of m together when the result is sound, and otherwise each half of them in turn, down to single chains, which it narrows before it gives them up.
-func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *FinishResult) *PolyMesh {
+func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, metres float64, res *FinishResult) *PolyMesh {
 	// A bevel renumbers the vertices of what it leaves alone, so chains are carried from one to the next by the places of their vertices.
 	edgesOf := func(m *PolyMesh, hs []edgeChain) []EdgeKey {
 		at := map[Vec3]bool{}
@@ -99,12 +95,16 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *Finish
 				o.Width /= 2
 			}
 			out, br, err := bevelFlat(m, o)
-			if err != nil || !soundBevel(m, out) {
-				if out, br, err = Bevel(m, o); err == nil && br.Width < tightShare*o.Width {
-					err = errNarrow
+			ok := false
+			if err == nil {
+				out, ok = soundBevel(m, out, o.Width, metres)
+			}
+			if !ok {
+				if out, br, err = Bevel(m, o); err == nil && br.Width >= tightShare*o.Width {
+					out, ok = soundBevel(m, out, o.Width, metres)
 				}
 			}
-			if err == nil && soundBevel(m, out) {
+			if ok {
 				if rings {
 					if flat, curved := splitRings(hs, br.narrow); len(curved) > 0 {
 						return round(m, flat, curved)
@@ -134,7 +134,7 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, res *Finish
 		for _, h := range curved {
 			o := opts
 			o.only = edgesOf(m, []edgeChain{h})
-			if out, err := roundRing(m, o); err == nil {
+			if out, err := roundRing(m, o, metres); err == nil {
 				m = out
 			} else {
 				m = bevel(m, []edgeChain{h})
@@ -186,7 +186,7 @@ func splitRings(hs []edgeChain, narrow []Vec3) (fine, tight []edgeChain) {
 }
 
 // roundRing rounds the ring of edges opts.only of m, such as a hole's in a curved wall, with filletSweep, which needs no room between the lines of the wall's facets.
-func roundRing(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
+func roundRing(m *PolyMesh, opts BevelOptions, metres float64) (*PolyMesh, error) {
 	out, _, err := filletSweep(m, opts.only, opts.Width, max(opts.Segments, 2))
 	if err != nil {
 		return nil, err
@@ -195,7 +195,8 @@ func roundRing(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 	for _, e := range opts.only {
 		long += m.length(e)
 	}
-	if !soundBevel(m, out) || math.Abs(out.CheckTopology().Volume-m.CheckTopology().Volume) > 2*opts.Width*opts.Width*long {
+	out, ok := soundBevel(m, out, opts.Width, metres)
+	if !ok || math.Abs(out.CheckTopology().Volume-m.CheckTopology().Volume) > 2*opts.Width*opts.Width*long {
 		return nil, fmt.Errorf("finish: rounding the ring at %v leaves no sound solid", m.Verts[opts.only[0].A])
 	}
 	for i := range out.Faces {
@@ -206,8 +207,23 @@ func roundRing(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 	return out, nil
 }
 
-// soundBevel reports whether out, a bevelled m, is still a solid that does not cross itself and is m but for its edges.
-func soundBevel(m, out *PolyMesh) bool {
+// soundBevel returns out, m with bevels w wide, and whether it is still a solid that does not cross itself, is m but for its edges and stays closed once exported in units of that many metres; needles thinner than an export keeps are taken out for that.
+func soundBevel(m, out *PolyMesh, w, metres float64) (*PolyMesh, bool) {
+	if !sameSolid(m, out) {
+		return out, false
+	}
+	if out.exportsClosed(metres) {
+		return out, true
+	}
+	clean := out.withoutSlivers(min(2.2*exportGrid/metres, w/10))
+	if clean.exportsClosed(metres) && sameSolid(m, clean) {
+		return clean, true
+	}
+	return out, !m.exportsClosed(metres)
+}
+
+// sameSolid reports whether out, a bevelled m, is still a solid that does not cross itself and is m but for its edges.
+func sameSolid(m, out *PolyMesh) bool {
 	a, b := m.CheckTopology(), out.CheckTopology()
 	if !b.Watertight || b.NonManifoldEdges > 0 || b.OrientationErrors > 0 || b.Genus != a.Genus || b.Shells != a.Shells || b.Volume <= 0.5*a.Volume || b.Volume > 1.5*a.Volume {
 		return false

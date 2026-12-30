@@ -185,7 +185,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		return nil, c.sortedDiags()
 	}
 
-	c.finish(built, all)
+	c.finish(built, all, unitScale)
 	if c.cancelled() {
 		return nil, nil
 	}
