@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -256,20 +257,53 @@ func TestSculptGPUPoints(t *testing.T) {
 	}
 }
 
-// TestSculptWGSLTranslates lowers the shader's entry points to every backend's language, which needs no GPU.
+// TestSculptWGSLTranslates lowers each of the shader's entry points to the languages of the backends the build links, which needs no GPU.
 func TestSculptWGSLTranslates(t *testing.T) {
-	mod, err := gpu.CompileWGSL(sculptGPUWGSL)
-	if err != nil {
-		t.Fatal(err)
+	// TranslateShaderModule translates a module's default entry point, so each goes alone.
+	common, rest := "", sculptGPUWGSL
+	var entries []string
+	for {
+		i := strings.Index(rest, "@compute")
+		if i < 0 {
+			common += rest
+			break
+		}
+		n := i + strings.Index(rest[i:], "\n}\n") + 3
+		common, entries, rest = common+rest[:i], append(entries, rest[i:n]), rest[n:]
 	}
-	src, err := gpu.TranslateShaderModule(mod)
-	if err != nil {
-		t.Fatal(err)
+	if len(entries) != 3 {
+		t.Fatalf("found %d entry points, want sample, points and place", len(entries))
 	}
-	if dir := os.Getenv("DUMP"); dir != "" {
-		for n, b := range map[string]string{"s.metal": src.MSL, "s.hlsl": src.HLSLCompute, "s.comp": src.GLSLCompute, "es.comp": src.GLESCompute} {
-			os.WriteFile(dir+"/"+n, []byte(b), 0o644)
+	for _, e := range entries {
+		mod, err := gpu.CompileWGSL(common + e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gpu.TranslateShaderModule(mod); err != nil {
+			t.Error(err)
 		}
 	}
-	t.Logf("MSL %d bytes, HLSL %d, GLSL %d, GLSL ES %d", len(src.MSL), len(src.HLSLCompute), len(src.GLSLCompute), len(src.GLESCompute))
+}
+
+// TestSculptGPULeavesToCPU keeps on the CPU, without needing a GPU, the primitives the shader does not evaluate, and only those.
+func TestSculptGPULeavesToCPU(t *testing.T) {
+	f := compileTestSculpt(t, `version: 1
+resolution: 48
+groups:
+  - {name: twisted, deform: [{type: twist, axis: y, angle: 0.5}]}
+primitives:
+  - {name: body, shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.4, 0.25], detail: [{type: fbm, amplitude: 0.01, scale: 0.05}]}
+  - {shape: panel, pos: [0, 0, 0], thickness: 0.02, conform: 0.005, wrap: [[0.32, 0.1], [0.32, -0.1]], outline: [[-0.1, 0], [0.1, 0], [0.1, 0.1], [-0.1, 0.1]]}
+  - {shape: capsule, a: [0.2, 0, 0], b: [0.5, 0, 0], radius: 0.05, k: 0.02, sharpWith: [body]}
+  - {shape: box, group: twisted, pos: [0, 0.5, 0], size: [0.1, 0.2, 0.1]}
+  - {shape: sphere, pos: [0, -0.5, 0], radius: 0.1, detail: [{type: fbm, amplitude: 0.0001, scale: 0.0003, octaves: 6}]}
+  - {shape: tube, section: lens, points: [{pos: [-0.3, 0.3, 0], radius: 0.03, width: 0.03}, {pos: [-0.6, 0.3, 0], radius: 0.03, width: 0.03}]}
+`)
+	pf, ok := packGPUField(f)
+	if !ok {
+		t.Fatal("no primitive goes to the GPU")
+	}
+	if want := []bool{true, false, false, false, false, true}; !slices.Equal(pf.ok, want) {
+		t.Errorf("primitives on the GPU: %v, want %v", pf.ok, want)
+	}
 }
