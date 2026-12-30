@@ -12,7 +12,7 @@ type BevelOptions struct {
 	Edges    EdgeSelector
 	Width    float64 // offset distance along adjacent faces (> 0)
 	Segments int     // number of profile segments (>= 1; 1 = flat chamfer, >= 2 = circular fillet)
-	Clamp    bool    // clamp width so adjacent faces never invert
+	Clamp    bool    // clamp the width of edges that hang together so faces never invert and bevels never cross
 }
 
 type bevelCornerKey struct {
@@ -42,11 +42,11 @@ type bevelPatchFace struct {
 	smooth   bool
 }
 
-// BevelResult says what a bevel did: how many edges it bevelled and the width
-// it applied, which clamping can make narrower than the one asked for.
+// BevelResult says what a bevel did: how many edges it bevelled, the narrowest width it applied, which clamping can make narrower than the one asked for, and to how many edges it applied less than was asked.
 type BevelResult struct {
-	Edges int
-	Width float64
+	Edges    int
+	Width    float64
+	Narrowed int
 }
 
 // bevelFlatCos is the cosine above which two faces sharing an edge count as
@@ -57,22 +57,29 @@ const bevelFlatCos = 1 - 1e-9
 // circular-arc fillet, preserving watertightness, outward CCW winding,
 // per-face tags/materials, and shading continuity. Edges between coplanar
 // faces are never bevelled, and coplanar faces meeting at a bevelled corner
-// move together as one face. A selection with no edge to bevel returns a copy
-// of m and a zero BevelResult.
+// move together as one face. With Clamp, edges that do not hang together are
+// narrowed each as far as they need. A selection with no edge to bevel returns
+// a copy of m and a zero BevelResult.
 func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
-	out, res, err := bevelEdges(m, opts)
-	if err == nil || opts.Segments < 2 || !strings.Contains(err.Error(), "non-manifold") {
+	out, res, err := bevelEdges(m, opts, nil)
+	if err == nil && res.Narrowed == 0 || m == nil || len(m.Faces) == 0 || opts.Width <= 0 {
 		return out, res, err
 	}
 	// A curved seam, such as one a boolean left between two cylinders, borders face fragments of all sizes: the setbacks clamp to the smallest and the corners degenerate. Rolling a ball along the seam rounds it instead.
-	if f, n, ferr := filletSweep(m, m.SelectEdges(opts.Edges), opts.Width, opts.Segments); ferr == nil {
-		return f, BevelResult{Edges: n, Width: opts.Width}, nil
+	if err != nil && opts.Segments > 1 && strings.Contains(err.Error(), "non-manifold") {
+		if f, n, ferr := filletSweep(m, m.SelectEdges(opts.Edges), opts.Width, opts.Segments); ferr == nil {
+			return f, BevelResult{Edges: n, Width: opts.Width}, nil
+		}
+	}
+	// The pieces booleans cut flat faces into, or edges elsewhere on the part, can hold the whole bevel to a sliver's width or fold its corners. Whole flat faces and a width for each chain of edges narrow only what has no room.
+	if f, fres, ferr := bevelFlat(m, opts); ferr == nil && (err != nil || fres.Narrowed < res.Narrowed || fres.Width > res.Width*(1+1e-9)) {
+		return f, fres, nil
 	}
 	return out, res, err
 }
 
-// bevelEdges is Bevel without the fallback to filletSweep.
-func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
+// bevelEdges is Bevel without its fallbacks. With outlines, m is their and each chain of edges is clamped on its own.
+func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMesh, BevelResult, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, BevelResult{}, fmt.Errorf("bevel: empty mesh")
 	}
@@ -111,6 +118,9 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 	for fi, f := range m.Faces {
 		faceNorm[fi] = m.FaceNormalArea(f.Verts).Norm()
 	}
+	if outlines != nil {
+		faceNorm = outlines.norm
+	}
 	flat := make(map[EdgeKey]bool)
 	for he, fi := range heFace {
 		if he.a > he.b {
@@ -122,9 +132,13 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 	}
 
 	var selEdges []EdgeKey
-	for _, ek := range m.SelectEdges(opts.Edges) {
-		if !flat[ek] {
-			selEdges = append(selEdges, ek)
+	if outlines != nil {
+		selEdges = outlines.sel
+	} else {
+		for _, ek := range m.SelectEdges(opts.Edges) {
+			if !flat[ek] {
+				selEdges = append(selEdges, ek)
+			}
 		}
 	}
 	if len(selEdges) == 0 {
@@ -181,18 +195,24 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 	// never meet. A corner between two bevelled edges travels along each by
 	// width*cot(angle/2), and not at all at a reflex corner; a corner sliding
 	// down an unbevelled edge travels along it by about the width, and along the
-	// bevelled edge by width*cot(angle).
-	effWidth := opts.Width
+	// bevelled edge by width*cot(angle). The chains of outlines are clamped each on their own, and the edges of a mesh of faces all together.
+	chain, widths := make([]int, len(m.Verts)), []float64{opts.Width}
+	if outlines != nil {
+		chain, widths = outlines.chain, slices.Repeat(widths, len(outlines.limit))
+	}
 	if opts.Clamp {
-		maxW := math.Inf(1)
-		limit := func(edgeLen, travel float64) {
-			if travel > 1e-12 {
-				maxW = math.Min(maxW, 0.45*edgeLen/travel)
-			}
+		maxW := slices.Repeat([]float64{math.Inf(1)}, len(widths))
+		if outlines != nil {
+			copy(maxW, outlines.limit)
 		}
 		for v := range m.Verts {
 			if vertSelCount[v] == 0 {
 				continue
+			}
+			limit := func(edgeLen, travel float64) {
+				if travel > 1e-12 {
+					maxW[chain[v]] = math.Min(maxW[chain[v]], 0.45*edgeLen/travel)
+				}
 			}
 			fan, _ := bevelSectors(vertFans[v], flat)
 			pV := m.Verts[v]
@@ -231,12 +251,23 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 				}
 			}
 		}
-		if effWidth > maxW {
-			effWidth = maxW
+		for c := range widths {
+			if widths[c] > maxW[c] {
+				widths[c] = maxW[c]
+			}
 		}
 	}
-	if effWidth < 1e-9 || math.IsInf(effWidth, 0) {
-		return nil, BevelResult{}, fmt.Errorf("bevel: effective width %g is too small after clamping", effWidth)
+	res := BevelResult{Edges: len(selEdges), Width: slices.Min(widths)}
+	if res.Width < 1e-9 || math.IsInf(res.Width, 0) {
+		return nil, BevelResult{}, fmt.Errorf("bevel: effective width %g is too small after clamping", res.Width)
+	}
+	for _, ek := range selEdges {
+		if widths[chain[ek.A]] < opts.Width*(1-1e-9) {
+			res.Narrowed++
+		}
+	}
+	if outlines != nil {
+		outlines.width = widths
 	}
 
 	out := NewPolyMesh()
@@ -276,9 +307,9 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 		d1 := uEdge.Scale(1.0 / eLen)
 		d2 := m.Verts[other].Sub(m.Verts[v]).Norm()
 		sinT := d1.Cross(d2).Len()
-		dist := effWidth
+		dist := widths[chain[v]]
 		if sinT > 1e-4 {
-			dist = effWidth / sinT
+			dist /= sinT
 		}
 		if dist > 0.45*eLen {
 			dist = 0.45 * eLen
@@ -288,6 +319,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 
 	// Helper: compute offset corner inside face fi when BOTH e_in and e_out are selected.
 	bothInsetPos := func(fi, v, prevV, nextV int) Vec3 {
+		effWidth := widths[chain[v]]
 		uIn := m.Verts[prevV].Sub(m.Verts[v])
 		uOut := m.Verts[nextV].Sub(m.Verts[v])
 		lIn, lOut := uIn.Len(), uOut.Len()
@@ -296,7 +328,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 		}
 		dIn := uIn.Scale(1.0 / lIn)
 		dOut := uOut.Scale(1.0 / lOut)
-		fn := m.FaceNormalArea(m.Faces[fi].Verts).Norm()
+		fn := faceNorm[fi]
 		cr := dOut.Cross(dIn)
 		sinT := cr.Len()
 		if sinT > 1e-4 {
@@ -379,7 +411,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 					cornerRepl[bevelCornerKey{fOther.face, v}] = slices.Clone(prof)
 				} else {
 					// The profile cuts across the flat edges between the coplanar faces: each face takes the stretch between the edges on its sides.
-					extra, patch, err := splitDeadEndProfile(m, out, v, fOther.faces, prof, cornerRepl)
+					extra, patch, err := splitDeadEndProfile(m, out, v, faceNorm[fOther.face], fOther.faces, prof, cornerRepl)
 					if err != nil {
 						return nil, BevelResult{}, err
 					}
@@ -634,14 +666,22 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 	}
 
 	// Emit all modified original faces.
+	var rings []flatRing
 	for fi, f := range m.Faces {
-		var newVerts []int
+		var newVerts, from []int
 		for _, v := range f.Verts {
 			if repl, ok := cornerRepl[bevelCornerKey{fi, v}]; ok {
 				newVerts = append(newVerts, repl...)
 			} else {
 				newVerts = append(newVerts, origVertIdx[v])
 			}
+			for len(from) < len(newVerts) {
+				from = append(from, v)
+			}
+		}
+		if outlines != nil {
+			rings = append(rings, flatRing{verts: newVerts, from: from, outline: fi})
+			continue
 		}
 		// Deduplicate adjacent identical vertices if any.
 		newVerts = dedupRing(newVerts)
@@ -651,6 +691,15 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 		idx := out.AddFace(newVerts, f.Tag, f.Smooth)
 		out.Faces[idx].Material = f.Material
 		out.Faces[idx].Surface = f.Surface
+	}
+
+	if outlines != nil {
+		if err := outlines.fillFlat(out, rings); err != nil || outlines.search || opts.Clamp && len(outlines.folded) > 0 {
+			return nil, res, err
+		}
+		if len(outlines.folded) > 0 {
+			return nil, BevelResult{}, fmt.Errorf("bevel: at width %g the bevels of neighbouring edges cross in a flat face", opts.Width)
+		}
 	}
 
 	// Emit bevel ribbon quads along every selected edge.
@@ -731,12 +780,18 @@ func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) 
 		}
 	}
 
+	if outlines != nil {
+		out = mergeCoplanar(out, func(a, b, c Vec3) bool {
+			x, y, z := b.Sub(a), c.Sub(b), a.Sub(c)
+			return x.Cross(y).Len() < 1e-3*(x.LenSq()+y.LenSq()+z.LenSq())
+		})
+	}
 	rep := out.CheckTopology()
 	if !rep.Watertight || rep.NonManifoldEdges > 0 || rep.BoundaryEdges > 0 || rep.OrientationErrors > 0 {
 		return nil, BevelResult{}, fmt.Errorf("bevel: produced non-manifold mesh (boundary=%d, nonManifold=%d, orientErr=%d)",
 			rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors)
 	}
-	return out, BevelResult{Edges: len(selEdges), Width: effWidth}, nil
+	return out, res, nil
 }
 
 // bevelSectors joins each run of fan items separated by flat edges into one
@@ -945,16 +1000,15 @@ func emitQuadCornerPatch(out *PolyMesh, s0, s1, s2, s3 []int, pV Vec3, segs int,
 }
 
 // splitDeadEndProfile hands the profile prof, which cuts off corner v of a flat
-// region made of the coplanar faces (CCW around v, faces[0] holding the
+// region of normal n made of the coplanar faces (CCW around v, faces[0] holding the
 // profile's last vertex and the last face its first), to those faces: each
 // face's corner v becomes the stretch of the profile between the flat edges on
 // its sides, and a vertex is added where a flat edge crosses a chord. It
 // returns those vertices per chord of prof. At a reflex corner the profile runs
 // outside the faces instead, so they keep v and the returned patch fills the
 // gap between v and the profile.
-func splitDeadEndProfile(m, out *PolyMesh, v int, faces, prof []int, cornerRepl map[bevelCornerKey][]int) ([][]int, []int, error) {
+func splitDeadEndProfile(m, out *PolyMesh, v int, n Vec3, faces, prof []int, cornerRepl map[bevelCornerKey][]int) ([][]int, []int, error) {
 	pV := m.Verts[v]
-	n := m.FaceNormalArea(m.Faces[faces[0]].Verts).Norm()
 	extra := make([][]int, len(prof)-1)
 	// The flat edge between faces[i] and faces[i+1] runs from v to the vertex before v in faces[i].
 	flatEnd := func(i int) int {

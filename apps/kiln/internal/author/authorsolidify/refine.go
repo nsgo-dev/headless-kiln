@@ -757,8 +757,8 @@ func (c *component) bevel(hard, keep map[[2]uint32]bool, faces roots, width floa
 		if err := opts.Normalize(); err != nil {
 			return sm, nil, 0, 0, nil
 		}
-		n, _, clamped, _, strengths := edgeBevelSeamMesh(&sm, opts, sel, bevelMarkCoord(math3d.Mat4Identity()))
-		return sm, sel.tags, n, clamped, strengths
+		done := edgeBevelSeamMesh(&sm, opts, sel, bevelMarkCoord(math3d.Mat4Identity()))
+		return sm, sel.tags, done.edges, done.clampedWidth, done.strengths
 	}
 	sm, tags, n, clamped, strengths := run(width / refineClampShare)
 	if n == 0 {
