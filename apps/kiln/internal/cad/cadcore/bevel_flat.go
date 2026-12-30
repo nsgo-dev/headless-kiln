@@ -20,6 +20,8 @@ type flatOutlines struct {
 	limit, width []float64
 	// folded holds the chains whose bevels met or crossed in a flat region the last time bevelEdges ran.
 	folded map[int]bool
+	// wide holds those of folded that are at least half as wide as the widest at the same spot, so a taper narrows what takes up the room there and not a corner far off that fits.
+	wide map[int]bool
 	// search says bevelFlat is only after folded, so bevelEdges makes no faces.
 	search bool
 	// run numbers the connected selected edges by their vertices as chain does at first, and crowded holds the vertices at which the bevels of two such runs met or crossed.
@@ -340,7 +342,11 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 			}
 			return out, res, err
 		}
-		for c := range o.folded {
+		in := o.folded
+		if opts.taper {
+			in = o.wide
+		}
+		for c := range in {
 			o.limit[c] = 0.8 * o.width[c]
 		}
 	}
@@ -575,11 +581,18 @@ func (r *flatRing) dedup() {
 
 // fillFlat adds the faces of the regions whose bevelled outlines are rings to out, cutting a region of several faces, or of an outline round a hole, into convex ones, and notes in folded the chains whose bevels meet or cross in a region. It adds nothing when one does, or while bevelFlat searches.
 func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
-	o.folded = map[int]bool{}
+	o.folded, o.wide = map[int]bool{}, map[int]bool{}
 	fold := func(vs ...int) {
+		most := 0.0
 		for _, v := range vs {
 			if c := o.chain[v]; c >= 0 {
 				o.folded[c] = true
+				most = max(most, o.width[c])
+			}
+		}
+		for _, v := range vs {
+			if c := o.chain[v]; c >= 0 && o.width[c] >= 0.5*most {
+				o.wide[c] = true
 			}
 		}
 	}
@@ -621,8 +634,7 @@ func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
 					f, g := p.rings[r].from, p.rings[s].from
 					a = []int{f[i], f[(i+1)%len(f)], g[j], g[(j+1)%len(g)]}
 				}
-				fold(a...)
-				fold(b...)
+				fold(slices.Concat(a, b)...)
 				for _, v := range a {
 					for _, w := range b {
 						if v < len(o.run) && w < len(o.run) && o.run[v] >= 0 && o.run[w] >= 0 && o.run[v] != o.run[w] {
