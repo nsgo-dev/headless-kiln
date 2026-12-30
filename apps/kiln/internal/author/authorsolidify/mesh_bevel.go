@@ -1649,7 +1649,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 	// Build output mesh.
 	builder := newBevelBuilder(sm)
 
-	// Weights bevel a subset of the edges at a vertex, possibly with different widths, so the two faces of an unbevelled edge can end it at different points; closeGaps splits each face's edge at the other face's ends and fills the hole at the vertex below, keeping the mesh closed. Other selections bevel every picked edge the same width, so the corner plans below splice their gaps into the faces instead.
+	// Weights bevel a subset of the edges at a vertex, possibly with different widths, so the two faces of an unbevelled edge can end it at different points; closeGaps splits each face's edge at the other face's ends and fills the hole at the vertex below, keeping the mesh closed. Other selections bevel every picked edge the same width, which mostly ends the two faces at one point, so the corner plans below splice their gaps into the faces and gapPoints adds what is left where a bevel comes in at different angles from either side.
 	closeGaps := opts.Weights
 
 	// gapPoints returns the corners of the face across face fi's unbevelled edge k that lie strictly inside fi's inset edge k, ordered from corner k, with fi's attributes interpolated onto them.
@@ -2037,32 +2037,32 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 				continue
 			}
 		} else {
-			spliced := false
+			// corner returns the points standing for face corner k.
+			grown := false
+			corner := func(k int) []bevelVertexAttribs {
+				if seq, ok := splice[faceEdgeRef{face: fi, corner: k}]; ok {
+					grown = true
+					return seq
+				}
+				return f.attrs[k : k+1]
+			}
 			for k := range m {
-				if _, ok := splice[faceEdgeRef{face: fi, corner: k}]; ok {
-					spliced = true
-					break
+				here, next := corner(k), corner((k+1)%m)
+				for _, a := range here {
+					vIdx = append(vIdx, builder.AddVertex(a))
+				}
+				// Where the face across an unbevelled edge ends it short of this one, the corner's cap meets this face from there on.
+				for _, a := range gapPoints(fi, k) {
+					has := func(b bevelVertexAttribs) bool { return vec3Len64(vec3Sub64(a.pos, b.pos)) <= bevelGapEps }
+					if !slices.ContainsFunc(here, has) && !slices.ContainsFunc(next, has) {
+						vIdx = append(vIdx, builder.AddVertex(a))
+						grown = true
+					}
 				}
 			}
-			if spliced {
-				for k := range m {
-					seq, ok := splice[faceEdgeRef{face: fi, corner: k}]
-					if !ok {
-						seq = f.attrs[k : k+1]
-					}
-					for _, a := range seq {
-						vIdx = append(vIdx, builder.AddVertex(a))
-					}
-				}
-				if !outlined {
-					emitFaceLoop(builder, vIdx, f.normal)
-					continue
-				}
-			} else {
-				vIdx = make([]uint32, m)
-				for k := range m {
-					vIdx[k] = builder.AddVertex(f.attrs[k])
-				}
+			if grown && !outlined {
+				emitFaceLoop(builder, vIdx, f.normal)
+				continue
 			}
 		}
 		if outlined {
@@ -2178,12 +2178,12 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			continue
 		}
 
-		// General k-gon corner cap (k >= 4, or mixed sharp/smooth). A gap meeting faces edge to edge takes only the ends of its straight segments, as the faces along them do; with closeGaps those segments already have only their ends.
+		// General k-gon corner cap (k >= 4, or mixed sharp/smooth). Its straight segments take only their ends, as the faces along them do.
 		gap := !closeGaps && (pidSharpCount[pid] < 3 || plan.untouched)
 		loopAttrs := make([]bevelVertexAttribs, 0, kCount*segs)
 		for j := range kCount {
 			for s := 0; s < len(cArcs[j].attrs)-1; s++ {
-				if gap && s > 0 && !cArcs[j].sharp {
+				if s > 0 && !cArcs[j].sharp {
 					continue
 				}
 				a := cArcs[j].attrs[s]

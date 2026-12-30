@@ -180,3 +180,60 @@ func TestBevelNarrowsOnlyWhereBevelsMeet(t *testing.T) {
 		t.Fatalf("the bevels took %g off, want %g", all, want)
 	}
 }
+
+// TestBevelSlantedCylinder bevels the rims of a cylinder of 24 sides cut off at 30 degrees. Its sides meet at 15 degrees, so the edges between them stay, and each ends in two bevels that come in at different angles: the side with the longer edge must take the other's end.
+func TestBevelSlantedCylinder(t *testing.T) {
+	const sides, radius = 24, 0.3
+	var m render3d.Mesh
+	at := func(i int, y float64) math3d.Vec3 {
+		s, c := math.Sincos(2 * math.Pi * float64(i%sides) / sides)
+		return math3d.Vec3{X: float32(radius * c), Y: float32(y), Z: float32(-radius * s)}
+	}
+	top := func(i int) math3d.Vec3 {
+		p := at(i, 0)
+		p.Y = float32(0.5 + float64(p.X)*math.Tan(math.Pi/6))
+		return p
+	}
+	tri := func(a, b, c math3d.Vec3) {
+		n, _ := authormeshchair.TriNormal64(a, b, c)
+		for _, p := range []math3d.Vec3{a, b, c} {
+			m.Indices = append(m.Indices, uint32(len(m.Positions)))
+			m.Positions = append(m.Positions, p)
+			m.Normals = append(m.Normals, math3d.Vec3{X: float32(n[0]), Y: float32(n[1]), Z: float32(n[2])})
+		}
+	}
+	for i := range sides {
+		tri(at(i, 0), at(i+1, 0), top(i+1))
+		tri(at(i, 0), top(i+1), top(i))
+		if i > 0 && i < sides-1 {
+			tri(top(0), top(i), top(i+1))
+			tri(at(0, 0), at(i+1, 0), at(i, 0))
+		}
+	}
+	for _, segs := range []int{1, 4} {
+		out, rep, err := BevelMesh(m, BevelOptions{Width: 0.03, Segments: segs, AngleDeg: DefaultBevelAngleDeg, ClampOverlap: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.BeveledEdges != 2*sides || rep.ClampedWidth != 0 {
+			t.Fatalf("%d segments: beveled %d edges, narrowed to %g, want %d in full", segs, rep.BeveledEdges, rep.ClampedWidth, 2*sides)
+		}
+		assertCleanBevel(t, out)
+	}
+}
+
+// TestBevelStaysClosedBetweenTouchingHoles bevels two holes a hundredth of a millimetre apart: no bevel fits between them, and one narrowed to nothing would lose its faces to rounding.
+func TestBevelStaysClosedBetweenTouchingHoles(t *testing.T) {
+	plate := []cadcore.Vec2{{X: -1, Y: -0.5}, {X: 1, Y: -0.5}, {X: 1, Y: 0.5}, {X: -1, Y: 0.5}}
+	m := boredBlock(t, plate, 0.3, false, [4]float64{-0.200005, 0, 0.2, 360}, [4]float64{0.200005, 0, 0.2, 360})
+	out, rep, err := BevelMesh(m, BevelOptions{Width: 0.03, Segments: 4, AngleDeg: DefaultBevelAngleDeg, ClampOverlap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.ClampedWidth == 0 || rep.ClampedWidth > 1e-4 {
+		t.Fatalf("narrowed to %g", rep.ClampedWidth)
+	}
+	if b, n := openEdges(out); b != 0 || n != 0 {
+		t.Fatalf("%d open and %d non-manifold edges", b, n)
+	}
+}
