@@ -81,3 +81,85 @@ func TestVoronoiDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// TestNoiseMatchesPlainForm checks that the noises that share hashes and leave out cells give exactly what looking at every cell and corner on its own gives, near and far from the origin and right at the cells' borders.
+func TestNoiseMatchesPlainForm(t *testing.T) {
+	hash := func(x, y, z int64, seed uint64) uint64 {
+		return Splitmix64(Splitmix64(Splitmix64(seed^uint64(x))^uint64(y)) ^ uint64(z))
+	}
+	voronoi := func(x, y, z float64, seed uint64) (float64, float64) {
+		ix, iy, iz := int64(math.Floor(x)), int64(math.Floor(y)), int64(math.Floor(z))
+		unit := func(h uint64) float64 { return float64(h>>11) * (1.0 / (1 << 53)) }
+		d1, d2 := math.Inf(1), math.Inf(1)
+		for n := range int64(27) {
+			cx, cy, cz := ix+n%3-1, iy+n/3%3-1, iz+n/9-1
+			h0 := hash(cx, cy, cz, seed)
+			h1 := Splitmix64(h0 ^ 0x9e3779b97f4a7c15)
+			h2 := Splitmix64(h1 ^ 0x9e3779b97f4a7c15)
+			px, py, pz := float64(cx)+unit(h0)-x, float64(cy)+unit(h1)-y, float64(cz)+unit(h2)-z
+			if d := px*px + py*py + pz*pz; d < d1 {
+				d1, d2 = d, d1
+			} else if d < d2 {
+				d2 = d
+			}
+		}
+		return math.Sqrt(d1), math.Sqrt(d2)
+	}
+	perlin := func(x, y, z float64, seed uint64) float64 {
+		fx, fy, fz := math.Floor(x), math.Floor(y), math.Floor(z)
+		x, y, z = x-fx, y-fy, z-fz
+		var n [8]float64
+		for c := range n {
+			i, j, k := c&1, c>>1&1, c>>2
+			p := [3]float64{x - float64(i), y - float64(j), z - float64(k)}
+			// The 12 gradients are the pairs xy, xz and yz of axes with the four choices of signs.
+			h := hash(int64(fx)+int64(i), int64(fy)+int64(j), int64(fz)+int64(k), seed) % 12
+			a, b := p[[3]int{0, 0, 1}[h/4]], p[[3]int{1, 2, 2}[h/4]]
+			if h&1 != 0 {
+				a = -a
+			}
+			if h&2 != 0 {
+				b = -b
+			}
+			n[c] = a + b
+		}
+		u, v, w := fade(x), fade(y), fade(z)
+		return Lerp(Lerp(Lerp(n[0], n[1], u), Lerp(n[2], n[3], u), v), Lerp(Lerp(n[4], n[5], u), Lerp(n[6], n[7], u), v), w)
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range 60000 {
+		var p [3]float64
+		for a := range p {
+			switch size := []float64{3, 200, 1e6}[i%3]; rng.IntN(8) {
+			case 0:
+				p[a] = math.Floor(size * (2*rng.Float64() - 1))
+			case 1:
+				p[a] = math.Nextafter(math.Floor(size*(2*rng.Float64()-1)), math.Inf(1-2*rng.IntN(2)))
+			default:
+				p[a] = size * (2*rng.Float64() - 1)
+			}
+		}
+		seed := rng.Uint64()
+		f1, f2 := InternalVoronoi3(p[0], p[1], p[2], seed)
+		if w1, w2 := voronoi(p[0], p[1], p[2], seed); f1 != w1 || f2 != w2 {
+			t.Fatalf("voronoi3(%v, %d) = %v, %v; want %v, %v", p, seed, f1, f2, w1, w2)
+		}
+		if got, want := InternalPerlin3(p[0], p[1], p[2], seed), perlin(p[0], p[1], p[2], seed); got != want {
+			t.Fatalf("perlin3(%v, %d) = %v; want %v", p, seed, got, want)
+		}
+	}
+}
+
+func BenchmarkVoronoi3(b *testing.B) {
+	for i := range b.N {
+		v := float64(i) * 0.137
+		InternalVoronoi3(v, v*0.7, v*1.3, 42)
+	}
+}
+
+func BenchmarkPerlin3(b *testing.B) {
+	for i := range b.N {
+		v := float64(i) * 0.137
+		InternalPerlin3(v, v*0.7, v*1.3, 42)
+	}
+}

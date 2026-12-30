@@ -607,7 +607,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 	o.View = strings.ToLower(strings.TrimSpace(o.View))
 	if o.View != "" {
 		if !scenecore6.ValidView(o.View) {
-			return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, got %q", o.View)
+			return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, or use -orbit az,el for any other angle; got %q", o.View)
 		}
 		if c.Camera != "" {
 			return clicore.Usagef("-view and -camera cannot be used together")

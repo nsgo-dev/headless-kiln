@@ -227,7 +227,14 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 				px, py, pz = gdef.Inv(x, y, z)
 			}
 		}
-		dp := f.PrimDistanceOf(i, segs, px, py, pz)
+		// Most primitives lose to the solid so far by more than their detail can make up, and the detail's noise costs far more than the shape.
+		lose := math.Inf(1)
+		if cp.Group < 0 && i > 0 {
+			lose = losesAbove(d, cp.Op, cp.K)
+		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] {
+			lose = losesAbove(gd, cp.Op, cp.K)
+		}
+		dp, _ := f.primDistanceSegs(i, segs, lose, px, py, pz)
 		if cp.Group >= 0 {
 			g := &f.Groups[cp.Group]
 			if int32(i) == g.Members[0] {
@@ -238,7 +245,9 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
-			gd = f.groupDetail(g, gd, px, py, pz)
+			if g.Members[0] == 0 || g.Deform != nil || int(cp.Group) == f.Clip-1 || !f.detailLoses(g.Detail, gd, losesAbove(d, g.Op, g.K)) {
+				gd = f.groupDetail(g, gd, px, py, pz)
+			}
 			if g.Deform != nil {
 				gd *= g.Deform.Scale
 			}

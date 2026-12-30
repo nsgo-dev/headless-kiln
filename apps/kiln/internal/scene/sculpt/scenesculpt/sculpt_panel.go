@@ -188,7 +188,7 @@ func (pn *compiledPanel) outline(u, v float64) float64 {
 			h = ClampF64((wx*ex+wy*ey)/e2, 0, 1)
 		}
 		dx, dy := wx-ex*h, wy-ey*h
-		d = math.Min(d, dx*dx+dy*dy)
+		d = min(d, dx*dx+dy*dy)
 		if (a[1] > v) != (b[1] > v) && u < a[0]+(v-a[1])*(b[0]-a[0])/(b[1]-a[1]) {
 			inside = !inside
 		}
@@ -212,10 +212,10 @@ func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
 		tr, ty := dr/l, dy/l
 		s := (rho-a[0])*tr + (y-a[1])*ty
 		if k > 0 {
-			s = math.Max(s, 0)
+			s = max(s, 0)
 		}
 		if k < last {
-			s = math.Min(s, l)
+			s = min(s, l)
 		}
 		px, py := a[0]+tr*s, a[1]+ty*s
 		d := math.Hypot(rho-px, y-py)
@@ -235,7 +235,7 @@ func (pn *compiledPanel) Local(q [3]float64) (u, v, n float64) {
 	x, z := q[0], q[2]/pn.aspect
 	rho := math.Hypot(x, z)
 	v, n, r := pn.meridian(rho, q[1])
-	return math.Atan2(x, z) * math.Max(r, 0), v, n
+	return math.Atan2(x, z) * max(r, 0), v, n
 }
 
 // dist is the panel's distance at q in its own frame: the outline extruded thickness thick and rounded by half of it.
@@ -260,10 +260,10 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 	}
 	if r := pn.roll; r > 0 {
 		// The rim rolls outwards into a bead of radius roll lying on the sheet's inner face, its centre roll inside the outline.
-		d = math.Min(d, math.Hypot(o+r, n-r+pn.half)-r)
+		d = min(d, math.Hypot(o+r, n-r+pn.half)-r)
 	}
 	if pn.Body != nil {
-		d = math.Max(d, off)
+		d = max(d, off)
 	}
 	d *= pn.Lip
 	if pn.Body != nil {
@@ -271,7 +271,7 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 	}
 	if pn.Wrap != nil || pn.Body != nil {
 		// Measured around the axis at the radius of the nearest meridian point, the distance can exceed the true one where the radius changes along the meridian or near the axis; the floor keeps it no lower than a bound that never does, without moving the surface.
-		d = math.Max(d, pn.floor(q))
+		d = max(d, pn.floor(q))
 	}
 	return d * pn.Scale
 }
@@ -303,11 +303,11 @@ func (pn *compiledPanel) floor(q [3]float64) float64 {
 	var box, out float64
 	inside := math.Inf(-1)
 	for c := range 3 {
-		e := math.Max(pn.Lo[c]-q[c], q[c]-pn.Hi[c])
-		out += Sq(math.Max(e, 0))
-		inside = math.Max(inside, e)
+		e := max(pn.Lo[c]-q[c], q[c]-pn.Hi[c])
+		out += Sq(max(e, 0))
+		inside = max(inside, e)
 	}
-	box = math.Sqrt(out) + math.Min(inside, 0)
+	box = math.Sqrt(out) + min(inside, 0)
 	if pn.Body != nil {
 		// A conforming sheet lies on the body rather than on the wrap, so only its box bounds it.
 		return box
@@ -318,11 +318,11 @@ func (pn *compiledPanel) floor(q [3]float64) float64 {
 	for k := 0; k+1 < len(pn.reach); k++ {
 		a, b := pn.reach[k], pn.reach[k+1]
 		for _, r := range []float64{rho, -rho} {
-			best = math.Min(best, segDist2(r, y, a, b))
+			best = min(best, segDist2(r, y, a, b))
 		}
 	}
 	shell := (math.Sqrt(best) - pn.half - 2*pn.roll) * pn.Lip
-	return math.Max(shell, box)
+	return max(shell, box)
 }
 
 // segDist2 is the squared distance from (x, y) to the segment from a to b.

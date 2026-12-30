@@ -225,9 +225,8 @@ func TestSculptPaintMaterial(t *testing.T) {
 	}
 }
 
-// TestSculptPaintColorBound checks that the colour weights over colorBound's keep equal Blend's exactly with paints, hard and soft, mirrored and a tube among them, near the surface and anywhere in the box, and that the bricks drop paints that cannot reach them.
-func TestSculptPaintColorBound(t *testing.T) {
-	src := strings.Replace(paintOpSrc, "color: '#ffffff'\n", "color: '#ffffff'\nmirror: x\n", 1) + `  - shape: box
+// mixedPaintSrc is paintOpSrc mirrored, with a soft box and a tube of paint and a capsule below the ball.
+var mixedPaintSrc = strings.Replace(paintOpSrc, "color: '#ffffff'\n", "color: '#ffffff'\nmirror: x\n", 1) + `  - shape: box
     op: paint
     pos: [0, 0.45, 0]
     size: [0.3, 0.1, 0.6]
@@ -252,7 +251,61 @@ func TestSculptPaintColorBound(t *testing.T) {
     radius: 0.1
     color: '#804020'
 `
-	f := compilePaintSrc(t, src)
+
+// TestSculptPaintCoverage checks that the vertices counted for each paint are those a look at every vertex finds, on a plain sculpt and under a deform, which moves the paint with the surface.
+func TestSculptPaintCoverage(t *testing.T) {
+	coverage := func(src string) (*sceneclothedit2.SculptField, []math3d.Vec3, []scenesculpt.SculptPaintUse) {
+		f := compilePaintSrc(t, src)
+		mesh, _, err := f.Polygonize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := f.PaintCoverage(t.Context(), mesh.Positions, math3d.Mat4Identity())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f, mesh.Positions, got
+	}
+	f, positions, got := coverage(mixedPaintSrc)
+	var want []int
+	for i := range f.Prims {
+		if f.Prims[i].Op != "paint" {
+			continue
+		}
+		n := 0
+		for _, v := range positions {
+			if d, _ := f.PrimDistance(i, float64(v.X), float64(v.Y), float64(v.Z)); scenesculpt.PaintShare(d, f.Prims[i].Cb) > 0 {
+				n++
+			}
+		}
+		want = append(want, n)
+	}
+	if len(got) != len(want) || len(want) != 3 {
+		t.Fatalf("counted %d paints; want %d, 3 of them", len(got), len(want))
+	}
+	for i, n := range want {
+		if n == 0 || got[i].Vertices != n {
+			t.Errorf("paint %d counted on %d vertices; want %d, more than 0", i, got[i].Vertices, n)
+		}
+	}
+
+	f, positions, got = coverage(strings.Replace(paintOpSrc, "primitives:\n", "deform:\n  - {type: bend, axis: x, angle: 1.2}\nprimitives:\n", 1))
+	w := make([]float64, f.Primitives())
+	n := 0
+	for _, v := range positions {
+		f.Blend(float64(v.X), float64(v.Y), float64(v.Z), 0, w, nil, false)
+		if w[1] > 0 {
+			n++
+		}
+	}
+	if len(got) != 1 || n == 0 || got[0].Vertices != n {
+		t.Errorf("under a deform counted %+v; want the %d vertices it colours", got, n)
+	}
+}
+
+// TestSculptPaintColorBound checks that the colour weights over colorBound's keep equal Blend's exactly with paints, hard and soft, mirrored and a tube among them, near the surface and anywhere in the box, and that the bricks drop paints that cannot reach them.
+func TestSculptPaintColorBound(t *testing.T) {
+	f := compilePaintSrc(t, mixedPaintSrc)
 	mesh, _, err := f.Polygonize()
 	if err != nil {
 		t.Fatal(err)

@@ -684,7 +684,7 @@ func BlendShare(a, b, band float64, isMax bool) float64 {
 		}
 		return 0
 	}
-	h := math.Max(band-math.Abs(a-b), 0) / band
+	h := max(band-math.Abs(a-b), 0) / band
 	m := h * h * 0.5
 	if !solidWins {
 		return 1 - m
@@ -894,7 +894,7 @@ func EvalPrim(p *CompiledPrim, x, y, z float64) float64 {
 		rx, ry, rz := p.Radii[0], p.Radii[1], p.Radii[2]
 		k0 := math.Sqrt((px/rx)*(px/rx) + (py/ry)*(py/ry) + (pz/rz)*(pz/rz))
 		if k0 < 1e-9 {
-			return -math.Min(rx, math.Min(ry, rz))
+			return -min(rx, min(ry, rz))
 		}
 		k1 := math.Sqrt((px/(rx*rx))*(px/(rx*rx)) + (py/(ry*ry))*(py/(ry*ry)) + (pz/(rz*rz))*(pz/(rz*rz)))
 		return k0 * (k0 - 1.0) / k1
@@ -914,8 +914,8 @@ func EvalPrim(p *CompiledPrim, x, y, z float64) float64 {
 		qx := math.Abs(px) - p.HalfSize[0]
 		qy := math.Abs(py) - p.HalfSize[1]
 		qz := math.Abs(pz) - p.HalfSize[2]
-		ox, oy, oz := math.Max(qx, 0), math.Max(qy, 0), math.Max(qz, 0)
-		return math.Sqrt(ox*ox+oy*oy+oz*oz) + math.Min(math.Max(qx, math.Max(qy, qz)), 0) - p.Round
+		ox, oy, oz := max(qx, 0), max(qy, 0), max(qz, 0)
+		return math.Sqrt(ox*ox+oy*oy+oz*oz) + min(max(qx, max(qy, qz)), 0) - p.Round
 	case "torus":
 		px, py, pz := p.Local(x, y, z)
 		qx := math.Sqrt(px*px+pz*pz) - p.R1

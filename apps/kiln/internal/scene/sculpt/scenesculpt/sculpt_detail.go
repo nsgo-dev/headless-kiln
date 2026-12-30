@@ -189,6 +189,14 @@ func (c *CompiledDetail) Reach(x, y, z, r float64, normals bool) float64 {
 	return a * c.S
 }
 
+// MaxReach is how far the layers can move the surface anywhere: the sum of the amplitudes, in sculpt units, of the mesh layers, and of the normal layers too when normals is set.
+func (c *CompiledDetail) MaxReach(normals bool) float64 {
+	if normals {
+		return c.allAmp
+	}
+	return c.Amp
+}
+
 // value is the layer's pattern at the frame point p without a flow, clamped to [-1, 1].
 func (l *detailLayer) Value(p [3]float64) float64 { return l.pattern(p, scenecore3.Dot3(p, l.dir)) }
 
@@ -317,23 +325,37 @@ func (l *detailLayer) voronoiSum(p [3]float64, cracks bool) float64 {
 	return sum / norm
 }
 
-// voronoi3 is deterministic 3D Worley cellular noise at (x, y, z) under seed, returning the Euclidean distances (F1, F2) to the two closest feature points in the 3x3x3 cell neighbourhood. Each integer cell holds one feature point derived from latticeHash in float64 with no tables or shared state.
+// voronoi3 is deterministic 3D Worley cellular noise at (x, y, z) under seed, returning the Euclidean distances (F1, F2) to the two closest feature points in the 3x3x3 cell neighbourhood. Each integer cell holds one feature point derived from a hash of its coordinates in float64 with no tables or shared state.
+//
+// It looks at the cell of the point first and then at its neighbours, the nearer ones first, and leaves out the ones that lie farther than the second closest point found so far, which can change neither distance.
 func InternalVoronoi3(x, y, z float64, seed uint64) (f1, f2 float64) {
-	ix, iy, iz := int64(math.Floor(x)), int64(math.Floor(y)), int64(math.Floor(z))
+	ix, iy, iz := math.Floor(x), math.Floor(y), math.Floor(z)
 	const inv53 = 1.0 / (1 << 53)
+	cx, gx := voronoiCells(ix, x)
+	cy, gy := voronoiCells(iy, y)
+	cz, gz := voronoiCells(iz, z)
 	d1, d2 := math.Inf(1), math.Inf(1)
-	for dz := int64(-1); dz <= 1; dz++ {
-		cz := iz + dz
-		for dy := int64(-1); dy <= 1; dy++ {
-			cy := iy + dy
-			for dx := int64(-1); dx <= 1; dx++ {
-				cx := ix + dx
-				h0 := latticeHash(cx, cy, cz, seed)
+	for i := range 3 {
+		if gx[i] > d2 {
+			break
+		}
+		hx := Splitmix64(seed ^ uint64(int64(cx[i])))
+		for j := range 3 {
+			gxy := gx[i] + gy[j]
+			if gxy > d2 {
+				break
+			}
+			hxy := Splitmix64(hx ^ uint64(int64(cy[j])))
+			for k := range 3 {
+				if gxy+gz[k] > d2 {
+					break
+				}
+				h0 := Splitmix64(hxy ^ uint64(int64(cz[k])))
 				h1 := Splitmix64(h0 ^ 0x9e3779b97f4a7c15)
 				h2 := Splitmix64(h1 ^ 0x9e3779b97f4a7c15)
-				px := float64(cx) + float64(h0>>11)*inv53 - x
-				py := float64(cy) + float64(h1>>11)*inv53 - y
-				pz := float64(cz) + float64(h2>>11)*inv53 - z
+				px := cx[i] + float64(h0>>11)*inv53 - x
+				py := cy[j] + float64(h1>>11)*inv53 - y
+				pz := cz[k] + float64(h2>>11)*inv53 - z
 				d := px*px + py*py + pz*pz
 				if d < d1 {
 					d2 = d1
@@ -345,6 +367,17 @@ func InternalVoronoi3(x, y, z float64, seed uint64) (f1, f2 float64) {
 		}
 	}
 	return math.Sqrt(d1), math.Sqrt(d2)
+}
+
+// voronoiCells is the three cells along an axis around v, whose own cell is c, from the nearest to the farthest, and a lower bound of the squared distance along the axis from v to each, short of it by far more than rounding can add up to.
+func voronoiCells(c, v float64) (cells, gaps [3]float64) {
+	const short = 1 - 1e-9
+	below, above := v-c, c+1-v
+	below, above = below*below*short, above*above*short
+	if below <= above {
+		return [3]float64{c, c - 1, c + 1}, [3]float64{0, below, above}
+	}
+	return [3]float64{c, c + 1, c - 1}, [3]float64{0, above, below}
 }
 
 // splitmix64 is the SplitMix64 finaliser: a bijective mix of the 64 bits of x.
@@ -360,41 +393,17 @@ func detailSeed(seed int64, oct int) uint64 {
 	return Splitmix64(Splitmix64(uint64(seed)) ^ uint64(oct+1)*0xd1b54a32d192ed03)
 }
 
-// latticeHash picks the gradient of lattice corner (ix, iy, iz) under seed.
-func latticeHash(ix, iy, iz int64, seed uint64) uint64 {
-	h := Splitmix64(seed ^ uint64(ix))
-	h = Splitmix64(h ^ uint64(iy))
-	return Splitmix64(h ^ uint64(iz))
+// perlinGradients are the 12 edge vectors of improved Perlin noise.
+var perlinGradients = [12][3]float64{
+	{1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0},
+	{1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1},
+	{0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1},
 }
 
-// gradDot is the dot product of (x, y, z) with the corner gradient h picks among the 12 edge vectors of improved Perlin noise.
+// gradDot is the dot product of (x, y, z) with the corner gradient h picks among perlinGradients. One of the vector's terms is 0 and the others are the coordinates themselves, so it rounds once, as adding the two coordinates does.
 func gradDot(h uint64, x, y, z float64) float64 {
-	switch h % 12 {
-	case 0:
-		return x + y
-	case 1:
-		return -x + y
-	case 2:
-		return x - y
-	case 3:
-		return -x - y
-	case 4:
-		return x + z
-	case 5:
-		return -x + z
-	case 6:
-		return x - z
-	case 7:
-		return -x - z
-	case 8:
-		return y + z
-	case 9:
-		return -y + z
-	case 10:
-		return y - z
-	default:
-		return -y - z
-	}
+	g := &perlinGradients[h%12]
+	return g[0]*x + g[1]*y + g[2]*z
 }
 
 // fade is improved Perlin noise's quintic 6t^5 - 15t^4 + 10t^3.
@@ -408,14 +417,19 @@ func InternalPerlin3(x, y, z float64, seed uint64) float64 {
 	ix, iy, iz := int64(fx), int64(fy), int64(fz)
 	x, y, z = x-fx, y-fy, z-fz
 	u, v, w := fade(x), fade(y), fade(z)
-	n000 := gradDot(latticeHash(ix, iy, iz, seed), x, y, z)
-	n100 := gradDot(latticeHash(ix+1, iy, iz, seed), x-1, y, z)
-	n010 := gradDot(latticeHash(ix, iy+1, iz, seed), x, y-1, z)
-	n110 := gradDot(latticeHash(ix+1, iy+1, iz, seed), x-1, y-1, z)
-	n001 := gradDot(latticeHash(ix, iy, iz+1, seed), x, y, z-1)
-	n101 := gradDot(latticeHash(ix+1, iy, iz+1, seed), x-1, y, z-1)
-	n011 := gradDot(latticeHash(ix, iy+1, iz+1, seed), x, y-1, z-1)
-	n111 := gradDot(latticeHash(ix+1, iy+1, iz+1, seed), x-1, y-1, z-1)
+	// The corners' hashes mix in one coordinate after another, so corners that share the first ones share their mixing.
+	hx0, hx1 := Splitmix64(seed^uint64(ix)), Splitmix64(seed^uint64(ix+1))
+	h00, h10 := Splitmix64(hx0^uint64(iy)), Splitmix64(hx1^uint64(iy))
+	h01, h11 := Splitmix64(hx0^uint64(iy+1)), Splitmix64(hx1^uint64(iy+1))
+	z0, z1 := uint64(iz), uint64(iz+1)
+	n000 := gradDot(Splitmix64(h00^z0), x, y, z)
+	n100 := gradDot(Splitmix64(h10^z0), x-1, y, z)
+	n010 := gradDot(Splitmix64(h01^z0), x, y-1, z)
+	n110 := gradDot(Splitmix64(h11^z0), x-1, y-1, z)
+	n001 := gradDot(Splitmix64(h00^z1), x, y, z-1)
+	n101 := gradDot(Splitmix64(h10^z1), x-1, y, z-1)
+	n011 := gradDot(Splitmix64(h01^z1), x, y-1, z-1)
+	n111 := gradDot(Splitmix64(h11^z1), x-1, y-1, z-1)
 	return Lerp(Lerp(Lerp(n000, n100, u), Lerp(n010, n110, u), v), Lerp(Lerp(n001, n101, u), Lerp(n011, n111, u), v), w)
 }
 

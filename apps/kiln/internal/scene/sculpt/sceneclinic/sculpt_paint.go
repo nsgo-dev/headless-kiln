@@ -54,7 +54,10 @@ func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclot
 		if !invertible {
 			return out, errors.New("sculpt paint: the mesh transform is not invertible")
 		}
-		out.Paints = f.PaintCoverage(p.Mesh.Positions, inv)
+		var err error
+		if out.Paints, err = f.PaintCoverage(ctx, p.Mesh.Positions, inv); err != nil {
+			return out, err
+		}
 	}
 	// The part starts with BaseMaterial, whose base colour is already the shared colour or white.
 	used := f.UsedMaterials()
@@ -78,28 +81,37 @@ func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclot
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
 
+	// A keep lists the primitives, and of each tube the sub-segments, that can change the colours in a brick, so blending over it gives exactly what blending over every primitive does.
+	var keeps sync.Map
+	keepAt := func(key [4]int64) *scenesculpt.SculptKeep {
+		if k, ok := keeps.Load(key); ok {
+			return k.(*scenesculpt.SculptKeep)
+		}
+		sf := f.SurfaceField(int32(key[3]))
+		brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
+		reach := (scenesculpt.SculptBrickReach*math.Sqrt(3) + 0.01) * sf.InternalVoxel
+		var c [3]float64
+		for a := range 3 {
+			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
+		}
+		k := &scenesculpt.SculptKeep{}
+		sf.ColorBound(c[0], c[1], c[2], reach, k)
+		actual, _ := keeps.LoadOrStore(key, k)
+		return actual.(*scenesculpt.SculptKeep)
+	}
+	keyAt := func(sf *sceneclothedit2.SculptField, tag int32, x, y, z float64) [4]int64 {
+		brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
+		return [4]int64{
+			int64(math.Floor((x - sf.MinB[0]) / brickSide)),
+			int64(math.Floor((y - sf.MinB[1]) / brickSide)),
+			int64(math.Floor((z - sf.MinB[2]) / brickSide)),
+			int64(tag),
+		}
+	}
+
 	var triMat []int
 	if f.Draft {
-		// Draft painting evaluates each vertex once with brick-pruned colorBound
-		// candidate lists and assigns each triangle's material from its three
-		// vertices' best materials, avoiding full-field centroid evaluations.
-		var keeps sync.Map
-		keepAt := func(key [4]int64) *scenesculpt.SculptKeep {
-			if k, ok := keeps.Load(key); ok {
-				return k.(*scenesculpt.SculptKeep)
-			}
-			sf := f.SurfaceField(int32(key[3]))
-			brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
-			reach := (scenesculpt.SculptBrickReach*math.Sqrt(3) + 0.01) * sf.InternalVoxel
-			var c [3]float64
-			for a := range 3 {
-				c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
-			}
-			k := &scenesculpt.SculptKeep{}
-			sf.ColorBound(c[0], c[1], c[2], reach, k)
-			actual, _ := keeps.LoadOrStore(key, k)
-			return actual.(*scenesculpt.SculptKeep)
-		}
+		// Draft painting evaluates each vertex once and takes each triangle's material from its three vertices' best ones, so it needs no look at the field at the centroids.
 		var vc []math3d.Vec4
 		if !uniform {
 			vc = make([]math3d.Vec4, len(p.Mesh.Positions))
@@ -124,13 +136,7 @@ func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclot
 				sx, sy, sz := float64(q.X), float64(q.Y), float64(q.Z)
 				tag := sc.ShellTag(0, vi)
 				sf := f.SurfaceField(tag)
-				brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
-				key := [4]int64{
-					int64(math.Floor((sx - sf.MinB[0]) / brickSide)),
-					int64(math.Floor((sy - sf.MinB[1]) / brickSide)),
-					int64(math.Floor((sz - sf.MinB[2]) / brickSide)),
-					int64(tag),
-				}
+				key := keyAt(sf, tag, sx, sy, sz)
 				if keep == nil || key != lastKey {
 					keep, lastKey = keepAt(key), key
 				}
@@ -181,7 +187,10 @@ func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclot
 		// Each vertex blends on the field of the surface it came from: the main solid, or its separate shell.
 		blendAt := func(vi uint32, v math3d.Vec3, w []float64) math3d.Vec3 {
 			q := inv.TransformPoint(v)
-			f.SurfaceField(sc.ShellTag(0, int(vi))).Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
+			x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
+			tag := sc.ShellTag(0, int(vi))
+			sf := f.SurfaceField(tag)
+			sf.BlendOf(keepAt(keyAt(sf, tag, x, y, z)), x, y, z, 0, w, nil, scenesculpt.BlendColour)
 			return q
 		}
 		if !uniform {

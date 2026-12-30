@@ -473,7 +473,7 @@ func ResolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 // sectionCore is the signed distance in a cross-section's plane from (u, v), u ≥ 0 along the side vector and v ≥ 0 across it, to the core a lens or ellipse section rounds by its edge: a sharp lens (the intersection of two discs) or an ellipse a wide on either side and b thick on either side, a ≥ b, or the segment a long on either side when b is 0. Both are distances, which change by at most 1 per metre and by at most as fast as a and b do along the tube.
 func sectionCore(sec uint8, u, v, a, b float64) float64 {
 	if b <= 1e-12 {
-		return hyp(math.Max(u-a, 0), v)
+		return hyp(max(u-a, 0), v)
 	}
 	if sec == tubeEllipse {
 		return ellipseDist(u, v, a, b)
@@ -511,7 +511,7 @@ func ellipseDist(u, v, a, b float64) float64 {
 	if Sq(u/a)+Sq(v/b) < 1 {
 		d = -d
 	}
-	return math.Min(d, hyp(u, v)-b)
+	return min(d, hyp(u, v)-b)
 }
 
 // distSection is the sub-segment's distance for a lens or ellipse section: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it and rounded by the edge q, all lerped along the segment as the stadium's radius and width are.
@@ -550,7 +550,7 @@ func (s *tubeSeg) distSection(x, y, z float64) float64 {
 	if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 		u = math.Abs(dx*sx+dy*sy+dz*sz) / n
 	}
-	v := math.Sqrt(math.Max(rho2-u*u, 0))
+	v := math.Sqrt(max(rho2-u*u, 0))
 	r := s.Ra + (s.Rb-s.Ra)*h
 	w := s.Wa + (s.Wb-s.Wa)*h
 	q := s.qa + (s.qb-s.qa)*h
@@ -561,13 +561,13 @@ func (s *tubeSeg) distSection(x, y, z float64) float64 {
 		da = -dS
 	}
 	if !s.mitreB {
-		da = math.Max(da, -dE)
+		da = max(da, -dE)
 	}
 	if math.IsInf(da, -1) {
 		return dc - q
 	}
-	ox, oy := math.Max(dc, 0), math.Max(da, 0)
-	return math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(dc, da), 0) - q
+	ox, oy := max(dc, 0), max(da, 0)
+	return math.Sqrt(ox*ox+oy*oy) + min(max(dc, da), 0) - q
 }
 
 // mitre joins a lens or ellipse sub-segment's end to next's start at the plane halfway between their directions, when both have one and they turn by less than a right angle; otherwise both keep their flat ends there. A point within a's mitred length past its end is at most tan(θ/2) of its distance from the centre line along it, θ the turn, so its distance from the segment is at most 1/cos(θ/2) of that: cosh records the cosine for interval's bound.
@@ -583,7 +583,7 @@ func mitre(a, next *tubeSeg) {
 	a.mitreB, a.nb = true, n
 	next.mitreA, next.na = true, n
 	c := scenecore3.Dot3(n, t0)
-	a.cosh, next.cosh = math.Min(a.cosh, c), math.Min(next.cosh, c)
+	a.cosh, next.cosh = min(a.cosh, c), min(next.cosh, c)
 }
 
 // prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q.
@@ -592,7 +592,7 @@ func (s *tubeSeg) prismDist(x, y, z float64) float64 {
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
 	b2 := s.B2
 	if b2 <= 1e-12 {
-		return math.Sqrt(pax*pax+pay*pay+paz*paz) - math.Max(s.Ra, s.Rb)
+		return math.Sqrt(pax*pax+pay*pay+paz*paz) - max(s.Ra, s.Rb)
 	}
 	t := (pax*bax + pay*bay + paz*baz) / b2
 	h := ClampF64(t, 0, 1)
@@ -605,31 +605,31 @@ func (s *tubeSeg) prismDist(x, y, z float64) float64 {
 	if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 		u = math.Abs(dx*sx+dy*sy+dz*sz) / n
 	}
-	v := math.Sqrt(math.Max(rho2-u*u, 0))
+	v := math.Sqrt(max(rho2-u*u, 0))
 	r := s.Ra + (s.Rb-s.Ra)*h
 	w := s.Wa + (s.Wb-s.Wa)*h
 	q := s.qa + (s.qb-s.qa)*h
 	dc := sectionCore(s.sec, u, v, r+w-q, r-q)
-	da := math.Max(-t, t-1) * math.Sqrt(b2)
-	ox, oy := math.Max(dc, 0), math.Max(da, 0)
-	return math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(dc, da), 0) - q
+	da := max(-t, t-1) * math.Sqrt(b2)
+	ox, oy := max(dc, 0), max(da, 0)
+	return math.Sqrt(ox*ox+oy*oy) + min(max(dc, da), 0) - q
 }
 
 // sectionHi is an upper bound of a lens or ellipse sub-segment's distance over the ball of radius r about (x, y, z), seg being the distance to its centre line: the section holds the disc of its smaller radius (the core holds the disc of its thickness, which the edge rounds out to the radius) all along the segment, and the capsule of its smaller edge, and each of their distances changes by at most 1 per metre.
 func (s *tubeSeg) sectionHi(x, y, z, r, seg float64) float64 {
-	hi := seg + r - math.Min(s.qa, s.qb)
+	hi := seg + r - min(s.qa, s.qb)
 	if s.B2 <= 1e-12 {
-		return seg + r - math.Min(s.Ra, s.Rb)
+		return seg + r - min(s.Ra, s.Rb)
 	}
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	t := (pax*s.Ba[0] + pay*s.Ba[1] + paz*s.Ba[2]) / s.B2
 	dx, dy, dz := pax-s.Ba[0]*t, pay-s.Ba[1]*t, paz-s.Ba[2]*t
-	e1 := math.Sqrt(dx*dx+dy*dy+dz*dz) - math.Min(s.Ra, s.Rb)
-	e2 := math.Max(-t, t-1) * math.Sqrt(s.B2)
-	ox, oy := math.Max(e1, 0), math.Max(e2, 0)
-	cyl := math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(e1, e2), 0)
+	e1 := math.Sqrt(dx*dx+dy*dy+dz*dz) - min(s.Ra, s.Rb)
+	e2 := max(-t, t-1) * math.Sqrt(s.B2)
+	ox, oy := max(e1, 0), max(e2, 0)
+	cyl := math.Sqrt(ox*ox+oy*oy) + min(max(e1, e2), 0)
 	// The two bounds are computed in another order than the distance, so a hair of slack keeps rounding from putting the distance above them.
-	return math.Min(hi, cyl+r) + 1e-12*(1+math.Abs(seg))
+	return min(hi, cyl+r) + 1e-12*(1+math.Abs(seg))
 }
 
 // hyp is |(x, y)| without math.Hypot's guard against overflow, which a sculpt's lengths never come near, as the hot loop of sampling a section.
