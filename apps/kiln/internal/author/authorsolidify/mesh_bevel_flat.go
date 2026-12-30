@@ -324,18 +324,29 @@ func partBevels(faces []polyFace, whole bool, posP [][3]float64, disp [][][3]flo
 			widths[c] = (fits[c] + folds[c]) / 2
 		}
 	}
+	// Bevels as narrow as rounding would lose their faces to it and leave the mesh open, so none is narrowed that far.
+	least := 4 * needleHeight * spanOf(posP)
+	stuck := make([]bool, len(widths))
 	for c := range widths {
 		if folds[c] > 0 {
 			widths[c] = 0.9 * fits[c]
 		}
 	}
 	for range steps {
-		on := folded()
-		if len(on) == 0 {
-			return
+		for c := range widths {
+			if widths[c] < asked[c] && widths[c] <= least {
+				widths[c], stuck[c] = min(asked[c], least), true
+			}
 		}
-		for c := range on {
-			widths[c] *= 0.8
+		narrowed := false
+		for c := range folded() {
+			if !stuck[c] {
+				widths[c] *= 0.8
+				narrowed = true
+			}
+		}
+		if !narrowed {
+			return
 		}
 	}
 }
