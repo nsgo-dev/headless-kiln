@@ -1611,6 +1611,41 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 		pidSharpCount[se.key[1]]++
 	}
 
+	pidFaces := make([][]faceEdgeRef, numPos)
+	for fi, f := range faces {
+		for k, pid := range f.pids {
+			pidFaces[pid] = append(pidFaces[pid], faceEdgeRef{face: fi, corner: k})
+		}
+	}
+
+	// Where a bevel runs on from one edge to the next, rounding can end the two strips a hair apart, with the hair's width of slivers between them. rounding is as far apart as they are joined.
+	rounding := min(needleHeight*spanOf(posP), opts.Width/100)
+	near := func(a, b [3]float64) bool { return vec3Len64(vec3Sub64(a, b)) <= rounding }
+	for pid, n := range pidSharpCount {
+		if n != 2 {
+			continue
+		}
+		for _, first := range pidFaces[pid] {
+			// The faces between two bevelled edges are first, which starts at one, and those reached from it over unbevelled edges.
+			f := &faces[first.face]
+			if _, sharp := sharpSet[authormeshchair.U32EdgeKey(uint32(pid), f.pids[(first.corner+1)%len(f.pids)])]; !sharp {
+				continue
+			}
+			for at, step := first, 0; step < len(pidFaces[pid]); step++ {
+				g := &faces[at.face]
+				if q := g.attrs[at.corner].pos; !sameVertex(f.attrs[first.corner].pos, q) && near(f.attrs[first.corner].pos, q) {
+					g.attrs[at.corner].pos, g.insets[at.corner] = f.attrs[first.corner].pos, f.attrs[first.corner].pos
+				}
+				before := g.pids[(at.corner+len(g.pids)-1)%len(g.pids)]
+				next, ok := dirEdgeFace[[2]uint32{uint32(pid), before}]
+				if _, sharp := sharpSet[authormeshchair.U32EdgeKey(uint32(pid), before)]; sharp || !ok {
+					break
+				}
+				at = next
+			}
+		}
+	}
+
 	// Build output mesh.
 	builder := newBevelBuilder(sm)
 
@@ -1735,14 +1770,44 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			ptsB: ptsB, attrsB: attrsB, apexB: apexB,
 		}
 	}
-
-	// Plan the corner at every vertex where beveled edges meet or end: the faces around it in CCW order and the arc between each pair.
-	pidFaces := make([][]faceEdgeRef, numPos)
-	for fi, f := range faces {
-		for k, pid := range f.pids {
-			pidFaces[pid] = append(pidFaces[pid], faceEdgeRef{face: fi, corner: k})
+	// joined holds the positions where two strips ended a hair apart and now end alike, so nothing is left to fill between them.
+	joined := make(map[uint32]bool)
+	ends := make(map[uint32][]bevelVertexAttribs, 2*len(sharpEdges))
+	for ei, se := range sharpEdges {
+		for end, pid := range se.key {
+			if pidSharpCount[pid] != 2 {
+				continue
+			}
+			arc := edgeArcs[ei].attrsA
+			if end == 1 {
+				arc = edgeArcs[ei].attrsB
+			}
+			other, ok := ends[pid]
+			if !ok {
+				ends[pid] = arc
+				continue
+			}
+			other = slices.Clone(other)
+			if !sameVertex(arc[0].pos, other[0].pos) {
+				slices.Reverse(other)
+			}
+			apart := false
+			fits := sameVertex(arc[0].pos, other[0].pos) && sameVertex(arc[segs].pos, other[segs].pos)
+			for s := range arc {
+				apart = apart || !sameVertex(arc[s].pos, other[s].pos)
+				fits = fits && near(arc[s].pos, other[s].pos)
+			}
+			if !apart || !fits {
+				continue
+			}
+			for s := range arc {
+				arc[s].pos = other[s].pos
+			}
+			joined[pid] = true
 		}
 	}
+
+	// Plan the corner at every vertex where beveled edges meet or end: the faces around it in CCW order and the arc between each pair.
 	type cornerEdgeArc struct {
 		attrs []bevelVertexAttribs // length segs+1 from ordered[j] -> ordered[(j+1)%kCount]
 		apex  [3]float64
@@ -1765,7 +1830,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 	moved := func(ref faceEdgeRef) bool { return unitDisp[ref.face][ref.corner] != [3]float64{} }
 
 	for pid := uint32(0); pid < uint32(numPos); pid++ {
-		if pidSharpCount[pid] == 0 {
+		if pidSharpCount[pid] == 0 || joined[pid] {
 			continue
 		}
 		inc := pidFaces[pid]
