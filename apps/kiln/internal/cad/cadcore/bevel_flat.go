@@ -414,7 +414,7 @@ func (o *flatOutlines) clearCorners(w float64) {
 		}
 		type mover struct {
 			v, to int
-			share float64
+			step  float64 // how far to is from v that way
 		}
 		var with []mover
 		in := map[int]bool{}
@@ -436,11 +436,8 @@ func (o *flatOutlines) clearCorners(w float64) {
 				if s := d.Verts[b].Sub(d.Verts[v]).Dot(side); s > step {
 					a, step = b, s
 				}
-				if step*0.9 < by {
-					ok = false
-					break
-				}
-				with = append(with, mover{v, a, by / step})
+				by = min(by, 0.85*step)
+				with = append(with, mover{v, a, step})
 				for _, e := range lines[v] {
 					if !seen[e] {
 						seen[e] = true
@@ -449,12 +446,12 @@ func (o *flatOutlines) clearCorners(w float64) {
 				}
 			}
 		}
-		if !ok {
+		if !ok || by <= 0 {
 			continue
 		}
 		at := make([]Vec3, len(with))
 		for i, g := range with {
-			at[i] = d.Verts[g.v].Lerp(d.Verts[g.to], g.share)
+			at[i] = d.Verts[g.v].Lerp(d.Verts[g.to], by/g.step)
 		}
 		for i, g := range with {
 			d.Verts[g.v], moved[g.v] = at[i], true
@@ -610,8 +607,13 @@ func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
 		}
 		if !o.whole[p.region] || sides > 4 {
 			CrossingSides(p.pts, ids, func(r, i, s, j int) {
-				f, g := p.rings[r].from, p.rings[s].from
-				fold(f[i], f[(i+1)%len(f)], g[j], g[(j+1)%len(g)])
+				a, b := o.reaching(out, &p.rings[r], i, &p.rings[s], j), o.reaching(out, &p.rings[s], j, &p.rings[r], i)
+				if a == nil && b == nil {
+					f, g := p.rings[r].from, p.rings[s].from
+					a = []int{f[i], f[(i+1)%len(f)], g[j], g[(j+1)%len(g)]}
+				}
+				fold(a...)
+				fold(b...)
 			})
 		}
 		parts = append(parts, p)
@@ -652,6 +654,28 @@ func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
 		}
 	}
 	return nil
+}
+
+// reaching returns the vertices whose widths have a part in side i of ring r crossing side j of ring q: both ends of a bevelled edge, but only an end nearby of a line that no bevel runs along.
+func (o *flatOutlines) reaching(out *PolyMesh, r *flatRing, i int, q *flatRing, j int) []int {
+	a, b := r.from[i], r.from[(i+1)%len(r.from)]
+	if _, sel := slices.BinarySearchFunc(o.sel, MakeEdgeKey(a, b), compareEdgeKey); a == b || sel {
+		return []int{a, b}
+	}
+	from, to := out.Verts[q.verts[j]], out.Verts[q.verts[(j+1)%len(q.verts)]]
+	along := to.Sub(from)
+	var near []int
+	for _, v := range [2]int{a, b} {
+		c := o.chain[v]
+		if c < 0 {
+			continue
+		}
+		t := max(0, min(1, o.mesh.Verts[v].Sub(from).Dot(along)/along.LenSq()))
+		if o.mesh.Verts[v].Sub(from.Lerp(to, t)).Len() < 3*o.width[c] {
+			near = append(near, v)
+		}
+	}
+	return near
 }
 
 // basis returns two unit vectors that make a right-handed frame with unit vector n.
