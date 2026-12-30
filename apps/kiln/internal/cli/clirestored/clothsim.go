@@ -61,6 +61,9 @@ const (
 	clothSimFormatABC = "abc"
 )
 
+// clothStretchWarn is the mean stretch from which clothsim warns.
+const clothStretchWarn = 0.05
+
 func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset     string
@@ -121,7 +124,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&colorHex, "color", "", "double-sided PBR base color `#rrggbb` (empty uses preset default or input material)")
 	fs.Float64Var(&stiffness, "stiffness", sceneclothproxy.DefaultClothStiffness, "PBD constraint `stiffness` in [0, 1]")
 	fs.Float64Var(&damping, "damping", sceneclothproxy.DefaultClothDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", sceneclothproxy.MinClothDamping, sceneclothproxy.MaxClothDamping))
-	fs.IntVar(&substeps, "substeps", sceneclothproxy.DefaultClothSubsteps, fmt.Sprintf("PBD solver `substeps` per frame (1-%d)", sceneclothproxy.MaxClothSubsteps))
+	fs.IntVar(&substeps, "substeps", 0, fmt.Sprintf("PBD solver `substeps` per frame (1-%d), each sweeping the springs six times; 0 takes 0.4 per edge along the cloth's longest side at 24 fps, at least 10, of one sweep each, so fine cloth stretches no more than coarse", sceneclothproxy.MaxClothSubsteps))
 	fs.Float64Var(&gravity, "gravity", sceneclothproxy.DefaultClothGravity, "vertical `gravity` acceleration in m/s^2")
 	fs.StringVar(&pin, "pin", "", fmt.Sprintf("pinned vertices `mode`: %s (empty uses preset default, or top for an input mesh); vcolor pins the input mesh's vertices whose COLOR_0 red is 0 and weighs down those between 0 and 1, and auto is vcolor when some red is below 0.5, else the default", strings.Join(sceneclothproxy.ClothPinModes(), ", ")))
 	fs.StringVar(&windStr, "wind", "0,0,0", "wind velocity vector `vx,vy,vz` in m/s")
@@ -478,6 +481,18 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 
 		statsCopy := simRes.Stats
 		doc.Stats = &statsCopy
+		// Pressure, tearing and a low stiffness are asked to stretch the cloth.
+		if statsCopy.MeanStretch > clothStretchWarn && pressureOpts == nil && tearOpts == nil && stiffness >= sceneclothproxy.DefaultClothStiffness {
+			fix := "raise -substeps or leave it out"
+			if !set["substeps"] {
+				fix = "raise -stiffness or -substeps"
+			}
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeClothStretched, Stage: diag.StageBake, File: inputPath,
+				Message: fmt.Sprintf("the cloth ends %.1f%% longer than at rest on average and %.0f%% at most, like rubber", 100*statsCopy.MeanStretch, 100*statsCopy.MaxStretch),
+				Fix:     fix,
+			})
+		}
 		data, err := writeClothSimOutput(simRes, body, name, format, out, outDir, simBones, &doc)
 		if err != nil {
 			return err
@@ -507,6 +522,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			fmt.Fprintf(w, "clothsim: wrote %s (%d bytes, %s, %d verts, %d tris, %d frames, pin=%s)\n",
 				written, len(data), mode, simRes.Stats.Vertices, simRes.Stats.Triangles, simRes.Stats.Frames, simRes.Stats.Pin)
+			fmt.Fprintf(w, "clothsim: stretched %.2f%% on average, %.1f%% at most, in %d substeps per frame\n", 100*simRes.Stats.MeanStretch, 100*simRes.Stats.MaxStretch, simRes.Stats.Substeps)
 			if b := simRes.Stats.Body; b != nil {
 				fmt.Fprintf(w, "clothsim: followed clip %q of the body (%d capsules, pins on %s, max penetration %.4g m, skin outside capsules %.4g m)\n",
 					b.Clip, b.Capsules, strings.Join(b.PinJoints, ","), b.MaxPenetration, b.SkinOutside)

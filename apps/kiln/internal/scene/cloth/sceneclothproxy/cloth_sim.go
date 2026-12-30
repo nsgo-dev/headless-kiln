@@ -23,7 +23,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -69,8 +68,7 @@ const (
 	DefaultClothDamping      = 0.04
 	MinClothDamping          = 0.01
 	MaxClothDamping          = 0.5
-	DefaultClothSubsteps     = 4
-	MaxClothSubsteps         = 64
+	MaxClothSubsteps         = 128
 	DefaultClothGravity      = -9.81
 	DefaultClothTurbulence   = 0.3
 	DefaultClothThickness    = 0.01
@@ -81,6 +79,7 @@ const (
 	MaxClothFPS              = 120
 	MaxClothWarmup           = 600
 
+	// clothSolverIterations is how many sweeps over the constraints each substep of a given Substeps makes.
 	clothSolverIterations = 6
 	clothSurfaceFriction  = 0.5
 	clothAeroDragCoeff    = 0.65
@@ -196,7 +195,7 @@ type ClothSimOptions struct {
 	Stiffness *float64
 	// Damping is the per-frame velocity damping in [0.01, 0.5] (default 0.04 when nil).
 	Damping *float64
-	// Substeps is the number of PBD substeps per frame (default 4).
+	// Substeps is the number of PBD substeps per frame, each sweeping the constraints clothSolverIterations times. 0 picks it from the mesh's resolution and sweeps once per substep (see clothAutoSubsteps), so that the cloth stretches the same however fine it is.
 	Substeps int
 	// Gravity is the vertical acceleration in m/s^2 (default -9.81 when nil).
 	Gravity *float64
@@ -246,16 +245,21 @@ type ClothSimOptions struct {
 
 // ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting. CollisionHits counts the CPU's obstacle and floor projections, one per particle and substep, or on the GPU the free particles resting on the floor at the end of each frame.
 type ClothSimStats struct {
-	Preset           string                          `json:"preset,omitempty"`
-	Pin              string                          `json:"pin"`
-	Vertices         int                             `json:"vertices"`
-	Particles        int                             `json:"particles"`
-	PinnedParticles  int                             `json:"pinnedParticles"`
-	Triangles        int                             `json:"triangles"`
-	Constraints      int                             `json:"constraints"`
-	Frames           int                             `json:"frames"`
-	FPS              int                             `json:"fps"`
-	Substeps         int                             `json:"substeps"`
+	Preset          string `json:"preset,omitempty"`
+	Pin             string `json:"pin"`
+	Vertices        int    `json:"vertices"`
+	Particles       int    `json:"particles"`
+	PinnedParticles int    `json:"pinnedParticles"`
+	Triangles       int    `json:"triangles"`
+	Constraints     int    `json:"constraints"`
+	Frames          int    `json:"frames"`
+	FPS             int    `json:"fps"`
+	Substeps        int    `json:"substeps"`
+	// Iterations is how many times each substep swept the constraints.
+	Iterations int `json:"iterations"`
+	// MeanStretch and MaxStretch are how much longer the cloth's edges are at the end than at rest, on average and at most, as shares of their rest length.
+	MeanStretch      float64                         `json:"meanStretch"`
+	MaxStretch       float64                         `json:"maxStretch"`
 	Stiffness        float64                         `json:"stiffness"`
 	Damping          float64                         `json:"damping"`
 	Gravity          float64                         `json:"gravity"`
@@ -373,6 +377,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	}
 
 	constraints := buildClothConstraints(meshData)
+	if norm.substeps == 0 {
+		norm.substeps, norm.iterations = clothAutoSubsteps(meshData.Particles, constraints, norm.fps), 1
+	}
 	internalSprings := 0
 	if norm.internal != nil {
 		internal := buildClothInternalSprings(meshData, constraints, norm.internal)
@@ -393,6 +400,7 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	if meshData.IsGrid {
 		flat = meshData.Particles
 	}
+	orderClothConstraints(constraints, nParticles)
 	tethers := buildClothTethers(flat, 1-norm.shrinkMin, tetherSlack, constraints, pinned)
 	var pressure *scenevertex.InternalClothPressure
 	if norm.pressure != nil {
@@ -433,20 +441,7 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	copy(prev, meshData.Particles)
 	copy(rest, meshData.Particles)
 
-	// Per-iteration PBD stiffness scaling: k' = 1 - (1 - k)^(1/iters).
-	iterStiff := func(k float64) float64 {
-		k = scenesculpt.ClampF64(k, 0, 1)
-		if k >= 1 {
-			return 1
-		}
-		if k <= 0 {
-			return 0
-		}
-		return 1 - math.Pow(1-k, 1.0/float64(clothSolverIterations))
-	}
-	kStruct := iterStiff(norm.stiffness)
-	kShear := iterStiff(norm.stiffness * 0.75)
-	kBend := iterStiff(norm.stiffness * 0.35)
+	solve := clothStiffnesses(norm)
 
 	dtFrame := 1.0 / float64(norm.fps)
 	dt := dtFrame / float64(norm.substeps)
@@ -461,12 +456,22 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		if gap := ClothGPUGap(opts); gap != "" {
 			return nil, fmt.Errorf("clothsim: the GPU solver has no %s", gap)
 		}
-		stiff := [clothConstraintInternal + 1]float64{norm.stiffness, norm.stiffness * 0.75, norm.stiffness * 0.35, norm.stiffness}
-		if cg, err = newClothGPU(opts.Hardware, pos, invMass, constraints, tethers, stiff, norm, dtFrame); err != nil {
+		if cg, err = newClothGPU(opts.Hardware, pos, invMass, constraints, tethers, solve.substep, norm, dtFrame); err != nil {
 			return nil, err
 		}
 		defer cg.close()
 	}
+
+	// Wind and the search for obstacle contacts change little over a short substep, so with the automatic substeps they run about clothReferenceSubsteps times per frame at 24 frames per second.
+	every := 1
+	if norm.iterations == 1 {
+		every = max(1, int(math.Round(float64(norm.substeps*norm.fps)/(clothReferenceSubsteps*DefaultClothFPS))))
+	}
+	windOn := norm.wind != [3]float64{}
+	var wind [][3]float64
+	steps := 0
+	var contacts clothContacts
+	contacts.keep = every
 
 	// stepOneFrame advances one frame of h seconds; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps, frame -1 being its rest pose.
 	stepOneFrame := func(from, to int, u0, u1, h float64) {
@@ -496,13 +501,11 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			}
 			simTime += dt
 			// 1. Accumulate external forces: gravity + triangle-based aerodynamic wind with Perlin turbulence.
-			forces := make([][3]float64, nParticles)
-			for i := range nParticles {
-				if invMass[i] > 0 {
-					forces[i][1] += norm.gravity / invMass[i]
-				}
+			if windOn && steps%every == 0 || len(wind) != nParticles {
+				wind = slices.Grow(wind[:0], nParticles)[:nParticles]
+				clear(wind)
+				applyClothWindForces(wind, pos, vel, meshData.ParticleTris, norm.wind, norm.turbulence, norm.seed, simTime)
 			}
-			applyClothWindForces(forces, pos, vel, meshData.ParticleTris, norm.wind, norm.turbulence, norm.seed, simTime)
 
 			// 2. Explicit symplectic prediction with velocity damping.
 			for i := range nParticles {
@@ -511,9 +514,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 					vel[i] = [3]float64{}
 					continue
 				}
-				vel[i][0] = (vel[i][0] + forces[i][0]*invMass[i]*dt) * substepDamp
-				vel[i][1] = (vel[i][1] + forces[i][1]*invMass[i]*dt) * substepDamp
-				vel[i][2] = (vel[i][2] + forces[i][2]*invMass[i]*dt) * substepDamp
+				vel[i][0] = (vel[i][0] + wind[i][0]*invMass[i]*dt) * substepDamp
+				vel[i][1] = (vel[i][1] + (wind[i][1]*invMass[i]+norm.gravity)*dt) * substepDamp
+				vel[i][2] = (vel[i][2] + wind[i][2]*invMass[i]*dt) * substepDamp
 				pos[i][0] += vel[i][0] * dt
 				pos[i][1] += vel[i][1] * dt
 				pos[i][2] += vel[i][2] * dt
@@ -527,44 +530,11 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			}
 
 			// 3. Gauss-Seidel PBD distance constraint projection.
-			for range clothSolverIterations {
-				for _, c := range constraints {
-					wa, wb := invMass[c.a], invMass[c.b]
-					wSum := wa + wb
-					if wSum == 0 {
-						continue
-					}
-					d := scenecore3.Sub3(pos[c.b], pos[c.a])
-					dist := math.Sqrt(scenecore3.Dot3(d, d))
-					if dist <= 1e-12 {
-						continue
-					}
-					var k float64
-					switch c.kind {
-					case clothConstraintStructural:
-						k = kStruct
-					case clothConstraintShear:
-						k = kShear
-					case clothConstraintInternal:
-						k = kStruct
-					default:
-						k = kBend
-					}
-					corr := k * (dist - c.restLength) / (dist * wSum)
-					if wa > 0 {
-						pos[c.a][0] += d[0] * corr * wa
-						pos[c.a][1] += d[1] * corr * wa
-						pos[c.a][2] += d[2] * corr * wa
-					}
-					if wb > 0 {
-						pos[c.b][0] -= d[0] * corr * wb
-						pos[c.b][1] -= d[1] * corr * wb
-						pos[c.b][2] -= d[2] * corr * wb
-					}
-				}
+			for range norm.iterations {
+				projectClothConstraints(pos, invMass, constraints, &solve.sweep)
 				projectClothTethers(pos, tethers)
 				if pressure != nil {
-					pressure.Project(pos, invMass, norm.gravity)
+					pressure.Project(pos, invMass, norm.gravity, solve.pressure)
 				}
 				if drv != nil {
 					drv.collide(pos, invMass)
@@ -578,8 +548,10 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 
 			// 4. Obstacle BVH and floor plane collision projection with friction.
 			if collider != nil || norm.hasFloorY {
-				collisionHits += resolveClothCollisions(pos, prev, invMass, collider, norm.hasFloorY, norm.floorY, norm.thickness)
+				collisionHits += contacts.resolve(pos, prev, invMass, collider, norm.hasFloorY, norm.floorY, norm.thickness)
 			}
+
+			steps++
 
 			// 5. Derive PBD velocities from corrected positions.
 			invDt := 1.0 / dt
@@ -709,6 +681,8 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			bmax[a] = math.Max(bmax[a], finalPos[i][a])
 		}
 	}
+
+	meanStretch, maxStretch := clothStretch(finalPos, constraints)
 
 	// Build final render3d.Mesh (frame 0 for animated mode, final frame for static mode).
 	baseParticles := finalPos
@@ -840,6 +814,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		Frames:           norm.frames,
 		FPS:              norm.fps,
 		Substeps:         norm.substeps,
+		Iterations:       norm.iterations,
+		MeanStretch:      scenescatter.Round6(meanStretch),
+		MaxStretch:       scenescatter.Round6(maxStretch),
 		Stiffness:        scenescatter.Round6(norm.stiffness),
 		Damping:          scenescatter.Round6(norm.damping),
 		Gravity:          scenescatter.Round6(norm.gravity),
@@ -909,6 +886,7 @@ type normalizedClothSimOptions struct {
 	stiffness    float64
 	damping      float64
 	substeps     int
+	iterations   int
 	gravity      float64
 	pin          ClothPinMode
 	wind         [3]float64
@@ -997,11 +975,8 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 	}
 
 	substeps := opts.Substeps
-	if substeps == 0 {
-		substeps = DefaultClothSubsteps
-	}
-	if substeps < 1 || substeps > MaxClothSubsteps {
-		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: substeps must be between 1 and %d, got %d", MaxClothSubsteps, substeps)
+	if substeps < 0 || substeps > MaxClothSubsteps {
+		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: substeps must be between 1 and %d, or 0 to pick them from the resolution, got %d", MaxClothSubsteps, substeps)
 	}
 
 	gravity := DefaultClothGravity
@@ -1139,6 +1114,7 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		stiffness:    stiffness,
 		damping:      damping,
 		substeps:     substeps,
+		iterations:   clothSolverIterations,
 		gravity:      gravity,
 		pin:          pin,
 		wind:         opts.Wind,
@@ -1835,78 +1811,6 @@ func applyClothWindForces(forces, pos, vel [][3]float64, tris [][3]int, wind [3]
 			forces[vi][2] += fz
 		}
 	}
-}
-
-func resolveClothCollisions(pos, prev [][3]float64, invMass []float64, collider *clothCollider, hasFloorY bool, floorY, thickness float64) int {
-	hits := 0
-	// Irrational-ish ray direction avoids hitting obstacle edges/vertices during parity checks.
-	rayDir := [3]float64{0.3713906763541037, 0.7427813527082074, 0.5570860145311556}
-	margin := thickness + 0.05
-
-	for i := range pos {
-		if invMass[i] == 0 {
-			continue
-		}
-		if collider != nil {
-			p := pos[i]
-			if p[0] >= collider.lo[0]-margin && p[0] <= collider.hi[0]+margin &&
-				p[1] >= collider.lo[1]-margin && p[1] <= collider.hi[1]+margin &&
-				p[2] >= collider.lo[2]-margin && p[2] <= collider.hi[2]+margin {
-				ti, dist := collider.bvh.Closest(p, nil)
-				if ti >= 0 {
-					tri := &collider.bvh.Tris[ti]
-					q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
-					n := collider.triNorms[ti]
-					diff := scenecore3.Sub3(p, q)
-					side := scenecore3.Dot3(diff, n)
-					penetrating := dist < thickness
-					if !penetrating && side < 0 {
-						penetrating = collider.bvh.Crossings(p, rayDir)%2 == 1
-					}
-					if penetrating {
-						pushN := n
-						if side > 0 && dist > 1e-9 {
-							pushN = [3]float64{diff[0] / dist, diff[1] / dist, diff[2] / dist}
-						}
-						projected := [3]float64{
-							q[0] + pushN[0]*thickness,
-							q[1] + pushN[1]*thickness,
-							q[2] + pushN[2]*thickness,
-						}
-						// Apply tangential Coulomb-like friction by pulling prev toward projected along tangent plane.
-						disp := scenecore3.Sub3(projected, prev[i])
-						dn := scenecore3.Dot3(disp, pushN)
-						tx := disp[0] - pushN[0]*dn
-						ty := disp[1] - pushN[1]*dn
-						tz := disp[2] - pushN[2]*dn
-						keep := 1.0 - clothSurfaceFriction
-						pos[i] = projected
-						prev[i] = [3]float64{
-							projected[0] - tx*keep,
-							projected[1] - ty*keep,
-							projected[2] - tz*keep,
-						}
-						hits++
-					}
-				}
-			}
-		}
-
-		if hasFloorY {
-			minY := floorY + thickness
-			if pos[i][1] < minY {
-				pos[i][1] = minY
-				keep := 1.0 - clothSurfaceFriction
-				dx := pos[i][0] - prev[i][0]
-				dz := pos[i][2] - prev[i][2]
-				prev[i][0] = pos[i][0] - dx*keep
-				prev[i][1] = minY
-				prev[i][2] = pos[i][2] - dz*keep
-				hits++
-			}
-		}
-	}
-	return hits
 }
 
 // blendClothLoopSeam smoothly blends the last 25% of frames into frame 0 so frame[N-1] == frame[0].
