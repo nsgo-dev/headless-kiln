@@ -36,6 +36,35 @@ func TestPartsOverlap(t *testing.T) {
 	}
 }
 
+// TestPartFillingNotchTouches has a part that fills a notch of another exactly only touch it, although the notch's edges and its innermost corner have more of the other around them than not.
+func TestPartFillingNotchTouches(t *testing.T) {
+	block, depth := overlapBox(t, 2, 2, 2, cadcore.Vec3{}), booleanTouchDepth*4
+	for corner := range 8 {
+		c := cadcore.Vec3{X: 0.5, Y: 0.5, Z: 0.5}
+		if corner&1 != 0 {
+			c.X = -c.X
+		}
+		if corner&2 != 0 {
+			c.Y = -c.Y
+		}
+		if corner&4 != 0 {
+			c.Z = -c.Z
+		}
+		fill := overlapBox(t, 1, 1, 1, c)
+		notched, err := cadcore.Boolean(block, fill, cadcore.BoolSubtract)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := partsOverlap([]*cadcore.PolyMesh{notched, fill}, depth); len(got) != 0 {
+			t.Errorf("a box in the notch at %v: overlapping pairs %v, want none", c, got)
+		}
+		fill.Transform(cadcore.Mat4Translate(c.Scale(-0.01)))
+		if got := partsOverlap([]*cadcore.PolyMesh{notched, fill}, depth); len(got) != 1 {
+			t.Errorf("a box pushed through the notch at %v: overlapping pairs %v, want one", c, got)
+		}
+	}
+}
+
 // TestUniteOverlapping joins parts whose union would meet itself along an edge into solids side by side, and leaves nothing shared.
 func TestUniteOverlapping(t *testing.T) {
 	parts := []*cadcore.PolyMesh{

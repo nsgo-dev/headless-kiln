@@ -133,12 +133,7 @@ func (o *overlapper) reaches(i, j int) bool {
 		if o.bvhs[j] == nil {
 			o.bvhs[j] = cadcore.BuildMeshBVH(o.parts[j])
 		}
-		for _, s := range [7]cadcore.Vec3{{}, {X: d}, {X: -d}, {Y: d}, {Y: -d}, {Z: d}, {Z: -d}} {
-			if !o.bvhs[j].Inside(p.Add(s)) {
-				return false
-			}
-		}
-		return true
+		return o.bvhs[j].Deep(p, d)
 	}
 	for k := 0; k < len(m.Faces); k += 1 + len(m.Faces)/64 {
 		vs := m.Faces[k].Verts
