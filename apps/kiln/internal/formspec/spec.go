@@ -8,6 +8,23 @@ import (
 // Spec returns the format's language reference: its conventions, one line per object listing every key as name[|alias][!]:type[=default][ unit][ (note)], one line per variant listing the keys it reads, and a minimal example. ! marks a required key.
 func Spec(f *Format) string {
 	var b strings.Builder
+	b.WriteString(Head(f))
+	for _, o := range f.Objects() {
+		b.WriteString(ObjectText(o))
+	}
+	if f.Example != "" {
+		b.WriteString("Example:\n")
+		b.WriteString(f.Example)
+		if !strings.HasSuffix(f.Example, "\n") {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+// Head returns the lines the reference starts with: the format's title, its conventions and what the file is when it is not one Root object.
+func Head(f *Format) string {
+	var b strings.Builder
 	b.WriteString(f.Title)
 	b.WriteByte('\n')
 	for _, n := range f.Notes {
@@ -22,55 +39,52 @@ func Spec(f *Format) string {
 	case f.Map:
 		b.WriteString("The file maps names to " + f.Root.Name + ".\n")
 	}
-	for _, o := range f.Objects() {
-		b.WriteString(o.Name)
-		b.WriteString(": ")
-		if o.Doc != "" {
-			b.WriteString(o.Doc)
-			b.WriteByte(' ')
-		}
-		// Keys a variant reads are listed on its line rather than the object's.
-		inVariant := map[string]bool{}
-		for _, v := range o.Variants {
-			for _, p := range v.Params {
-				for _, n := range strings.Split(p.Name, "|") {
-					inVariant[n] = true
-				}
+	return b.String()
+}
+
+// ObjectText returns o's part of the reference: its line of keys and a line for each variant.
+func ObjectText(o *Object) string {
+	var b strings.Builder
+	b.WriteString(o.Name)
+	b.WriteString(": ")
+	if o.Doc != "" {
+		b.WriteString(o.Doc)
+		b.WriteByte(' ')
+	}
+	// Keys a variant reads are listed on its line rather than the object's.
+	inVariant := map[string]bool{}
+	for _, v := range o.Variants {
+		for _, p := range v.Params {
+			for _, n := range strings.Split(p.Name, "|") {
+				inVariant[n] = true
 			}
-		}
-		var names, suffixes []string
-		for _, fd := range o.Fields {
-			if inVariant[fd.Name] {
-				continue
-			}
-			name, suffix := fieldText(o, fd)
-			// Consecutive keys of one type, default, unit and note share it: minX,maxX:e.
-			if n := len(names); n > 0 && suffix == suffixes[n-1] && len(fd.Aliases) == 0 && !strings.ContainsAny(names[n-1], "|!") && !fd.Required {
-				names[n-1] += "," + name
-				continue
-			}
-			names, suffixes = append(names, name), append(suffixes, suffix)
-		}
-		for i := range names {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString(names[i])
-			b.WriteString(suffixes[i])
-		}
-		b.WriteByte('\n')
-		for _, v := range o.Variants {
-			b.WriteString(" ")
-			b.WriteString(variantText(o, v))
-			b.WriteByte('\n')
 		}
 	}
-	if f.Example != "" {
-		b.WriteString("Example:\n")
-		b.WriteString(f.Example)
-		if !strings.HasSuffix(f.Example, "\n") {
-			b.WriteByte('\n')
+	var names, suffixes []string
+	for _, fd := range o.Fields {
+		if inVariant[fd.Name] {
+			continue
 		}
+		name, suffix := fieldText(o, fd)
+		// Consecutive keys of one type, default, unit and note share it: minX,maxX:e.
+		if n := len(names); n > 0 && suffix == suffixes[n-1] && len(fd.Aliases) == 0 && !strings.ContainsAny(names[n-1], "|!") && !fd.Required {
+			names[n-1] += "," + name
+			continue
+		}
+		names, suffixes = append(names, name), append(suffixes, suffix)
+	}
+	for i := range names {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(names[i])
+		b.WriteString(suffixes[i])
+	}
+	b.WriteByte('\n')
+	for _, v := range o.Variants {
+		b.WriteString(" ")
+		b.WriteString(VariantText(o, v))
+		b.WriteByte('\n')
 	}
 	return b.String()
 }
@@ -111,8 +125,8 @@ func writeSuffix(b *strings.Builder, def, unit, doc string) {
 	}
 }
 
-// variantText is a variant's line in the reference: its name and aliases, then each key it reads with the type of o's field of that name (left out for a plain number or expression), its default here, unit and note.
-func variantText(o *Object, v Variant) string {
+// VariantText is a variant's line in the reference: its name and aliases, then each key it reads with the type of o's field of that name (left out for a plain number or expression), its default here, unit and note.
+func VariantText(o *Object, v Variant) string {
 	var b strings.Builder
 	b.WriteString(strings.Join(append([]string{v.Name}, v.Aliases...), "|"))
 	b.WriteString(":")

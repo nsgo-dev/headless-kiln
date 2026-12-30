@@ -350,8 +350,12 @@ primitives:
 		t.Fatalf("got %v, want one undersampled warning on line 8 naming a resolution", ds)
 	}
 	var res int
-	if _, err := fmt.Sscanf(ds[0].Fix, "set resolution to %d", &res); err != nil {
+	if _, err := fmt.Sscanf(ds[0].Fix[strings.Index(ds[0].Fix, "set resolution to"):], "set resolution to %d", &res); err != nil {
 		t.Fatal(err)
+	}
+	// A baked normal map holds the layer, so kiln sculpt then only notes it.
+	if scenevetclinic.SculptDetailBaked(ds); ds[0].Severity != diag.Info || !strings.Contains(ds[0].Message, "the baked normal map holds it") {
+		t.Errorf("baked: %v", ds)
 	}
 	data = []byte(fmt.Sprintf(body, res))
 	if ds := scenevetclinic.SculptDetailDiagnostics("t.sculpt.yaml", data, detailSculpt(t, string(data), 0)); len(ds) != 0 {

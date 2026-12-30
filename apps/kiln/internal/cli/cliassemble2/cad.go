@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -200,6 +201,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		asm, compDiags := clicore.CompileCAD(parsed)
+		compDiags = append(compDiags, formspec.AngleUnits(inPath, raw, "cad")...)
 		if len(compDiags) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, compDiags...)
 			if diag.HasErrors(compDiags) {

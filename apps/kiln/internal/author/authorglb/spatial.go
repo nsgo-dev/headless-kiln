@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
@@ -161,7 +162,8 @@ func CADBuildFindings(path string, sc *sceneclothedit1.Scene, asm *cadcompile.Co
 			ds = append(ds, d)
 		}
 	}
-	opts := cadcore.CraftsmanshipOptions{Units: asm.Units}
+	// A game or render model is parts set into one another; kiln cad -critique still warns of every overlap.
+	opts := cadcore.CraftsmanshipOptions{Units: asm.Units, Seated: true}
 	return append(ds, cadcore.CritiqueDiagnostics(path, cadcompile.AnalyzeCraftsmanship(asm, opts), opts)...)
 }
 
@@ -189,6 +191,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 	ds = append(ds, sceneclothedit2.SculptColorBlendDiagnostics(path, raw, f)...)
 	ds = append(ds, sceneclothedit2.SculptGroupDiagnostics(path, raw, f)...)
 	ds = append(ds, scenevetclinic.SculptDetailDiagnostics(path, raw, f)...)
+	ds = append(ds, formspec.AngleUnits(path, raw, "sculpt")...)
 	ds = append(ds, scenesculpt.SculptShellDiagnostics(path, raw, cs.Shells)...)
 	ds = append(ds, scenefactory.SculptSharpDiagnostics(path, raw, f, cs.Extraction)...)
 	toWorld := math3d.Mat4Identity()

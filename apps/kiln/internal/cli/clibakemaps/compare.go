@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -755,6 +756,7 @@ func LoadAssemblyGeometry(inPath string, vars scenecore3.Vars) (*sceneclothedit1
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, nil, raw, ds, nil
 	}
+	ds = append(ds, formspec.AngleUnits(inPath, raw, "assembly")...)
 	baseDir := filepath.Dir(inPath)
 	resolvePartPath := func(rel string) string {
 		if filepath.IsAbs(rel) {

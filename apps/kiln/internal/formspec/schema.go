@@ -81,7 +81,7 @@ func objectSchema(o *Object, exprs bool) map[string]any {
 	if len(o.Variants) > 0 {
 		var vs []string
 		for _, v := range o.Variants {
-			vs = append(vs, variantText(o, v))
+			vs = append(vs, VariantText(o, v))
 		}
 		d := o.Doc
 		if d != "" {

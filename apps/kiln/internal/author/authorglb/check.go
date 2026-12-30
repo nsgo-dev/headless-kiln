@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -594,6 +595,7 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, nil, ds, nil
 	}
+	ds = append(ds, formspec.AngleUnits(inPath, raw, "assembly")...)
 	loadedParts := make([]sceneassembly.LoadedAssemblyPart, 0, len(asmDoc.Parts))
 	for i, part := range asmDoc.Parts {
 		if err := env.Ctx.Err(); err != nil {

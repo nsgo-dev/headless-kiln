@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// SculptDetailDiagnostics warns, with sculpt-detail-undersampled on the layer's line, about every mesh detail layer whose wavelength is under 4 voxels or whose finest octave is under 2, which the grid aliases into blotches or loses. A repeated primitive's layer is reported once, for the first copy that undersamples it. The fix names the resolution that samples it.
+// SculptDetailDiagnostics warns, with sculpt-detail-undersampled on the layer's line, about every mesh detail layer whose wavelength is under 4 voxels or whose finest octave is under 2, which the grid aliases into blotches or loses. A repeated primitive's layer is reported once, for the first copy that undersamples it. The fix names the resolution that samples it. A sculpt whose normal map is baked keeps such a layer in the map, so kiln sculpt then calls SculptDetailBaked on them.
 func SculptDetailDiagnostics(file string, data []byte, f *sceneclothedit2.SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	seen := map[[2]int]bool{}
@@ -27,9 +27,9 @@ func SculptDetailDiagnostics(file string, data []byte, f *sceneclothedit2.Sculpt
 			seen[[2]int{key[0], key[1]*scenesculpt.SculptMaxDetailLayers + k}] = true
 			field := scenesculpt.SubPath(owner, "detail", k)
 			line, col := scenesculpt.SculptFindField(data, field)
-			fix := fmt.Sprintf("raise the layer's scale: even resolution %d cannot sample it", scenesculpt.SculptMaxResolution)
+			fix := fmt.Sprintf("bake it with kiln sculpt -normal-map 2048, or raise the layer's scale: even resolution %d cannot sample it", scenesculpt.SculptMaxResolution)
 			if res := sf.ResolutionFor(need); res > 0 {
-				fix = fmt.Sprintf("set %s to %d or more, or raise the layer's scale", setRes, res)
+				fix = fmt.Sprintf("bake it with kiln sculpt -normal-map 2048, set %s to %d or more, or raise the layer's scale", setRes, res)
 			}
 			kind := [...]string{"fbm", "ridged", "stripes", "voronoi", "cracks"}[l.Kind]
 			out = append(out, diag.Diagnostic{
@@ -86,4 +86,14 @@ func SculptDetailDiagnostics(file string, data []byte, f *sceneclothedit2.Sculpt
 		check(fmt.Sprintf("groups[%d]", g), [2]int{1, g}, c, sf, setRes)
 	}
 	return out
+}
+
+// SculptDetailBaked turns the sculpt-detail-undersampled warnings of ds into notes: a baked normal map samples each texel of the full field, so it holds the layers the mesh cannot, and sculpt-normal-map-coarse warns of one too fine for the map too.
+func SculptDetailBaked(ds []diag.Diagnostic) {
+	for i := range ds {
+		if d := &ds[i]; d.Code == diag.CodeSculptDetailUndersampled && d.Severity == diag.Warning {
+			d.Severity = diag.Info
+			d.Message += "; the baked normal map holds it"
+		}
+	}
 }

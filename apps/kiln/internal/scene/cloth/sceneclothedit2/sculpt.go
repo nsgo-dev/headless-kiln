@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -268,7 +269,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			op = "union"
 		}
 		if !slices.Contains(scenemarina.SculptPrimOps, op) {
-			return nil, scenesculpt.SculptFieldErr(field("op"), "unknown op %q (want union, subtract, intersect or paint)", p.Op)
+			return nil, scenesculpt.SculptFieldErrFix(field("op"), formspec.ValueFix("op", p.Op, []string{"union", "subtract", "intersect", "paint"}, ""), "unknown op %q (want union, subtract, intersect or paint)", p.Op)
 		}
 		if i == 0 && op != "union" {
 			// The first primitive starts the solid, so a subtract, intersect or paint there has nothing to act on.
@@ -516,7 +517,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		default:
-			return nil, scenesculpt.SculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube or panel)", p.Shape)
+			return nil, scenesculpt.SculptFieldErrFix(field("shape"), formspec.ValueFix("shape", p.Shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel"}, ""), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube or panel)", p.Shape)
 		}
 		if sh != "panel" {
 			for _, fv := range []struct {

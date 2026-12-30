@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -437,7 +438,7 @@ func ParseSculptColor(field, s string) (math3d.Vec4, error) {
 	raw := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if len(raw) != 6 || err != nil {
-		return math3d.Vec4{}, SculptFieldErr(field, "must be an sRGB '#rrggbb', got %q", s)
+		return math3d.Vec4{}, SculptFieldErrFix(field, formspec.ColorFix(s), "must be an sRGB '#rrggbb', got %q", s)
 	}
 	return math3d.Vec4{X: SrgbByteToLinear(uint8(v >> 16)), Y: SrgbByteToLinear(uint8(v >> 8)), Z: SrgbByteToLinear(uint8(v)), W: 1}, nil
 }

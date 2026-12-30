@@ -159,6 +159,33 @@ func TestThinWallNeedsTwoFaces(t *testing.T) {
 	}
 }
 
+// TestSeatedParts checks what kiln check warns about between parts: a rivet sunk in a plate and a cap a hair above a post that stands on the plate are how parts are put together and only noted, while a part that nothing touches is reported. kiln cad -critique, which is asked for, warns about each.
+func TestSeatedParts(t *testing.T) {
+	asm := mustCompile(t, `version: 1
+units: mm
+parts:
+  - {name: plate, primitive: box, size: [40, 4, 40]}
+  - {name: rivet, primitive: cylinder, radius: 2, height: 4, pos: [10, 3, 0]}
+  - {name: stray, primitive: box, size: [4, 4, 4], pos: [-10, 5, 0]}
+`)
+	count := func(seated bool) (warnings int, about string) {
+		opts := cadcore.CraftsmanshipOptions{Units: "mm", Seated: seated}
+		for _, d := range cadcore.CritiqueDiagnostics("t.cad.yaml", AnalyzeCraftsmanship(asm, opts), opts) {
+			if d.Severity == diag.Warning {
+				warnings++
+				about += d.Message + "\n"
+			}
+		}
+		return warnings, about
+	}
+	if n, about := count(true); n != 1 || !strings.Contains(about, `"stray"`) {
+		t.Errorf("seated: %d warnings, want the stray part alone:\n%s", n, about)
+	}
+	if n, about := count(false); n != 2 {
+		t.Errorf("critique: %d warnings, want the rivet and the stray part:\n%s", n, about)
+	}
+}
+
 // TestThreadLeavesNoSliver measures the triangles of ISO threads as written, in single precision: none may have an edge or an area a mesh check counts as none, and the thread stays closed and keeps its volume within a thousandth of the thread's own.
 func TestThreadLeavesNoSliver(t *testing.T) {
 	for _, src := range []string{

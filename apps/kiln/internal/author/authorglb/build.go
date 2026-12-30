@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -181,6 +182,7 @@ func loadAssemblyWithEnv(env *authorbuild.SourceEnv, inPath string, raw []byte, 
 	if len(ds) > 0 && diag.HasErrors(ds) {
 		return nil, ds, nil
 	}
+	ds = append(ds, formspec.AngleUnits(inPath, raw, "assembly")...)
 	stem := strings.TrimSuffix(strings.TrimSuffix(authorbuild.BaseOf(env, inPath), ".yaml"), ".yml")
 	stem = strings.TrimSuffix(stem, ".assembly")
 	if asmDoc.Name == "" {

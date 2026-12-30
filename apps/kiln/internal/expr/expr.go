@@ -4,6 +4,7 @@ package expr
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -61,7 +62,11 @@ func eval(src string, vars map[string]float64, funcs Func, check bool, prog *[]a
 	}
 	p.skipWS()
 	if p.pos < len(p.src) {
-		return 0, fmt.Errorf("unexpected token %q in expression %q", p.src[p.pos:], src)
+		rest := p.src[p.pos:]
+		if slices.Contains(units, strings.ToLower(strings.TrimSpace(rest))) {
+			return 0, fmt.Errorf("%q has a unit and numbers take none: lengths are metres, or what a CAD file's units: says, and angles are radians", src)
+		}
+		return 0, fmt.Errorf("unexpected token %q in expression %q", rest, src)
 	}
 	if !p.check && (math.IsNaN(v) || math.IsInf(v, 0)) {
 		return 0, fmt.Errorf("expression %q evaluated to non-finite value %v", src, v)
@@ -71,6 +76,9 @@ func eval(src string, vars map[string]float64, funcs Func, check bool, prog *[]a
 	}
 	return v, nil
 }
+
+// units are the suffixes other tools write after a number.
+var units = []string{"mm", "cm", "m", "in", "inch", "ft", "deg", "°", "rad", "px", "%"}
 
 // Funcs and Consts are the built-in functions and constants, in the order references list them.
 var (

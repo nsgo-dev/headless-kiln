@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
@@ -760,7 +761,7 @@ func compileLayer(i int, d *TextureLayer, names map[string]int, sc layerScope) (
 		fail("node", fmt.Sprintf("unknown node %q", d.Pattern), "use one of: "+strings.Join(append(slices.Clone(texPatternNames), texGraphKindNames...), ", "))
 		return l, errs
 	default:
-		fail("pattern", fmt.Sprintf("unknown pattern %q", d.Pattern), "use one of: "+strings.Join(texPatternNames, ", "))
+		fail("pattern", fmt.Sprintf("unknown pattern %q", d.Pattern), formspec.ValueFix("pattern", d.Pattern, texPatternNames, "use one of: "+strings.Join(texPatternNames, ", ")))
 		return l, errs
 	}
 	if d.Name != "" {

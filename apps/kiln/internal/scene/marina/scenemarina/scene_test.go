@@ -110,7 +110,7 @@ func TestSchemaMessage(t *testing.T) {
 		t.Errorf("got %q, %q", msg, fix)
 	}
 	msg, fix = SchemaMessage(`unknown key "zzzzzzzz" (known keys: id, rotX)`)
-	if msg != `unknown key "zzzzzzzz"` || fix != "kiln spec scene lists the keys" {
+	if msg != `unknown key "zzzzzzzz"` || fix != "use one of: id, rotX" {
 		t.Errorf("got %q, %q", msg, fix)
 	}
 	if msg, fix := SchemaMessage("want number, got string"); msg != "want number, got string" || fix != "" {
