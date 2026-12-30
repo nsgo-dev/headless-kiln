@@ -8,14 +8,20 @@ const softBodyShapeGive = 0.5
 // softBodyShape pulls one closed piece of a mesh toward its own shape at rest, turned and stretched as the piece is now, which is what the inside of a solid does for its skin (Müller et al., "Meshless Deformations Based on Shape Matching", 2005). Springs across the inside hold the volume of a body too, but each pulls at one point and crumples the skin.
 //
 // What is left of the difference to that shape spreads along the skin, as the inside passes it on: contact with the ground would otherwise run up the skin as ridges.
+//
+// Each step keeps the momentum and the angular momentum, or a body would spin up by itself in the air.
 type softBodyShape struct {
 	parts []int
 	edges []softBodyEdge
 	// off is how far each part is from the shape, and pass what it takes over from its neighbours.
 	off, pass [][3]float64
+	at        [][3]float64 // where each part is before the differences spread, from the centre
 	rest      [][3]float64 // from the centre at rest, by part
 	inv       [3][3]float64
-	turn      [4]float64 // the last rotation as a quaternion w, x, y, z, which the next starts from
+	scale     float64 // makes the products of positions that rotation takes free of the unit of length
+	// share is how far each solver step moves the piece to the shape.
+	share float64
+	turn  [4]float64 // the last rotation as a quaternion w, x, y, z, which the next starts from
 }
 
 // softBodyEdge joins two parts, of which each takes over share of the difference between them.
@@ -29,7 +35,7 @@ const softBodySpread = 4
 
 func newSoftBodyShape(rest [][3]float64, parts []int, tris [][3]int) *softBodyShape {
 	n := len(parts)
-	s := &softBodyShape{parts: parts, rest: make([][3]float64, n), off: make([][3]float64, n), pass: make([][3]float64, n), turn: [4]float64{1}}
+	s := &softBodyShape{parts: parts, rest: make([][3]float64, n), off: make([][3]float64, n), pass: make([][3]float64, n), at: make([][3]float64, n), turn: [4]float64{1}}
 	at := make(map[int]int, n)
 	for k, i := range parts {
 		at[i] = k
@@ -63,14 +69,22 @@ func newSoftBodyShape(rest [][3]float64, parts []int, tris [][3]int) *softBodySh
 			}
 		}
 	}
+	s.inv, _ = inverse3(m)
+	s.scale = 3 / (m[0][0] + m[1][1] + m[2][2])
+	return s
+}
+
+// inverse3 returns the inverse of the symmetric matrix m, and false when it has next to none.
+func inverse3(m [3][3]float64) (inv [3][3]float64, ok bool) {
 	det := dot3(m[0], cross3(m[1], m[2]))
 	for a := range 3 {
 		n := cross3(m[(a+1)%3], m[(a+2)%3])
 		for b := range 3 {
-			s.inv[b][a] = n[b] / det
+			inv[b][a] = n[b] / det
 		}
 	}
-	return s
+	size := m[0][0] + m[1][1] + m[2][2]
+	return inv, det > 1e-12*size*size*size
 }
 
 func centreOf(pos [][3]float64, parts []int) [3]float64 {
@@ -92,11 +106,11 @@ func cross3(a, b [3]float64) [3]float64 {
 	return [3]float64{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
 }
 
-// rotation returns the rotation nearest to the linear map m, turning the last one toward it (Müller et al., "A Robust Method to Extract the Rotational Part of Deformations", 2016). Unlike a polar decomposition it stays a rotation when the body is crushed flat or turned inside out.
+// rotation returns the rotation nearest to the matrix m, whose entries are about 1, turning the last one toward it (Müller et al., "A Robust Method to Extract the Rotational Part of Deformations", 2016). Unlike a polar decomposition it stays a rotation when the body is crushed flat or turned inside out.
 func (s *softBodyShape) rotation(m [3][3]float64) [3][3]float64 {
 	q := s.turn
 	var r [3][3]float64
-	for range 8 {
+	for range 32 {
 		w, x, y, z := q[0], q[1], q[2], q[3]
 		r = [3][3]float64{
 			{1 - 2*(y*y+z*z), 2 * (x*y - w*z), 2 * (x*z + w*y)},
@@ -130,8 +144,8 @@ func (s *softBodyShape) rotation(m [3][3]float64) [3][3]float64 {
 	return r
 }
 
-// project moves each particle the share f of the way to where the shape has it, and spreads what is left. Both keep the centre where it is.
-func (s *softBodyShape) project(pos [][3]float64, f float64) {
+// project moves each particle the piece's share of the way to where the shape has it, and spreads what is left. Particles of no invMass stay.
+func (s *softBodyShape) project(pos [][3]float64, invMass []float64) {
 	c := centreOf(pos, s.parts)
 	var m [3][3]float64
 	for k, i := range s.parts {
@@ -148,7 +162,13 @@ func (s *softBodyShape) project(pos [][3]float64, f float64) {
 			lin[a][b] = m[a][0]*s.inv[0][b] + m[a][1]*s.inv[1][b] + m[a][2]*s.inv[2][b]
 		}
 	}
-	r := s.rotation(lin)
+	// The rotation that fits the particles best, rather than the one nearest to lin, leaves a pull without a turning moment.
+	for a := range 3 {
+		for b := range 3 {
+			m[a][b] *= s.scale
+		}
+	}
+	r := s.rotation(m)
 	for a := range 3 {
 		for b := range 3 {
 			r[a][b] += (lin[a][b] - r[a][b]) * softBodyShapeGive
@@ -156,9 +176,9 @@ func (s *softBodyShape) project(pos [][3]float64, f float64) {
 	}
 	for k, i := range s.parts {
 		for a := range 3 {
-			target := c[a] + dot3(r[a], s.rest[k])
-			s.off[k][a] = (pos[i][a] - target) * (1 - f)
-			pos[i][a] = target
+			target := dot3(r[a], s.rest[k])
+			s.off[k][a] = (pos[i][a] - c[a] - target) * (1 - s.share)
+			s.at[k][a] = target + s.off[k][a]
 		}
 	}
 	for range softBodySpread {
@@ -176,9 +196,39 @@ func (s *softBodyShape) project(pos [][3]float64, f float64) {
 			}
 		}
 	}
+	w := s.spreadTurn(r)
 	for k, i := range s.parts {
+		if invMass[i] == 0 {
+			continue
+		}
+		back := cross3(w, s.at[k])
 		for a := range 3 {
-			pos[i][a] += s.off[k][a]
+			pos[i][a] = c[a] + dot3(r[a], s.rest[k]) + s.off[k][a] - back[a]
 		}
 	}
+}
+
+// spreadTurn returns the small rotation that spreading the differences to the shape r gave the piece, as an axis times an angle.
+func (s *softBodyShape) spreadTurn(r [3][3]float64) [3]float64 {
+	var moment [3]float64
+	var inertia [3][3]float64
+	for k, p := range s.at {
+		var d [3]float64
+		for a := range 3 {
+			d[a] = dot3(r[a], s.rest[k]) + s.off[k][a] - p[a]
+		}
+		n, l := cross3(p, d), dot3(p, p)
+		for a := range 3 {
+			moment[a] += n[a]
+			inertia[a][a] += l
+			for b := range 3 {
+				inertia[a][b] -= p[a] * p[b]
+			}
+		}
+	}
+	inv, ok := inverse3(inertia)
+	if !ok {
+		return [3]float64{}
+	}
+	return [3]float64{dot3(inv[0], moment), dot3(inv[1], moment), dot3(inv[2], moment)}
 }

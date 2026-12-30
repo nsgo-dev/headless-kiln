@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -333,13 +334,28 @@ func TestBakeSoftBodyJellyKeepsVolume(t *testing.T) {
 	if s := res.Stats; math.Abs(s.RestVolume-1) > 1e-6 || s.FinalVolume < 0.9 {
 		t.Errorf("a weak goal and mixed winding: the volume goes from %v to %v, want 1 to within a tenth of it", s.RestVolume, s.FinalVolume)
 	}
-	small := makeTestSoftCube(t, 4, 0.001, nil)
-	weak.Drop = 0.001
-	if res, err = BakeSoftBody(small, weak); err != nil {
+	// Small and thin bodies would fall flat within a solver step.
+	for _, size := range []float32{0.001, 0.01, 0.1} {
+		weak.Drop = float64(size)
+		if res, err = BakeSoftBody(makeTestSoftCube(t, 4, size, nil), weak); err != nil {
+			t.Fatal(err)
+		}
+		s, cube := res.Stats, math.Pow(float64(size), 3)
+		t.Logf("a cube %v m across: volume %.3f, %d substeps", size, s.FinalVolume/cube, s.Substeps)
+		if math.Abs(s.RestVolume/cube-1) > 1e-3 || s.FinalVolume < 0.9*cube || s.FinalVolume > 1.1*cube {
+			t.Errorf("a cube %v m across: the volume goes from %v to %v", size, s.RestVolume, s.FinalVolume)
+		}
+	}
+	slab := makeTestSoftCube(t, 4, 0.1, nil)
+	for i := range slab.Drawables[0].Parts[0].Mesh.Positions {
+		slab.Drawables[0].Parts[0].Mesh.Positions[i].Y *= 0.05
+	}
+	weak.Drop = 0.05
+	if res, err = BakeSoftBody(slab, weak); err != nil {
 		t.Fatal(err)
 	}
-	if s := res.Stats; s.RestVolume < 0.99e-9 || s.FinalVolume < 0.9*s.RestVolume {
-		t.Errorf("a cube 1 mm across: the volume goes from %v to %v", s.RestVolume, s.FinalVolume)
+	if s := res.Stats; s.FinalVolume < 0.9*s.RestVolume {
+		t.Errorf("a slab 5 mm thick: the volume goes from %v to %v", s.RestVolume, s.FinalVolume)
 	}
 
 	opts := DefaultSoftBodyOptions()
@@ -426,38 +442,130 @@ func TestSoftBodyShapeStaysSmooth(t *testing.T) {
 	}
 }
 
-// TestSoftBodyShapeFollowsTurns pulls a crushed, stretched and turned set of points back toward its shape and checks that it ends in shape, turned the same way, with its centre in place.
+// TestSoftBodyShapeFollowsTurns pulls crushed, stretched and turned points back toward their shape and checks that they end in shape with their centre in place. A box crushed along its axes also ends turned as it was; which way an uneven body ends depends on the way it takes there.
 func TestSoftBodyShapeFollowsTurns(t *testing.T) {
-	rest := [][3]float64{{0, 0, 0}, {2, 0, 0}, {0, 1, 0}, {0, 0, 3}, {2, 1, 3}}
-	parts := []int{0, 1, 2, 3, 4}
 	sin, cos := math.Sincos(2.5)
 	turn := func(p [3]float64) [3]float64 {
 		return [3]float64{cos*p[0] - sin*p[1] + 4, sin*p[0] + cos*p[1] - 1, p[2] + 7}
 	}
-	s := newSoftBodyShape(rest, parts, [][3]int{{0, 1, 2}, {2, 3, 4}})
-	pos := make([][3]float64, len(rest))
-	for i, p := range rest {
-		pos[i] = turn([3]float64{p[0] * 1.4, p[1] * 0.2, p[2]})
+	for _, body := range []struct {
+		name string
+		rest [][3]float64
+		tris [][3]int
+		even bool
+	}{
+		{"box", [][3]float64{{0, 0, 0}, {0, 0, 3}, {0, 1, 0}, {0, 1, 3}, {2, 0, 0}, {2, 0, 3}, {2, 1, 0}, {2, 1, 3}}, [][3]int{{0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5}, {0, 4, 5}, {0, 5, 1}, {2, 3, 7}, {2, 7, 6}, {0, 2, 6}, {0, 6, 4}, {1, 5, 7}, {1, 7, 3}}, true},
+		{"uneven", [][3]float64{{0, 0, 0}, {2, 0, 0}, {0, 1, 0}, {0, 0, 3}, {2, 1, 3}}, [][3]int{{0, 1, 2}, {2, 3, 4}}, false},
+	} {
+		n := len(body.rest)
+		parts, invMass, pos := make([]int, n), make([]float64, n), make([][3]float64, n)
+		for i, p := range body.rest {
+			parts[i], invMass[i], pos[i] = i, 1, turn([3]float64{p[0] * 1.4, p[1] * 0.2, p[2]})
+		}
+		s := newSoftBodyShape(body.rest, parts, body.tris)
+		s.share = 0.5
+		before := centreOf(pos, parts)
+		for range 200 {
+			s.project(pos, invMass)
+		}
+		if d := dist3(before, centreOf(pos, parts)); d > 1e-9 {
+			t.Errorf("%s: the centre moved by %v", body.name, d)
+		}
+		c, d := centreOf(pos, parts), turn(centreOf(body.rest, parts))
+		for i := range pos {
+			for j := range i {
+				if got, want := dist3(pos[i], pos[j]), dist3(body.rest[i], body.rest[j]); math.Abs(got-want) > 1e-6 {
+					t.Errorf("%s: points %d and %d end %v apart, want %v", body.name, i, j, got, want)
+				}
+			}
+			a, b := pos[i], turn(body.rest[i])
+			for k := range 3 {
+				if body.even && math.Abs(a[k]-c[k]-b[k]+d[k]) > 0.01 {
+					t.Errorf("%s: point %d ends at %v from the centre, want it turned to %v", body.name, i, a[k]-c[k], b[k]-d[k])
+				}
+			}
+		}
 	}
-	before := centreOf(pos, parts)
-	for range 200 {
-		s.project(pos, 0.5)
+}
+
+// TestSoftBodyShapeKeepsSpin spins a slab freely and unevenly: holding its shape must not speed it up, slow it down or push it along.
+func TestSoftBodyShapeKeepsSpin(t *testing.T) {
+	cube := makeTestSoftCube(t, 4, 1, nil)
+	mesh, err := extractClothBakeMesh(cube)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if d := dist3(before, centreOf(pos, parts)); d > 1e-9 {
+	rest := mesh.particleRest
+	n := len(rest)
+	parts, invMass, vel := make([]int, n), make([]float64, n), make([][3]float64, n)
+	for i := range rest {
+		rest[i][0] *= 2
+		rest[i][2] *= 0.5
+		parts[i], invMass[i] = i, 1
+		vel[i] = [3]float64{-2 * (rest[i][1] - 0.5), 2 * rest[i][0], 0.5 * rest[i][0]}
+	}
+	pos := slices.Clone(rest)
+	spin := func() [3]float64 {
+		c := centreOf(pos, parts)
+		var l [3]float64
+		for i, p := range pos {
+			m := cross3([3]float64{p[0] - c[0], p[1] - c[1], p[2] - c[2]}, vel[i])
+			for a := range 3 {
+				l[a] += m[a] / float64(n)
+			}
+		}
+		return l
+	}
+	s := newSoftBodyShape(rest, parts, mesh.particleTris)
+	s.share = 0.03
+	const h = 1.0 / 192
+	start, centre := spin(), centreOf(pos, parts)
+	for range 400 {
+		prev := slices.Clone(pos)
+		for i := range pos {
+			for a := range 3 {
+				pos[i][a] += vel[i][a] * h
+			}
+		}
+		s.project(pos, invMass)
+		for i := range pos {
+			for a := range 3 {
+				vel[i][a] = (pos[i][a] - prev[i][a]) / h
+			}
+		}
+	}
+	end := spin()
+	t.Logf("angular momentum %.3f -> %.3f", start, end)
+	if d, l := dist3(start, end), math.Sqrt(dot3(start, start)); d > 0.1*l {
+		t.Errorf("the angular momentum goes from %v to %v in 2 s", start, end)
+	}
+	if d := dist3(centre, centreOf(pos, parts)); d > 1e-9 {
 		t.Errorf("the centre moved by %v", d)
 	}
-	for i := range pos {
-		for j := range i {
-			if got, want := dist3(pos[i], pos[j]), dist3(rest[i], rest[j]); math.Abs(got-want) > 1e-6 {
-				t.Errorf("points %d and %d end %v apart, want %v", i, j, got, want)
-			}
-		}
-		a, b := pos[i], turn(rest[i])
-		c, d := centreOf(pos, parts), turn(centreOf(rest, parts))
-		for k := range 3 {
-			if math.Abs(a[k]-c[k]-b[k]+d[k]) > 0.01 {
-				t.Fatalf("point %d ends at %v from the centre, want it turned to %v", i, a[k]-c[k], b[k]-d[k])
-			}
-		}
+}
+
+// TestBakeSoftBodyHeldBodyKeepsPins hangs a cube by points pinned to a goal of no stiffness, so that it holds its own shape: the pins stay where they are.
+func TestBakeSoftBodyHeldBodyKeepsPins(t *testing.T) {
+	opts := DefaultSoftBodyOptions()
+	opts.GoalGradient, opts.GoalStiffness = "+y", 0
+	opts.GroundMode = SoftBodyGroundNone
+	res, err := BakeSoftBody(makeTestSoftCube(t, 4, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Stats
+	t.Logf("%d pinned, bounds %v to %v, volume %.3f", s.PinnedParticles, s.BoundsMin, s.BoundsMax, s.FinalVolume)
+	if s.PinnedParticles != 25 || s.FinalVolume < 0.9 || s.FinalVolume > 1.1 {
+		t.Errorf("%d pinned, volume %v, want 25 and 1 to within a tenth", s.PinnedParticles, s.FinalVolume)
+	}
+	if s.BoundsMin[1] < -0.3 {
+		t.Errorf("the cube hangs %v m below where it was", -s.BoundsMin[1])
+	}
+	glb, err := BakeSoftBody(makeTestSoftCube(t, 4, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(glb.GLB, res.GLB) {
+		t.Error("two runs differ")
 	}
 }

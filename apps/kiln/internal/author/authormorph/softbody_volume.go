@@ -14,6 +14,8 @@ type softBodyVolume struct {
 	rest  float64 // signed, negative when the triangles wind inward
 	parts []int
 	grads [][3]float64 // by particle, zero between solves
+	// size is the piece's largest extent at rest, and thickness its volume over half its surface: that of a slab.
+	size, thickness float64
 }
 
 // softBodyVolumes returns the closed pieces of the mesh, joined by shared particles, that enclose a volume at rest.
@@ -96,6 +98,14 @@ func softBodyVolumes(rest [][3]float64, tris [][3]int) []*softBodyVolume {
 			}
 		}
 		v.rest = v.volume(rest)
+		v.size = max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
+		area := 0.0
+		for _, t := range v.tris {
+			a, b, c := rest[t[0]], rest[t[1]], rest[t[2]]
+			n := cross3([3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, [3]float64{c[0] - a[0], c[1] - a[1], c[2] - a[2]})
+			area += math.Sqrt(dot3(n, n)) / 2
+		}
+		v.thickness = 2 * math.Abs(v.rest) / area
 		if size := dist3(lo, hi); math.Abs(v.rest) > 1e-6*size*size*size {
 			kept = append(kept, v)
 		}

@@ -63,7 +63,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&o.Clip, "clip", "", "embedded animation `clip`, a name or 0-based index, the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal)")
 	fs.IntVar(&o.Frames, "frames", 0, fmt.Sprintf("baked `frames` (0 covers the clip, or %d for a static model; max %d)", authormorph.DefaultSoftBodyStaticFrames, authormorph.MaxClothBakeFrames))
 	fs.IntVar(&o.FPS, "fps", o.FPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", authormorph.MinClothBakeFPS, authormorph.MaxClothBakeFPS))
-	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("fixed solver `steps` per frame (1-%d)", authormorph.MaxSoftBodySubsteps))
+	fs.IntVar(&o.Substeps, "substeps", o.Substeps, fmt.Sprintf("solver `steps` per frame (1-%d); a small or thin closed mesh that holds its own volume takes more where it needs them", authormorph.MaxSoftBodySubsteps))
 	fs.Float64Var(&o.Goal, "goal", o.Goal, "uniform goal `weight` in [0, 1]; 1 follows the input exactly, 0 is free, and a closed mesh holds its volume by itself where the goal is too weak to")
 	fs.Float64Var(&o.GoalMin, "goal-min", o.GoalMin, "goal `weight` that a painted or gradient weight of 0 maps to")
 	fs.Float64Var(&o.GoalMax, "goal-max", o.GoalMax, "goal `weight` that a painted or gradient weight of 1 maps to")
