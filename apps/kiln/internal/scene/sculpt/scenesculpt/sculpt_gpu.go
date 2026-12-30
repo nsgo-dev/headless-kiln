@@ -109,7 +109,11 @@ func (c *CompiledDetail) PackGPU(recs []uint32, normals bool, region func(*Compi
 		if l.flow == flowTube {
 			d = [3]uint32{segBase, segCount, 0}
 		}
-		if kind != 1 && (far+Norm3(l.Fdir)+l.fr)*l.inv*math.Pow(lac, float64(l.Octaves-1)) > sculptGPUMaxCells {
+		reach := far
+		if l.flow == flowToward {
+			reach += Norm3(l.Fdir) + l.fr
+		}
+		if kind != 1 && reach*l.inv*math.Pow(lac, float64(l.Octaves-1)) > sculptGPUMaxCells {
 			return recs, 0, false
 		}
 		reg := uint32(0)
