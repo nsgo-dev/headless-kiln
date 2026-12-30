@@ -1,0 +1,14 @@
+version: 1
+name: stone
+size: 512
+color: '#ffffff'
+roughness: 0.92
+metallic: 1
+bump: 1.6
+occlusion: 0.6
+layers:
+  - {name: patches, pattern: fbm, period: 4, octaves: 5, levels: [0.28, 0.72], height: 0.35, color: ['#b3afa8', '#ffffff'], blend: multiply, opacity: 0.4, roughness: [1, 0.86]}
+  - {name: rough, pattern: fbm, period: 22, octaves: 5, levels: [0.25, 0.75], height: 0.6, color: ['#c0bdb8', '#ffffff'], blend: multiply, opacity: 0.55}
+  - {name: pits, pattern: voronoi, period: 34, output: f1, levels: [0.02, 0.3], invert: true, mask: patches, height: -0.45, color: '#7f7a73', blend: multiply, opacity: 0.55}
+  - {name: warp, pattern: fbm, period: 7, octaves: 3}
+  - {name: cracks, pattern: voronoi, period: 3, output: edge, warp: warp, warpAmount: 1.1, levels: [0, 0.035], invert: true, mask: patches, height: -0.8, color: '#6a655f', opacity: 0.6}

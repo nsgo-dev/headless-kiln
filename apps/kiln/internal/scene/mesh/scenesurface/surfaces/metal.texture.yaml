@@ -1,0 +1,13 @@
+version: 1
+name: metal
+size: 512
+color: '#ffffff'
+roughness: 0.8
+metallic: 1
+bump: 0.7
+occlusion: 0.2
+layers:
+  - {name: cast, pattern: fbm, period: 6, octaves: 5, levels: [0.25, 0.75], color: ['#cfcfd2', '#ffffff'], blend: multiply, opacity: 0.8, roughness: [1, 0.66]}
+  - {name: fine, pattern: noise, period: 72, height: 0.18, color: ['#e2e2e4', '#ffffff'], blend: multiply, opacity: 0.5}
+  - {name: smudge, pattern: fbm, period: 3, octaves: 4, levels: [0.5, 0.75], roughness: 0.96, color: '#b9b4ae', blend: multiply, opacity: 0.45}
+  - {name: scuffs, pattern: scratches, period: 5, count: 3, length: 0.6, width: 0.006, jitter: 1, height: -0.25, color: '#ffffff', roughness: 0.6, opacity: 0.35}

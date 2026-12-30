@@ -137,7 +137,14 @@ func Run(a *cliassemble2.App, args []string) int {
 	if err != nil {
 		return clikit.FailUnknown(append([]string{clikit.GenCommand}, args...), err, *a.KitIO())
 	}
-	return clikit.Exec(clikit.AsGenerator(g.Command.Kit(a), g.Family, g.Kind), rest, *a.KitIO())
+	code := clikit.Exec(clikit.AsGenerator(g.Command.Kit(a), g.Family, g.Kind), rest, *a.KitIO())
+	if code == 0 && g.Family == "mesh" && !slices.ContainsFunc(rest, func(arg string) bool {
+		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		return strings.HasPrefix(arg, "-") && slices.Contains([]string{"json", "h", "help"}, name)
+	}) {
+		fmt.Fprintln(a.Stderr, "Its materials are flat colours; kiln texture -auto <model.glb> -o <textured.glb> gives them wood grain, metal, stone, cloth and other detail to match.")
+	}
+	return code
 }
 
 // Resolve finds the generator args name, a family then a kind, and returns it with the arguments after its kind; the error says what is wrong when args name none.

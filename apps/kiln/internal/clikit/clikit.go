@@ -163,6 +163,7 @@ func Exec(c *Command, rest []string, streams IO) int {
 	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
 	fullUsage := fs.Usage
 	fs.Usage = func() {}
+	rest = splitFlagWords(fs, rest)
 	positional, err := ParseInterspersed(fs, rest)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -208,6 +209,23 @@ func Exec(c *Command, rest []string, streams IO) int {
 		return ExitFailed
 	}
 	return ExitOK
+}
+
+// splitFlagWords splits each argument that starts with one of fs's flags and a space, such as "-size 640x480 -msaa 4", into its words, as most shells do with an unquoted variable but zsh does not. No flag's name has a space in it, so the argument could only fail.
+func splitFlagWords(fs *flag.FlagSet, args []string) []string {
+	out := make([]string, 0, len(args))
+	for i, arg := range args {
+		if arg == "--" {
+			return append(out, args[i:]...)
+		}
+		words := strings.Fields(arg)
+		if len(words) > 1 && strings.HasPrefix(arg, "-") && fs.Lookup(strings.TrimPrefix(strings.TrimPrefix(words[0], "-"), "-")) != nil {
+			out = append(out, words...)
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out
 }
 
 // inputFiles lists what a failed command may have read: its positional arguments and the values of the flags that were set, except outputs (-o, flags whose name ends in out or output and those that write a file), each comma-separated part of a value too. They are only candidates; lfsguard.Find stats each and reads none larger than a pointer.

@@ -1,0 +1,136 @@
+package clitests14
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+)
+
+const autoCAD = `version: 1
+materials:
+  oak: {color: '#7a5230', roughness: 0.7}
+  iron: {color: '#555a60', metallic: 1, roughness: 0.5}
+  window_glass: {color: '#88aacc', roughness: 0.05}
+parts:
+  - {name: board, primitive: box, size: [0.2, 1, 0.03], pos: [0, 0.5, 0], material: oak}
+  - {name: band, primitive: box, size: [0.22, 0.05, 0.05], pos: [0, 0.8, 0], material: iron}
+  - {name: pane, primitive: box, size: [0.1, 0.1, 0.01], pos: [0.3, 0.5, 0], material: window_glass}
+`
+
+func TestTextureAuto(t *testing.T) {
+	dir := t.TempDir()
+	src, flat, out := filepath.Join(dir, "m.cad.yaml"), filepath.Join(dir, "m.glb"), filepath.Join(dir, "t.glb")
+	if err := os.WriteFile(src, []byte(autoCAD), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, errOut := clitest3.RunCLIForTest(t, "cad", src, "-o", flat); c != 0 {
+		t.Fatal(errOut)
+	}
+	run := func(to string) climesh.TextureResult {
+		t.Helper()
+		c, stdout, errOut := clitest3.RunCLIForTest(t, "texture", "-auto", flat, "-size", "128", "-o", to, "-json")
+		if c != 0 {
+			t.Fatal(stdout, errOut)
+		}
+		var res climesh.TextureResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := run(out)
+	got := map[string]string{}
+	for _, s := range res.Surfaces {
+		got[s.Material] = string(s.Surface)
+	}
+	if got["oak"] != "wood" || got["iron"] != "metal" || got["window_glass"] != "plain" || res.Size != 128 {
+		t.Errorf("surfaces %v at %d texels, want oak wood, iron metal and window_glass plain at 128", got, res.Size)
+	}
+
+	color := func(path string) map[string][4]float32 {
+		sc, ds, _, err := clibakemaps.LoadBakeInput(path)
+		if err != nil || len(ds) > 0 {
+			t.Fatal(err, ds)
+		}
+		m := map[string][4]float32{}
+		for _, d := range sc.Built.Drawables {
+			for i := range d.Parts {
+				p := &d.Parts[i]
+				mat := &p.Material
+				name := mat.Name
+				if name == "" {
+					name = p.SourceMaterialName()
+				}
+				textured := mat.BaseColorTexture != nil && mat.NormalTexture != nil && mat.MetallicRoughnessTexture != nil
+				if path == out && textured == (name == "window_glass") {
+					t.Errorf("%s: textured %v", name, textured)
+				}
+				if textured && len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+					t.Errorf("%s has no UVs", name)
+				}
+				m[name] = [4]float32{mat.BaseColor.X, mat.BaseColor.Y, mat.BaseColor.Z, mat.Metallic}
+			}
+		}
+		return m
+	}
+	before, after := color(flat), color(out)
+	for name, b := range before {
+		a := after[name]
+		if a[3] != b[3] {
+			t.Errorf("%s: metallic factor %v, want %v kept", name, a[3], b[3])
+		}
+		// The factor makes up for the tile's mean, so it is brighter and keeps its hue.
+		if a[0] < b[0]*0.999 || a[0] > b[0]*3 || math.Abs(float64(a[0]*b[2]-a[2]*b[0])) > 1e-4 {
+			t.Errorf("%s: base colour factor %v from %v", name, a, b)
+		}
+	}
+
+	again := filepath.Join(dir, "again.glb")
+	run(again)
+	x, _ := os.ReadFile(out)
+	y, _ := os.ReadFile(again)
+	if len(x) == 0 || !bytes.Equal(x, y) {
+		t.Error("two runs of -auto wrote different files")
+	}
+	// A model that has its textures already keeps them.
+	c, stdout, errOut := clitest3.RunCLIForTest(t, "texture", "-auto", out, "-o", again)
+	if c != 0 || strings.Contains(stdout, "wood") {
+		t.Errorf("a textured model was textured again: %d %s%s", c, stdout, errOut)
+	}
+
+	for _, args := range [][]string{
+		{"-auto"},
+		{"-auto", flat, "-preset", "wood"},
+		{"-auto", flat, "-size", "128x64"},
+		{"-auto", flat, "-tile-size", "0"},
+		{"-auto", flat, "-o", filepath.Join(dir, "maps")},
+	} {
+		if c, _, _ := clitest3.RunCLIForTest(t, append([]string{"texture"}, args...)...); c != 2 {
+			t.Errorf("texture %v exits %d, want 2", args[1:], c)
+		}
+	}
+}
+
+// TestUnsplitWords checks a command whose words the shell handed over as one argument.
+func TestUnsplitWords(t *testing.T) {
+	c, stdout, errOut := clitest3.RunCLIForTest(t, "clip quadruped", "-h")
+	if c != 0 || !strings.Contains(stdout+errOut, "kiln clip") {
+		t.Errorf(`kiln "clip quadruped" -h exits %d: %s%s`, c, stdout, errOut)
+	}
+	for _, args := range [][]string{{"gen", "mesh barrel", "-h"}, {"gen mesh barrel", "-h"}, {"gen mesh", "barrel", "-h"}} {
+		if c, stdout, errOut := clitest3.RunCLIForTest(t, args...); c != 0 || !strings.Contains(stdout+errOut, "kiln gen mesh barrel") {
+			t.Errorf("kiln %q exits %d: %s%s", args, c, stdout, errOut)
+		}
+	}
+	if c, _, errOut := clitest3.RunCLIForTest(t, "no such", "-h"); c != 2 || !strings.Contains(errOut, `unknown command "no such"`) {
+		t.Errorf(`kiln "no such" exits %d: %s`, c, errOut)
+	}
+}

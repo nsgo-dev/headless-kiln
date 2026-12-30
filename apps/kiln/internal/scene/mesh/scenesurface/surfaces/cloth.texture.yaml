@@ -1,0 +1,11 @@
+version: 1
+name: cloth
+size: 512
+color: '#ffffff'
+roughness: 0.95
+metallic: 1
+bump: 0.9
+occlusion: 0.4
+layers:
+  - {name: threads, pattern: weave, period: 96, height: 0.7, color: ['#b8b8b8', '#ffffff'], blend: multiply, opacity: 0.8}
+  - {name: wear, pattern: fbm, period: 5, octaves: 4, levels: [0.3, 0.7], color: ['#cfccc8', '#ffffff'], blend: multiply, opacity: 0.25, roughness: [1, 0.9]}

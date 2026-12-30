@@ -1,0 +1,137 @@
+package scenesurface
+
+import (
+	"math"
+	"strings"
+	"unicode"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// Surface names the substance a material stands for, which picks the maps Dress gives it.
+type Surface string
+
+const (
+	Wood    Surface = "wood"
+	Metal   Surface = "metal"
+	Stone   Surface = "stone"
+	Cloth   Surface = "cloth"
+	Leather Surface = "leather"
+	Rope    Surface = "rope"
+	Foliage Surface = "foliage"
+	Paint   Surface = "paint"
+	// Plain is a material that keeps its flat colour: glass, light, liquid, skin and what a tile would only dirty.
+	Plain Surface = "plain"
+)
+
+// surfaceWords are the words of a material's name that tell its surface.
+var surfaceWords = map[Surface]string{
+	Plain:   "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
+	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk bark branch wicker driftwood plywood parquet crate barrel stave staves piling",
+	Metal:   "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
+	Stone:   "stone rock granite marble limestone sandstone slate basalt cobble cobblestone concrete cement mortar masonry brick bricks plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt sand dirt mud soil earth ground bone ivory moss",
+	Cloth:   "cloth fabric velvet canvas linen silk wool cotton denim felt burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
+	Leather: "leather hide rawhide suede strap straps saddle holster",
+	Rope:    "rope ropes twine cord cordage rigging hemp straw thatch",
+	Foliage: "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
+	Paint:   "paint painted plastic rubber ceramic porcelain enamel lacquer vinyl tire tyre tread resin fiberglass hull",
+}
+
+var wordSurface = func() map[string]Surface {
+	m := map[string]Surface{}
+	for s, words := range surfaceWords {
+		for w := range strings.FieldsSeq(words) {
+			m[w] = s
+		}
+	}
+	return m
+}()
+
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
+func Classify(m *scenemodel.Material) Surface {
+	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
+		return Plain
+	}
+	words := strings.FieldsFunc(splitCamel(m.Name), func(r rune) bool { return !unicode.IsLetter(r) })
+	for i := len(words) - 1; i >= 0; i-- {
+		s, ok := wordSurface[strings.ToLower(words[i])]
+		if !ok {
+			continue
+		}
+		if s != Metal && s != Plain && m.Metallic >= 0.6 {
+			return Metal
+		}
+		return s
+	}
+	switch {
+	case m.Metallic >= 0.5:
+		return Metal
+	case m.Roughness >= 0.6 && brown(m):
+		return Wood
+	case m.Roughness >= 0.75 && grey(m):
+		return Stone
+	case m.Roughness >= 0.6 && green(m):
+		return Foliage
+	}
+	return Paint
+}
+
+// splitCamel puts a space before each capital that follows a small letter.
+func splitCamel(s string) string {
+	var b strings.Builder
+	var prev rune
+	for _, r := range s {
+		if unicode.IsUpper(r) && unicode.IsLower(prev) {
+			b.WriteByte(' ')
+		}
+		b.WriteRune(r)
+		prev = r
+	}
+	return b.String()
+}
+
+// hsv returns the sRGB hue in degrees, saturation and value of m's linear base colour.
+func hsv(m *scenemodel.Material) (h, s, v float64) {
+	r, g, b := toSRGB(float64(m.BaseColor.X)), toSRGB(float64(m.BaseColor.Y)), toSRGB(float64(m.BaseColor.Z))
+	v = max(r, g, b)
+	d := v - min(r, g, b)
+	if d <= 0 || v <= 0 {
+		return 0, 0, v
+	}
+	switch v {
+	case r:
+		h = math.Mod((g-b)/d, 6)
+	case g:
+		h = (b-r)/d + 2
+	default:
+		h = (r-g)/d + 4
+	}
+	if h *= 60; h < 0 {
+		h += 360
+	}
+	return h, d / v, v
+}
+
+func toSRGB(c float64) float64 {
+	c = min(max(c, 0), 1)
+	if c <= 0.0031308 {
+		return 12.92 * c
+	}
+	return 1.055*math.Pow(c, 1/2.4) - 0.055
+}
+
+func brown(m *scenemodel.Material) bool {
+	h, s, v := hsv(m)
+	return h >= 14 && h <= 42 && s >= 0.3 && s <= 0.8 && v >= 0.15 && v <= 0.8
+}
+
+func green(m *scenemodel.Material) bool {
+	h, s, v := hsv(m)
+	return h >= 70 && h <= 150 && s >= 0.3 && v >= 0.15 && v <= 0.8
+}
+
+func grey(m *scenemodel.Material) bool {
+	_, s, v := hsv(m)
+	return s <= 0.18 && v >= 0.2 && v <= 0.85
+}

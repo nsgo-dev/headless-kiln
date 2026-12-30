@@ -2359,7 +2359,7 @@ primitives:
     color: '#f0e0d0'
 ```
 
-- A paint takes any shape, with `rot`, `mirror` and a tube's points as usual, and must set `color` or `material` (or both). It may set `colorBlend` and `bone`; `k` and `group` are errors, since it moves no surface and folds into no group.
+- A paint takes any shape, with `rot`, `mirror` and a tube's points as usual, and must set `color` or `material` (or both). It may set `colorBlend`, `bone` and `group`; `k` is an error, since it moves no surface. A `group` only gives it the group's `frame`: it folds into no group and colours whatever surface its shape reaches, and a group with a `deform`, which would move the surface away from it, is an error.
 - Its colour is all of it where its shape is at least half its `colorBlend` inside, none where it is at least that far outside, and a smooth ramp between, half where the shape's surface crosses the sculpt's. Its `colorBlend` defaults to the document's, then 0, which paints exactly the surface inside the shape.
 - Paints apply in file order like any other primitive: a later paint covers an earlier one, and a union after a paint colours the surface it owns as usual.
 - A paint with a `material` splits the mesh like any other primitive, each triangle going to the material that owns most of its centre.

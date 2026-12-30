@@ -2046,7 +2046,7 @@ kiln cad [flags] <file.cad.yaml>
 | --- | --- | --- |
 | `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 uses 8% of the diagonal for -vertex-ao or 15% for -bake-ao) |
 | `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for -bake-ao (1..256) |
-| `-ao-size texels` | `512` | baked crevice occlusion texture size in texels per side, a power of two from 64 to 4096 (needs -bake-ao) |
+| `-ao-size texels` | `512` | baked crevice occlusion texture size in texels per side of the largest part, a power of two from 64 to 4096; smaller parts get smaller ones (needs -bake-ao) |
 | `-ao-strength strength` | `1` | glTF occlusionTexture strength in \[0, 1\] for -bake-ao |
 | `-ao-triangles N` |  | refine vertex occlusion up to N total GLB triangles without smoothing the shape (0 off) |
 | `-bake-ao` |  | bake geometric crevice ambient occlusion per part into each .glb material's occlusion/ORM texture |

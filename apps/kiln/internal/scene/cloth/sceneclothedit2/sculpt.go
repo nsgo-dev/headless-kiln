@@ -276,7 +276,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		paint := op == "paint"
 		if paint {
-			// A paint primitive never enters the distance fold, so it has no blend radius and cannot join a group's fold, and it exists only to colour, so it must say with what.
+			// A paint primitive never enters the distance fold, so it has no blend radius and joins no group's fold, its group giving it only a frame, and it exists only to colour, so it must say with what.
 			switch {
 			case p.K != nil:
 				return nil, scenesculpt.SculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
@@ -286,8 +286,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, scenesculpt.SculptFieldErrFix(field("sharpWith"), "drop sharpWith", "a paint primitive never joins the surface, so it has no seam to sharpen")
 			case len(p.Detail) > 0:
 				return nil, scenesculpt.SculptFieldErrFix(field("detail"), "drop detail, or put it on the primitives whose surface it should move", "a paint primitive does not change the surface, so it has no detail")
-			case strings.TrimSpace(p.Group) != "":
-				return nil, scenesculpt.SculptFieldErrFix(field("group"), "drop group: a paint colours whatever surface its shape reaches, whichever primitives made it", "a paint primitive does not change the surface, so it cannot join a blend group's fold")
 			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil):
 				return nil, scenesculpt.SculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
 			}
@@ -319,7 +317,15 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if !ok {
 				return nil, scenesculpt.SculptFieldErr(field("group"), "unknown group %q (declare it under groups)", p.Group)
 			}
-			cp.Group = int32(g)
+			if paint && len(doc.Groups[g].Deform) > 0 {
+				return nil, scenesculpt.SculptFieldErrFix(field("group"), "drop group and place the paint on the deformed surface", "group %q has a deform, which moves its members' surface but not a paint", name)
+			}
+			if !paint {
+				cp.Group = int32(g)
+			}
+		}
+		if cp.Group >= 0 {
+			g := int(cp.Group)
 			grp := &groups[g]
 			if len(grp.Members) == 0 {
 				if op != "union" {

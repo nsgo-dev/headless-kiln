@@ -29,7 +29,7 @@ const (
 // CADBakeAOOptions configures BakeCADAO, which bakes raytraced geometric crevice ambient occlusion
 // onto each part's non-overlapping UV atlas and composites it into the part's occlusion or ORM texture.
 type CADBakeAOOptions struct {
-	// Size is the baked crevice AO texture width and height in texels (power of two in 64..MaxTextureSize; 0 uses 512).
+	// Size is the baked crevice AO texture width and height in texels of the part with the largest surface (power of two in 64..MaxTextureSize; 0 uses 512). A smaller part gets the power of two, 64 or more, that keeps about the same texels per metre.
 	Size int
 	// Samples is the deterministic cosine-weighted hemisphere ray count per texel (1..256; 0 uses 32).
 	Samples int
@@ -148,10 +148,19 @@ func BakeCADAO(ctx context.Context, b *scenemodel.Built, opts CADBakeAOOptions) 
 		minAO        = 1.0
 	)
 
+	areas := make([]float64, len(parts))
+	largest := 0.0
+	for i, pp := range parts {
+		areas[i] = partArea(pp)
+		largest = max(largest, areas[i])
+	}
+
+	fullSize := size
 	for partIdx, pp := range parts {
 		if err := ctx.Err(); err != nil {
 			return CADBakeAOResult{}, err
 		}
+		size := partAOSize(fullSize, areas[partIdx], largest)
 		meshes := []render3d.Mesh{pp.P.Mesh}
 		owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
 
@@ -305,6 +314,32 @@ func BakeCADAO(ctx context.Context, b *scenemodel.Built, opts CADBakeAOOptions) 
 		Parts:    len(parts),
 		Device:   tracer.Device,
 	}, nil
+}
+
+// partAOSize is the side of the occlusion map of a part of the given area, full for the largest part and at least 64.
+func partAOSize(full int, area, largest float64) int {
+	size := full
+	// Halving the side quarters the texels.
+	for size > 64 && area*4 <= largest*float64(size)/float64(full)*float64(size)/float64(full) {
+		size /= 2
+	}
+	return size
+}
+
+// partArea is the world-space surface area of pp in square metres.
+func partArea(pp ProjectPart) float64 {
+	idx := func(i int) int { return i }
+	n := len(pp.Pos)
+	if len(pp.P.Mesh.Indices) > 0 {
+		idx = func(i int) int { return int(pp.P.Mesh.Indices[i]) }
+		n = len(pp.P.Mesh.Indices)
+	}
+	sum := 0.0
+	for i := 0; i+2 < n; i += 3 {
+		a, b, c := pp.Pos[idx(i)], pp.Pos[idx(i+1)], pp.Pos[idx(i+2)]
+		sum += scenesculpt.Norm3(scenecore3.Cross3(scenecore3.Sub3(b, a), scenecore3.Sub3(c, a))) / 2
+	}
+	return sum
 }
 
 func clampBary3(bw [3]float64) [3]float64 {

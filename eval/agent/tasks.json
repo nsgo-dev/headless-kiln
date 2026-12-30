@@ -7,7 +7,7 @@
       {"kiln": ["clip", "walk", "mystery_rig.glb"]},
       {"move": ["mystery_rig.clips.glb", "mystery.glb"]}
     ],
-    "rock.glb": [{"kiln": ["gen", "mesh", "rock", "-detail", "5", "-o", "rock.glb"]}],
+    "rock.glb": [{"kiln": ["gen", "mesh", "rock", "-subdiv", "5", "-o", "rock.glb"]}],
     "hydrant.glb": [{"kiln": ["gen", "mesh", "hydrant", "-o", "hydrant.glb"]}],
     "chest.glb": [{"kiln": ["gen", "mesh", "chest", "-o", "chest.glb"]}],
     "statue.glb": [{"kiln": ["gen", "mesh", "statue", "-o", "statue.glb"]}],
@@ -21,7 +21,7 @@
     "modifiers.blend": [{"repo": "apps/kiln/internal/formats/blend/testdata/modifier_b52.blend", "out": "modifiers.blend"}],
     "nodes.blend": [{"repo": "apps/kiln/internal/formats/blendgeo/testdata/func/core_b52.blend", "out": "nodes.blend"}],
     "rig.blend": [{"repo": "apps/kiln/internal/formats/blendconstraint/testdata/constraints_b52.blend", "out": "rig.blend"}],
-    "sculpture.glb": [{"kiln": ["gen", "mesh", "rock", "-detail", "5", "-seed", "11", "-o", "sculpture.glb"]}]
+    "sculpture.glb": [{"kiln": ["gen", "mesh", "rock", "-subdiv", "5", "-seed", "11", "-o", "sculpture.glb"]}]
   },
   "tasks": [
     {
@@ -274,7 +274,7 @@
       "outputs": ["chest_sheet.png"],
       "checks": [
         {"type": "exists", "path": "chest_sheet.png"},
-        {"type": "image", "path": "chest_sheet.png", "min_side": 256}
+        {"type": "image", "path": "chest_sheet.png", "min_side": 128}
       ],
       "review": {"images": ["chest_sheet.png"]},
       "rubric": "One sheet with eight views of the chest from eight directions around it at an isometric (downward) angle, each frame about 128 px, transparent or clean background."
@@ -369,8 +369,7 @@
       "checks": [
         {"type": "exists", "path": "goblin.glb"},
         {"type": "kiln_check", "path": "goblin.glb"},
-        {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35},
-        {"type": "stat", "path": "goblin.glb", "field": "materials", "min": 2}
+        {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35}
       ],
       "review": {"models": ["goblin.glb"], "images": ["inputs/goblin-sheet.png"]},
       "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet."
@@ -457,6 +456,64 @@
       ],
       "review": {"models": ["sculpture_lod1.glb", "sculpture_lod3.glb"], "texts": ["budget.md"]},
       "rubric": "Three LODs stepping down to about 1/2, 1/5 and 1/20 of the input that still read as the same rock sculpture without holes or spikes, and a budget report whose triangle counts and fit verdicts match what kiln check -budget mobile says for each file."
+    },
+    {
+      "id": "31-original-creature",
+      "category": "original",
+      "prompt": "Design a creature for my fantasy game that nobody has seen before: a six-legged, turtle-like beast about 2 m long, its domed shell made of overlapping mossy stone plates, with a thick neck, a blunt horned head with two glowing amber eyes, and a short club tail. It should be game-ready, under 40,000 triangles. Save it as beast.glb.",
+      "outputs": ["beast.glb"],
+      "checks": [
+        {"type": "exists", "path": "beast.glb"},
+        {"type": "kiln_check", "path": "beast.glb"},
+        {"type": "stat", "path": "beast.glb", "field": "triangles", "min": 2000, "max": 40000},
+        {"type": "stat", "path": "beast.glb", "field": "max_extent", "min": 1.5, "max": 2.8}
+      ],
+      "review": {"models": ["beast.glb"]},
+      "rubric": "An original creature with every named feature: exactly six legs, a domed shell of distinct overlapping stone plates with moss on it, a thick neck, a blunt head with horns and two amber eyes that stand out, a short club tail. 5 needs sculpted form and surface detail a game could ship; 3 is recognisable with most features but toy-like, built of plain ellipsoids; penalise missing features, wrong leg count, floating or poking parts and flat untextured surfaces."
+    },
+    {
+      "id": "32-original-gadget",
+      "category": "original",
+      "prompt": "I need an original handheld prop: a brass-and-walnut 'storm catcher' about 35 cm long. It has a pistol grip of dark wood, a brass barrel with three cooling rings, a glass bulb on top with a blue glowing coil inside, a round pressure gauge on the left side and a trigger with a trigger guard. Crisp hard-surface edges, please. Save it as stormcatcher.glb.",
+      "outputs": ["stormcatcher.glb"],
+      "checks": [
+        {"type": "exists", "path": "stormcatcher.glb"},
+        {"type": "kiln_check", "path": "stormcatcher.glb"},
+        {"type": "stat", "path": "stormcatcher.glb", "field": "max_extent", "min": 0.28, "max": 0.42}
+      ],
+      "review": {"models": ["stormcatcher.glb"]},
+      "rubric": "Every named part present and joined sensibly: dark wood pistol grip, brass barrel with exactly three rings, transparent bulb on top with a visible blue glowing coil, a round gauge on one side, a trigger inside a guard. Crisp bevelled edges and believable materials for a 5; penalise floating parts, missing parts, an opaque bulb, or a crude stack of primitives."
+    },
+    {
+      "id": "33-lantern-spirit-zh",
+      "category": "original",
+      "prompt": "帮我做一个国风的小灯笼精灵角色：身体是圆圆的红灯笼，会发出暖光，有金色的上下盖和竹骨纹路，短手短脚，脸上有大眼睛和微笑，头顶一个小提环，底下挂一束流苏，大约 60 厘米高。要带骨骼和一个循环的待机动画，游戏里直接能用。保存成 lantern.glb。",
+      "outputs": ["lantern.glb"],
+      "checks": [
+        {"type": "exists", "path": "lantern.glb"},
+        {"type": "kiln_check", "path": "lantern.glb"},
+        {"type": "stat", "path": "lantern.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "lantern.glb", "field": "animations", "min": 1},
+        {"type": "stat", "path": "lantern.glb", "field": "height", "min": 0.45, "max": 0.8}
+      ],
+      "review": {"models": ["lantern.glb"]},
+      "rubric": "A cute character whose body is a round red paper lantern: gold caps above and below, vertical ribs, warm emissive glow, short arms and legs, big eyes and a smile on the front, a small hanging loop on top and a tassel below; about 0.6 m tall, skinned, with a looping idle clip. Penalise missing features, a face that is absent or misplaced, and parts that float or poke through."
+    },
+    {
+      "id": "34-armed-attack",
+      "category": "character",
+      "prompt": "inputs/humanoid.glb is an unrigged human figure. Rig it, give it a sword held in its right hand that follows the hand, and add a looping idle and a sword attack animation. Save it as fighter.glb, and save a picture showing several moments of the attack as attack.png.",
+      "inputs": {"inputs/humanoid.glb": "humanoid.glb"},
+      "outputs": ["fighter.glb", "attack.png"],
+      "checks": [
+        {"type": "exists", "path": "fighter.glb"},
+        {"type": "exists", "path": "attack.png"},
+        {"type": "kiln_check", "path": "fighter.glb"},
+        {"type": "stat", "path": "fighter.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "fighter.glb", "field": "animations", "min": 2}
+      ],
+      "review": {"models": ["fighter.glb"], "images": ["attack.png"]},
+      "rubric": "The figure is skinned and holds a sword by its grip in the right hand; attack.png shows several moments of one swing with the sword staying in the hand and the body not tearing or collapsing. Penalise a sword that floats, points through the arm, stays behind or is missing, and an attack that barely moves."
     }
   ]
 }

@@ -332,8 +332,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				}
 				var res lightbake.UnwrapResult
 				var err error
-				tiled := opts.UVTrim != nil || opts.UVTile[0] > 0 && opts.UVTile[1] > 0
-				if opts.UVTrim != nil {
+				tiled := opts.UVProject != nil || opts.UVTrim != nil || opts.UVTile[0] > 0 && opts.UVTile[1] > 0
+				if opts.UVProject != nil {
+					var ok bool
+					if res, ok = opts.UVProject(p, src, srcWM); !ok {
+						continue
+					}
+				} else if opts.UVTrim != nil {
 					res = scenelod.TrimProjectUV(src, srcWM, *opts.UVTrim)
 				} else if tiled {
 					res = scenelod.TileProjectUV(src, srcWM, opts.UVTile)

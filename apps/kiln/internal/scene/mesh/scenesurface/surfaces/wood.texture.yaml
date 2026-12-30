@@ -1,0 +1,14 @@
+version: 1
+name: wood
+size: 512
+color: '#ffffff'
+roughness: 0.8
+metallic: 1
+bump: 1.1
+occlusion: 0.35
+layers:
+  - {name: warp, pattern: fbm, period: [6, 2], octaves: 3}
+  - {name: tone, pattern: fbm, period: [5, 2], octaves: 3, levels: [0.3, 0.7], color: ['#c4b6a8', '#ffffff'], blend: multiply, opacity: 0.7}
+  - {name: grain, pattern: fbm, period: [44, 2], octaves: 4, warp: warp, warpAmount: 3, levels: [0.32, 0.68], height: 0.5, color: ['#7d6450', '#ffffff'], blend: multiply, opacity: 0.6, roughness: [0.95, 0.74]}
+  - {name: fibre, pattern: fbm, period: [128, 5], octaves: 3, warp: warp, warpAmount: 3, levels: [0.3, 0.7], height: 0.25, color: ['#8d7664', '#ffffff'], blend: multiply, opacity: 0.35}
+  - {name: cracks, pattern: scratches, period: [10, 3], count: 1, length: 0.8, width: 0.02, angle: 1.5708, jitter: 0.01, height: -0.5, color: '#4a3526', opacity: 0.5}

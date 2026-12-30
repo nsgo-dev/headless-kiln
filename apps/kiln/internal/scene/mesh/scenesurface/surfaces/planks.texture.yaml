@@ -1,0 +1,14 @@
+version: 1
+name: planks
+size: 512
+color: '#ffffff'
+roughness: 0.8
+metallic: 1
+bump: 1.4
+occlusion: 0.5
+layers:
+  - {name: board, pattern: tiles, period: [8, 1], gap: 0, bevel: 0, output: cell, color: ['#bfae9f', '#ffffff', '#d3c4b6', '#eee4da'], blend: multiply}
+  - {name: warp, pattern: fbm, period: [8, 2], octaves: 3}
+  - {name: grain, pattern: fbm, period: [56, 2], octaves: 4, warp: warp, warpAmount: 2.5, levels: [0.32, 0.68], height: 0.4, color: ['#7d6450', '#ffffff'], blend: multiply, opacity: 0.55, roughness: [0.95, 0.74]}
+  - {name: fibre, pattern: fbm, period: [128, 5], octaves: 3, warp: warp, warpAmount: 3, levels: [0.3, 0.7], height: 0.2, color: ['#8d7664', '#ffffff'], blend: multiply, opacity: 0.35}
+  - {name: seam, pattern: stripes, period: [8, 0], wave: square, width: 0.94, invert: true, height: -1, color: '#2e2019', opacity: 0.85, roughness: 1}

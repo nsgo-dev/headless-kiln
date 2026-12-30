@@ -75,7 +75,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `N|WxH` (used with -preview)")
 	fs.BoolVar(&bakeAO, "bake-ao", false, "bake geometric crevice ambient occlusion per part into each .glb material's occlusion/ORM texture")
-	fs.IntVar(&aoSize, "ao-size", sceneproject.DefaultCADBakeAOSize, "baked crevice occlusion texture size in `texels` per side, a power of two from 64 to 4096 (needs -bake-ao)")
+	fs.IntVar(&aoSize, "ao-size", sceneproject.DefaultCADBakeAOSize, "baked crevice occlusion texture size in `texels` per side of the largest part, a power of two from 64 to 4096; smaller parts get smaller ones (needs -bake-ao)")
 	fs.IntVar(&aoSamples, "ao-samples", sceneproject.DefaultCADBakeAOSamples, "deterministic hemisphere ray samples per texel `N` for -bake-ao (1..256)")
 	fs.Float64Var(&aoStrength, "ao-strength", 1, "glTF occlusionTexture `strength` in [0, 1] for -bake-ao")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 uses 8% of the diagonal for -vertex-ao or 15% for -bake-ao)")

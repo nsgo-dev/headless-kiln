@@ -1,0 +1,11 @@
+version: 1
+name: foliage
+size: 512
+color: '#ffffff'
+roughness: 0.9
+metallic: 1
+bump: 1.2
+occlusion: 0.5
+layers:
+  - {name: clumps, pattern: fbm, period: 8, octaves: 4, levels: [0.25, 0.75], height: 0.6, color: ['#93a084', '#ffffff'], blend: multiply, opacity: 0.55}
+  - {name: leaves, pattern: voronoi, period: 40, output: cell, height: 0.3, color: ['#a9b59a', '#ffffff', '#cdd4bd'], blend: multiply, opacity: 0.7, roughness: [0.96, 0.8]}
