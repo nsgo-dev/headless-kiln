@@ -4655,7 +4655,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | --- | --- | --- |
 | `-affect target` | `edges` | bevel target: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1) |
 | `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
-| `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
+| `-clamp-overlap` | `true` | clamp the width of beveled edges that hang together so they never self-intersect on short edges or cross other bevels |
 | `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flat-normals` |  | shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals) |

@@ -365,7 +365,7 @@ func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, 
 	// Extract candidate edges and their adjacent face normals.
 	edgeNormals := make(map[[2]uint32][][3]float64, len(rawEdges))
 	if opts.SkipDiagonals {
-		faces := reconstructPolygons(&sm, posID, posP, nil, nil)
+		faces := reconstructPolygons(&sm, posID, posP, nil, nil, false)
 		for _, f := range faces {
 			n := len(f.pids)
 			for k := range n {

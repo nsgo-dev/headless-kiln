@@ -1621,8 +1621,11 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 						fmt.Sprintf("bevel on part %q matches no edge, so it changes nothing", items[i].Name),
 						"widen the edge selector or its region; edges between coplanar faces are never bevelled")
 				case br.Width < w*(1-1e-9):
-					c.warn(diag.CodeCADBevelClamped, op.Width.Span, opField+".width", items[i].Name,
-						fmt.Sprintf("bevel on part %q asked for width %.6g but applied %.6g, the most its %d edges allow before a face folds", items[i].Name, w, br.Width, br.Edges),
+					msg := fmt.Sprintf("bevel on part %q asked for width %.6g but applied %.6g, the most its %d edges allow before a face folds", items[i].Name, w, br.Width, br.Edges)
+					if br.Narrowed < br.Edges {
+						msg = fmt.Sprintf("bevel on part %q asked for width %.6g but narrowed %d of its %d edges, down to %.6g, before a face folds or two bevels meet", items[i].Name, w, br.Narrowed, br.Edges, br.Width)
+					}
+					c.warn(diag.CodeCADBevelClamped, op.Width.Span, opField+".width", items[i].Name, msg,
 						fmt.Sprintf("use width: %.4g or less, or select fewer short edges; clamp: false applies the full width and may fold faces", cadcore.FloorDigits(br.Width, 4)))
 				}
 				items[i].Mesh = res
