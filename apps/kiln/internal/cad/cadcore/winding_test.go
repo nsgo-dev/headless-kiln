@@ -106,7 +106,8 @@ func TestInsideOfMatchesInside(t *testing.T) {
 		if !b.closedSurface() {
 			t.Fatalf("%s: not closed", name)
 		}
-		in, got := 0, insideOf(tris, b, w)
+		edges, edgesOf := triEdges(tris, len(w.pts))
+		in, got := 0, insideOf(tris, b, w, edges.len(), edgesOf)
 		for i, tr := range tris {
 			c := w.pts[tr.V[0]].Add(w.pts[tr.V[1]]).Add(w.pts[tr.V[2]]).Scale(1.0 / 3.0)
 			want := b.WindingNumber(c) > 0.5

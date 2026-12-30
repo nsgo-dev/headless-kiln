@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/bits"
 	"slices"
 	"strconv"
 	"strings"
@@ -373,20 +374,26 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 
 func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, origins []int, tag string) *cadcore.PolyMesh {
 	m := cadcore.NewPolyMesh()
-	for _, v := range verts {
-		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
+	m.Verts = make([]cadcore.Vec3, len(verts))
+	for i, v := range verts {
+		m.Verts[i] = cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]}
 	}
+	m.Faces = make([]cadcore.Face, 0, len(tris))
+	corners := make([]int, 3*len(tris))
 	for i, t := range tris {
 		if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
 			continue
 		}
-		fi := m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, tag, false)
+		vs := corners[3*i : 3*i+3 : 3*i+3]
+		vs[0], vs[1], vs[2] = int(t[0]), int(t[1]), int(t[2])
+		f := cadcore.Face{Verts: vs, Tag: tag}
 		if i < len(mats) {
-			m.Faces[fi].Material = mats[i]
+			f.Material = mats[i]
 		}
 		if i < len(origins) {
-			m.Faces[fi].Origin = origins[i]
+			f.Origin = origins[i]
 		}
+		m.Faces = append(m.Faces, f)
 	}
 	return m
 }
@@ -526,9 +533,8 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 			return nil, MeshBooleanReport{}, err
 		}
 	}
-	if resPoly != nil {
-		resPoly.EnsureOutwardWinding()
-	} else {
+	whole := resPoly != nil
+	if !whole {
 		// The parts of such a mesh touch or overlap, so it is no single solid; its shells are.
 		var sheets []*cadcore.PolyMesh
 		if baseParts == nil {
@@ -571,6 +577,11 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		closed = dropped == len(sheets)
 	}
 
+	topo := resPoly.CheckTopology()
+	if whole && topo.Watertight && topo.Volume < 0 {
+		resPoly.FlipWinding()
+		topo = resPoly.CheckTopology()
+	}
 	outScene, matNames, resVerts, resTris, cutTris, err := buildBooleanResultScene(
 		opts.Name, resPoly, matTable, baseExt.charts, cutterExt.charts, opts,
 	)
@@ -578,7 +589,6 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		return nil, MeshBooleanReport{}, err
 	}
 
-	topo := resPoly.CheckTopology()
 	rep := MeshBooleanReport{
 		Op:               opts.Op,
 		BaseVertices:     baseExt.verts,
@@ -624,149 +634,68 @@ func buildBooleanResultScene(
 		return nil, nil, 0, 0, 0, fmt.Errorf("boolean: result mesh has no faces")
 	}
 
-	// Precompute area-weighted face normals, unit normals, and adjacency.
-	faceNormArea := make([]cadcore.Vec3, nFaces)
-	faceUnitNorm := make([]cadcore.Vec3, nFaces)
-	vertFaces := make([][]int, len(m.Verts))
-	edgeFaces := make(map[cadcore.EdgeKey][]int, nFaces*3)
+	faceUnitNorm, cornerNormal := booleanNormals(m, opts)
+	corner := 0 // where the corners of the face at hand start in cornerNormal
 
-	for fi, f := range m.Faces {
-		fn := polyFaceNormalArea(m, f.Verts)
-		faceNormArea[fi] = fn
-		un := fn.Norm()
-		if un.LenSq() == 0 {
-			un = cadcore.Vec3{Y: 1}
-		}
-		faceUnitNorm[fi] = un
-		n := len(f.Verts)
-		for i := range n {
-			vi := f.Verts[i]
-			vertFaces[vi] = append(vertFaces[vi], fi)
-			ek := cadcore.MakeEdgeKey(vi, f.Verts[(i+1)%n])
-			edgeFaces[ek] = append(edgeFaces[ek], fi)
-		}
-	}
-
-	// Compute corner normals: when RecalcNormals is enabled, smooth across non-sharp edges
-	// whose dihedral angle is <= HardAngleDeg; otherwise use flat outward face normals.
-	cornerNormal := make([]map[int]cadcore.Vec3, nFaces)
-	for fi := range m.Faces {
-		cornerNormal[fi] = make(map[int]cadcore.Vec3, len(m.Faces[fi].Verts))
-	}
-
-	if opts.RecalcNormals {
-		cosThresh := math.Cos(opts.HardAngleDeg * math.Pi / 180.0)
-		for vi, inc := range vertFaces {
-			if len(inc) == 0 {
-				continue
-			}
-			visited := make(map[int]bool, len(inc))
-			for _, startF := range inc {
-				if visited[startF] {
-					continue
-				}
-				queue := []int{startF}
-				visited[startF] = true
-				group := []int{startF}
-				for len(queue) > 0 {
-					cf := queue[0]
-					queue = queue[1:]
-					fv := m.Faces[cf].Verts
-					fn := len(fv)
-					for idx := range fn {
-						if fv[idx] != vi {
-							continue
-						}
-						neighbors := [2]int{fv[(idx+fn-1)%fn], fv[(idx+1)%fn]}
-						for _, nb := range neighbors {
-							if m.IsEdgeSharp(vi, nb) {
-								continue
-							}
-							for _, adjF := range edgeFaces[cadcore.MakeEdgeKey(vi, nb)] {
-								if visited[adjF] {
-									continue
-								}
-								if faceUnitNorm[cf].Dot(faceUnitNorm[adjF]) < cosThresh {
-									continue
-								}
-								visited[adjF] = true
-								queue = append(queue, adjF)
-								group = append(group, adjF)
-							}
-						}
-					}
-				}
-				var sum cadcore.Vec3
-				for _, gf := range group {
-					sum = sum.Add(faceNormArea[gf])
-				}
-				avg := sum.Norm()
-				if avg.LenSq() == 0 {
-					avg = faceUnitNorm[startF]
-				}
-				for _, gf := range group {
-					cornerNormal[gf][vi] = avg
-				}
-			}
-		}
-	} else {
-		for fi, f := range m.Faces {
-			for _, vi := range f.Verts {
-				cornerNormal[fi][vi] = faceUnitNorm[fi]
-			}
-		}
-	}
-
-	type boolCornerKey struct {
-		vi         int
+	type cornerKey struct {
+		vi         int32
 		nx, ny, nz int32
 		u, v       int32
+		mat        int32
 		hasUV      bool
 	}
-	makeKey := func(vi int, n cadcore.Vec3, uv math3d.Vec2, hasUV bool) boolCornerKey {
-		k := boolCornerKey{
-			vi:    vi,
-			nx:    int32(math.Round(n.X * 1e4)),
-			ny:    int32(math.Round(n.Y * 1e4)),
-			nz:    int32(math.Round(n.Z * 1e4)),
-			hasUV: hasUV,
-		}
-		if hasUV {
-			k.u = int32(math.Round(float64(uv.X) * 1e4))
-			k.v = int32(math.Round(float64(uv.Y) * 1e4))
-		}
-		return k
+	// Every distinct corner of a material becomes one vertex. slots has 1 + the corner last added for each hash of a key.
+	type cornerEntry struct {
+		key       cornerKey
+		out, next int32
+	}
+	entries := make([]cornerEntry, 0, len(m.Verts))
+	slots := make([]int32, 1<<bits.Len(uint(max(len(cornerNormal)/2, 16))))
+	slotOf := func(k *cornerKey) uint64 {
+		h := uint64(uint32(k.vi))<<32 | uint64(uint32(k.mat))
+		h = (h ^ h>>29 ^ uint64(uint32(k.nx))<<32 ^ uint64(uint32(k.ny))) * 0x9e3779b97f4a7c15
+		h = (h ^ h>>31 ^ uint64(uint32(k.nz))<<32 ^ uint64(uint32(k.u))) * 0xc2b2ae3d27d4eb4f
+		h = (h ^ h>>30 ^ uint64(uint32(k.v))) * 0x165667b19e3779f9
+		return (h ^ h>>32) & uint64(len(slots)-1)
 	}
 
 	type matBucket struct {
 		name      string
+		id        int32
 		positions []math3d.Vec3
 		normals   []math3d.Vec3
 		uvs       []math3d.Vec2
 		hasUV     bool
 		indices   []uint32
-		dedup     map[boolCornerKey]uint32
 	}
 	var buckets []*matBucket
 	byMat := make(map[string]*matBucket)
+	var last *matBucket
 	cutTris := 0
 
+	var one [1][3]int
 	for fi, f := range m.Faces {
 		matName := f.Material
 		if matName == "" {
 			matName = cadcompile.DefaultMaterialName
 		}
-		b := byMat[matName]
+		if last == nil || last.name != matName {
+			last = byMat[matName]
+		}
+		b := last
 		if b == nil {
-			b = &matBucket{
-				name:  matName,
-				dedup: make(map[boolCornerKey]uint32),
-			}
+			b = &matBucket{name: matName, id: int32(len(buckets))}
 			byMat[matName] = b
 			buckets = append(buckets, b)
+			last = b
 		}
 
-		tris := triangulatePolyFace(m, f.Verts)
+		tris := one[:]
+		if len(f.Verts) == 3 {
+			one[0] = [3]int(f.Verts)
+		} else {
+			tris = triangulatePolyFace(m, f.Verts)
+		}
 		isCut := isBooleanCutFaceTag(f.Tag)
 		if isCut {
 			cutTris += len(tris)
@@ -811,16 +740,35 @@ func buildBooleanResultScene(
 
 			for k := range 3 {
 				vi := t[k]
-				n := cornerNormal[fi][vi]
+				n := cornerNormal[corner+slices.Index(f.Verts, vi)]
 				if n.LenSq() == 0 {
 					n = fn
 				}
 				uv := triUV[k]
-				ck := makeKey(vi, n, uv, b.hasUV)
-				outIdx, ok := b.dedup[ck]
-				if !ok {
+				ck := cornerKey{
+					vi:    int32(vi),
+					nx:    int32(math.Round(n.X * 1e4)),
+					ny:    int32(math.Round(n.Y * 1e4)),
+					nz:    int32(math.Round(n.Z * 1e4)),
+					mat:   b.id,
+					hasUV: b.hasUV,
+				}
+				if b.hasUV {
+					ck.u = int32(math.Round(float64(uv.X) * 1e4))
+					ck.v = int32(math.Round(float64(uv.Y) * 1e4))
+				}
+				slot := slotOf(&ck)
+				at := slots[slot]
+				for at != 0 && entries[at-1].key != ck {
+					at = entries[at-1].next
+				}
+				var outIdx uint32
+				if at != 0 {
+					outIdx = uint32(entries[at-1].out)
+				} else {
 					outIdx = uint32(len(b.positions))
-					b.dedup[ck] = outIdx
+					entries = append(entries, cornerEntry{key: ck, out: int32(outIdx), next: slots[slot]})
+					slots[slot] = int32(len(entries))
 					p := m.Verts[vi]
 					b.positions = append(b.positions, math3d.Vec3{X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z)})
 					b.normals = append(b.normals, math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)})
@@ -831,6 +779,7 @@ func buildBooleanResultScene(
 				b.indices = append(b.indices, outIdx)
 			}
 		}
+		corner += len(f.Verts)
 	}
 
 	root := scene3d.NewNode("main")

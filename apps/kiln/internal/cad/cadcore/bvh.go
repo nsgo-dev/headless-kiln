@@ -3,6 +3,8 @@ package cadcore
 import (
 	"cmp"
 	"math"
+	"math/bits"
+	"runtime"
 	"slices"
 	"sync"
 )
@@ -43,60 +45,180 @@ func NewTriBVH(tris []BVHTri) *TriBVH {
 		tris:  tris,
 		order: make([]int, len(tris)),
 	}
-	for i := range tris {
-		b.order[i] = i
+	if len(tris) == 0 {
+		return b
 	}
-	if len(tris) > 0 {
-		b.nodes = make([]bvhNode, 0, len(tris)*2)
-		b.buildNode(0, len(tris))
-	}
+	nodes, _ := bvhNodes(len(tris))
+	b.nodes = make([]bvhNode, nodes)
+	build := bvhBuild{b, make([]bvhItem, len(tris))}
+	inChunks(len(tris), func(start, end int) {
+		for i := start; i < end; i++ {
+			t := &tris[i].V
+			build.items[i] = bvhItem{sum: t[0].Add(t[1]).Add(t[2]), tri: i}
+		}
+	})
+	build.node(0, 0, len(tris))
 	return b
 }
 
-func (b *TriBVH) buildNode(start, end int) int {
-	idx := len(b.nodes)
-	b.nodes = append(b.nodes, bvhNode{left: -1, right: -1})
-
-	bb := EmptyBBox()
-	centBB := EmptyBBox()
-	for i := start; i < end; i++ {
-		t := &b.tris[b.order[i]]
-		bb.ExpandBox(t.Bounds)
-		c := t.V[0].Add(t.V[1]).Add(t.V[2]).Scale(1.0 / 3.0)
-		centBB.Expand(c)
+// bvhNodes returns how many nodes the tree over n triangles has, and the one over n+1.
+func bvhNodes(n int) (int, int) {
+	switch {
+	case n < 4:
+		return 1, 1
+	case n == 4:
+		return 1, 3
 	}
-	b.nodes[idx].bounds = bb
+	a, b := bvhNodes(n / 2)
+	if n%2 == 0 {
+		return 1 + 2*a, 1 + a + b
+	}
+	return 1 + a + b, 1 + 2*b
+}
 
-	count := end - start
+// bvhItem is a triangle while the tree is built: the sum of its corners, and its centroid on the axis its node is split along.
+type bvhItem struct {
+	sum Vec3
+	key float64
+	tri int
+}
+
+// before orders triangles along the axis, those at one place by their index.
+func (a *bvhItem) before(b *bvhItem) bool {
+	if a.key < b.key {
+		return true
+	}
+	if a.key > b.key {
+		return false
+	}
+	return a.compare(b) < 0
+}
+
+func (a *bvhItem) compare(b *bvhItem) int {
+	return cmp.Or(cmp.Compare(a.key, b.key), cmp.Compare(a.tri, b.tri))
+}
+
+// bvhBuild fills the nodes of a tree. The nodes below one follow it, first those of its left half and then those of its right, so halves can be built at once.
+type bvhBuild struct {
+	*TriBVH
+	items []bvhItem
+}
+
+// node builds node idx over items[start:end], which are in their final order when they are few enough for a leaf.
+func (b *bvhBuild) node(idx, start, end int) {
+	nd, count, items := &b.nodes[idx], end-start, b.items[start:end]
 	if count <= 4 {
-		b.nodes[idx].start = start
-		b.nodes[idx].count = count
-		return idx
+		bb := EmptyBBox()
+		for i := range items {
+			b.order[start+i] = items[i].tri
+			bb.ExpandBox(b.tris[items[i].tri].Bounds)
+		}
+		*nd = bvhNode{bounds: bb, left: -1, right: -1, start: start, count: count}
+		return
 	}
 
 	// Split along longest centroid extent deterministically.
-	sz := centBB.Size()
+	sums := EmptyBBox()
+	for i := range items {
+		sums.Expand(items[i].sum)
+	}
+	// The conversions keep a compiler from fusing the division into the subtraction, which could tell two equal sides apart.
+	third := func(v Vec3) Vec3 {
+		return Vec3{float64(v.X * (1.0 / 3.0)), float64(v.Y * (1.0 / 3.0)), float64(v.Z * (1.0 / 3.0))}
+	}
+	sz := BBox{third(sums.Min), third(sums.Max)}.Size()
 	axis := 0
 	if sz.Y > sz.X && sz.Y >= sz.Z {
 		axis = 1
 	} else if sz.Z > sz.X && sz.Z > sz.Y {
 		axis = 2
 	}
+	for i := range items {
+		items[i].key = items[i].sum.Axis(axis) / 3.0
+	}
+	half := count / 2
+	splitItems(items, half)
+	for _, leaf := range [2][]bvhItem{items[:half], items[half:]} {
+		if len(leaf) <= 4 {
+			slices.SortFunc(leaf, func(a, b bvhItem) int { return a.compare(&b) })
+		}
+	}
 
-	sub := b.order[start:end]
-	slices.SortFunc(sub, func(i, j int) int {
-		ti, tj := &b.tris[i], &b.tris[j]
-		ci := (ti.V[0].Axis(axis) + ti.V[1].Axis(axis) + ti.V[2].Axis(axis)) / 3.0
-		cj := (tj.V[0].Axis(axis) + tj.V[1].Axis(axis) + tj.V[2].Axis(axis)) / 3.0
-		return cmp.Or(cmp.Compare(ci, cj), cmp.Compare(i, j))
-	})
+	size, _ := bvhNodes(half)
+	left, right := idx+1, idx+1+size
+	if count > 1<<14 {
+		var wg sync.WaitGroup
+		wg.Go(func() { b.node(left, start, start+half) })
+		b.node(right, start+half, end)
+		wg.Wait()
+	} else {
+		b.node(left, start, start+half)
+		b.node(right, start+half, end)
+	}
+	bb := b.nodes[left].bounds
+	bb.ExpandBox(b.nodes[right].bounds)
+	*nd = bvhNode{bounds: bb, left: left, right: right}
+}
 
-	mid := start + count/2
-	left := b.buildNode(start, mid)
-	right := b.buildNode(mid, end)
-	b.nodes[idx].left = left
-	b.nodes[idx].right = right
-	return idx
+// splitItems moves the k items that come before all others to the front, in any order.
+func splitItems(items []bvhItem, k int) {
+	for tries := 2 * bits.Len(uint(len(items))); len(items) > 12; tries-- {
+		if tries == 0 {
+			break
+		}
+		// The median of three keeps sorted and reversed triangles, which most meshes have runs of, from splitting off one item at a time.
+		n := len(items)
+		a, m, z := &items[0], &items[n/2], &items[n-1]
+		if m.before(a) {
+			*m, *a = *a, *m
+		}
+		if z.before(m) {
+			*z, *m = *m, *z
+			if m.before(a) {
+				*m, *a = *a, *m
+			}
+		}
+		pivot := *m
+		i, j := 0, n-1
+		for i <= j {
+			for items[i].before(&pivot) {
+				i++
+			}
+			for pivot.before(&items[j]) {
+				j--
+			}
+			if i <= j {
+				items[i], items[j] = items[j], items[i]
+				i++
+				j--
+			}
+		}
+		// items[:j+1] come before items[i:], and one item may stand between them.
+		switch {
+		case k <= j:
+			items = items[:j+1]
+		case k > i:
+			items, k = items[i:], k-i
+		default:
+			return
+		}
+	}
+	slices.SortFunc(items, func(a, b bvhItem) int { return a.compare(&b) })
+}
+
+// inChunks calls fn for consecutive ranges that make up [0, n), several at once when there are enough of them to be worth it.
+func inChunks(n int, fn func(start, end int)) {
+	const least = 1 << 12
+	workers := min(runtime.GOMAXPROCS(0), n/least)
+	if workers <= 1 {
+		fn(0, n)
+		return
+	}
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Go(func() { fn(i*n/workers, (i+1)*n/workers) })
+	}
+	wg.Wait()
 }
 
 func BoxesOverlap(a, b BBox, eps float64) bool {
@@ -116,7 +238,8 @@ func (b *TriBVH) QueryBox(q BBox, eps float64, out []int) []int {
 	if len(b.nodes) == 0 {
 		return out
 	}
-	stack := []int{0}
+	var scratch [64]int
+	stack := append(scratch[:0], 0)
 	for len(stack) > 0 {
 		ni := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]

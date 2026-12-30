@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync"
 )
 
 // BooleanOp identifies a manifold 3D CSG boolean operation.
@@ -196,39 +197,65 @@ type csgTri struct {
 	SharpEdge [3]bool // original sharp edges (v0-v1, v1-v2, v2-v0)
 }
 
+// pointWelder gives points within eps of one another one number, that of the nearest point added before.
 type pointWelder struct {
 	eps     float64
 	invCell float64
 	pts     []Vec3
-	grid    map[[3]int64][]int
+	// head has 1 + the point last added for each hash of a grid cell, and next the one added before it with the same hash. Its length is a power of two.
+	head, next []int32
 }
 
 func newPointWelder(eps float64) *pointWelder {
-	return &pointWelder{
-		eps:     eps,
-		invCell: 1.0 / (eps * 2.0),
-		grid:    make(map[[3]int64][]int),
+	// Cells much wider than eps leave most points one cell to look in.
+	return &pointWelder{eps: eps, invCell: 1.0 / (eps * 8.0)}
+}
+
+// reserve makes room for n points more.
+func (w *pointWelder) reserve(n int) {
+	if n += len(w.pts); n > len(w.head) {
+		w.pts, w.next = slices.Grow(w.pts, n-len(w.pts)), slices.Grow(w.next, n-len(w.next))
+		w.rehash(n)
 	}
 }
 
-func (w *pointWelder) cell(p Vec3) [3]int64 {
-	return [3]int64{
-		int64(math.Floor(p.X * w.invCell)),
-		int64(math.Floor(p.Y * w.invCell)),
-		int64(math.Floor(p.Z * w.invCell)),
+// rehash enlarges head to at least n entries and files every point again.
+func (w *pointWelder) rehash(n int) {
+	size := max(16, len(w.head))
+	for size < n {
+		size *= 2
 	}
+	w.head = make([]int32, size)
+	for i, p := range w.pts {
+		h := w.hash(w.cell(p.X), w.cell(p.Y), w.cell(p.Z))
+		w.next[i], w.head[h] = w.head[h], int32(i+1)
+	}
+}
+
+func (w *pointWelder) cell(x float64) int64 { return int64(math.Floor(x * w.invCell)) }
+
+func (w *pointWelder) hash(x, y, z int64) uint64 {
+	h := uint64(x)*0x9e3779b97f4a7c15 ^ uint64(y)*0xc2b2ae3d27d4eb4f ^ uint64(z)*0x165667b19e3779f9
+	h = (h ^ h>>32) * 0xd6e8feb86659fd93
+	return (h ^ h>>32) & uint64(len(w.head)-1)
 }
 
 func (w *pointWelder) Add(p Vec3) int {
-	c := w.cell(p)
+	if len(w.pts) >= len(w.head) {
+		w.rehash(2 * len(w.head))
+	}
 	epsSq := w.eps * w.eps
 	bestIdx := -1
 	bestDistSq := epsSq
-	for dx := int64(-1); dx <= 1; dx++ {
-		for dy := int64(-1); dy <= 1; dy++ {
-			for dz := int64(-1); dz <= 1; dz++ {
-				key := [3]int64{c[0] + dx, c[1] + dy, c[2] + dz}
-				for _, idx := range w.grid[key] {
+	// A little more than eps, so rounding leaves out no cell that holds a point within it.
+	reach := w.eps * 1.001
+	x0, y0, z0 := w.cell(p.X-reach), w.cell(p.Y-reach), w.cell(p.Z-reach)
+	nx, ny, nz := w.cell(p.X+reach)-x0, w.cell(p.Y+reach)-y0, w.cell(p.Z+reach)-z0
+	for dx := int64(0); dx <= nx; dx++ {
+		for dy := int64(0); dy <= ny; dy++ {
+			for dz := int64(0); dz <= nz; dz++ {
+				for i := w.head[w.hash(x0+dx, y0+dy, z0+dz)]; i != 0; i = w.next[i-1] {
+					idx := int(i - 1)
 					dSq := w.pts[idx].Sub(p).LenSq()
 					if dSq <= bestDistSq {
 						if dSq < bestDistSq || bestIdx < 0 || idx < bestIdx {
@@ -244,20 +271,24 @@ func (w *pointWelder) Add(p Vec3) int {
 		return bestIdx
 	}
 	idx := len(w.pts)
-	w.pts = append(w.pts, p)
-	w.grid[c] = append(w.grid[c], idx)
+	h := w.hash(w.cell(p.X), w.cell(p.Y), w.cell(p.Z))
+	w.pts, w.next = append(w.pts, p), append(w.next, w.head[h])
+	w.head[h] = int32(idx + 1)
 	return idx
 }
 
 func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
 	vertMap := make([]int, len(m.Verts))
+	w.reserve(len(m.Verts))
 	for i, p := range m.Verts {
 		vertMap[i] = w.Add(p)
 	}
-	var ctris []csgTri
-	var btris []BVHTri
+	ctris := make([]csgTri, 0, len(m.Faces))
+	btris := make([]BVHTri, 0, len(m.Faces))
+	sharp := func(a, b int) bool { return len(m.SharpEdges) > 0 && m.IsEdgeSharp(a, b) }
+	var one [1][3]int
 	for _, f := range m.Faces {
-		for _, t := range m.TriangulateFace(f.Verts) {
+		for _, t := range m.faceTriangles(f.Verts, &one) {
 			v0, v1, v2 := vertMap[t[0]], vertMap[t[1]], vertMap[t[2]]
 			if v0 == v1 || v1 == v2 || v2 == v0 {
 				continue
@@ -279,9 +310,9 @@ func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
 				Origin:   f.Origin,
 				Source:   src,
 				SharpEdge: [3]bool{
-					m.IsEdgeSharp(t[0], t[1]),
-					m.IsEdgeSharp(t[1], t[2]),
-					m.IsEdgeSharp(t[2], t[0]),
+					sharp(t[0], t[1]),
+					sharp(t[1], t[2]),
+					sharp(t[2], t[0]),
 				},
 			})
 			bb := EmptyBBox()
@@ -303,6 +334,14 @@ type csgSeg struct {
 	a, b int // canonical vertex indices in pointWelder
 }
 
+// both runs f and g at once.
+func both(f, g func()) {
+	var wg sync.WaitGroup
+	wg.Go(f)
+	g()
+	wg.Wait()
+}
+
 func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	welder := newPointWelder(csgWeldEps)
 	trisA, bvhTrisA := meshToCSGTris(a, 0, welder)
@@ -311,8 +350,8 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 		return nil, fmt.Errorf("boolean %s: degenerate input mesh", op)
 	}
 
-	bvhA := NewTriBVH(bvhTrisA)
-	bvhB := NewTriBVH(bvhTrisB)
+	var bvhA, bvhB *TriBVH
+	both(func() { bvhA = NewTriBVH(bvhTrisA) }, func() { bvhB = NewTriBVH(bvhTrisB) })
 
 	// 1. Find all overlapping triangle pairs via BVH.
 	pairs := bvhA.OverlapPairs(bvhB, csgCoplEps)
@@ -385,13 +424,14 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	// 4. Conformally split touched triangles using 2D PSLG arrangement, then heal any
 	// residual edge T-junctions created by secondary 2D crossings.
 	seamA, seamB := make(map[EdgeKey]bool), make(map[EdgeKey]bool)
-	splitA := healTJunctions(splitCSGTriangles(trisA, segsA, edgePtsA, welder, seamA), welder, seamA)
-	splitB := healTJunctions(splitCSGTriangles(trisB, segsB, edgePtsB, welder, seamB), welder, seamB)
+	splitA := splitCSGTriangles(trisA, segsA, edgePtsA, welder, seamA)
+	splitB := splitCSGTriangles(trisB, segsB, edgePtsB, welder, seamB)
+	both(func() { splitA = healTJunctions(splitA, welder, seamA) }, func() { splitB = healTJunctions(splitB, welder, seamB) })
 
 	// 5. Classify every sub-triangle of A against B and every sub-triangle of B against A.
-	var kept []csgTri
-	keepA := classifyPatches(splitA, 0, bvhB, welder, op, seamA)
-	keepB := classifyPatches(splitB, 1, bvhA, welder, op, seamB)
+	var keepA, keepB []bool
+	both(func() { keepA = classifyPatches(splitA, 0, bvhB, welder, op, seamA) }, func() { keepB = classifyPatches(splitB, 1, bvhA, welder, op, seamB) })
+	kept := make([]csgTri, 0, len(splitA)+len(splitB))
 	for i, t := range splitA {
 		if keepA[i] {
 			kept = append(kept, t)
@@ -416,40 +456,36 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 
 	// 6. Assemble output PolyMesh with compact vertex indices and sharp seam detection.
 	out := NewPolyMesh()
-	vRemap := make(map[int]int, len(welder.pts))
+	out.Faces = make([]Face, 0, len(kept))
+	vRemap := make([]int32, len(welder.pts)) // 1 + the vertex in out
 	getVert := func(vi int) int {
-		if id, ok := vRemap[vi]; ok {
-			return id
+		if vRemap[vi] == 0 {
+			vRemap[vi] = int32(out.AddVert(welder.pts[vi]) + 1)
 		}
-		id := out.AddVert(welder.pts[vi])
-		vRemap[vi] = id
-		return id
+		return int(vRemap[vi] - 1)
 	}
 
-	edgeSrc := make(map[EdgeKey]int, len(kept)*3) // bitmask: 1=A, 2=B
+	edges := newEdgeIndex(len(welder.pts), len(kept)*3/2+16)
+	edgeSrc := make([]uint8, 0, len(kept)*3/2+16) // bitmask: 1=A, 2=B
+	var corners cornerPool
 	for _, t := range kept {
 		v0, v1, v2 := getVert(t.V[0]), getVert(t.V[1]), getVert(t.V[2])
 		if v0 == v1 || v1 == v2 || v2 == v0 {
 			continue
 		}
-		fi := out.AddFace([]int{v0, v1, v2}, t.Tag, t.Smooth)
-		out.Faces[fi].Material = t.Material
-		out.Faces[fi].Surface = t.Surface
-		out.Faces[fi].Origin = t.Origin
 		vs := [3]int{v0, v1, v2}
-		bit := 1 << t.Source
+		out.Faces = append(out.Faces, Face{Verts: corners.copyOf(vs[:]), Tag: t.Tag, Material: t.Material, Smooth: t.Smooth, Surface: t.Surface, Origin: t.Origin})
+		bit := uint8(1) << t.Source
 		for e := range 3 {
-			ek := MakeEdgeKey(vs[e], vs[(e+1)%3])
-			edgeSrc[ek] |= bit
-			if t.SharpEdge[e] {
-				out.SetEdgeSharp(ek.A, ek.B, 1.0)
+			a, b := vs[e], vs[(e+1)%3]
+			id := edges.add(a, b)
+			if id == len(edgeSrc) {
+				edgeSrc = append(edgeSrc, 0)
 			}
-		}
-	}
-	// Mark all new boolean intersection seam edges (shared between A and B) as sharp.
-	for ek, mask := range edgeSrc {
-		if mask == 3 {
-			out.SetEdgeSharp(ek.A, ek.B, 1.0)
+			// New boolean intersection seam edges (shared between A and B) are sharp too.
+			if edgeSrc[id] |= bit; t.SharpEdge[e] || edgeSrc[id] == 3 {
+				out.SetEdgeSharp(a, b, 1.0)
+			}
 		}
 	}
 
@@ -646,16 +682,18 @@ const csgSliverDist = 1e-5
 // classifyPatches decides which sub-triangles of one operand to keep. Triangles joined by an edge that is not on the intersection seam lie on the same side of the other operand, so a triangle whose centroid is within csgSliverDist of the other surface takes the decision of the clearly classified triangles of its patch when they agree; otherwise, and for every other triangle, its own classification stands.
 func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op BooleanOp, seam map[EdgeKey]bool) []bool {
 	keep := make([]bool, len(tris))
+	onOther := make([]bool, len(tris)) // whether lying on the other operand's surface settled it
 	clear := make([]bool, len(tris))
-	var cands []int
-	in := insideOf(tris, other, w)
-	for i, t := range tris {
-		var coplanar bool
-		keep[i], coplanar = classifyKeep(t, src, other, w, op, func() bool { return in(i) })
-		clear[i] = coplanar
-		if !coplanar {
-			cent := w.pts[t.V[0]].Add(w.pts[t.V[1]]).Add(w.pts[t.V[2]]).Scale(1.0 / 3.0)
+	inChunks(len(tris), func(start, end int) {
+		var cands []int
+		for i := start; i < end; i++ {
+			keep[i], onOther[i], cands = keepOnSurface(&tris[i], src, other, w, op, cands[:0])
 			clear[i] = true
+			if onOther[i] {
+				continue
+			}
+			t := &tris[i]
+			cent := w.pts[t.V[0]].Add(w.pts[t.V[1]]).Add(w.pts[t.V[2]]).Scale(1.0 / 3.0)
 			cands = other.QueryPoint(cent, csgSliverDist, cands[:0])
 			for _, ti := range cands {
 				ot := &other.tris[ti]
@@ -665,39 +703,51 @@ func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op B
 				}
 			}
 		}
+	})
+	edges, edgesOf := triEdges(tris, len(w.pts))
+	in := insideOf(tris, other, w, edges.len(), edgesOf)
+	for i := range tris {
+		if !onOther[i] {
+			// A union keeps what lies outside the other operand, an intersection what lies inside, and a subtraction the former of A and the latter of B.
+			keep[i] = in(i) == (op == BoolIntersect || op == BoolSubtract && src == 1)
+		}
 	}
-	parent := make([]int, len(tris))
+	parent := make([]int32, len(tris))
 	for i := range parent {
-		parent[i] = i
+		parent[i] = int32(i)
 	}
-	find := func(x int) int {
+	find := func(i int) int32 {
+		x := int32(i)
 		for parent[x] != x {
 			parent[x] = parent[parent[x]]
 			x = parent[x]
 		}
 		return x
 	}
-	owner := make(map[EdgeKey]int, len(tris)*3/2)
-	for i, t := range tris {
-		for e := range 3 {
-			k := MakeEdgeKey(t.V[e], t.V[(e+1)%3])
-			if seam[k] {
-				continue
-			}
-			if j, ok := owner[k]; ok {
-				if ri, rj := find(i), find(j); ri != rj {
+	// owner has 1 + the first triangle at each edge, or -1 for an edge on the seam.
+	owner := make([]int32, edges.len())
+	for k := range seam {
+		if e := edges.find(k.A, k.B); e >= 0 {
+			owner[e] = -1
+		}
+	}
+	for i := range tris {
+		for _, e := range edgesOf[i] {
+			switch j := owner[e]; {
+			case j == 0:
+				owner[e] = int32(i + 1)
+			case j > 0:
+				if ri, rj := find(i), find(int(j-1)); ri != rj {
 					parent[max(ri, rj)] = min(ri, rj)
 				}
-			} else {
-				owner[k] = i
 			}
 		}
 	}
 	// votes[root] has bit 1 when a clear triangle of the patch is kept and bit 2 when one is dropped.
-	votes := make(map[int]int)
+	votes := make([]uint8, len(tris))
 	for i := range tris {
 		if clear[i] {
-			bit := 2
+			bit := uint8(2)
 			if keep[i] {
 				bit = 1
 			}
@@ -718,8 +768,8 @@ func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op B
 	return keep
 }
 
-// insideOf returns whether the centroid of the ith of tris lies inside other, as TriBVH.Inside has it. The winding number of a closed surface is the same all over a region the surface does not reach, so for a closed other the answer for one triangle holds for its neighbour across an edge when a box around both centroids, csgSliverDist wider on each side, meets none of other's triangles. It spreads from each triangle that is asked for to all it reaches so, and few triangles but those along the seam take a test of their own.
-func insideOf(tris []csgTri, other *TriBVH, w *pointWelder) func(i int) bool {
+// insideOf returns whether the centroid of the ith of tris lies inside other, as TriBVH.Inside has it. The winding number of a closed surface is the same all over a region the surface does not reach, so for a closed other the answer for one triangle holds for its neighbour across an edge when a box around both centroids, csgSliverDist wider on each side, meets none of other's triangles. It spreads from each triangle that is asked for to all it reaches so, and few triangles but those along the seam take a test of their own. edgesOf numbers the edges of each triangle below edges.
+func insideOf(tris []csgTri, other *TriBVH, w *pointWelder, edges int, edgesOf [][3]int32) func(i int) bool {
 	cent := func(i int) Vec3 {
 		v := &tris[i].V
 		return w.pts[v[0]].Add(w.pts[v[1]]).Add(w.pts[v[2]]).Scale(1.0 / 3.0)
@@ -729,15 +779,14 @@ func insideOf(tris []csgTri, other *TriBVH, w *pointWelder) func(i int) bool {
 	}
 	// next holds the triangle across each edge, -1 for none.
 	next := make([][3]int32, len(tris))
-	sides := make(map[EdgeKey][2]int32, len(tris)*3/2)
-	for i, t := range tris {
-		for e := range 3 {
+	sides := make([][2]int32, edges) // 1 + the triangle last seen at each edge, and which of its edges that is
+	for i := range tris {
+		for e, k := range edgesOf[i] {
 			next[i][e] = -1
-			k := MakeEdgeKey(t.V[e], t.V[(e+1)%3])
-			if s, ok := sides[k]; ok {
-				next[i][e], next[s[0]][s[1]] = s[0], int32(i)
+			if s := sides[k]; s[0] > 0 {
+				next[i][e], next[s[0]-1][s[1]] = s[0]-1, int32(i)
 			}
-			sides[k] = [2]int32{int32(i), int32(e)}
+			sides[k] = [2]int32{int32(i + 1), int32(e)}
 		}
 	}
 	const outside, inside = 1, 2
@@ -772,8 +821,8 @@ func insideOf(tris []csgTri, other *TriBVH, w *pointWelder) func(i int) bool {
 	}
 }
 
-// classifyKeep reports whether sub-triangle t of operand src, whose centroid inside tells to lie within the other operand, is kept by op, and whether that was decided by t lying coplanar on the other operand's surface.
-func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp, inside func() bool) (bool, bool) {
+// keepOnSurface reports whether sub-triangle t of operand src is kept by op because it lies coplanar on the other operand's surface, and whether it does lie there. buf is room for candidates, returned for the next call.
+func keepOnSurface(t *csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp, buf []int) (keep, on bool, _ []int) {
 	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
 	cent := p0.Add(p1).Add(p2).Scale(1.0 / 3.0)
 
@@ -786,41 +835,18 @@ func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op Boolea
 		}
 		return true
 	}
-	cands := otherBVH.QueryPoint(cent, csgCoplEps*2, nil)
-	for _, ti := range cands {
+	buf = otherBVH.QueryPoint(cent, csgCoplEps*2, buf)
+	for _, ti := range buf {
 		ot := &otherBVH.tris[ti]
 		if pointTriDistSq(cent, ot.V[0], ot.V[1], ot.V[2]) <= csgCoplEps*csgCoplEps {
 			dot := t.Normal.Dot(ot.Normal)
 			if math.Abs(dot) > csgCoplCos && onPlane(ot) {
-				sameDir := dot > 0
-				if src == 1 {
-					// Coplanar faces are always resolved by A (src == 0) to prevent duplicates.
-					return false, true
-				}
-				switch op {
-				case BoolUnion, BoolIntersect:
-					return sameDir, true
-				case BoolSubtract:
-					return !sameDir, true
-				}
+				// Coplanar faces are always resolved by A (src == 0) to prevent duplicates.
+				return src == 0 && (dot > 0) == (op != BoolSubtract), true, buf
 			}
 		}
 	}
-
-	in := inside()
-	switch op {
-	case BoolUnion:
-		return !in, false
-	case BoolIntersect:
-		return in, false
-	case BoolSubtract:
-		if src == 0 {
-			return !in, false
-		}
-		return in, false
-	default:
-		return false, false
-	}
+	return false, false, buf
 }
 
 func pointStrictlyOnTriEdge(p, a, b, c Vec3, eps float64) bool {
@@ -1618,43 +1644,56 @@ func healTJunctions(tris []csgTri, w *pointWelder, seam map[EdgeKey]bool) []csgT
 	if len(tris) == 0 {
 		return tris
 	}
-	// Collect unique vertices referenced by tris.
-	usedSet := make(map[int]bool, len(tris))
-	var usedVerts []int
-	for _, t := range tris {
-		for _, vi := range t.V {
-			if !usedSet[vi] {
-				usedSet[vi] = true
-				usedVerts = append(usedVerts, vi)
-			}
-		}
-	}
-	slices.Sort(usedVerts)
-
 	const eps = csgWeldEps * 2
 	const epsSq = eps * eps
 
+	var usedVerts []int
 	for pass := 0; pass < 4; pass++ {
-		// Build BVH over current triangles.
-		btris := make([]BVHTri, len(tris))
+		// Only a triangle with an unpaired edge can split, and a mesh cut along clean seams has none.
+		edges, edgesOf := triEdges(tris, len(w.pts))
+		// ways counts the triangles that run along each edge from its lower vertex to its higher one less those that run the other way.
+		ways := make([]int32, edges.len())
+		way := func(ti, e int) int32 {
+			if t := &tris[ti]; t.V[e] > t.V[(e+1)%3] {
+				return -1
+			}
+			return 1
+		}
+		for i := range tris {
+			for e, k := range edgesOf[i] {
+				ways[k] += way(i, e)
+			}
+		}
+		unpaired := func(ti, e int) bool { return ways[edgesOf[ti][e]]*way(ti, e) > 0 }
+		var btris []BVHTri
 		for i, t := range tris {
+			if !unpaired(i, 0) && !unpaired(i, 1) && !unpaired(i, 2) {
+				continue
+			}
 			p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
 			bb := EmptyBBox()
 			bb.Expand(p0)
 			bb.Expand(p1)
 			bb.Expand(p2)
-			btris[i] = BVHTri{V: [3]Vec3{p0, p1, p2}, Normal: t.Normal, Bounds: bb, Index: i}
+			btris = append(btris, BVHTri{V: [3]Vec3{p0, p1, p2}, Normal: t.Normal, Bounds: bb, Index: i})
+		}
+		if len(btris) == 0 {
+			break
 		}
 		bvh := NewTriBVH(btris)
-		type halfEdge struct{ a, b int }
-		halfEdges := make(map[halfEdge]int, len(tris)*3)
-		for _, t := range tris {
-			for e := range 3 {
-				halfEdges[halfEdge{t.V[e], t.V[(e+1)%3]}]++
+		if usedVerts == nil {
+			// The unique vertices referenced by tris, in order. A split adds none.
+			used := make([]bool, len(w.pts))
+			for i := range tris {
+				for _, vi := range tris[i].V {
+					used[vi] = true
+				}
 			}
-		}
-		unpaired := func(a, b int) bool {
-			return halfEdges[halfEdge{a, b}] > halfEdges[halfEdge{b, a}]
+			for vi, u := range used {
+				if u {
+					usedVerts = append(usedVerts, vi)
+				}
+			}
 		}
 
 		// Find one T-junction vertex per triangle edge (if any).
@@ -1667,7 +1706,8 @@ func healTJunctions(tris []csgTri, w *pointWelder, seam map[EdgeKey]bool) []csgT
 		for _, vi := range usedVerts {
 			p := w.pts[vi]
 			cands = bvh.QueryPoint(p, eps, cands[:0])
-			for _, ti := range cands {
+			for _, bi := range cands {
+				ti := btris[bi].Index
 				if _, already := splitByTri[ti]; already {
 					continue
 				}
@@ -1676,7 +1716,7 @@ func healTJunctions(tris []csgTri, w *pointWelder, seam map[EdgeKey]bool) []csgT
 					continue
 				}
 				for e := range 3 {
-					if !unpaired(t.V[e], t.V[(e+1)%3]) {
+					if !unpaired(ti, e) {
 						continue
 					}
 					a := w.pts[t.V[e]]
