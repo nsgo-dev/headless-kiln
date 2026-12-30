@@ -85,7 +85,7 @@ type CraftsmanshipOptions struct {
 	IncludeDisjoint  bool    // include DISJOINT pairs in Contacts slice
 	// Units are the file's units, which critique messages give lengths in; empty is metres.
 	Units string
-	// Seated is whether parts may sit in one another, as a rivet does in a plate and a lens in its rim: overlaps are then notes, and a near-gap is a warning only beside a part that nothing touches, which hangs in the air.
+	// Seated is whether parts may sit in one another, as a rivet does in a plate and a lens in its rim: overlaps are then notes, and a near-gap is a warning only between parts that no chain of touching parts joins, one of which hangs in the air.
 	Seated bool
 }
 
@@ -399,6 +399,26 @@ func CrossSection(m *PolyMesh, axis string, coord float64) (CrossSectionResult, 
 	}, nil
 }
 
+// joinedParts returns a function that gives the same name for two parts when a chain of parts that touch or intersect joins them.
+func joinedParts(contacts []PartContact) func(part string) string {
+	parent := map[string]string{}
+	root := func(p string) string {
+		for parent[p] != "" {
+			p = parent[p]
+		}
+		return p
+	}
+	for _, c := range contacts {
+		if c.State != ContactIntersecting && c.State != ContactTouching {
+			continue
+		}
+		if a, b := root(c.PartA), root(c.PartB); a != b {
+			parent[b] = a
+		}
+	}
+	return root
+}
+
 // CritiqueDiagnostics converts craftsmanship findings (intersections, near-gaps,
 // and thin walls) into deterministic warning diagnostics.
 func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts CraftsmanshipOptions) []diag.Diagnostic {
@@ -407,12 +427,7 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 	}
 	o := opts.WithDefaults()
 	var ds []diag.Diagnostic
-	held := map[string]bool{}
-	for _, c := range rep.Contacts {
-		if c.State == ContactIntersecting || c.State == ContactTouching {
-			held[c.PartA], held[c.PartB] = true, true
-		}
-	}
+	joined := joinedParts(rep.Contacts)
 	overlap := diag.Warning
 	if o.Seated {
 		overlap = diag.Info
@@ -431,7 +446,7 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 			})
 		case ContactNearGap:
 			severity := diag.Warning
-			if o.Seated && held[c.PartA] && held[c.PartB] {
+			if o.Seated && joined(c.PartA) == joined(c.PartB) {
 				severity = diag.Info
 			}
 			ds = append(ds, diag.Diagnostic{
