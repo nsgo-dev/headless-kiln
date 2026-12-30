@@ -202,11 +202,11 @@ func TestFloorplanCLIWritesNSGoCSGScene(t *testing.T) {
 		t.Errorf("a ray through the wall under the window at %v hits nothing", below)
 	}
 
-	// Both render through the same framing and studio lights on a transparent background, since kiln render lights a bare .glb with its studio rig and a scene with its own lights and sky.
+	// Both render through the same framing and studio lights on a transparent background, since kiln render lights a bare .glb with its studio rig and a scene with its own lights and sky, and with one sample, since it takes 4 for a .glb.
 	renders := map[string]string{}
 	for _, in := range []string{out, doc.NSGo.Scene} {
 		png := in + ".png"
-		if code, _, stderr := clitest1.RunCapture(t, "render", in, "-size", "64x36", "-device", "cpu", "-view", "iso", "-studio", "-transparent", "-o", png); code != clicore.ExitOK {
+		if code, _, stderr := clitest1.RunCapture(t, "render", in, "-size", "64x36", "-device", "cpu", "-view", "iso", "-studio", "-transparent", "-msaa", "1", "-o", png); code != clicore.ExitOK {
 			t.Fatalf("render %s: exit %d\n%s", in, code, stderr)
 		}
 		renders[in] = png

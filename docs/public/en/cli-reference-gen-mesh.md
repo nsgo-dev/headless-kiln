@@ -21,6 +21,7 @@ kiln gen mesh abacus [flags]
 | --- | --- | --- |
 | `-columns count` | `13` | number of bead rods or slots count (7..15) |
 | `-finish finish` |  | material finish: rosewood, bamboo, rainbow, bronze, or ebony (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -40,6 +41,7 @@ kiln gen mesh airboat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` | `5.6` | overall hull length in meters (3.2..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall height to fan cage or canopy top in meters (1.6..4.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing bow LED floodlights and roof strobe beacon |
@@ -61,6 +63,7 @@ kiln gen mesh airconditioner [flags]
 | --- | --- | --- |
 | `-brackets` | `true` | include L-shaped steel mounting brackets and support hardware |
 | `-depth depth` |  | cabinet depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | cabinet material preset: white, beige, galvanized, weathered, or dark (empty uses style default) |
@@ -81,6 +84,7 @@ kiln gen mesh airfield [flags]
 | --- | --- | --- |
 | `-asphalt-color color` | `#2d3138` | runway deck color in #RRGGBB hex |
 | `-glass-color color` | `#4a7c9b` | tinted control-cab glass color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` | `#ffaa33` | emissive runway edge and strobe light color in #RRGGBB hex |
 | `-light-pairs pairs` | `6` | number of runway edge light pairs (0..24) |
@@ -106,6 +110,7 @@ kiln gen mesh airhockey [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-arch` | `true` | include overhead LED scoreboard gantry arch |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pucks int` | `1` | number of pucks on the rink (1..4) |
@@ -128,6 +133,7 @@ kiln gen mesh airlock [flags]
 | `-depth depth` | `0.7` | overall bulkhead frame depth along Z in meters with starship, dogged-bulkhead, bunker (> 0) |
 | `-finish finish` | `titanium` | armor surface finish: titanium, white, industrial, olive, or rusted |
 | `-hazard` | `true` | include yellow/black caution threshold stripes |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall assembly height along Y in meters with starship, dogged-bulkhead, bunker (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing status indicator, keypad display, and hazard beacon with starship, dogged-bulkhead, bunker |
@@ -151,6 +157,7 @@ kiln gen mesh airship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-gondola-color #RRGGBB` | `#6b442a` | gondola, wooden hull or chassis sRGB #RRGGBB colour |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` | `#d6cab4` | envelope or primary hull sRGB #RRGGBB colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `14` | overall ship length in metres (or total height, default 12.0, for balloon) |
@@ -173,6 +180,7 @@ kiln gen mesh airshipdock [flags]
 | `-beacons` | `true` | include glowing approach beacons or hanging sky-lanterns |
 | `-depth depth` |  | overall gangway or pier depth in meters (0 uses style default) |
 | `-gangway` | `true` | include extendable boarding gangway bridge or ramp |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | mooring mast or tower height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -191,6 +199,7 @@ kiln gen mesh alchemystand [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.8` | stand depth in meters (0.4..2.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.9` | worktop or counter height in meters (0.5..2.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -210,6 +219,7 @@ kiln gen mesh alchemyvat [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall vat depth in meters (0 = style default) |
 | `-fill level` | `0.8` | internal liquid level fraction in \[0.0, 1.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vat height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing luminescent liquid, bubbles, core, and status gauges |
@@ -233,6 +243,7 @@ kiln gen mesh altar [flags]
 | `-cloth-color color` | `#7A1F2B` | altar cloth or offering wood hex color (#RRGGBB) |
 | `-depth metres` | `0.9` | overall altar depth in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
 | `-glow-intensity intensity` | `1` | emissive rune and crystal intensity multiplier with -lit and arcane-enchanting, druidic-table, obsidian-shrine (>= 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.05` | overall altar height in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on runes, flames and arcane focus |
@@ -256,6 +267,7 @@ kiln gen mesh ambulance [flags]
 | --- | --- | --- |
 | `-cross-color color` |  | medical cross emblem PBR base color in #RRGGBB hex |
 | `-door-open fraction` |  | rear door or ramp open fraction in \[0, 1\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.9` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6.8` | overall vehicle length in meters (> 0) |
@@ -284,6 +296,7 @@ kiln gen mesh ammobox [flags]
 | --- | --- | --- |
 | `-depth depth` |  | crate body depth in meters (0 uses style default); for -style wood-crate, tactical-case or scifi-crate |
 | `-finish finish` |  | surface finish: olive, tan, wood, black, or scifi (default: style finish); for -style can, crate, open, belted, scifi, or stack |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | closed crate height in meters (0 uses style default); for -style wood-crate, tactical-case or scifi-crate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing status lock LEDs and plasma charge canisters on scifi style; for -style wood-crate, tactical-case or scifi-crate |
@@ -308,6 +321,7 @@ kiln gen mesh anchor [flags]
 | `-chain` | `true` | include heavy forged iron anchor chain draped at base |
 | `-depth meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target depth in meters (0 uses style default) |
 | `-finish finish` |  | metal finish: iron, rusted, brass, galvanized, or barnacle; with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, iron, naval\_steel, bronze, rusted, or galvanized (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -330,6 +344,7 @@ kiln gen mesh antenna [flags]
 | --- | --- | --- |
 | `-elements int` | `6` | number of Yagi cross-rods, sector panels, radials, dipole bays, or emitter rings (3..12) |
 | `-glow-color color` |  | beacon/signal light material color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall antenna mast height in meters (0 uses style default: 3.5 yagi/military, 10.0 cell/broadcast, 6.0 scifi; range 0.8..60.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate top aviation/signal beacon light |
@@ -351,6 +366,7 @@ kiln gen mesh anvil [flags]
 | `-depth depth` |  | overall Z depth in metres with blacksmith, runic-plinth, camp (0 uses style default; else in \[0.2, 20\]) |
 | `-face-color #rrggbb` | `#b8bfc8` | polished hardened steel top face sRGB #rrggbb colour |
 | `-hammer` |  | place a resting blacksmith cross-peen hammer on the anvil face |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | total prop height in metres (0 uses 0.35 bare or 0.85 with stand/stump/stake), or 0 for the style default or in \[0.2, 20\] with blacksmith, runic-plinth, camp |
 | `-iron-color #rrggbb` | `#34383e` | forged iron body sRGB #rrggbb colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -377,6 +393,7 @@ kiln gen mesh apothecary [flags]
 | `-depth depth` | `5.2` | building depth in meters (> 0) |
 | `-glass-color color` | `#8ec8d8` | display window, dome, and flask glass color in #RRGGBB hex |
 | `-glow-color color` | `#44e8a8` | emissive potion, carboy, and alembic elixir color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.6` | wall/eave height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -404,6 +421,7 @@ kiln gen mesh aqueduct [flags]
 | `-bay-span span` | `4.5` | center-to-center bay span in meters (> 0) |
 | `-bays bays` | `4` | number of arch or trestle bays (1..16) |
 | `-damage intensity` |  | weathering and collapse intensity (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `9` | overall aqueduct height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss-color color` |  | moss, rubble, concrete, or crystal accent color in #RRGGBB hex (defaults to style palette) |
@@ -430,6 +448,7 @@ kiln gen mesh arcade [flags]
 | --- | --- | --- |
 | `-body-color color` |  | cabinet body color in #RRGGBB hex (empty = style default) |
 | `-depth depth` |  | cabinet depth along Z in meters with woodgrain-upright, candy-cab, cyber (0.50..1.60) or classic-upright, astro-candy, racer-pod (0.40..2.80); 0 uses style default |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height along Y in meters with woodgrain-upright, candy-cab, cyber (1.10..2.60) or classic-upright, astro-candy, racer-pod (0.80..2.60); 0 uses style default |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate emissive CRT screen and marquee (false = powered off); not with classic-upright, astro-candy, racer-pod |
@@ -455,6 +474,7 @@ kiln gen mesh arch [flags]
 | --- | --- | --- |
 | `-body-color color` |  | optional body color override in #RRGGBB hex; for -style roman, gothic, torii, ruin, or scifi |
 | `-depth depth` | `0.8` | front-to-back archway depth in meters (> 0); for -style triumphal, gothic-gate or canyon: front-to-back arch depth in meters (0.5..20), default 1.8 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4` | total archway height in meters (> 0); for -style triumphal, gothic-gate or canyon: overall arch height in meters (2..40), default 6.2 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -477,6 +497,7 @@ kiln gen mesh archery [flags]
 | --- | --- | --- |
 | `-arrows arrows` | `5` | number of embedded arrows in target (0..12) |
 | `-bows bows` | `2` | number of bows on rack or stand (0..4) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-quiver` | `true` | include standing leather quiver filled with arrows |
@@ -498,6 +519,7 @@ kiln gen mesh arena [flags]
 | `-accent-color #RRGGBB` |  | optional trim/canopy/grate/glow sRGB #RRGGBB colour override |
 | `-floor-color #RRGGBB` |  | optional combat floor sRGB #RRGGBB colour override |
 | `-gates int` | `2` | number of arena entry archways around the perimeter (1..4) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive glow on neon rings and floodlights (defaults to true for scifi) |
 | `-o file` |  | output GLB file (required) |
@@ -518,6 +540,7 @@ kiln gen mesh armchair [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.92` | armchair seat-to-back depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.06` | armchair backrest height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -536,6 +559,7 @@ kiln gen mesh armor [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material style` | `steel` | PBR material style: iron, steel, gold, obsidian, leather, or scifi-composite |
 | `-o .glb` |  | output .glb file (required) |
@@ -557,6 +581,7 @@ kiln gen mesh armoredcar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` | `6.8` | overall vehicle length along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing headlights, taillights, and tactical roof strobe/lightbar |
@@ -578,6 +603,7 @@ kiln gen mesh armorstand [flags]
 | --- | --- | --- |
 | `-crest` | `true` | include helmet plume, crescent maedate, or brow crest ornament |
 | `-depth metres` | `0.62` | overall stand depth in metres (0.25..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.85` | overall stand height in metres (0.60..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -597,6 +623,7 @@ kiln gen mesh armoryrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | rack material finish: oak, iron, tactical, lacquer, or scifi (empty selects style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
@@ -616,6 +643,7 @@ kiln gen mesh astrolabe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `brass` | metal finish: brass, bronze, gold, silver, or arcane |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive star and rune crystal accents (defaults true for arcane) |
 | `-o file` |  | output GLB file (required) |
@@ -638,6 +666,7 @@ kiln gen mesh atm [flags]
 | `-canopy` |  | include protective top rain hood/canopy (defaults true for walkup and driveup unless explicitly set) |
 | `-color color` |  | cabinet color scheme: navy, silver, black, green, or cyber (empty uses style default) |
 | `-depth depth` |  | overall depth along Z in meters with lobby, wall, crypto-terminal (0 = style default; 0.30..3.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height along Y in meters with lobby, wall, crypto-terminal (0 = style default; 1.00..3.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing screen, header marquee, and card-slot LED |
@@ -661,6 +690,7 @@ kiln gen mesh axe [flags]
 | `-blade-color #RRGGBB` |  | optional #RRGGBB blade steel or sci-fi emissive energy colour |
 | `-grip-color #RRGGBB` |  | optional #RRGGBB leather/tactical grip colour |
 | `-haft-color #RRGGBB` |  | optional #RRGGBB shaft/haft colour |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-head-size scale` | `1` | blade head scale multiplier in \[0.5, 2.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | total weapon length in metres (0 = style default: 0.95m battleaxe/scifi, 1.55m greataxe, 2.10m halberd, 0.45m hatchet) |
@@ -680,6 +710,7 @@ kiln gen mesh backhoe [flags]
 | --- | --- | --- |
 | `-depth metres` | `6.2` | overall machine length in metres (> 0) |
 | `-dig factor` | `0.35` | rear backhoe arm extension and front loader bucket lift factor in \[0, 1\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.2` | overall machine height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on cab roof work floodlights, headlights, and amber warning beacon |
@@ -700,6 +731,7 @@ kiln gen mesh backpack [flags]
 | --- | --- | --- |
 | `-bedroll` |  | include rolled sleeping pad/bedroll on top (default true for adventurer and hiking) |
 | `-color color` |  | pack color palette: olive, tan, leather, navy, red, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pouches pouches` | `2` | number of external pouches (1..4) |
@@ -724,6 +756,7 @@ kiln gen mesh bakery [flags]
 | `-depth depth` | `4.8` | building footprint depth in meters (> 0) |
 | `-glass-color color` |  | display window glass tint color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | warm interior display and pendant light emissive color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.2` | main wall/eave height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -748,6 +781,7 @@ kiln gen mesh balcony [flags]
 | `-corbels` | `true` | include underside wall-support corbels, struts, or knee-braces |
 | `-deck-color color` | `#b8b0a2` | deck slab material color in #RRGGBB hex |
 | `-depth depth` | `1.1` | balcony depth projection from wall in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-rail-color color` | `#26282b` | railing material color in #RRGGBB hex |
@@ -766,6 +800,7 @@ kiln gen mesh ballista [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-elev angle` | `10` | aim pitch angle in degrees (in \[-15, 45\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.2` | firing rail length in metres (in \[0.4, 20\]) |
 | `-loaded` | `true` | draw the bowstring back and place a bolt or harpoon on the rail |
@@ -789,6 +824,7 @@ kiln gen mesh ballooncart [flags]
 | --- | --- | --- |
 | `-balloons count` | `18` | floating balloon count (1 to 64) |
 | `-depth depth` | `0.85` | cart depth in meters (0.4 to 3.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | canopy height in meters (1.2 to 5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing marquee sign lights and illuminated LED balloons |
@@ -809,6 +845,7 @@ kiln gen mesh bamboofence [flags]
 | --- | --- | --- |
 | `-fence-height height` |  | fence height in meters (0 uses style default, otherwise 0.5..5.0) |
 | `-finish finish` | `aged` | bamboo finish palette: fresh, aged, charred, golden, or mossy |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-knots` | `true` | include decorative black palm-twine lashing knots |
 | `-length length` |  | fence panel length in meters (0 uses style default, otherwise 0.6..12.0) |
@@ -828,6 +865,7 @@ kiln gen mesh bandsaw [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall bandsaw depth in metres (0 uses style default; range \[0.4, 3.5\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall bandsaw height in metres (0 uses style default; range \[0.6, 3.5\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive gooseneck worklamp and green/red magnetic switch indicators |
@@ -849,6 +887,7 @@ kiln gen mesh bandstand [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `8` | overall bandstand depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6.5` | overall bandstand height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate warm chandelier, stage footlights, and festoon concert lights |
@@ -874,6 +913,7 @@ kiln gen mesh bank [flags]
 | `-depth depth` | `12` | overall building depth in meters (> 0; uses style default when unset) |
 | `-glass-color color` |  | tinted window and atrium glass color in #RRGGBB hex (empty uses style default) |
 | `-gold-color color` |  | gilded brass trim and medallion color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10.5` | overall building height in meters (> 0; uses style default when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` |  | brushed steel/bronze/tin hardware color in #RRGGBB hex (empty uses style default) |
@@ -901,6 +941,7 @@ kiln gen mesh banquet [flags]
 | `-depth depth` |  | tabletop depth in meters (0 uses style default); for -style medieval, victorian or tavern-benches |
 | `-feast` | `true` | populate table with platters, goblets, tankards, and bread; for -style royal, viking, tavern, gothic, outdoor, or round |
 | `-finish finish` |  | material finish: royal, oak, viking, gothic, or rustic (empty selects style default); for -style royal, viking, tavern, gothic, outdoor, or round |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | tabletop height in meters (0 uses style default); for -style medieval, victorian or tavern-benches |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing emissive candle flames on centerpiece candelabra; for -style medieval, victorian or tavern-benches |
@@ -925,6 +966,7 @@ kiln gen mesh barbell [flags]
 | `-bumper style` | `competition` | plate style: competition, black, iron, or chrome |
 | `-chalk` |  | include a freestanding chalk bowl stand |
 | `-dumbbells pairs` | `5` | number of graduated hex dumbbell pairs for dumbbellrack (1..12) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kettlebells kettlebells` | `6` | number of graduated cast-iron kettlebells for kettlebell style (1..16) |
 | `-o file` |  | output GLB file (required) |
@@ -944,6 +986,7 @@ kiln gen mesh barn [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional ridge or overall height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -967,6 +1010,7 @@ kiln gen mesh barrel [flags]
 | --- | --- | --- |
 | `-body-color color` |  | body material base color in #RRGGBB hex (empty uses style default) |
 | `-bulge bulge` | `-1` | belly bulge factor 0..0.4 (-1 uses style default: 0.15 for wooden/keg, 0.0 for oildrum/explosive/scifi) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.9` | overall barrel height in meters (> 0) |
 | `-hoop-color color` |  | hoop/rim material base color in #RRGGBB hex (empty uses style default) |
 | `-hoops hoops` | `4` | number of metal hoops or ribs (0..12) |
@@ -993,6 +1037,7 @@ kiln gen mesh barricade [flags]
 | `-curve angle` |  | arc curvature angle in degrees (0..90); for -style sandbag, jersey, spikes, sawhorse, or scifi |
 | `-damage damage` | `0.2` | battle damage and wear level in \[0.0, 1.0\]; for -style t-wall, sandbag-post or riot-shield |
 | `-depth depth` |  | overall wall depth in meters (0 uses style default; 0.3..6.0); for -style t-wall, sandbag-post or riot-shield |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.1` | cover height in meters (> 0); for -style t-wall, sandbag-post or riot-shield: overall wall height in meters (0 uses style default; 0.5..5.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.4` | barricade length in meters (> 0); for -style t-wall, sandbag-post or riot-shield: overall wall width in meters (0 uses style default; 0.8..12.0), default 0 |
@@ -1021,6 +1066,7 @@ kiln gen mesh baseball [flags]
 | `-depth depth` | `3.5` | overall prop depth in meters (> 0; 1.2..5, default 2.2, with -style park-dugout) |
 | `-fence-height height` | `4` | backstop, cage, dugout, or netting height in meters (> 0; overall roof height 1.8..4.5, default 2.5, with -style park-dugout) |
 | `-gear` | `true` | include team gear (duffel bag, hanging bats, water jug, softballs) with -style park-dugout |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
@@ -1043,6 +1089,7 @@ kiln gen mesh basketball [flags]
 | `-ball-color color` |  | pebbled leather basketball color in #RRGGBB hex (default: style palette); for -style arena, streetball, driveway, court, or arcade |
 | `-depth depth` | `1.8` | stanchion and overhang depth in meters (> 0); for -style street-hoop, arena-hoop or driveway-hoop and -style padded-arena, slatted-street or yard; for -style padded-arena, slatted-street or yard: stanchion reach depth in meters (0 uses style default), default 0 |
 | `-glass-color color` |  | tempered glass, acrylic, or backboard panel color in #RRGGBB hex (default: style palette); for -style arena, streetball, driveway, court, or arcade |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.05` | rim height above floor in meters (> 0; scales arcade unit proportionally); for -style street-hoop, arena-hoop or driveway-hoop: rim height above ground in meters (> 0); for -style padded-arena, slatted-street or yard: overall hoop height in meters (0 uses style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing red LED shot-clock and backboard buzzer border; for -style street-hoop, arena-hoop or driveway-hoop and -style padded-arena, slatted-street or yard; for -style padded-arena, slatted-street or yard: illuminate red LED shot-clock digits and backboard perimeter buzzer strip on arena |
@@ -1070,6 +1117,7 @@ kiln gen mesh bathtub [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-faucet` | `true` | include metallic faucet spout and valve handles |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.62` | tub rim height along Y in meters (0.30..2.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.65` | outer tub length along X in meters (0.60..4.0) |
@@ -1092,6 +1140,7 @@ kiln gen mesh batteringram [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `5.6` | overall ram depth in meters \[2.0, 24.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | overall canopy or frame height in meters \[1.2, 14.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1113,6 +1162,7 @@ kiln gen mesh bazaar [flags]
 | `-awning-a-color color` |  | primary awning/canopy color in #RRGGBB hex (empty uses style default) |
 | `-awning-b-color color` |  | secondary awning/accent color in #RRGGBB hex (empty uses style default) |
 | `-awnings` | `true` | include overhead draped canopies, pitched awnings, or rain canopies |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.2` | overall arcade/canopy height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` | `true` | include emissive hanging lanterns or neon signboards |
@@ -1141,6 +1191,7 @@ kiln gen mesh beacon [flags]
 | `-beam` |  | add a translucent emissive vertical sky-marker light pillar above the beacon |
 | `-body-color color` |  | primary hull/structure color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | emissive beacon/beam color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | overall beacon height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1162,6 +1213,7 @@ kiln gen mesh bed [flags]
 | `-blanket` | `true` | add draped folded blanket layer over the lower mattress |
 | `-blanket-color color` |  | blanket material color in #RRGGBB hex (empty uses the style's own color) |
 | `-frame-color color` |  | frame material color in #RRGGBB hex (empty uses the style's own color) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2` | bed length in meters (0.6..8.0) |
 | `-o file` |  | output GLB file (required) |
@@ -1185,6 +1237,7 @@ kiln gen mesh beehive [flags]
 | `-boxes boxes` | `2` | number of stacked hive super boxes on langstroth (1..4); for -style langstroth, skep, wild, log, or hotel |
 | `-depth depth` |  | optional target overall depth in meters (0 uses style default, otherwise 0.15..10); for -style tiered-langstroth, sheltered-skep or topbar and -style apiary, skep-shelter or harvest; for -style apiary, skep-shelter or harvest: assembly depth in meters (> 0), default 0.9 |
 | `-finish finish` | `cream` | painted wood finish: cream, sage, honey, or weathered; for -style tiered-langstroth, sheltered-skep or topbar |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | optional target overall height in meters (0 uses style default, otherwise 0.15..10); for -style tiered-langstroth, sheltered-skep or topbar and -style apiary, skep-shelter or harvest; for -style apiary, skep-shelter or harvest: reference assembly height in meters (> 0), default 1.25 |
 | `-honey` | `true` | include glossy golden dripping honey accents around entrance and base; for -style langstroth, skep, wild, log, or hotel |
 | `-honey-color color` |  | dripping honey accent color in #RRGGBB hex (empty uses style default); for -style langstroth, skep, wild, log, or hotel |
@@ -1210,6 +1263,7 @@ kiln gen mesh beerbarrel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.3..6.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height along Y in meters (0 = style default; 0.3..6.0) |
 | `-hoops hoops` | `4` | forged iron hoops per barrel (2..8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1231,6 +1285,7 @@ kiln gen mesh beertap [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | metallic finish: brass, chrome, copper, black, or cyber (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit glowing tap medallions and neon accents |
 | `-o file` |  | output GLB file (required) |
@@ -1253,6 +1308,7 @@ kiln gen mesh bell [flags]
 | `-bell-color color` |  | bell bronze/brass base color in #RRGGBB hex (default depends on style); for -style church, temple, ship, handbell, or desk |
 | `-depth metres` | `2.4` | stand depth along Z in metres (> 0); for -style bonsho-pavilion, belfry or ship-stand |
 | `-frame` | `true` | include timber belfry/pavilion support frame for church and temple styles; for -style church, temple, ship, handbell, or desk |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.2` | stand height along Y in metres (> 0); for -style bonsho-pavilion, belfry or ship-stand |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1275,6 +1331,7 @@ kiln gen mesh belltower [flags]
 | --- | --- | --- |
 | `-bells bells` | `1` | number of cast-bronze bells (1..4) |
 | `-finish finish` |  | tower structure finish: limestone, brick, stucco, cedar, mossy (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform model scale multiplier (> 0) |
@@ -1297,6 +1354,7 @@ kiln gen mesh bench [flags]
 | `-depth depth` | `0.68` | overall bench depth along Z in meters (0.40..1.20; auto-adjusted per style when unset); for -style park-street, plaza or transit |
 | `-finish finish` | `classic` | material finish preset: classic, weathered, modern, or municipal; for -style park-street, plaza or transit |
 | `-frame-color color` |  | frame/pedestal base color in #RRGGBB hex (empty uses style default); for -style park, tavern, stone, picnic, or modern |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.86` | overall bench height along Y in meters (0.42..1.30; auto-adjusted per style when unset); for -style park-street, plaza or transit |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.8` | overall bench length in meters (0.6..6.0); for -style park-street, plaza or transit: overall bench length along X in meters (1.0..4.0; auto-adjusted per style when unset), default 1.85 |
@@ -1320,6 +1378,7 @@ kiln gen mesh bike [flags]
 | `-basket` |  | add front wire basket on bicycle or rear delivery box on scooter |
 | `-frame-color color` | `#c82b24` | painted frame or fairing color in #RRGGBB hex |
 | `-glow-color color` | `#38e8ff` | headlight and neon rim glow color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall vehicle length in meters (0 uses realistic style default, else 0.4..10.0) |
 | `-lit` | `true` | illuminate headlight, taillight, and lightcycle neon wheel rims |
@@ -1342,6 +1401,7 @@ kiln gen mesh billboard [flags]
 | `-bend bend` |  | quadratic bend along card forward axis (-1..1) |
 | `-cards cards` |  | number of cards (0 uses layout default: 1 single, 2 cross, 3 star, 5 clump; star 2..12, clump 2..16) |
 | `-double-sided` | `true` | set glTF material doubleSided flag |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1` | card height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `cross` | card layout: single, cross, star, or clump; the cards are plain, and kiln billboard -mode cross makes cards with the picture of a model; kiln gen mesh billboardprop makes advertising billboards |
@@ -1365,6 +1425,7 @@ kiln gen mesh billboardprop [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.8` | structural depth in meters (> 0, \<= 100; defaults by style if omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `11` | overall billboard height in meters (> 0, \<= 100; defaults by style if omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate display face, floodlight lenses, and neon border strips |
@@ -1386,6 +1447,7 @@ kiln gen mesh biolab [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall station depth in meters (0 uses style default) |
 | `-glass` | `true` | include transparent containment glass or glovebox hood |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall station height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-monitors` | `true` | include angled analysis monitors or telemetry screen |
@@ -1406,6 +1468,7 @@ kiln gen mesh biplane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | fuselage length depth in meters (0 = style default, or 3.5..14.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 = style default, or 1.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1425,6 +1488,7 @@ kiln gen mesh birdbath [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.62` | overall basin depth in meters (0.20..3.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.88` | overall birdbath height in meters (0.30..3.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1444,6 +1508,7 @@ kiln gen mesh birdcage [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bars bars` |  | vertical cage bars count (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | total height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1463,6 +1528,7 @@ kiln gen mesh birdhouse [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | body/basin base color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default; else 0.15..10.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1484,6 +1550,7 @@ kiln gen mesh blacksmithforge [flags]
 | --- | --- | --- |
 | `-bellows` | `true` | include side double-chamber pleated leather bellows or hand-crank blower |
 | `-depth depth` | `1.45` | hearth body depth in meters (0.7..4.0; 0.5..4.5 and default 1.2 with stone-arch, vaulted-smelter, portable; > 0 and default 2.2 with village, armorer, subterranean) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.1` | total chimney or hood height in meters (1.2..7.0; 1.0..8.0 and default 2.8 with stone-arch, vaulted-smelter, portable; > 0 and default 2.6 with village, armorer, subterranean) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing hot charcoal embers and incandescent heating sword billet |
@@ -1506,6 +1573,7 @@ kiln gen mesh bleachers [flags]
 | --- | --- | --- |
 | `-aisle` | `true` | include center stair aisle with non-slip treads and handrail |
 | `-color color` |  | primary seating/accent color: aluminum, wood, blue, red, or green (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `8` | overall bleacher length along X in meters (2..60) |
 | `-o file` |  | output GLB file (required) |
@@ -1527,6 +1595,7 @@ kiln gen mesh blimp [flags]
 | --- | --- | --- |
 | `-fin-span span` | `4.6` | tail stabilizer fin span in meters (> 0) |
 | `-gondola-color color` |  | gondola and fairing color in #RRGGBB hex (default per style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color color` |  | envelope fabric color in #RRGGBB hex (default per style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-sign` | `true` | enable glowing side LED banner and navigation/telemetry beacons |
@@ -1552,6 +1621,7 @@ kiln gen mesh boat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-beam metres` | `1.35` | maximum hull width along X in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with dinghy, river-skiff, shallop, overall height along Y in meters (0 uses style default; 0.2..50) |
 | `-hull-color #RRGGBB` | `#7A4E2D` | sRGB #RRGGBB hull timber colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1575,6 +1645,7 @@ kiln gen mesh boathouse [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `8.5` | boathouse shed depth along Z in metres in \[4.5, 22.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `4.8` | boathouse peak height above deck in metres in \[2.8, 10.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate dock lantern, beacon lamp, and interior windows with emissive glow |
@@ -1596,6 +1667,7 @@ kiln gen mesh boattrailer [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall trailer depth (length) in meters (0 uses style default) |
 | `-guides` |  | include twin rear guide-on posts (defaults true for tandem) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | winch-tower / guide-post height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1617,6 +1689,7 @@ kiln gen mesh boiler [flags]
 | `-depth meters` |  | target overall depth in meters (0 = style default); for -style horizontal, vertical or steampunk-engine |
 | `-finish finish` |  | surface finish: iron, rusted, copper, industrial, or green (empty uses style default); for -style industrial, basement, steampunk, marine, tank, or dual |
 | `-gauges` | `true` | include brass pressure dial gauges; for -style industrial, basement, steampunk, marine, tank, or dual |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target overall height in meters (0 = style default); for -style horizontal, vertical or steampunk-engine |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing firebox embers behind grate; for -style horizontal, vertical or steampunk-engine: enable glowing firebox coal grate and backlit pressure gauges |
@@ -1644,6 +1717,7 @@ kiln gen mesh bollard [flags]
 | `-count int` | `1` | number of bollards in a row (1..5; chain style defaults to 3); for -style urban, chain, harbor, light, hydraulic, or victorian |
 | `-glow-color color` |  | emissive glow color in #RRGGBB hex (default depends on style); for -style path-light |
 | `-glow-strength factor` | `2.5` | emissive intensity factor (>= 0); for -style path-light |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | prop height in meters (0 uses style default: 3.5 streetlamp/scifi, 1.0 bollard, 0.6 torch, 0.4 lantern); for -style path-light |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive LED collar or diffuser head (default true for light and hydraulic styles); for -style urban, chain, harbor, light, hydraulic, or victorian |
@@ -1664,6 +1738,7 @@ kiln gen mesh bomb [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | casing material finish: iron, olive, tactical, red, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -1684,6 +1759,7 @@ kiln gen mesh bonfire [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.6` | overall footprint depth in metres (\[0.4, 10.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.8` | overall vertical height scale in metres (\[0.4, 10.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing emissive embers and sculpted flame tongues (false for cold ash) |
@@ -1704,6 +1780,7 @@ kiln gen mesh book [flags]
 | --- | --- | --- |
 | `-count stack` | `4` | number of books in stack style (2..8); for -style tome, open, grimoire, stack, or scroll |
 | `-cover-color #RRGGBB` | `#5c2a1d` | leather cover or scroll dowel sRGB #RRGGBB base color; for -style spellbook, spellbook-stack, chained, floating, lectern or altar: dyed leather cover color: crimson, indigo, emerald, obsidian, or leather, default crimson |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.25` | single book height in metres (> 0); for -style tome, open, grimoire, stack, or scroll |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set); for -style spellbook, spellbook-stack, chained, floating, lectern or altar: include glowing arcane sigil and gem accents, default true |
@@ -1729,6 +1806,7 @@ kiln gen mesh bookbindery [flags]
 | --- | --- | --- |
 | `-books books` | `5` | number of stacked/clamped books or parchment signatures (1..24) |
 | `-depth depth` | `0.72` | workbench depth in meters (0.35..2.5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.84` | workbench tabletop height in meters (0.35..2.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1751,6 +1829,7 @@ kiln gen mesh bookshelf [flags]
 | `-book-color2 color` | `#1f4b6e` | secondary book cover color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
 | `-depth depth` | `0.36` | overall bookcase depth in meters (0.15..4); for -style wizard-ladder, victorian or rustic: overall bookcase depth in meters (0 = style default), default 0 |
 | `-fill density` | `0.75` | book fill density across shelves (0..1; 0 for empty shelf); for -style wizard-ladder, victorian or rustic: shelf book and curio density in \[0.0, 1.0\], default 0.8 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2` | overall bookcase height in meters (0.5..12); for -style wizard-ladder, victorian or rustic: overall bookcase height in meters (0 = style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1772,6 +1851,7 @@ kiln gen mesh boommic [flags]
 | --- | --- | --- |
 | `-angle angle` | `18` | boom pole elevation angle in degrees \[-35, 70\] |
 | `-depth depth` |  | base or cart depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | stand column or cart height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive backlit VU meters, LCD display, and tally LEDs |
@@ -1794,6 +1874,7 @@ kiln gen mesh bow [flags]
 | `-arrow` |  | nock a feathered arrow or crossbow bolt onto the bowstring at the current -draw pose |
 | `-draw factor` |  | draw pull factor in \[0, 1\] (0 = braced, 1 = full V-draw) |
 | `-grip-color #RRGGBB` |  | override sRGB #RRGGBB grip/stock material colour |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | bow tip-to-tip height in metres, or stock length for crossbow (0 uses style default: 1.45m, 0.85m for crossbow) |
 | `-limb-color #RRGGBB` |  | override sRGB #RRGGBB limb material colour |
@@ -1817,6 +1898,7 @@ kiln gen mesh bowling [flags]
 | `-depth depth` | `8.5` | lane section depth from approach to pinsetter back wall in meters (> 0); for -style retro, cosmic-alley or vintage |
 | `-gutter-color color` | `#1e2026` | gutter, pinsetter hood, and hardware color in #RRGGBB hex; for -style lane, cosmic, pinset, ballrack, or skittles |
 | `-gutters` | `true` | include recessed side gutters and outer capping rails; for -style lane, cosmic, pinset, ballrack, or skittles |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overhead masking unit and scoring console height in meters (> 0); for -style retro, cosmic-alley or vintage |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `14` | lane or prop length in meters (> 0); for -style lane, cosmic, pinset, ballrack, or skittles |
@@ -1846,6 +1928,7 @@ kiln gen mesh boxing [flags]
 | `-canvas-color color` | `#d8d4c8` | taut canvas mat or combat deck color in #RRGGBB hex; for -style ring, octagon, gymbag, vintage, or cyber |
 | `-deck-height elevation` | `1` | platform deck elevation in meters (> 0); for -style ring, octagon, gymbag, vintage, or cyber |
 | `-depth depth` |  | outer platform depth in meters (0 uses style default; 3.0..12.0); for -style championship, gym or wooden-vintage and -style mma, underground or cyber-octagon; for -style mma, underground or cyber-octagon: target overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | canvas platform height in meters (0 uses style default; 0.25..2.0); for -style championship, gym or wooden-vintage and -style mma, underground or cyber-octagon; for -style mma, underground or cyber-octagon: target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive broadcast LEDs, underground floodlights, or cyber neon barriers; for -style mma, underground or cyber-octagon |
@@ -1877,6 +1960,7 @@ kiln gen mesh boxtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` | `8.2` | overall truck length along Z in meters (4.8..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.45` | overall truck height in meters (2.4..4.6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive headlights, taillights, and roof clearance markers |
@@ -1898,6 +1982,7 @@ kiln gen mesh brasspipe [flags]
 | --- | --- | --- |
 | `-depth depth` | `0.75` | overall assembly depth in meters (> 0) |
 | `-gauges` | `true` | include circular dial pressure gauges |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | overall assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1920,6 +2005,7 @@ kiln gen mesh brazier [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: iron, bronze, stone, gilded, or rusted (empty uses style default) |
 | `-flame-color color` | `fire` | flame and ember color: fire, arcane, fel, or frost |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing ember bed and stylized flame mesh |
 | `-o file` |  | output GLB file (required) |
@@ -1941,6 +2027,7 @@ kiln gen mesh bridge [flags]
 | `-arch-rise metres` |  | arch vault rise in metres for stone-arch bridges (0 uses automatic rise); for -style stone-arch, suspension, timber, catwalk, or kit |
 | `-arches N` | `1` | arch bay count N for stone-arch bridges (1-5); for -style stone-arch, suspension, timber, catwalk, or kit and -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian; for -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian: arch span count (1..6; 0 uses style default), default 0 |
 | `-deck-color #rrggbb` |  | deck material base sRGB #rrggbb color override (empty uses style default); for -style stone-arch, suspension, timber, catwalk, or kit and -style wood-footbridge, stone-footbridge, rope, grated-catwalk or japanese; for -style wood-footbridge, stone-footbridge, rope, grated-catwalk or japanese: optional deck material color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.5` | pier depth below deck (or tower height for suspension) in metres; for -style stone-arch, suspension, timber, catwalk, or kit and -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian; for -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian: bridge height along Y in meters (0 uses style default; 1.2..10, default 3.2, with medieval, taiko-footbridge, venetian), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | bridge span length along Z in metres; for -style wood-footbridge, stone-footbridge, rope, grated-catwalk or japanese: bridge span length along X in meters (> 0), default 6; for -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian: overall bridge length along X in meters (0 uses style default; 4..30, default 10, with medieval, taiko-footbridge, venetian), default 0 |
@@ -1968,6 +2055,7 @@ kiln gen mesh bridgecrane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-drop drop` | `0.35` | hook or cargo clamp drop fraction (0.0 raised .. 1.0 lowered) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `9.5` | overall bridge crane height along Y in meters (4.0..28.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing overhead warning beacons and underslung worklights |
@@ -1994,6 +2082,7 @@ kiln gen mesh building [flags]
 | `-facade-color #rrggbb` |  | facade material base sRGB #rrggbb color (empty uses style default) |
 | `-floor-height metres` | `3.2` | height per story in metres |
 | `-floors N` | `4` | number of stories N (1-12) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (single building or combined city block) |
 | `-out-dir directory` |  | output directory for individual building .glb files in -block mode |
@@ -2020,6 +2109,7 @@ kiln gen mesh bulldozer [flags]
 | `-blade-width width` |  | front dozer blade width in meters (0 uses style default); for -style crawler, mining, military, wheeled, wasteland |
 | `-depth meters` |  | target depth/length in meters (0 uses style default; range \[0.5, 30.0\]); for -style high-drive, forestry or armored |
 | `-glass-color #RRGGBB` |  | tinted cab glass #RRGGBB color (empty uses style default); for -style crawler, mining, military, wheeled, wasteland |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default); for -style high-drive, forestry or armored: target height in meters (0 uses style default; range \[0.5, 20.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | chassis length in meters (0 uses style default); for -style crawler, mining, military, wheeled, wasteland |
@@ -2048,6 +2138,7 @@ kiln gen mesh bumpercar [flags]
 | --- | --- | --- |
 | `-color color` |  | body color theme override: red, turquoise, yellow, cyan, magenta, emerald, cream, or cobalt |
 | `-depth depth` |  | overall car depth (length) in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | body height in meters excluding trolley pole (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate headlights, taillights, and neon LED strips |
@@ -2069,6 +2160,7 @@ kiln gen mesh bunkbed [flags]
 | --- | --- | --- |
 | `-bedding` | `true` | include mattresses, folded blankets, and pillows on both tiers |
 | `-depth meters` | `1.05` | overall bunk bed depth along Z in meters (0.75..1.8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `1.9` | overall bunk bed height along Y in meters (1.4..3.2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing reading sconces or sci-fi cabin LED strips |
@@ -2089,6 +2181,7 @@ kiln gen mesh bunker [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | accent sandbag/trim/emissive color in #RRGGBB hex (default depends on style) |
 | `-depth depth` | `4` | bunker footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.6` | bunker total height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` | `#3a4046` | steel door/vent/frame base color in #RRGGBB hex |
@@ -2113,6 +2206,7 @@ kiln gen mesh buoy [flags]
 | `-color color` |  | primary hull color: red, green, yellow, orange, or rusted; with channel-lantern, weather-sensor, naval-mooring, port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel; with bell, gong, discus-weather, red, green, or yellow (empty uses style default) |
 | `-depth meters` | `2.6` | with bell, gong, discus-weather, hull Z footprint in meters (0.8..12.0) |
 | `-diameter diameter` |  | with channel-lantern, weather-sensor, naval-mooring, float hull diameter in meters (0 uses style default; 0.8..8.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall buoy height in meters: with channel-lantern, weather-sensor, naval-mooring, 0 uses style default, 1.5..14.0; with bell, gong, discus-weather, 1.5..18.0, default 5.2 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive flashing navigation lantern |
@@ -2136,6 +2230,7 @@ kiln gen mesh bus [flags]
 | `-depth length` |  | overall bus length in meters (0 uses style default; else in \[6.0, 20.0\]); for -style transit, transit-doubledecker or intercity-coach |
 | `-doors` |  | slide or fold curbside passenger doors open; for -style transit, transit-doubledecker or intercity-coach |
 | `-glass-color #RRGGBB` |  | tinted glass material sRGB #RRGGBB base color (empty = style default); for -style city, doubledecker, school, coach, or shuttle |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall bus height in meters (0 uses style default; else in \[2.2, 6.0\]); for -style transit, transit-doubledecker or intercity-coach |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | vehicle length in metres (0 = style default: 11.0 city/coach, 10.0 doubledecker/school, 5.5 shuttle); for -style city, doubledecker, school, coach, or shuttle |
@@ -2157,6 +2252,7 @@ kiln gen mesh bush [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-density multiplier` | `1` | foliage and stem density multiplier (0.1-4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | target height or vine drop in metres (0 uses type default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -2180,6 +2276,7 @@ kiln gen mesh busstop [flags]
 | `-depth depth` | `1.6` | shelter depth in meters (> 0); for -style arched-modern, timber-rural or cyber: overall cantilevered canopy depth in meters (> 0, \<= 100), default 1.85 |
 | `-frame-color color` |  | frame/structure base color in #RRGGBB hex (default depends on style); for -style modern, rural, retro, cyberpunk, or signpost |
 | `-glow-color color` |  | emissive display/light color in #RRGGBB hex (default depends on style); for -style modern, rural, retro, cyberpunk, or signpost |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.5` | shelter height in meters (> 0); for -style arched-modern, timber-rural or cyber: overall shelter canopy height in meters (> 0, \<= 100), default 2.55 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate ad-lightbox, roof light strip, and timetable display; for -style arched-modern, timber-rural or cyber: illuminate backlit advertising lightbox, route-map display, canopy downlights, and signpost beacon |
@@ -2202,6 +2299,7 @@ kiln gen mesh butterchurn [flags]
 | --- | --- | --- |
 | `-depth metres` |  | overall target depth in metres (0 uses style default) |
 | `-finish finish` |  | wood and metal finish: oak, aged, cedar, or painted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall target height in metres (0 uses style default) |
 | `-hoops hoops` | `4` | number of metal barrel hoops (2..6) for dasher and barrel styles |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2223,6 +2321,7 @@ kiln gen mesh cabin [flags]
 | --- | --- | --- |
 | `-chimney` | `true` | add a stone/brick chimney stack or stove flue rising past the roof eaves |
 | `-depth metres` | `6.5` | footprint depth along Z in metres in \[2.4, 40.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `4.5` | peak roof height above Y=0 in metres in \[2.2, 20.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate warm interior window glass panes for night scenes |
@@ -2247,6 +2346,7 @@ kiln gen mesh cabinet [flags]
 | `-body-color color` |  | override body wood/steel color in #RRGGBB hex |
 | `-depth depth` |  | override overall depth in meters (0 uses style default, else 0.05..50) |
 | `-handle-color color` |  | override metallic handles/hinges color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | override overall height in meters (0 uses style default, else 0.05..50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -2268,6 +2368,7 @@ kiln gen mesh cable [flags]
 | --- | --- | --- |
 | `-anchors x,y,z` | `0,4,0;8,4,0` | semicolon-separated x,y,z anchor points for one or more spans |
 | `-count N` | `1` | parallel bundled strand count N (1-16) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-radius metres` | `0.025` | wire, rope, pipe or chain cross-section radius in metres |
@@ -2289,6 +2390,7 @@ kiln gen mesh cablecar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional overall depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional overall height in metres (0 uses style default: 3.15m street, 6.2m aerial, 3.65m funicular) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights and warm interior cabin lights |
@@ -2309,6 +2411,7 @@ kiln gen mesh cabletray [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cables cables` | `5` | number of cables or fiber bundles in the tray (2..8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.85` | overall assembly height to ceiling anchor along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3` | overall cable tray run length along Z in meters (> 0) |
@@ -2331,6 +2434,7 @@ kiln gen mesh cairn [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | footprint depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall landmark height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable subtle emissive carved rune accents |
@@ -2353,6 +2457,7 @@ kiln gen mesh camera [flags]
 | `-body-color color` |  | camera body or wood color in #RRGGBB hex; defaults to style palette |
 | `-chrome-color color` |  | chrome, brass, or metal hardware color in #RRGGBB hex; defaults to style palette |
 | `-glass-color color` |  | optical lens glass color in #RRGGBB hex; defaults to style palette |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leather-color color` |  | leatherette, bellows, or grip color in #RRGGBB hex; defaults to style palette |
 | `-led-color color` |  | emissive recording/IR LED or monitor color in #RRGGBB hex; defaults to style palette |
@@ -2378,6 +2483,7 @@ kiln gen mesh campchair [flags]
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.15..3.0) |
 | `-folded` |  | generate collapsed stowed transport state instead of deployed |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.4..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mug` | `true` | include enamel camp mug in cupholder or on armrest |
@@ -2397,6 +2503,7 @@ kiln gen mesh campfire [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-ember-color #RRGGBB` | `#ff5511` | glowing ember sRGB #RRGGBB color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit glowing emissive coals and ember core (false for extinguished charcoal) |
 | `-logs logs` | `6` | number of stacked firewood logs (0..32) |
@@ -2420,6 +2527,7 @@ kiln gen mesh campstove [flags]
 | --- | --- | --- |
 | `-cookware` | `true` | include style-matched cookware (percolator/skillet, titanium mug, or cast-iron kettle) |
 | `-depth depth` |  | overall stove depth in metres (0 uses style default; range \[0.08, 3.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall stove height in metres (0 uses style default; range \[0.08, 3.5\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing burner flames or firebox wood embers |
@@ -2441,6 +2549,7 @@ kiln gen mesh canal [flags]
 | `-bollards` | `true` | include canal-side bollards, mooring poles, railings, winches, or lanterns |
 | `-bridge` | `true` | include spanning arched footbridge, lock service gantry, or overhead pipe conduits |
 | `-channel-width width` | `4.8` | inner water channel width in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `12` | canal segment length along Z in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -2472,6 +2581,7 @@ kiln gen mesh candelabra [flags]
 | `-finish finish` | `brass` | metal finish: brass, silver, iron, gilded, or weathered |
 | `-frame-color #RRGGBB` |  | frame sRGB #RRGGBB base color with -style baluster (empty uses #c49e52) |
 | `-glow-color #RRGGBB` | `#ff9e3d` | emissive flame sRGB #RRGGBB glow color with -style baluster |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive teardrop candle flames |
 | `-o file` |  | output GLB file (required) |
@@ -2495,6 +2605,7 @@ kiln gen mesh cannon [flags]
 | `-barrel-color #RRGGBB` |  | optional barrel sRGB #RRGGBB material colour override |
 | `-carriage-color #RRGGBB` |  | optional carriage sRGB #RRGGBB material colour override |
 | `-elev degrees` | `10` | barrel pitch elevation degrees in \[-10, 60\] (mortar defaults to 45 when omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall height in metres (unset uses the style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.8` | barrel length in metres in \[0.25, 20\] |
@@ -2516,6 +2627,7 @@ kiln gen mesh cannonball [flags]
 | --- | --- | --- |
 | `-finish finish` | `iron` | ordnance surface finish: iron, rusted, bronze, or hotshot |
 | `-frame` | `true` | include oak shot-garland retaining frame, chocks, or hearth pad |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `3` | number of stack layers or ordnance count (2..4) |
 | `-lit` |  | enable glowing red-hot heated shot emissive finish |
@@ -2536,6 +2648,7 @@ kiln gen mesh canoe [flags]
 | --- | --- | --- |
 | `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness style) |
 | `-gunwale-color #RRGGBB` |  | optional gunwale and thwart sRGB #RRGGBB color override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` |  | optional hull sRGB #RRGGBB color override |
 | `-hull-depth depth` | `0.36` | amidships hull depth in meters (> 0; 0.3..1.4, default 0.58, with a wilderness style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2566,6 +2679,7 @@ kiln gen mesh canopybed [flags]
 | `-dais` |  | elevate bed on a 2-step carpeted chamber dais (defaults true for style dais); for -style fourposter, baroque, gothic-tester, oriental, noble or dais |
 | `-depth depth` |  | target footprint depth in meters (0 uses style default; otherwise 0.5..10.0); for -style royal, gothic, or tropical |
 | `-drapes` | `true` | include tied-back corner canopy curtains and top valance; for -style fourposter, baroque, gothic-tester, oriental, noble or dais: include tied-back corner canopy drapes (defaults false for noble unless set) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.5..10.0); for -style royal, gothic, or tropical |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -2587,6 +2701,7 @@ kiln gen mesh car [flags]
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | optional painted car body sRGB #RRGGBB colour override |
 | `-glass-color #RRGGBB` |  | optional tinted cabin glass sRGB #RRGGBB colour override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | overall vehicle length in metres (0 = realistic ~4.4m style default) |
 | `-lit` | `true` | illuminate headlights, taillights, and police lightbar or hover thrusters |
@@ -2605,6 +2720,7 @@ kiln gen mesh carcarrier [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing headlights, taillights, and amber clearance lights |
@@ -2624,6 +2740,7 @@ kiln gen mesh cargoplane [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall tail-tip height in meters (0 = style default, or 3.5..20.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall fuselage length in meters (0 = style default, or 10.0..60.0) |
@@ -2646,6 +2763,7 @@ kiln gen mesh cargoship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `96` | overall hull length along Z in metres (> 0); for -style panamax, feeder or handysize-bulk: overall ship length depth in meters (> 0), default 180 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `28` | overall vessel height from keel to mast top in metres (> 0); for -style panamax, feeder or handysize-bulk: overall vessel height in meters (> 0), default 42 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate bridge windows, deck floodlights, and mast navigation beacons; for -style panamax, feeder or handysize-bulk: enable glowing bridge windows, deck floodlights, and navigation lights |
@@ -2667,6 +2785,7 @@ kiln gen mesh cargotruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axles axles` |  | number of axles: 2 (4-wheel) or 3 (6-wheel); 0 uses style default |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall truck height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall truck length along Z in meters (0 uses style default) |
@@ -2692,6 +2811,7 @@ kiln gen mesh carnival [flags]
 | `-bulbs bulbs` | `16` | emissive marquee bulbs count (0..64) |
 | `-depth depth` | `2.2` | overall prop depth in meters (> 0) |
 | `-gold color` | `#d4a238` | brass bell, finial, and trim color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light color` | `#ffcf60` | emissive marquee bulb and neon sign color in #RRGGBB hex |
@@ -2719,6 +2839,7 @@ kiln gen mesh carousel [flags]
 | `-canopy-a color` |  | primary canopy stripe color in #RRGGBB hex (style default if omitted); for -style victorian, venetian, haunted, playground, or steampunk |
 | `-canopy-b color` |  | secondary canopy stripe color in #RRGGBB hex (style default if omitted); for -style victorian, venetian, haunted, playground, or steampunk |
 | `-gold color` |  | brass hardware, poles, and trim color in #RRGGBB hex (style default if omitted); for -style victorian, venetian, haunted, playground, or steampunk |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.4` | overall carousel height in meters (0.5..40, style-tuned if omitted); for -style roundabout, seated-spinner or mini-fairground: target overall height in meters (0 uses style default; 0.6..6.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light color` |  | emissive marquee bulb and lamp color in #RRGGBB hex (style default if omitted); for -style victorian, venetian, haunted, playground, or steampunk |
@@ -2745,6 +2866,7 @@ kiln gen mesh carriage [flags]
 | --- | --- | --- |
 | `-body-color color` |  | lacquered/painted coach body color in #RRGGBB hex (empty uses style default) |
 | `-front-wheel-radius radius` |  | front spoked wheel radius in meters (0 uses style default, otherwise 0.20..1.40) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall carriage height in meters (0 uses style default, otherwise 1.0..6.0) |
 | `-hood-open open` | `0.35` | folding hood, apron door, or blind open amount (0..1) |
 | `-iron-color color` |  | forged iron wheel rim, axle, and spring color in #RRGGBB hex (empty uses style default) |
@@ -2775,6 +2897,7 @@ kiln gen mesh cart [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | add arched canvas tarp canopy over wagon hoops |
 | `-canopy-color color` | `#d9cfb8` | canopy material base color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.8` | bed length in meters (> 0) |
 | `-metal-color color` | `#3e434a` | metal material base color in #RRGGBB hex |
@@ -2796,6 +2919,7 @@ kiln gen mesh carwash [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | portal arch or canopy height in meters (0 uses style default; 2.5..9.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | wash bay or lane length in meters (0 uses style default; 4.0..28.0) |
@@ -2817,6 +2941,7 @@ kiln gen mesh cashregister [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | optional chassis surface finish: brass, beige, black, chrome, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the display screen, price flags, or holographic emitter |
 | `-o file` |  | output GLB file (required) |
@@ -2840,6 +2965,7 @@ kiln gen mesh castle [flags]
 | `-battlements` | `true` | add crenelated battlements or spikes along parapets |
 | `-depth depth` | `18` | outer curtain wall depth along Z in meters (> 0) |
 | `-gate-color color` |  | override timber or iron gate color in #RRGGBB hex (empty uses style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-height height` | `12` | central keep height in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -2868,6 +2994,7 @@ kiln gen mesh catacombs [flags]
 | `-bays bays` | `2` | number of repeating tunnel or wall bays (1..5) |
 | `-finish finish` | `limestone` | stone material finish: limestone, damp, sandstone, basalt, or mossy |
 | `-gate` |  | include wrought-iron portcullis bar gate (enabled by default for sarcophagus) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit wall torches and vigil candles with emissive flames |
 | `-o .glb` |  | output .glb file (required) |
@@ -2886,6 +3013,7 @@ kiln gen mesh catamaran [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall hull length depth in meters (0 uses style default; or 2.0..60.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall mast height in meters (0 uses style default; or 1.5..45.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -2906,6 +3034,7 @@ kiln gen mesh catapult [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-arm-angle degrees` | `25` | throwing arm or ram pose degrees \[0, 90\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall frame height in metres \[0.5, 50\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3.4` | overall chassis length in metres \[0.5, 50\] |
@@ -2932,6 +3061,7 @@ kiln gen mesh cathedral [flags]
 | `-bays bays` | `6` | number of nave structural bays (2..12) |
 | `-buttresses` | `true` | add lateral flying buttresses or wall pilasters |
 | `-glass-color color` |  | stained-glass window color in #RRGGBB hex (empty uses style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `42` | overall nave length in meters (> 0) |
 | `-nave-height height` | `16` | main nave wall height in meters (> 0) |
@@ -2956,6 +3086,7 @@ kiln gen mesh cathedralarch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `4.8` | bay depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `9` | overall arch height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing stained-glass backlight and emissive candlelight |
@@ -2980,6 +3111,7 @@ kiln gen mesh catwalk [flags]
 | `-bays bays` | `3` | number of structural span bays (1..16) |
 | `-deck-height elevation` | `3` | walkway deck elevation above ground in meters (> 0) |
 | `-grate-color color` | `#262b31` | anti-slip grating deck color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` |  | add a caged vertical steel access ladder |
 | `-length length` | `4` | catwalk span length in meters (> 0) |
@@ -3004,6 +3136,7 @@ kiln gen mesh cauldron [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | optional #RRGGBB sRGB override for the vessel body material |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | vessel or tripod assembly height in metres (0 uses style default: 0.55 for witch, 1.45 for tripod) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid` | `true` | generate interior liquid surface disc and bubbling spheres submesh |
@@ -3027,6 +3160,7 @@ kiln gen mesh cave [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-branches N` | `1` | number of side branch tunnels N (0-8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `4` | nominal passage height in metres (2.2-30) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `24` | cave spine length in metres (4-200) |
@@ -3050,6 +3184,7 @@ kiln gen mesh cementmixer [flags]
 | --- | --- | --- |
 | `-chute angle` |  | rear discharge chute swing angle in degrees (-45..45) |
 | `-depth depth` |  | overall mixer depth (length) in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall mixer height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit glowing headlights, taillights, and amber roof strobe beacon |
@@ -3071,6 +3206,7 @@ kiln gen mesh centrifuge [flags]
 | --- | --- | --- |
 | `-depth depth` |  | chassis depth in meters (0 uses style default); for -style benchtop, floor-cabinet or domed-scifi |
 | `-finish finish` |  | material finish: clinical, steel, industrial, vintage, or scifi (empty uses style default); for -style bench, floor, industrial, aerospace, vintage, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | chassis height in meters (0 uses style default); for -style benchtop, floor-cabinet or domed-scifi |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable backlit LED display, indicator lights, and glowing sample vials; for -style benchtop, floor-cabinet or domed-scifi: enable glowing digital RPM/timer readout and status LEDs, default false |
@@ -3094,6 +3230,7 @@ kiln gen mesh chain [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chain-color color` | `#4a4e54` | forged iron chain color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2` | total chain length or catenary span in meters (> 0) |
 | `-link-size length` | `0.14` | single link outer length in meters (> 0) |
@@ -3122,6 +3259,7 @@ kiln gen mesh chair [flags]
 | `-cushion-color color` |  | upholstery cushion color in #RRGGBB hex (default: style preset) |
 | `-depth depth` | `0.5` | seat footprint depth in meters (0.15..4) |
 | `-frame-color color` |  | primary frame color in #RRGGBB hex (default: style preset) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seat-height height` | `0.46` | seat height above floor in meters (0.15..4) |
@@ -3141,6 +3279,7 @@ kiln gen mesh chairlift [flags]
 | --- | --- | --- |
 | `-bar` | `true` | lower safety restraint bar and ski footrests (false raises bar for boarding) |
 | `-depth depth` | `1.25` | carrier seat and frame depth in meters (> 0, \<= 100) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall carrier height to cable grip in meters (> 0, \<= 100) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3160,6 +3299,7 @@ kiln gen mesh chaiselounge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall head-to-foot depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall backrest height above floor in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3183,6 +3323,7 @@ kiln gen mesh chandelier [flags]
 | `-drop drop` | `1.4` | suspension drop height in metres (> 0) |
 | `-frame-color #RRGGBB` |  | frame material sRGB #RRGGBB base color (empty uses style default) |
 | `-glow-color #RRGGBB` | `#ff9e3d` | emissive flame or bulb sRGB #RRGGBB glow color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall chandelier height along +Y in meters with iron, baroque-crystal, antler (0 = style default; else 0.5..5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lights lights` |  | number of candles or pendant lights around the fixture (4..16; default 8 with iron, baroque-crystal, antler) |
@@ -3205,6 +3346,7 @@ kiln gen mesh chariot [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | body wood/lacquer base color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall body length in meters (0 uses realistic default per style, otherwise 0.8..12.0) |
 | `-o file` |  | output GLB file (required) |
@@ -3226,6 +3368,7 @@ kiln gen mesh checkout [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `blue` | counter color theme: blue, red, green, gray, or cyber |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-items` | `true` | populate conveyor belt and shelves with groceries, candy, snacks, or trays |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit lane-number lantern, status beacon, and glowing POS screens |
@@ -3246,6 +3389,7 @@ kiln gen mesh checkpoint [flags]
 | --- | --- | --- |
 | `-depth depth` | `5.5` | checkpoint overall depth in meters (> 0) |
 | `-finish finish` | `auto` | material finish: auto, olive, desert, hazmat, titanium, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.6` | checkpoint overhead gantry height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate overhead floodlight pods, warning beacons, and scanner emitters |
@@ -3267,6 +3411,7 @@ kiln gen mesh cheesepress [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0.20..3.0; 0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0.30..3.5; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3289,6 +3434,7 @@ kiln gen mesh chemistry [flags]
 | `-fluid-a-color color` |  | primary chemical reagent A color in #RRGGBB hex (style default if empty) |
 | `-fluid-b-color color` |  | secondary chemical reagent B color in #RRGGBB hex (style default if empty) |
 | `-glass-color color` |  | borosilicate laboratory glass color in #RRGGBB hex (style default if empty) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.56` | overall apparatus height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3315,6 +3461,7 @@ kiln gen mesh chessboard [flags]
 | `-dark-piece-color color` |  | dark chess pieces color in #RRGGBB hex (empty = style default) |
 | `-dark-square-color color` |  | dark square color in #RRGGBB hex (empty = style default) |
 | `-frame-color color` |  | board frame or pedestal color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | board or table surface height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-piece-color color` |  | light chess pieces color in #RRGGBB hex (empty = style default) |
@@ -3338,6 +3485,7 @@ kiln gen mesh chest [flags]
 | --- | --- | --- |
 | `-body-color color` |  | override body wood/hull color in #RRGGBB hex; for -style treasure, pirate, coffer, footlocker, or scifi |
 | `-depth depth` | `0.55` | overall chest depth in meters (0.05..50); for -style pirate-hoard, royal or boss: chest body depth in meters (0 uses style default; range 0.3..10.0), default 0 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.6` | overall closed chest height in meters (0.05..50); for -style pirate-hoard, royal or boss: closed chest height in meters (0 uses style default; range 0.3..10.0), default 0 |
 | `-hollow` | `true` | build hollow interior cavity inside the base and lid; for -style treasure, pirate, coffer, footlocker, or scifi |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3362,6 +3510,7 @@ kiln gen mesh chimneystack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | target overall depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target overall height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing red aviation warning beacons on factory or hearth ember glow on stone |
@@ -3383,6 +3532,7 @@ kiln gen mesh ciderpress [flags]
 | --- | --- | --- |
 | `-apples` | `true` | include orchard apple basket, hopper apples, and cider vessel props |
 | `-depth metres` |  | overall depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3403,6 +3553,7 @@ kiln gen mesh cinema [flags]
 | `-blade-height height` | `6.5` | vertical neon blade sign height in meters (>= 0) |
 | `-depth depth` | `12` | building or lot depth in meters (> 0) |
 | `-glass-color color` |  | tinted lobby and atrium glass color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10` | main facade or screen height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-marquee-color color` |  | marquee or canopy color in #RRGGBB hex (empty uses style default) |
@@ -3429,6 +3580,7 @@ kiln gen mesh circus [flags]
 | --- | --- | --- |
 | `-depth depth` | `10` | tent footprint depth in meters (> 0; defaults per style when unset); for -style bigtop-arch, pavilion or sideshow |
 | `-guy-ropes` | `true` | add perimeter guy-ropes and ground stakes; for -style bigtop, twinpole, royal, haunted, or bazaar |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.5` | overall tent height to finial tip in meters (> 0; defaults per style when unset); for -style bigtop-arch, pavilion or sideshow |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` |  | emissive carnival bulb or lantern color in #RRGGBB hex (default per style); for -style bigtop, twinpole, royal, haunted, or bazaar |
@@ -3459,6 +3611,7 @@ kiln gen mesh clapperboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth thickness` | `0.022` | board thickness in meters (0.008..0.080) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.26` | total slate height in meters (0.12..1.00) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3480,6 +3633,7 @@ kiln gen mesh clawmachine [flags]
 | --- | --- | --- |
 | `-claw-drop extension` | `0.35` | claw cable drop extension (0.0..1.0) |
 | `-color theme` |  | cabinet color theme: red, pink, blue, yellow, or cyber (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit marquee and interior LED corner strips |
 | `-o file` |  | output GLB file (required) |
@@ -3499,6 +3653,7 @@ kiln gen mesh climbingframe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3.2` | overall footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | overall structure height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3517,6 +3672,7 @@ kiln gen mesh climbingwall [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-holds holds` | `48` | number of climbing holds (0..400) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3542,6 +3698,7 @@ kiln gen mesh clock [flags]
 | `-case-color color` |  | case material color in #RRGGBB hex (default depends on style) |
 | `-dial-color color` | `#f5eedc` | dial face color in #RRGGBB hex |
 | `-hand-color color` | `#c89d4c` | hands and brass hardware color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default: 2.15 grandfather, 3.2 street, 0.42 wall, 0.28 mantel, 0.16 alarm) |
 | `-hour value` | `10` | clock hour hand value in 0..12 |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3562,6 +3719,7 @@ kiln gen mesh clocktower [flags]
 | --- | --- | --- |
 | `-bell` | `true` | include visible bronze belfry bell |
 | `-finish finish` |  | surface finish: limestone, brick, medieval, steampunk, granite (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hour value` | `10` | clock hour hand value in 0..12 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit warm illumination on the clock faces |
@@ -3582,6 +3740,7 @@ kiln gen mesh clockworkgear [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.72` | overall assembly depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.85` | overall assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3600,6 +3759,7 @@ kiln gen mesh cloud [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-detail level` | `2` | mesh subdivision level (1-4) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | target cloud height in metres (0 uses type default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mood mood` |  | lighting palette mood: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise) |
@@ -3624,6 +3784,7 @@ kiln gen mesh coaltower [flags]
 | `-chutes` | `true` | include counterweighted coal-delivery chutes or discharge hoppers |
 | `-coal` | `true` | include heaped coal bunker fill and spilled ground coal piles |
 | `-depth depth` |  | overall target depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall target height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include caged steel access ladder, catwalk, or timber stairs |
@@ -3644,6 +3805,7 @@ kiln gen mesh cockpit [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | include armored canopy coaming, roll cage, or overhead switch panel |
 | `-depth depth` |  | cockpit interior depth in meters (0 = style default, or 1.0..6.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cockpit interior height in meters (0 = style default, or 1.0..4.5) |
 | `-hud palette` | `cyan` | HUD and screen emissive palette: cyan, green, or amber |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3664,6 +3826,7 @@ kiln gen mesh coffeetable [flags]
 | --- | --- | --- |
 | `-depth depth` |  | table depth in meters (0 uses style default) |
 | `-drawer` | `true` | include under-top storage drawer (modern), brass trunk clasps (rustic), or under-table heater unit (kotatsu) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | tabletop height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | hardwood material preset: walnut, oak, cherry, cedar, or ebony (default depends on style) |
@@ -3685,6 +3848,7 @@ kiln gen mesh coffin [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | overall target depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall target height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3705,6 +3869,7 @@ kiln gen mesh coin [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | emblem or strip material color in #RRGGBB hex (empty uses style default) |
 | `-count count` | `12` | coin count for stack or pile (1..40) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | add subtle emissive glow on emblem or denomination strip |
 | `-metal-color color` |  | primary metal material color in #RRGGBB hex (empty uses style default) |
@@ -3726,6 +3891,7 @@ kiln gen mesh colosseum [flags]
 | `-accent-color color` |  | imperial box, banner, bronze, or neon color in #RRGGBB hex (default depends on style) |
 | `-bays bays` | `28` | radial arcade bays around the perimeter (8..64) |
 | `-damage factor` | `0.45` | ruined collapse and rubble factor (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | overall outer wall or roof height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3756,6 +3922,7 @@ kiln gen mesh columns [flags]
 | `-damage damage` |  | weathering and fracture damage intensity (0..1) |
 | `-floor-color color` |  | stylobate, paving, or deck plating color in #RRGGBB hex (empty uses style default) |
 | `-flutes flutes` | `16` | vertical shaft flutes (0 to disable, or 6..32) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -3777,6 +3944,7 @@ kiln gen mesh commandchair [flags]
 | --- | --- | --- |
 | `-console` | `true` | include armrest control consoles, tactical tablet, or joystick pods |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.5..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.6..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive console keys, displays, and status trim |
@@ -3798,6 +3966,7 @@ kiln gen mesh commtower [flags]
 | --- | --- | --- |
 | `-depth depth` |  | base footprint depth in meters (0 uses style default) |
 | `-dishes int` |  | number of primary dishes, phased panels, or gyroscopic emitter rings (0 uses style default, 1..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | total tower height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3816,6 +3985,7 @@ kiln gen mesh compass [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: brass, aged, olive, silver, or arcane (default: style finish) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-heading degrees` |  | magnetic needle bearing degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -3835,6 +4005,7 @@ kiln gen mesh composter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | overall composter depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall composter height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -3856,6 +4027,7 @@ kiln gen mesh compressor [flags]
 | --- | --- | --- |
 | `-color color` |  | tank/body finish color: red, yellow, blue, industrial, or rusted (empty uses style default); for -style garage, vertical, pancake, towable, screw, or twinstack |
 | `-gauges` | `true` | include twin pressure dial gauges and regulator manifold; for -style garage, vertical, pancake, towable, screw, or twinstack |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall compressor height in metres (0 uses style default); for -style horizontal, belt-vertical or trailer |
 | `-hose` | `true` | include coiled pneumatic air hose and handheld blowgun; for -style horizontal, belt-vertical or trailer: include coiled orange pneumatic air hose attached to coupler |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -3878,6 +4050,7 @@ kiln gen mesh confessional [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the sanctuary status lamp above the center bay |
@@ -3901,6 +4074,7 @@ kiln gen mesh console [flags]
 | `-chassis-color color` |  | console chassis/desk color in #RRGGBB hex (defaults to style palette); for -style bridge, nuclear, studio, radar, or retro |
 | `-depth depth` | `0.9` | overall console depth in meters (> 0); for -style bridge-desk, bunker or security: overall console desk depth along Z in meters (> 0), default 1.05 |
 | `-faders faders` | `8` | number of faders, throttle levers, switches, or faders (0..32); for -style bridge, nuclear, studio, radar, or retro |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.15` | overall console height in meters (> 0); for -style bridge-desk, bunker or security: overall console desk height along Y in meters (> 0), default 1.38 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-a-color color` |  | primary emissive indicator/SCRAM color in #RRGGBB hex; for -style bridge, nuclear, studio, radar, or retro |
@@ -3927,6 +4101,7 @@ kiln gen mesh container [flags]
 | --- | --- | --- |
 | `-body-color #RRGGBB` | `#2c5d8f` | painted steel body sRGB #RRGGBB base color |
 | `-door-angle angle` |  | rear double-door opening angle in degrees (0..160; default 110 for open, 0 otherwise) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | container height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | container length in metres (0 uses style default) |
@@ -3948,6 +4123,7 @@ kiln gen mesh controlpanel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.06..1.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.25..2.80) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive display screen, status LEDs, and indicator lamps |
@@ -3970,6 +4146,7 @@ kiln gen mesh conveyor [flags]
 | --- | --- | --- |
 | `-color palette` | `industrial` | finish palette: industrial, yellow, blue, rusted, or scifi; for -style straight, curve, incline, mining, scanner, or scifi |
 | `-crates crates` | `2` | number of cargo crates riding on the belt (0..5); for -style diverter, sort-incline or sort-curve: number of cardboard shipping parcels on the belt (0..5), default 3; for -style carousel, powered-roller or scifi-cargo: number of suitcases or cargo crates resting on the belt (0..6), default 3 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | conveyor deck height above floor in metres (0 uses style default; 0.45..1.8); for -style diverter, sort-incline or sort-curve and -style carousel, powered-roller or scifi-cargo; for -style carousel, powered-roller or scifi-cargo: overall assembly height including overhead gantry in meters (> 0), default 2.5 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `4` | conveyor length in meters (> 0); for -style diverter, sort-incline or sort-curve: conveyor bed run length or curve span in metres (0 uses style default; 1.6..10.0), default 0; for -style carousel, powered-roller or scifi-cargo: overall belt or carousel length along X in meters (> 0), default 7.2 |
@@ -3994,6 +4171,7 @@ kiln gen mesh cooler [flags]
 | --- | --- | --- |
 | `-color color` |  | shell color override: red, blue, tan, orange, mint, or white (empty uses style default) |
 | `-drinks int` | `4` | number of beverage cans or bottles nestled in ice (0..10) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: open lid to reveal interior ice bed and drinks |
@@ -4012,6 +4190,7 @@ kiln gen mesh corral [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `6` | enclosure depth along Z in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.5` | fence rail height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4033,6 +4212,7 @@ kiln gen mesh cottoncandy [flags]
 | `-canopy` | `true` | include pastel-striped canopy awning or marquee roof overhang |
 | `-cones cones` | `6` | number of display cotton-candy cones or hanging bags (0..12) |
 | `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable warm emissive marquee bulbs and power indicator lights |
@@ -4054,6 +4234,7 @@ kiln gen mesh courthouse [flags]
 | `-clock-color color` |  | gilded clock face, bronze door, or brass railing color in #RRGGBB hex (empty uses style default) |
 | `-columns columns` | `6` | portico columns or facade bays count (2..12) |
 | `-glass-color color` |  | tinted arched window or interior lamp color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10.5` | main building wall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | footprint length along X in meters (> 0) |
@@ -4080,6 +4261,7 @@ kiln gen mesh crabtrap [flags]
 | --- | --- | --- |
 | `-buoy` | `true` | include painted marker buoy or inflatable fender resting on the trap |
 | `-depth metres` |  | trap depth along Z in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | trap body height along Y in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4099,6 +4281,7 @@ kiln gen mesh craftstation [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color color` |  | style accent color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` |  | forged hardware base color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
@@ -4121,6 +4304,7 @@ kiln gen mesh crane [flags]
 | `-accent-color #RRGGBB` |  | accent/counterweight material sRGB #RRGGBB base color (empty = style default); for -style tower, harbor, gantry, jib, or derrick |
 | `-depth depth` |  | with -style skyscraper or rail-gantry, overall depth in metres along Z (0 uses the style default; 1..200); for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry and -style factory-gantry; for -style factory-gantry: track wheelbase depth in meters (4.0..60.0), default 14 |
 | `-frame-color #RRGGBB` |  | primary frame material sRGB #RRGGBB base color (empty = style default); for -style tower, harbor, gantry, jib, or derrick |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | mast height in metres (0 = style default: 12.0 tower, 5.5 harbor/gantry/derrick, 3.5 jib); for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry: mast or portal height in meters (0 uses style default; 12..120); for -style factory-gantry: overall crane height in meters (5.0..90.0), default 28 |
 | `-hoist drop` | `0.35` | spreader or hook drop fraction (0.0 raised .. 1.0 lowered); for -style factory-gantry |
 | `-hook-drop drop` | `2.5` | hanging hoist cable drop in metres (>= 0); for -style tower, harbor, gantry, jib, or derrick |
@@ -4148,6 +4332,7 @@ kiln gen mesh cranetruck [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall truck depth (length) in meters (0 uses style default) |
 | `-elev angle` | `38` | boom elevation angle in degrees (10..75) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cab/chassis reference height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing headlights and amber warning beacons |
@@ -4169,6 +4354,7 @@ kiln gen mesh craps [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.5` | overall craps table depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.06` | overall craps table rail height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4189,6 +4375,7 @@ kiln gen mesh crate [flags]
 | --- | --- | --- |
 | `-body-color color` |  | optional primary body color override in #RRGGBB hex |
 | `-depth depth` | `1` | prop depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1` | prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4212,6 +4399,7 @@ kiln gen mesh crater [flags]
 | `-ejecta boulders` | `18` | number of scattered ejecta boulders or shards (0..200) |
 | `-floor-color color` |  | crater floor/puddle/glow color in #RRGGBB hex (empty = style default) |
 | `-ground-color color` |  | outer terrain/regolith color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-noise roughness` | `0.25` | procedural terrain roughness amplitude in \[0, 1\] |
 | `-o file` |  | output GLB file (required) |
@@ -4233,6 +4421,7 @@ kiln gen mesh creature [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-palette palette` | `forest` | elemental color palette: forest, fire, ice, shadow, poison, arcane, or bone |
@@ -4254,6 +4443,7 @@ kiln gen mesh crossbow [flags]
 | `-bolt` | `true` | include a loaded bolt on the flight rail |
 | `-drawn` |  | draw the bowstring back to the latch (false = braced rest pose) |
 | `-finish finish` |  | material finish: medieval, tactical, gothic, or hunter (default: style-matched) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
@@ -4273,6 +4463,7 @@ kiln gen mesh crusher [flags]
 | --- | --- | --- |
 | `-catwalk` | `true` | include steel operator service platform and guardrail |
 | `-color palette` |  | finish palette: yellow, blue, rusted, industrial, or scifi (default: style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-ore` | `true` | include crushed rock and ore chunks in hopper and chute |
@@ -4292,6 +4483,7 @@ kiln gen mesh cryopodrack [flags]
 | --- | --- | --- |
 | `-bays bays` | `4` | number of cryo-pod bays (2..6), or stacked berth tiers (1..3, default 2) with -style hibernation-rack |
 | `-depth depth` | `2.4` | overall rack depth in meters (1.0..8.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall rack height in meters (1.4..8.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing biometric status strips and cryo-chamber frost lights |
@@ -4315,6 +4507,7 @@ kiln gen mesh crypt [flags]
 | `-candles` | `true` | include emissive candle clusters, soul-flame braziers, or mist orbs |
 | `-glow-color color` |  | emissive flame, soul-fire, or mist color in #RRGGBB hex (default: style palette) |
 | `-gold-color color` |  | gilded ornament, urn, and trim color in #RRGGBB hex (default: style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.6` | chamber height along Y in meters (1.5..40) |
 | `-iron-color color` |  | wrought-iron gate, brazier, and chain color in #RRGGBB hex (default: style palette) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4340,6 +4533,7 @@ kiln gen mesh cryptgate [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `1.6` | gate structure depth in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `4.6` | overall gate height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4361,6 +4555,7 @@ kiln gen mesh crystal [flags]
 | `-base` | `true` | generate faceted bedrock or boulder base submesh |
 | `-base-color #RRGGBB` | `#3b3e47` | rock base #RRGGBB sRGB hex color |
 | `-crystal-color #RRGGBB` | `#4fd4ff` | crystal #RRGGBB sRGB hex color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.4` | overall height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | add emissive glow to the crystal material |
@@ -4382,6 +4577,7 @@ kiln gen mesh crystalball [flags]
 | --- | --- | --- |
 | `-color color` | `violet` | arcane glow and crystal tint color: violet, cyan, emerald, amber, or crimson |
 | `-finish finish` |  | stand material finish: brass, silver, iron, gold, or stone (default: style finish) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive inner swirling arcane core and rune accents |
 | `-o file` |  | output GLB file (required) |
@@ -4401,6 +4597,7 @@ kiln gen mesh crystallamp [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional overall depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional overall height in metres (0 uses style default: 3.4m elven, 1.55m dwarven, 0.48m lantern) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the crystal core with emissive glow |
@@ -4421,6 +4618,7 @@ kiln gen mesh cubicle [flags]
 | --- | --- | --- |
 | `-chair` | `true` | include ergonomic rolling office chair |
 | `-color color` | `gray` | acoustic fabric partition color: gray, blue, beige, charcoal, or green |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive computer screens, task lights, and badge readers |
 | `-monitors monitors` | `2` | number of computer monitors per workstation (1..3) |
@@ -4441,6 +4639,7 @@ kiln gen mesh curtain [flags]
 | --- | --- | --- |
 | `-cloth-color color` | `#8b2332` | cloth or slat material color in #RRGGBB hex |
 | `-folds pleats` | `7` | vertical cloth pleats per panel (3..16) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | curtain drop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4464,6 +4663,7 @@ kiln gen mesh cyberbike [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` |  | overall vehicle length in meters (0 uses style default; else in \[1.2, 6.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vehicle height in meters (0 uses style default; else in \[0.6, 3.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kickstand` | `true` | include side kickstand (street/lightcycle) or landing skids (hover) |
@@ -4487,6 +4687,7 @@ kiln gen mesh cyberdesk [flags]
 | `-accent color` |  | primary emissive accent color in #RRGGBB hex (empty uses style default) |
 | `-cables` | `true` | include braided power/data cables and conduit bundles |
 | `-depth depth` | `0.85` | overall desk depth in meters (0.5..2.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.76` | desktop surface height in meters (0.60..1.20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include RGB underglow strips and emissive accents |
@@ -4508,6 +4709,7 @@ kiln gen mesh dagger [flags]
 | --- | --- | --- |
 | `-count int` | `1` | number of daggers in a fanned set (1..3, suited for kunai) |
 | `-finish finish` | `steel` | material finish: steel, obsidian, silver, gilded, or arcane |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -4527,6 +4729,7 @@ kiln gen mesh dais [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `6` | overall dais depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.8` | overall dais height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate corner braziers, arcane floor runes, or sci-fi holo-ring strips |
@@ -4549,6 +4752,7 @@ kiln gen mesh dam [flags]
 | `-concrete-color color` |  | dam wall concrete/stone/timber color in #RRGGBB hex (default depends on style) |
 | `-curvature ratio` | `0.32` | horizontal arch bow ratio (0..1) |
 | `-foam-color color` |  | aerated foam or sci-fi emissive accent color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `22` | dam wall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4574,6 +4778,7 @@ kiln gen mesh dartboard [flags]
 | --- | --- | --- |
 | `-darts darts` | `3` | number of darts embedded in the board (0..9) |
 | `-doors angle` | `125` | cabinet door open angle in degrees (0..170) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform model scale factor (0.1..20.0) |
@@ -4594,6 +4799,7 @@ kiln gen mesh darttrap [flags]
 | --- | --- | --- |
 | `-armed` | `true` | include protruding poison darts, loaded steel bolts, or extended spinning sawblade |
 | `-depth depth` | `1.2` | overall trap depth including floor trigger or blade track in meters (0.4..5.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2` | wall block height in meters (0.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate glowing poison tips and warning/runic indicator accents |
@@ -4616,6 +4822,7 @@ kiln gen mesh datadisk [flags]
 | `-depth meters` |  | target depth in meters (0 uses style default) |
 | `-dock` | `true` | include reader dock, charging cradle, or pedestal dock |
 | `-glow color` | `cyan` | emissive data color: cyan, amber, violet, emerald, or crimson |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4634,6 +4841,7 @@ kiln gen mesh deliveryvan [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | optional target height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing LED headlights, taillights, and roof clearance marker lights |
@@ -4659,6 +4867,7 @@ kiln gen mesh desk [flags]
 | `-depth depth` | `0.78` | overall desk depth in meters (0.4..2.0); for -style executive-office, standing or detective: desk depth in meters (0 uses style default), default 0 |
 | `-drawer-count drawers` | `3` | pedestal drawers per side for executive/detective (1..4); for -style executive-office, standing or detective |
 | `-drawers` | `true` | include side drawer pedestals or under-desk drawers with metallic pulls; for -style executive, scholar, school, computer, or console |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.76` | overall desktop height in meters (0.45..1.3); for -style executive-office, standing or detective: desk surface height in meters (0 uses style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include banker or desk lamp (defaults to false for standing); for -style executive-office, standing or detective |
@@ -4681,6 +4890,7 @@ kiln gen mesh destroyer [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `84` | overall hull length depth along Z in meters (20..240) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `20` | overall warship height from keel to mast top in meters (6..60) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing bridge windows, mast navigation lights, and deck floodlights |
@@ -4701,6 +4911,7 @@ kiln gen mesh dhow [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` | `13.5` | hull length along Z in meters (5.0..45.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `11.5` | overall rig height in meters (3.5..35.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on the brass stern cabin lantern |
@@ -4721,6 +4932,7 @@ kiln gen mesh dice [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4742,6 +4954,7 @@ kiln gen mesh dinerbooth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` |  | upholstery color override: red, teal, burgundy, tan, black, or cyber (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include warm tabletop, wall, or neon booth lamp |
 | `-o file` |  | output GLB file (required) |
@@ -4762,6 +4975,7 @@ kiln gen mesh diningchair [flags]
 | --- | --- | --- |
 | `-cushion` | `true` | include tied or upholstered seat pad cushion |
 | `-depth depth` | `0.52` | chair seat reference depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.94` | overall chair height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4781,6 +4995,7 @@ kiln gen mesh displaycase [flags]
 | --- | --- | --- |
 | `-artifact artifact` |  | optional exhibit artifact override: diamond, crown, vase, trophies, or pastries |
 | `-finish finish` |  | optional pedestal/frame finish override: marble, walnut, brass, steel, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include interior spotlight, LED strip, alarm laser, or holographic emitter |
 | `-o file` |  | output GLB file (required) |
@@ -4799,6 +5014,7 @@ kiln gen mesh displayrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | rack depth in meters (0 uses style default; otherwise 0.25..5.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | rack height in meters (0 uses style default; otherwise 0.25..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable backlit header sign and under-shelf or spotlight illumination |
@@ -4821,6 +5037,7 @@ kiln gen mesh distillery [flags]
 | --- | --- | --- |
 | `-barrels barrels` | `1` | number of oak aging or condenser barrels (0..4) |
 | `-finish finish` |  | metal and patina finish: copper, aged, steel, brass, or alchemy (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing firebox embers or glowing alchemy distillate |
 | `-o file` |  | output GLB file (required) |
@@ -4840,6 +5057,7 @@ kiln gen mesh divingbell [flags]
 | --- | --- | --- |
 | `-cage` |  | include protective tubular bumper frame (defaults true for bathysphere, saturation, wrecked, gantry) |
 | `-finish finish` |  | hull material finish: yellow, iron, copper, artdeco, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive interior cabin glow and exterior dive floodlights |
 | `-o file` |  | output GLB file (required) |
@@ -4859,6 +5077,7 @@ kiln gen mesh divingboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fulcrum` | `true` | include adjustable fulcrum wheel or track-start wedge adjuster |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | primary structural material: concrete, steel, fiberglass, or wood (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
@@ -4880,6 +5099,7 @@ kiln gen mesh djbooth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `neon` | lighting and finish color theme: neon, cyan, magenta, amber, or wood |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-laptop` | `true` | include angled DJ laptop stand and headphones |
 | `-lit` | `true` | include emissive LED facade, jog rings, and mixer meters |
@@ -4901,6 +5121,7 @@ kiln gen mesh doghouse [flags]
 | --- | --- | --- |
 | `-bowl` | `true` | include a pet food/water bowl near the front entrance; for -style hound, medieval-kennel or military-kennel: include food/water bowls, feed trough, or water bucket props |
 | `-depth depth` |  | structure depth in meters (0 uses style default; otherwise 0.3..6.0); for -style hound, medieval-kennel or military-kennel: kennel depth in meters (0 uses style default; otherwise 0.5..8.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | structure height in meters (0 uses style default; otherwise 0.3..6.0); for -style hound, medieval-kennel or military-kennel: kennel height in meters (0 uses style default; otherwise 0.5..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4923,6 +5144,7 @@ kiln gen mesh dolmen [flags]
 | --- | --- | --- |
 | `-curbstones count` | `10` | surrounding curb boulder or cobble ring count (0..24) |
 | `-depth depth` | `3` | overall monument depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.6` | overall monument height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lichen` | `true` | include weathered lichen stone accents |
@@ -4946,6 +5168,7 @@ kiln gen mesh door [flags]
 | `-frame` | `true` | include outer doorframe casing (false exports only the door leaf) |
 | `-frame-color color` |  | doorframe color in #RRGGBB hex (empty uses the style's own color) |
 | `-hardware-color color` |  | hardware/status strip color in #RRGGBB hex (empty uses the style's own color) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | doorway height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leaf-color color` |  | door leaf color in #RRGGBB hex (empty uses the style's own color) |
@@ -4966,6 +5189,7 @@ kiln gen mesh dovecote [flags]
 | --- | --- | --- |
 | `-birds` | `true` | include perched dove or raven silhouettes on ledges and roost bars |
 | `-depth depth` |  | overall Z depth in meters (0 uses style default; else 0.3..30.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y height in meters (0 uses style default; else 0.5..40.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -4984,6 +5208,7 @@ kiln gen mesh dragonstatue [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | target Z depth in metres (0 preserves style proportion) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.2` | total monument height in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive ruby/jade eyes and glowing pearl orb |
@@ -5005,6 +5230,7 @@ kiln gen mesh drawbridge [flags]
 | --- | --- | --- |
 | `-angle degrees` |  | bridge lift angle in degrees in \[0, 90\] (0 = lowered, 90 = closed) |
 | `-depth metres` | `5` | drawbridge deck span length in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `6.5` | gatehouse or frame height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5026,6 +5252,7 @@ kiln gen mesh drill [flags]
 | `-bit-twist turns` | `2.5` | helical twist turns along the drill bit or auger (0.5..8.0) |
 | `-brass-color color` | `#c89238` | brass/copper fittings and gauge color in #RRGGBB hex |
 | `-flutes count` | `4` | helical flute or cutter spoke count (2..12) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 selects style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall length in meters (0 selects style default) |
@@ -5051,6 +5278,7 @@ kiln gen mesh drillpress [flags]
 | --- | --- | --- |
 | `-color color` |  | body paint color: gray, green, blue, red, rusted, or scifi (empty uses style default) |
 | `-guard` | `true` | include flip-down transparent acrylic chuck safety shield |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -5069,6 +5297,7 @@ kiln gen mesh drillrig [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `4.4` | overall rig chassis depth in meters (1.5..20.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6.2` | derrick mast height in meters (2.0..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing warning beacon, work lamps, and plasma/console emissives |
@@ -5090,6 +5319,7 @@ kiln gen mesh drone [flags]
 | --- | --- | --- |
 | `-depth meters` |  | with -style cinema, recon or cargo, target depth in meters (0 uses the style's own; range \[0.15, 5.0\]) |
 | `-glow-color #RRGGBB` |  | optional #RRGGBB sRGB override for emissive sensor eyes and navigation LEDs |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | with -style cinema, recon or cargo, target height in meters (0 uses the style's own; range \[0.10, 3.0\]) |
 | `-hull-color #RRGGBB` |  | optional #RRGGBB sRGB override for the painted composite hull material |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -5113,6 +5343,7 @@ kiln gen mesh dronepad [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3.2` | pad footprint depth along Z in meters (> 0; defaults per style when unset) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.32` | base deck or housing height along Y in meters (> 0; defaults per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive approach guide LEDs and status beacons |
@@ -5133,6 +5364,7 @@ kiln gen mesh dropship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall fuselage length depth in meters (0 = style default; otherwise in \[5.0, 80.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall hull height in meters (0 = style default; otherwise in \[2.0, 30.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate thruster nozzles, nav strobes, and floodlights |
@@ -5157,6 +5389,7 @@ kiln gen mesh drumkit [flags]
 | `-chrome-color color` |  | chrome hardware, rack, or trestle color in #RRGGBB hex (empty uses style default) |
 | `-cymbal-color color` |  | spun-bronze cymbal or brass color in #RRGGBB hex (empty uses style default) |
 | `-cymbals cymbals` |  | number of cymbals including hi-hat (0 uses style default, 1..8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-head-color color` |  | drumhead, mesh, or hide color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5182,6 +5415,7 @@ kiln gen mesh drydock [flags]
 | `-blocks blocks` | `9` | number of keel blocks, slipway sleepers, or orbital lattice ribs (3..32) |
 | `-depth depth` | `36` | overall drydock depth (length along Z) in meters (12..120) |
 | `-gate` | `true` | include sea-gate caisson, winch house, or forward docking collar |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10` | overall drydock height in meters (4..40) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5201,6 +5435,7 @@ kiln gen mesh dugout [flags]
 | --- | --- | --- |
 | `-depth depth` | `2.2` | shelter depth along Z in meters (1.2 to 5) |
 | `-gear` | `true` | include team gear (bats, helmets, water cooler / bottles, tactical board, equipment bag) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.5` | overall roof height along +Y in meters (1.8 to 4.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5221,6 +5456,7 @@ kiln gen mesh dumpsterbin [flags]
 | `-base type` | `auto` | undercarriage type: auto, casters, or skids |
 | `-depth depth` |  | overall container depth along Z in meters (0 = style default, or 0.5..10.0) |
 | `-fill fill` |  | interior trash bags and cardboard fill level (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall container height along Y in meters (0 = style default, or 0.5..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `auto` | body finish preset: auto, green, blue, rusty, yellow, galvanized, or charcoal |
@@ -5241,6 +5477,7 @@ kiln gen mesh dumptruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall truck depth (length) in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall truck height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive headlights, taillights, and amber roof warning beacon |
@@ -5264,6 +5501,7 @@ kiln gen mesh dungeon [flags]
 | `-bays bays` | `3` | architectural structural bays along length (1..12) |
 | `-floor-color color` | `#434240` | flagstone or basalt floor color in #RRGGBB hex |
 | `-glow-color color` | `#ff7420` | emissive torch flame and lava channel color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4` | vaulted ceiling apex height in meters (> 0) |
 | `-iron-color color` | `#2a2d32` | forged iron bars, sconces, and hardware color in #RRGGBB hex |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -5289,6 +5527,7 @@ kiln gen mesh dungeoncell [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3` | cell depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3` | cell height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5309,6 +5548,7 @@ kiln gen mesh dunktank [flags]
 | --- | --- | --- |
 | `-depth depth` | `2` | overall tank and booth depth in meters (1.0..6.0) |
 | `-dropped` |  | pose the hinged drop-seat bench in its dropped position |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall booth height in meters (1.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5330,6 +5570,7 @@ kiln gen mesh espresso [flags]
 | `-cups cups` | `4` | number of stacked porcelain cups on warmer or counter (0..8) |
 | `-grinder` |  | include adjacent bean-hopper burr grinder |
 | `-groups groups` | `2` | number of brew groups or warming stations (1..3) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
@@ -5350,6 +5591,7 @@ kiln gen mesh excavator [flags]
 | `-bucket-angle degrees` | `-45` | bucket/breaker curl relative to stick in degrees (-140..60; omit for style default) |
 | `-cab-yaw degrees` |  | upper house turret yaw in degrees (-360..360) |
 | `-glass-color #RRGGBB` |  | tinted cab glass sRGB #RRGGBB color (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | cab/house height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length meters` |  | undercarriage length in meters (0 uses style default) |
@@ -5376,6 +5618,7 @@ kiln gen mesh exitsign [flags]
 | --- | --- | --- |
 | `-arrow arrow` | `right` | directional chevron arrow: none, left, right, or both |
 | `-depth depth` | `0.1` | overall sign depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.24` | overall sign height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamps` | `true` | include twin articulated side emergency spotlight heads |
@@ -5398,6 +5641,7 @@ kiln gen mesh exosuit [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5419,6 +5663,7 @@ kiln gen mesh factory [flags]
 | `-accent-color color` |  | optional emissive furnace glow or beacon color override in #RRGGBB hex |
 | `-bays bays` | `5` | structural facade/roof bays along the length (2..12) |
 | `-glass-color color` |  | optional skylight and window glazing color override in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `9` | main hall wall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | main hall length along X in meters (> 0) |
@@ -5448,6 +5693,7 @@ kiln gen mesh fence [flags]
 | `-damage amount` |  | weathering and missing/tilted element amount in \[0, 1\]; for the styles along a path |
 | `-gate-at fraction` | `-1` | carve a gate opening at normalized perimeter fraction in \[0, 1\] (-1 disables); for the styles along a path |
 | `-gate-width metres` | `2` | clear gate opening width in metres (>= 0.4, used with -gate-at); for the styles along a path |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.8` | fence or wall height in metres (>= 0.3; 1.2 for the straight styles) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3` | length of one bay along X in meters (> 0); for the straight styles |
@@ -5477,6 +5723,7 @@ kiln gen mesh ferriswheel [flags]
 | `-frame-color color` |  | support A-frame or pylon color in #RRGGBB hex (empty uses style default) |
 | `-gondola-color color` |  | primary gondola or capsule color in #RRGGBB hex (empty uses style default) |
 | `-gondolas gondolas` |  | number of passenger gondolas or capsules (0 uses style default; otherwise 4..48) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hub-height height` |  | wheel hub axle height above ground in meters (0 uses style default; otherwise >= radius+1.5 and \<= 100.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` |  | marquee bulb, starburst, or neon LED color in #RRGGBB hex (empty uses style default) |
@@ -5500,6 +5747,7 @@ kiln gen mesh ferryboat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `26` | hull overall depth (length) in meters (8..96) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.4` | overall vessel height in meters (3..32) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing cabin windows, bridge panels, deck lamps, and navigation mast lights |
@@ -5521,6 +5769,7 @@ kiln gen mesh filecabinet [flags]
 | --- | --- | --- |
 | `-depth depth` | `0.64` | overall cabinet depth in meters (> 0) |
 | `-drawers drawer` | `4` | number of vertical drawer rows (1..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.32` | overall cabinet height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: enamel, charcoal, oak, walnut, or armored (empty uses style default) |
@@ -5541,6 +5790,7 @@ kiln gen mesh firealarm [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.12` | overall assembly depth (wall projection) in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.42` | overall assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing xenon fire-strobe beacon and alarm indicator LED |
@@ -5562,6 +5812,7 @@ kiln gen mesh firepit [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall pit depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | pit rim height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing ember bed and sculpted flames |
@@ -5583,6 +5834,7 @@ kiln gen mesh fireplace [flags]
 | `-chimney` | `true` | include upper tapered chimney breast, smoke hood, or stovepipe flue; for -style stone, victorian, stove, forge, or modern |
 | `-depth depth` |  | overall hearth depth in meters (0 = style default, or 0.5..4.0); for -style tavern, greathall or bakery |
 | `-fire-color color` |  | emissive fire/ember color in #RRGGBB hex (empty uses style default); for -style stone, victorian, stove, forge, or modern |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall chimney/surround height in meters (> 0; auto-scaled compact for stove when unset); for -style tavern, greathall or bakery: overall hearth height in meters (0 = style default, or 1.2..8.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate glowing fire logs/coals and flame core inside the firebox; for -style tavern, greathall or bakery: include glowing coals, embers, and stylized flames |
@@ -5607,6 +5859,7 @@ kiln gen mesh firestation [flags]
 | `-depth depth` | `12` | overall building depth in meters (> 0; uses style default when unset) |
 | `-door-color color` |  | apparatus bay door and accent color in #RRGGBB hex (empty uses style default) |
 | `-door-open fraction` | `0.25` | apparatus bay door open fraction (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.2` | main building body height in meters (> 0; uses style default when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` |  | emissive bay beacon and light color in #RRGGBB hex (empty uses style default) |
@@ -5631,6 +5884,7 @@ kiln gen mesh firetruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chrome-color color` |  | chrome grille, bumper, and ladder color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cab/body height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder-angle degrees` | `22` | aerial ladder or turret elevation degrees (0..80) |
@@ -5661,6 +5915,7 @@ kiln gen mesh fishingboat [flags]
 | `-booms factor` | `0.7` | outrigger or derrick boom deployment factor in \[0.0, 1.0\]; for -style stern-trawler, shrimp-trawler or wooden-trawler |
 | `-depth depth` |  | overall hull length depth in meters (0 uses style default; 1.5..40.0); for -style stern-trawler, shrimp-trawler or wooden-trawler: trawler overall length along Z in metres in \[6.5, 36.0\], default 14.5 |
 | `-gear` | `true` | include deck fishing gear (crates, net reel/traps, buoys, and ropes); for -style trawler, lobster, or dory |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall mast/cabin height in meters (0 uses style default; 0.5..24.0); for -style stern-trawler, shrimp-trawler or wooden-trawler: trawler overall height from keel to masthead in metres in \[3.2, 16.0\], default 6.2 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing wheelhouse windows, deck lamps, and navigation mast lights; for -style stern-trawler, shrimp-trawler or wooden-trawler: illuminate wheelhouse windows, deck floodlights, and mast navigation lights |
@@ -5681,6 +5936,7 @@ kiln gen mesh fishrack [flags]
 | --- | --- | --- |
 | `-count count` |  | fish per spar, market display fish per row, or fishing rod count (0 uses style default, max 32) |
 | `-depth depth` |  | overall rack or stall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5704,6 +5960,7 @@ kiln gen mesh flag [flags]
 | `-engine engine` |  | also write the flag for an engine: nsgo writes \<name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the .glb and simulating its cloth mesh as a cloth3d cloth pinned along its hoist or rod edge by a \_MAX\_DISTANCE vertex attribute it adds to the .glb, fluttering in a gusty wind taken from -wave; for -style flagpole, banner, pennant, tapestry, or stand |
 | `-flag-height height` |  | cloth height in meters (0 uses style default: 0.9 flagpole/pennant, 1.8 banner/tapestry/stand); for -style flagpole, banner, pennant, tapestry, or stand |
 | `-flag-width width` |  | cloth width in meters (0 uses style default: 1.4 flagpole/pennant, 0.8 banner/tapestry/stand); for -style flagpole, banner, pennant, tapestry, or stand |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.5` | total pole or prop height in meters (> 0); for -style heraldic, tribal or samurai: total standard height in meters (1.5..6.0), default 3 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5725,6 +5982,7 @@ kiln gen mesh flail [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `iron` | metal finish: iron, steel, gilded, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-heads heads` | `1` | number of chained heads (1..3; defaults per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-links links` | `8` | chain links per head (4..14; defaults per style when unset) |
@@ -5746,6 +6004,7 @@ kiln gen mesh flakcannon [flags]
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default) |
 | `-elev angle` | `35` | barrel elevation angle in degrees (-10..85) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` | `auto` | surface material preset: auto, feldgrau, olive, navalgray, desert, arctic, stealth, or orbital |
@@ -5766,6 +6025,7 @@ kiln gen mesh flatbedtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall truck depth (length) in metres (0 uses style default; range \[3.0, 22.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall truck height in metres (0 uses style default; range \[1.5, 6.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing headlights, taillights, and amber roof/side clearance markers |
@@ -5787,6 +6047,7 @@ kiln gen mesh flintlock [flags]
 | --- | --- | --- |
 | `-bayonet` |  | attach triangular socket bayonet |
 | `-finish finish` | `brass` | metal fittings finish: brass, silver, iron, weathered, or gilded |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-ramrod` | `true` | include under-barrel wooden ramrod |
@@ -5807,6 +6068,7 @@ kiln gen mesh floatingdock [flags]
 | --- | --- | --- |
 | `-cleats cleats` | `-1` | number of mooring cleats or corner rope posts (-1 uses style default; 0..12) |
 | `-depth depth` |  | dock depth along Z in meters (0 uses style default; 1.5..24.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | dock deck height above float base in meters (0 uses style default; 0.25..1.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on shore-power beacon, oil lantern, or solar corner light |
@@ -5829,6 +6091,7 @@ kiln gen mesh flowerstall [flags]
 | `-canopy` | `true` | include overhead striped canvas awning or roof canopy |
 | `-depth depth` |  | overall stall depth in meters (0 uses style default) |
 | `-flowers` | `true` | populate tiers with flower buckets, terracotta pots, and bouquets |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall stall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5847,6 +6110,7 @@ kiln gen mesh foodtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` |  | optional body paint color: yellow, red, mint, pink, white, or cyber |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm lit serving window, headlights, lanterns, and menu sign |
 | `-o file` |  | output GLB file (required) |
@@ -5868,6 +6132,7 @@ kiln gen mesh foosball [flags]
 | --- | --- | --- |
 | `-finish finish` |  | cabinet finish: wood, black, chrome, or arcade (empty uses style default) |
 | `-glass` |  | include tempered glass top cover (enabled by default for pub unless -glass=false) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-rods rods` |  | number of steel player rods: 4, 6, or 8 (0 uses style default: 4 for mini, 8 otherwise) |
@@ -5889,6 +6154,7 @@ kiln gen mesh football [flags]
 | --- | --- | --- |
 | `-balls int` |  | number of footballs to include (0..24; endzone style defaults to 3) |
 | `-crossbar height` |  | crossbar height above ground in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pads pads` | `5` | number of blocking sled pads for sled style (1..8) |
@@ -5912,6 +6178,7 @@ kiln gen mesh forcefield [flags]
 | `-depth depth` |  | base or frame depth in meters (0 uses style default) |
 | `-energy-color #RRGGBB` |  | optional energy field or laser #RRGGBB hex color override |
 | `-frame-color #RRGGBB` |  | optional armor frame #RRGGBB hex color override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall barrier height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -5931,6 +6198,7 @@ kiln gen mesh forklift [flags]
 | --- | --- | --- |
 | `-fork-height elevation` |  | fork carriage elevation in meters (0 uses style default) |
 | `-fork-spread spacing` |  | center-to-center fork spacing in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cab/ROPS height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall chassis length in meters (0 uses style default) |
@@ -5964,6 +6232,7 @@ kiln gen mesh fortress [flags]
 | `-accent-color color` |  | emissive brazier, shield-emitter, beacon, or banner color in #RRGGBB hex (default depends on style) |
 | `-bastion-depth depth` | `4.5` | outward bastion projection depth in meters (> 0) |
 | `-bastions bastions` | `5` | number of corner bastions or casemate bays (3..12) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `18` | main perimeter radius in meters (> 0) |
@@ -5987,6 +6256,7 @@ kiln gen mesh fortunebox [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall cabinet depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing crystal ball, marquee bulbs, and shrine lantern lights |
@@ -6006,6 +6276,7 @@ kiln gen mesh foundry [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `iron` | surface finish: iron, rusted, brick, dwarven, or industrial |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-ingots ingots` | `4` | number of stacked cast metal ingots (0..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-molten` | `true` | include glowing molten metal pool and pour stream |
@@ -6025,6 +6296,7 @@ kiln gen mesh fountain [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color #RRGGBB` | `#5e6a52` | bronze, trim or bamboo accent PBR base color as #RRGGBB |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.2` | total fountain height in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -6049,6 +6321,7 @@ kiln gen mesh fountainplaza [flags]
 | --- | --- | --- |
 | `-benches benches` | `4` | number of curved perimeter benches (0..6) |
 | `-finish finish` |  | stone finish override: limestone, marble, terracotta, granite, or mossy (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamps lamps` | `4` | number of perimeter lamps (0..6) |
 | `-o file` |  | output GLB file (required) |
@@ -6068,6 +6341,7 @@ kiln gen mesh fridge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` |  | exterior finish color: steel, mint, red, cream, black, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include interior lighting, backlit marquee, or digital display glow |
 | `-o file` |  | output GLB file (required) |
@@ -6088,6 +6362,7 @@ kiln gen mesh fruitstand [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | include overhead striped canvas, woven awning, or tarpaulin canopy |
 | `-depth depth` |  | overall stall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall canopy height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate bare string bulbs under the canopy |
@@ -6110,6 +6385,7 @@ kiln gen mesh fuelpump [flags]
 | --- | --- | --- |
 | `-base` | `true` | include concrete protective island curb base and safety bollards |
 | `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | optional target height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing backlit price/charge readout display, grade buttons, and marquee crown globe |
@@ -6131,6 +6407,7 @@ kiln gen mesh fumehood [flags]
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: clinical, gray, steel, weathered, or scifi (empty uses style default) |
 | `-glassware` | `true` | populate interior workdeck with flasks, beakers, and reagent bottles |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit interior fluorescent, UV, or containment task light |
 | `-o file` |  | output GLB file (required) |
@@ -6151,6 +6428,7 @@ kiln gen mesh furnace [flags]
 | --- | --- | --- |
 | `-body-color #RRGGBB` | `#6f6a63` | primary stone, brick, or steel body sRGB #RRGGBB color |
 | `-fire-color #RRGGBB` | `#ff5a14` | glowing molten core and embers sRGB #RRGGBB color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | overall furnace height in metres (\[0.5, 12.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate glowing emissive molten core and coals inside the firebox |
@@ -6170,6 +6448,7 @@ kiln gen mesh furniture [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug; pieces of one -style match, and kiln gen mesh table, chair, bed, bookshelf, desk, cabinet and sofa are the full version of each but lamp and rug |
@@ -6188,6 +6467,7 @@ kiln gen mesh fuseboxwall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.22` | enclosure depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.68` | enclosure height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing live-power pilot lamp and internal bus indicator |
@@ -6211,6 +6491,7 @@ kiln gen mesh gachapon [flags]
 | `-capsules capsules` | `14` | visible prize capsules or gumballs per hopper (6..24) |
 | `-color color` |  | cabinet color theme: white, red, yellow, pink, blue, or cyber (empty uses style default) |
 | `-cols columns` | `3` | side-by-side gacha columns (1..4) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale multiplier` | `1` | uniform scale multiplier (0.05..20) |
@@ -6228,6 +6509,7 @@ kiln gen mesh galleon [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | overall ship length in metres (0 = style default); for -style pirate-galleon, brigantine or ghost: overall hull depth (stern-to-bow length) in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall ship mast height in metres (0 = style default); for -style pirate-galleon, brigantine or ghost: overall mast height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive stern cabin gallery windows and ornate stern lanterns; for -style pirate-galleon, brigantine or ghost: enable glowing stern lanterns and captain's cabin windows |
@@ -6247,6 +6529,7 @@ kiln gen mesh gantrybridge [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | clearance height to deck underside in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable overhead floodlight pods, sign illuminators, and warning beacons |
@@ -6269,6 +6552,7 @@ kiln gen mesh garagedoor [flags]
 | --- | --- | --- |
 | `-bollards` | `true` | include yellow steel protective bollard posts flanking the jambs |
 | `-depth depth` | `0.65` | wall surround and housing depth in meters (0.30..2.50) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.7` | clear bay height in meters (2.0..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable backlit exterior keypad, photo-eye LEDs, and glowing bay status indicator |
@@ -6294,6 +6578,7 @@ kiln gen mesh garbage [flags]
 | `-body-color color` |  | painted compactor body or skip-bin PBR base color in #RRGGBB hex (empty uses style default) |
 | `-cab-color color` |  | painted cab PBR base color in #RRGGBB hex (empty uses style default) |
 | `-glass-color color` |  | tinted cab glass PBR base color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.3` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `8.4` | overall vehicle length in meters (> 0) |
@@ -6321,6 +6606,7 @@ kiln gen mesh gargoyle [flags]
 | --- | --- | --- |
 | `-depth metres` |  | target overall depth along Z in metres with horned, chimera, mossy-abbey (0 uses style default) |
 | `-finish finish` | `limestone` | stone/metal finish: limestone, granite, mossy, obsidian, or bronze |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | target overall height along Y in metres with horned, chimera, mossy-abbey (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include glowing sentinel eyes and rune accents, or glowing eye sockets and corbel lantern with horned, chimera, mossy-abbey |
@@ -6344,6 +6630,7 @@ kiln gen mesh gasmask [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-filters canisters` | `2` | number of filter canisters: 1 or 2 (default 1 for vintage, 2 for others) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hose` |  | include corrugated breathing hose (default true for vintage, false for others) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6362,6 +6649,7 @@ kiln gen mesh gasstation [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `5.6` | overall canopy roofline height along Y in meters (3.8..10.0) |
 | `-islands islands` | `2` | number of refueling pump islands under the canopy (1..3) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -6384,6 +6672,7 @@ kiln gen mesh gatehouse [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-gate-color #RRGGBB` |  | optional portcullis/drawbridge/door sRGB #RRGGBB colour override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `8.5` | tower parapet height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6406,6 +6695,7 @@ kiln gen mesh gazebo [flags]
 | --- | --- | --- |
 | `-body-color color` |  | structure base color in #RRGGBB hex (empty uses style default) |
 | `-floor-color color` |  | floor deck base color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.2` | total structure height to roof peak in meters (1.8..15.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6427,6 +6717,7 @@ kiln gen mesh gear [flags]
 | --- | --- | --- |
 | `-bore ratio` | `0.2` | central axle bore ratio of pitch radius (0.05..0.5) |
 | `-gear-color color` | `#b8924a` | gear body PBR base color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hub-color color` | `#464c56` | axle hub PBR base color in #RRGGBB hex |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6450,6 +6741,7 @@ kiln gen mesh gem [flags]
 | `-cut cut` | `brilliant` | gemstone cut: brilliant, emerald, rupee, bipyramid, or cabochon |
 | `-facets facets` | `12` | radial facets count for brilliant, bipyramid, or cabochon (6..32) |
 | `-gem-color color` |  | optional gemstone color override in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | add subtle emissive inner glow for RPG pickup visibility |
 | `-metal-color color` |  | optional metallic setting color override in #RRGGBB hex |
@@ -6471,6 +6763,7 @@ kiln gen mesh generator [flags]
 | `-depth depth` | `0.95` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod depth in meters (> 0) |
 | `-frame-color #RRGGBB` |  | optional sRGB #RRGGBB override for the structural frame/skid/muffler material |
 | `-glow-color #RRGGBB` |  | optional sRGB #RRGGBB override for the emissive indicator/worklight/core material |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.25` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate status LEDs, floodlights, firebox, or fusion energy core |
@@ -6492,6 +6785,7 @@ kiln gen mesh glassblower [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target footprint depth in meters (0 uses style default; otherwise 0.4..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.4..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing molten furnace chamber and hot glass gathers |
@@ -6517,6 +6811,7 @@ kiln gen mesh glider [flags]
 | `-frame-color color` |  | structural frame, spar, or wood color in #RRGGBB hex (empty uses style default) |
 | `-glass-color color` |  | tinted canopy or visor glass color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | emissive sci-fi plasma wing and thruster color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style competition, vintage or trike, overall height in metres (0 uses the style's own) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length meters` |  | overall length in meters (0 uses style default, otherwise 0.3..25.0) |
@@ -6540,6 +6835,7 @@ kiln gen mesh globe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-globe-color color` |  | globe sphere base color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate emissive planet/sun material (defaults true for holo and orrery) |
 | `-metal-color color` |  | metal ring/hardware base color in #RRGGBB hex (default depends on style) |
@@ -6560,6 +6856,7 @@ kiln gen mesh goboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.95` | overall footprint depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.36` | board or tabletop height along +Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6580,6 +6877,7 @@ kiln gen mesh golempedestal [flags]
 | --- | --- | --- |
 | `-awakened` | `true` | enable glowing rune/power core emission and active construct posture |
 | `-depth depth` | `3.2` | overall pedestal depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.8` | overall construct and pedestal height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6604,6 +6902,7 @@ kiln gen mesh golf [flags]
 | `-clubs clubs` | `10` | number of clubs loaded in golf bags (1..14) |
 | `-color theme` | `classic` | color theme: classic, resort, pro, or retro |
 | `-flag-height height` | `2.15` | flagstick height in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -6621,6 +6920,7 @@ kiln gen mesh golfcart [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall cart depth (length) in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cart height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive headlights, taillights, and utility roof beacon |
@@ -6644,6 +6944,7 @@ kiln gen mesh gondolaboat [flags]
 | `-body-color color` |  | with -style venetian, painted cabin or lacquered hull color in #RRGGBB hex |
 | `-depth depth` |  | overall hull depth (length) in meters (0 uses style default) |
 | `-glass-color color` |  | with -style venetian, tinted glass color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall gondola height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate ornate bow brass lantern and festival lamps with emissive glow |
@@ -6672,6 +6973,7 @@ kiln gen mesh gondolalift [flags]
 | `-depth depth` | `2` | overall cabin depth along Z in meters (0.8..8.0) |
 | `-glass-color color` |  | with -style red-alpine, tramway, vintage or scifi, tinted glass color in #RRGGBB hex |
 | `-hanger-height height` |  | with -style red-alpine, tramway, vintage or scifi, suspension height of the hanger above the cabin roof in meters (0 uses the style's own) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.4` | overall cabin and hanger height along Y in meters (1.5..10.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate interior dome light and exterior marker LEDs |
@@ -6697,6 +6999,7 @@ kiln gen mesh gong [flags]
 | --- | --- | --- |
 | `-boss` | `true` | raise a hammered central dome boss (false for flat tam-tam face) |
 | `-finish finish` | `bronze` | gong metal finish: bronze, gold, aged, lacquer, or iron |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mallet` | `true` | include padded felt and wood striking mallet |
 | `-o file` |  | output GLB file (required) |
@@ -6717,6 +7020,7 @@ kiln gen mesh grader [flags]
 | --- | --- | --- |
 | `-blade angle` | `22` | center moldboard blade yaw angle in degrees (-45..45) |
 | `-depth depth` | `9.2` | overall vehicle depth (length) in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights, cab floodlights, and amber roof warning beacon |
@@ -6736,6 +7040,7 @@ kiln gen mesh grainmill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default; range 0.4..6.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default; range 0.4..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6760,6 +7065,7 @@ kiln gen mesh gramophone [flags]
 | `-crank-angle angle` | `35` | side wind-up crank angle in degrees; for -style victorian, cylinder, victrola, portable, or steampunk |
 | `-depth depth` |  | overall prop depth in meters (> 0; 0 uses style default); for -style morning-glory, edison-cylinder or record-cabinet |
 | `-felt-color color` | `#1d5e3a` | turntable felt mat and acoustic cloth color in #RRGGBB hex; for -style victorian, cylinder, victrola, portable, or steampunk |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall prop height in meters (> 0; 0 uses style default); for -style morning-glory, edison-cylinder or record-cabinet |
 | `-horn-angle angle` |  | acoustic horn azimuth angle in degrees; for -style morning-glory, edison-cylinder or record-cabinet |
 | `-horn-flutes flutes` | `8` | number of morning-glory horn flutes (0..24); for -style victorian, cylinder, victrola, portable, or steampunk |
@@ -6787,6 +7093,7 @@ kiln gen mesh granary [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional overall ridge height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6808,6 +7115,7 @@ kiln gen mesh grandfatherclock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.34` | cabinet depth in meters (0.15..1.5; 0 for the style default or 0.22..0.90 with georgian, gothic-mansion, steampunk) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.15` | overall height in meters (0.8..5.0; 0 for the style default or 1.40..4.20 with georgian, gothic-mansion, steampunk) |
 | `-hour hour` | `10` | clock hour hand position (0..12; default 10.15 with georgian, gothic-mansion, steampunk) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -6831,6 +7139,7 @@ kiln gen mesh grapple [flags]
 | --- | --- | --- |
 | `-deployed` | `true` | open/spread grapple prongs (false folds prongs compactly) |
 | `-finish finish` |  | material finish: iron, tactical, brass, scifi, or weathered (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-prongs int` |  | number of grapple flukes/prongs (3..5; 0 uses style default) |
@@ -6853,6 +7162,7 @@ kiln gen mesh grass [flags]
 | `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
 | `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for style default) |
 | `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower style (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | clump height in metres (0 uses style default, 0.45 for tuft) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required for single-style export) |
@@ -6873,6 +7183,7 @@ kiln gen mesh grave [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `1.2` | total monument height in meters |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mound` |  | add an earthy burial mound and stone border curb submesh |
@@ -6901,6 +7212,7 @@ kiln gen mesh graveyard [flags]
 | `-glow-color color` |  | emissive lantern and brazier glow color in #RRGGBB hex (default per style) |
 | `-graves graves` | `12` | number of graves or headstone plots (2..64) |
 | `-ground-color color` |  | earth, turf, or gravel ground color in #RRGGBB hex (default per style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-iron-color color` |  | wrought-iron fence, gate, and hardware color in #RRGGBB hex (default per style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leaning factor` | `0.35` | headstone weathering tilt factor (0..1) |
@@ -6925,6 +7237,7 @@ kiln gen mesh gravitywell [flags]
 | `-active` | `true` | include emissive graviton rings, lift beam column, and containment energy halo |
 | `-depth depth` |  | overall Z-axis depth in meters (0 uses style default) |
 | `-field-color color` |  | emissive graviton color: violet, cyan, amber, or #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y-axis height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6947,6 +7260,7 @@ kiln gen mesh greatsword [flags]
 | `-blade-len length` |  | blade length in meters (0 uses style default) |
 | `-finish finish` | `steel` | metal and grip finish: steel, darkiron, gilded, weathered, or arcane |
 | `-fuller` | `true` | include recessed central fuller or rune channel |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive rune and edge accents |
 | `-o file` |  | output GLB file (required) |
@@ -6969,6 +7283,7 @@ kiln gen mesh greenhouse [flags]
 | `-depth metres` | `6` | overall structure depth along Z in metres (> 0) |
 | `-frame-color #RRGGBB` |  | optional frame/mullion sRGB #RRGGBB material colour override |
 | `-glass-color #RRGGBB` |  | optional glass/canopy sRGB #RRGGBB material colour override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.2` | overall structure height along Y in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -6986,6 +7301,7 @@ kiln gen mesh greenhousebench [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.7` | bench depth in meters (0.4..2.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.85` | work surface height in meters (0.5..1.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include overhead LED grow-light bar with warm illumination |
@@ -7008,6 +7324,7 @@ kiln gen mesh grenade [flags]
 | `-count int` | `1` | number of grenades arranged in a cluster or tray (1..6) |
 | `-crate` |  | include an open wooden/metal ordnance box holding the grenades |
 | `-finish finish` |  | surface finish: olive, tan, black, smoke, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pin` | `true` | include safety pull ring and cotter pin assembly |
@@ -7029,6 +7346,7 @@ kiln gen mesh grid [flags]
 | `-base-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour (white when -albedo is set) |
 | `-base-y metres` |  | base elevation offset in metres |
 | `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
 | `-heightmap file` |  | optional heightmap file for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given |
 | `-heightmap-res C` |  | samples C or CxR of a -heightmap .r16, .raw or .r32 file that is not square |
@@ -7058,6 +7376,7 @@ kiln gen mesh grill [flags]
 | --- | --- | --- |
 | `-color color` |  | body finish color: black, red, steel, green, or rusted (empty uses style default); for -style kettle, gas, smoker, park, hibachi, or brick |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default); for -style offset-smoker |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall structure height in meters (0 uses style default); for -style offset-smoker |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing charcoal embers; for -style offset-smoker: include glowing firebox embers |
@@ -7080,6 +7399,7 @@ kiln gen mesh grindstone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | material finish: oak, weathered, iron, dwarven, or industrial (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -7104,6 +7424,7 @@ kiln gen mesh guardbooth [flags]
 | `-finish finish` |  | material finish: olive, white, wood, industrial, or scifi (empty uses style default); for -style military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage |
 | `-gate` | `true` | include adjacent striped drop-arm barrier gate (defaults false for sentry unless set); for -style military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage |
 | `-gate-open fraction` |  | barrier arm raise fraction in \[0, 1\]: 1 raises the arm fully and turns the lane signals to open; for -style military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | with -style modern, concrete-checkpoint or vintage, booth height along Y in meters (2.1..5.0); for -style royal, boom-checkpoint or bartizan: overall height in metres (0 uses style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive interior desk light, warning beacon, and status strips; for -style royal, boom-checkpoint or bartizan: illuminate lantern, warning beacon, or iron wall torch |
@@ -7125,6 +7446,7 @@ kiln gen mesh guildsign [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | bracket projection depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | assembly height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate hanging lantern, forge ember, or glowing potion emblem |
@@ -7146,6 +7468,7 @@ kiln gen mesh guillotine [flags]
 | `-basket` | `true` | include woven wicker catch basket (default follows style when unset) |
 | `-blade-pos position` | `0.85` | blade drop position along guide rails (0.0=rested at lunette, 1.0=raised to crossbeam) |
 | `-finish finish` |  | material finish: oak, darkwood, iron, or weathered (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scaffold` | `true` | include raised wooden platform and stairs (default follows style when unset) |
@@ -7169,6 +7492,7 @@ kiln gen mesh guitar [flags]
 | `-chrome-color #RRGGBB` |  | optional #RRGGBB hex override for pickups, bridge, tuners, and frets |
 | `-frets frets` |  | number of frets (0 uses style default, 8..28) |
 | `-guard-color #RRGGBB` |  | optional #RRGGBB hex override for the pickguard, fretboard, or rosette |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall instrument length in meters (0 uses style default, 0.35..3.00) |
 | `-neck-color #RRGGBB` |  | optional #RRGGBB hex override for the neck, headstock, or lute bowl |
@@ -7191,6 +7515,7 @@ kiln gen mesh gunpowder [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `red` | barrel finish color: red, oak, charred, yellow, or naval |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hoops hoops` | `4` | number of metal barrel hoops (4 or 6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include lit glowing spark at the fuse tip |
@@ -7210,6 +7535,7 @@ kiln gen mesh gurney [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | material finish: hospital, chrome, orange, rusted, or scifi (empty uses style default); for -style er, ambulance, icu, morgue, abandoned, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.78` | bed deck height in meters (0.35..1.4); for -style biobed, ward or field-cot |
 | `-incline angle` | `15` | backrest tilt angle in degrees (0..60); for -style biobed, ward or field-cot: backrest incline angle in degrees (0..60), default 18 |
 | `-iv` | `true` | include attached corner IV drip pole and hanging saline bag; for -style biobed, ward or field-cot: include IV drip pole and bedside vitals monitor stand |
@@ -7239,6 +7565,7 @@ kiln gen mesh gym [flags]
 | `-chrome-color color` | `#d4d8de` | brushed/knurled chrome bar and handle color in #RRGGBB hex |
 | `-depth depth` | `1.55` | reference equipment depth in meters (> 0) |
 | `-frame-color color` | `#1e2126` | powder-coated steel frame color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | reference equipment height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -7261,6 +7588,7 @@ kiln gen mesh gyrocopter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall longitudinal depth in metres (0 preserves style proportion) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall aircraft height in metres (0 uses style default: 2.7 sport, 2.8 enclosed, 2.6 scrap) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate nose landing headlight and tail/mast anti-collision strobes |
@@ -7291,6 +7619,7 @@ kiln gen mesh haircard [flags]
 | `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
 | `-groom file` |  | also write the cards' centrelines as an Alembic groom file .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards) |
 | `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kink metres` |  | kink curl radius in metres around each child's axis (-children) |
@@ -7317,6 +7646,7 @@ kiln gen mesh halberd [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `steel` | metal finish: steel, darkiron, gilded, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.2` | total polearm length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -7337,6 +7667,7 @@ kiln gen mesh halftrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | vehicle depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | vehicle height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate shielded blackout headlights and rear convoy taillights |
@@ -7358,6 +7689,7 @@ kiln gen mesh hammer [flags]
 | --- | --- | --- |
 | `-finish finish` | `steel` | metal finish: steel, darkiron, dwarven, gilded, or obsidian; for -style medieval, dwarven, nordic, colossal, paladin or stand |
 | `-grip-color color` | `#3b281c` | grip leather/wrap color in #RRGGBB hex; for -style warhammer, maul, mace, sledge, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-head-color color` | `#8a929a` | head metal color in #RRGGBB hex; for -style warhammer, maul, mace, sledge, or scifi |
 | `-head-size multiplier` | `1` | head scale multiplier (0.5..2.0); for -style warhammer, maul, mace, sledge, or scifi |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7381,6 +7713,7 @@ kiln gen mesh hammock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `1.25` | overall footprint width along Z in metres (0.6..2.8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.45` | overall support height along Y in metres (0.8..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -7401,6 +7734,7 @@ kiln gen mesh handtruck [flags]
 | --- | --- | --- |
 | `-cargo boxes` |  | number of stacked cardboard cargo boxes (0..4) |
 | `-depth meters` | `0.48` | overall truck depth along Z in meters in \[0.30, 0.95\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `1.28` | overall frame height along Y in meters in \[0.85, 2.00\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material material` |  | frame material preset: steel-red, industrial-blue, safety-yellow, brushed-aluminum, or galvanized (empty uses style default) |
@@ -7423,6 +7757,7 @@ kiln gen mesh hangar [flags]
 | `-door-color color` |  | hangar door color in #RRGGBB hex (default depends on style) |
 | `-door-open fraction` | `0.55` | hangar door opening fraction in \[0, 1\] |
 | `-floor-color color` |  | tarmac or landing deck color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `9.5` | hangar ridge height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | hangar bay length along Z in meters (> 0) |
@@ -7448,6 +7783,7 @@ kiln gen mesh hangardoor [flags]
 | --- | --- | --- |
 | `-beacons` | `true` | include warning beacons, alignment lights, and deck guidance strips |
 | `-depth depth` | `2.2` | bulkhead frame depth in meters (0.6..10.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8` | overall portal frame height in meters (2.5..36.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -7470,6 +7806,7 @@ kiln gen mesh harborcrane [flags]
 | `-color color` |  | structural color theme: red, blue, yellow, green, rusted, or scifi (empty uses style default) |
 | `-container` | `true` | include suspended cargo container or crate on spreader |
 | `-depth depth` |  | with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane depth in metres along Z (unset uses the style default: the dock styles' own size, 14 on seaport and yard-rtg) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane height in metres along Y (unset uses the style default: the dock styles' own size, 28 on seaport and yard-rtg) |
 | `-hoist fraction` |  | with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, hoist drop fraction below the boom (0.1..0.9 and 0.45 unset on the dock styles, 0..1 and 0.35 unset on seaport and yard-rtg) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7494,6 +7831,7 @@ kiln gen mesh harp [flags]
 | `-depth depth` |  | overall prop depth in meters (0 = style default) |
 | `-glow-color color` |  | emissive glow color in #RRGGBB hex (empty = style default) |
 | `-gold-color color` |  | gilded/trim material color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall prop height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -7519,6 +7857,7 @@ kiln gen mesh harpsichord [flags]
 | --- | --- | --- |
 | `-bench` | `true` | include matching upholstered player's bench |
 | `-depth depth` |  | overall case depth from keyboard to tail in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | closed case rim height above floor in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manuals manuals` | `2` | number of keyboard manuals (1 or 2) |
@@ -7542,6 +7881,7 @@ kiln gen mesh harvester [flags]
 | `-auger-angle angle` | `25` | unloading auger or crane boom swing angle in degrees; for -style combine, corn, forestry, spice, or scifi |
 | `-depth depth` |  | overall depth along Z in meters (0 uses style default); for -style grain, corn-head or tracked |
 | `-glass-color color` |  | tinted operator cab glass color in #RRGGBB hex; for -style combine, corn, forestry, spice, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-header-color color` |  | header, reel, and accent trim color in #RRGGBB hex; for -style combine, corn, forestry, spice, or scifi |
 | `-header-width width` | `7.2` | front header, intake scoop, or boom span width in meters (> 0); for -style combine, corn, forestry, spice, or scifi |
 | `-height height` | `3.9` | overall vehicle height in meters (> 0); for -style grain, corn-head or tracked: overall height along Y in meters (0 uses style default), default 0 |
@@ -7572,6 +7912,7 @@ kiln gen mesh haybale [flags]
 | `-count count` | `1` | number of bales in stack/cluster count (1..9; defaults per style when omitted) |
 | `-finish finish` |  | straw/wrap finish: golden, dry, weathered, silage, or autumn (empty uses style default) |
 | `-fork` |  | include leaning wooden pitchfork with forged iron tines (default true for stack) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -7590,6 +7931,7 @@ kiln gen mesh helicopter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-glass-color color` |  | cockpit canopy PBR base color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color color` |  | fuselage hull PBR base color in #RRGGBB hex |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `10.5` | overall fuselage length in meters (> 0) |
@@ -7611,6 +7953,7 @@ kiln gen mesh helipad [flags]
 | --- | --- | --- |
 | `-deck-color color` | `#4c5259` | landing deck surface color in #RRGGBB hex |
 | `-deck-height height` | `1.8` | landing deck elevation height above ground in meters (> 0; 0.25..10.0, default 2.4, with rooftop-deck, military-deck, scifi-deck) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` | `#28e070` | emissive perimeter beacon and hologram color in #RRGGBB hex |
 | `-light-count count` | `8` | perimeter beacon count (0..64) |
@@ -7640,6 +7983,7 @@ kiln gen mesh helm [flags]
 | --- | --- | --- |
 | `-accent-color #RRGGBB` | `#b82e2e` | plume, horn, crest, or visor accent sRGB #RRGGBB base color |
 | `-crest` | `true` | add style crest attachment (crown ridge, viking horns, spartan plume, kabuto kuwagata, or scifi fin/antenna) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.13` | skull/bowl outer radius in metres in \[0.03, 2.0\] |
@@ -7660,6 +8004,7 @@ kiln gen mesh henhouse [flags]
 | --- | --- | --- |
 | `-eggs` | `true` | include straw nesting box with eggs and feed trough |
 | `-finish finish` |  | material finish: wood, redbarn, cedar, weathered, or white (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-ramp` | `true` | include a cleated wooden chicken ramp |
@@ -7679,6 +8024,7 @@ kiln gen mesh hitchingpost [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default; 0.30..4.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | main post/rail height in meters (0 uses style default; 0.50..3.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lantern` |  | include wrought-iron bracket and hanging emissive lantern (default true for tavern) |
@@ -7702,6 +8048,7 @@ kiln gen mesh hockey [flags]
 | `-depth depth` | `1.12` | goal cage or booth depth in meters (> 0) |
 | `-glass` | `true` | include clear plexiglass shielding for boards and penaltybox |
 | `-goal-height height` | `1.22` | goal cage or dasher board height in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net` | `true` | include woven nylon goal net mesh |
 | `-o file` |  | output GLB file (required) |
@@ -7724,6 +8071,7 @@ kiln gen mesh hologram [flags]
 | `-active` | `true` | emit active holographic projection geometry and light cone |
 | `-color color` | `cyan` | holographic emitter color theme: cyan, magenta, amber, emerald, or crimson |
 | `-depth depth` | `1.8` | overall footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.6` | overall projector and projection height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -7745,6 +8093,7 @@ kiln gen mesh holotable [flags]
 | --- | --- | --- |
 | `-depth depth` |  | with -style starmap, terrain or citygrid, overall table depth in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 | `-finish finish` | `titanium` | console chassis finish: titanium, dark, white, military, or gold |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style starmap, terrain or citygrid, overall table height in meters (0 = style default; otherwise in \[0.7, 2.5\]) |
 | `-holo-color color` | `cyan` | hologram emission color: cyan, amber, emerald, crimson, or violet |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7769,6 +8118,7 @@ kiln gen mesh hopper [flags]
 | `-color color` |  | primary hopper finish color: yellow, blue, rusted, galvanized, or scifi (empty uses style default) |
 | `-fill` | `true` | include bulk ore, gravel, or grain fill mound inside hopper |
 | `-grate` | `true` | include top steel grizzly screening grate |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include maintenance access ladder and handrails |
 | `-o file` |  | output GLB file (required) |
@@ -7788,6 +8138,7 @@ kiln gen mesh horsewagon [flags]
 | --- | --- | --- |
 | `-cargo` | `true` | include style-specific cargo, crates, hay bales, luggage, and lamps |
 | `-depth depth` |  | wagon body depth in meters (0 uses style default, otherwise 1.5..6.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall wagon height in meters (0 uses style default, otherwise 1.0..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable warm emissive glow on hanging lanterns and brass coach lamps |
@@ -7812,6 +8163,7 @@ kiln gen mesh hospital [flags]
 | `-cross-color color` |  | medical cross emblem color in #RRGGBB hex (empty uses style default) |
 | `-depth depth` | `18` | building depth in meters (> 0) |
 | `-glass-color color` |  | window and atrium glass color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | main building height in meters (> 0) |
 | `-helipad` | `true` | include rooftop helipad or med-drone landing pad |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7836,6 +8188,7 @@ kiln gen mesh hospitalcart [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.56` | overall closed cart depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.38` | overall cart height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate defibrillator ECG readout, status LEDs, and sci-fi accent strips |
@@ -7858,6 +8211,7 @@ kiln gen mesh hotairballoon [flags]
 | --- | --- | --- |
 | `-depth depth` | `10` | overall envelope depth along Z in meters (> 0) |
 | `-gores gores` | `16` | vertical envelope gores count (8..24) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `15` | overall balloon height from gondola skids to crown in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing propane burner flame jet and warm throat illumination |
@@ -7878,6 +8232,7 @@ kiln gen mesh hotdogcart [flags]
 | --- | --- | --- |
 | `-color color` |  | umbrella and accent color theme: nyc, red, yellow, pink, or green (empty uses style default) |
 | `-condiments` | `true` | include ketchup/mustard bottles, napkin box, and beverage cooler |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -7897,6 +8252,7 @@ kiln gen mesh hourglass [flags]
 | --- | --- | --- |
 | `-frame-color color` |  | frame material base color in #RRGGBB hex (default depends on style) |
 | `-glass-color color` | `#cfe8f5` | glass tint color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall hourglass height in meters (0 uses style default: 2.2 giant, 0.28 others) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate sand with emissive arcane glow (defaults to true for gothic) |
@@ -7917,6 +8273,7 @@ kiln gen mesh houseboat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `12` | overall hull length depth in meters (5..32) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.8` | overall houseboat height in meters (2.2..10) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit warm glowing cabin windows and porch lanterns |
@@ -7935,6 +8292,7 @@ kiln gen mesh hoverbike [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall speeder height in meters (0 uses style default; else in \[0.6, 2.2\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall speeder length in meters (0 uses style default; else in \[1.8, 6.0\]) |
@@ -7958,6 +8316,7 @@ kiln gen mesh hoverboard [flags]
 | --- | --- | --- |
 | `-dock` |  | include inductive charging pad base |
 | `-fins` |  | include rear aerodynamic stabilizer fins |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive repulsor rings and neon trim |
 | `-o file` |  | output GLB file (required) |
@@ -7977,6 +8336,7 @@ kiln gen mesh hovercar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` |  | overall vehicle length in meters (0 = style default; otherwise in \[2.5, 12.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vehicle height in meters (0 = style default; otherwise in \[0.8, 4.5\]) |
 | `-hover clearance` |  | underside hover clearance in meters in \[0.0, 2.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7998,6 +8358,7 @@ kiln gen mesh hovercraft [flags]
 | `-accent-color color` |  | trim stripe and emissive accent color in #RRGGBB hex (default depends on style) |
 | `-fan-count fans` |  | number of rear propulsion fans or thrusters (1..4, 0 uses style default) |
 | `-glass-color color` |  | tinted cabin glass color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-hull-color color` |  | painted hull and superstructure color in #RRGGBB hex (default depends on style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8023,6 +8384,7 @@ kiln gen mesh humvee [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `4.65` | vehicle overall depth in meters (3.2..7.5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.88` | vehicle cabin roof height in meters (1.3..3.2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate headlights, blackout taillights, and roof convoy beacon |
@@ -8047,6 +8409,7 @@ kiln gen mesh hydrant [flags]
 | `-bolts` | `true` | add hex bolt heads around base and bonnet flanges; for -style american, european, industrial, bollard, or vintage |
 | `-cap-color color` | `#c8cdd2` | metallic nozzle cap, bolt, and hardware color in #RRGGBB hex; for -style american, european, industrial, bollard, or vintage |
 | `-chains` | `true` | include hanging brass retention chains attached to nozzle caps; for -style chained-american, chained-european or chained-industrial |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.82` | overall prop height in meters (> 0); for -style chained-american, chained-european or chained-industrial: overall hydrant height in meters (0.40..2.50; auto-adjusted per style when unset), default 0.88 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | paint/material preset: red, yellow, green, blue, castiron, or weathered (empty uses style default); for -style chained-american, chained-european or chained-industrial |
@@ -8067,6 +8430,7 @@ kiln gen mesh hydroplane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `7.8` | overall fuselage or hull depth in meters (1.5..40.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.9` | overall aircraft height in meters (0.8..15.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate wingtip navigation lights and nose landing lamp |
@@ -8088,6 +8452,7 @@ kiln gen mesh hydroponics [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall bay depth in meters (0 uses style default) |
 | `-glass` | `true` | include translucent glass enclosure or mist chamber panels |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall bay height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive grow LED bars, halos, and climate display |
@@ -8109,6 +8474,7 @@ kiln gen mesh icebox [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | cabinet depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | cabinet height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8128,6 +8494,7 @@ kiln gen mesh icebreaker [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `96` | overall hull length in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `32` | overall vessel height from keel to masthead in metres (> 0) |
 | `-helipad` | `true` | include aft helicopter deck with markings and safety netting |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8149,6 +8516,7 @@ kiln gen mesh icecreamcart [flags]
 | --- | --- | --- |
 | `-depth depth` |  | cart body depth in meters (0 uses style default, otherwise 0.4..2.0) |
 | `-flavors tubs` | `4` | number of gelato or ice-cream flavor tubs (3..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | countertop height in meters (0 uses style default, otherwise 0.6..1.6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8170,6 +8538,7 @@ kiln gen mesh icecreamtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall truck body depth (length) in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall truck body height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing roof sign, serving counter lights, and headlights |
@@ -8191,6 +8560,7 @@ kiln gen mesh igloo [flags]
 | --- | --- | --- |
 | `-courses courses` | `7` | number of snow-block or panel courses (4..14) |
 | `-depth meters` | `5.4` | overall footprint depth including entry tunnel along Z in meters in \[2.5, 25.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `2.5` | dome crown height above Y=0 in meters in \[1.4, 14.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate warm interior hearth, lantern, or porthole glow |
@@ -8211,6 +8581,7 @@ kiln gen mesh incubator [flags]
 | --- | --- | --- |
 | `-color color` |  | material color theme: cyan, green, amber, clinical, or wood (empty uses style default) |
 | `-eggs eggs` | `4` | number of eggs for hatchery and farm styles (1..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive nutrient fluid, heat lamp, or LED telemetry readout |
 | `-o file` |  | output GLB file (required) |
@@ -8231,6 +8602,7 @@ kiln gen mesh inn [flags]
 | `-chimney` | `true` | include masonry chimney, bath vent, windcatcher, or rooftop HVAC stack |
 | `-glass-color color` |  | window glazing color in #RRGGBB hex (defaults to style palette) |
 | `-glow-color color` |  | emissive window/lantern/neon color in #RRGGBB hex (defaults to style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.5` | overall building height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `14` | overall building footprint length along X in meters (> 0) |
@@ -8259,6 +8631,7 @@ kiln gen mesh ioncannon [flags]
 | `-coils coils` | `5` | number of accelerator energy coils along barrel (2..12) |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default) |
 | `-elev angle` | `42` | barrel elevation pitch angle in degrees (0..85; defaults to style angle when omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall installation height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8279,6 +8652,7 @@ kiln gen mesh ironmaiden [flags]
 | --- | --- | --- |
 | `-chains` | `true` | include padlock hasp, draped iron chains, or candle sconces |
 | `-depth depth` | `0.78` | overall front-to-back depth in meters (0.35..2.5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.25` | overall upright height in meters (1.0..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8300,6 +8674,7 @@ kiln gen mesh ivstand [flags]
 | --- | --- | --- |
 | `-bags count` | `2` | hanging IV drip bags or bottles count (1..4; defaults to style count if omitted) |
 | `-finish finish` |  | surface finish: chrome, clinical, olive, rusted, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive pump LCD screens and glowing scifi vials |
 | `-o file` |  | output GLB file (required) |
@@ -8319,6 +8694,7 @@ kiln gen mesh jeep [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | target length/depth in meters (0 uses style default; range \[1.5, 10.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target height in meters (0 uses style default; range \[0.8, 5.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing twin round headlamps, off-road lightbar, and red taillights |
@@ -8339,6 +8715,7 @@ kiln gen mesh jetpack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: chrome, tactical, bounty, brass, or arctic (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive thruster core and status strips |
 | `-o file` |  | output GLB file (required) |
@@ -8359,6 +8736,7 @@ kiln gen mesh jetski [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | racing stripe and sponson accent color in #RRGGBB hex (empty uses style default) |
 | `-deck-color color` |  | upper deck and cowl color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall craft height in meters (0 uses style default) |
 | `-hull-color color` |  | lower hull fiberglass/carbon color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8386,6 +8764,7 @@ kiln gen mesh jetty [flags]
 | --- | --- | --- |
 | `-armor-count int` | `24` | number of armor boulders, tetrapods, bents, or flotation drums (0..200) |
 | `-concrete-color color` | `#9e9b93` | concrete mole, promenade, and tetrapod color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | deck height above waterline/seabed in meters (0.5..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns int` | `4` | number of beacon, lantern, or power-pedestal light fixtures (0..40) |
@@ -8414,6 +8793,7 @@ kiln gen mesh jukebox [flags]
 | `-chrome-color color` |  | mirror chrome or brass trim color in #RRGGBB hex (empty = style default) |
 | `-depth depth` |  | cabinet depth in meters (0 = style default) |
 | `-grille-color color` |  | speaker grille cloth or baffle color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall prop height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | with -style classic, diner or holographic, illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip |
@@ -8439,6 +8819,7 @@ kiln gen mesh junkship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `15` | hull overall depth (length) in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `12.5` | overall vessel and mast height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate hanging red paper and silk stern and cabin lanterns |
@@ -8459,6 +8840,7 @@ kiln gen mesh katana [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-curve factor` | `1` | blade sori curvature factor (0..2) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-saya` | `true` | include lacquered saya scabbard or blade sheath |
@@ -8481,6 +8863,7 @@ kiln gen mesh kayak [flags]
 | --- | --- | --- |
 | `-cockpits cockpits` |  | number of cockpits in \[1, 2\] (0 uses style default) |
 | `-deck-color color` |  | upper deck color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color color` |  | lower hull color in #RRGGBB hex (empty uses style default) |
 | `-hull-depth depth` |  | hull depth in meters in \[0.18, 0.70\], or \[0.22, 0.90\] with sea-touring, playboat, sit-on-top (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8507,6 +8890,7 @@ kiln gen mesh kayakrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.1` | overall rack depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.1` | overall rack height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8528,6 +8912,7 @@ kiln gen mesh key [flags]
 | --- | --- | --- |
 | `-accent-color #RRGGBB` |  | accent gem or stripe sRGB #RRGGBB color (empty uses style default) |
 | `-gem` |  | add a faceted glowing gem or status accent in the key bow (enabled by default for ornate and arcane) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `0.14` | overall key length in metres (> 0) |
 | `-metal-color #RRGGBB` |  | primary metal sRGB #RRGGBB base color (empty uses style default) |
@@ -8549,6 +8934,7 @@ kiln gen mesh kiln [flags]
 | `-chimney multiplier` | `1` | chimney height multiplier (0.5..2.0) |
 | `-depth depth` |  | with -style brick-beehive, tunnel-anagama or electric, overall kiln depth in meters (0 uses style default; 0.2..30.0) |
 | `-finish finish` | `brick` | surface finish: brick, clay, stone, steel, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style brick-beehive, tunnel-anagama or electric, overall kiln height in meters (0 uses style default; 0.2..30.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing firemouth coals, embers, or burner glow |
@@ -8574,6 +8960,7 @@ kiln gen mesh kiosk [flags]
 | `-body-color #RRGGBB` |  | booth body sRGB #RRGGBB base color (empty uses style default); for -style yatai, newsstand, ticket, foodcart, or cyberpunk |
 | `-depth depth` |  | kiosk depth in metres (0 uses style default); for -style ramen-yatai, noodle-bar or crepe: cart depth in metres (0 uses style default) |
 | `-glow-color #RRGGBB` |  | emissive lantern, marquee, or neon sRGB #RRGGBB base color (empty uses style default); for -style yatai, newsstand, ticket, foodcart, or cyberpunk |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | kiosk height in metres (0 uses style default); for -style ramen-yatai, noodle-bar or crepe: cart height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate paper lanterns, interior bulb, backlit ads, or neon marquee signs; for -style ramen-yatai, noodle-bar or crepe: illuminate chochin paper lanterns, cyberpunk neon sign bars, or cafe string bulbs |
@@ -8595,6 +8982,7 @@ kiln gen mesh kitchen [flags]
 | --- | --- | --- |
 | `-body-color color` | `#d8d2c5` | cabinet or enamel body base color in #RRGGBB hex |
 | `-depth depth` |  | unit depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | unit height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` | `#c8cfd6` | hardware and metal base color in #RRGGBB hex |
@@ -8615,6 +9003,7 @@ kiln gen mesh kitchenisland [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1` | island depth in meters (0.65..1.8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.92` | countertop height in meters (0.75..1.2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8635,6 +9024,7 @@ kiln gen mesh kotatsu [flags]
 | --- | --- | --- |
 | `-color color` |  | fabric color theme: indigo, crimson, plaid, cream, or matcha (empty uses style default) |
 | `-cushions cushions` | `4` | number of zabuton floor cushions or zaisu chairs (0..4) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -8654,6 +9044,7 @@ kiln gen mesh ladder [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-brackets` | `true` | add wall standoff mounting brackets on steel and caged ladders |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3` | overall vertical ladder height in meters (0.6..30.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lean degrees` |  | lean angle in degrees for wood and steel ladders (0..25) |
@@ -8676,6 +9067,7 @@ kiln gen mesh lander [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `4.8` | overall lander footprint depth in meters (1.5..24.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.6` | overall lander height in meters (1.5..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-legs legs` |  | number of landing legs (0 for style default: lunar 4, cargo 4, colony 6; or 3..8) |
@@ -8700,6 +9092,7 @@ kiln gen mesh lantern [flags]
 | `-glow-color #RRGGBB` |  | optional sRGB #RRGGBB override for the glowing glass/paper core material; for -style hexagonal: emissive glow color in #RRGGBB hex (default depends on style) |
 | `-glow-strength factor` | `2.5` | emissive intensity factor (>= 0); for -style hexagonal |
 | `-handle` | `true` | include top carrying bail ring, hanging chain hook, or roof finial ring; for -style medieval, paper, stone, hurricane, or wall |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall lantern height in metres (0 uses style default: 0.42m, or 1.4m for stone); for -style hexagonal: prop height in meters (0 uses style default: 3.5 streetlamp/scifi, 1.0 bollard, 0.6 torch, 0.4 lantern) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the emissive glass/paper core material; for -style medieval, paper, stone, hurricane, or wall |
@@ -8718,6 +9111,7 @@ kiln gen mesh lanternpost [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in metres (0 preserves style proportion) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall post height in metres (0 uses style default: 3.2 timber, 3.6 victorian, 3.8 elven) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the candle flame, gas mantle, or elven crystal core |
@@ -8738,6 +9132,7 @@ kiln gen mesh lasercannon [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0.40..30; 0 uses style default) |
 | `-elev degrees` | `12` | barrel elevation degrees (-20..75) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0.40..20; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lens-color color` |  | emissive lens color: red, green, or cyan (default: style preset) |
@@ -8760,6 +9155,7 @@ kiln gen mesh lathe [flags]
 | --- | --- | --- |
 | `-color color` | `industrial` | finish color scheme: industrial, green, blue, rusted, or scifi; for -style engine, cnc, vintage, wood, bench, or scifi |
 | `-guard` | `true` | include chuck or splash safety guard; for -style engine, cnc, vintage, wood, bench, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall machine height along Y in meters (0 uses style default); for -style manual, turning-center or turret |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall bed length along X in meters (0 uses style default); for -style manual, turning-center or turret |
@@ -8785,6 +9181,7 @@ kiln gen mesh launchramp [flags]
 | --- | --- | --- |
 | `-curve factor` | `0.55` | ramp profile concavity factor in \[0.0, 1.0\] (0 = straight wedge, 1 = steep kicker) |
 | `-guardrails` | `true` | include side safety guardrails and chevron guide strips |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | takeoff lip height in meters (0 uses style default; 1.0..14.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall ramp length in meters (0 uses style default; 4.0..40.0) |
@@ -8808,6 +9205,7 @@ kiln gen mesh launchsite [flags]
 | `-concrete-color color` | `#8a8d91` | reinforced concrete pad and bunker color in #RRGGBB hex |
 | `-door-open fraction` | `0.45` | blast door slide, swing-arm retraction, or sled fraction (0..1) |
 | `-glow-color color` | `#38d8ff` | emissive beacon, floodlight, and accelerator coil color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-masts masts` | `4` | number of perimeter lightning or floodlight masts (0..12) |
 | `-o file` |  | output GLB file (required) |
@@ -8833,6 +9231,7 @@ kiln gen mesh lawnmower [flags]
 | --- | --- | --- |
 | `-bag` | `true` | include rear grass-catcher bag attachment |
 | `-color color` |  | body paint color: red, green, yellow, orange, or blue (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -8850,6 +9249,7 @@ kiln gen mesh levelcrossing [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.2` | foundation or sleeper apron depth in meters (0.4..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4` | signal mast height in meters (2.0..7.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate emissive red signal lamps and amber indicator lights |
@@ -8872,6 +9272,7 @@ kiln gen mesh library [flags]
 | `-accent-color color` |  | lamp/rune/banker-shade emissive accent color in #RRGGBB hex (empty uses style default) |
 | `-columns columns` | `6` | portico/colonnade/buttress/gallery columns count (2..16) |
 | `-glass-color color` |  | window/curtain-glass/skylight color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10.5` | overall main wall height in meters (> 0; defaults to style size when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | overall X-axis length in meters (> 0; defaults to style size when unset) |
@@ -8898,6 +9299,7 @@ kiln gen mesh lifeboat [flags]
 | --- | --- | --- |
 | `-chocks` | `true` | include steel or timber deck support cradle chocks |
 | `-depth depth` |  | hull length depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vessel height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing top SOS distress strobe beacon |
@@ -8918,6 +9320,7 @@ kiln gen mesh lifeguardchair [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth in meters (> 0; 0 uses style default) |
 | `-gear` | `true` | include hanging life-ring and rescue buoy or paddleboard |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | reference chair or tower height in meters (> 0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -8937,6 +9340,7 @@ kiln gen mesh lifering [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color scheme` |  | lifebuoy color scheme: orange, red, white, yellow, or vintage (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-post` |  | include pier mounting post or stand (defaults true for cabinet, post, and pool) |
@@ -8956,6 +9360,7 @@ kiln gen mesh lift [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `yellow` | painted steel color scheme: yellow, blue, red, orange, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift extension` | `0.35` | normalized lift extension height (0.0..1.0) |
 | `-o file` |  | output GLB file (required) |
@@ -8976,6 +9381,7 @@ kiln gen mesh lighthouse [flags]
 | --- | --- | --- |
 | `-base-radius radius` | `3.2` | tower base radius in meters (> 0); for -style glazed-coastal, skeletal or paneled-scifi: foundation plinth radius in meters (1.2..12.0) |
 | `-gallery-radius radius` | `2.4` | cantilevered gallery deck radius in meters (> 0); for -style coastal, stone, harbor, pharos, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `24` | overall lighthouse height in meters (> 0); for -style glazed-coastal, skeletal or paneled-scifi: overall tower height in meters (8.0..80.0), default 22 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` | `#ffdf7a` | emissive beacon and lantern color in #RRGGBB hex; for -style coastal, stone, harbor, pharos, or scifi |
@@ -9004,6 +9410,7 @@ kiln gen mesh lighthousebeacon [flags]
 | --- | --- | --- |
 | `-beacon-color color` |  | signal light / marine livery color: amber, red, green, white (empty uses style default) |
 | `-depth depth` |  | overall Z depth in metres (0 uses style default; else in \[0.5, 50\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y height in metres (0 uses style default; else in \[0.5, 50\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing Fresnel lamp, navigation beacon, or fire-brazier flame |
@@ -9023,6 +9430,7 @@ kiln gen mesh lightship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall vessel length/depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vessel height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive Fresnel beacon, navigation lights, and glowing cabin windows |
@@ -9042,6 +9450,7 @@ kiln gen mesh loadingdock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `5` | overall dock and apron depth along Z in metres (2.8..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `4.8` | overall bay facade height along Y in metres (3.2..9.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate red/green dock-lock traffic signal and overhead bay floodlight |
@@ -9065,6 +9474,7 @@ kiln gen mesh locker [flags]
 | `-bays bays` | `4` | number of side-by-side locker bays (2..6) |
 | `-bench` |  | include wooden locker-room bench in front |
 | `-color color` |  | locker finish color: blue, gray, red, green, olive, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open-bay 0..6` |  | 1-based index of locker door swung open (0..6, 0 = all closed) |
@@ -9083,6 +9493,7 @@ kiln gen mesh loggingtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` | `11.5` | overall vehicle length along Z in meters in \[5.0, 22.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `3.8` | overall crown height above Y=0 in meters in \[2.4, 7.5\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights, taillights, and roof amber clearance beacons |
@@ -9103,6 +9514,7 @@ kiln gen mesh longship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `18` | hull overall length along Z in metres (> 0); for -style rowed-drakkar, rowed-knarr or karve: overall hull length (depth) in meters (0 = style default), default 0 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `11.5` | overall mast height along Y in metres (> 0); for -style rowed-drakkar, rowed-knarr or karve: midships hull freeboard height in meters (0 = style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -9129,6 +9541,7 @@ kiln gen mesh loom [flags]
 | `-cloth-color color` | `crimson` | woven cloth color: crimson, indigo, emerald, ochre, or linen; for -style floor, tapestry, viking, industrial, tabletop, or workshop |
 | `-depth depth` |  | overall frame depth in meters (0 uses style default: 0.82 quilt, 1.45 silk, 0.78 tapestry); for -style quilt-frame, silk or tapestry-pictorial |
 | `-finish finish` | `oak` | loom frame material finish: oak, walnut, weathered, or iron; for -style floor, tapestry, viking, industrial, tabletop, or workshop |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall frame height in meters (0 uses style default: 1.08 quilt, 1.22 silk, 1.95 tapestry); for -style quilt-frame, silk or tapestry-pictorial |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9150,6 +9563,7 @@ kiln gen mesh lootbox [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-beacon` |  | attach a vertical signal antenna and strobe beacon |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: hinge lid open at an angle revealing interior tray and loot |
@@ -9168,6 +9582,7 @@ kiln gen mesh luggagecart [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.92` | overall cart height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.22` | overall cart length along Z in meters (> 0) |
@@ -9190,6 +9605,7 @@ kiln gen mesh mace [flags]
 | --- | --- | --- |
 | `-finish finish` | `steel` | metal finish: steel, darkiron, gold, bronze, or weathered |
 | `-flanges N` | `6` | number of flanges, spike columns, or stud rows N (4..10) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -9209,6 +9625,7 @@ kiln gen mesh magicmirror [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.48` | overall mirror depth in meters (> 0; auto-adjusted per style when unset) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.35` | overall mirror height in meters (> 0; auto-adjusted per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames |
@@ -9228,6 +9645,7 @@ kiln gen mesh mahjong [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `0.94` | table top depth along Z in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `0.76` | table perimeter rail height above Y=0 in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing digital dice console and score displays on automatic style |
@@ -9251,6 +9669,7 @@ kiln gen mesh mailbox [flags]
 | `-depth depth` |  | with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop depth in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall depth along Z (0 = style default; 0.25..2.0) |
 | `-flag-color color` |  | flag, handle, or trim material color in #RRGGBB hex (default depends on style) |
 | `-flag-up` |  | raise the outgoing-mail signal flag vertically on suburban mailboxes |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.25` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `default` | with -style american, british or twin-slot, material preset: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel |
@@ -9272,6 +9691,7 @@ kiln gen mesh mailtruck [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | vehicle body length/depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | vehicle total height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing headlights, red taillights, and amber roof beacon |
@@ -9296,6 +9716,7 @@ kiln gen mesh mainframe [flags]
 | `-chassis-color color` |  | painted steel cabinet color in #RRGGBB hex (empty uses style default) |
 | `-depth depth` | `1.05` | overall mainframe depth in meters (> 0) |
 | `-glass-color color` |  | tinted glass window, CRT, and tube color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.05` | overall mainframe height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-a-color color` |  | primary emissive LED, CRT trace, or conduit color in #RRGGBB hex (empty uses style default) |
@@ -9320,6 +9741,7 @@ kiln gen mesh manaforge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.6` | overall forge depth along Z in meters (0.8..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3` | overall forge height along Y in meters (1.0..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9339,6 +9761,7 @@ kiln gen mesh manholecover [flags]
 | --- | --- | --- |
 | `-collar preset` | `concrete` | outer collar ring preset: concrete, asphalt, iron, or steel |
 | `-diameter diameter` |  | cover diameter in meters for circular styles (0 = style default; 0.30..2.50) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `castiron` | cover metal preset: castiron, rusted, galvanized, bronze, or titanium |
 | `-o file` |  | output GLB file (required) |
@@ -9359,6 +9782,7 @@ kiln gen mesh mannequin [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: white, linen, wood, yellow, chrome, or weathered (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pose pose` |  | mannequin pose: neutral, contrapposto, action, or seated (empty uses style default) |
@@ -9382,6 +9806,7 @@ kiln gen mesh mausoleum [flags]
 | `-depth depth` | `7.2` | overall footprint depth in meters (> 0) |
 | `-door-open fraction` |  | crypt door opening fraction (0..1) |
 | `-glow-color color` |  | emissive interior or stained-glass color in #RRGGBB hex (style default when empty) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.4` | overall landmark height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` |  | crypt door and ironwork color in #RRGGBB hex (style default when empty) |
@@ -9408,6 +9833,7 @@ kiln gen mesh mech [flags]
 | `-arm-length factor` | `1` | arm length factor (0.4-2.5) |
 | `-armor-color color` |  | hex color of the armor plates instead of the palette's |
 | `-frame-color color` |  | hex color of the frame, joints and barrels instead of the palette's |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional overall height override in metres (0 uses class default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leg-length factor` | `1` | leg length factor (0.4-2.5); the mech keeps its -height |
@@ -9434,6 +9860,7 @@ kiln gen mesh mechbay [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `12` | bay depth along Z in meters (6..40) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | bay gantry height along Y in meters (8..40) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9453,6 +9880,7 @@ kiln gen mesh mechhead [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall head depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall head height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9473,6 +9901,7 @@ kiln gen mesh mechlegs [flags]
 | --- | --- | --- |
 | `-armor` | `true` | include armor plates, kneecap shields and thigh shrouds with -side |
 | `-depth depth` |  | overall stance depth in meters (0 uses style default; otherwise 0.5..40.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall mech legs height to turret ring in meters (0 uses style default; otherwise 0.5..40.0) |
 | `-hydraulics` | `true` | include hydraulic shock pistons and cable conduits with -side |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -9497,6 +9926,7 @@ kiln gen mesh medcabinet [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | cabinet depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing status cross, bio-gel light, or diagnostic screen |
@@ -9518,6 +9948,7 @@ kiln gen mesh medkit [flags]
 | --- | --- | --- |
 | `-color color` |  | case color theme: white, red, olive, yellow, or scifi (empty uses style default) |
 | `-emblem emblem` | `cross` | medical emblem relief: cross, caduceus, heart, or plus |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: open lid or cabinet door with interior medical supplies (defaults true for -style open) |
@@ -9537,6 +9968,7 @@ kiln gen mesh medpod [flags]
 | --- | --- | --- |
 | `-canopy-open factor` | `0.25` | canopy dome or scanner arch opening factor in \[0, 1\] |
 | `-depth depth` | `2.35` | overall pod depth / bed length in meters (1.2..5.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.85` | overall pod height in meters (0.9..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9557,6 +9989,7 @@ kiln gen mesh metaldetector [flags]
 | --- | --- | --- |
 | `-alarm` |  | show red alert LEDs instead of green clear status |
 | `-finish finish` |  | housing finish palette: gray, black, white, olive, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive status bars, scan curtains, and LCD screen |
 | `-o file` |  | output GLB file (required) |
@@ -9578,6 +10011,7 @@ kiln gen mesh microscope [flags]
 | `-arm-angle angle` |  | stand arm / viewing head tilt angle in degrees (-35..35) |
 | `-body-color #RRGGBB` |  | optional primary frame sRGB #RRGGBB color override |
 | `-glass-color #RRGGBB` |  | optional optical lenses and glass slide sRGB #RRGGBB color override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | base prop height in meters before -scale (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color #RRGGBB` |  | optional emissive illuminator, monitor, or hologram sRGB #RRGGBB color override |
@@ -9603,6 +10037,7 @@ kiln gen mesh micstand [flags]
 | --- | --- | --- |
 | `-cable` | `true` | include coiled XLR microphone cable at base |
 | `-finish finish` | `chrome` | hardware finish: chrome, black, gold, brass, or retro |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-popfilter` |  | include gooseneck circular mesh pop filter |
@@ -9621,6 +10056,7 @@ kiln gen mesh millmachine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `1.7` | overall machine depth along Z in metres (1.0..5.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.2` | overall machine height along Y in metres (1.4..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing DRO/CNC readout screen, status beacon, and LED worklamp |
@@ -9642,6 +10078,7 @@ kiln gen mesh mimicchest [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.72` | overall chest depth in meters (0.2..20) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.78` | overall closed chest height in meters (0.2..20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mouth ratio` | `0.68` | jaw openness ratio (0..1; 0 closed disguise, 1 wide lunging maw) |
@@ -9663,6 +10100,7 @@ kiln gen mesh mine [flags]
 | `-armed` | `true` | include emissive armed sensor LED, dome, laser, or energy core bands |
 | `-chain` | `true` | include mooring chain and seabed anchor weight for naval mine |
 | `-finish finish` |  | surface finish: olive, rusted, naval, tactical, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-horns horns` | `10` | number of contact horns for naval and space mines (6..18) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9684,6 +10122,7 @@ kiln gen mesh mininglaser [flags]
 | `-beam-color color` | `orange` | emissive lens and beam color: orange, cyan, amber, or violet |
 | `-depth depth` |  | overall assembly depth in meters (0 = style default) |
 | `-elev degrees` | `12` | emitter barrel elevation degrees (-25..65) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall assembly height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9709,6 +10148,7 @@ kiln gen mesh miningrig [flags]
 | `-cage` | `true` | include protective crash cage, service stairs, or shaft grate; for -style timber-headframe |
 | `-depth depth` | `2.6` | overall footprint depth in meters (> 0); for -style timber-headframe |
 | `-glow-color color` |  | emissive work floodlights, beacons, or plasma beam color in #RRGGBB hex (empty = style default); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rig height in meters (0 = style default); for -style timber-headframe: overall assembly height in meters (> 0), default 3.4 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall rig length in meters (0 = style default); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
@@ -9736,6 +10176,7 @@ kiln gen mesh missile [flags]
 | `-dolly` | `true` | include wheeled munitions dolly, launcher base, or stand |
 | `-finish finish` |  | fuselage finish: white, olive, stealth, arctic, or scifi (empty uses style default) |
 | `-fins fins` | `4` | stabilizer fins count: 4 or 6 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -9755,6 +10196,7 @@ kiln gen mesh missilepod [flags]
 | `-cols columns` | `4` | missile tube grid columns (1..6) |
 | `-depth depth` | `2.6` | overall launcher footprint depth in meters (> 0) |
 | `-elev angle` | `32` | launcher elevation angle in degrees (0..85) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall launcher height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing targeting optic and launch-ready status LEDs |
@@ -9777,6 +10219,7 @@ kiln gen mesh missiletruck [flags]
 | --- | --- | --- |
 | `-depth metres` | `9.6` | nominal chassis length in metres (> 0) |
 | `-elev angle` | `28` | launcher pod elevation angle in degrees (0..75) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.4` | nominal stowed height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing headlights, warning beacons, and targeting LEDs |
@@ -9798,6 +10241,7 @@ kiln gen mesh mixingboard [flags]
 | --- | --- | --- |
 | `-channels strips` |  | number of channel strips (0 uses style default, else 8..24) |
 | `-finish finish` |  | surface finish: studio, black, vintage, broadcast, or cyber (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit VU meter bridge, glowing LED level ladders, and touchscreens |
 | `-o .glb` |  | output .glb file path (required) |
@@ -9819,6 +10263,7 @@ kiln gen mesh monastery [flags]
 | `-accent-color color` |  | courtyard, moss, bell, and finial accent color in #RRGGBB hex (default: style palette) |
 | `-bays bays` | `5` | architectural bays or arches per facade (2..10) |
 | `-depth depth` | `18` | compound footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-roof-color color` |  | roof tile, slate, or gold color in #RRGGBB hex (default: style palette) |
@@ -9845,6 +10290,7 @@ kiln gen mesh monolith [flags]
 | --- | --- | --- |
 | `-color color` |  | primary material color: obsidian, granite, sandstone, basalt, or titanium (default: style) |
 | `-floating` |  | levitate upper segments and orbiting rock shards |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6` | monolith height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing alien or arcane energy fissures and conduits |
@@ -9864,6 +10310,7 @@ kiln gen mesh monorail [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `15` | overall monorail car and guideway depth (length) in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.6` | overall monorail and guideway height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing LED nose headlights, tail strip, accent strips, and warm cabin interior glow |
@@ -9886,6 +10333,7 @@ kiln gen mesh mortar [flags]
 | `-ammo` | `true` | include stacked ammunition (finned mortar shells in crate, iron/stone bombs, or energy canisters) |
 | `-depth depth` |  | footprint depth in meters (0 uses style default; 0.4..6) |
 | `-elev elevation` | `60` | high-angle mortar barrel elevation in degrees (40..80) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | barrel assembly height in meters (0 uses style default; 0.5..5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing plasma coils, targeting optics, or slow-match brazier ember |
@@ -9909,6 +10357,7 @@ kiln gen mesh mosque [flags]
 | `-dome-radius radius` | `4.8` | central dome radius in meters (> 0) |
 | `-gold-color color` |  | gilded brass finial and lantern color in #RRGGBB hex (style default when empty) |
 | `-hall-height height` | `8.5` | prayer hall wall height in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-minaret-height height` | `22` | minaret tower height in meters (> 0) |
 | `-minarets towers` | `4` | number of minaret towers (0..4) |
@@ -9933,6 +10382,7 @@ kiln gen mesh mri [flags]
 | --- | --- | --- |
 | `-console` |  | include adjacent technician diagnostic monitor cart |
 | `-finish finish` |  | surface finish: clinical, blue, gray, weathered, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive bore LED ring and console screens |
 | `-o file` |  | output GLB file (required) |
@@ -9956,6 +10406,7 @@ kiln gen mesh museum [flags]
 | `-banners count` | `4` | hanging exhibition banner or wall-art count (0..16) |
 | `-columns count` | `8` | portico column or structural bay count (2..24) |
 | `-glass-color color` | `#8eb8cc` | glazed pyramid, skylight, pool, and vitrine glass color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | overall height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `36` | overall footprint length along X in meters (> 0) |
@@ -9979,6 +10430,7 @@ kiln gen mesh neonpanel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | panel housing depth in meters (0 uses style default: 0.34 vertical, 0.42 marquee, 0.48 wall) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | panel height in meters (0 uses style default: 3.40 vertical, 1.35 marquee, 2.80 wall) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -9997,6 +10449,7 @@ kiln gen mesh netshed [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | footprint depth in meters (0 uses style default; 1.5..16) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall building height in meters (0 uses style default; 2.0..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include warm emissive harbor lantern or porch bulb |
@@ -10018,6 +10471,7 @@ kiln gen mesh newsstand [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | kiosk depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | kiosk height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate backlit sign boxes, header marquees, and interior lamps |
@@ -10038,6 +10492,7 @@ kiln gen mesh noticeboard [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall roof/shelter depth in meters (0 uses style default; 0.35..2.5); for -style medieval, western or cyberpunk: board depth in meters (0 uses style default) |
 | `-glass` | `true` | include translucent glass front pane on village and trailhead cases; for -style village, trailhead, or shrine |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall structure height in meters (0 uses style default; 1.4..4.5); for -style medieval, western or cyberpunk: board height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate overhead reading lamp or shrine eaves lantern; for -style medieval, western or cyberpunk: illuminate hanging lantern, oil lamp, or neon holographic displays |
@@ -10059,6 +10514,7 @@ kiln gen mesh nvg [flags]
 | --- | --- | --- |
 | `-color palette` | `black` | colorway palette: black, tan, olive, stealth, or arctic |
 | `-flipped` |  | stow NVGs in flipped-up position instead of deployed |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive phosphor-green or white-phosphor objective lens glow |
 | `-o file` |  | output GLB file (required) |
@@ -10081,6 +10537,7 @@ kiln gen mesh obelisk [flags]
 | `-damage damage` |  | weathering and fracture damage factor (0..1); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-depth depth` |  | overall obelisk depth in meters (0 = style default, or 0.8..10.0); for -style torchlit-egyptian, arcane or cursed |
 | `-glow-color color` |  | emissive rune/energy conduit color in #RRGGBB hex (default: style palette); for -style egyptian, runic, scifi, ruined, or pylon |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6` | overall monument height in meters (> 0); for -style torchlit-egyptian, arcane or cursed: overall obelisk height in meters (0 = style default, or 2.0..20.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing carved rune inscriptions, braziers, and levitating energy core; for -style torchlit-egyptian, arcane or cursed |
@@ -10112,6 +10569,7 @@ kiln gen mesh observatory [flags]
 | `-dome-radius radius` | `4.2` | dome, radio dish, or armillary radius in meters (> 0); for -style modern, victorian, radio, arcane, or scifi |
 | `-dome-yaw degrees` | `25` | dome or dish azimuth rotation degrees in \[-360, 360\]; for -style modern, victorian, radio, arcane, or scifi |
 | `-glass-color color` |  | lens, window, and sensor core color override in #RRGGBB hex; for -style modern, victorian, radio, arcane, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `10` | overall observatory height in meters (> 0); for -style classic, modern-dome or steampunk |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing interior observatory console, windows, and warning beacon; for -style classic, modern-dome or steampunk |
@@ -10136,6 +10594,7 @@ kiln gen mesh oilpumpjack [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rig height in meters (0 uses style default; 2.2..16.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall unit length in meters (0 uses style default; 3.0..24.0) |
@@ -10162,6 +10621,7 @@ kiln gen mesh oilrig [flags]
 | `-derrick-height meters` |  | derrick or superstructure height above main deck in meters (0 uses style default) |
 | `-flame-color color` |  | emissive flare flame and beacon color in #RRGGBB hex (empty uses style default) |
 | `-flare` | `true` | include angled flare boom or vent stack with emissive gas flame |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-helipad` | `true` | include cantilevered octagonal helipad with safety-yellow H marking |
 | `-hull-color color` |  | hull, pontoon, quarters, and tank color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -10186,6 +10646,7 @@ kiln gen mesh olivepress [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.6` | overall footprint depth in meters (0.5..20.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.2` | overall structure height in meters (0.5..20.0) |
 | `-jars jars` | `2` | number of terracotta amphorae or oil collection jars (0..8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -10206,6 +10667,7 @@ kiln gen mesh operatingtable [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: steel, clinical, vintage, rusted, or cyber (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include articulated overhead surgical shadowless lamp |
 | `-lit` | `true` | enable emissive overhead surgical lamp pods and displays |
@@ -10229,6 +10691,7 @@ kiln gen mesh organ [flags]
 | `-depth depth` |  | overall organ depth in meters (0 = style default; 0.5..30 with -style gothic-revival, gilded-baroque or manor, 0 or 0.8..6 with grand-cathedral, gothic or calliope) |
 | `-glow-color color` |  | optional emissive lamp/candle/tab color override in #RRGGBB hex |
 | `-gold-color color` |  | optional gilded trim/hardware color override in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall organ height in meters (0 = style default; 0.5..30 with -style gothic-revival, gilded-baroque or manor, 0 or 2.2..14 with grand-cathedral, gothic or calliope) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key-color color` |  | optional ivory key/candle color override in #RRGGBB hex |
@@ -10255,6 +10718,7 @@ kiln gen mesh orrery [flags]
 | --- | --- | --- |
 | `-depth depth` | `1.2` | overall orrery depth in meters (> 0); for -style library-grand, library-armillary or floating-arcane |
 | `-finish finish` |  | surface material finish: brass, bronze, gold, holo, or arcane (default: style-matched); for -style clockwork, armillary, holo, arcane, desk, or grand |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.45` | overall orrery height in meters (> 0); for -style library-grand, library-armillary or floating-arcane |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive sun, astral crystal, or hologram core glow; for -style library-grand, library-armillary or floating-arcane: illuminate the central solar sphere and arcane accents |
@@ -10278,6 +10742,7 @@ kiln gen mesh outpost [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `4.5` | outpost footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | outpost hull height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10297,6 +10762,7 @@ kiln gen mesh oven [flags]
 | --- | --- | --- |
 | `-color color` |  | body finish color: steel, black, brick, cream, or red (empty uses style default) |
 | `-cookware` | `true` | include cookware (pot, skillet, kettle, loaves, or pizza peel) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm interior oven glow or pizza hearth flames |
 | `-o file` |  | output GLB file (required) |
@@ -10317,6 +10783,7 @@ kiln gen mesh paddock [flags]
 | --- | --- | --- |
 | `-depth depth` | `3.6` | overall paddock section depth in meters (1.2..24.0) |
 | `-gate` |  | swing the paddock entry gate open |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall shelter or roof height in meters (1.2..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10335,6 +10802,7 @@ kiln gen mesh pagoda [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | total spire height in meters (1.0..80.0; 0 uses style default: 16.0, or 3.6 for stone) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate warm glowing shoji paper window panels on each tier |
@@ -10357,6 +10825,7 @@ kiln gen mesh pagodalantern [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: granite, mossy, sandstone, bronze, or basalt (default: style finish) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm glowing fire-chamber lantern core |
 | `-moss` |  | include weathered moss caps on eaves and plinth |
@@ -10376,6 +10845,7 @@ kiln gen mesh palletjack [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | overall length in metres (0 uses style default) |
@@ -10399,6 +10869,7 @@ kiln gen mesh parkingmeter [flags]
 | --- | --- | --- |
 | `-color color` | `silver` | housing finish color: silver, gray, yellow, blue, or rusted |
 | `-expired` | `true` | show red expired flag/warning instead of green active indicator |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
@@ -10417,6 +10888,7 @@ kiln gen mesh patrolboat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-beam beam` |  | overall hull beam width in meters (0 = style default, or 1.8..8.5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vessel height in meters (0 = style default, or 1.8..8.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall hull length in meters (0 = style default, or 5.0..28.0) |
@@ -10437,6 +10909,7 @@ kiln gen mesh pendulumtrap [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.8` | overall trap corridor depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.4` | overall trap structure height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10456,6 +10929,7 @@ kiln gen mesh pergola [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3.2` | pergola span depth along Z in meters (1.5..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | pergola beam height in meters (2.0..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include hanging bistro string bulbs, lanterns, or recessed LED strip |
@@ -10477,6 +10951,7 @@ kiln gen mesh periscope [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish: steel, naval, olive, brass, or scifi (empty uses style default) |
 | `-handles` | `true` | include fold-out grips, handlebars, or elevation wheels |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | override mast or column height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10499,6 +10974,7 @@ kiln gen mesh phonebooth [flags]
 | `-door-angle angle` |  | front door opening angle in degrees (0..110) |
 | `-glass-color color` |  | translucent glass color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | emissive lamp/sign color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall booth height in meters |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate interior ceiling lamp, top header sign, and beacon |
@@ -10520,6 +10996,7 @@ kiln gen mesh photobooth [flags]
 | --- | --- | --- |
 | `-color color` |  | palette color override: red, cream, pink, blue, wood, or cyber (empty uses style default) |
 | `-curtain fraction` | `0.25` | curtain pulled-open fraction (0.0 closed .. 1.0 open) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include backlit marquee, interior flash diffuser, and illuminated screens |
 | `-o file` |  | output GLB file (required) |
@@ -10543,6 +11020,7 @@ kiln gen mesh piano [flags]
 | `-brass-color color` |  | brass harp, pedal, hinge, or chrome hardware color in #RRGGBB hex; for -style grand, upright, harpsichord, electric, or synth |
 | `-depth metres` |  | piano length from keybed to tail in metres (0 uses style default); for -style concert, salon or antique |
 | `-felt-color color` |  | soundboard felt, bench cushion, or emissive synth LCD color in #RRGGBB hex; for -style grand, upright, harpsichord, electric, or synth |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | closed case height in meters (0 uses style default); for -style concert, salon or antique: closed piano height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | front-to-back case length in meters (0 uses style default); for -style grand, upright, harpsichord, electric, or synth |
@@ -10566,6 +11044,7 @@ kiln gen mesh pickup [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-emissive multiplier` | `2.5` | emissive glow intensity multiplier (>= 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-open fraction` |  | lid opening fraction in \[0, 1\] for treasure-chest |
@@ -10588,6 +11067,7 @@ kiln gen mesh picnic [flags]
 | `-basket` |  | include woven wicker picnic basket and tableware props (enabled by default for blanket style) |
 | `-cloth` |  | include draped red-and-white checkered picnic cloth |
 | `-finish finish` |  | surface finish: cedar, weathered, concrete, green, or painted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -10610,6 +11090,7 @@ kiln gen mesh pier [flags]
 | `-bollards` | `true` | add mooring bollards, cleats, or iron rings along deck edges; for -style roped, jetty, tdock, pontoon or quay |
 | `-deck-height height` | `1.4` | deck surface height above waterline Y=0 in meters (> 0); for -style fishing, boardwalk, wharf, boathouse, or stone and -style roped, jetty, tdock, pontoon or quay; for -style roped, jetty, tdock, pontoon or quay: deck surface elevation above Y=0 in metres in \[0.4, 12.0\] |
 | `-depth depth` |  | overall pier depth along water in meters (0 uses style default); for -style coastal, bait-shack or lake |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | deck elevation height above base Y=0 in meters (0 uses style default); for -style coastal, bait-shack or lake |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lantern-count int` | `2` | number of lanterns, streetlamps, or marker lamps (0..16); for -style fishing, boardwalk, wharf, boathouse, or stone |
@@ -10641,6 +11122,7 @@ kiln gen mesh piergate [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall gate depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall gate height along +Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10662,6 +11144,7 @@ kiln gen mesh pillar [flags]
 | `-break ratio` | `0.58` | fracture height ratio along the shaft (0..1); for -style ruined-classical, ruined-dungeon or ruined-egyptian |
 | `-depth depth` | `1.2` | plinth base depth in meters (> 0); for -style ruined-classical, ruined-dungeon or ruined-egyptian |
 | `-flutes flutes` | `12` | sinusoidal shaft flutes for doric/broken styles (0..32); for -style ruined-classical, ruined-dungeon or ruined-egyptian: shaft flutes count for classical columns (0 or 6..32), default 16 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4` | total pillar height in meters (> 0); for -style ruined-classical, ruined-dungeon or ruined-egyptian: intact reference column height in meters (> 0), default 3.8 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10687,6 +11170,7 @@ kiln gen mesh pillory [flags]
 | `-bench` | `true` | include wooden prisoner bench behind the stocks; for -style foot-plinth, double-stocks, covered or post |
 | `-depth depth` |  | overall depth in meters (0 uses style default; 0.5..3.5); for -style foot-plinth, double-stocks, covered or post |
 | `-finish finish` |  | material finish: oak, darkwood, weathered, or iron (empty uses style default); for -style standing, stocks, double, platform, dungeon, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default; 0.7..3.6); for -style foot-plinth, double-stocks, covered or post |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10711,6 +11195,7 @@ kiln gen mesh pinball [flags]
 | `-bumpers bumpers` | `3` | number of playfield pop bumpers or tabletop pockets (1..8); for -style arcade, retro, scifi, horror, or tabletop |
 | `-cabinet-color color` |  | cabinet and backbox color in #RRGGBB hex (empty = style default); for -style arcade, retro, scifi, horror, or tabletop |
 | `-chrome-color color` |  | chrome legs, rails, plunger, and pinball color in #RRGGBB hex (empty = style default); for -style arcade, retro, scifi, horror, or tabletop |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall machine height in meters (0 uses style default, else 0.10..3.00); for -style classic, modern or vintage: overall backbox height in meters (0 uses style default; custom 1.30..2.60) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | cabinet length along Z in meters (0 uses style default, else 0.30..3.00); for -style classic, modern or vintage: cabinet length in meters (0 uses style default; custom 0.90..2.20) |
@@ -10739,6 +11224,7 @@ kiln gen mesh pingpong [flags]
 | --- | --- | --- |
 | `-balls int` | `3` | number of ping-pong balls placed on the table (0..12) |
 | `-color color` |  | tabletop surface color: blue, green, charcoal, or concrete (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-paddles int` | `2` | number of paddles placed on the table (0..4) |
@@ -10757,6 +11243,7 @@ kiln gen mesh pitstop [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive pit-release LED lights and telemetry screens |
 | `-o file` |  | output GLB file (required) |
@@ -10777,6 +11264,7 @@ kiln gen mesh plane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-glass-color #RRGGBB` |  | optional sRGB #RRGGBB override for cockpit canopy and windows |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` |  | optional sRGB #RRGGBB override for fuselage and wing paint |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate wingtip navigation lights and jet afterburner exhaust glow |
@@ -10796,6 +11284,7 @@ kiln gen mesh planetarium [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.4` | overall footprint depth in meters (0.40..20) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | overall projector height in meters (0.40..20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing optical star-projector apertures and console displays |
@@ -10817,6 +11306,7 @@ kiln gen mesh plasmacell [flags]
 | --- | --- | --- |
 | `-charge charge` | `0.85` | energy charge level in \[0, 1\] for plasma fill and indicator bars |
 | `-depth depth` |  | overall depth in meters (0 uses style default; > 0 overrides) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default; > 0 overrides) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10839,6 +11329,7 @@ kiln gen mesh plasmagun [flags]
 | --- | --- | --- |
 | `-energy color` |  | plasma energy color: cyan, green, or magenta (empty uses style default) |
 | `-finish finish` |  | hull surface finish: slate, white, stealth, or alien (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-optic` |  | include top reflex optic or targeting pod (default true for rifle, false otherwise) |
@@ -10857,6 +11348,7 @@ kiln gen mesh platformbench [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` | `1.15` | double-sided footprint depth along Z in meters (0.7..2.2) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | overall structure height along Y in meters (0 uses style default; otherwise 0.9..4.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing overhead lamp, canopy lantern, or backlit timetable light |
@@ -10879,6 +11371,7 @@ kiln gen mesh plow [flags]
 | `-angle angle` |  | blade or vee sweep angle in degrees in \[-30, 30\] |
 | `-blades count` | `3` | furrow bottom count for tractor style in \[2, 5\] |
 | `-depth depth` |  | overall depth in meters (0 = style default; otherwise in \[0.6, 12.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 = style default; otherwise in \[0.4, 4.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -10898,6 +11391,7 @@ kiln gen mesh podium [flags]
 | --- | --- | --- |
 | `-backdrop` |  | include sponsor or ceremony backdrop wall (style default applies if omitted) |
 | `-finish finish` |  | material finish: classic, racing, wood, esports, or marble (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mics int` |  | number of gooseneck microphones (0..3; lectern defaults to 2 if omitted) |
 | `-o file` |  | output GLB file (required) |
@@ -10918,6 +11412,7 @@ kiln gen mesh pokertable [flags]
 | --- | --- | --- |
 | `-chips` | `true` | include clay poker chip stacks, dealer button, card shoe, and dealt playing cards |
 | `-depth depth` |  | overall table depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | table rail height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing recessed under-rail LED strip (casino/vip) or kerosene lamp flame (saloon) |
@@ -10938,6 +11433,7 @@ kiln gen mesh policecar [flags]
 | --- | --- | --- |
 | `-antennas antennas` | `2` | number of trunk/roof whip antennas (0..6) |
 | `-blue-light-color color` |  | emissive blue emergency light color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vehicle height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall vehicle length in meters (0 uses style default) |
@@ -10969,6 +11465,7 @@ kiln gen mesh policestation [flags]
 | `-bollards bollards` | `6` | number of front security bollards (0..24) |
 | `-depth depth` |  | building footprint depth in meters (0 uses style default) |
 | `-glass-color color` |  | tinted office and booth window glass color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | main building roof height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` |  | secondary beacon, red koban globe, or warm window glow color in #RRGGBB hex (empty uses style default) |
@@ -10993,6 +11490,7 @@ kiln gen mesh pontoonboat [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | include folding bimini top canopy |
 | `-depth metres` | `6.8` | overall hull length in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.4` | overall height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate navigation, docking, helm, and deck courtesy lights |
@@ -11017,6 +11515,7 @@ kiln gen mesh pooltable [flags]
 | `-cues` | `true` | include resting wooden pool cues and chalk cube; for -style pub, tournament-snooker or chrome-modern: include resting wooden cue sticks, chalk cube, and snooker rest |
 | `-depth depth` |  | overall table depth along Z in meters (0 = style default); for -style pub, tournament-snooker or chrome-modern |
 | `-felt-color color` |  | baize playing cloth color in #RRGGBB hex (empty = style default); for -style classic, snooker, barbox, modern, or carom |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall table height in meters (0 = style default); for -style pub, tournament-snooker or chrome-modern: overall table height along Y in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall table length in meters (0 = style default); for -style classic, snooker, barbox, modern, or carom |
@@ -11041,6 +11540,7 @@ kiln gen mesh popcorn [flags]
 | --- | --- | --- |
 | `-buckets int` | `2` | number of striped popcorn boxes or cones on side tray (0..5) |
 | `-color color` | `red` | enamel paint color theme: red, black, gold, pink, or blue |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm interior heating lamp and backlit marquee glow |
 | `-o file` |  | output GLB file (required) |
@@ -11064,6 +11564,7 @@ kiln gen mesh portal [flags]
 | `-chevrons count` | `7` | radial chevron or rune block count (4..12); for -style stargate, arcane, obsidian, scifi, or telepad and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: number of glowing rune keystones or crystals around the arch (3..12) |
 | `-depth depth` | `2.4` | portal base and ring depth in meters (> 0, \<= 200); for -style jumpgate, astrolabe or crystal and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: overall dais depth in meters (> 0), default 3.2 |
 | `-frame-color color` |  | frame material color in #RRGGBB hex (empty uses style default); for -style stargate, arcane, obsidian, scifi, or telepad |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6.4` | overall portal height in meters (> 0, \<= 200); for -style jumpgate, astrolabe or crystal and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: overall gate height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11086,6 +11587,7 @@ kiln gen mesh portcullis [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.3` | stone wall depth in meters (0.5..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.4` | overall archway height in meters (2.2..16) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11106,6 +11608,7 @@ kiln gen mesh portico [flags]
 | --- | --- | --- |
 | `-columns count` | `6` | front colonnade column count (4..8) |
 | `-depth depth` | `5.6` | overall portico depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `7.8` | overall portico height along +Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11128,6 +11631,7 @@ kiln gen mesh postoffice [flags]
 | `-depth depth` |  | building footprint depth in meters (0 uses style default) |
 | `-flagpole` | `true` | include rooftop/plaza flagpole or telegraph insulator mast |
 | `-glass-color color` |  | lit window and glazing color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | building total height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mailboxes mailboxes` | `2` | number of curbside/sidewalk mailboxes or pillar boxes (0..4) |
@@ -11155,6 +11659,7 @@ kiln gen mesh potion [flags]
 | `-cork-color #RRGGBB` | `#a67b4b` | cork stopper sRGB #RRGGBB color |
 | `-fill fill` | `0.72` | inner potion liquid fill level in \[0, 1\] (0 produces an empty bottle) |
 | `-glass-color #RRGGBB` | `#d8eef8` | outer glass shell sRGB #RRGGBB tint color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.24` | total bottle height including stopper in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid-color #RRGGBB` | `#e6283c` | inner potion liquid sRGB #RRGGBB color |
@@ -11175,6 +11680,7 @@ kiln gen mesh potionrack [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall rack depth in meters (0 = style default) |
 | `-fill density` | `0.85` | bottle fill density in \[0.0, 1.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rack height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing luminescent potion liquids (ruby, emerald, mana-blue, amber) and candle flames |
@@ -11195,6 +11701,7 @@ kiln gen mesh pottery [flags]
 | --- | --- | --- |
 | `-body-color color` | `#B85D3B` | main clay/ceramic body PBR hex color (#RRGGBB) |
 | `-handles` |  | add curved twin side loop handles (defaults to true for amphora and urn, false for others) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` | `0.65` | overall vessel body height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lid` |  | add a fitted domed knobbed lid atop the vessel rim |
@@ -11216,6 +11723,7 @@ kiln gen mesh potterywheel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `studio` | wheel frame material finish: studio, oak, cedar, stone, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform model scale multiplier (> 0) |
@@ -11237,6 +11745,7 @@ kiln gen mesh powercore [flags]
 | `-cells cells` |  | number of energy cells or magnetic pinch rings (0 uses style default, else 2..12) |
 | `-core-color color` | `cyan` | emissive plasma color: cyan, amber, or green |
 | `-depth depth` |  | overall unit depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall unit height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11255,6 +11764,7 @@ kiln gen mesh powerline [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | structure material finish: galvanized, wood, concrete, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
@@ -11276,6 +11786,7 @@ kiln gen mesh powerplant [flags]
 | --- | --- | --- |
 | `-concrete-color color` |  | concrete or brick base color in #RRGGBB hex (default depends on style) |
 | `-glow-color color` |  | emissive beacon, solar receiver, or plasma color in #RRGGBB hex (default depends on style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `84` | station footprint length along X in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -11302,6 +11813,7 @@ kiln gen mesh press [flags]
 | --- | --- | --- |
 | `-color color` |  | frame finish color: red, gray, yellow, wood, or scifi (empty uses style default); for -style hydraulic, shop, printing, wine, stamping, or scifi |
 | `-depth metres` | `1.45` | overall frame depth along Z in metres (0.55..3.5); for -style brake, stamping-flywheel or hframe |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.45` | overall machine height along Y in metres (1.2..4.2); for -style brake, stamping-flywheel or hframe |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing CNC HMI screen, status indicator lamps, and work-zone LED; for -style brake, stamping-flywheel or hframe |
@@ -11325,6 +11837,7 @@ kiln gen mesh printeroffice [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall printer depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall printer height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing LCD control panel and status indicator LEDs |
@@ -11347,6 +11860,7 @@ kiln gen mesh printingpress [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.8` | overall press depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.1` | overall press height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11369,6 +11883,7 @@ kiln gen mesh prison [flags]
 | `-cells cells` | `6` | number of prison cells per row or bay (1..24) |
 | `-concrete-color color` | `#8b8d89` | concrete, stone, or timber wall color in #RRGGBB hex |
 | `-glass-color color` | `#2d4a5c` | watchtower and booth glazing color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.5` | overall structure height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | overall compound or building length along X in meters (> 0) |
@@ -11396,6 +11911,7 @@ kiln gen mesh projector [flags]
 | `-beam-length length` | `0.65` | volumetric projection beam length in meters (0..5, 0 disables beam) |
 | `-body-color #RRGGBB` |  | optional housing body sRGB #RRGGBB color override |
 | `-glass-color #RRGGBB` |  | optional optical lens glass sRGB #RRGGBB color override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lens-length length` | `0.14` | optical lens barrel length in meters (0.03..0.60) |
 | `-light-color #RRGGBB` |  | optional emissive lamp and beam sRGB #RRGGBB color override |
@@ -11420,6 +11936,7 @@ kiln gen mesh prop [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-emissive-color #rrggbb` | `#ffaa33` | emissive material base sRGB #rrggbb color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color #rrggbb` | `#4a4f55` | metal material base sRGB #rrggbb color |
 | `-o .glb` |  | output .glb file (required for single-prop export) |
@@ -11442,6 +11959,7 @@ kiln gen mesh pulpit [flags]
 | --- | --- | --- |
 | `-book` | `true` | include open illuminated manuscript or tome resting on the reading desk |
 | `-depth depth` |  | overall pulpit depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall pulpit height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include flanking brass reading lamps or wax candle sconces |
@@ -11462,6 +11980,7 @@ kiln gen mesh pump [flags]
 | --- | --- | --- |
 | `-color color` |  | housing color scheme: red, yellow, blue, rusted, green, or scifi (empty uses style default) |
 | `-gauges` | `true` | include pressure or flow dials and readouts |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hose` | `true` | include fuel, suction, or transfer hose and nozzle |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11483,6 +12002,7 @@ kiln gen mesh punchingbag [flags]
 | `-chains` | `true` | include steel suspension chains and swivel links |
 | `-color color` | `black` | leather and finish color: black, red, leather, or vintage |
 | `-gloves` | `true` | include a pair of hanging or resting boxing gloves |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale factor` | `1` | uniform scale factor in \[0.05, 20\] |
@@ -11501,6 +12021,7 @@ kiln gen mesh puppetstage [flags]
 | --- | --- | --- |
 | `-curtain fraction` | `0.65` | curtain draw or folding door opening fraction in \[0, 1\] |
 | `-depth depth` |  | theater footprint depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall theater height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate stage footlight bulbs or storyteller lantern |
@@ -11521,6 +12042,7 @@ kiln gen mesh pylonscifi [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall Z depth in meters (0 uses style default; 0.60..8.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y height in meters (0 uses style default; 1.20..14.00) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | energize glowing energy core crystal, plasma coils, and neon status strips |
@@ -11543,6 +12065,7 @@ kiln gen mesh pyramid [flags]
 | `-base metres` | `16` | base footprint width in metres; for -style egyptian, mayan, ziggurat, ruined, scifi |
 | `-capstone` | `true` | include golden pyramidion or levitating apex capstone; for -style egyptian, mayan, ziggurat, ruined, scifi |
 | `-depth depth` |  | base footprint depth in meters (0 uses style default; 6.0..80.0); for -style mesopotamian, mayan-jungle or obsidian |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `11` | overall monument height in metres; for -style mesopotamian, mayan-jungle or obsidian: stepped pyramid height in meters excluding roof-comb/spire (0 uses style default; 4.0..50.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate apex capstone and edge energy channels (defaults true for scifi); for -style mesopotamian, mayan-jungle or obsidian: include glowing summit sanctuary braziers and arcane portal runes, default true |
@@ -11565,6 +12088,7 @@ kiln gen mesh quadbike [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-frame-color color` |  | chassis and rack frame color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.18` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.15` | overall vehicle length in meters (> 0) |
@@ -11593,6 +12117,7 @@ kiln gen mesh racetrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bank degrees` | `12` | maximum corner banking angle in degrees (0-45) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `gp` | circuit layout: oval, gp, figure8, rally, kart, custom |
 | `-o .glb` |  | output .glb file (required) |
@@ -11618,6 +12143,7 @@ kiln gen mesh radar [flags]
 | `-base-color color` |  | pedestal or pier base color in #RRGGBB hex (empty uses style default) |
 | `-dish-color color` |  | dish or scanner base color in #RRGGBB hex (empty uses style default) |
 | `-elev angle` | `35` | dish pitch tilt angle in degrees (0..85) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius meters` |  | scanner half-width in meters (0 uses style default: military 1.5, naval 0.85) |
@@ -11635,6 +12161,7 @@ kiln gen mesh radararray [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | overall depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate aviation warning beacons and control-room telemetry strips |
@@ -11656,6 +12183,7 @@ kiln gen mesh radarconsole [flags]
 | --- | --- | --- |
 | `-blips blips` | `6` | number of glowing radar target blips (0..24) |
 | `-depth depth` |  | overall console depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall console height in meters (0 uses style default) |
 | `-hood` | `true` | include anti-glare radar scope hood |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -11679,6 +12207,7 @@ kiln gen mesh radarvan [flags]
 | --- | --- | --- |
 | `-depth depth` | `6.4` | overall vehicle depth (length) in meters (> 0) |
 | `-elev elevation` | `30` | radar dish elevation tilt in degrees (0..75) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing headlights, amber roof beacons, mast obstruction light, and dish transceiver LEDs |
@@ -11706,6 +12235,7 @@ kiln gen mesh radio [flags]
 | `-dial-color #RRGGBB` |  | optional sRGB #RRGGBB override for backlit frequency dial and VU meters |
 | `-dial-glow intensity` | `1` | emissive backlit dial and meter intensity (0..4, 0 disables glow) |
 | `-grille-color #RRGGBB` |  | optional sRGB #RRGGBB override for speaker cloth and perforated grille |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-knobs knobs` |  | number of rotary tuning knobs (0 uses style default, 1..12) |
@@ -11728,6 +12258,7 @@ kiln gen mesh radiotower [flags]
 | `-beacon` | `true` | include emissive aviation obstruction or holographic warning beacon |
 | `-dishes int` | `2` | number of microwave dish drums or transceivers (0..6) |
 | `-finish finish` |  | surface finish: aviation, galvanized, rusted, olive, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -11748,6 +12279,7 @@ kiln gen mesh raft [flags]
 | --- | --- | --- |
 | `-accent-color #RRGGBB` |  | optional crate/oar/motor accent sRGB #RRGGBB color override |
 | `-cargo` | `true` | include cargo props, paddles, steering oars, or outboard motor |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` |  | optional hull log/tube sRGB #RRGGBB color override |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3.6` | overall raft length in meters (> 0) |
@@ -11777,6 +12309,7 @@ kiln gen mesh railgun [flags]
 | `-coils coils` |  | number of electromagnetic accelerator coils along the rails (2..24; 0 uses style default) |
 | `-depth length` |  | overall length along the barrel axis in meters (0 uses style default) |
 | `-elev angle` |  | barrel elevation pitch angle in degrees (-15..60; defaults to style angle when omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | with -style siege, material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (empty uses scifi\_dark) |
@@ -11796,6 +12329,7 @@ kiln gen mesh railswitch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | target overall depth along Z in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | target overall height along Y in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11815,6 +12349,7 @@ kiln gen mesh raingauge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.36` | overall footprint depth in meters (0.1..5.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.25` | total prop height in meters (0.25..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11834,6 +12369,7 @@ kiln gen mesh raisedbed [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.1` | bed depth along Z in meters (0.5..3.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.55` | planter wall height in meters (0.25..1.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11854,6 +12390,7 @@ kiln gen mesh reachstacker [flags]
 | --- | --- | --- |
 | `-depth depth` | `11.4` | overall vehicle depth (length) in meters (> 0) |
 | `-elev angle` | `24` | telescoping boom elevation angle in degrees (5..60) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.6` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing boom work floodlights, headlights, and amber warning beacon |
@@ -11879,6 +12416,7 @@ kiln gen mesh reactorcore [flags]
 | `-diameter diameter` |  | overall reactor diameter in meters (0 = style default; otherwise in \[2.0, 24.0\]); for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 | `-finish finish` |  | armor hull finish: titanium, dark, white, copper, or industrial (empty uses style default); for -style warp-column, singularity, ring-tokamak, quantum, industrial or critical |
 | `-hazard-color color` | `#e6a818` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, hazard collar and accent trim color in #RRGGBB hex; for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall reactor height in meters (0 = style default; otherwise in \[2.5, 32.0\]); for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing plasma/Cherenkov energy core and radiation status beacons; for -style warp-column, singularity, ring-tokamak, quantum, industrial or critical: enable bright emissive plasma column, reaction chamber, and console screens |
@@ -11905,6 +12443,7 @@ kiln gen mesh reactorroom [flags]
 | --- | --- | --- |
 | `-catwalks` | `true` | include elevated grated catwalks, guardrails, and monitoring console |
 | `-depth depth` | `12` | chamber interior depth in meters (6.0..40.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8` | chamber interior height in meters (4.0..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -11926,6 +12465,7 @@ kiln gen mesh recordplayer [flags]
 | `-cover` | `true` | include hinged clear tinted acrylic dust cover (or suitcase speaker lid) |
 | `-cover-open fraction` |  | dust cover opening fraction in \[0, 1\]: 1 props the hinged cover open at 45 degrees |
 | `-finish finish` |  | body and cabinet finish: walnut, black, silver, teal, or red (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-records int` | `8` | number of upright vinyl LP sleeves in console or crate (0..12) |
@@ -11945,6 +12485,7 @@ kiln gen mesh refinery [flags]
 | --- | --- | --- |
 | `-accent-color color` |  | safety rail and accent color in #RRGGBB hex (empty uses style default) |
 | `-flame-color color` |  | emissive flare, plasma, or beacon color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `28` | overall X footprint length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -11974,6 +12515,7 @@ kiln gen mesh revolver [flags]
 | `-cartridges cartridges` |  | loose brass cartridges placed beside revolver (0..12) |
 | `-chambers chambers` | `6` | cylinder chambers count: 5, 6, or 8 |
 | `-finish finish` | `blued` | metal finish: blued, chrome, brass, tactical, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform mesh scale multiplier (> 0) |
@@ -11992,6 +12534,7 @@ kiln gen mesh rifle [flags]
 | --- | --- | --- |
 | `-bipod` |  | include folding front bipod (default true for sniper, false otherwise) |
 | `-finish finish` |  | surface finish: tactical, tan, wood, arctic, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -12011,6 +12554,7 @@ kiln gen mesh roadbarrier [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.55` | base footprint depth along Z in meters (0.25..1.5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.05` | barrier height along Y in meters (0.6..2.2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2` | overall barrier length along X in meters (0.8..6.0) |
@@ -12032,6 +12576,7 @@ kiln gen mesh roadroller [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | target length/depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing work floodlights and amber warning beacon |
@@ -12052,6 +12597,7 @@ kiln gen mesh roastspit [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | firepit depth in meters (0 uses style default, range \[0.5, 5.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | frame height in meters (0 uses style default, range \[0.5, 4.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing emissive embers and sculpted flames |
@@ -12072,6 +12618,7 @@ kiln gen mesh robot [flags]
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | chassis/armor sRGB #RRGGBB color (empty uses style default) |
 | `-glow-color #RRGGBB` |  | emissive visor/eye sRGB #RRGGBB color (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | overall robot height in meters (0 uses style default: 1.2 helper/retro, 2.4 mech, 0.9 rover, 1.8 automaton) |
 | `-joint-color #RRGGBB` |  | joints/limbs sRGB #RRGGBB color (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -12090,6 +12637,7 @@ kiln gen mesh robotarm [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive status beacon LEDs and end-effector indicator lights |
@@ -12116,6 +12664,7 @@ kiln gen mesh rock [flags]
 | `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for the type's default); for the fractured types |
 | `-flat` |  | use flat per-triangle normals (defaults to true for lowpoly and crystal-cluster); for the plain types |
 | `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set); for the fractured types |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss strength` |  | upward-facing moss strength baked into COLOR\_0 (0..1); for the plain types |
 | `-moss-color color` | `#4a6b3a` | moss tint color in #RRGGBB hex; for the plain types |
@@ -12143,6 +12692,7 @@ kiln gen mesh rocket [flags]
 | --- | --- | --- |
 | `-fins int` |  | number of radial fins or landing legs (0 = style default: 3 retro, 4 orbital/booster/lander/missile; otherwise 3..6) |
 | `-glow-color #RRGGBB` |  | optional thruster exhaust and viewport emissive sRGB #RRGGBB colour override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | overall rocket height in metres (0 = style default: 12 retro/booster, 24 orbital, 6.5 lander, 8 missile) |
 | `-hull-color #RRGGBB` |  | optional primary fuselage sRGB #RRGGBB colour override |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -12163,6 +12713,7 @@ kiln gen mesh rockingchair [flags]
 | --- | --- | --- |
 | `-blanket` | `true` | include draped throw blanket folded over backrest or armrest |
 | `-depth depth` |  | overall rocking chair depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rocking chair height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12184,6 +12735,7 @@ kiln gen mesh rollercoaster [flags]
 | `-car-color #RRGGBB` |  | coaster train car #RRGGBB color (empty uses style default) |
 | `-cars cars` | `4` | number of coaster train cars (0..12) |
 | `-footer-color #RRGGBB` |  | concrete footer or rock pier #RRGGBB color (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `14` | track crest or loop elevation height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `36` | overall track span length in meters (> 0) |
@@ -12210,6 +12762,7 @@ kiln gen mesh roof [flags]
 | --- | --- | --- |
 | `-base-color color` | `#8c4234` | roof material base color in #RRGGBB hex |
 | `-depth depth` | `4` | building footprint depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.8` | roof peak height above Y=0 in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12232,6 +12785,7 @@ kiln gen mesh rootcellar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall cellar entrance depth in meters (0 uses style default; range 0.5..24.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall cellar entrance height in meters (0 uses style default; range 0.5..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lantern` | `true` | include hanging or wall-mounted emissive lantern |
@@ -12254,6 +12808,7 @@ kiln gen mesh ropebridge [flags]
 | --- | --- | --- |
 | `-damaged` |  | include broken, missing, or tilted planks and snapped suspenders |
 | `-depth depth` | `1.8` | walkable deck depth along Z in meters (0.6..8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | anchor tower or pylon height in meters (1.2..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12277,6 +12832,7 @@ kiln gen mesh roulette [flags]
 | `-chips stacks` | `12` | number of casino chip stacks on the betting layout (0..48) |
 | `-felt-color color` | `#0f6b3a` | betting baize felt color in #RRGGBB hex |
 | `-green-color color` | `#148844` | zero pocket and green chip color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.9` | overall table or wheel height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.45` | overall table length in meters (> 0) |
@@ -12303,6 +12859,7 @@ kiln gen mesh roundhouse [flags]
 | --- | --- | --- |
 | `-bays bays` | `3` | number of locomotive stall bays (1 to 5) |
 | `-depth depth` | `14` | stall bay radial depth in meters (6 to 40) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `7.2` | main eave wall height in meters (4 to 20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable warm doorway lantern and clerestory illumination |
@@ -12323,6 +12880,7 @@ kiln gen mesh rover [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3` | overall rover chassis depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.1` | overall rover height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12343,6 +12901,7 @@ kiln gen mesh ruinedwall [flags]
 | --- | --- | --- |
 | `-damage factor` | `0.55` | breach and crumble intensity factor (0.0..1.0) |
 | `-depth depth` | `0.7` | wall depth (thickness) along Z in meters (0.25..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | intact wall height along Y in meters (1.2..16.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12362,6 +12921,7 @@ kiln gen mesh runestone [flags]
 | --- | --- | --- |
 | `-depth depth` | `2.4` | overall footprint depth in meters (0.5..10.0); for -style waystone-beacon, leyline or celtic-marker and -style celtic-menhir, runic-menhir or forest; for -style celtic-menhir, runic-menhir or forest: main menhir base depth in meters (> 0), default 0.75 |
 | `-finish finish` | `granite` | stone surface finish: granite, mossy, obsidian, sandstone, or marble; for -style nordic, waystone, shattered, celtic, obsidian, or shrine |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | overall monument height in meters (1.0..12.0); for -style waystone-beacon, leyline or celtic-marker and -style celtic-menhir, runic-menhir or forest; for -style celtic-menhir, runic-menhir or forest: main menhir height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive carved rune channels, arcane core, and shrine flames; for -style waystone-beacon, leyline or celtic-marker: enable awakened glowing runes and crystals (false for dormant weathered stone); for -style celtic-menhir, runic-menhir or forest: enable mystical runic and sigil illumination |
@@ -12384,6 +12944,7 @@ kiln gen mesh sailboat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall length depth along Z in meters (0 = style default; 0.5..50.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall masthead height along Y in meters (0 = style default; 0.5..50.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing warm cabin portlights and red/green bow navigation lights |
@@ -12406,6 +12967,7 @@ kiln gen mesh sandbox [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | include overhead striped canvas sun-shade canopy |
 | `-depth depth` | `2.1` | overall sandbox depth in meters (0.80..12) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.85` | overall canopy or mast height in meters (0.25..6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12425,6 +12987,7 @@ kiln gen mesh sarcophagus [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default; range 0.4..6.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default; range 0.4..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12449,6 +13012,7 @@ kiln gen mesh satellite [flags]
 | `-deploy-angle angle` |  | solar wing or door deployment angle in degrees (-90..90) |
 | `-dish-radius radius` | `0.75` | primary parabolic dish or sensor radius in meters (> 0) |
 | `-foil-color color` | `#d4a234` | gold MLI thermal foil color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` | `#b8c0c8` | brushed aluminum and structural metal color in #RRGGBB hex |
 | `-metallic metallic` | `0.78` | base structural metal metallic factor (0.0..1.0) |
@@ -12477,6 +13041,7 @@ kiln gen mesh satellitedish [flags]
 | `-dish-color color` |  | with -style pedestal, rooftop-plate or observatory-pier, dish base color in #RRGGBB hex (empty uses style default) |
 | `-elev degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
 | `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style observatory, tactical or rooftop-sled, pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | with -style observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs |
@@ -12498,6 +13063,7 @@ kiln gen mesh sawmill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `frontier` | material finish: frontier, industrial, weathered, or modern |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-logs logs` | `3` | number of bark-covered timber logs (1..6) |
 | `-o file` |  | output GLB file (required) |
@@ -12520,6 +13086,7 @@ kiln gen mesh saxophone [flags]
 | `-bell-radius multiplier` | `1` | acoustic bell flare radius multiplier (> 0) |
 | `-brass-color color` | `#d8aa38` | lacquered brass or gold keywork color in #RRGGBB hex |
 | `-cork-color color` | `#c69862` | neck cork and cane reed color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keys` | `true` | include mother-of-pearl key cups, rod linkages, and bell key guards |
 | `-mouthpiece-color color` | `#16161a` | ebonite mouthpiece and rubber pad color in #RRGGBB hex |
@@ -12548,6 +13115,7 @@ kiln gen mesh scaffolding [flags]
 | `-floor-height height` | `2` | vertical tier height in metres (> 0) |
 | `-floors count` | `2` | vertical floor tier count along Y in \[1, 6\] |
 | `-frame-color #RRGGBB` |  | frame material sRGB #RRGGBB base color (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | add vertical climbing access ladder connecting all floors |
 | `-o file` |  | output GLB file (required) |
@@ -12569,6 +13137,7 @@ kiln gen mesh scarecrow [flags]
 | `-accent-color color` |  | accent material base color in #RRGGBB hex (default depends on style) |
 | `-cloth-color color` |  | cloth or straw material base color in #RRGGBB hex (default depends on style) |
 | `-hat` |  | add wide-brimmed pointed hat (default true for farm and pumpkin) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.9` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin) |
@@ -12588,6 +13157,7 @@ kiln gen mesh schoolbus [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall vehicle length depth in meters (0 = style default; otherwise in \[3.5, 22.0\]) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall roof height in meters (0 = style default; otherwise in \[2.0, 6.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights, taillights, and flashing red/amber roof warning lights |
@@ -12609,6 +13179,7 @@ kiln gen mesh scooter [flags]
 | --- | --- | --- |
 | `-cargo-box` |  | mount a painted rear insulated cargo box (always included on delivery style) |
 | `-chrome-color color` |  | chrome bezel, mirror, rack, and fork color in #RRGGBB hex (default: style palette) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.12` | overall scooter height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.78` | overall scooter length in meters (> 0) |
@@ -12636,6 +13207,7 @@ kiln gen mesh scoreboard [flags]
 | --- | --- | --- |
 | `-away score` | `17` | away team score displayed on LED/flip panels (0..99) |
 | `-board-height height` |  | scoreboard cabinet height in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-home score` | `24` | home team score displayed on LED/flip panels (0..99) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12660,6 +13232,7 @@ kiln gen mesh screw [flags]
 | `-cap-ends` | `true` | cap open top/bottom rings at r > 0 and partial-angle or helical end faces |
 | `-color #RRGGBB` |  | optional sRGB hex material tint #RRGGBB overriding the preset material colour |
 | `-hard-angle degrees` | `45` | profile corner crease angle threshold in degrees (0-180) when -smooth-normals is enabled |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil and spring, 5 for bolt-thread) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` |  | optional PBR metallic factor f in \[0, 1\] overriding the preset material |
@@ -12684,6 +13257,7 @@ kiln gen mesh scythe [flags]
 | --- | --- | --- |
 | `-blade-len length` |  | blade sweep length in meters (0 uses style default) |
 | `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive blade edge and rune highlight |
 | `-o file` |  | output GLB file (required) |
@@ -12704,6 +13278,7 @@ kiln gen mesh seawall [flags]
 | --- | --- | --- |
 | `-armor int` | `10` | number of wave-dissipating tetrapod armor units for tetrapod style (0..40) |
 | `-depth depth` | `4` | embankment depth from seaward toe to promenade back in meters (1.5..20) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | seawall height from base to promenade coping in meters (1.5..12) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include maintenance ladder (concrete) or stone access stairs (quay) |
@@ -12724,6 +13299,7 @@ kiln gen mesh securitycam [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.42` | camera assembly depth in meters (0.05..5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.26` | camera assembly height in meters (0.05..5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing red recording tally LED, infrared LED ring, and status indicators |
@@ -12748,6 +13324,7 @@ kiln gen mesh seedcabinet [flags]
 | --- | --- | --- |
 | `-cols columns` |  | drawer or bin columns (0 uses style default) |
 | `-depth depth` |  | cabinet depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12768,6 +13345,7 @@ kiln gen mesh seesaw [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.3..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.4..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12787,6 +13365,7 @@ kiln gen mesh seismograph [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall assembly depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall assembly height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive calibration lamp, status LEDs, or digital waveform display |
@@ -12811,6 +13390,7 @@ kiln gen mesh serverrack [flags]
 | `-depth depth` |  | cabinet depth in meters (0 uses style default) |
 | `-door-open-angle angle` |  | front door opening angle in degrees \[0, 135\] |
 | `-glass-color #RRGGBB` |  | optional #RRGGBB override for tinted glass door/window material |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-a-color #RRGGBB` |  | optional #RRGGBB override for primary emissive status LEDs / coolant tubes |
@@ -12837,6 +13417,7 @@ kiln gen mesh sewer [flags]
 | --- | --- | --- |
 | `-channel-width width` | `1.8` | central drainage channel width in meters (>= 0, \< 0.85\*width) |
 | `-grates` | `true` | include barred iron grates, portcullis, and floor drainage grates |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.8` | interior crown height along Y in meters (>= 1.8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamps` | `true` | include emissive cage lamps, fluorescent fixtures, or wall torches |
@@ -12865,6 +13446,7 @@ kiln gen mesh sewingmachine [flags]
 | --- | --- | --- |
 | `-cloth` | `true` | include draped fabric swatch feeding under the presser foot |
 | `-finish finish` |  | surface finish: blackgold, white, mint, industrial, or weathered (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -12884,6 +13466,7 @@ kiln gen mesh sextant [flags]
 | --- | --- | --- |
 | `-angle angle` | `25` | index arm reading angle in degrees (0..60) |
 | `-finish finish` |  | material finish: brass, aged, ebony, black, or gold (default: style finish) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
@@ -12904,6 +13487,7 @@ kiln gen mesh shield [flags]
 | `-curvature depth` | `0.12` | horizontal cylindrical bow depth along +Z in \[0, 0.5\] |
 | `-face-color color` | `#2b4a78` | shield face base color as sRGB #RRGGBB |
 | `-grip-color color` | `#4a301e` | rear grip handle color as sRGB #RRGGBB |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | shield height in meters (0 uses style default; heater/kite 0.8, round 0.7, tower 1.2, scifi 0.9) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12929,6 +13513,7 @@ kiln gen mesh shieldgen [flags]
 | `-core-color color` | `#24dcff` | emissive energy field core color in #RRGGBB hex |
 | `-depth depth` |  | overall Z depth in meters (0 uses style default) |
 | `-fins fins` |  | radiator or projector fins count (0 uses style default; range 3..8) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -12946,6 +13531,7 @@ kiln gen mesh ship [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` |  | hull sRGB #RRGGBB colour (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | overall ship length in metres (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter) |
@@ -12970,6 +13556,7 @@ kiln gen mesh shipwheel [flags]
 | `-angle angle` |  | wheel rotation angle in degrees (0..360) |
 | `-binnacle` |  | include a brass compass binnacle pedestal ahead of the wheel |
 | `-finish finish` |  | material finish: mahogany, oak, weathered, brass, or steampunk (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -12988,6 +13575,7 @@ kiln gen mesh shogitable [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.44` | overall footprint depth in meters (> 0; defaults per style when unset) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.28` | board playing surface height in meters (> 0; defaults per style when unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13007,6 +13595,7 @@ kiln gen mesh shoji [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `cedar` | wood and trim finish: cedar, darkwood, lacquer, bamboo, or aged |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable warm backlit translucent paper glow |
 | `-o file` |  | output GLB file (required) |
@@ -13027,6 +13616,7 @@ kiln gen mesh shootinggallery [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.6` | overall gallery depth in meters (1.2..10.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.9` | overall gallery height in meters (1.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive marquee bulbs, lanterns, and range spotlights |
@@ -13049,6 +13639,7 @@ kiln gen mesh shoppingcart [flags]
 | --- | --- | --- |
 | `-color color` | `red` | plastic accent and finish color: red, blue, green, yellow, or rusted |
 | `-count int` | `4` | number of interlocked carts for nested style or stacked baskets (2..5) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `1.02` | with -style grocery, platform or double, overall cart height in metres (> 0) |
 | `-items` |  | populate cart or basket with grocery or scavenged items |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13072,6 +13663,7 @@ kiln gen mesh shotgun [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | surface finish: wood, tactical, weathered, chrome, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-heatshield` |  | include perforated barrel heat-shield (auto-enabled on tactical unless explicitly false) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13092,6 +13684,7 @@ kiln gen mesh showerstall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall stall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | enclosure wall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13112,6 +13705,7 @@ kiln gen mesh shrine [flags]
 | --- | --- | --- |
 | `-depth depth` | `3.6` | overall shrine depth in meters (> 0) |
 | `-glow-color color` | `#ffb84d` | emissive lantern, candle, or crystal color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall shrine height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lantern-count count` | `2` | flanking lantern, obelisk, or brazier count (0..6) |
@@ -13139,6 +13733,7 @@ kiln gen mesh siegetower [flags]
 | `-depth depth` | `5.4` | base chassis depth in meters \[2.8, 16.0\] |
 | `-drawbridge degrees` | `32` | front drawbridge drop degrees \[0, 95\] (0=raised, 90=horizontal) |
 | `-floors floors` | `3` | number of interior assault floors \[2, 6\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `11.5` | overall tower height in meters \[5.0, 28.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13165,6 +13760,7 @@ kiln gen mesh sign [flags]
 | `-engine engine` |  | also write the sign for an engine: nsgo writes \<stem>.scene.yaml beside -o, an NSGo Game prefab drawing the .glb with a blank display face and the -text as a label3d child on each face, centred on the box the text would be baked in, its size fitted to that box, and in -fg-color through the object's selfModulate, so a game can change or translate it; for the types that show text |
 | `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type); for the types that show text |
 | `-font file` |  | with -engine nsgo, the .ttf, .otf, or SDF .json or .fnt font file inside the NSGo Game project that the label3d draws in (default Go Regular); for the types that show text |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | height in metres (0 uses the type's default): of the display face, or of the whole sign for the blank types |
 | `-icon icon` | `none` | emblem icon: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard; for the types that show text |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13188,6 +13784,7 @@ kiln gen mesh signalbox [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `3.8` | main cabin footprint depth along Z in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `6.2` | operating floor eave height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing warm interior cabin windows |
@@ -13208,6 +13805,7 @@ kiln gen mesh silo [flags]
 | --- | --- | --- |
 | `-auger` | `true` | include external grain auger, discharge chute, or pipe manifold |
 | `-finish finish` |  | wall surface finish: galvanized, concrete, rusted, white, or industrial (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include caged side access ladder, stairs, and roof rails |
 | `-o file` |  | output GLB file (required) |
@@ -13227,6 +13825,7 @@ kiln gen mesh silobunker [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall apron depth in meters (0 uses style default; 6.0..80.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | superstructure height in meters (0 uses style default; 2.0..24.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive perimeter warning strobe lights and interior shaft illumination |
@@ -13250,6 +13849,7 @@ kiln gen mesh skateboard [flags]
 | `-accent-color color` |  | bushing, stripe, motor, or neon trim color in #RRGGBB hex (empty uses style default) |
 | `-deck-color color` |  | deck underside/body color in #RRGGBB hex (empty uses style default) |
 | `-grip-color color` |  | griptape or footpad color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kick-angle angle` |  | kicktail angle in degrees (0..45; 0 uses style default) |
 | `-length length` |  | deck length in meters (0.30..2.50; 0 uses style default) |
@@ -13276,6 +13876,7 @@ kiln gen mesh skatepark [flags]
 | --- | --- | --- |
 | `-board` | `true` | include a detailed skateboard resting on the deck or flat bottom; for -style halfpipe, bowl or street-funbox |
 | `-depth depth` | `3.2` | overall obstacle depth along Z in meters (> 0); for -style halfpipe, bowl or street-funbox: obstacle longitudinal depth in meters (3 to 30), default 10 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.2` | overall obstacle height along Y in meters (> 0); for -style halfpipe, bowl or street-funbox: ramp lip or structure height in meters (0.6 to 6), default 2.4 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13297,6 +13898,7 @@ kiln gen mesh skee [flags]
 | --- | --- | --- |
 | `-balls balls` | `5` | number of skee-balls in return chute and ramp (0..9) |
 | `-cage` | `true` | include protective target wire or acrylic cage |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | lane length in meters (0 uses style default, or in \[1.5, 6.0\]) |
 | `-o file` |  | output GLB file (required) |
@@ -13316,6 +13918,7 @@ kiln gen mesh ski [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pairs pairs` | `3` | number of ski pairs in rack style (1..5) |
@@ -13337,6 +13940,7 @@ kiln gen mesh skidsteer [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3.2` | overall nominal depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.05` | overall nominal cab height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift factor` |  | loader arm elevation factor in \[0, 1\] |
@@ -13358,6 +13962,7 @@ kiln gen mesh skirack [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall rack depth in meters (0 uses style default) |
 | `-fill fraction` | `0.8` | rack slot occupancy fraction of skis, snowboards, and poles (0.0..1.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rack height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13378,6 +13983,7 @@ kiln gen mesh skullthrone [flags]
 | `-braziers` | `true` | include flanking soul-fire braziers or frost-flame sconces |
 | `-dais` | `true` | include stepped stone/obsidian dais base underneath the throne |
 | `-depth metres` | `2.4` | overall throne depth in metres (0.8..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.4` | overall throne height in metres (1.2..14.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on flames, runes and skull eyes |
@@ -13399,6 +14005,7 @@ kiln gen mesh sled [flags]
 | `-accent-color color` | `#b82924` | painted knees, cushion, bumpers, or cargo color in #RRGGBB hex |
 | `-cargo` | `true` | include pull rope, cushion, saddle bumpers, brake, or strapped expedition cargo |
 | `-curl-radius radius` | `0.12` | front runner or nose curl radius in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.24` | overall sled height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.35` | overall sled length in meters (> 0) |
@@ -13423,6 +14030,7 @@ kiln gen mesh sleepingbag [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` | `1` | open fraction, 0 or 1: fold back top flap revealing inner lining |
@@ -13444,6 +14052,7 @@ kiln gen mesh sleigh [flags]
 | --- | --- | --- |
 | `-body-color color` |  | body lacquer/wood/fiberglass/crystal color in #RRGGBB hex (empty uses style default) |
 | `-cargo` | `true` | include rear cargo bay items (gift sack & boxes, trunk, supply bag, gear, or crystal chest) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall sleigh height in meters (0 uses style default, otherwise 0.45..2.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` | `true` | include twin carriage lanterns, trail lamps, marker lights, or frost lanterns |
@@ -13470,6 +14079,7 @@ kiln gen mesh slideset [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `3.8` | overall slide footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.6` | overall slide height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13492,6 +14102,7 @@ kiln gen mesh slotmachine [flags]
 | `-cabinet-color color` |  | cabinet body color in #RRGGBB hex (default per style) |
 | `-chrome-color color` |  | chrome, brass, or metal trim color in #RRGGBB hex (default per style) |
 | `-depth depth` | `0.56` | cabinet depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.72` | overall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lever-angle angle` | `22` | side pull-lever or launch knob angle in degrees (-15..75) |
@@ -13518,6 +14129,7 @@ kiln gen mesh smith [flags]
 | --- | --- | --- |
 | `-chimney-height height` | `5.4` | forge chimney height in meters (> 0) |
 | `-glow-color color` |  | emissive coals, magma, or arcane rune color in #RRGGBB hex (style default if empty) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3` | wall eave height in meters (> 0) |
 | `-iron-color color` |  | forged iron or bronze hardware color in #RRGGBB hex (style default if empty) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13544,6 +14156,7 @@ kiln gen mesh smokehouse [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall structure height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing firebox embers |
@@ -13565,6 +14178,7 @@ kiln gen mesh snipernest [flags]
 | --- | --- | --- |
 | `-camo-net` | `true` | include draped camouflage netting canopy and support poles |
 | `-depth depth` |  | overall nest depth in meters (0 uses style default; 1.4..12.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall nest height in meters (0 uses style default; 0.8..10.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: urban, woodland, arid, winter, or night (default: style preset) |
@@ -13586,6 +14200,7 @@ kiln gen mesh snowboard [flags]
 | --- | --- | --- |
 | `-bindings` | `true` | include highback strap bindings (or plate bindings for alpine) |
 | `-boards boards` | `4` | number of upright boards for the rack style (2..6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
@@ -13606,6 +14221,7 @@ kiln gen mesh snowcat [flags]
 | --- | --- | --- |
 | `-blade` | `true` | include front hydraulic snow-grooming plow blade |
 | `-depth depth` | `5.2` | chassis depth (length) in meters \[3.0, 12.0\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.9` | overall vehicle height in meters \[1.8, 6.0\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | emit glow on cab roof floodlights, headlights, and amber beacons |
@@ -13625,6 +14241,7 @@ kiln gen mesh snowmobile [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-glass-color color` |  | tinted windscreen color in #RRGGBB hex (default from style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.22` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.85` | overall vehicle length in meters (> 0) |
@@ -13657,6 +14274,7 @@ kiln gen mesh snowplow [flags]
 | `-blade-lift lift` |  | front blade lift height in meters (0..1.2) |
 | `-blade-width width` |  | front plow blade or auger width in meters (0 = style default) |
 | `-glass-color color` |  | tinted cab glass color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vehicle height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall vehicle length in meters (0 = style default) |
@@ -13685,6 +14303,7 @@ kiln gen mesh soccer [flags]
 | `-depth depth` |  | rear stanchion and net depth in meters (0 uses style default) |
 | `-flags` |  | include corner flags (enabled by default for dugout style) |
 | `-goal-height height` |  | goal crossbar height in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net` | `true` | include braided net or cage mesh geometry |
 | `-o file` |  | output GLB file (required) |
@@ -13704,6 +14323,7 @@ kiln gen mesh sofa [flags]
 | --- | --- | --- |
 | `-depth depth` | `0.9` | overall sofa depth in meters (0.6..2.5) |
 | `-fabric-color color` |  | upholstery base color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.85` | overall sofa height in meters (0.55..1.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leg-color color` |  | leg/trim base color in #RRGGBB hex (empty uses style default) |
@@ -13730,6 +14350,7 @@ kiln gen mesh solararray [flags]
 | `-deploy ratio` | `1` | with -style outpost, dual-wing or hex-petal, wing deployment ratio in \[0, 1\] (0=stowed, 1=deployed) |
 | `-depth depth` | `2.6` | overall array depth in meters (0.4..25.0) |
 | `-frame-color color` |  | with -style panel-row, tracker, rooftop, portable or wing, aluminum/frame rail color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.8` | overall installation height in meters (0.3..15.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate inverter charge-status and telemetry LEDs |
@@ -13753,6 +14374,7 @@ kiln gen mesh solarheater [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall footprint depth along Z in meters (0 = style default; 0.8..8.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall peak height along Y in meters (0 = style default; 0.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `galvanized` | surface preset: galvanized, white, stainless, weathered, or industrial |
@@ -13774,6 +14396,7 @@ kiln gen mesh solartower [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `concrete` | architectural surface finish: concrete, steel, mars, rusted, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive superheated thermal receiver crown |
 | `-mirrors panels` | `12` | number of heliostat mirror panels (4..16) |
@@ -13793,6 +14416,7 @@ kiln gen mesh sonarstation [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall station depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-headphones` | `true` | include acoustic headphones hung on a side hook with coiled cord |
 | `-height height` |  | overall station height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -13816,6 +14440,7 @@ kiln gen mesh spacepod [flags]
 | --- | --- | --- |
 | `-depth depth` | `2.4` | pod hull depth in meters (0.8..12.0) |
 | `-hatch-open opening` |  | hatch or blast-door opening fraction (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | pod overall height in meters (1.2..16.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13839,6 +14464,7 @@ kiln gen mesh spaceport [flags]
 | `-blast-shields` | `true` | include blast deflectors, pit baffles, trenches, bumper shields, or regolith berms |
 | `-concrete-color color` |  | landing pad concrete/regolith color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | emissive beacon and approach light color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color color` |  | terminal/hull plating color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13861,6 +14487,7 @@ kiln gen mesh spaceprobe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-diameter diameter` |  | primary dish or spherical hull diameter in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall spacecraft height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing telemetry beacons, optical sensor rings, and propulsion accents |
@@ -13882,6 +14509,7 @@ kiln gen mesh spacesuit [flags]
 | --- | --- | --- |
 | `-accent accent` | `orange` | mission stripe accent palette: orange, blue, red, or gold |
 | `-depth depth` | `1` | base or locker bay depth in meters (0.5..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.1` | overall rig height in meters (1.2..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -13904,6 +14532,7 @@ kiln gen mesh speakerstack [flags]
 | `-cabs cabinets` | `2` | number of stacked speaker cabinets or units (1..4) |
 | `-color color` | `black` | cabinet finish color: black, tweed, red, wood, or chrome |
 | `-grille` | `true` | include protective mesh grilles (false exposes woofer cones) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing power, status, and clip LEDs |
 | `-o file` |  | output GLB file (required) |
@@ -13923,6 +14552,7 @@ kiln gen mesh spear [flags]
 | --- | --- | --- |
 | `-blade-color color` | `#c8d0d8` | blade and metal/emissive color in #RRGGBB hex |
 | `-grip-color color` | `#3a2618` | grip wrap color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.1` | total weapon length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -13942,6 +14572,7 @@ kiln gen mesh speedboat [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall hull depth length in meters (0 = style default, or 3.0..16.0) |
 | `-engines count` |  | transom outboard/stern drive count (0 = style default, or 1..3) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall speedboat height in meters (0 = style default, or 0.9..4.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing bow navigation lights, helm gauges, and patrol strobe |
@@ -13961,6 +14592,7 @@ kiln gen mesh spellcircle [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `3` | overall circle depth in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `0.85` | overall height of raised ritual props in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on runes, crystals, flames, and core sigils |
@@ -13981,6 +14613,7 @@ kiln gen mesh sphinx [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0.8..80.0; 0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0.5..40.0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate glowing temple brazier bowls and guardian eyes (false = extinguished) |
@@ -14002,6 +14635,7 @@ kiln gen mesh spikewall [flags]
 | `-cols columns` |  | spike grid columns or stakes per tier (0 uses style default) |
 | `-depth depth` |  | overall depth along Z in meters (0 uses style default) |
 | `-extend factor` | `1` | spike extension or deployment factor in \[0, 1\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14023,6 +14657,7 @@ kiln gen mesh spinningwheel [flags]
 | `-basket` |  | include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage style) |
 | `-distaff` | `true` | include tall flax and raw wool distaff pole |
 | `-finish finish` |  | wood and hardware finish: oak, walnut, cherry, weathered, or gilded (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -14042,6 +14677,7 @@ kiln gen mesh spotlight [flags]
 | --- | --- | --- |
 | `-barndoors` | `true` | include 4 hinged barn-door light flaps |
 | `-color color` |  | housing finish color: black, silver, yellow, olive, or chrome (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include bright emissive lens and subtle volumetric light cone stub |
 | `-o file` |  | output GLB file (required) |
@@ -14062,6 +14698,7 @@ kiln gen mesh sprinklerhead [flags]
 | --- | --- | --- |
 | `-cage` |  | include protective wire impact guard cage (default true for industrial) |
 | `-depth depth` |  | overall assembly depth in meters (0.04..4.0; 0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall assembly height in meters (0.04..4.0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` |  | material preset: brass, chrome, bronze, painted, or turf (empty uses style default) |
@@ -14084,6 +14721,7 @@ kiln gen mesh spyglass [flags]
 | `-draws tubes` | `4` | number of telescoping brass draw tubes (2..4) |
 | `-extend factor` | `0.75` | telescoping draw extension factor (0..1) |
 | `-finish finish` | `brass` | metal finish: brass, aged, chrome, black, or steampunk |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -14101,6 +14739,7 @@ kiln gen mesh stable [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | optional overall ridge height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14121,6 +14760,7 @@ kiln gen mesh stadium [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-concrete-color color` | `#9ea4ad` | concrete and steel structure color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `32` | overall architectural height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `160` | overall stadium length along X in meters (> 0) |
@@ -14148,6 +14788,7 @@ kiln gen mesh staff [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-gem-color #RRGGBB` |  | optional sRGB #RRGGBB override for the crystal/orb focus |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | total staff length in metres (0 uses style default: 1.75m, or 0.65m for scepter) |
 | `-lit` | `true` | illuminate the crystal/orb focus material with emissive output |
@@ -14170,6 +14811,7 @@ kiln gen mesh stage [flags]
 | `-deck-color color` |  | stage deck/mat color in #RRGGBB hex (empty uses style default) |
 | `-depth depth` |  | stage footprint depth in meters (0 uses style default) |
 | `-glow-color color` |  | emissive spotlight/neon/accent color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | truss or canopy height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate stage spotlights, neon arches, and LED strips |
@@ -14191,6 +14833,7 @@ kiln gen mesh stagecoach [flags]
 | `-body-color color` |  | coach cabin color in #RRGGBB hex (empty uses style default) |
 | `-front-wheel-radius radius` |  | front wheel radius in meters (0 uses style default, otherwise 0.25..1.50) |
 | `-glass-color color` |  | tinted carriage window glass color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall coach height in meters (0 uses style default, otherwise 1.6..5.0) |
 | `-iron-color color` |  | forged iron tire, spring, and rack color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -14219,6 +14862,7 @@ kiln gen mesh stagecurtain [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.6` | stage deck and apron depth in meters (0.8..20) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `5.4` | overall proscenium arch height in meters (2..30) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate footlights and proscenium bulbs with warm emissive glow |
@@ -14243,6 +14887,7 @@ kiln gen mesh stairs [flags]
 | `-bottom-landing metres` |  | optional bottom landing depth in metres |
 | `-collision .glb` |  | optional output .glb path for simplified smooth-slope collision proxy mesh |
 | `-finish finish` | `stone` | material finish: stone, wood, metal, scifi, or concrete |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3` | total floor-to-floor rise in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | horizontal run length in metres for ramps (0 uses ~12 degree accessible slope) |
@@ -14273,6 +14918,7 @@ kiln gen mesh starfighter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | fuselage depth along Z in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-livery livery` | `vanguard` | squadron paint livery: vanguard, obsidian, cobalt, or desert |
@@ -14296,6 +14942,7 @@ kiln gen mesh stasis [flags]
 | `-fluid-color color` | `#2be4ff` | emissive cryo-fluid and interior glow color in #RRGGBB hex; for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
 | `-glass-color #RRGGBB` |  | optional frosted cryo-glass #RRGGBB hex color override; for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule; for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule: tinted glass canopy color in #RRGGBB hex, default #8cd4e8 |
 | `-glow-color #RRGGBB` |  | optional emissive stasis accent #RRGGBB hex color override; for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule; for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule: warning trim and console accent color in #RRGGBB hex, default #f0a824 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 = style default; 0.60..4.50 with cryosleep-pod, sleeper-coffin, industrial); for -style biopod, cloning or hazmat: overall chamber height in meters (> 0), default 2.6; for -style sleeper-tube or specimen-tube: optional overall height along Y in metres (0 uses style default); for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule: overall prop height in meters (> 0), default 2.35 |
 | `-hoses hoses` | `4` | number of umbilical coolant hoses (0..8); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial |
 | `-hull-color #RRGGBB` |  | optional brushed titanium hull #RRGGBB hex color override; for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule; for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule: armored alloy shell color in #RRGGBB hex, default #4a5562 |
@@ -14324,6 +14971,7 @@ kiln gen mesh statue [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color #RRGGBB` | `#c8a24a` | accent trim and rune sRGB #RRGGBB colour |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.4` | total monument height including plinth in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | add subtle emissive glow on runes, eyes or gems |
@@ -14347,6 +14995,7 @@ kiln gen mesh steamengine [flags]
 | --- | --- | --- |
 | `-depth depth` |  | optional overall depth along Z in meters (0 uses style default) |
 | `-flywheel-angle angle` |  | flywheel and crank rotation angle in degrees |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | optional overall height along Y in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive firebox embers or dynamo arc-lamp glow |
@@ -14366,6 +15015,7 @@ kiln gen mesh steamship [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall hull length depth along Z in meters (0 uses style default; 4.0..60.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vessel height to funnel crown in meters (0 uses style default; 1.8..28.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glow on cabin windows, portholes, bow searchlight, and brass deck lanterns |
@@ -14386,6 +15036,7 @@ kiln gen mesh stonehenge [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `24` | overall henge diameter along Z in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `5.5` | tallest monolith or trilithon height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -14406,6 +15057,7 @@ kiln gen mesh streetcar [flags]
 | --- | --- | --- |
 | `-color color` |  | body color scheme override: crimson, yellow, blue, green, or cyber (empty uses style default); for -style vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-depth metres` | `13.5` | overall tramcar length along the track in metres (> 0); for -style modern-lowfloor, lisbon or doubledeck-pantograph |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.85` | overall tramcar height including roof pantograph in metres (> 0); for -style modern-lowfloor, lisbon or doubledeck-pantograph |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include glowing headlights and warm interior window glow; for -style modern-lowfloor, lisbon or doubledeck-pantograph: enable emissive headlights, taillights, LED destination headsign, and cabin interior glow, default true |
@@ -14434,6 +15086,7 @@ kiln gen mesh streetlamp [flags]
 | `-finish finish` |  | metal finish: black, galvanized, bronze, rusted, or cyber (empty uses style default); for -style victorian, highway, boulevard, modern, stadium, or cyber |
 | `-glow-color color` |  | emissive glow color in #RRGGBB hex (default depends on style); for -style gooseneck or scifi-mast |
 | `-glow-strength factor` | `2.5` | emissive intensity factor (>= 0); for -style gooseneck or scifi-mast |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | prop height in meters (0 uses style default: 3.5 streetlamp/scifi, 1.0 bollard, 0.6 torch, 0.4 lantern); for -style gooseneck or scifi-mast |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing bulb or diffuser lens; for -style victorian, highway, boulevard, modern, stadium, or cyber |
@@ -14454,6 +15107,7 @@ kiln gen mesh streetsweeper [flags]
 | --- | --- | --- |
 | `-brushes` | `true` | deploy rotary gutter brushes outward in sweeping position |
 | `-depth depth` | `6.4` | overall vehicle depth (length) in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.9` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing headlights, taillights, and amber roof strobe |
@@ -14473,6 +15127,7 @@ kiln gen mesh strengthtester [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive carnival marquee bulbs, arcade LED score display, and dial backlight |
@@ -14496,6 +15151,7 @@ kiln gen mesh submarine [flags]
 | `-beam beam` |  | with nuclear, wwii, bathyscaphe-explorer, overall X-axis hull beam in meters (0 uses style default); with research-submersible, bathysphere, rov-pod, 1.0..12.0, default 2.6; for -style research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer, or one of the submersibles research-submersible, bathysphere, rov-pod |
 | `-cradle` | `true` | with nuclear, wwii, bathyscaphe-explorer, include drydock timber-and-steel keel cradle blocks supporting the hull; for -style research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer, or one of the submersibles research-submersible, bathysphere, rov-pod |
 | `-glass-color color` |  | viewport glass color in #RRGGBB hex (empty uses style default); for -style research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer, or one of the submersibles research-submersible, bathysphere, rov-pod |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with nuclear, wwii, bathyscaphe-explorer, overall Y-axis height in meters including sail and cradle (0 uses style default); with research-submersible, bathysphere, rov-pod, 1.0..10.0, default 2.4; for -style research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer, or one of the submersibles research-submersible, bathysphere, rov-pod |
 | `-hull-color color` |  | hull material color in #RRGGBB hex (empty uses style default); for -style research-skids, trieste, rov, solo-bubble, steampunk or scifi-minisub: hull color palette: yellow, orange, white, navy, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -14521,6 +15177,7 @@ kiln gen mesh submarinedock [flags]
 | --- | --- | --- |
 | `-crane` | `true` | include overhead bridge crane, A-frame launch davits, or dockside jib crane |
 | `-depth depth` |  | overall dock bay depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | dock wall or gantry height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive dock floodlights, moonpool glow, and navigation beacons |
@@ -14541,6 +15198,7 @@ kiln gen mesh substation [flags]
 | --- | --- | --- |
 | `-fence` |  | include perimeter chain-link security fence |
 | `-finish finish` | `industrial` | surface finish: industrial, green, galvanized, rusted, scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing status and arc indicators |
 | `-o file` |  | output GLB file (required) |
@@ -14560,6 +15218,7 @@ kiln gen mesh subwaytrain [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth length` | `18` | carbody length along Z in meters (8.0..28.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.65` | overall car height from rail tread to roof top in meters (2.8..5.2) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing headlights, red tail markers, amber LED headsign, and warm cabin strip |
@@ -14580,6 +15239,7 @@ kiln gen mesh sunbed [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.05` | lounger depth / length in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.34` | seat frame height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14600,6 +15260,7 @@ kiln gen mesh sunclock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` | `3.2` | overall monument depth in metres (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `3.6` | overall monument height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-latitude angle` | `42` | polar gnomon / dial inclination angle in degrees (15..70) |
@@ -14619,6 +15280,7 @@ kiln gen mesh sundial [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `stone` | material finish: stone, marble, verdigris, bronze, or sandstone |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-latitude angle` | `45` | gnomon inclination angle in degrees (15..65) |
 | `-moss` |  | include weathered moss trim on plinth and pedestal |
@@ -14645,6 +15307,7 @@ kiln gen mesh supercomputer [flags]
 | `-columns columns` | `12` | number of cabinet columns or rack bays (4..24) |
 | `-glow-color color` | `#2ef2ff` | emissive LED, coolant, and AI core color in #RRGGBB hex |
 | `-gold-color color` | `#d4a63a` | polished gold/copper stage and busbar color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.15` | overall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14667,6 +15330,7 @@ kiln gen mesh supplydrop [flags]
 | `-beacon` | `true` | include locator beacon strobe, smoke flare, or signal mast; for -style orbital-crate, airdrop or medical |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; 0.6..4.0); for -style orbital-crate, airdrop or medical: crate body depth along Z in meters (> 0), default 1 |
 | `-harness` | `true` | include parachute harness, D-rings, or retro-thruster ring; for -style orbital-crate, airdrop or medical |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; 0.6..4.5); for -style orbital-crate, airdrop or medical: crate body height along Y in meters (> 0), default 1.1 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing locator beacon and smoke flare canister emissive lights; for -style military, carepackage, or orbital |
@@ -14689,6 +15353,7 @@ kiln gen mesh surfboard [flags]
 | --- | --- | --- |
 | `-boards boards` | `4` | number of upright boards for the rack style (2..6) |
 | `-fins fins` | `3` | number of skeg fins (1, 2, 3, or 4; style default used when omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
@@ -14709,6 +15374,7 @@ kiln gen mesh surfboardrack [flags]
 | --- | --- | --- |
 | `-boards count` | `4` | surfboard count held in rack (1..8) |
 | `-depth depth` | `0.78` | overall rack depth in meters (0.35..3.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.95` | overall rack height in meters (0.9..4.5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14728,6 +15394,7 @@ kiln gen mesh swing [flags]
 | --- | --- | --- |
 | `-depth depth` | `2` | with -style steel-aframe, porch-arbor or tire-stand, overall A-frame base depth in meters (> 0) |
 | `-frame-color color` |  | optional frame material color override in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall frame height along +Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -14752,6 +15419,7 @@ kiln gen mesh sword [flags]
 | `-blade-width width` |  | blade width in meters (0 uses style default) |
 | `-grip-color color` | `#4a2e1e` | grip color in #RRGGBB hex |
 | `-guard-color color` | `#c4a24c` | guard and pommel color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall length in meters (0 uses style default) |
 | `-o file` |  | output GLB file (required) |
@@ -14769,6 +15437,7 @@ kiln gen mesh synth [flags]
 | --- | --- | --- |
 | `-cables` | `true` | include draping modular patch cables |
 | `-finish finish` | `walnut` | chassis and cheek finish: walnut, black, silver, retro, or cyber |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive LEDs, step pads, and oscilloscope display |
 | `-o file` |  | output GLB file (required) |
@@ -14790,6 +15459,7 @@ kiln gen mesh table [flags]
 | --- | --- | --- |
 | `-accent-color #RRGGBB` |  | optional sRGB #RRGGBB override for hardware, cloth runner, or holo-display accents |
 | `-backboard` |  | add a rear tool-pegboard backboard on workbench tables (defaults to true for workbench) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.78` | tabletop surface height along Y in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leg-color #RRGGBB` |  | optional sRGB #RRGGBB override for the legs and structural frame material |
@@ -14814,6 +15484,7 @@ kiln gen mesh taiko [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` | `keyaki` | barrel wood finish: keyaki, crimson, black, aged, or festival |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
@@ -14837,6 +15508,7 @@ kiln gen mesh tank [flags]
 | `-barrel-length length` | `4.8` | main cannon length in meters (> 0) |
 | `-barrel-pitch angle` | `3` | cannon elevation angle in degrees (-15..45) |
 | `-gun-color color` | `#3d4147` | cannon barrel and mechanical hardware color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.4` | overall hull-and-turret height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6.8` | hull length in meters (> 0) |
@@ -14861,6 +15533,7 @@ kiln gen mesh tanktruck [flags]
 | --- | --- | --- |
 | `-depth length` | `10.8` | overall truck length in meters (> 0); for -style fuel, aviation, or water |
 | `-hatches hatches` | `4` | number of top tank dome hatches (2..5); for -style fuel, aviation, or water |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | overall truck height in meters (> 0); for -style highway-trailer, airfield-trailer or cryo-trailer: overall tanker height in meters (0 uses style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall tanker length in meters (0 uses style default); for -style highway-trailer, airfield-trailer or cryo-trailer |
@@ -14882,6 +15555,7 @@ kiln gen mesh tankturret [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-elev elevation` | `5` | main cannon barrel elevation in degrees (-15..45) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | turret hull height in meters (0 = style default, or 0.6..4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | turret hull length in meters (0 = style default, or 2.0..10.0) |
@@ -14903,6 +15577,7 @@ kiln gen mesh tapereel [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing amber VU meters and transport status lamps |
 | `-o file` |  | output GLB file (required) |
@@ -14925,6 +15600,7 @@ kiln gen mesh tavern [flags]
 | `-chimney` | `true` | include stone chimney stack, smoke louver, or exhaust flue |
 | `-glass-color color` |  | window/lantern glass color in #RRGGBB hex (empty = style default) |
 | `-glow-color color` |  | emissive window/lantern glow color in #RRGGBB hex (empty = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | wall height to eaves in meters (0 = style default; 2.4..16) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | building length along X in meters (0 = style default; 4..32) |
@@ -14952,6 +15628,7 @@ kiln gen mesh tavernbar [flags]
 | --- | --- | --- |
 | `-backbar` | `true` | include back bottle shelf, mirrored cabinet, or canopy rack; for -style medieval, saloon, or pirate |
 | `-depth depth` | `0.75` | counter depth along Z in meters (0.45..1.5); for -style pub, saloon-counter or neon: counter assembly depth along Z in meters (> 0), default 1.2 |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.08` | counter height along Y in meters (0.8..1.4); for -style pub, saloon-counter or neon: countertop height along +Y in meters (> 0), default 1.12 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-l-shape` |  | add an L-shaped side return wing to the bar counter; for -style medieval, saloon, or pirate |
@@ -14975,6 +15652,7 @@ kiln gen mesh taxi [flags]
 | --- | --- | --- |
 | `-checkered` | `true` | include side checkered beltline or roofline accent trim |
 | `-chrome-color color` |  | chrome bumper, grille, and rim color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall vehicle height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall vehicle length in meters (0 uses style default) |
@@ -15004,6 +15682,7 @@ kiln gen mesh teleporter [flags]
 | `-color color` | `cyan` | energy glow color: cyan, amber, violet, emerald, or crimson |
 | `-diameter diameter` | `4.4` | with -style starship, quantum or arcane, overall platform diameter in meters (2.0..14.0) |
 | `-finish finish` | `titanium` | hull surface finish: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.6` | with -style starship, quantum or arcane, overall pylon or arch height in meters (1.6..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15024,6 +15703,7 @@ kiln gen mesh telescope [flags]
 | --- | --- | --- |
 | `-elev angle` | `28` | tube pitch aim angle in degrees (-20..75) |
 | `-extend factor` | `0.85` | telescoping drawtube extension factor (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall instrument height in meters (0 uses style default: 1.5 tripod/pedestal, 0.45 spyglass length) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lens-color color` |  | optical glass lens color in #RRGGBB hex (default depends on style) |
@@ -15048,6 +15728,7 @@ kiln gen mesh television [flags]
 | `-chrome-color color` |  | override chrome, brass, and aluminum hardware color in #RRGGBB hex |
 | `-depth depth` |  | override overall depth in meters (0 uses style default, else 0.05..20) |
 | `-glow-color color` |  | override emissive screen glow color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | override overall height in meters (0 uses style default, else 0.05..20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-legs` | `true` | add splayed legs, pedestal stand, rubber feet, or rack base |
@@ -15073,6 +15754,7 @@ kiln gen mesh temple [flags]
 | `-columns-x N` | `6` | column count across width N (2..16) |
 | `-columns-z N` | `10` | column count along length N (2..24) |
 | `-damage damage` |  | weathering and ruin damage factor in \[0, 1\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8` | overall temple height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `16` | temple length along Z in meters (> 0) |
@@ -15098,6 +15780,7 @@ kiln gen mesh tennis [flags]
 | --- | --- | --- |
 | `-balls balls` | `12` | number of optic-yellow tennis balls to scatter (0..200) |
 | `-benches` |  | include court-side player benches (enabled by default on clay and grass styles) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net-height height` | `1.07` | net post height in meters (0.4..3.0) |
 | `-o file` |  | output GLB file (required) |
@@ -15118,6 +15801,7 @@ kiln gen mesh tennisnet [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | assembly footprint depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | net post height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15138,6 +15822,7 @@ kiln gen mesh tent [flags]
 | --- | --- | --- |
 | `-depth metres` | `3.2` | footprint depth along Z in metres (> 0); for -style military, medical or war-pavilion: overall footprint depth in meters including guy-lines (0 uses style default; 1.8..32.0), default 0 |
 | `-fabric-color #RRGGBB` | `#d8ccb8` | canvas cloth #RRGGBB hex color; for -style aframe, pavilion, yurt, stall, tarp |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `2.1` | peak height along +Y in metres (> 0); for -style military, medical or war-pavilion: overall height in meters including chimney/finial (0 uses style default; 1.6..14.0), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `auto` | canopy material preset: auto, olive, tan, white, crimson, royal, or weathered; for -style military, medical or war-pavilion |
@@ -15171,6 +15856,7 @@ kiln gen mesh text3d [flags]
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill string` | `both` | which caps to close: both, front, back, none |
 | `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-spacing factor` | `1` | line height factor |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/text3d.glb) |
@@ -15196,6 +15882,7 @@ kiln gen mesh theater [flags]
 | `-curtain-color color` | `#8e1b26` | velvet curtain and seating color in #RRGGBB hex |
 | `-curtain-open fraction` | `0.55` | stage curtain opening fraction in \[0, 1\] |
 | `-gold-color color` | `#d4a843` | gilded bronze trim, arch, and marquee color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | overall theater height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | overall theater length along Z in meters (> 0) |
@@ -15221,6 +15908,7 @@ kiln gen mesh theaterseat [flags]
 | --- | --- | --- |
 | `-depth depth` |  | row footprint depth in meters (0 uses style default; 0.45..1.80) |
 | `-folded` |  | fold flip-up seats upright (cinema/opera) or stow recliner footrests upright (recliner) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall backrest height in meters (0 uses style default; 0.70..1.80) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15244,6 +15932,7 @@ kiln gen mesh throne [flags]
 | `-color color` |  | theme color: crimson, royal, obsidian, gold, or ice (empty uses style default); for -style royal, darklord, stone, baroque, ice, or scifi |
 | `-dais` | `true` | include stepped carpeted dais platform; for -style tufted-royal, iron or dwarven: mount throne atop a stepped carpet-draped royal dais platform |
 | `-depth depth` |  | overall throne depth in meters (0 uses style default); for -style tufted-royal, iron or dwarven |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall throne height in meters (0 uses style default); for -style tufted-royal, iron or dwarven |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15263,6 +15952,7 @@ kiln gen mesh ticketbooth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.8` | overall booth depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall booth height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing marquee bulbs, neon accents, and interior lamp |
@@ -15283,6 +15973,7 @@ kiln gen mesh ticketmachine [flags]
 | --- | --- | --- |
 | `-canopy` | `true` | include overhead glare canopy, backlit route-map lightboard, or domed glass crown |
 | `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15302,6 +15993,7 @@ kiln gen mesh tiki [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall target depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing fire-bowl eyes, torch flame, or cabana string bulbs |
@@ -15321,6 +16013,7 @@ kiln gen mesh tollbooth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | overall footprint depth along Z in metres in \[2.0, 24.0\] (0 uses style default); for -style tollgate |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall canopy roof height along Y in meters (0 uses style default; range 3.2..10.0); for -style tollgate: overall structure height above Y=0 in metres in \[3.0, 28.0\] (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall longitudinal island/lane length along Z in meters (0 uses style default; range 4.0..24.0); for -style highway, automated, or customs |
@@ -15348,6 +16041,7 @@ kiln gen mesh torch [flags]
 | `-flame-color #RRGGBB` | `#ff7b1c` | emissive flame/crystal sRGB #RRGGBB base color; for -style sconce, handheld, cage, tiki, or arcane |
 | `-glow-color color` |  | emissive glow color in #RRGGBB hex (default depends on style); for -style basket-sconce |
 | `-glow-strength factor` | `2.5` | emissive intensity factor (>= 0); for -style basket-sconce |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target sconce height in meters along Y (0 uses style default); for -style dungeon, gothic or dwarven and -style basket-sconce; for -style basket-sconce: prop height in meters (0 uses style default: 3.5 streetlamp/scifi, 1.0 bollard, 0.6 torch, 0.4 lantern) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | torch shaft length in metres (0 uses style default: 0.65m, or 1.5m for tiki); for -style sconce, handheld, cage, tiki, or arcane |
@@ -15371,6 +16065,7 @@ kiln gen mesh torii [flags]
 | --- | --- | --- |
 | `-count gates` | `1` | number of sequential gates (1..6; corridor defaults to 5) |
 | `-finish finish` |  | material finish: vermilion, cedar, stone, mossy, or dark (default: style finish) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` |  | include flanking stone toro lanterns (stone defaults to true unless set) |
 | `-o file` |  | output GLB file (required) |
@@ -15392,6 +16087,7 @@ kiln gen mesh torpedo [flags]
 | `-cradle` | `true` | include wheeled loading dolly or magnetic cradle |
 | `-finish finish` |  | surface finish: naval, olive, black, brass, or scifi (empty uses style default) |
 | `-fins fins` | `4` | number of stabilizer fins (4 or 6) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
@@ -15409,6 +16105,7 @@ kiln gen mesh torpedorack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-clamps` | `true` | include hinged cradle retaining clamps, bolts, and saddle liners |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall rack height in meters (0 uses style/tier default) |
 | `-hoist` | `true` | include overhead hoist rail, trolley, winch drum, and lifting slings |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -15434,6 +16131,7 @@ kiln gen mesh totem [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.8` | base pole depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.2` | overall totem height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15454,6 +16152,7 @@ kiln gen mesh tower [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color #RRGGBB` |  | optional trim/accent sRGB #RRGGBB material colour override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `8` | total tower height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merlons int` | `10` | number of battlement merlons around the castle parapet in \[6, 24\] |
@@ -15477,6 +16176,7 @@ kiln gen mesh towtruck [flags]
 | --- | --- | --- |
 | `-deploy deployment` |  | bed tilt, boom lift, or wheel-lift stinger deployment fraction in \[0, 1\] |
 | `-depth depth` |  | overall Z-axis depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall Y-axis height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive headlights, taillights, and rooftop amber LED lightbar |
@@ -15499,6 +16199,7 @@ kiln gen mesh track [flags]
 | `-ballast-color color` |  | ballast/slab base color in #RRGGBB hex (empty uses style default) |
 | `-curve angle` |  | horizontal bend arc angle in degrees (-90..90) |
 | `-gauge gauge` |  | rail gauge spacing in meters (0 uses style default: 1.435 standard, 0.75 minecart, 0.85 monorail) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6` | track segment arc length in meters (1.0..40.0) |
 | `-lit` |  | include emissive alignment guide strips on monorail guideway (default true for monorail, false for others) |
@@ -15520,6 +16221,7 @@ kiln gen mesh tractor [flags]
 | `-cab` | `true` | include enclosed glazed operator cab (false uses open ROPS station) |
 | `-front-wheel-radius radius` |  | front tire or track pod radius in meters (0 uses style default) |
 | `-glass-color color` |  | cab glass tint color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall tractor height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall tractor length in meters (0 uses style default) |
@@ -15549,6 +16251,7 @@ kiln gen mesh trafficcone [flags]
 | --- | --- | --- |
 | `-base shape` |  | weighted base shape: square or octagonal (default: style default) |
 | `-base-width width` | `0.38` | weighted base footprint width in meters (0.24..0.85) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.75` | overall cone or drum height in meters (0.35..1.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive flashing amber LED topper or runway strobe beacon |
@@ -15570,6 +16273,7 @@ kiln gen mesh trafficlight [flags]
 | --- | --- | --- |
 | `-arm-len length` | `5.5` | cantilever mast-arm, gate, or gantry span length in meters (1.0..15.0) |
 | `-color color` |  | housing/finish color scheme: yellow, black, galvanized, green, or cyber (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-ped` | `true` | include lower pedestrian crosswalk signal box and push-button where applicable |
@@ -15591,6 +16295,7 @@ kiln gen mesh train [flags]
 | `-body-color #RRGGBB` |  | primary carbody sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
 | `-cargo mode` | `ore` | cargo load mode for minecart and flatcar: ore, coal, gems, empty; for the articulated types |
 | `-gauge meters` |  | track gauge in meters (0 = auto: 0.6m narrow mining gauge for minecart, 1.435m standard gauge for others); for the articulated types |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | car length in metres (0 uses the type's default, around 11.0m); for the one-piece types |
 | `-lit` | `true` | illuminate front headlamp and passenger cabin windows; for the one-piece types |
@@ -15614,6 +16319,7 @@ kiln gen mesh trainbuffer [flags]
 | --- | --- | --- |
 | `-depth depth` | `3.4` | track bed depth in meters along Z (1.6..8.0) |
 | `-gauge gauge` | `1.435` | rail gauge spacing in meters (0.6..2.2; standard 1.435) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.25` | buffer stop height in meters above track bed (0.7..2.6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamp` | `true` | include emissive red end-of-track marker lamp and stop sign |
@@ -15632,6 +16338,7 @@ kiln gen mesh trampoline [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include access ladder or boarding step |
 | `-net` | `true` | include safety enclosure net and poles |
@@ -15653,6 +16360,7 @@ kiln gen mesh trap [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-armed state` | `0.5` | mechanism preview state in \[0, 1\] driving the movable glTF node transform |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor applied to the trap |
@@ -15671,6 +16379,7 @@ kiln gen mesh trapdoor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.2` | outer frame depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.55` | curb and shaft height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15690,6 +16399,7 @@ kiln gen mesh trashcan [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | optional body color override in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | optional overall height override in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lid` | `true` | include lid on metal, dumpster, and wheelie styles |
@@ -15712,6 +16422,7 @@ kiln gen mesh treadmill [flags]
 | `-bottle` |  | include sport water bottle and draped gym towel accent |
 | `-console` | `true` | include display console and telemetry screen |
 | `-finish finish` | `charcoal` | frame finish: charcoal, silver, red, or cyber |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-incline degrees` |  | deck incline angle in degrees (0..15) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15732,6 +16443,7 @@ kiln gen mesh treasurepile [flags]
 | `-chalices chalices` | `3` | number of golden chalices or goblets (0..6) |
 | `-chest` |  | include a half-buried open treasure chest |
 | `-gems gemstones` | `12` | number of faceted gemstones (4..24) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` |  | mound spread radius in meters (0 selects style default) |
@@ -15750,6 +16462,7 @@ kiln gen mesh trebuchet [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-arm-angle degrees` | `25` | throwing arm pose degrees \[-45, 75\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.8` | overall frame height in meters \[1.5, 40\] |
 | `-iron-color color` |  | forged iron or gilded bronze hardware color in #RRGGBB hex (default depends on style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -15779,6 +16492,7 @@ kiln gen mesh tree [flags]
 | `-build build` |  | foliage build: cards, leaf cards on branches, or solid, closed low-poly crowns (default cards where the style has them) |
 | `-crown-radius radius` | `1.6` | foliage crown radius in meters (> 0); for -build solid |
 | `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for style default); for -build cards |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | tree height in metres (0 uses the style's default; 5 for -build solid) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
@@ -15802,6 +16516,7 @@ kiln gen mesh trellis [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall trellis depth in meters (0 uses style default; 0.2..10.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall trellis height in meters (0 uses style default; 0.8..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -15822,6 +16537,7 @@ kiln gen mesh truck [flags]
 | --- | --- | --- |
 | `-bed-angle angle` |  | dump bed tilt angle in degrees in \[0, 45\] (used by dump style) |
 | `-body-color #RRGGBB` |  | painted cab/body material sRGB #RRGGBB base color (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall truck length in metres (0 uses style default: 5.4m pickup, 7.2m semi/dump/military, 8.5m fire) |
 | `-lit` | `true` | illuminate headlights, taillights, and fire-truck emergency lightbar |
@@ -15845,6 +16561,7 @@ kiln gen mesh trumpet [flags]
 | `-bell-radius radius` | `0.062` | flared acoustic bell rim radius in meters (> 0) |
 | `-brass-color color` | `#d8a638` | polished golden brass tubing and bell color in #RRGGBB hex |
 | `-cord-color color` | `#b2222c` | braided cavalry bugle cord and tassel color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `0.48` | nominal instrument length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
@@ -15868,6 +16585,7 @@ kiln gen mesh tugboat [flags]
 | --- | --- | --- |
 | `-depth depth` | `13.5` | overall hull length (depth) in meters (3..100) |
 | `-fenders` | `true` | include bow rubber pudding bumper and hanging side tire fenders |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6.8` | overall vessel height in meters (1.8..50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing bridge searchlight, wheelhouse interior, and navigation lights |
@@ -15887,6 +16605,7 @@ kiln gen mesh tunnel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-glow-color color` |  | emissive light fixture color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.2` | tunnel interior height along Y in meters (1.8..16.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6` | tunnel module length along Z in meters (1.0..40.0) |
@@ -15910,6 +16629,7 @@ kiln gen mesh turbinejet [flags]
 | --- | --- | --- |
 | `-blades count` | `18` | compressor fan blade count (6..48) |
 | `-diameter diameter` |  | nacelle outer diameter in meters (0 uses style default; or 0.4..8.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | engine length in meters (0 uses style default; or 1.0..18.0) |
 | `-lit` |  | enable glowing afterburner or plasma exhaust core |
@@ -15931,6 +16651,7 @@ kiln gen mesh turnstile [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.4..10.0); for -style flap-gate, tripod or canopy-fullheight and -style metro, nyc or cyber-gantry; for -style metro, nyc or cyber-gantry: cabinet depth along passage direction in meters (0 uses style default) |
 | `-finish finish` |  | cabinet housing finish: steel, dark, brass, yellow, or cyber (empty uses style default); for -style subway, speedgate, fullheight, vintage, stadium, or cyber |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall height along Y in meters (0 = style default; 0.6..6.0); for -style flap-gate, tripod or canopy-fullheight and -style metro, nyc or cyber-gantry; for -style metro, nyc or cyber-gantry: overall gate height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanes lanes` | `1` | number of side-by-side passage lanes (1..4); for -style flap-gate, tripod or canopy-fullheight: number of passage lanes (1..4), default 2; for -style metro, nyc or cyber-gantry: number of passage lanes (1..8), default 2 |
@@ -15956,6 +16677,7 @@ kiln gen mesh turret [flags]
 | `-depth depth` | `1.35` | overall footprint depth in meters (0.25..20); for -type tripod-gatling, autocannon or plasma and -type laser-sentry, laser-ceiling or laser-orbital; for -type laser-sentry, laser-ceiling or laser-orbital: overall footprint depth in meters (0.30..25; 0 uses style default), default 0 |
 | `-elev degrees` |  | aim degrees upward, on the turret\_pitch node of an articulated type (-30..60 for the one-piece types, 5 by default); for -type tripod-gatling, autocannon or plasma: weapon elevation angle in degrees (-25..55), default 5; for -type laser-sentry, laser-ceiling or laser-orbital: barrel elevation degrees (-45..75), default 8 |
 | `-glow-color color` |  | emissive sensor and energy core color in #RRGGBB hex (default: the type's own); for the one-piece types; for -type articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon, or in one piece sentry, gatling, missile, laser, tesla |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.65` | overall turret height in meters (0.40..12); for the one-piece types; for -type tripod-gatling, autocannon or plasma: overall turret height in meters (0.25..20), default 1.45; for -type laser-sentry, laser-ceiling or laser-orbital: overall turret height in meters (0.30..25; 0 uses style default), default 0 |
 | `-hull-color color` |  | armored hull color in #RRGGBB hex (default: the type's own); for the one-piece types; for -type articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon, or in one piece sentry, gatling, missile, laser, tesla |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -15982,6 +16704,7 @@ kiln gen mesh typewriter [flags]
 | --- | --- | --- |
 | `-carriage offset` |  | horizontal carriage slide offset (-1.0..1.0) |
 | `-color color` |  | body finish color: black, mint, red, cream, brass, or weathered (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-paper` | `true` | include fed paper sheet curling out of the platen roller |
@@ -16005,6 +16728,7 @@ kiln gen mesh ufo [flags]
 | `-dome-color color` | `#3a6b8c` | glossy tinted cupola dome color in #RRGGBB hex |
 | `-dome-radius radius` | `1.25` | upper cupola dome radius in meters (> 0) |
 | `-glow-color color` | `#48ff9c` | emissive rim lights, visor, tractor beam, and reactor color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.35` | overall craft body height in meters (> 0) |
 | `-hull-color color` | `#b6c0cc` | brushed metallic alien alloy hull color in #RRGGBB hex |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -16029,6 +16753,7 @@ kiln gen mesh valve [flags]
 | `-color color` |  | handwheel and finish color: red, yellow, blue, brass, or rusted (empty uses style default) |
 | `-flanges` | `true` | include bolted pipe mating flanges |
 | `-gauge` | `true` | include brass dial pressure gauge |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
@@ -16047,6 +16772,7 @@ kiln gen mesh vanity [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | vanity desk depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | total vanity height including mirror in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing perimeter makeup bulbs or table lamps |
@@ -16068,6 +16794,7 @@ kiln gen mesh vehicle [flags]
 | --- | --- | --- |
 | `-accent-color #rrggbb` | `#d96b27` | accent material base sRGB #rrggbb color |
 | `-emissive-color #rrggbb` | `#33ddff` | emissive material base sRGB #rrggbb color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required for single-vehicle export) |
 | `-out-dir directory` |  | output directory for -type kit batch export |
@@ -16089,6 +16816,7 @@ kiln gen mesh vending [flags]
 | `-body-color color` | `#d9362e` | painted cabinet body color in #RRGGBB hex; for -style drink, snack, retro, kiosk, or scifi |
 | `-depth depth` | `0.78` | cabinet depth in meters (> 0); for -style japanese, american or cyber: optional overall depth in metres (0 uses style default), default 0 |
 | `-glow-color color` | `#66e8ff` | emissive display and marquee color in #RRGGBB hex; for -style drink, snack, retro, kiosk, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.85` | cabinet height in meters (> 0); for -style japanese, american or cyber: optional overall height in metres (0 uses style default: 1.83m japanese, 1.85m american, 1.98m cyber), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate emissive display showcase, screen, and marquee; for -style japanese, american or cyber: illuminate showcase interior, header marquee, and selection push-buttons |
@@ -16113,6 +16841,7 @@ kiln gen mesh vent [flags]
 | `-body-color color` | `#9aa4ad` | casing material color in #RRGGBB hex |
 | `-fan-angle angle` |  | impeller blade rotation angle in degrees |
 | `-grille` | `true` | include front slatted vent grille cover on duct |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | unit height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | unit length in meters (0 uses style default) |
@@ -16133,6 +16862,7 @@ kiln gen mesh ventduct [flags]
 | --- | --- | --- |
 | `-fan` | `true` | include interior exhaust fan rotor and shroud assembly |
 | `-hangers` | `true` | include threaded steel ceiling hanger trapeze brackets |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.48` | duct cross-section height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3.6` | overall duct run length in meters (> 0) |
@@ -16160,6 +16890,7 @@ kiln gen mesh vfx [flags]
 | `-color #rrggbb` | `#44ddff` | sRGB material base and emissive color #rrggbb or #rrggbbaa |
 | `-crossed` |  | build beam as a classic 2-card crossed X-beam instead of a tube |
 | `-emissive multiplier` | `2` | emissive intensity multiplier (>= 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-head-color #rrggbb` | `#66eeff` | trail types: sRGB leading-edge color #rrggbb (alpha 1) of the head-to-tail gradient |
 | `-height metres` |  | dome lift for shockwave (default 0), funnel height for vortex (default 2.5), or a trail's rise, thrust length, blade spread or skirt height in metres |
 | `-hemi` |  | build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell |
@@ -16201,6 +16932,7 @@ kiln gen mesh viaduct [flags]
 | `-damage intensity` |  | weathering and fracture intensity (0..1) |
 | `-deck-color color` |  | asphalt, ballast, or composite deck color in #RRGGBB hex (style default if empty) |
 | `-deck-width width` | `8` | deck width in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `16` | viaduct deck height above ground in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` |  | steel rails, trusses, guardrails, and poles color in #RRGGBB hex (style default if empty) |
@@ -16223,6 +16955,7 @@ kiln gen mesh violin [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bow` | `true` | include horsehair bow resting beside the instrument |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
@@ -16246,6 +16979,7 @@ kiln gen mesh volcano [flags]
 | `-base-radius radius` | `20` | outer base radius in meters (> 0) |
 | `-crater-depth depth` | `2.8` | summit crater depth in meters (>= 0 and \< height) |
 | `-crater-radius radius` | `3.6` | summit crater radius in meters (> 0 and \< base-radius) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `12` | summit peak height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lava-color color` | `#ff4d12` | emissive molten lava color in #RRGGBB hex |
@@ -16270,6 +17004,7 @@ kiln gen mesh vrmachine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16292,6 +17027,7 @@ kiln gen mesh wagon [flags]
 | `-canvas-color color` |  | canvas canopy, awning, or curtain color in #RRGGBB hex (empty uses style default); for -style covered, merchant, vardo, prisoner, or peddler |
 | `-cargo` | `true` | include style cargo, lanterns, barrels, chains, and potion props; for -style covered, merchant, vardo, prisoner, or peddler |
 | `-depth depth` | `3.6` | wagon body depth (length) in meters (> 0); for -style chuck, merchant-covered or caravan |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall wagon height in meters (0 uses style default, otherwise 1.0..4.5); for -style chuck, merchant-covered or caravan: overall wagon height in meters (> 0), default 2.55 |
 | `-hoops count` |  | canopy hoop, rib, or bay count (0 uses style default, otherwise 3..12); for -style chuck, merchant-covered or caravan: number of canopy hoops or roof ribs (3..10), default 5 |
 | `-iron-color color` |  | forged iron tire, bar, and hardware color in #RRGGBB hex (empty uses style default); for -style covered, merchant, vardo, prisoner, or peddler |
@@ -16320,6 +17056,7 @@ kiln gen mesh walkietalkie [flags]
 | `-antenna multiplier` | `1` | antenna length multiplier (0.5..2.0) |
 | `-clip` | `true` | include belt clip, backpack bracket, or shoulder speaker-mic |
 | `-color color` |  | housing color scheme: black, olive, yellow, retro, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -16338,6 +17075,7 @@ kiln gen mesh wardrobe [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth in meters (0 uses style default; otherwise 0.3..4.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.8..6.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16357,6 +17095,7 @@ kiln gen mesh wardrum [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `1.2` | overall drum assembly depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.8` | overall drum assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16379,6 +17118,7 @@ kiln gen mesh warehouse [flags]
 | `-dock-bays bays` | `3` | number of loading or freight bays (1..12) |
 | `-door-color color` |  | bay door and shutter color in #RRGGBB hex (defaults to style palette) |
 | `-door-open fraction` |  | bay door open fraction (0..1) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `7` | main wall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | building length along X in meters (> 0) |
@@ -16404,6 +17144,7 @@ kiln gen mesh warehousebay [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall bay depth in meters (0 uses style default; range 0.6..12.0) |
 | `-fill fill` | `0.75` | cargo fill fraction in \[0.0, 1.0\] (0 = empty rack, 1 = fully loaded) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall bay height in meters (0 uses style default; range 2.0..14.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `3` | number of shelf or arm levels (2..5) |
@@ -16425,6 +17166,7 @@ kiln gen mesh warhorn [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall horn and cradle depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall assembly height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16445,6 +17187,7 @@ kiln gen mesh washingmachine [flags]
 | --- | --- | --- |
 | `-basket` |  | include plastic laundry basket and detergent jug prop |
 | `-color color` |  | cabinet finish color: white, silver, black, mint, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing LED cycle timer display |
 | `-o file` |  | output GLB file (required) |
@@ -16465,6 +17208,7 @@ kiln gen mesh watchtower [flags]
 | --- | --- | --- |
 | `-depth depth` | `3.2` | tower footprint depth in meters (1.5..12.0); for -style military-steel, frontier or scifi-guard and -style lookout or scrap; for -style lookout or scrap: overall footprint depth along Z in metres in \[2.0, 24.0\] (0 uses style default), default 0 |
 | `-finish finish` |  | material finish: wood, stone, olive, concrete, or scifi (empty uses style default); for -style wooden, firelookout, military, medieval, prison, or scifi |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `8.5` | overall tower height in meters (4.0..24.0); for -style military-steel, frontier or scifi-guard and -style lookout or scrap; for -style lookout or scrap: overall structure height above Y=0 in metres in \[3.0, 28.0\] (0 uses style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate cab lamp, tollgate lantern, or scrap spotlight glow; for -style lookout or scrap |
@@ -16492,6 +17236,7 @@ kiln gen mesh water [flags]
 | `-choppiness choppiness` |  | horizontal Gerstner crest choppiness (0 uses preset default) |
 | `-flow-mode mode` | `river` | 2D flow-map mode: river, vortex, radial, turbulent |
 | `-flowmap-out .png` |  | optional output 2D flow-map .png (R=flowX\*0.5+0.5, G=flowY\*0.5+0.5, B=speed) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
 | `-o .glb` |  | optional output .glb Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the \_WAVE\_MASK VEC4 attribute instead of COLOR\_0 |
@@ -16517,6 +17262,7 @@ kiln gen mesh waterbody [flags]
 | `-depth metres` | `1.5` | water channel, pool or pond depth in metres (> 0) |
 | `-drop-curve ratio` | `0.35` | waterfall forward plunge throw ratio ratio in (0, 4\] |
 | `-flowmap .png` |  | optional output top-down 2D RG flowmap + B foam .png texture |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `8` | waterfall drop height in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required unless -flowmap is set), with the shader mask (R foam, G depth, B flow speed, A edge fade) in the \_WATER\_MASK VEC4 attribute instead of COLOR\_0 |
@@ -16542,6 +17288,7 @@ kiln gen mesh watercooler [flags]
 | --- | --- | --- |
 | `-color color` |  | cabinet color scheme: white, black, steel, or beige (empty uses style default) |
 | `-cups` | `true` | include side paper-cup dispenser tube and wastebasket |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-level level` | `0.72` | water fill level inside translucent jug (0.2..0.95) |
 | `-o file` |  | output GLB file (required) |
@@ -16560,6 +17307,7 @@ kiln gen mesh watercrane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `2.6` | spout reach and footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `4.8` | overall crane or tank height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive coal brazier embers or top signal lantern |
@@ -16582,6 +17330,7 @@ kiln gen mesh waterfall [flags]
 | `-depth depth` | `4.5` | overall front-to-back depth in meters (> 0) |
 | `-foam-amount amount` | `0.7` | splash mist and foam amount (0..1) |
 | `-foam-color color` | `#e6f2f8` | aerated splash foam and mist color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `6` | overall waterfall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss-color color` | `#3f6b3a` | moss, snow, or arcane rune trim color in #RRGGBB hex |
@@ -16607,6 +17356,7 @@ kiln gen mesh waterfountain [flags]
 | --- | --- | --- |
 | `-depth meters` |  | target depth in meters (0 uses style default; range \[0.2, 4.0\]) |
 | `-dogbowl` | `true` | include lower cast-iron pet drinking bowl on park style |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target height in meters (0 uses style default; range \[0.2, 3.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16627,6 +17377,7 @@ kiln gen mesh waterheater [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth meters` |  | target overall depth in meters (0 = style default, otherwise 0.20..6.00) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height meters` |  | target overall height in meters (0 = style default, otherwise 0.20..6.00) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing pilot flame, firebox glow, or digital temperature readout |
@@ -16648,6 +17399,7 @@ kiln gen mesh watermill [flags]
 | --- | --- | --- |
 | `-finish finish` |  | material finish palette override: medieval, stone, frontier, japanese, or mossy (empty uses style default) |
 | `-flume` | `true` | include elevated wooden water flume chute |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-sacks` | `true` | include stacked grain/flour sacks and millstone by entrance |
@@ -16668,6 +17420,7 @@ kiln gen mesh watertower [flags]
 | --- | --- | --- |
 | `-bands bands` |  | tension hoop, seam ring, or stringcourse bands (0 uses style default, 0..24) |
 | `-beacon-color color` |  | emissive aviation warning beacon or lantern color in #RRGGBB hex (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include access ladder and safety cage/brackets |
 | `-legs legs` |  | support legs, buttresses, or pedestal flutes (0 uses style default, 3..16) |
@@ -16696,6 +17449,7 @@ kiln gen mesh waterwheel [flags]
 | `-angle angle` |  | wheel rotation angle in degrees around the Z axle |
 | `-buckets buckets` | `16` | number of buckets or paddles around the rim (8..32) |
 | `-flume` |  | add overhead wooden/iron water flume chute with glossy flowing water stream |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color color` |  | forged/cast iron base color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
@@ -16718,6 +17472,7 @@ kiln gen mesh weapon [flags]
 | `-emissive-color #rrggbb` | `#44ccff` | emissive crystal material base sRGB #rrggbb color |
 | `-grip-color #rrggbb` | `#4a2e1b` | grip and leather material base sRGB #rrggbb color |
 | `-guard-color #rrggbb` | `#c49a45` | guard and trim material base sRGB #rrggbb color |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metal-color #rrggbb` | `#b8c0c8` | metal material base sRGB #rrggbb color |
 | `-o .glb` |  | output .glb file (required for single-weapon export) |
@@ -16738,6 +17493,7 @@ kiln gen mesh weaponlocker [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.62` | cabinet depth in meters (0.38..1.60) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2.05` | cabinet height in meters (1.20..3.20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing internal rack LEDs and keypad status indicators |
@@ -16760,6 +17516,7 @@ kiln gen mesh weather [flags]
 | `-color #rrggbb` |  | sRGB tint color #rrggbb (defaults per type) |
 | `-density multiplier` | `1` | density multiplier (> 0) |
 | `-emissive multiplier` |  | emissive intensity multiplier (>= 0, defaults per type) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` |  | weather volume height in metres (defaults per type) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -16782,6 +17539,7 @@ kiln gen mesh weatherstation [flags]
 | --- | --- | --- |
 | `-beacon` | `true` | include emissive status beacon and telemetry indicator LEDs |
 | `-depth metres` |  | overall station footprint depth in metres (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-heading degrees` | `35` | wind vane and sensor head azimuth in degrees |
 | `-height metres` |  | total station mast height in metres (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -16802,6 +17560,7 @@ kiln gen mesh weathervane [flags]
 | --- | --- | --- |
 | `-cardinals` | `true` | include N/E/S/W compass crossbars |
 | `-finish finish` |  | metal finish: copper, verdigris, iron, brass, or steel (style default if omitted) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-heading degrees` |  | wind pointer azimuth in degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16820,6 +17579,7 @@ kiln gen mesh weightbench [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall bench or cage depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall upright or frame height in meters (0 uses style default) |
 | `-incline incline` |  | backrest incline angle in degrees (0..75; defaults to 35 for incline style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -16841,6 +17601,7 @@ kiln gen mesh welder [flags]
 | --- | --- | --- |
 | `-cables` | `true` | include coiled torch, hose, and ground clamp cables |
 | `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per style) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart height in metres (0 uses the style default; range \[0.65, 2.0\]) |
 | `-helmet` | `true` | include a welding hood/helmet resting on the unit |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -16864,6 +17625,7 @@ kiln gen mesh well [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bucket` | `true` | include crank/pulley, hanging rope, and suspended bucket or clay jar |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.75` | outer wellhead radius in meters (0.25..5.0) |
@@ -16888,6 +17650,7 @@ kiln gen mesh wellhead [flags]
 | --- | --- | --- |
 | `-cage` | `true` | include protective crash cage, service stairs, or shaft grate |
 | `-depth depth` | `2.6` | overall footprint depth in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16906,6 +17669,7 @@ kiln gen mesh wheelbarrow [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` |  | tray finish color: blue, red, yellow, wood, or rusted (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-load load` |  | tray load fill: none, dirt, bricks, ore, logs, or concrete (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
@@ -16926,6 +17690,7 @@ kiln gen mesh wheelchair [flags]
 | --- | --- | --- |
 | `-finish finish` |  | frame material finish: chrome, black, wood, rusted, or scifi (empty uses style default) |
 | `-footrests` | `true` | include hinged front footrest plates |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
@@ -16944,6 +17709,7 @@ kiln gen mesh whiteboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | frame finish: aluminum, oak, black, cork, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers` | `true` | include tray markers, chalk, styluses, and eraser |
 | `-notes notes` | `6` | number of sticky notes or pinned clue cards (0..16) |
@@ -16966,6 +17732,7 @@ kiln gen mesh windmill [flags]
 | `-angle degrees` | `15` | initial rotor rotation angle in degrees |
 | `-blade-length metres` | `4.2` | sail or blade radius from hub in metres (> 0, \< height) |
 | `-blades int` |  | number of sails or blades (0 = style default: 4 dutch/stone/mediterranean, 12 farm, 3 turbine) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height metres` | `8` | tower height to rotor hub in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -16989,6 +17756,7 @@ kiln gen mesh window [flags]
 | `-frame-color color` | `#5a4432` | frame material color in #RRGGBB hex |
 | `-glass` | `true` | include translucent glass submesh |
 | `-glass-color color` | `#99cce6` | glass material color in #RRGGBB hex |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `1.2` | window height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -17011,6 +17779,7 @@ kiln gen mesh windturbine [flags]
 | `-beacon` | `true` | include emissive red aviation warning light on nacelle |
 | `-blades blades` | `3` | number of rotor blades (2..6) |
 | `-finish finish` |  | surface finish: white, offshore, weathered, galvanized, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
@@ -17028,6 +17797,7 @@ kiln gen mesh winepress [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | target overall depth along Z in meters (0 = style default; 0.4..8.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | target overall height along Y in meters (0 = style default; 0.4..8.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -17051,6 +17821,7 @@ kiln gen mesh winerack [flags]
 | `-fill bottles` | `0.85` | fraction of slots stocked with wine bottles (0.2..1.0) |
 | `-finish finish` |  | frame finish: oak, walnut, iron, steel, or weathered (empty uses style default) |
 | `-glasses` | `true` | include stemmed wine glasses where supported |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-rows tiers` | `4` | number of bottle tiers (2..6) |
@@ -17069,6 +17840,7 @@ kiln gen mesh wizarddesk [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall desk depth in meters (0 = style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | desktop working height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow |
@@ -17089,6 +17861,7 @@ kiln gen mesh woodstove [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` |  | overall stove depth in meters (0 uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall stove height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate firebox with glowing embers and flames |
@@ -17108,6 +17881,7 @@ kiln gen mesh workbench [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-finish finish` |  | material finish: garage, oak, industrial, weathered, or scifi (empty uses style default) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pegboard` | `true` | include vertical tool pegboard, hutch, or gantry with overhead light |
@@ -17130,6 +17904,7 @@ kiln gen mesh wrestling [flags]
 | `-chairs chairs` |  | number of ringside folding chairs (0..16; indie defaults to 6 if unset); for -style pro, cage, hex, indie, ramp, or mat |
 | `-deck-height height` | `1` | elevated ring deck height above Y=0 in meters (0.2..3.0); for -style pro, cage, hex, indie, ramp, or mat |
 | `-depth depth` |  | ring platform depth in meters (0 uses style default); for -style broadcast-pro, boxing or lucha |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall corner post height in meters (0 uses style default); for -style broadcast-pro, boxing or lucha |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate LED corner ring posts and apron broadcast strips; for -style broadcast-pro, boxing or lucha |
@@ -17154,6 +17929,7 @@ kiln gen mesh xray [flags]
 | --- | --- | --- |
 | `-films film` | `2` | number of radiograph film sheets on lightbox (1..4) |
 | `-finish finish` | `clinical` | surface finish palette: clinical, gray, chrome, airport, or weathered |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing lightbox, collimator lamp, and monitor screens |
 | `-o file` |  | output GLB file (required) |
@@ -17171,6 +17947,7 @@ kiln gen mesh xrayscanner [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall scanner height in meters along Y (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall scanner length in meters along X (0 uses style default) |
@@ -17198,6 +17975,7 @@ kiln gen mesh yacht [flags]
 | `-decks decks` |  | number of superstructure decks (1..5; 0 uses style default); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-depth meters` | `28` | overall yacht length along Z in meters (10.0..110.0); for -style helipad-superyacht, express or explorer |
 | `-glass-color color` |  | cabin window and windscreen color in #RRGGBB hex (empty uses style default); for -style superyacht, sport, sailing, runabout, or catamaran |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | hull and cabin height in meters (0 uses style default); for -style helipad-superyacht, express or explorer: overall yacht height from keel to masthead in meters (3.5..32.0), default 10.5 |
 | `-hull-color color` |  | sculpted hull color in #RRGGBB hex (empty uses style default); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -17225,6 +18003,7 @@ kiln gen mesh yurt [flags]
 | `-banners` | `true` | include flanking banner poles or decorative entrance pennants |
 | `-chimney` | `true` | include protruding stovepipe chimney and rain cap |
 | `-depth depth` | `5.4` | footprint depth along Z in meters (> 0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `3.4` | overall roof height along +Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -17246,6 +18025,7 @@ kiln gen mesh zamboni [flags]
 | --- | --- | --- |
 | `-depth depth` |  | overall resurfacer depth in meters (0 uses style default) |
 | `-dump fraction` |  | front snow-hopper dump tilt fraction in \[0, 1\] |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` |  | overall resurfacer height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights, work lamps, and amber rotating warning beacon |
@@ -17267,6 +18047,7 @@ kiln gen mesh zeppelin [flags]
 | `-engines nacelles` | `4` | number of outboard or underslung engine nacelles (0..8) |
 | `-fin-span fin span` | `6.4` | tail stabilizer fin span in meters (> 0) |
 | `-gondola-color #RRGGBB` |  | optional gondola or superstructure #RRGGBB hex color override |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-hull-color #RRGGBB` |  | optional dirigible envelope #RRGGBB hex color override |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `48` | overall airship length in meters (> 0) |
@@ -17292,6 +18073,7 @@ kiln gen mesh zeppelinhangar [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `72` | overall hangar bay depth in meters (24.0..260.0) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `26` | overall hangar arch or ridge height in meters (10.0..80.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing rooftop aviation warning beacons and warm interior bay lights |

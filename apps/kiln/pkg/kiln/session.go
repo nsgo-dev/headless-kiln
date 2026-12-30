@@ -112,7 +112,7 @@ type SessionOptions struct {
 	Width, Height int
 	// Transparent leaves background pixels (sky and clear color) at alpha 0 while preserving sky IBL lighting on surfaces.
 	Transparent bool
-	// MSAA is the multisample count: 0 follows the scene's environment.antialiasing (falling back to 1 when required by SSR/DOF/volumes), or explicitly 1 or 4.
+	// MSAA is the multisample count: 0 follows the scene's environment.antialiasing, or takes 4 for a model file on its own (falling back to 1 when required by SSR/DOF/volumes), or explicitly 1 or 4.
 	MSAA int
 	// SS is the integer supersampling factor in 1..3 (0 means 1).
 	SS int
