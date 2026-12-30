@@ -14,9 +14,9 @@ const (
 	// hardEdgeDeg is the angle in degrees from which an edge counts as hard in SharpEdges, and softEdgeDeg the least angle at each side of a bevel.
 	hardEdgeDeg = 60
 	softEdgeDeg = 20
-	// sharpEdgesMin is how many hard edges a model has, and sharpEdgesShare the share of their length left without a bevel, before SharpEdgesFinding speaks: a crate has 12, a wedge or a tile fewer.
+	// sharpEdgesMin is how many hard edges a model has, and sharpEdgesShare the share of their length left without a bevel, before SharpEdgesFinding speaks: a crate has 12, a wedge or a tile fewer, and the crests of a thread, which no one bevels, are half of a finished bolt's.
 	sharpEdgesMin   = 12
-	sharpEdgesShare = 0.5
+	sharpEdgesShare = 0.6
 )
 
 // SharpEdges measures the hard edges of a model's rigid parts: how many of them have no bevel, and the share of the length of all hard edges that is theirs, a bevel counting as the hard edge it replaced. Parts with a normal map are left out, since the map can round their edges.
