@@ -224,6 +224,8 @@ const (
 	CodeExportAnimDropped       = "export-anim-dropped"
 	// kiln boolean of a base, or kiln destruct of a prop, with surfaces that enclose nothing
 	CodeBooleanSurfaceDropped = "boolean-surface-dropped"
+	// kiln boolean of models whose overlapping parts could not be joined
+	CodeBooleanPartsOverlap = "boolean-parts-overlap"
 	// kiln destruct of a prop whose overlapping parts could not be fractured as one solid
 	CodeDestructPartsOverlap = "destruct-parts-overlap"
 	// kiln chip found no edge to chip

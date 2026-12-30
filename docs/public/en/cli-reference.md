@@ -4767,7 +4767,7 @@ kiln boolean [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
 | `-op operation` | `difference` | boolean operation: difference (or subtract), union or intersect |
 | `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
-| `-repair` | `true` | weld, orient and close an input that is not watertight, and take one whose parts touch or overlap, such as the planks of a crate, apart into its closed shells to compute them one by one; a surface without volume that meets the cutter is left out |
+| `-repair` | `true` | weld, orient and close an input that is not watertight, and take one whose parts touch or overlap, such as the planks of a crate, apart into its closed shells, join those that overlap and compute them one by one; a surface without volume that meets the cutter is left out |
 | `-rot rx,ry,rz` |  | cutter Euler rotation rx,ry,rz in degrees before applying the boolean |
 | `-scale sx,sy,sz` |  | cutter scale sx,sy,sz or uniform float s before applying the boolean |
 | `-uv-scale units/metre` | `1` | world-scale triplanar UV tiling factor in units/metre for -auto-uv |
