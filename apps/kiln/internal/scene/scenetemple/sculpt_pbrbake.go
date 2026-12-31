@@ -130,6 +130,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		if needBlend {
 			w = make([]float64, len(f.Prims))
 		}
+		var under []float64
+		if shader != nil {
+			under = make([]float64, len(f.Prims))
+		}
 		var lastColorKey [4]int64
 		var cKeep *scenesculpt.SculptKeep
 
@@ -176,7 +180,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 
 			if shader != nil {
 				curv := evalSculptCurvature(&s, hit, finest)
-				if st, ok := shader.Shade(w, hit, normal, ao, curv); ok {
+				ground := w
+				if shader.Tinted(w) {
+					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
+					ground = under
+					f.SurfaceField(tag).BlendOf(cKeep, sp[0], sp[1], sp[2], 0, ground, nil, scenesculpt.BlendGround)
+				}
+				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv); ok {
+					_, _, aoDark, curvRough = f.BlendPBR(ground)
 					if normals != nil {
 						normals.Put(x, y, &t, st.Normal)
 					}

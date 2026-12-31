@@ -691,7 +691,12 @@ const (
 	BlendColour BlendMode = iota
 	BlendBones
 	BlendShape
+	// BlendGround is BlendColour without the paints that only tint (CompiledPrim.Tints): the materials under them.
+	BlendGround
 )
+
+// Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
+func (mode BlendMode) Colour() bool { return mode == BlendColour || mode == BlendGround }
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
 func (mode BlendMode) Contributes(cp *CompiledPrim) bool {
@@ -700,6 +705,8 @@ func (mode BlendMode) Contributes(cp *CompiledPrim) bool {
 		return cp.Weighs
 	case BlendShape:
 		return cp.Op != "paint"
+	case BlendGround:
+		return cp.Paints && !cp.Tints
 	}
 	return cp.Paints
 }

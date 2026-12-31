@@ -469,7 +469,7 @@ primitives:
 	}
 	if msg := compileSculptErr(t, `version: 1
 mirror: x
-bones: [{name: a, head: [0.1, 0, 0], tail: [0.1, 1, 0]}]
+bones: [{name: a, head: [0.3, 0, 0], tail: [0.3, 1, 0]}]
 primitives:
   - {shape: tube, bones: [[0, a]], points: [{pos: [0.1, 0, 0], radius: 0.01}, {pos: [0.1, 1, 0], radius: 0.01}]}
 `); !strings.Contains(msg, "mirror") {

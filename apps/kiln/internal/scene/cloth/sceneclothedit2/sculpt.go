@@ -1147,7 +1147,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.Op == "union" || contributes(cp) {
 					band := cp.Cb
-					if mode != scenesculpt.BlendColour {
+					if !mode.Colour() {
 						band = k
 					}
 					if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), cp.Op != "union"); own != 0 {
@@ -1193,7 +1193,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		k := f.joinK(cp, d, x, y, z)
 		if contributes(cp) {
 			band := cp.Cb
-			if mode != scenesculpt.BlendColour {
+			if !mode.Colour() {
 				band = k
 			}
 			if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), isMax); own != 0 {
@@ -1224,9 +1224,9 @@ func (f *SculptField) joinGroup(g *scenesculpt.CompiledGroup, d, gd float64, top
 	}
 	own := 0.0
 	// A group holds no paint, so in the shape fold it always takes its share.
-	if (mode == scenesculpt.BlendBones && g.Weighs) || (mode == scenesculpt.BlendColour && g.Paints) || mode == scenesculpt.BlendShape {
+	if (mode == scenesculpt.BlendBones && g.Weighs) || (mode.Colour() && g.Paints) || mode == scenesculpt.BlendShape {
 		band := g.Cb
-		if mode != scenesculpt.BlendColour {
+		if !mode.Colour() {
 			band = g.K
 		}
 		b := gd
