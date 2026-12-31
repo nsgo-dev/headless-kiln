@@ -212,6 +212,11 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				defer hw.Close()
 			}
 			c.PinDevice(info)
+			c.DeviceChanged = func(info rendercore.DeviceInfo) {
+				doc.DeviceDoc = clicore.DeviceDocOf(info)
+				doc.DenoiseDevice = c.DenoiseDevice
+				a.WarnDevice(info)
+			}
 			closeDenoiser, err := climesh.OpenDenoiser(c, o.Denoises())
 			if err != nil {
 				return err

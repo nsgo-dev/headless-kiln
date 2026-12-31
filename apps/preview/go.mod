@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0
 	github.com/nsgo-dev/nsgo v0.8.1-nightly.20261230.0.20261230035149-7e18f7db37d7
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261230155151-9a44ee7d6917
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261231083858-b5e69d051ea0
 )
 
 require (
@@ -15,6 +15,7 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/gdamore/tcell/v3 v3.6.0 // indirect
+	github.com/gen2brain/gav1d v0.4.1 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/hschendel/stl v1.0.5 // indirect
@@ -25,6 +26,8 @@ require (
 	github.com/mewkiz/flac v1.0.14 // indirect
 	github.com/mewkiz/pkg v0.0.0-20250417130911-3f050ff8c56d // indirect
 	github.com/mewpkg/term v0.0.0-20241026122259-37a80af23985 // indirect
+	github.com/mrjoshuak/go-jpeg2000 v1.5.6 // indirect
+	github.com/mrjoshuak/go-openexr v1.4.38 // indirect
 	github.com/thesyncim/gopus v0.2.11 // indirect
 	github.com/udhos/gwob v1.1.0 // indirect
 	github.com/zalando/go-keyring v0.2.9 // indirect

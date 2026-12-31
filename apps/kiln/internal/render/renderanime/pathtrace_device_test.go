@@ -7,70 +7,56 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// TestPathTraceGPUMatchesCPU renders the basic scene with the path tracer on the CPU, with the hardware GPU's fragment-shader traversal and, where the GPU has ray queries, with its RayQuery traversal: the GPU images may differ from the CPU one by noise, not by light, so their means agree over the frame and over every block of it.
+// TestPathTraceGPUMatchesCPU renders the basic scene with the path tracer on the CPU and with whole paths on the hardware GPU, which draws its own random samples: the images may differ by noise, not by light, so their means agree over the frame and over every block of it.
 func TestPathTraceGPUMatchesCPU(t *testing.T) {
 	requireHardwareGPU(t)
 	b := loadBasic(t)
-	const w, h = 64, 36
+	const w, h, samples = 64, 36, 256
 	cam, ok := b.ActiveCamera(float32(w) / h)
 	if !ok {
 		t.Fatal("basic scene has no camera")
 	}
-	render := func(t *testing.T, hw bool, rayQuery bool) *lightbake.CameraImage {
+	dev, info, err := rendercore.OpenPathTracer(rendercore.DeviceGPU)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dev == nil {
+		t.Skipf("no GPU path tracer: %s", info.Fallback)
+	}
+	defer dev.Close()
+	render := func(hw *gpu.HardwareRenderer) *lightbake.CameraImage {
 		t.Helper()
-		opts := lightbake.CameraRenderOptions{Width: w, Height: h, Samples: 64, Bounces: 2, Seed: 1}
-		if hw {
-			open := rendercore.OpenPathDevice
-			if rayQuery {
-				open = rendercore.OpenRayQueryDevice
-			}
-			dev, _, err := open(rendercore.DeviceGPU)
-			if err != nil {
-				t.Skipf("no GPU path tracer: %v", err)
-			}
-			defer dev.Close()
-			opts.Hardware, opts.HardwareRayQuery = dev, rayQuery
-			opts.HardwareShadows, opts.HardwareShading = !rayQuery, !rayQuery
-		}
-		ci, err := lightbake.RenderCamera(b, cam, opts)
+		ci, err := lightbake.RenderCamera(b, cam, lightbake.CameraRenderOptions{Width: w, Height: h, Samples: samples, Bounces: 2, Seed: 1, Hardware: hw, HardwareRayQuery: hw != nil, HardwareWholePaths: hw != nil})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if hw && ci.HardwareReadbacks == 0 {
-			t.Fatal("the GPU traced no ray batch")
-		}
 		return ci
 	}
-	cpu := render(t, false, false)
-	for _, tc := range []struct {
-		name     string
-		rayQuery bool
-	}{{"fragment", false}, {"rayquery", true}} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := render(t, true, tc.rayQuery)
-			// The GPU draws the CPU's samples, so only its float32 hits and half-float lighting move the means, by hundredths of a percent on an Apple M4 Pro; the bounds leave room for other GPUs and drivers.
-			const bw, bh = 16, 12
-			worst := 0.0
-			for by := 0; by < h; by += bh {
-				for bx := 0; bx < w; bx += bw {
-					want, have := pathBlockMean(cpu, bx, by, bw, bh), pathBlockMean(got, bx, by, bw, bh)
-					d := pathMeanDiff(want, have)
-					worst = max(worst, d)
-					if d > 0.08 {
-						t.Errorf("block at %d,%d: mean %v on the GPU, %v on the CPU (%.1f%% apart)", bx, by, have, want, 100*d)
-					}
-				}
-			}
-			want, have := pathBlockMean(cpu, 0, 0, w, h), pathBlockMean(got, 0, 0, w, h)
-			d := pathMeanDiff(want, have)
-			if d > 0.02 {
-				t.Errorf("frame mean %v on the GPU, %v on the CPU (%.1f%% apart)", have, want, 100*d)
-			}
-			t.Logf("frame means %.2f%% apart, blocks at most %.2f%%", 100*d, 100*worst)
-		})
+	cpu, got := render(nil), render(dev)
+	if got.FallbackReason != "" || got.HardwareReadbacks == 0 {
+		t.Fatalf("the GPU traced nothing: %q", got.FallbackReason)
 	}
+	const bw, bh = 16, 12
+	worst := 0.0
+	for by := 0; by < h; by += bh {
+		for bx := 0; bx < w; bx += bw {
+			want, have := pathBlockMean(cpu, bx, by, bw, bh), pathBlockMean(got, bx, by, bw, bh)
+			d := pathMeanDiff(want, have)
+			worst = max(worst, d)
+			if d > 0.08 {
+				t.Errorf("block at %d,%d: mean %v on the GPU, %v on the CPU (%.1f%% apart)", bx, by, have, want, 100*d)
+			}
+		}
+	}
+	want, have := pathBlockMean(cpu, 0, 0, w, h), pathBlockMean(got, 0, 0, w, h)
+	d := pathMeanDiff(want, have)
+	if d > 0.02 {
+		t.Errorf("frame mean %v on the GPU, %v on the CPU (%.1f%% apart)", have, want, 100*d)
+	}
+	t.Logf("frame means %.2f%% apart, blocks at most %.2f%%", 100*d, 100*worst)
 }
 
 // pathBlockMean is the mean linear radiance of the w x h block of ci at x, y.

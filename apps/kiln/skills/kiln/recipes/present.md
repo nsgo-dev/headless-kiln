@@ -13,7 +13,7 @@ kiln render shot.scene.yaml -orbit 30,12,2.6 -look-at 0,.5,0 -size 800x700 -o tr
 kiln render shot.scene.yaml -orbit 30,12,2.6 -look-at 0,.5,0 -size 800x700 -renderer pathtrace -spp 32 -denoise -device auto -o shot.png
 ```
 
-In `shot.scene.yaml` set `model` and its scale: 1 divided by the longest side in metres, so that it fits the lights; do not scale the lights. Aim `-look-at` at half the scaled height: these numbers suit a standing thing; a low wide one needs about `-orbit 30,20,2 -look-at 0,.3,0`. Find angle and distance with `try.png`, a second each; its grey, blotchy ground goes away in the path-traced picture, which takes 15 to 60 seconds at this size and minutes at twice the size or `-spp`, so make it once. The backdrop's colour is `paper` in `backdrop.cad.yaml`.
+In `shot.scene.yaml` set `model` and its scale: 1 divided by the longest side in metres, so that it fits the lights; do not scale the lights. Aim `-look-at` at half the scaled height: these numbers suit a standing thing; a low wide one needs about `-orbit 30,20,2 -look-at 0,.3,0`. Find angle and distance with `try.png`, a second each; its grey, blotchy ground goes away in the path-traced picture, which takes 3 to 10 seconds on a GPU with ray queries, where `-spp 256` costs 5 more and removes the last blotches. On the CPU (`-json` says `"device": "cpu"`) it takes 15 to 60 seconds, and minutes at twice the size or `-spp`, so make it once. The backdrop's colour is `paper` in `backdrop.cad.yaml`.
 
 **A rigged character** would stand there in its rest pose. Take a calm moment of a clip first, such as a step of the walk, and set `pose.glb` as the `model`:
 

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -162,7 +163,7 @@ func TestCallHints(t *testing.T) {
 		want string
 	}{
 		{[]string{"ok.sculpt.yaml"}, "build it first with kiln sculpt ok.sculpt.yaml -o ok.glb, then run kiln probe ok.glb\n"},
-		{[]string{"gone.glb"}, "there is out/gone.glb\n"},
+		{[]string{"gone.glb"}, "there is " + filepath.Join("out", "gone.glb") + "\n"},
 		{[]string{"ok.glb", "-output", "b.glb"}, "did you mean -o?\n"},
 		{[]string{"ok.glb", "-samples", "4"}, "did you mean -spp?\n"},
 		{[]string{"ok.glb", "-format", "fbx"}, "the ending of -o chooses the format, such as -o model.fbx\n"},

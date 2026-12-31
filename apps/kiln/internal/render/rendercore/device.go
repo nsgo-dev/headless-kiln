@@ -153,15 +153,29 @@ func OpenPathDevice(request string) (*gpu.HardwareRenderer, DeviceInfo, error) {
 	return hw, DeviceInfo{Requested: request, Device: DeviceGPU, Backend: string(a.API), Adapter: a.Description}, nil
 }
 
-// PathTracerOnCPU is the DeviceInfo.Fallback of a path-traced render that -device auto keeps on the cpu.
-const PathTracerOnCPU = "-device auto path-traces on the cpu, which is faster: on the GPU, NSGo Game's path tracer still shades every ray on one CPU core and waits for the GPU after each batch of 4096 rays; pass -device gpu to trace on it anyway"
-
-// OpenPathTracer opens the device a path-traced shot renders on. -device auto renders it on the CPU: every GPU traversal of NSGo Game's camera path tracer, its fragment-shader BVH and its native ray queries alike, shades each ray on one host goroutine and waits on the GPU for every batch of 4096 rays (lightbake/rayquery.go renderCameraRayQuery, lightbake/camera_gpu.go renderHardware), which made it 1.3 to 15 times slower than the CPU's parallel tracer on an Apple M4 Pro. -device gpu still traces on the GPU, through the fragment-shader traversal, which beat the ray queries on every scene measured.
+// OpenPathTracer opens the device a path-traced shot renders on: a hardware GPU with ray queries, on which NSGo Game traces whole camera paths in a compute shader (lightbake.CameraRenderOptions.HardwareWholePaths). A GPU without them can only intersect rays for a CPU that shades every one, which is slower than the CPU alone, so the shot then renders on the CPU and DeviceInfo.Fallback says why. gpu fails with ErrNoHardwareGPU only where there is no GPU at all.
 func OpenPathTracer(request string) (*gpu.HardwareRenderer, DeviceInfo, error) {
-	if request == DeviceAuto {
-		return nil, CPUDeviceInfo(request, PathTracerOnCPU), nil
+	if request == DeviceCPU || request == "" {
+		return nil, CPUDeviceInfo(request, ""), nil
 	}
-	return OpenPathDevice(request)
+	hw, err := NewComputeRenderer()
+	if err != nil {
+		if request == DeviceGPU {
+			return nil, DeviceInfo{}, fmt.Errorf("%w: %v", ErrNoHardwareGPU, err)
+		}
+		return nil, CPUDeviceInfo(request, err.Error()), nil
+	}
+	if !PathRayQuery(hw) {
+		hw.Close()
+		return nil, CPUDeviceInfo(request, "the hardware GPU has no ray queries, which path tracing on it needs"), nil
+	}
+	a := hw.Device().Adapter()
+	return hw, DeviceInfo{Requested: request, Device: DeviceGPU, Backend: string(a.API), Adapter: a.Description}, nil
+}
+
+// PathTracerFallback is the DeviceInfo of a path-traced render that OpenPathTracer's GPU left to the CPU, for the reason lightbake.CameraImage.FallbackReason gives.
+func PathTracerFallback(request, reason string) DeviceInfo {
+	return CPUDeviceInfo(request, "the GPU path tracer left this scene to the CPU: "+reason)
 }
 
 // PathRayQuery reports whether hw traverses rays through native ray queries (BLAS/TLAS and a compute shader) as well as in the fragment shader.

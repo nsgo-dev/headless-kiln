@@ -1,14 +1,13 @@
 # Rendering and determinism
 
-Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device. Offline path tracing (`-renderer pathtrace`) uses NSGo Game's `lightbake.RenderCameraImage`, shading on the CPU with optional GPU ray traversal. `rendercore.OpenPathTracer` keeps `-device auto` path tracing on the CPU, because NSGo Game's GPU traversal, fragment-shader and ray query alike, shades each ray on one host goroutine and waits for the GPU after every batch of 4096 rays, which is slower than its parallel CPU tracer; `-device gpu` uses the fragment-shader traversal, the faster of the two. The path tracer's `-denoise` runs its À-Trous levels and its regression's fits and averages as compute shaders (`renderlookdev.DenoiseGPU`) under `-device gpu` or `auto`, on the path tracer's GPU or one opened for the denoiser alone; firefly clamping, the noise estimates and the median guide stay on the CPU, so the GPU result follows `-device cpu`'s within float32 rounding.
+Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device. Offline path tracing (`-renderer pathtrace`) uses NSGo Game's `lightbake.RenderCamera`, on the CPU or on a GPU with ray queries, where one compute shader traces whole paths. The path tracer's `-denoise` runs its À-Trous levels and its regression's fits and averages as compute shaders (`renderlookdev.DenoiseGPU`) under `-device gpu` or `auto`, on the path tracer's GPU or one opened for the denoiser alone; firefly clamping, the noise estimates and the median guide stay on the CPU, so the GPU result follows `-device cpu`'s within float32 rounding.
 
-The GPU path tracer must reproduce the CPU's decisions exactly, so it never consumes a random sample the CPU would not:
+A path-traced frame is traced and shaded either all on the GPU or all on the CPU:
 
-- It batches light samples per surface hit and resolves pending visibility before sampling another area light.
-- Cutout, alpha and blended casters travel with the BVH within a fixed buffer budget, so the shader decides transparency as the CPU does.
-- Hits it cannot decide (unsupported masks, ambiguous coverage, saturated half floats) retry on the CPU and are left out of `gpuLightSamples`.
-- The host advances the random stream for a normal-mapped microsurface walk only when the GPU reports that a visible light used it.
-- The original device request controls shadows even when an automatic batch pins its first job to hardware.
+- `rendercore.OpenPathTracer` opens `NewComputeRenderer`'s device for `-device auto` and `gpu`. Where it has no ray queries both trace on the CPU and say why; only a machine with no GPU at all fails `gpu`.
+- `CameraRenderOptions.HardwareWholePaths` keeps a scene the shader cannot draw off the device. NSGo Game's other paths trace on the GPU and shade on the CPU, with a round trip per bounce, and took longer than the CPU alone on the scene measured.
+- `CameraImage.FallbackReason` names the first thing the shader lacks. `Common.PathFallback` records it and leaves the rest of the run on the CPU, so a clip changes device at most once and its manifest gives the reason.
+- The shader draws its own random numbers, so GPU pixels differ from the CPU's while their mean and noise agree. `TestPathTraceGPUMatchesCPU` holds the means together, and pixel goldens stay on `cpu`.
 
 `-caustics` has NSGo Game build its photon map on the CPU before tracing, seeded from `-seed` in a fixed chunk order, so the map does not depend on the worker count and `cpu` frames stay bit-exact.
 
@@ -21,11 +20,11 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
   - `cmd/kiln`, `internal/render`'s tests and library programs that want the GPU blank-import it; `pkg/kiln` does not, so importing the library never links a GPU.
   - `kiln-preview` needs none, since its NSGo window links a backend and its software renderer pins `cpu`.
   - `internal/cli`'s tests link none, and their `TestMain` stops if one gets linked, because tests that leave `-device` at `auto` rely on running without a GPU.
-  - `OpenRayQueryDevice` alone opens `rendercore.NewComputeRenderer`: Vulkan on Windows and Linux, where `NewHardwareRenderer`'s device has no ray queries. That device draws nothing, so the fragment-shader ray traversals need `NewHardwareRenderer`; so do kiln's compute solvers, since `liquidsim`'s dam break sloshes on far longer on Vulkan than on the CPU or OpenGL.
+  - `OpenRayQueryDevice` and `OpenPathTracer` open `rendercore.NewComputeRenderer`: Vulkan on Windows and Linux, where `NewHardwareRenderer`'s device has no ray queries. That device draws nothing, so the fragment-shader ray traversals need `NewHardwareRenderer`; so do kiln's compute solvers, since `liquidsim`'s dam break sloshes on far longer on Vulkan than on the CPU or OpenGL.
   - Hardware render tests skip when the constructor fails, and tests replace both constructors to simulate a machine without a GPU.
 - With no hardware GPU, `gpu` fails with `render.ErrNoHardwareGPU` and `auto` falls back to the software GPU, recording why in `DeviceInfo.Fallback`.
   - Both fall back for what the hardware renderer cannot draw: frames over its texture limit, missing MSAA, depth or float targets, and the shading modes kiln draws with its own CPU rasterizers.
-  - The CLI records `-fast`, path tracing and 2D scenes as CPU renders.
+  - The CLI records `-fast` and 2D scenes as CPU renders, and path tracing as the device that traced it.
 - The hardware surface is single-sampled, so a multisampled direct frame renders into an offscreen target with a resolve texture for readback.
 - One run never mixes devices: the CLI pins the device the first session chose, every replica and later `batch` job opens on it, and a session that opened elsewhere fails the run.
   - On the GPU, `frames` and `sprite` default to one replica and motion-blur sub-frames stay serial: replicas would queue on one GPU and still hold a whole scene each.
@@ -33,7 +32,7 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 
 ## Bake devices
 
-`bakemaps -device` (default `cpu`, as for other commands whose output ships as a game asset) traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenRayQueryDevice`, or through `OpenPathDevice` as path tracing does where there are no ray queries.
+`bakemaps -device` (default `cpu`, as for other commands whose output ships as a game asset) traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenRayQueryDevice`, or through `OpenPathDevice` where there are no ray queries.
 
 - One texel's code runs on the CPU either way: its queries go through a `bakeTracer`, which on `cpu` traverses the float64 BVH directly, so `cpu` maps stay bit-exact.
 - On the GPU, a fragment shader traverses a float32 copy of the BVH, one ray per fragment, with slack on boxes, ray intervals and barycentrics. Positions and ray origins are stored relative to the BVH's centre, so float32 error scales with the mesh's size rather than its distance from the origin. It returns only the triangle it picks.

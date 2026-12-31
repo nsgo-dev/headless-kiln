@@ -43,6 +43,9 @@ func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.C
 	if err != nil {
 		return nil, nil, err
 	}
+	if white.FallbackReason != "" {
+		black.FallbackReason = white.FallbackReason
+	}
 	black.HardwareReadbacks += white.HardwareReadbacks
 	black.HardwareLightSamples += white.HardwareLightSamples
 	alpha := image.NewAlpha(image.Rect(0, 0, black.Width, black.Height))

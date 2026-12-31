@@ -86,6 +86,8 @@ type Common struct {
 	Device     string `json:"-" yaml:"-" xml:"-"`
 	Pinned     *rendercore.DeviceInfo
 	PathDevice *gpu.HardwareRenderer `json:"-" yaml:"-" xml:"-"`
+	// DeviceChanged hears when a path-traced run leaves the GPU for the CPU (see PathFallback).
+	DeviceChanged func(rendercore.DeviceInfo) `json:"-" yaml:"-" xml:"-"`
 	// Denoiser runs -denoise on the hardware GPU, nil on the CPU; DenoiseDevice is where -denoise runs, cpu or gpu, empty without -denoise (see climesh.OpenDenoiser).
 	Denoiser      *renderlookdev.DenoiseGPU `json:"-" yaml:"-" xml:"-"`
 	DenoiseDevice string                    `json:"-" yaml:"-" xml:"-"`

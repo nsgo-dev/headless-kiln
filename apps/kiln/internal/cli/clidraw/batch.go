@@ -672,6 +672,10 @@ func runBatchJob(
 			runDevice.PinDevice(info)
 			a.WarnDevice(info)
 		}
+		c.DeviceChanged = func(changed rendercore.DeviceInfo) {
+			info = changed
+			a.WarnDevice(changed)
+		}
 	} else {
 		sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(o.SessionOptions(c), in.Clip))
 		if err != nil {

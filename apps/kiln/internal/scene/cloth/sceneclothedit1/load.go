@@ -192,6 +192,7 @@ func (s *Scene) load(o scenecore2.LoadOptions) ([]diag.Diagnostic, error) {
 	if o.SkipAutoLightmaps {
 		buildOpts.ScenePath = ""
 	}
+	s.ownModelVertices(built)
 	for attempt := 1; ; attempt++ {
 		if o.Context != nil {
 			if err := o.Context.Err(); err != nil {
