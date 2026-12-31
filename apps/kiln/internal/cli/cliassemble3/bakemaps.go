@@ -31,7 +31,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneprojectbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
@@ -410,11 +409,11 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		} else if selfBake {
 			lowSc = highSc
 			if unwrapUV {
-				if _, err := scenemeshops.ApplyMeshModifiers(lowSc.Built, scenemesh.MeshProcessOptions{
-					UnwrapUV:        true,
-					UnwrapAtlasSize: texSize,
-					UnwrapAtlasMax:  max(texSize, 2048),
-				}); err != nil {
+				// The bake reads the maps of the source through the UVs it has, so the mesh that gets new ones is another copy.
+				if lowSc, _, _, err = clibakemaps.LoadBakeInput(inPath); err != nil {
+					return err
+				}
+				if packedSize, err = clibakemaps.UnwrapLow(lowSc.Built, highSc.Built, texSize, margin, setMode != ""); err != nil {
 					return err
 				}
 			}
@@ -429,11 +428,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 			if unwrapUV {
-				if _, err := scenemeshops.ApplyMeshModifiers(lowSc.Built, scenemesh.MeshProcessOptions{
-					UnwrapUV:        true,
-					UnwrapAtlasSize: texSize,
-					UnwrapAtlasMax:  max(texSize, 2048),
-				}); err != nil {
+				if packedSize, err = clibakemaps.UnwrapLow(lowSc.Built, highSc.Built, texSize, margin, setMode != ""); err != nil {
 					return err
 				}
 			}
@@ -633,7 +628,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.IDMode = string(idMode)
 		}
 		if len(bakeRes.Sets) == 0 && bakeRes.Covered > 0 && doc.UVCoverage < clibakemaps.MinBakeUVCoverage {
-			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.LowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.LowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize, unwrapUV))
 		}
 		if bakeRes.Covered > 0 && doc.RayHitRate < clibakemaps.MinBakeHitRate {
 			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.RaysMissed(doc.RayHitRate, doc.Misses, lowPath))
@@ -675,7 +670,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.SetMode = string(setMode)
 			for _, s := range bakeRes.Sets {
 				if s.Covered > 0 && s.UVCoverage < clibakemaps.MinBakeUVCoverage {
-					d := clibakemaps.LowUVCoverage(s.UVCoverage, lowPath, s.Size, 0)
+					d := clibakemaps.LowUVCoverage(s.UVCoverage, lowPath, s.Size, 0, unwrapUV)
 					d.Message = "texture set " + s.Name + ": " + d.Message
 					doc.Diagnostics = append(doc.Diagnostics, d)
 				}

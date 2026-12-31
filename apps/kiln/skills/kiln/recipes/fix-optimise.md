@@ -29,10 +29,12 @@ kiln render d.glb -orbit 40,15 -size 700x550 -o high.png && kiln render game.glb
 1. `pivot`: leave out the flag you do not need. Units: `mm-to-m`, `in-to-m`, `ft-to-m`; size simply wrong: `-fit-height 1.8` or `-fit-size 0.3`; facing away: `-rotate-y 180`; lying on its side: `-rotate 90,0,0`. The origin goes to the middle of the bottom; `-origin center` or `keep` otherwise. Rigged models keep skin and clips.
 2. `meshclean -all`: welds, drops doubled faces, fills holes, turns faces outward. Its line must say `boundary n->0, non-manifold n->0`. Raise `-max-hole-edges` for bigger holes; add `-fill-holes=false` when the openings are meant (a cup is fine, a cut-off bust, cloth and hair cards are not).
 3. `split`: drops loose crumbs under 200 triangles. Look at what it leaves out (drop the `tail`) when the model has small real parts such as eyes or buttons. `-largest-only` keeps a single shell.
-4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or for hard edges. Not `kiln mesh -smooth`, which opens the seams of a textured model again.
-5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). Its warning about low UV coverage is normal; with sharp detail to keep, take `-size 4096`. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
+4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or for hard edges.
+5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). With sharp detail to keep take `-size 4096`. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
 
 Look at `high.png` and `low.png` together: same outline, same colours, no dark blotches, and turn to where the holes were.
+
+**Only a repair asked for**: steps 2 and 3 on the file, which keep its triangles, with `-hard-angle 180` on a rounded thing for smooth shading everywhere; no `remesh`, which moves every vertex.
 
 **A textured scan with holes**: the patches show stray bits of the texture. Bake from a copy whose holes stay open onto a new closed skin; the patches then take the colour around them:
 
@@ -64,7 +66,7 @@ kiln mesh in.glb -target-tris 15000 -o small.glb          # keeps UVs, textures,
 kiln lodgen small.glb -ratios 1,0.5,0.25 -o lods.glb       # -out-dir lods for one file a level
 ```
 
-Do this instead of `meshdecimate`, which misses the target on models with many UV seams. A face is kept finer with `-protect character` (stands along Y) or `-protect 0,1.5,0.1,0.2` (x,y,z,radius). Triangles that keep a good silhouette: prop 1,000 to 5,000, character 10,000 to 30,000, hero 60,000 and up.
+A face is kept finer with `-protect character` (stands along Y) or `-protect 0,1.5,0.1,0.2` (x,y,z,radius). Triangles that keep a good silhouette: prop 1,000 to 5,000, character 10,000 to 30,000, hero 60,000 and up.
 
 Levels of a model of many parts, such as a hydrant or a machine, lose whole sides and rings, never single bolts. Check them: `kiln lodgen small.glb -ratios 1,0.5,0.25 -out-dir lods && kiln meshlodcheck lods/*.glb` fails a level that lost a part, folded or tore, and says which.
 
@@ -84,13 +86,11 @@ Limits of `kiln check -budget`; errors must go, warnings are advice:
 Also `vr` (web with 4 draw calls), `console`, `hero` (250,000). Texture memory counts uncompressed: one 1024 map is 5.3 MB, one 2048 map 21 MB. This takes a 60,000 triangle character with 10 materials to mobile with its painted face and clips intact:
 
 ```sh
-kiln mesh in.glb -target-tris 15000 -o small.glb
-kiln atlas small.glb -size 1024 -keep-skins -mode rebake -o one.glb && kiln meshclean one.glb -o one.glb
-kiln budgetfit one.glb -profile mobile -o fit
-kiln check -budget mobile fit/one.mobile.glb | cut -c1-300
+kiln budgetfit in.glb -profile mobile -o fit
+kiln check -budget mobile fit/in.mobile.glb | cut -c1-300
 ```
 
-The order matters. `budgetfit` alone, or `atlas` without `-mode rebake`, gives every material an equal tile and turns faces and prints to mush. Only the file too big: `kiln glbopt small.glb -max-texture 1024 -texture-format auto -o light.glb`.
+It decimates, then bakes the materials into one atlas by the surface each covers. `atlas` alone needs `-mode rebake` for that: without it every material gets an equal tile, which turns faces and prints to mush. Only the file too big: `kiln glbopt small.glb -max-texture 1024 -texture-format auto -o light.glb`.
 
 Slivers, ACMR, a few zero-area UV triangles and fewer than ten non-manifold edges left by decimation: ignore, and say so.
 

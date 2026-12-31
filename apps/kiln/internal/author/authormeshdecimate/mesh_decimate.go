@@ -470,7 +470,11 @@ func DecimateMeshGLB(inPath, outPath string, opts MeshDecimateOptions) (MeshDeci
 		modelAnims = append(modelAnims, mc.Animation)
 	}
 
-	rep, err := DecimateMeshBuilt(sc.Built, opts)
+	decimate := DecimateMeshBuilt
+	if mdcmPainted(sc.Built, opts) {
+		decimate = mdcmDecimatePainted
+	}
+	rep, err := decimate(sc.Built, opts)
 	if err != nil {
 		return MeshDecimateReport{}, err
 	}

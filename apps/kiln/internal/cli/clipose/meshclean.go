@@ -225,6 +225,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return err
 			}
 			doc.Repair = &r
+			doc.Diagnostics = append(doc.Diagnostics, openEdgesLeft(r, fillHoles || all, out)...)
 			rep.VerticesAfter += r.After.Vertices - r.Before.Vertices
 			rep.TrianglesAfter += r.After.Triangles - r.Before.Triangles
 			rep.VerticesWelded += r.WeldedVertices
@@ -301,4 +302,28 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// openEdgesLeft says why a repair that fills holes, whose result goes to out, left edges open, and how to close them.
+func openEdgesLeft(r authormeshchair.SeamRepairReport, fillHoles bool, out string) []diag.Diagnostic {
+	if !fillHoles || r.After.BoundaryEdges == 0 {
+		return nil
+	}
+	var why, fix []string
+	if n := r.LargestSkipped; n > 0 {
+		why = append(why, fmt.Sprintf("a hole of %d edges is larger than -max-hole-edges", n))
+		fix = append(fix, fmt.Sprintf("-max-hole-edges %d", n))
+	} else if n := r.HolesSkipped; n > 0 {
+		why = append(why, fmt.Sprintf("%d cracks have no area to fill", n))
+		fix = append(fix, "a larger -weld-tol")
+	}
+	if n := r.Sheets; n > 0 {
+		why = append(why, fmt.Sprintf("%d open sheets or loose crumbs keep their outline", n))
+		fix = append(fix, fmt.Sprintf("kiln split %s -min-tris 200 -o clean.glb, which drops crumbs", out))
+	}
+	if why == nil {
+		return nil
+	}
+	return []diag.Diagnostic{{Severity: diag.Info, Stage: diag.StageMesh, Code: diag.CodeMeshcleanOpen, File: out,
+		Message: fmt.Sprintf("%d edges are still open: %s", r.After.BoundaryEdges, strings.Join(why, ", and ")), Fix: strings.Join(fix, "; ")}}
 }

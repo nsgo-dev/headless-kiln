@@ -69,6 +69,10 @@ type MeshProcessOptions struct {
 	NormalizeSize float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
 	// JoinParts decimates the parts of each drawable as one mesh, keeping the borders between them (decimateJoined), so parts split from one surface, as kiln mesh -toon splits a character, share the budget as that surface would and still meet; TargetTriangles then budgets all the visible geometry, shared among the drawables by their triangles.
 	JoinParts bool
+	// JoinMeeting decimates the parts of a drawable that meet along a border, as those of a sculpt split by material do, as the one surface they are (DecimateMeeting), each group to the triangles its parts would keep, so the model stays closed. JoinParts goes before it.
+	JoinMeeting bool
+	// LockBorder keeps the vertices of open borders where they are.
+	LockBorder bool
 	// NormalizeHeight, when > 0, uniformly scales the model so its Y extent, a standing figure's height, is this many metres, however far arms, a prop or a skirt reach sideways; it excludes NormalizeSize.
 	NormalizeHeight float32
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
@@ -91,6 +95,8 @@ type MeshProcessOptions struct {
 	UnwrapUnfold bool
 	// UnwrapAllowTextured lets UnwrapUV generate initial UVs for parts that have no UVs yet even when their material already carries tileable procedural textures (such as synthesized CAD material textures).
 	UnwrapAllowTextured bool
+	// UnwrapReplaceTextures lets UnwrapUV replace UVs a material samples texture maps through, for a caller that is about to replace the maps too, as a bake is.
+	UnwrapReplaceTextures bool
 }
 
 // SplitAtDecimation parts o into the modifiers that run before its decimation and the rest, the decimation included.
@@ -300,7 +306,7 @@ func CheckMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
 			}
-			if opts.UnwrapUV && opts.UVProject == nil && materialHasTextureMap(p.Material) && (!opts.UnwrapAllowTextured || len(p.Mesh.UVs) > 0) {
+			if opts.UnwrapUV && opts.UVProject == nil && !opts.UnwrapReplaceTextures && materialHasTextureMap(p.Material) && (!opts.UnwrapAllowTextured || len(p.Mesh.UVs) > 0) {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
 			}
 		}

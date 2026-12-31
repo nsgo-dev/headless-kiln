@@ -410,11 +410,7 @@ func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decim
 		atlasSize = 1024
 	}
 	curTris := len(merged.Indices) / 3
-	procOpts := scenemesh.MeshProcessOptions{
-		UnwrapUV:        true,
-		UnwrapAtlasSize: atlasSize,
-		UnwrapAtlasMax:  max(atlasSize, 2048),
-	}
+	procOpts := scenemesh.MeshProcessOptions{}
 	if targetTris > 0 && targetTris < curTris {
 		procOpts.TargetTriangles = targetTris
 	} else if decimateRatio > 0 && decimateRatio < 1 {
@@ -422,6 +418,9 @@ func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decim
 	}
 	rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, procOpts, protect)
 	if err != nil {
+		return nil, rep, fmt.Errorf("auto low-poly: %w", err)
+	}
+	if rep.UVAtlasSize, err = UnwrapForBake(b, high, atlasSize, 0); err != nil {
 		return nil, rep, fmt.Errorf("auto low-poly: %w", err)
 	}
 	// Keep MeshIDs 0-based (0..N-1) and b.Meshes in sync for render.NewSession.
@@ -812,6 +811,9 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 	cageOffset := opts.CageOffset
 	if cageOffset <= 0 {
 		cageOffset = 0.02 * diagLen
+		if cageData == nil {
+			cageOffset = min(cageOffset, bakeCageReach(high, low, diagLen))
+		}
 	}
 	maxRayDistExplicit := opts.MaxRayDist > 0
 	maxRayDist := opts.MaxRayDist

@@ -450,3 +450,46 @@ func TestSeamWeldSnapsUVSeams(t *testing.T) {
 		t.Errorf("positions %v, %d open edges; want the crack closed and 4 open edges", out.Positions, rep.After.BoundaryEdges)
 	}
 }
+
+// The pole of a noisy ball whose triangles each have a tip of their own, at different heights of one line, is a loop without area: it closes into a point, and no crumb or vertex is left.
+func TestRepairPinchesTornPole(t *testing.T) {
+	const around, rings = 24, 12
+	at := func(i, j int) math3d.Vec3 {
+		a, b := 2*math.Pi*float64(i%around)/around, math.Pi*float64(j)/rings
+		r := 1.0
+		if j == 0 || j == rings {
+			r += 0.01 * math.Sin(float64(7*(i%around)+j))
+			return math3d.Vec3{Y: float32(r * math.Cos(b))}
+		}
+		return math3d.Vec3{X: float32(math.Sin(b) * math.Cos(a)), Y: float32(math.Cos(b)), Z: float32(math.Sin(b) * math.Sin(a))}
+	}
+	var m render3d.Mesh
+	for j := range rings {
+		for i := range around {
+			a, b, c, d := at(i, j), at(i+1, j), at(i+1, j+1), at(i, j+1)
+			m.Positions = append(m.Positions, a, b, c, a, c, d)
+		}
+	}
+	for i := range m.Positions {
+		m.Indices = append(m.Indices, uint32(i))
+	}
+	m.Normals = make([]math3d.Vec3, len(m.Positions))
+	out, rep, err := RepairMeshSeams(m, authormeshchair.SeamRepairOptions{Weld: true, WeldEpsilon: -1, Clean: true, CleanAreaEps: math.SmallestNonzeroFloat64, FillHoles: true, MaxHoleEdges: 64, RecalcNormals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Before.BoundaryEdges < 2*around || rep.After.BoundaryEdges != 0 || rep.After.NonManifoldEdges != 0 || rep.HolesSkipped != 0 {
+		t.Fatalf("poles stay torn: %+v", rep)
+	}
+	if want := 2 * around * (rings - 1); rep.After.Triangles != want || rep.After.Vertices != around*(rings-1)+2 {
+		t.Fatalf("got %d triangles and %d vertices, want %d and %d: %+v", rep.After.Triangles, rep.After.Vertices, want, around*(rings-1)+2, rep)
+	}
+	if rep.FlippedFaces != 0 && rep.FlippedFaces != rep.After.Triangles {
+		t.Fatalf("%d of %d faces flipped", rep.FlippedFaces, rep.After.Triangles)
+	}
+	for _, p := range out.Positions {
+		if r := p.Len(); r < 0.985 || r > 1.015 {
+			t.Fatalf("a vertex left the ball: %v", p)
+		}
+	}
+}

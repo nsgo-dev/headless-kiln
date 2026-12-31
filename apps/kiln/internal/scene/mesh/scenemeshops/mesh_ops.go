@@ -183,6 +183,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 			Ratio:           opts.DecimateRatio,
 			TargetTriangles: opts.TargetTriangles,
 			MaxError:        opts.MaxError,
+			LockBorder:      opts.LockBorder,
 		}
 		dec := &scenemesh.DecimationReport{}
 		dec.SourceTriangles, _ = countGeo()
@@ -225,11 +226,21 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				}
 				continue
 			}
+			joined, err := decimateMeeting(ctx, d, opts, sopts, mm, label)
+			if err != nil {
+				return rep, err
+			}
 			for pi := range d.Parts {
 				if err := ctx.Err(); err != nil {
 					return rep, err
 				}
 				p := &d.Parts[pi]
+				if target, ok := joined[pi]; ok {
+					if joinedBudget == nil {
+						dec.TargetTriangles += target
+					}
+					continue
+				}
 				sopts := sopts
 				if opts.PartTargets != nil {
 					n := partTriangles(p)
@@ -496,6 +507,42 @@ func decimatePart(d *scenemodel.Drawable, pi int, opts scenemesh.MeshProcessOpti
 		}
 	}
 	return sm, vc, skin, nil
+}
+
+// decimateMeeting decimates, with opts.JoinMeeting, each group of d's parts that are pieces of one surface to the triangles its parts would keep under opts and sopts one by one, and returns those triangles of each part it took.
+func decimateMeeting(ctx context.Context, d *scenemodel.Drawable, opts scenemesh.MeshProcessOptions, sopts render3d.SimplifyOptions, mm *scenemesh.MeshMutator, label string) (map[int]int, error) {
+	if !opts.JoinMeeting || opts.JoinParts || opts.Simplify != nil {
+		return nil, nil
+	}
+	taken := map[int]int{}
+	for _, group := range scenemesh.MeetingGroups(d) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		have, keep := 0, 0
+		for _, pi := range group {
+			p := &d.Parts[pi]
+			n := partTriangles(p)
+			t := n
+			if opts.PartTargets == nil {
+				t = decimationTarget(p.Mesh, sopts)
+			} else if share, ok := opts.PartTargets[p]; ok {
+				t = min(max(share, 1), n)
+			}
+			taken[pi] = t
+			have += n
+			keep += t
+		}
+		if keep >= have {
+			continue
+		}
+		one := sopts
+		one.Ratio, one.TargetTriangles = 0, keep
+		if err := scenemesh.DecimateMeeting(d, group, one, opts.FreeSeams, mm, label); err != nil {
+			return nil, fmt.Errorf("%s decimate: %w", d.Object, err)
+		}
+	}
+	return taken, nil
 }
 
 // partTriangles counts the triangles of p.

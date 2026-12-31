@@ -35,6 +35,9 @@ func GlbImageRoles(doc map[string]json.RawMessage, n int) []string {
 	return roles
 }
 
+// ColorImageRole reports whether role, one GlbImageRoles gives, is that of an image whose colours are seen as they are.
+func ColorImageRole(role string) bool { return role == "baseColor" || role == "emissive" }
+
 // GLBImageSRGB reports for each image whether it holds color, and so is encoded with the sRGB transfer function: an image a color slot samples (base color, emissive, and the *ColorTexture maps of material extensions such as sheen and specular), or one no data slot samples, as NSGo Game's model packer decides.
 func GLBImageSRGB(doc map[string]json.RawMessage, n int) []bool {
 	out := make([]bool, n)

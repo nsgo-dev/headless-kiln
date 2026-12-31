@@ -194,15 +194,19 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 			bnd := img.Bounds()
 			j.from = [2]int{bnd.Dx(), bnd.Dy()}
 			w, h := j.from[0], j.from[1]
-			if opts.MaxSize > 0 && max(w, h) > opts.MaxSize {
-				s := float64(opts.MaxSize) / float64(max(w, h))
+			limit := opts.MaxSize
+			if d := opts.MaxSizeData; d > 0 && (limit == 0 || d < limit) && !scenecore6.ColorImageRole(j.role) {
+				limit = d
+			}
+			if limit > 0 && max(w, h) > limit {
+				s := float64(limit) / float64(max(w, h))
 				w, h = max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s)))
 			}
 			if opts.PowerOfTwo {
 				w, h = floorPowerOfTwo(w), floorPowerOfTwo(h)
 			}
 			if toKTX2 {
-				w, h = scenecore2.MultipleOf4(w, opts.MaxSize), scenecore2.MultipleOf4(h, opts.MaxSize)
+				w, h = scenecore2.MultipleOf4(w, limit), scenecore2.MultipleOf4(h, limit)
 			}
 			j.to = [2]int{w, h}
 			// keep writes each image in its own format; only an explicit jpeg falls back to PNG for normal maps and images with alpha.
@@ -214,7 +218,7 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 				}
 			} else if format == scenecore2.TextureFormatAuto {
 				format = scenecore2.TextureFormatPNG
-				if (j.role == "baseColor" || j.role == "emissive") && scenecore2.OpaqueImage(img) {
+				if scenecore6.ColorImageRole(j.role) && scenecore2.OpaqueImage(img) {
 					format = scenecore2.TextureFormatJPEG
 				}
 			} else if format == scenecore2.TextureFormatJPEG && (j.role == "normal" || !scenecore2.OpaqueImage(img)) {

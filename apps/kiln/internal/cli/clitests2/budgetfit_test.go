@@ -283,7 +283,7 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 		t.Fatalf("unexpected result: %+v", doc)
 	}
 	mobile, desktop := doc.Profiles[0], doc.Profiles[1]
-	order := []string{cliuv.BfStepMerge, cliuv.BfStepAtlas, cliuv.BfStepTextures, cliuv.BfStepInfluences, cliuv.BfStepBones, cliuv.BfStepMorphs, cliuv.BfStepDecimate}
+	order := []string{cliuv.BfStepMerge, cliuv.BfStepDecimate, cliuv.BfStepAtlas, cliuv.BfStepTextures, cliuv.BfStepInfluences, cliuv.BfStepBones, cliuv.BfStepMorphs}
 
 	steps := budgetFitStepNames(mobile)
 	t.Logf("mobile steps: %v", steps)
@@ -293,11 +293,11 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 	if mobile.Passes != 1 {
 		t.Errorf("mobile took %d passes, want 1", mobile.Passes)
 	}
-	// The atlas is drawn at mobile's largest texture size, so it also brings the textures within budget, and the reload keeps each vertex's four strongest influences.
-	if want := []string{cliuv.BfStepAtlas, cliuv.BfStepBones, cliuv.BfStepDecimate}; !slices.Equal(steps, want) {
+	// The triangles go before the atlas, whose bake then paints over what the decimation moved. The atlas is drawn at mobile's largest texture size, so it also brings the textures within budget, and the reload keeps each vertex's four strongest influences.
+	if want := []string{cliuv.BfStepDecimate, cliuv.BfStepAtlas, cliuv.BfStepBones}; !slices.Equal(steps, want) {
 		t.Fatalf("mobile steps = %v, want %v", steps, want)
 	}
-	if a := mobile.Steps[0].After; a.DrawCalls > 8 || a.Materials > 8 || a.MaxTextureDim > 1024 || a.MaxInfluences > 4 {
+	if a := mobile.Steps[1].After; a.DrawCalls > 8 || a.Materials > 8 || a.MaxTextureDim > 1024 || a.MaxInfluences > 4 {
 		t.Errorf("after the atlas: %+v", a)
 	}
 	for i := 1; i < len(steps); i++ {
@@ -310,8 +310,8 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 			t.Errorf("step %s does not say what it was for or did: %+v", s.Step, s)
 		}
 	}
-	if last := mobile.Steps[len(mobile.Steps)-1]; last.Before.Triangles <= 15000 || last.After.Triangles > 15000 {
-		t.Errorf("decimation went %d -> %d triangles, want from over 15000 to within", last.Before.Triangles, last.After.Triangles)
+	if first := mobile.Steps[0]; first.Before.Triangles <= 15000 || first.After.Triangles > 15000 {
+		t.Errorf("decimation went %d -> %d triangles, want from over 15000 to within", first.Before.Triangles, first.After.Triangles)
 	}
 	audit, err := authorglb.AuditGLBBudget(mobile.File, authorglb.GLBBudgetOptions{Profile: authorglb.GLBBudgetProfileMobile})
 	if err != nil {
@@ -370,8 +370,8 @@ func TestBudgetFitHeavyAsset(t *testing.T) {
 	}
 }
 
-// writeTexturedCubeGLB writes one cube whose material samples a size x size texture.
-func writeTexturedCubeGLB(t *testing.T, path string, size int) {
+// writeTexturedCubeGLB writes one cube whose material, changed by edit, samples a size x size texture.
+func writeTexturedCubeGLB(t *testing.T, path string, size int, edit ...func(m *scenemodel.Material)) {
 	t.Helper()
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("crate")
@@ -392,12 +392,44 @@ func writeTexturedCubeGLB(t *testing.T, path string, size int) {
 		Meshes:    1,
 		Materials: 1,
 	}
+	for _, e := range edit {
+		e(&b.Drawables[0].Parts[0].Material)
+	}
 	data, _, err := sceneexportglb.ExportGLB(b, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestBudgetFitShrinksDataMapsFirst fits a crate with a colour and a normal map of one size to a VRAM budget both exceed together: the normal map alone gives way.
+func TestBudgetFitShrinksDataMapsFirst(t *testing.T) {
+	dir := t.TempDir()
+	in, budget := filepath.Join(dir, "crate.glb"), filepath.Join(dir, "budget.yaml")
+	writeTexturedCubeGLB(t, in, 512, func(m *scenemodel.Material) {
+		normals := image.NewNRGBA(image.Rect(0, 0, 512, 512))
+		for i := range 512 * 512 {
+			copy(normals.Pix[4*i:], []uint8{128, uint8(120 + i%16), 255, 255})
+		}
+		m.NormalTexture, m.NormalScale = &scenemodel.Texture{Name: "normal.png", Image: normals}, 1
+	})
+	if err := os.WriteFile(budget, []byte("small:\n  maxVramMB: 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc := runBudgetFit(t, clicore.ExitOK, in, "-profile", "small", "-budget-file", budget, "-out-dir", dir)
+	imgs, err := authorglb.GLBImages(clitest1.MustRead(t, doc.Profiles[0].File))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sizes []int
+	for _, im := range imgs {
+		sizes = append(sizes, im.Width)
+	}
+	slices.Sort(sizes)
+	if want := []int{256, 512}; !slices.Equal(sizes, want) {
+		t.Errorf("images of %v pixels, want the normal map at 256 and the colour map still at 512", sizes)
 	}
 }
 

@@ -981,6 +981,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			FreeSeams:       freeSeams,
 			KeepHidden:      keepHidden,
 			JoinParts:       toon,
+			JoinMeeting:     true,
 			Share:           scenemeshops.ShareByError(nil),
 			Organic:         orgOpts,
 			Modifiers:       modOpts,

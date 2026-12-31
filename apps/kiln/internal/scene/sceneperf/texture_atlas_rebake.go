@@ -11,11 +11,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetextureatlas"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -147,11 +144,10 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 		})
 	}
 
-	if _, err := scenemeshops.ApplyMeshModifiers(b, scenemesh.MeshProcessOptions{UnwrapUV: true}); err != nil {
+	if fits, err := sceneassembly.UnwrapForBake(b, src, size, opts.Margin); err != nil {
 		return res, fmt.Errorf("atlas: %w", err)
-	}
-	if _, err := sceneuvpack.PackBuiltUVs(b, "", sceneuvpack.UVPackOptions{Size: size, Margin: max(opts.Margin, 2)}); err != nil {
-		return res, fmt.Errorf("atlas: %w", err)
+	} else if fits > size {
+		return res, fmt.Errorf("atlas: the UV charts of the model do not fit a %dx%d atlas, pass -size %d", size, size, fits)
 	}
 
 	// The source and target are the same surface, so a short cage reaches it without crossing a neighbouring part, and AO rays shorter than their own offset leave the material's occlusion alone.
