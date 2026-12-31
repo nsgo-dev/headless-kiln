@@ -87,6 +87,8 @@ type LODGenOptions struct {
 	MinTriangles int
 	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as a simplifier that locks open borders.
 	Simplify func(m render3d.Mesh, opts render3d.SimplifyOptions) (render3d.Mesh, error)
+	// KeepHidden keeps the separate shells nothing outside the model sees, which the decimated levels leave out.
+	KeepHidden bool
 }
 
 // LODGenLevelReport holds geometry, GPU cache, surface deviation and screen-size transition metrics for one LOD level.
@@ -110,6 +112,8 @@ type LODGenLevelReport struct {
 	PixelLimited        bool             `json:"pixelLimited,omitempty"`
 	// ThinParts are the parts that lose most of their thickness at the level, the worst first, once MeasureLODThinning has run.
 	ThinParts []LODThinPart `json:"thinParts,omitempty"`
+	// Shells counts the separate shells the level leaves out, when any are.
+	Shells *ShellReport `json:"shells,omitempty"`
 	// Billboard names the card layout (cross, tri or quad) of a far level drawn as a billboard card in place of geometry (LODGenChain.AppendCard).
 	Billboard string `json:"billboard,omitempty"`
 	// Joints counts the joints the level's skins bind and DroppedJoints names those it drops, once ApplyBoneLOD has run.
@@ -123,6 +127,16 @@ type LODGenLevelReport struct {
 	TextureBytes int64        `json:"textureBytes"`
 	AtlasSize    int          `json:"atlasSize,omitempty"`
 	File         string       `json:"file,omitempty"`
+}
+
+// ShellReport counts the separate shells a decimation left out.
+type ShellReport struct {
+	// Hidden shells are those nothing outside the model sees, with HiddenTriangles triangles, and Dropped those smaller than the error the level is drawn with.
+	Hidden          int `json:"hidden,omitempty"`
+	HiddenTriangles int `json:"hiddenTriangles,omitempty"`
+	Dropped         int `json:"dropped,omitempty"`
+	// Seen are the triangles of the source at rest that are not hidden, set when some are.
+	Seen [][3][3]float64 `json:"-"`
 }
 
 // LODThinPart is a part that loses most of its thickness at a LOD level: its object, its material's name, and the share of its surface where less than half of the thickness is left.

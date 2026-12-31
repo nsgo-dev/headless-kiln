@@ -151,7 +151,27 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 	}
 
 	// 1c. QEM-decimate each visible part to the requested budget.
-	if opts.PartTargets != nil || opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
+	if opts.PartMeshes != nil {
+		dec := &scenemesh.DecimationReport{TargetTriangles: opts.PartMeshTarget}
+		dec.SourceTriangles, _ = countGeo()
+		for _, d := range b.Drawables {
+			if d == nil {
+				continue
+			}
+			for pi := range d.Parts {
+				if m, ok := opts.PartMeshes[&d.Parts[pi]]; ok {
+					if err := mm.Set(d, pi, m.Mesh, m.VertexColors, m.Skin, "-decimate"); err != nil {
+						return rep, err
+					}
+				}
+			}
+		}
+		dec.Triangles, _ = countGeo()
+		if dec.SourceTriangles > 0 {
+			dec.RatioReached = scenecore3.Round4Topo(float64(dec.Triangles) / float64(dec.SourceTriangles))
+		}
+		rep.Decimation = dec
+	} else if opts.PartTargets != nil || opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
 		if err := ctx.Err(); err != nil {
 			return rep, err
 		}

@@ -265,6 +265,10 @@ func (m *LodMeasure) Level(b *scenemodel.Built, lv *clicore.LodLevelResult) erro
 		m.diags = append(m.diags, *d)
 	}
 	if lv.Ratio < 1 {
+		m.src.Seen = nil
+		if lv.Shells != nil {
+			m.src.Seen = lv.Shells.Seen
+		}
 		dev := roundDeviation(m.src.Deviation(b, math3d.Mat4Identity()))
 		lv.Deviation = &dev
 	}
@@ -288,6 +292,21 @@ func (m *LodMeasure) InternalWrite(levels int) (string, error) {
 		return "", nil
 	}
 	return m.path, m.report.InternalWrite(m.path, levels)
+}
+
+// ShellText is the text report of the separate shells a level leaves out.
+func ShellText(r *scenelod.ShellReport) string {
+	var out []string
+	if r != nil && r.Hidden > 0 {
+		out = append(out, fmt.Sprintf("%d hidden", r.Hidden))
+	}
+	if r != nil && r.Dropped > 0 {
+		out = append(out, fmt.Sprintf("%d tiny", r.Dropped))
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return ", left out " + strings.Join(out, " and ") + " shells"
 }
 
 // roundDeviation rounds d to tenths of a millimetre and hundredths of a percent, as the JSON reports it.
@@ -322,6 +341,9 @@ func DecimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, pr
 	}
 	rep.BeforeTriangles, rep.BeforeVertices = preRep.BeforeTriangles, preRep.BeforeVertices
 	rep.Repair, rep.Cleanup = preRep.Repair, preRep.Cleanup
+	if d := rep.Decimation; d != nil && d.Shells != nil {
+		src.Seen = d.Shells.Seen
+	}
 	dev := roundDeviation(src.Deviation(b, rep.Transform))
 	doc.Deviation = &dev
 	if rpt == nil {

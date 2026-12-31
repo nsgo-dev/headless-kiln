@@ -52,7 +52,22 @@ type lodSharePart struct {
 func ShareByError(whole map[*scenemodel.Drawable]bool) *scenemesh.TriangleShare {
 	var shares *lodShares
 	var measured bool
-	return &scenemesh.TriangleShare{Whole: whole, Targets: func(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions, budget int) (map[*scenemodel.Part]int, error) {
+	var plan *shellPlan
+	var planned bool
+	return &scenemesh.TriangleShare{Whole: whole, Redraw: func(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions, budget int) (map[*scenemodel.Part]scenemesh.PartMesh, *scenelod.ShellReport, error) {
+		if !planned {
+			_, diag := scenelod.BoundingSphereMetrics(scenemesh.CaptureSurface(b).Tris)
+			var err error
+			if plan, err = newShellPlan(ctx, b, opts, diag, whole); err != nil {
+				return nil, nil, err
+			}
+			planned = true
+		}
+		if plan == nil {
+			return nil, nil, nil
+		}
+		return plan.level(ctx, budget)
+	}, Targets: func(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshProcessOptions, budget int) (map[*scenemodel.Part]int, error) {
 		if !measured {
 			_, diag := scenelod.BoundingSphereMetrics(scenemesh.CaptureSurface(b).Tris)
 			shares, measured = newLODShares(b, opts, diag, whole), true

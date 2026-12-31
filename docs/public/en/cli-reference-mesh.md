@@ -43,6 +43,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.a
 | `-hair-parts image` |  | with -face-parts, replace the model's hair with the parts design's, from the concept's front view and this back view image: anime clumps swept over the face's head template, one per tip along the views' hair, over a darker cap, with a cel hair material, the hairpin the front view wears, and a spring chain Hair\<n>\_0 to \_2 down each clump with colliders fitted to the head, neck and shoulders, written as the VRMC\_springBone setup; needs a rig without hair chains (kiln rig -chains skirt) |
 | `-jpeg-quality quality` | `90` | quality (1-100) of the textures written as JPEG |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-hidden` |  | keep the separate shells nothing outside the model sees, such as washers under bolt heads, which -decimate, -target-tris and the coarser -lods leave out; a scene whose camera goes inside may need them |
 | `-keep-seams` |  | with a .glb -lods chain, keep every level's UV seams even when they hold a level well past its target; without it, such a level is decimated across them as -free-seams does, and the level's freeSeams in the JSON says so |
 | `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-lattice file` |  | apply a 3D FFD lattice grid from YAML file (dims, interp: linear\|bernstein, points or sparse offsets) mapped onto the mesh's world bounds |
@@ -316,7 +317,7 @@ kiln meshdirtskirt [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln meshdecimate
 
-Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model cut into many UV charts, or to keep a face finer, use kiln mesh -target-tris with -free-seams or -protect.
+Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model of many pieces, such as one with bolts and pipes, use kiln lodgen or kiln mesh -target-tris, which also take one cut into many UV charts (-free-seams) or a face to keep finer (-protect).
 
 ```sh
 kiln meshdecimate [flags] <input.glb|.gltf|.obj|.stl>
@@ -554,6 +555,7 @@ kiln meshlodcheck [flags] <lod0.glb|.gltf|.obj|.stl> <lod1> [lod2 ...]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-look` | `true` | compare every LOD's picture with LOD0's from ten sides, and fail one with small parts gone, folded faces, spikes, holes, or an outline or shading too far off for its triangle count |
 | `-max-bounds-drift ratio` |  | fail if any LOD's normalized AABB corner drift exceeds this ratio (0 disables) |
 | `-max-error-pct percent` |  | fail if any LOD's max symmetric surface error exceeds this percent of LOD0 bbox diagonal (0 disables) |
 | `-require-monotonic` | `true` | fail if any LOD has >= triangles than the previous LOD |

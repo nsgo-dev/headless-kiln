@@ -441,7 +441,7 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 				verts += len(p.Mesh.Positions)
 			}
 		}
-		_, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, 0, false, false, protect, false, tris, verts, nil)
+		_, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, 0, false, false, protect, false, false, tris, verts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

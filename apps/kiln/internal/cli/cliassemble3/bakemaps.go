@@ -697,7 +697,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
-			coarse, stats, restoreBase, err := climesh.DecimateLODLevels(lowSc.Built, lodRatios, 0, 0, false, false, nil, false, bakeRes.LowTriangles, clibakemaps.CountVisibleVertices(lowSc.Built), nil)
+			coarse, stats, restoreBase, err := climesh.DecimateLODLevels(lowSc.Built, lodRatios, 0, 0, false, false, nil, false, false, bakeRes.LowTriangles, clibakemaps.CountVisibleVertices(lowSc.Built), nil)
 			if err != nil {
 				restoreBase()
 				return err

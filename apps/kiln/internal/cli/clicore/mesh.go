@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
@@ -28,6 +29,8 @@ type LodLevelResult struct {
 	Target int `json:"target,omitempty"`
 	// Deviation is how far the level lies from the model it was decimated from.
 	Deviation *scenemesh.Deviation `json:"deviation,omitempty"`
+	// Shells counts the separate shells the level leaves out, when any are.
+	Shells *scenelod.ShellReport `json:"shells,omitempty"`
 	// FreeSeams says the level was decimated across the UV seams and its texture coordinates projected back from the source, as -free-seams does, which kiln does by itself for a level that holding the seams kept well past its target.
 	FreeSeams bool `json:"freeSeams,omitempty"`
 }

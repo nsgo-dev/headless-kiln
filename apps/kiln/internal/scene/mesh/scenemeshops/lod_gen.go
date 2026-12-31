@@ -77,9 +77,16 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 	levels := make([]scenelod.LODGenLevel, len(ratios))
 	reports := make([]scenelod.LODGenLevelReport, len(ratios))
 
-	process := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify}
+	process := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, KeepHidden: opts.KeepHidden}
 	_, sourceDiag := scenelod.BoundingSphereMetrics(baseSurface.Tris)
-	shares := newLODShares(b, process, sourceDiag, nil)
+	plan, err := newShellPlan(ctx, b, process, sourceDiag, nil)
+	if err != nil {
+		return nil, fmt.Errorf("lodgen: %w", err)
+	}
+	var shares *lodShares
+	if plan == nil {
+		shares = newLODShares(b, process, sourceDiag, nil)
+	}
 
 	var lod0Surface *scenemesh.RestSurface
 	var sphereRadius, bboxDiag float64
@@ -90,6 +97,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		}
 		restore()
 
+		var left *scenelod.ShellReport
 		keep := ratio
 		if opts.MinTriangles > 0 {
 			keep = max(keep, float64(opts.MinTriangles)/float64(baseSurface.Triangles()))
@@ -99,13 +107,25 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			one := process
 			one.DecimateRatio = float32(keep)
 			var parts map[*scenemodel.Part]int
+			if plan != nil {
+				redrawn := process
+				redrawn.PartMeshTarget = target
+				if redrawn.PartMeshes, left, err = plan.level(ctx, target); err != nil {
+					return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+				}
+				if _, err := ApplyMeshModifiersCtx(ctx, b, redrawn); err != nil {
+					return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+				}
+			}
 			if shares != nil {
 				if parts, err = shares.targets(ctx, target); err != nil {
 					return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
 				}
 			}
-			if _, err := decimateShared(ctx, b, process, one, parts, target, baseSurface, restore); err != nil {
-				return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+			if plan == nil {
+				if _, err := decimateShared(ctx, b, process, one, parts, target, baseSurface, restore); err != nil {
+					return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+				}
 			}
 		}
 
@@ -116,10 +136,16 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			lod0Surface = scenemesh.CaptureSurface(b)
 			sphereRadius, bboxDiag = scenelod.BoundingSphereMetrics(lod0Surface.Tris)
 			if keep < 1.0 {
+				if left != nil {
+					baseSurface.Seen = left.Seen
+				}
 				dev := baseSurface.Deviation(b, math3d.Mat4Identity())
 				maxErr, meanErr = dev.Max, dev.Mean
 			}
 		} else {
+			if left != nil && ratios[0] >= 1 {
+				lod0Surface.Seen = left.Seen
+			}
 			dev := lod0Surface.Deviation(b, math3d.Mat4Identity())
 			maxErr, meanErr = dev.Max, dev.Mean
 		}
@@ -135,6 +161,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			ATVR:            scenelod.RoundTo(optRep.After.ATVR, 4),
 			MaxError:        scenelod.RoundTo(maxErr, 6),
 			MeanError:       scenelod.RoundTo(meanErr, 6),
+			Shells:          left,
 		}
 		reports[i] = rep
 		levels[i] = scenelod.LODGenLevel{
@@ -225,7 +252,20 @@ func decimateByShare(ctx context.Context, b *scenemodel.Built, opts scenemesh.Me
 			}
 		}
 	}
-	each := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, FreeSeams: opts.FreeSeams}
+	each := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, FreeSeams: opts.FreeSeams, KeepHidden: opts.KeepHidden}
+	if share.Redraw != nil {
+		meshes, left, err := share.Redraw(ctx, b, each, target)
+		if err != nil {
+			return scenemesh.MeshProcessReport{}, err
+		}
+		if meshes != nil {
+			rep, err := ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{PartMeshes: meshes, PartMeshTarget: kept + target})
+			if err == nil && rep.Decimation != nil {
+				rep.Decimation.Shells = left
+			}
+			return rep, err
+		}
+	}
 	parts, err := share.Targets(ctx, b, each, target)
 	if err != nil {
 		return scenemesh.MeshProcessReport{}, err

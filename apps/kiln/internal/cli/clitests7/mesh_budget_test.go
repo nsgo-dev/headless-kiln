@@ -164,11 +164,12 @@ func TestMeshCleanupGeneratorDebris(t *testing.T) {
 // TestMeshFreeSeamsReachesBudget holds -free-seams to decimating spheres whose UV charts are full of cuts down to a budget plain decimation stops above, with every triangle's UVs inside one chart and where the source maps its corners.
 func TestMeshFreeSeamsReachesBudget(t *testing.T) {
 	dir := t.TempDir()
-	// Eight spheres side by side, each its own chart of the texture: cuts that end inside it hold plain decimation.
+	// Eight spheres side by side, each its own chart of the texture: cuts that end inside it hold plain decimation. At a dozen triangles a sphere's corners stand a third of its radius out, so the spheres are far enough apart for a corner to name its own.
+	const apart = 4
 	var b strings.Builder
 	base := 0
 	for k := range 8 {
-		base += objCutSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, float64(k)/8+0.01, float64(k+1)/8-0.01)
+		base += objCutSphere(&b, base, [3]float64{float64(k) * apart, 1, 0}, 1, 12, 16, float64(k)/8+0.01, float64(k+1)/8-0.01)
 	}
 	in := filepath.Join(dir, "charts.obj")
 	clitest2.WriteFile(t, in, b.String())
@@ -204,7 +205,7 @@ func TestMeshFreeSeamsReachesBudget(t *testing.T) {
 					chart = c
 					// Each sphere's chart is the one its centre names.
 					x := wm.TransformPoint(m.Positions[v]).X
-					if want := int(math.Round(float64(x) / 2.5)); want != c {
+					if want := int(math.Round(float64(x) / apart)); want != c {
 						t.Fatalf("a vertex of sphere %d takes UVs from chart %d", want, c)
 					}
 				}
@@ -497,7 +498,7 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 		if len(baseParts) != 2 {
 			t.Fatalf("the model has %d parts, want 2", len(baseParts))
 		}
-		coarse, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{1, 0.04}, 0, 0, free, auto, nil, joinParts, tris, verts, nil)
+		coarse, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{1, 0.04}, 0, 0, free, auto, nil, joinParts, false, tris, verts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
