@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediastoryboard"
@@ -153,6 +154,7 @@ func defineStoryboard(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		a.WarnDevice(*c.Pinned)
 
 		panels := make([]*image.RGBA, 0, len(shots))
+		progress := clikit.NewProgress(a.Stderr, "storyboard", len(shots), c.Json)
 		var empty []int
 		var emptyStats renderlookdev.Stats
 		for _, s := range shots {
@@ -178,9 +180,7 @@ func defineStoryboard(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 				blank.Add(s.Frame, "", cp)
 			}
 			panels = append(panels, cp)
-			if !c.Json {
-				fmt.Fprintf(a.Stderr, "kiln storyboard: shot %d, frame %d (%d/%d) %d ms\n", s.Index, s.Frame, s.Index, len(shots), st.Elapsed.Milliseconds())
-			}
+			progress.Done(len(panels), "shot %d, frame %d (%d/%d) %d ms", s.Index, s.Frame, s.Index, len(shots), st.Elapsed.Milliseconds())
 		}
 		if err := sess.Close(); err != nil {
 			return err

@@ -538,7 +538,7 @@ func TestMeshFaces(t *testing.T) {
 				t.Errorf("%s: %d edges of %s are between two triangles wound opposite ways", s, reversed[i], mat.name)
 			}
 			// Cards of leaves and mist are seen from both sides and borrow the normals of the volume that they stand for; a tight bend folds a few faces of a rope or hose.
-			if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided {
+			if part := against[i] / max(area[i], 1e-12); part > 0.15 && !mat.doubleSided && ownBacks[s.kind] != mat.name {
 				t.Errorf("%s: %.1f%% of %s is wound against its normals", s, 100*part, mat.name)
 			}
 			if part := float64(holes[i]) / float64(samples); part > 0.003 {
@@ -561,9 +561,13 @@ func TestMeshFaces(t *testing.T) {
 
 // mirroredOnPurpose are the meshes some faces of which show a texture mirrored, each with why that is right.
 var mirroredOnPurpose = map[string]string{
+	"tree":    "the back of a leaf card shows the same twig as its front, as light through the leaves would",
 	"vfx":     "U is the effect's life from its tail to its leading edge and V its width from the inside out, which a scrolling shader reads, and both sides are seen",
 	"weather": "the scrollUV rates it reports are along its U and V, and both sides of its sheets and cards are seen",
 }
+
+// ownBacks are the materials, by mesh, whose cards have triangles of their own for their backs, which share the normals of the front so that both sides are lit as the volume the cards stand for.
+var ownBacks = map[string]string{"tree": "foliage"}
 
 // openGround are the kits whose models are pieces of ground without an underside, which a viewer beside them sees the back faces of.
 var openGround = map[string]bool{"biome": true, "planet": true}

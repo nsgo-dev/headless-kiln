@@ -8,15 +8,36 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit/paper"
 )
 
 var MeshbookshelfCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbookshelf",
-	Summary: "Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows, and a towering wizard bookcase with its ladder, a Victorian glass-front bookcase and a rustic one",
+	Summary: "Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows, and a towering wizard bookcase with its ladder, a Victorian glass-front bookcase, a rustic one, and a study's bookcase full of titled books",
 	Define:  mbksDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"wizard-ladder", "wizard"}, {"victorian", "victorian"}, {"rustic", "rustic"}},
 	Command: mbkcsCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"study", "study"}},
+	Command: mbksStudyCommand,
+})
+
+// mbksStudyCommand builds the bookcase of a study: planed wood under a cornice, close rows of books with their titles on rounded spines, sets in one binding, some leaning and some on their side.
+var mbksStudyCommand = propkit.Command(propkit.Spec{
+	Kind:    "bookshelf",
+	Summary: "Generate a wooden bookcase full of books with titles on their spines",
+	Styles:  paper.ShelfStyles,
+	Numbers: []propkit.Number{
+		{Name: "width", Usage: "overall bookcase `width` in meters (0 = style default)", Min: 0.3, Max: 6},
+		{Name: "depth", Usage: "overall bookcase `depth` in meters (0 = style default)", Min: 0.2, Max: 1},
+		{Name: "height", Usage: "overall bookcase `height` in meters (0 = style default)", Min: 0.6, Max: 5},
+		{Name: "shelves", Usage: "number of horizontal shelf `tiers` (0 = as many as fit)", Min: 1, Max: 12},
+		{Name: "fill", Usage: "how `full` the shelves are, from 0 to 1", Default: 0.9, Min: 0, Max: 1},
+	},
+	Colors: []propkit.Color{{Name: "wood-color", Usage: "`color` #rrggbb of the wood"}},
+	Build:  paper.Bookshelf,
 })
 
 type mbksResult struct {

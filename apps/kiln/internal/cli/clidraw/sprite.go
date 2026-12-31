@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -427,6 +428,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		var unplayedMu sync.Mutex
 		unplayed := map[string][]string{} // the clips of each model baked at rest
 		t0 := time.Now()
+		var progress *clikit.Progress
 		res, err := spritesheet.Bake(spritesheet.Options{
 			Subjects:     subjects,
 			Clips:        clips,
@@ -483,6 +485,13 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return in.Sc, in.Ds, nil
 			},
 			OnDevice: a.WarnDevice,
+			OnCell: func(done, total int) {
+				if done == 0 {
+					progress = clikit.NewProgress(a.Stderr, "sprite", total, asJSON)
+					return
+				}
+				progress.Done(done, "cell %d/%d", done, total)
+			},
 		})
 		var ue *spritesheet.UsageError
 		if errors.As(err, &ue) {

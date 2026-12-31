@@ -73,6 +73,7 @@ var verbCommands = map[string][]string{
 	"make":       {"cad", "sculpt", "assemble"},
 	"info":       {"inspect"},
 	"stats":      {"inspect"},
+	"report":     {"inspect", "check"},
 	"describe":   {"inspect"},
 	"validate":   {"check"},
 	"verify":     {"check"},

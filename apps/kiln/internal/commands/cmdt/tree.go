@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit/timber"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -99,6 +100,7 @@ func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		barkColor   string
 		leafColor   string
 		windColors  bool
+		plain       bool
 		out         string
 		asJSON      bool
 	)
@@ -114,6 +116,7 @@ func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&barkColor, "bark-color", "", "bark material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&leafColor, "leaf-color", "", "foliage material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.BoolVar(&windColors, "wind-colors", false, "write wind-sway weights into COLOR_0 (R=height, G=branch bend, B=flutter phase, A=1), which viewers multiply into the base color")
+	fs.BoolVar(&plain, "plain", false, "flat colours and full leaf cards for maps of your own, without the bark and leaf images")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -142,6 +145,7 @@ func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			BarkColor:   barkColor,
 			LeafColor:   leafColor,
 			WindColors:  windColors,
+			Textured:    !plain,
 		}
 		if set["gnarl"] {
 			v := gnarl
@@ -155,6 +159,11 @@ func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		builtScene, stats, err := scenevfx.BuildTree(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
+		}
+		if !plain {
+			if err := timber.DressTree(builtScene.Built, stats.Preset, barkColor, leafColor, seed); err != nil {
+				return err
+			}
 		}
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {

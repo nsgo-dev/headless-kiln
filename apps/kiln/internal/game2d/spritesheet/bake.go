@@ -112,6 +112,8 @@ type Options struct {
 	Load  Loader
 	// OnDevice, when set, is called once with the device the first session opened on.
 	OnDevice func(rendercore.DeviceInfo)
+	// OnCell, when set, is called with 0 before the first cell and after each with how many of total are rendered.
+	OnCell func(done, total int)
 }
 
 // Result is a baked sheet.
@@ -1087,6 +1089,9 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		motion *motionvec.Field
 		err    error
 	}
+	if o.OnCell != nil {
+		o.OnCell(0, len(cells))
+	}
 	var renderErr error
 	parallel.Ordered(ws, len(cells), func(x worker, k int) cell {
 		f := at.Frames[cells[k]]
@@ -1129,6 +1134,9 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		}
 		if motion != nil {
 			motion.put(f.X, f.Y, r.motion)
+		}
+		if o.OnCell != nil {
+			o.OnCell(k+1, len(cells))
 		}
 		return true
 	})

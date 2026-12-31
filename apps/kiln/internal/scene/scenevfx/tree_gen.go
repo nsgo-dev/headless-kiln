@@ -54,6 +54,8 @@ type TreeSpec struct {
 	LeafColor   string   `json:"leafColor,omitempty"`
 	// WindColors writes the wind-sway weights to COLOR_0, which glTF viewers multiply into the base colour.
 	WindColors bool `json:"windColors,omitempty"`
+	// Textured makes the tree for the images of timber.DressTree: more leaf cards that grow out of their branch, twig end first, and bark UVs that repeat every 0.45 m.
+	Textured bool `json:"textured,omitempty"`
 }
 
 // TreeStats summarizes the generated procedural tree mesh.
@@ -215,6 +217,7 @@ type resolvedTreeSpec struct {
 	leafSize    float64
 	barkColor   string
 	leafColor   string
+	textured    bool
 	cfg         treePresetConfig
 }
 
@@ -240,7 +243,18 @@ func resolveTreeSpec(spec TreeSpec) (resolvedTreeSpec, error) {
 		leafSize:    cfg.leafSize,
 		barkColor:   cfg.barkColor,
 		leafColor:   cfg.leafColor,
+		textured:    spec.Textured,
 		cfg:         cfg,
+	}
+
+	if spec.Textured {
+		// Twigs with holes need more boughs for a full crown than solid cards do.
+		switch preset {
+		case TreePresetPine:
+			out.branches, out.cfg.whorlSize = 35, 5
+		case TreePresetOak:
+			out.branches = 10
+		}
 	}
 
 	if spec.Height != 0 {
@@ -408,7 +422,7 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	}
 
 	// 3. Build bark geometry (tracking height and trunk-distance per vertex for wind weights).
-	barkPos, barkNrm, barkUV, barkIdx, barkDist := buildBarkGeometry(branches)
+	barkPos, barkNrm, barkUV, barkIdx, barkDist := buildBarkGeometry(branches, norm.textured)
 
 	// 4. Build foliage leaf-card geometry with outward spherical canopy normals.
 	leafPos, leafNrm, leafUV, leafIdx, leafDist, leafPhase, leafCards := buildFoliageGeometry(clusters, norm, rng)
@@ -418,6 +432,8 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	var barkColors, leafColors []math3d.Vec4
 	if spec.WindColors {
 		barkColors, leafColors = treeWindColors(bounds, barkPos, leafPos, barkDist, leafDist, leafPhase)
+	} else if norm.textured {
+		leafColors = crownShade(leafPos, leafPhase)
 	}
 
 	// 6. Assemble bark and foliage meshes with glTF tangents and dual materials.
@@ -525,6 +541,40 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 		HasWindColors: len(barkColors) > 0,
 	}
 	return sc, stats, nil
+}
+
+// crownShade darkens the leaves inside and at the bottom of the crown, which the outer ones keep the light from, and gives each cluster, told apart by its phase, a green of its own.
+func crownShade(leafPos []math3d.Vec3, phase []float64) []math3d.Vec4 {
+	if len(leafPos) == 0 {
+		return nil
+	}
+	lo, hi := leafPos[0], leafPos[0]
+	for _, p := range leafPos {
+		lo = math3d.Vec3{X: min(lo.X, p.X), Y: min(lo.Y, p.Y), Z: min(lo.Z, p.Z)}
+		hi = math3d.Vec3{X: max(hi.X, p.X), Y: max(hi.Y, p.Y), Z: max(hi.Z, p.Z)}
+	}
+	// How far out a leaf is shows among those at its own height, for a crown may be a cone.
+	const rows = 12
+	row := func(p math3d.Vec3) int {
+		return min(rows-1, int(rows*(p.Y-lo.Y)/max(hi.Y-lo.Y, 1e-6)))
+	}
+	out := func(p math3d.Vec3) float64 {
+		return math.Hypot(float64(p.X-(lo.X+hi.X)/2), float64(p.Z-(lo.Z+hi.Z)/2))
+	}
+	var widest [rows]float64
+	for _, p := range leafPos {
+		widest[row(p)] = max(widest[row(p)], out(p))
+	}
+	colors := make([]math3d.Vec4, len(leafPos))
+	for i, p := range leafPos {
+		up := float64((p.Y - lo.Y) / max(hi.Y-lo.Y, 1e-6))
+		rim := max(out(p)/max(widest[row(p)], 1e-6), 3*up-2)
+		_, own := math.Modf(phase[i] * 7.31)
+		_, warm := math.Modf(phase[i] * 3.17)
+		v := (0.25 + 0.75*scenecore1.Clamp01(1.25*rim*rim)*(0.65+0.35*up)) * (0.68 + 0.32*own)
+		colors[i] = math3d.Vec4{X: float32(v * (0.82 + 0.18*warm)), Y: float32(v), Z: float32(v * (1 - 0.25*warm)), W: 1}
+	}
+	return colors
 }
 
 // treeWindColors returns COLOR_0 wind-sway weights for the bark and leaf vertices: R the height, G the distance from the trunk and B the leaf cluster's flutter phase.
@@ -866,19 +916,33 @@ func collectLeafClusters(branches []treeBranch, norm resolvedTreeSpec, rng *Tree
 
 		var count int
 		var tStart float64
+		density := norm.leafDensity
+		if norm.textured {
+			// A card with holes hides less than a full one. The many boughs of a conifer make up for it.
+			density *= 3.2
+			if norm.preset == TreePresetPine {
+				density *= 0.5
+			}
+		}
 		if isTerminal {
 			baseCount := 3.0
 			if norm.preset == TreePresetPine || norm.preset == TreePresetBush {
 				baseCount = 4.0
 			}
-			count = max(1, int(math.Round(baseCount*norm.leafDensity)))
+			count = max(1, int(math.Round(baseCount*density)))
 			tStart = 0.35
 			if norm.preset == TreePresetPine || norm.preset == TreePresetBush {
 				tStart = 0.15
 			}
+			if norm.textured {
+				tStart = 0.1
+			}
 		} else {
-			count = int(math.Round(1.2 * norm.leafDensity))
+			count = int(math.Round(1.2 * density))
 			tStart = 0.65
+			if norm.textured {
+				tStart = 0.3
+			}
 		}
 		if count <= 0 {
 			continue
@@ -896,10 +960,18 @@ func collectLeafClusters(branches []treeBranch, norm resolvedTreeSpec, rng *Tree
 			pos[1] += rng.Signed(jitter * 0.6)
 			pos[2] += rng.Signed(jitter)
 
+			size := norm.leafSize * rng.RangeFloat(0.82, 1.20)
+			if norm.textured {
+				size *= 1.2
+				if norm.preset == TreePresetPine {
+					// The crown of a conifer runs out into a point.
+					size *= 1.35 - 0.95*scenecore1.Clamp01(pos[1]/norm.height)
+				}
+			}
 			clusters = append(clusters, leafClusterSpec{
 				pos:           pos,
 				dir:           dir,
-				size:          norm.leafSize * rng.RangeFloat(0.82, 1.20),
+				size:          size,
 				distFromTrunk: dist,
 				phase:         rng.Float64(),
 			})
@@ -921,7 +993,7 @@ func collectLeafClusters(branches []treeBranch, norm resolvedTreeSpec, rng *Tree
 	return clusters
 }
 
-func buildBarkGeometry(branches []treeBranch) (
+func buildBarkGeometry(branches []treeBranch, textured bool) (
 	positions []math3d.Vec3,
 	normals []math3d.Vec3,
 	uvs []math3d.Vec2,
@@ -954,7 +1026,11 @@ func buildBarkGeometry(branches []treeBranch) (
 
 		// Continuous arc-length V coordinate scaled proportionally to base circumference for square bark tiling.
 		circumference := max(2.0*math.Pi*br.radii[0], 0.18)
-		vScale := 1.0 / circumference
+		vScale, repeats := 1.0/circumference, 1.0
+		if textured {
+			repeats = max(1, math.Round(circumference/0.45))
+			vScale *= repeats
+		}
 
 		for i := range nPts {
 			fr := frames[i]
@@ -977,7 +1053,7 @@ func buildBarkGeometry(branches []treeBranch) (
 
 				positions = append(positions, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
 				normals = append(normals, math3d.Vec3{X: float32(n3[0]), Y: float32(n3[1]), Z: float32(n3[2])})
-				uvs = append(uvs, math3d.Vec2{X: float32(float64(j) / float64(rSegs)), Y: vCoord})
+				uvs = append(uvs, math3d.Vec2{X: float32(float64(j) / float64(rSegs) * repeats), Y: vCoord})
 				dists = append(dists, dTrunk)
 			}
 		}
@@ -1095,6 +1171,9 @@ func buildFoliageGeometry(
 		aspectW = 0.72
 		aspectL = 1.05
 	}
+	if norm.textured {
+		aspectW, aspectL = 1, 1
+	}
 
 	for _, cl := range clusters {
 		// Orthonormal basis aligned with cluster branch direction.
@@ -1113,6 +1192,10 @@ func buildFoliageGeometry(
 		for c := range cardsPerCluster {
 			// Crossed cards rotated ~75-90 deg around fwd with slight pitch variation.
 			roll := baseRoll + float64(c)*(math.Pi*0.46) + rng.Signed(0.18)
+			if norm.textured && norm.cfg.leafShape == "needle" {
+				// The twigs of a conifer spread flat to both sides of their branch.
+				roll = rng.Signed(0.45)
+			}
 			cr, sr := math.Cos(roll), math.Sin(roll)
 			cardSide := [3]float64{
 				cr*right[0] + sr*up[0],
@@ -1131,27 +1214,47 @@ func buildFoliageGeometry(
 				ct*fwd[1] + st*cardNormal[1],
 				ct*fwd[2] + st*cardNormal[2],
 			})
+			pos := cl.pos
+			if norm.textured {
+				// The twig leaves its branch to one side, towards the light, and its base sits on the branch.
+				lean := rng.RangeFloat(0.35, 1.05)
+				if norm.cfg.leafShape == "needle" {
+					lean *= 0.7
+				}
+				if c%2 == 1 {
+					lean = -lean
+				}
+				for k := range 3 {
+					cardFwd[k] = fwd[k] + lean*cardSide[k]
+				}
+				cardFwd[1] += 0.25
+				cardFwd = scenescatter.CVecNormalize(cardFwd)
+				cardSide = scenescatter.CVecNormalize(scenescatter.SVecCross(cardNormal, cardFwd))
+				for k := range 3 {
+					pos[k] += cardFwd[k] * hl * 0.96
+				}
+			}
 
 			// 4 corners of the quad card with [0,1]^2 UV0, the base of the leaf at the bottom of an image.
 			p0 := [3]float64{
-				cl.pos[0] - cardSide[0]*hw - cardFwd[0]*hl,
-				cl.pos[1] - cardSide[1]*hw - cardFwd[1]*hl,
-				cl.pos[2] - cardSide[2]*hw - cardFwd[2]*hl,
+				pos[0] - cardSide[0]*hw - cardFwd[0]*hl,
+				pos[1] - cardSide[1]*hw - cardFwd[1]*hl,
+				pos[2] - cardSide[2]*hw - cardFwd[2]*hl,
 			}
 			p1 := [3]float64{
-				cl.pos[0] + cardSide[0]*hw - cardFwd[0]*hl,
-				cl.pos[1] + cardSide[1]*hw - cardFwd[1]*hl,
-				cl.pos[2] + cardSide[2]*hw - cardFwd[2]*hl,
+				pos[0] + cardSide[0]*hw - cardFwd[0]*hl,
+				pos[1] + cardSide[1]*hw - cardFwd[1]*hl,
+				pos[2] + cardSide[2]*hw - cardFwd[2]*hl,
 			}
 			p2 := [3]float64{
-				cl.pos[0] + cardSide[0]*hw + cardFwd[0]*hl,
-				cl.pos[1] + cardSide[1]*hw + cardFwd[1]*hl,
-				cl.pos[2] + cardSide[2]*hw + cardFwd[2]*hl,
+				pos[0] + cardSide[0]*hw + cardFwd[0]*hl,
+				pos[1] + cardSide[1]*hw + cardFwd[1]*hl,
+				pos[2] + cardSide[2]*hw + cardFwd[2]*hl,
 			}
 			p3 := [3]float64{
-				cl.pos[0] - cardSide[0]*hw + cardFwd[0]*hl,
-				cl.pos[1] - cardSide[1]*hw + cardFwd[1]*hl,
-				cl.pos[2] - cardSide[2]*hw + cardFwd[2]*hl,
+				pos[0] - cardSide[0]*hw + cardFwd[0]*hl,
+				pos[1] - cardSide[1]*hw + cardFwd[1]*hl,
+				pos[2] - cardSide[2]*hw + cardFwd[2]*hl,
 			}
 
 			base := uint32(len(positions))
@@ -1168,6 +1271,10 @@ func buildFoliageGeometry(
 				math3d.Vec2{X: 0, Y: 0},
 			)
 			indices = append(indices, base, base+1, base+2, base, base+2, base+3)
+			if norm.textured {
+				// A back of its own, for a renderer turns the normals round on the back of a double-sided card, which would light every other card from the wrong side.
+				indices = append(indices, base, base+2, base+1, base, base+3, base+2)
+			}
 
 			// Leaf tip gets slightly more secondary bend than leaf base.
 			dBase := cl.distFromTrunk

@@ -773,6 +773,7 @@ gen mesh crystal	magic gems, glowing cave crystals, quartz, mineral vein to mine
 gen mesh crystalball	see the future, gypsy psychic orb, glass orb on stand, seer's globe, scrying	水晶球, 占卜球, 算命水晶球, 魔法水晶球
 gen mesh crystallamp	glowing magic lantern, elf street light, rivendell light, fantasy wall light	水晶灯, 魔法灯, 精灵路灯, 奇幻灯具
 gen mesh cubicle	office partition desk, call center booth, severance office, dilbert workplace, corporate workspace	办公隔间, 工位, 格子间, 办公室隔断
+gen mesh cup	teacup, coffee mug, cup and saucer, camping mug, drinking glass, cup of tea	茶杯, 马克杯, 咖啡杯, 杯碟, 搪瓷杯, 玻璃杯
 gen mesh curtain	window coverings, block sunlight, stage opening, cloth at the window, shades	窗帘, 帘子, 舞台幕布, 百叶窗, 纱帘
 gen mesh cyberbike	akira motorcycle, tron bike, floating motorcycle, futuristic motorbike, wheels without hubs	赛博摩托, 赛博朋克摩托, 悬浮摩托, 光轮摩托, 未来摩托
 gen mesh cyberdesk	hacking station, neon gaming setup, holographic screens desk, cctv watching desk	黑客桌, 赛博朋克桌, 黑客工作台, 全息工作台
@@ -837,6 +838,7 @@ gen mesh flakcannon	shoot down planes, anti-air gun, twin barrel aa gun, warship
 gen mesh flatbedtruck	truck with open cargo bed, lorry without sides, haul machinery on road, platform truck	平板卡车, 平板车, 平板货车
 gen mesh flintlock	pirate pistol, old black powder gun, musketeer rifle, redcoat firearm, antique dueling gun	燧发枪, 火枪, 滑膛枪, 海盗手枪
 gen mesh floatingdock	platform floating on water, boat mooring platform, swimming raft on lake, plastic barrels raft	浮动码头, 浮桥平台, 水上平台, 浮台
+gen mesh floorlamp	standing lamp, reading lamp, tripod lamp, arc lamp, lampshade, living room light	落地灯, 立灯, 阅读灯, 三脚灯, 灯罩, 客厅灯
 gen mesh flowerstall	flower shop cart, buckets of roses for sale, bouquet seller, florist's market booth	花摊, 花店, 卖花车, 鲜花摊位
 gen mesh foodtruck	street food van, taco van, mobile kitchen vehicle, burger van with serving window	餐车, 快餐车, 移动餐车, 美食卡车
 gen mesh foosball	table soccer, table football, little players on rods, bar room soccer game	桌上足球, 桌式足球, 足球桌
@@ -985,6 +987,7 @@ gen mesh lighthousebeacon	rotating lens lamp, light at harbor entrance, glass pr
 gen mesh lightship	floating navigation light, tug boat, ship that marks a reef, ocean science ship	灯船, 灯塔船, 拖船, 科考船
 gen mesh loadingdock	back trucks up to unload, warehouse delivery bay, freight unloading platform, shipping and receiving doors	装卸平台, 卸货台, 装货码头, 月台
 gen mesh locker	metal cabinet for clothes, changing room cupboard, students' hallway storage, gym bag storage, padlocked steel doors, amazon pickup box	储物柜, 更衣柜, 铁皮柜, 寄存柜, 快递柜
+gen mesh log	fallen trunk, firewood, wood pile, log bench, sawn timber, mossy trunk	原木, 木头, 倒木, 柴火, 木柴堆, 原木长凳
 gen mesh loggingtruck	log hauler, lorry carrying tree trunks, lumber truck, timber transport vehicle, forestry machine	运木车, 木材运输车, 原木卡车, 伐木卡车, 集材车
 gen mesh longship	viking boat, dragon head ship, norse rowing ship, raider boat with striped sail, shields along the side	维京长船, 龙头船, 维京战船, 北欧海盗船
 gen mesh loom	cloth making machine, weave fabric, warp and weft threads, weaver's shuttle, handloom, sewingloom, quilting frame, silk weaving, embroidery frame, stretch fabric to stitch, tapestry making	织布机, 纺织机, 手工织机, 织机, 绣架, 绗缝架, 丝织机, 绣花架, 缝纫绷架
@@ -1036,6 +1039,7 @@ gen mesh observatory	stargazing building, hilltop telescope building, astronomer
 gen mesh oilpumpjack	nodding donkey, texas oil field pump, horsehead oil pump, bobbing oil well	磕头机, 抽油机, 油田抽油机, 采油机
 gen mesh oilrig	sea drilling platform, north sea platform, ocean oil derrick, offshore drilling	海上钻井平台, 石油钻井平台, 海上油田, 钻井平台
 gen mesh olivepress	crush olives, stone oil mill, ancient oil making, roman oil factory	橄榄油压榨机, 榨油机, 石磨榨油, 橄榄磨
+gen mesh openbook	open book, reading book on a desk, diary, notebook with handwriting, picture book, book with pages	打开的书, 翻开的书, 日记本, 手写笔记, 绘本, 书页
 gen mesh operatingtable	surgery bed, surgeon's table, surgery room light, dentist chair, creepy hospital surgery	手术台, 手术床, 无影灯, 牙科椅
 gen mesh organ	church organ, big keyboard with pipes, phantom of the opera instrument, haunted mansion music, circus steam organ	管风琴, 教堂管风琴, 风琴, 电风琴
 gen mesh orrery	moving solar system machine, planets on brass arms, clockwork planets, wizard astronomy globe, star globe	太阳系仪, 浑天仪, 行星仪, 天球仪, 星象仪
@@ -1133,6 +1137,7 @@ gen mesh ropebridge	indiana jones bridge, hanging wooden planks over canyon, swa
 gen mesh roulette	red and black numbers, spinning ball betting, place your bets, casino wheel	轮盘赌, 轮盘, 赌场轮盘, 轮盘桌
 gen mesh roundhouse	train engine garage, locomotive turntable shed, steam train depot, railway repair building	机车库, 扇形机车库, 火车库, 机务段
 gen mesh rover	curiosity, perseverance, moon buggy, drive on mars, six-wheel space vehicle, astronaut car	火星车, 月球车, 探测车, 漫游车
+gen mesh rug	carpet, floor rug, persian carpet, kilim, round braided mat, living room rug	地毯, 波斯地毯, 圆形地垫, 客厅地毯, 编织毯
 gen mesh ruinedwall	crumbling wall, collapsed castle wall, bombed building pieces, broken bricks with gap, ruins building kit	残墙, 断壁残垣, 废墟墙, 破墙, 倒塌的墙
 gen mesh runestone	fast travel point, carved glowing letters, viking inscription, checkpoint stone, magic symbols on rock, menhir, celtic standing stone, obelix stone, ancient upright boulder, mossy forest stone, single megalith, waystone, teleport stone, glowing rune rock, save point, road milestone	符文石, 卢恩石碑, 传送石, 路点石, 符石, 立石, 巨石柱, 凯尔特巨石, 竖石, 传送点, 符文石碑, 路标石, 快速旅行点
 gen mesh sailboat	sailing yacht, wind powered boat, white sails, regatta, small boat with mast	帆船, 游艇帆船, 双桅帆船, 单桅帆船
@@ -1230,6 +1235,7 @@ gen mesh streetcar	trolley car, light rail, san francisco cable car, articulated
 gen mesh streetlamp	street light, lamp post, gas lamp, road lighting at night, narnia lantern, floodlight mast, light pole, plain street light	路灯, 街灯, 灯柱, 煤气灯, 高杆灯, 灯具, 路灯杆
 gen mesh streetsweeper	road cleaning truck, brush truck, gutter cleaner, city sanitation vehicle	扫地车, 道路清扫车, 清洁车, 环卫车
 gen mesh strengthtester	hammer rings the bell, test your strength, punching machine, squeeze handle game, fairground muscle game	大力士锤, 测力机, 拳击机, 握力机, 敲钟游戏
+gen mesh stump	tree stump, chopping block, cut trunk, mossy stump, tree rings	树桩, 木桩, 劈柴墩, 树墩, 年轮
 gen mesh submarine	sub, underwater vessel, yellow submarine, captain nemo, deep sea explorer, periscope, bathyscaphe, deep sea submarine, underwater exploration vehicle, titanic dive sub, mariana trench, underwater robot	潜艇, 潜水艇, 深潜器, 核潜艇, 鹦鹉螺号, 深海潜水器, 载人潜艇, 水下机器人, 小潜艇
 gen mesh submarinedock	sub base, underground naval base, secret villain harbor, launch pool in floor	潜艇基地, 潜艇码头, 潜艇洞库, 潜艇船坞
 gen mesh substation	power grid yard, electricity box on street, high voltage danger, transformer yard, red alert tesla	变电站, 变压器, 配电站, 高压电站, 配电箱
@@ -1253,6 +1259,7 @@ gen mesh tapereel	open reel recorder, spy recording device, 60s computer tape, s
 gen mesh tavern	inn, pub building, alehouse, wild west bar building, quest hub, longhouse for drinking	酒馆, 客栈, 小酒馆, 居酒屋, 西部酒吧
 gen mesh tavernbar	beer taps and stools, bartender counter, serve drinks, long wooden counter with barrels, pub counter, drinks bar, western saloon, saloon bar, bar stools, nightclub bar	吧台, 酒吧柜台, 酒馆吧台, 酒保柜台, 酒吧, 吧台凳
 gen mesh taxi	cab, yellow cab, black cab, ride for hire, auto rickshaw, fifth element car	出租车, 计程车, 的士, 嘟嘟车, 黄色出租车
+gen mesh teapot	tea pot, kettle, cast iron teapot, pot of tea, enamel kettle, tea set	茶壶, 水壶, 铁壶, 紫砂壶, 搪瓷壶, 茶具
 gen mesh teleporter	beam me up, warp pad, portal, stargate, fast travel machine, telepad	传送门, 传送台, 传送装置, 瞬移装置, 星际之门
 gen mesh telescope	stargazing, observatory instrument, look at the moon, tourist coin viewer, astronomer's tube on tripod	望远镜, 天文望远镜, 观星镜, 观景望远镜
 gen mesh television	tv set, old tube tv, flat screen, security camera screens, wall of screens	电视机, 老式电视, 显像管电视, 监控屏幕, 液晶电视

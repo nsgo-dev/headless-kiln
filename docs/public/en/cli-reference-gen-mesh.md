@@ -1817,7 +1817,7 @@ kiln gen mesh bookbindery [flags]
 
 ## kiln gen mesh bookshelf
 
-Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows, and a towering wizard bookcase with its ladder, a Victorian glass-front bookcase and a rustic one.
+Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows, and a towering wizard bookcase with its ladder, a Victorian glass-front bookcase, a rustic one, and a study's bookcase full of titled books.
 
 ```sh
 kiln gen mesh bookshelf [flags]
@@ -1827,17 +1827,17 @@ kiln gen mesh bookshelf [flags]
 | --- | --- | --- |
 | `-book-color1 color` | `#7a2222` | primary book cover color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
 | `-book-color2 color` | `#1f4b6e` | secondary book cover color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
-| `-depth depth` | `0.36` | overall bookcase depth in meters (0.15..4); for -style wizard-ladder, victorian or rustic: overall bookcase depth in meters (0 = style default), default 0 |
-| `-fill density` | `0.75` | book fill density across shelves (0..1; 0 for empty shelf); for -style wizard-ladder, victorian or rustic: shelf book and curio density in \[0.0, 1.0\], default 0.8 |
+| `-depth depth` | `0.36` | overall bookcase depth in meters (0.15..4); for -style wizard-ladder, victorian or rustic: overall bookcase depth in meters (0 = style default), default 0; for -style study: overall bookcase depth in meters (0 = style default), default 0 |
+| `-fill density` | `0.75` | book fill density across shelves (0..1; 0 for empty shelf); for -style wizard-ladder, victorian or rustic: shelf book and curio density in \[0.0, 1.0\], default 0.8; for -style study: how full the shelves are, from 0 to 1, default 0.9 |
 | `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
-| `-height height` | `2` | overall bookcase height in meters (0.5..12); for -style wizard-ladder, victorian or rustic: overall bookcase height in meters (0 = style default), default 0 |
+| `-height height` | `2` | overall bookcase height in meters (0.5..12); for -style wizard-ladder, victorian or rustic: overall bookcase height in meters (0 = style default), default 0; for -style study: overall bookcase height in meters (0 = style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for book layout, heights, tilts, and colors |
-| `-shelves tiers` | `5` | number of horizontal shelf tiers (2..8); for -style wizard-ladder, victorian or rustic: number of horizontal shelf tiers in \[3, 7\] |
-| `-style style` | `library` | bookshelf style: library, tavern, wizard, industrial, or modern; or wizard-ladder, victorian or rustic |
-| `-width width` | `1.2` | overall bookcase width in meters (0.3..12); for -style wizard-ladder, victorian or rustic: overall bookcase width in meters (0 = style default), default 0 |
-| `-wood-color color` | `#6b4423` | frame material base color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
+| `-shelves tiers` | `5` | number of horizontal shelf tiers (2..8); for -style wizard-ladder, victorian or rustic: number of horizontal shelf tiers in \[3, 7\]; for -style study: number of horizontal shelf tiers (0 = as many as fit), default 0 |
+| `-style style` | `library` | bookshelf style: library, tavern, wizard, industrial, or modern; or wizard-ladder, victorian, rustic or study |
+| `-width width` | `1.2` | overall bookcase width in meters (0.3..12); for -style wizard-ladder, victorian or rustic: overall bookcase width in meters (0 = style default), default 0; for -style study: overall bookcase width in meters (0 = style default), default 0 |
+| `-wood-color color` | `#6b4423` | frame material base color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern and -style study; for -style study: color #rrggbb of the wood (empty uses the style's own), default  |
 
 ## kiln gen mesh boommic
 
@@ -4627,6 +4627,27 @@ kiln gen mesh cubicle [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop, binder, and sticky note variation |
 | `-style style` | `standard` | cubicle style: standard, quad, retro, modern, callcenter, or security |
 
+## kiln gen mesh cup
+
+Generate a teacup, mug or glass, filled or empty, that matches a teapot of the same style and seed.
+
+```sh
+kiln gen mesh cup [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clay-color color` |  | color #rrggbb of the bare clay of stoneware (empty uses the style's own) |
+| `-drink-color color` |  | color #rrggbb of the drink (empty uses the style's own) |
+| `-fill full` | `0.8` | how full it is, from 0 to 1 |
+| `-glaze-color color` |  | color #rrggbb of the glaze, enamel or glass (empty uses the style's own) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-no-saucer` |  | leave the porcelain cup's saucer out |
+| `-o file` |  | output .glb file (required) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `porcelain` | cup style: porcelain, stoneware, enamel, glass; porcelain stands on a saucer |
+
 ## kiln gen mesh curtain
 
 Generate pleated drapes, tieback velvet curtains, theater stage curtains, Venetian blinds, and sheer curtains.
@@ -6077,6 +6098,27 @@ kiln gen mesh floatingdock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plank, drum, and prop variation |
 | `-style style` | `marina` | floating dock style: marina, barrel, or swim; kiln gen mesh pier makes docks on piles |
 | `-width width` |  | dock width along X in meters (0 uses style default; 1.5..16.0) |
+
+## kiln gen mesh floorlamp
+
+Generate a floor lamp with its shade, bulb, joints and cable, lit or off.
+
+```sh
+kiln gen mesh floorlamp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-height height` |  | height in meters (0 uses the style's own) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | color #rrggbb of the metal (empty uses the style's own) |
+| `-o file` |  | output .glb file (required) |
+| `-off` |  | leave the bulb dark |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-shade-color color` |  | color #rrggbb of the shade (empty uses the style's own) |
+| `-style style` | `tripod` | floorlamp style: tripod, arc, classic, pharmacy |
+| `-wood-color color` |  | color #rrggbb of the wood (empty uses the style's own) |
 
 ## kiln gen mesh flowerstall
 
@@ -9482,6 +9524,26 @@ kiln gen mesh locker [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hardware, prop, and wear variation |
 | `-style style` | `school` | locker style: school, gym, station, military, parcel, or horror |
 
+## kiln gen mesh log
+
+Generate a log with bark and growth rings: sawn, fallen, a bench, split firewood or a pile.
+
+```sh
+kiln gen mesh log [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | length in meters (0 uses the style's own) |
+| `-moss-color color` |  | color #rrggbb of the moss of a fallen log (empty uses the style's own) |
+| `-o file` |  | output .glb file (required) |
+| `-radius radius` |  | radius in meters (0 uses the style's own) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `sawn` | log style: sawn, fallen, bench, split, pile |
+| `-wood tree` | `oak` | tree it comes from: oak, pine, birch |
+
 ## kiln gen mesh loggingtruck
 
 Generate procedural Pacific-Northwest heavy timber semi-truck, grapple loader, and articulated log-forwarder GLBs.
@@ -10655,6 +10717,29 @@ kiln gen mesh olivepress [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic placement and detail variation |
 | `-style style` | `roman` | olive press style: roman, millstone, or courtyard |
 | `-width width` | `2.6` | overall footprint width in meters (0.5..20.0) |
+
+## kiln gen mesh openbook
+
+Generate a book lying open with printed, painted or handwritten pages, loose leaves and a ribbon.
+
+```sh
+kiln gen mesh openbook [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cover-color color` |  | color #rrggbb of the cover (empty uses the style's own) |
+| `-depth height` |  | height of a page in meters, along Z (0 uses the style's own) |
+| `-flat` |  | let every leaf lie flat |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-ink-color color` |  | color #rrggbb of the journal's handwriting (empty uses the style's own) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-no-ribbon` |  | leave the ribbon out |
+| `-o file` |  | output .glb file (required) |
+| `-paper-color color` |  | color #rrggbb of the paper (empty uses the style's own) |
+| `-ribbon-color color` |  | color #rrggbb of the ribbon (empty uses the style's own) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `novel` | openbook style: novel, picture, journal |
 
 ## kiln gen mesh operatingtable
 
@@ -12678,7 +12763,7 @@ kiln gen mesh rock [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for the type's default); for the fractured types |
 | `-subdiv N` | `3` | icosphere subdivision level N (2-5; 1-5 for the plain types) |
-| `-type type` | `boulder` | rock type: fractured, with UVs and tangents, boulder, cliff, crystal, asteroid, pebble, slab, or plain smooth-boulder, layered-cliff, crystal-cluster, stalagmite, lowpoly; kiln gen mesh crystal is the full version of crystal and crystal-cluster |
+| `-type type` | `boulder` | rock type: boulder, cliff, crystal, asteroid, pebble, slab, which are fractured, with UVs and tangents, or smooth-boulder, layered-cliff, crystal-cluster, stalagmite, lowpoly, which are plain; kiln gen mesh crystal is the full version of crystal and crystal-cluster |
 
 ## kiln gen mesh rocket
 
@@ -12888,6 +12973,27 @@ kiln gen mesh rover [flags]
 | `-segments segments` | `18` | radial wheel and cylinder segments (8..48) |
 | `-style style` | `science` | rover style: science, buggy, or mining |
 | `-width width` | `2.2` | overall rover track width in meters (> 0) |
+
+## kiln gen mesh rug
+
+Generate a woven rug or carpet that lies like cloth, with its pattern, pile and fringe.
+
+```sh
+kiln gen mesh rug [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border-color color` |  | color #rrggbb of the border or second yarn (empty uses the style's own) |
+| `-color color` |  | main color #rrggbb (empty uses the style's own) |
+| `-depth length` |  | length along Z in meters (0 uses the style's own) |
+| `-fringe-color color` |  | color #rrggbb of the fringe (empty uses the style's own) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file (required) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `persian` | rug style: persian, kilim, berber, braided; braided is round or oval |
+| `-width length` |  | length along X in meters (0 uses the style's own) |
 
 ## kiln gen mesh ruinedwall
 
@@ -15137,6 +15243,26 @@ kiln gen mesh strengthtester [flags]
 | `-style style` | `highstriker` | strength-tester style: highstriker, boxing, or grip |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
+## kiln gen mesh stump
+
+Generate a tree stump with roots, bark and rings: cut, mossy, a chopping block or broken.
+
+```sh
+kiln gen mesh stump [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-height height` |  | height in meters (0 uses the style's own) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss-color color` |  | color #rrggbb of the moss of a mossy stump (empty uses the style's own) |
+| `-o file` |  | output .glb file (required) |
+| `-radius radius` |  | radius in meters above the roots (0 uses the style's own) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `cut` | stump style: cut, mossy, chopping, broken |
+| `-wood tree` | `oak` | tree it comes from: oak, pine, birch |
+
 ## kiln gen mesh submarine
 
 Generate procedural research, naval, nautilus, bathyscaphe, sci-fi, nuclear, WWII U-boat, and explorer submarine, and research submersible, bathysphere, and ROV GLBs, among them the 1960 Trieste bathyscaphe, a solo bubble sub, a steampunk sub and a mini-sub.
@@ -15667,6 +15793,23 @@ kiln gen mesh taxi [flags]
 | `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses style default) |
 | `-width width` |  | overall vehicle width in meters (0 uses style default) |
+
+## kiln gen mesh teapot
+
+Generate a teapot with a lid, a hollow spout and a handle in porcelain, stoneware, cast iron or enamel.
+
+```sh
+kiln gen mesh teapot [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glaze-color color` |  | color #rrggbb of the glaze, iron or enamel (empty uses the style's own) |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file (required) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `porcelain` | teapot style: porcelain, stoneware, castiron, enamel |
 
 ## kiln gen mesh teleporter
 
@@ -16500,6 +16643,7 @@ kiln gen mesh tree [flags]
 | `-leaf-size metres` |  | leaf card size in metres (0 scales with style and height); for -build cards |
 | `-levels N` |  | branching recursion depth N (1-4; 0 uses style default); for -build cards |
 | `-o .glb` |  | output .glb file (required) |
+| `-plain` |  | flat colours and full leaf cards for maps of your own, without the bark and leaf images; for -build cards |
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-style style` | `oak` | tree style: oak, pine, birch, dead, bush, or with solid foliage pine, oak, palm, birch, deadwood; kiln gen mesh bush makes berry bushes, ferns and other shrubs |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height; 0.2 for -build solid) |
