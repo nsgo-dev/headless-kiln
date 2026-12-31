@@ -61,10 +61,11 @@ func TestBlendEdgeMarksReachSubdiv(t *testing.T) {
 		t.Errorf("seams file %s: %v, %v", seams, edges, err)
 	}
 
+	// Blender was asked for the second level itself, not for the limit surface.
 	want := golden.Subdivided["Creased"]
 	for _, input := range []string{out, in} {
 		sub := filepath.Join(dir, filepath.Base(input)+"-subdiv.glb")
-		code, st, stderr = clitest1.RunCapture(t, "subdiv", input, "-scheme", "catmull", "-levels", "2", "-crease-angle", "180", "-o", sub)
+		code, st, stderr = clitest1.RunCapture(t, "subdiv", input, "-scheme", "catmull", "-levels", "2", "-limit=false", "-crease-angle", "180", "-o", sub)
 		if code != clicore.ExitOK {
 			t.Fatalf("subdiv %s: exit %d\n%s\n%s", input, code, st, stderr)
 		}
