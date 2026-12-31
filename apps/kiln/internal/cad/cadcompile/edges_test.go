@@ -1,7 +1,10 @@
 package cadcompile
 
 import (
+	"context"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
@@ -142,4 +145,81 @@ func TestGearDefaults(t *testing.T) {
 		t.Errorf("plain gear: %v", n)
 	}
 	tags(", ops: [{op: bevel, edges: [top_rim, bottom_rim], width: 0.35}]")
+}
+
+// TestGearChamferUnasked checks where a gear takes a chamfer nobody asked for: not when an op of a group, template or part round it bevels it later or when it cuts as a tool, but whenever nothing else finishes it. An explicit chamfer always wins.
+func TestGearChamferUnasked(t *testing.T) {
+	const gear = "primitive: gear, teeth: 20, module: 2, thickness: 8.5, bore: 5%s"
+	const bevel = "{op: bevel, edges: [top_rim, bottom_rim], width: 0.1}"
+	for _, tc := range []struct {
+		name, src         string
+		chamfer, explicit bool
+	}{
+		{"subtract", "parts:\n  - {name: p, primitive: box, size: [60, 8, 60], ops: [{op: subtract, part: {" + gear + "}}]}\n", false, true},
+		{"intersect", "parts:\n  - {name: p, primitive: box, size: [60, 8, 60], ops: [{op: intersect, part: {" + gear + "}}]}\n", false, true},
+		{"in a cutter", "parts:\n  - {name: p, primitive: box, size: [60, 8, 60], ops: [{op: subtract, part: {primitive: cylinder, radius: 8, height: 9, ops: [{op: union, part: {" + gear + "}}]}}]}\n", false, true},
+		{"group", "parts:\n  - {name: p, parts: [{" + gear + "}], ops: [" + bevel + "]}\n", false, true},
+		{"world", "parts:\n  - {name: p, parts: [{" + gear + "}], ops: [{op: bevel, edges: [top_rim, bottom_rim], width: 0.1, frame: world}]}\n", false, true},
+		{"template", "templates:\n  wheel:\n    parts: [{name: g, " + gear + "}]\nparts:\n  - {name: p, use: wheel, ops: [" + bevel + "]}\n", false, true},
+		{"union then bevel", "parts:\n  - {name: p, primitive: cylinder, radius: 8, height: 14, ops: [{op: union, part: {" + gear + "}}, " + bevel + "]}\n", false, false},
+		{"bevel then union", "parts:\n  - {name: p, primitive: cylinder, radius: 8, height: 14, ops: [" + bevel + ", {op: union, part: {" + gear + "}}]}\n", true, true},
+		{"group and its neighbour", "parts:\n  - {name: q, parts: [{primitive: box}], ops: [{op: bevel, width: 0.1}]}\n  - {name: p, parts: [{" + gear + "}]}\n", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			volume := func(chamfer string) (float64, int) {
+				asm, ds := compileFinished(t, "version: 1\n"+strings.Replace(tc.src, "%s", chamfer, 1))
+				if diag.HasErrors(ds) {
+					t.Fatal(ds)
+				}
+				return asm.Volume, asm.Triangles
+			}
+			v, n := volume("")
+			want, wantN := volume(", chamfer: " + strconv.FormatBool(tc.chamfer))
+			if v != want || n != wantN {
+				t.Errorf("volume %g of %d triangles, want %g of %d", v, n, want, wantN)
+			}
+			if tc.explicit {
+				if asked, _ := volume(", chamfer: 0.2"); asked == v {
+					t.Error("an explicit chamfer changes nothing")
+				}
+			}
+		})
+	}
+}
+
+// askedContext counts how often it is asked whether it is done, which it is after left times.
+type askedContext struct {
+	context.Context
+	left, asked atomic.Int64
+}
+
+func (c *askedContext) Err() error {
+	if c.asked.Add(1) > c.left.Load() {
+		return context.Canceled
+	}
+	return nil
+}
+
+// TestEdgesCancelled checks that a compile cancelled while it finishes its one part stops there and returns nothing.
+func TestEdgesCancelled(t *testing.T) {
+	doc, ds := cadcore.Parse("t.cad.yaml", []byte("version: 1\nedges: true\nparts:\n  - name: plate\n    primitive: box\n    size: [1, 0.2, 1]\n    ops: [{op: subtract, part: {primitive: cylinder, radius: 0.3, height: 2}}]\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	run := func(left int64) (*CompiledAssembly, int64) {
+		ctx := &askedContext{Context: t.Context()}
+		ctx.left.Store(left)
+		asm, _ := CompileWith(doc, CompileOptions{Context: ctx})
+		return asm, ctx.asked.Load()
+	}
+	asm, all := run(1 << 40)
+	if asm == nil {
+		t.Fatal("no model")
+	}
+	// The last few questions come after finishing.
+	for left := all / 2; left < all-6; left++ {
+		if asm, asked := run(left); asm != nil || asked > left+6 {
+			t.Errorf("cancelled after %d of %d: %v, asked %d times", left, all, asm != nil, asked)
+		}
+	}
 }

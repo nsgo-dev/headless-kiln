@@ -261,6 +261,8 @@ type compiler struct {
 	// size is the diagonal of the whole model when the file finishes its edges, so segment counts nobody gave follow from it (roundSegs), and rough builds the model's bare parts only to find it.
 	size  float64
 	rough bool
+	// bareGears says a gear built now gets no chamfer unasked: an op still to come bevels it, its own or one of a group, template or part it goes into, or it is a tool that cuts, whose chamfer would leave its shape in the part.
+	bareGears bool
 	// toolEdges holds the edges entries on tools that were reported (warnToolEdges).
 	toolEdges map[cadcore.Span]bool
 }
@@ -417,6 +419,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		matName = pd.Material
 	}
 
+	bare := c.bareGears
+	defer func() { c.bareGears = bare }()
+	c.bareGears = bare || bevels(pd.Ops)
 	var items []CompiledPart
 	switch {
 	case pd.Primitive != "":
@@ -498,6 +503,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	if c.rough {
 		localOps, worldOps = nil, nil
 	}
+	c.bareGears = bare || bevels(worldOps)
 	if len(localOps) > 0 {
 		if !c.applyOps(items, localOps, 0, false, vars, scope, matName, fullName, depth) {
 			return nil
@@ -522,6 +528,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 
 	// 3. Ops in the world frame run on the placed part, before it is repeated.
+	c.bareGears = bare
 	if len(worldOps) > 0 {
 		if !c.applyOps(items, worldOps, len(localOps), true, vars, scope, matName, fullName, depth) {
 			return nil
@@ -544,6 +551,11 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 
 	return items
+}
+
+// bevels reports whether one of ops is a bevel.
+func bevels(ops []cadcore.OpDecl) bool {
+	return slices.ContainsFunc(ops, func(o cadcore.OpDecl) bool { return o.Op == "bevel" })
 }
 
 func kindOf(pd cadcore.PartDecl) string { return strings.ToLower(strings.TrimSpace(pd.Primitive)) }
@@ -803,9 +815,8 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		boreSegs, okBS := c.evalIntOpt(pd.BoreSegments, cadcore.GearBoreSegs, vars, "boreSegments", obj)
 		flank, okF := c.evalIntOpt(pd.FlankSegments, cadcore.GearFlankSegs, vars, "flankSegments", obj)
 		fillet, okRF := c.evalOpt(pd.RootFillet, cadcore.GearRootFillet*mod, vars, "rootFillet", obj)
-		// A gear whose own op bevels it gets no chamfer unasked.
 		cham := cadcore.GearChamfer * mod
-		if pd.Chamfer == nil && slices.ContainsFunc(pd.Ops, func(o cadcore.OpDecl) bool { return o.Op == "bevel" }) || pd.Chamfer != nil && !*pd.Chamfer {
+		if pd.Chamfer == nil && c.bareGears || pd.Chamfer != nil && !*pd.Chamfer {
 			cham = 0
 		}
 		cham, okC := c.evalOpt(pd.ChamferWidth, cham, vars, "chamfer", obj)
@@ -1645,7 +1656,10 @@ func (c *compiler) evalFaceSelector(d cadcore.FaceSelectorDecl, defaultKind stri
 
 // applyOps runs ops in order; first is the index of ops[0] in the part's ops list and world whether the part is placed already, for diagnostics.
 func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, world bool, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat, obj string, depth int) bool {
+	bare := c.bareGears
+	defer func() { c.bareGears = bare }()
 	for oi, op := range ops {
+		c.bareGears = bare || bevels(ops[oi+1:]) || op.Op == "subtract" || op.Op == "intersect"
 		opField := fmt.Sprintf("ops[%d]", first+oi)
 		switch op.Op {
 		case "bevel":

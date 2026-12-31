@@ -6,3 +6,4 @@
 ### Changed
 
 - Give the CAD `gear` rounded roots, smooth flanks and chamfered faces and bore by default, set with `rootFillet`, `flankSegments` and `chamfer` (#3580 by @houko)
+- Give the bore of a CAD `gear` 48 `boreSegments` by default instead of 24 (#3580 by @houko)
