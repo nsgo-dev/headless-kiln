@@ -27,7 +27,7 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 3. **Shape it on drafts**: `kiln views thing.sculpt.yaml -draft -o draft.png`, also for a `.cad.yaml` or `.assembly.yaml`, shows six sides and the findings within seconds, without maps or a .glb; `-ref sheet.reference.yaml` puts the drawing beside it. Build the real file once the shape is right.
 4. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there, and you would judge the previous version. What did not change comes from a cache.
 5. **Look at every picture you make**, several at a time: `kiln texsheet a.png b.png -cols 2 -o sheet.png` puts them on one sheet, also for a before and after picture. Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
-6. **Run `kiln check`** on the file you deliver and fix its errors. Its last line names what it did not check and the flags that do.
+6. **Before you hand it in**: `kiln review thing.glb -o review.png` puts a large picture, all sides and close-ups on one sheet and lists what still makes the model look unfinished, worst first, each with the command or key that fixes it. Then run `kiln check` on the file you deliver and fix its errors; its last line names what it did not check and the flags that do.
 
 In an installed skill the recipes are `recipes/<recipe>.md` beside this file, their examples in `recipes/<recipe>/`. Over MCP they are the resources `kiln://skill/recipes/<recipe>.md`.
 
@@ -49,6 +49,7 @@ For characters and creatures alike:
 
 - Radians. `mirror: x` at the top makes the right side; a single part off the middle needs `mirror: false`.
 - The file you deliver is always built with `kiln sculpt -color-texture 2048`: without it paint sits on the vertices and a face becomes a smear. A draft does without.
+- **No material stays one flat colour**, which looks like plastic: `surface:` on it names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth stone cracked-stone mossy-stone metal painted-metal rusty-metal`) and kiln draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. It shows in the built file, not in a draft.
 - Painted lines (`op: paint` tubes for mouth, brow) must lie on the surface: where one breaks, move that point in or out by .005 to .01.
 - `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts into the body: hair, cloth, wings, horns, eyes.
 - `colorBlend: .004` keeps colour borders clean.

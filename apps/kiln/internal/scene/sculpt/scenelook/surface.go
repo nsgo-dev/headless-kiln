@@ -87,8 +87,8 @@ var kinds = []Kind{
 	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: girth(0.21), draw: drawBark},
 	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: girth(0.16), draw: drawWood},
 	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
-	{Name: "leather", Doc: "grained leather, worn on the edges", Color: "#6b4329", Roughness: 0.58, AODarken: 0.45, Vary: 0.2, size: fine(30, 4), draw: drawLeather},
-	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: fine(90, 18), draw: drawCloth},
+	{Name: "leather", Doc: "grained leather, worn on the edges", Color: "#6b4329", Roughness: 0.58, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
+	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth},
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
@@ -144,6 +144,11 @@ func blocky(span, part float64) float64 { return min(span/3, max(span/20, part*0
 
 func fine(ofSpan, ofPart float64) func(span, part float64) float64 {
 	return func(span, part float64) float64 { return max(span/140, min(span/ofSpan, part/ofPart)) }
+}
+
+// woven is fine for what people wear, whose threads and grain stay small on a figure of any size.
+func woven(ofSpan, ofPart float64) func(span, part float64) float64 {
+	return func(span, part float64) float64 { return max(span/320, min(span/ofSpan, part/ofPart)) }
 }
 
 func girth(share float64) func(span, part float64) float64 {

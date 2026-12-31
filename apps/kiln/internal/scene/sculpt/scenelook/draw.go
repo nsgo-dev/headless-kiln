@@ -329,9 +329,9 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	lint := l.fbm(in, q, 0.5, 3, 115)
 	base := lerp(1, 0.45+0.72*weave, see)
-	col := s.Color.times(max(0.2, base*(1+0.16*slub+0.30*lint+0.42*big)))
+	col := s.Color.times(max(0.2, base*(1+0.16*slub+0.16*lint+0.18*big)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(1.3*in.Curv))
-	s.Color = col.toward(col.dark(0.45), 0.6*clamp01(1.5*(1-in.Open)))
+	s.Color = col.toward(col.dark(0.45), 0.35*clamp01(1.5*(1-in.Open)))
 	s.Rough += 0.04 * lint
 }
 

@@ -299,18 +299,13 @@ func runSkill(t *testing.T, args ...string) (stdout, stderr string) {
 	return stdout, stderr
 }
 
-// coarse makes a sculpt cheap to build: a coarse grid and no decimation.
-var coarse = regexp.MustCompile(`(?m)\bresolution: \d+|^triangles: \d+\n`)
+// coarse matches the grids of a sculpt.
+var coarse = regexp.MustCompile(`\bresolution: \d+`)
 
-// buildCoarse builds the example sculpt p on a coarse grid as <name>.glb; on a grid of 64 the crab's legs would break off.
+// buildCoarse builds the example sculpt p on a coarse grid as <name>.glb; on a grid of 64 the crab's legs would break off. It keeps the sculpt's triangle count, without which the charts of its surfaces would not fit their texture.
 func buildCoarse(t *testing.T, p string) string {
 	t.Helper()
-	text := coarse.ReplaceAllStringFunc(skillFile(t, p), func(s string) string {
-		if strings.HasPrefix(s, "triangles") {
-			return ""
-		}
-		return "resolution: 128"
-	})
+	text := coarse.ReplaceAllString(skillFile(t, p), "resolution: 128")
 	file := path.Base(p)
 	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
