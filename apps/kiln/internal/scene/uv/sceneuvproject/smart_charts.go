@@ -535,10 +535,16 @@ func (p *plan) simple() bool {
 		}
 	}
 	var rim []edge
+	from := map[int32]bool{}
 	for _, f := range p.set {
 		c := p.corners[f]
 		for k := range 3 {
 			if e := (edge{c[k], c[(k+1)%3]}); !inner[edge{e.b, e.a}] {
+				if from[e.a] {
+					// Two loops meet at this corner. One may lie inside the other, and the look into a loop below would take both for one.
+					return false
+				}
+				from[e.a] = true
 				rim = append(rim, e)
 			}
 		}
