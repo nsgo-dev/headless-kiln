@@ -13,3 +13,4 @@
 - Leave overlaps nobody can see out of `coplanar-overlap`: those inside a solid, under a part that lies on them and on the underside a model stands on (#3607 by @houko)
 - Lift the parts of `kiln gen mesh` and `kiln gen kit` models that shared a plane and z-fought by a hair, so stock models pass `kiln check` (#3607 by @houko)
 - Warn of a camera behind or inside an object (`behind-camera`, `camera-inside`) only when it is in the solid or next to its surface, not in the air of a room (#3607 by @houko)
+- Find no `skin-joint-outside` in a skin worn over a body of the scene that its joints are inside (#3607 by @houko)
