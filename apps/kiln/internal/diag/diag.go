@@ -268,6 +268,7 @@ const (
 	CodeSculptMirrorBone          = "sculpt-mirror-bone"
 	CodeSculptShellEmpty          = "sculpt-shell-empty"
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
+	CodeSculptPaintGap            = "sculpt-paint-gap"
 	CodeSculptFragment            = "sculpt-fragment"
 	CodeSculptPrimitiveBuried     = "sculpt-primitive-buried"
 	CodeSculptCutUnused           = "sculpt-cut-unused"

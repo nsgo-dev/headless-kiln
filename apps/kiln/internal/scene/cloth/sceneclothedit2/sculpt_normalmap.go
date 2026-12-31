@@ -53,6 +53,42 @@ func (f *SculptField) ForMap(meshes []render3d.Mesh, inv math3d.Mat4, size int) 
 	return full
 }
 
+// mapTubeSegments is about how many sub-segments the tubes of a sculpt may be divided into for a map.
+const mapTubeSegments = 1 << 18
+
+// SmoothTubes is a copy of the field, and of every shell's, whose tubes are divided finely enough that no map shows their sub-segments (Smoothed), or nil when none needs it. It moves the surface by far less than a texel and costs several times as much to read, so a bake takes its normals alone from it.
+func (f *SculptField) SmoothTubes() *SculptField {
+	segs := 0
+	for i := range f.Prims {
+		if t := f.Prims[i].Tube; t != nil && f.Prims[i].Op != "paint" {
+			segs += len(t.Segs)
+		}
+	}
+	if segs == 0 {
+		return nil
+	}
+	smooth := *f
+	smooth.Prims = slices.Clone(f.Prims)
+	divided := false
+	for i := range smooth.Prims {
+		if cp := &smooth.Prims[i]; cp.Tube != nil && cp.Op != "paint" {
+			t := cp.Tube.Smoothed(mapTubeSegments / segs)
+			divided = divided || t != cp.Tube
+			cp.Tube = t
+		}
+	}
+	if !divided {
+		return nil
+	}
+	smooth.Shells = slices.Clone(f.Shells)
+	for k := range smooth.Shells {
+		sf := *f.Shells[k].Field
+		sf.Prims = smooth.Prims
+		smooth.Shells[k].Field = &sf
+	}
+	return &smooth
+}
+
 // fadeStripes replaces the field's detail by what texels of the given size carry of it, leaving the primitives and groups it shares with other fields as they are.
 func (f *SculptField) fadeStripes(texel float64) {
 	if f.Detail != nil {

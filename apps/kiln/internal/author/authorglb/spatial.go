@@ -201,6 +201,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 		return ds, err
 	}
 	sceneclinic.NameSculptMaterials(cs.Scene, paint)
+	paint.Textured = true
 	ds = append(ds, scenesculpt.SculptPaintDiagnostics(path, raw, paint)...)
 	if f.HasBones() {
 		if _, err := scenesubway.SkinSculptCtx(ctx, cs.Scene, f, toWorld); err != nil {

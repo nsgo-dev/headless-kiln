@@ -55,7 +55,7 @@ type tubeSeg struct {
 	// ta and tb are the fractions of the tube's length at a and b, and g the tube's gather, nil for none.
 	ta, tb float64
 	g      *tubeGather
-	// curl bends a stadium into a crescent (bendOffset), and inv is the factor that keeps its distance from changing by more than 1 per metre, 1 without.
+	// curl bends a stadium into a crescent (sheet), and inv is the factor that keeps its distance from changing by more than 1 per metre, 1 without.
 	curl, inv float64
 }
 
@@ -142,8 +142,8 @@ func (s *tubeSeg) distUnder(x, y, z, lose float64) float64 {
 		if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 			u := (dx*sx + dy*sy + dz*sz) / n
 			if s.curl > 0 {
-				// The crescent's centre sheet lies c(u) along the normal cross(tangent, side), which is -up; moving the offset back by it measures from the bent sheet.
-				c := s.curl * min(u*u, w*w) / w
+				// Moving the offset back by the sheet's place along the normal cross(tangent, side), which is -up, measures from the bent sheet.
+				c := s.sheet(math.Abs(u), w, s.Ra+(s.Rb-s.Ra)*h)
 				bl := math.Sqrt(b2) * n
 				nx, ny, nz := (bay*sz-baz*sy)/bl, (baz*sx-bax*sz)/bl, (bax*sy-bay*sx)/bl
 				dx, dy, dz = dx-c*nx, dy-c*ny, dz-c*nz
@@ -155,6 +155,20 @@ func (s *tubeSeg) distUnder(x, y, z, lose float64) float64 {
 	}
 	return roundCone(rho2, ax, b2, s.Ra, s.Rb) * s.inv
 }
+
+// sheet is how far towards -up a crescent's centre sheet lies u from its middle, for a half-width of w and a radius of r: curl·u²/w across the width, and past it, inside the rounded rim, a slope that eases off to none at the tip. A sheet that ran on flat from the width's end would leave a crease along both rims, which a lock of hair shows as a line down its side.
+func (s *tubeSeg) sheet(u, w, r float64) float64 {
+	if u <= w {
+		return s.curl * (u * u) / w
+	}
+	if e := u - w; e < r {
+		return s.curl * (w + e*(2-e/r))
+	}
+	return s.curl * (w + r)
+}
+
+// drop is the farthest a crescent's sheet lies from the flat one, 0 for any other section.
+func (s *tubeSeg) drop() float64 { return s.curl * (max(s.Wa, s.Wb) + max(s.Ra, s.Rb)) }
 
 // beyond reports whether a point is farther than lose from the sub-segment, given its squared distance rho2 from the line through its ends and its place t along it, 0 at a and 1 at b: the surface stands off the centre line by at most the radius and the half-width.
 func (s *tubeSeg) beyond(rho2, t, lose float64) bool {
@@ -215,8 +229,7 @@ func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 		lo, hi = lo-s.g.amp, hi+s.g.amp
 	}
 	if s.curl > 0 {
-		// The crescent's sheet lies within curl times the half-width of the flat one.
-		c := s.curl * max(s.Wa, s.Wb)
+		c := s.drop()
 		lo, hi = (lo-c)*s.inv, (hi+c)*s.inv
 	}
 	return lo, hi
@@ -724,7 +737,7 @@ func (t *compiledTube) rebuildBounds() {
 		}
 		b.rad = max(Dist3(b.c, s.A), Dist3(b.c, s.B))
 		b.rad += 1e-9 * (1 + b.rad)
-		b.pad = (max(s.Ra, s.Rb) + max(s.Wa, s.Wb)*(1+s.curl) + s.g.Reach()) * s.inv
+		b.pad = (max(s.Ra, s.Rb) + max(s.Wa, s.Wb) + s.drop() + s.g.Reach()) * s.inv
 		b.icosh = 1 / (s.cosh * s.inv)
 	}
 	t.chunks = t.chunks[:0]
@@ -741,7 +754,7 @@ func (t *compiledTube) rebuildBounds() {
 				lo[k] = math.Min(lo[k], math.Min(s.A[k], s.B[k]))
 				hi[k] = math.Max(hi[k], math.Max(s.A[k], s.B[k]))
 			}
-			pad = math.Max(pad, math.Max(s.Ra, s.Rb)+math.Max(s.Wa, s.Wb)*(1+s.curl)+s.g.Reach())
+			pad = math.Max(pad, math.Max(s.Ra, s.Rb)+math.Max(s.Wa, s.Wb)+s.drop()+s.g.Reach())
 		}
 		// A crescent's distances are scaled by its inv, the same on every sub-segment, so its bounds are too.
 		inv := t.Segs[from].inv
@@ -775,13 +788,13 @@ func (t *compiledTube) rebuildBounds() {
 	t.all.rad += 1e-9 * (1 + t.all.rad)
 }
 
-// bend makes every sub-segment a crescent's, curling by t.curl, and scales their distances so they change by at most 1 per metre: the bend c(u) = curl·u²/w rises across the width by at most 2·curl per metre, and along a sub-segment by at most curl times how fast its half-width changes.
+// bend makes every sub-segment a crescent's, curling by t.curl, and scales their distances so they change by at most 1 per metre: the sheet rises across the width by at most 2·curl per metre, and along a sub-segment by at most curl times how fast its half-width and its radius change.
 func (t *compiledTube) bend() {
 	slope := 0.0
 	for k := range t.Segs {
 		s := &t.Segs[k]
 		if s.B2 > 1e-12 {
-			slope = math.Max(slope, math.Abs(s.Wb-s.Wa)/math.Sqrt(s.B2))
+			slope = math.Max(slope, (math.Abs(s.Wb-s.Wa)+math.Abs(s.Rb-s.Ra))/math.Sqrt(s.B2))
 		}
 	}
 	inv := 1 / (1 + t.curl*(2+slope))
@@ -915,7 +928,13 @@ func tubeBounds(t *compiledTube) (lo, hi [3]float64) {
 	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for j := range t.Segs {
 		s := &t.Segs[j]
-		pad := math.Max(s.Ra, s.Rb) + math.Max(s.Wa, s.Wb) + s.g.Reach()
+		r, w := math.Max(s.Ra, s.Rb), math.Max(s.Wa, s.Wb)
+		pad := r + w
+		if s.curl > 0 {
+			// The rim's tip and the outside of the sheet at the width's end lie farthest from the centre line.
+			pad = max(pad, math.Hypot(w+r, s.drop()), math.Hypot(w, s.curl*w+r))
+		}
+		pad += s.g.Reach()
 		for k := range 3 {
 			lo[k] = math.Min(lo[k], math.Min(s.A[k], s.B[k])-pad)
 			hi[k] = math.Max(hi[k], math.Max(s.A[k], s.B[k])+pad)

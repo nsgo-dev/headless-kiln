@@ -20,6 +20,7 @@ func (f *SculptField) ColorsVary() bool {
 // bakeFieldAtlas bakes the field's colour into a size x size image over meshes' UVs: each covered texel takes the colour of Blend at its point, the barycentric interpolation of its triangle's vertex positions mapped into sculpt space by inv, and the image is finished by finishAtlas. Each point is evaluated with the primitives that can change its colour in the 8-voxel brick of the sampling grid holding it (colorBound), which gives Blend's weights exactly at a fraction of the cost; a brick's list is computed by the first row that needs it and shared, and as it depends only on the brick, which row computes it does not change the image. Rows run in parallel, each writing only its own texels. With tags (each mesh's vertex surface tags, nil without separate shells), a texel is evaluated on the field and grid of its triangle's surface.
 func (f *SculptField) BakeFieldAtlasCtx(ctx context.Context, size int, meshes []render3d.Mesh, inv math3d.Mat4, tags [][]int32) (*image.NRGBA, int, error) {
 	owner, tris := scenesculpt.RasterizeAtlas(size, meshes)
+	edges, widest := f.EdgeBands(meshes, inv, size)
 	var m [16]float64
 	for i, v := range inv {
 		m[i] = float64(v)
@@ -38,7 +39,7 @@ func (f *SculptField) BakeFieldAtlasCtx(ctx context.Context, size int, meshes []
 			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
 		}
 		k := &scenesculpt.SculptKeep{}
-		sf.ColorBound(c[0], c[1], c[2], reach, k)
+		sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k)
 		actual, _ := keeps.LoadOrStore(key, k)
 		return actual.(*scenesculpt.SculptKeep)
 	}
@@ -77,7 +78,7 @@ func (f *SculptField) BakeFieldAtlasCtx(ctx context.Context, size int, meshes []
 			if keep == nil || key != lastKey {
 				keep, lastKey = keepAt(key), key
 			}
-			sf.BlendOf(keep, sx, sy, sz, 0, w, nil, scenesculpt.BlendColour)
+			sf.BlendOf(keep, sx, sy, sz, edges[t.Mesh][t.Tri], w, nil, scenesculpt.BlendTexel)
 			c := f.BlendColorAt(w, sx, sy, sz)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 		}
@@ -86,4 +87,22 @@ func (f *SculptField) BakeFieldAtlasCtx(ctx context.Context, size int, meshes []
 	}
 	img, covered := scenesculpt.FinishAtlas(size, lin, owner)
 	return img, covered, nil
+}
+
+// EdgeBands is, for each triangle of the meshes, the narrowest band a size x size map over their UVs blends a paint's edge over there, a texel and a half, and the widest of them: a texel that took the colour of its middle alone would show a hard edge as steps, however large the map. Every chart need not have texels of the same size.
+func (f *SculptField) EdgeBands(meshes []render3d.Mesh, inv math3d.Mat4, size int) (bands [][]float64, widest float64) {
+	mean := mapTexel(meshes, inv, size)
+	bands = make([][]float64, len(meshes))
+	for mi := range meshes {
+		bands[mi] = make([]float64, len(meshes[mi].Indices)/3)
+		for t := range bands[mi] {
+			texel := mean
+			if _, area, texArea := mapTriangle(&meshes[mi], inv, 3*t, size); texArea > 0 {
+				texel = min(math.Sqrt(area/texArea), 2*mean)
+			}
+			bands[mi][t] = 1.5 * texel
+			widest = max(widest, bands[mi][t])
+		}
+	}
+	return bands, widest
 }

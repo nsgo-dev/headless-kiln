@@ -62,6 +62,11 @@ type MeshProcessOptions struct {
 	UnwrapAtlasMax  int
 	// UnwrapMinTexelsPerUnit, with UnwrapAtlasSize, keeps doubling the texture up to UnwrapAtlasMax while the charts fit but cover each unit of the mesh's surface, in the units of the mesh before NormalizeSize scales it, with fewer texels than this along a side; 0 keeps the smallest size that fits.
 	UnwrapMinTexelsPerUnit float64
+	// UnwrapFine, with UnwrapAtlasSize, marks the triangles of an unwrapped part that get more texels than the others (UnwrapForAtlasFine), given the transform the modifiers moved the mesh by, and UnwrapFineTexelsPerUnit is what UnwrapMinTexelsPerUnit is for them.
+	UnwrapFine              func(m *render3d.Mesh, transform math3d.Mat4) []bool
+	UnwrapFineTexelsPerUnit float64
+	// UnwrapOptional, with UnwrapAtlasSize, leaves a part whose charts do not fit UnwrapAtlasMax as it is instead of failing.
+	UnwrapOptional bool
 	// UVTile, when both are positive, makes UnwrapUV give each triangle box-projected UVs from its world (rest) position instead of packed charts: one repeat of a tileable texture every UVTile[0] metres along U and UVTile[1] along V (TileProjectUV), so its texel density follows the surface's size.
 	UVTile [2]float64
 	// UVTrim, when set, makes UnwrapUV map each part's faces onto one strip of a trim sheet instead (TrimProjectUV).

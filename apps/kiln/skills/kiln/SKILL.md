@@ -41,16 +41,16 @@ No recipe fits (sound, water, terrain, UI, a film with camera moves)? `kiln help
 - **Flags and keys**: never guess them. Help pages are long: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. YAML keys beyond the example: `kiln spec sculpt`, `cad` or `texture` (6 KB each), `kiln spec scene | grep -A3 <word>`.
 - **A name that is gone** fails with exit code 2 and says what to run instead. Exit code 1 is a failure or an error in the file, with its line and a fix.
 - `-json` prints one JSON document, to read a result in a script. Give `-o` on every command and work in the project's directory, not in `/tmp`.
-- **Warnings to ignore** when the picture is fine: sliver triangles, a coplanar overlap of a few mm², `skin-weight-bleed` without stretching, `sculpt-paint-unused` for paint you can see.
+- **Warnings to ignore** when the picture is fine: sliver triangles, a coplanar overlap of a few mm², `skin-weight-bleed` without stretching.
 
 ## Sculpts (`*.sculpt.yaml`)
 
 For characters and creatures alike:
 
 - Radians. `mirror: x` at the top makes the right side; a single part off the middle needs `mirror: false`.
-- The file you deliver is always built with `kiln sculpt -color-texture 2048`: without it paint sits on the vertices and a face becomes a smear. A draft does without.
+- The file you deliver is built with `kiln sculpt`, which bakes fine paint into a colour texture by itself; `-color-texture 4096` is for extreme close-ups. A draft has no texture, so its face is a smear.
 - **No material stays one flat colour**, which looks like plastic: `surface:` on it names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth stone cracked-stone mossy-stone metal painted-metal rusty-metal`) and kiln draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. It shows in the built file, not in a draft.
-- Painted lines (`op: paint` tubes for mouth, brow) must lie on the surface: where one breaks, move that point in or out by .005 to .01.
+- Painted lines (`op: paint` tubes for mouth, brow, lash) are laid on the surface when written within about 1 cm of it on a person-sized figure. `sculpt-paint-unused` and `sculpt-paint-gap` name what does not show: move its points nearer. `snap: false` keeps a line where it is written, for a seam that runs under a belt.
 - `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts into the body: hair, cloth, wings, horns, eyes.
 - `colorBlend: .004` keeps colour borders clean.
 - A detail needs two grid cells, and a cell is the longest side divided by `resolution`: `sculpt-thin-feature` means raise the group's `resolution` or the thickness, not the triangles.

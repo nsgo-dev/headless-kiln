@@ -2,6 +2,7 @@ package clitests9
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -39,7 +40,7 @@ func TestSculptPaintJSON(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "blushed.sculpt.yaml")
 	clitest2.WriteFile(t, in, paintOpSculpt)
-	code, st, stderr := clitest1.RunCapture(t, "sculpt", in, "-o", filepath.Join(dir, "blushed.glb"), "-json")
+	code, st, stderr := clitest1.RunCapture(t, "sculpt", in, "-o", filepath.Join(dir, "blushed.glb"), "-json", "-color-texture", "off")
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
 	}
@@ -59,5 +60,47 @@ func TestSculptPaintJSON(t *testing.T) {
 	}
 	if len(unused) != 1 || unused[0].Line != 17 || unused[0].Field != "primitives[2]" {
 		t.Errorf("sculpt-paint-unused diagnostics %v, want one on primitives[2], line 17", unused)
+	}
+}
+
+// TestSculptPaintBakesByDefault checks that a painted line finer than the mesh's triangles is baked into a colour texture without a flag, and that -color-texture off, a coarser paint and a format without maps keep vertex colours.
+func TestSculptPaintBakesByDefault(t *testing.T) {
+	dir := t.TempDir()
+	mouth := strings.Replace(paintOpSculpt, "  - shape: sphere\n    op: paint\n    pos: [0, 2, 0]\n    radius: 0.1\n", "  - shape: capsule\n    op: paint\n    a: [-0.05, 0.45, 0.31]\n    b: [0.05, 0.45, 0.31]\n    radius: 0.004\n", 1)
+	if mouth == paintOpSculpt {
+		t.Fatal("the source has no second paint to replace")
+	}
+	build := func(name, src string, args ...string) clicore.SculptResult {
+		t.Helper()
+		in := filepath.Join(dir, "in.sculpt.yaml")
+		clitest2.WriteFile(t, in, src)
+		code, st, stderr := clitest1.RunCapture(t, append([]string{"sculpt", in, "-o", filepath.Join(dir, name), "-json"}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln sculpt %s %v: exit %d, stdout=%s stderr=%s", name, args, code, st, stderr)
+		}
+		var sr clicore.SculptResult
+		clitest1.DecodeOne(t, st, &sr)
+		return sr
+	}
+	sr := build("mouth.glb", mouth)
+	if sr.ColorTexture == nil || sr.VertexColors {
+		t.Errorf("a mouth 8 mm wide: colorTexture %+v, vertexColors %v, want a texture", sr.ColorTexture, sr.VertexColors)
+	}
+	if len(sr.Paints) != 2 || sr.Paints[1].Moved < 0.01 {
+		t.Errorf("paints %+v, want the mouth moved onto the ball", sr.Paints)
+	}
+	for _, d := range sr.Diagnostics {
+		if d.Severity != diag.Info {
+			t.Errorf("unexpected %s", d.String())
+		}
+	}
+	if sr := build("off.glb", mouth, "-color-texture", "off"); sr.ColorTexture != nil || !sr.VertexColors {
+		t.Errorf("-color-texture off: colorTexture %+v, vertexColors %v", sr.ColorTexture, sr.VertexColors)
+	}
+	if sr := build("mouth.obj", mouth); sr.ColorTexture != nil {
+		t.Errorf("an .obj: colorTexture %+v, want none", sr.ColorTexture)
+	}
+	if sr := build("blush.glb", paintOpSculpt, "-resolution", "128"); sr.ColorTexture != nil || !sr.VertexColors {
+		t.Errorf("a blush 16 cm wide: colorTexture %+v, vertexColors %v, want vertex colours", sr.ColorTexture, sr.VertexColors)
 	}
 }

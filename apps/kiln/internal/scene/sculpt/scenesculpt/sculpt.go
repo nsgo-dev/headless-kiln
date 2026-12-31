@@ -269,6 +269,8 @@ type CompiledPrim struct {
 	Bone, MirrorBone int `json:"-" yaml:"-" xml:"-"`
 	// weighs is whether the primitive takes bone weight in the skin's weight fold, independent of paints: every union does, and a subtract or intersect only when it binds a bone or mirrorBone, so the surface it cuts follows that bone, while an unbound cut keeps the weights of what it cuts whatever its colour.
 	Weighs bool `json:"-" yaml:"-" xml:"-"`
+	// Kept is a paint's `snap: false`: it stays where it is written, whether or not it touches a surface.
+	Kept bool `json:"-" yaml:"-" xml:"-"`
 	// rot is the primitive's rotation (row-major, its columns the primitive's own axes in sculpt space), and rotated whether evalPrim turns an ellipsoid, box or torus by it about pos; a capsule's rotation is applied to a and b when compiling, and a sphere has none to apply.
 	Rotated bool `json:"-" yaml:"-" xml:"-"`
 	Rot     [3][3]float64
@@ -693,10 +695,14 @@ const (
 	BlendShape
 	// BlendGround is BlendColour without the paints that only tint (CompiledPrim.Tints): the materials under them.
 	BlendGround
+	// BlendTexel is BlendColour with minK widening the paints' edges alone, for a texel as wide as minK: a wide band between two primitives would let the arm under a thin sleeve show through it.
+	BlendTexel
 )
 
 // Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
-func (mode BlendMode) Colour() bool { return mode == BlendColour || mode == BlendGround }
+func (mode BlendMode) Colour() bool {
+	return mode == BlendColour || mode == BlendGround || mode == BlendTexel
+}
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
 func (mode BlendMode) Contributes(cp *CompiledPrim) bool {

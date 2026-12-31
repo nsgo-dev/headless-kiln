@@ -70,6 +70,28 @@ func TestSculptTubeCrescent(t *testing.T) {
 	}
 	checkLipschitz(t, cr, 1.02)
 	checkPrimBound(t, cr, 0)
+	// Across its back, from the middle into the rounded rim, the normal turns steadily: a crease where the width ends would show as a line along every lock of hair.
+	var last [3]float64
+	for z := 0.0; z < 0.0224; z += 5e-5 {
+		lo, hi := 0.01, 0.01
+		for cr.SDF(0, lo, z) > 0 && lo > -0.03 {
+			lo, hi = lo-1e-4, lo
+		}
+		for range 30 {
+			if mid := (lo + hi) / 2; cr.SDF(0, mid, z) > 0 {
+				hi = mid
+			} else {
+				lo = mid
+			}
+		}
+		const h = 1e-6
+		n := scenesculpt.Unit3([3]float64{0, cr.SDF(0, lo+h, z) - cr.SDF(0, lo-h, z), cr.SDF(0, lo, z+h) - cr.SDF(0, lo, z-h)})
+		if d := scenesculpt.Dist3(n, last); z > 0 && d > 0.07 {
+			t.Errorf("%.5f m across the crescent its normal turns by %.1f degrees within 0.05 mm, want no crease", z, d*180/math.Pi)
+			break
+		}
+		last = n
+	}
 	if msg := compileSculptErr(t, strings.Replace(crescentSculpt, "%SECTION%", "edge: 0.5", 1)); !strings.Contains(msg, "no edge") {
 		t.Errorf("a stadium takes an edge (%q)", msg)
 	}

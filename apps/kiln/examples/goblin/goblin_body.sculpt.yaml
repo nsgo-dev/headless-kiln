@@ -871,6 +871,7 @@ primitives:
     a: [0.052, 0.675, 0.105]
     b: [0.050, 0.455, 0.108]
     radius: 0.012
+    snap: false  # it runs under the vest and the belt, and shows where it comes out of them
     colorBlend: 0.003
     material: leather_dark
 

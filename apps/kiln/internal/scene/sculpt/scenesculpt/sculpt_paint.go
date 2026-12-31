@@ -3,6 +3,7 @@ package scenesculpt
 import (
 	"cmp"
 	"fmt"
+	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -25,6 +26,8 @@ type SculptPaint struct {
 	GLBMaterialNames []string
 	// Paints lists every paint primitive in file order with the final vertices it colours.
 	Paints []SculptPaintUse
+	// Textured reports whether the colours are baked into a texture, which shows a paint that falls between the vertices too.
+	Textured bool
 }
 
 // SculptPaintUse is one paint primitive (op: paint) and how many of the final mesh's vertices it takes a share of, before later primitives paint over it.
@@ -33,29 +36,67 @@ type SculptPaintUse struct {
 	Primitive int    `json:"primitive"`
 	Field     string `json:"field"`
 	Vertices  int    `json:"vertices"`
+	// Moved is the farthest the build moved any part of the paint to lay it on the surface, in metres.
+	Moved float64 `json:"moved,omitempty"`
+	// OnSurface reports whether the paint colours any of the surface, on a vertex or between them, and Away, when it does not, how far the middle of it lies from the nearest surface, below 0 inside the solid.
+	OnSurface bool    `json:"-" yaml:"-" xml:"-"`
+	Away      float64 `json:"-" yaml:"-" xml:"-"`
+	// Painted is the share of a line's length that colours a surface, Broken whether it breaks between two places that do, and Reach how far the build looked for one; Reach is 0 for a paint that is no line or keeps its place.
+	Painted float64 `json:"-" yaml:"-" xml:"-"`
+	Broken  bool    `json:"-" yaml:"-" xml:"-"`
+	Reach   float64 `json:"-" yaml:"-" xml:"-"`
 	// tag is Field with the label sculptTag derives for a paint without a name, which its diagnostic prints.
 	Tag string `json:"-" yaml:"-" xml:"-"`
 }
 
-// SculptPaintDiagnostics warns, with sculpt-paint-unused on the primitive's line, about every paint primitive PaintSculpt found colouring no vertex of the final mesh: its shape misses the surface, or lies wholly inside the solid deeper than half its colorBlend.
+// sculptPaintOver is the share of a painted line's length that may miss every surface before SculptPaintDiagnostics says so, since a stroke whose tip runs a little past an edge is meant to, and sculptPaintBreak the share that may when it breaks the line in two.
+const (
+	sculptPaintOver  = 0.1
+	sculptPaintBreak = 0.01
+)
+
+// SculptPaintDiagnostics warns, on the primitive's line, about every paint primitive that shows less than its author wrote: with sculpt-paint-unused when it colours nothing, because its shape misses the surface or lies inside the solid deeper than half its colorBlend, or because it falls between the vertices of a mesh whose colours no texture carries, and with sculpt-paint-gap when part of a line is too far from every surface to be laid on one.
 func SculptPaintDiagnostics(file string, data []byte, paint SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, pu := range paint.Paints {
-		if pu.Vertices > 0 {
+		code := diag.CodeSculptPaintUnused
+		var msg, fix string
+		switch name := cmp.Or(pu.Tag, pu.Field); {
+		case !pu.OnSurface:
+			where := fmt.Sprintf("the middle of its shape lies %.2g m outside the nearest surface", pu.Away)
+			if pu.Away < 0 {
+				where = fmt.Sprintf("its shape lies inside the solid, %.2g m deep at its middle, deeper than half its colorBlend", -pu.Away)
+			} else if math.IsInf(pu.Away, 1) {
+				where = "no surface stands before it in the file"
+			}
+			msg = fmt.Sprintf("%s (op: paint) colours nothing: %s", name, where)
+			fix = "move or grow the shape so it crosses the surface, or widen its colorBlend"
+		case pu.Vertices == 0 && !paint.Textured:
+			msg = fmt.Sprintf("%s (op: paint) falls between the mesh's vertices, which alone carry the colours here, so it does not show", name)
+			fix = "bake the colours into a texture (-color-texture auto with a .glb, .fbx, .dae or USD output), or keep more triangles"
+		case pu.Reach > 0 && (pu.Painted < 1-sculptPaintOver || pu.Broken && pu.Painted < 1-sculptPaintBreak):
+			code = diag.CodeSculptPaintGap
+			what := ""
+			if pu.Broken {
+				what = " and breaks in between"
+			}
+			msg = fmt.Sprintf("%s (op: paint) colours only %.0f%% of its length%s: the rest lies more than %.2g m from the surface, too far to be laid on it", name, 100*pu.Painted, what, pu.Reach)
+			fix = "move the line's points nearer the surface, or write snap: false on it when it is meant to run off"
+		default:
 			continue
 		}
 		field := sculptLabelRE.ReplaceAllString(pu.Field, "")
 		line, col := SculptFindField(data, field)
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
-			Code:     diag.CodeSculptPaintUnused,
+			Code:     code,
 			Stage:    diag.StageBuild,
 			File:     file,
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (op: paint) colours no vertex of the mesh: its shape misses the surface, or lies inside the solid deeper than half its colorBlend", cmp.Or(pu.Tag, pu.Field)),
-			Fix:      "move or grow the shape so it crosses the surface, or widen its colorBlend",
+			Message:  msg,
+			Fix:      fix,
 		})
 	}
 	return out

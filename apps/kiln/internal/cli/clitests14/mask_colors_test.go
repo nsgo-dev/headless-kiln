@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// TestMaskColorsAreOptIn holds the generators that can bake a wind, cloth-pin or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks, trees, shrubs and grass to never writing it.
+// TestMaskColorsAreOptIn holds the generators that can bake a wind, cloth-pin or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks, trees, shrubs and grass to never writing it. A finished tree has the shade of its crown in COLOR_0, which is a colour and no mask, so the plain one stands for it.
 func TestMaskColorsAreOptIn(t *testing.T) {
 	colored := func(t *testing.T, path string) bool {
 		t.Helper()
@@ -41,7 +41,7 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 	}
 	for _, tc := range []struct{ args, flag string }{
 		{"gen mesh rock -type boulder", "-moss-vcolor"},
-		{"gen mesh tree -style pine -build cards", "-wind-colors"},
+		{"gen mesh tree -style pine -build cards -plain", "-wind-colors"},
 		{"gen mesh tree -style pine -build solid", "-wind-colors"},
 		{"gen mesh flag", "-wind-colors"},
 		{"gen mesh billboard", "-wind-colors"},

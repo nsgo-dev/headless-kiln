@@ -11,6 +11,7 @@
    - `jitter` perturbs each copy by a hash of the seeds and copy index rather than a random stream, so editing one copy never shifts another's.
 3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
 4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+5. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
 
 ## Sparse extraction and shells
 
@@ -18,6 +19,7 @@
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
 - Groups marked `surface: separate` are extracted on their own grids, then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by the size of their pieces (`ShareWeight`).
   - They extract in parallel with the main surface but are budgeted in serial order, so meshes and errors match a serial run.
+- Mirrored halves of a shell that almost touch share one grid, at the voxel one half alone would get.
 - A `blend` shell's fold is the fused sculpt's, cut to where its group's field is within the group's `k`, so it carries the fused fillet and meets the main solid tangentially where the fillet ends.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
 - `-device gpu|auto` hands each field a `SculptGPU` (`sculpt_gpu.go`): one compute shader samples the requested corners of 8³ pages in float32, another runs a cell's two Newton steps and gradient normal, and the CPU still sweeps bricks, builds the topology and places the vertices of sharp cells by QEF.
@@ -37,6 +39,7 @@
 - Cells within 1.5 voxels of a `sharp` primitive place their vertex by QEF dual contouring (`sculpt_sharp.go`), splitting quads along the crease and splitting normals per side after the closed-mesh check. One vertex per cell keeps topology manifold.
 - Surface `detail` layers (at document, group or primitive level) use deterministic float64 Perlin noise and 3D cellular fields clamped to `[-1, 1]`. Interval bounds widen by layer amplitudes so sparse brick pruning remains exact.
 - `BakeSculptColors`, `BakeSculptNormals` and `BakeSculptPBR` share one UV atlas and its chart padding, and sample the field per texel, so colour edges, normal detail, occlusion, curvature and packed ORM stay crisp on decimated and skinned meshes.
+- A bake takes its normals from tubes divided finer than the mesh's (`SmoothTubes`), whose straight pieces would show as ribs.
 - A build that bakes AO or ORM makes every map in one `BakeSculptPBR` pass, so each texel's surface point (`AtlasBake.Texel`) is found once; each function alone gives the same bytes.
 - `normalBaker.Search` skips the samples whose sign a nearby one already fixes, given `SculptField.SlopeIn`'s bound of the slope in the brick. A new shape, section or detail needs a bound there that holds everywhere, or `+Inf`, which samples every step; `TestSlopeInBounds` checks it.
 - A material's `surface` (`scenelook`) is a pure function of a texel's object-space point, normal, curvature and exposure that returns colour, roughness, metallic and relief together, so the maps agree; `see` fades what is finer than a texel, and `BlendGround` gives the materials under a paint that only tints. `HasLooks` is the only switch: a sculpt without surfaces takes the old path and gives the same bytes.
