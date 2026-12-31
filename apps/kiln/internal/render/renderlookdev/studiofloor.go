@@ -20,9 +20,6 @@ const (
 	studioPoolCentre, studioPoolCorner = 1.05, 0.72
 	// studioKeySlope is the least height of the key light over its distance along the ground.
 	studioKeySlope = 1.4
-	// studioRoomLeads is the strength from which the studio's softbox room gives a model more light than the key lamp does, and studioRoomTurn how far round from the lamp its ceiling light then stands: behind the model as a camera in front sees it, so that the shadow falls toward the camera.
-	studioRoomLeads = 0.25
-	studioRoomTurn  = 150 * math.Pi / 180
 )
 
 // StudioFloorOptions describes the picture ApplyStudioFloor completes.
@@ -34,13 +31,10 @@ type StudioFloorOptions struct {
 	Region       image.Rectangle
 }
 
-// StudioKeyDir points from a scene under kiln's studio lights to the one whose shadow its floor shows: the ceiling light of the softbox room, or the key lamp of a rig that has little of the room. A low light is raised, as its shadow would run out of the picture.
+// StudioKeyDir points from a scene under kiln's studio lights to the one whose shadow its floor shows, its key lamp. A low light is raised, as its shadow would run out of the picture.
 func StudioKeyDir(b *scenemodel.Built) math3d.Vec3 {
 	wb, _ := b.WorldBounds()
 	d := shadowCatcherKeyDir(b, wb.Center())
-	if e := &b.Environment; e.IBLPrefilter != nil && e.IBLIntensity > studioRoomLeads {
-		d = math3d.QuatFromEuler(0, studioRoomTurn, 0).RotateVec3(d)
-	}
 	d.Y = max(d.Y, studioKeySlope*float32(math.Hypot(float64(d.X), float64(d.Z))))
 	return d.Norm()
 }

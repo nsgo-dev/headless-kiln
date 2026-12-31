@@ -2,6 +2,7 @@ package scenecore7
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"sync"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // ApplyStudioLightingWith replaces b.Lights with the selected studio lighting preset rotated around world Y by opts.RotateDeg degrees.
@@ -59,7 +61,7 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	}
 	lights := make([]*scenemodel.Light, len(rig.Lights))
 	for i, spec := range rig.Lights {
-		lights[i] = makeDir(spec, scale)
+		lights[i] = makeDir(spec, scale*beside(spec, softbox))
 	}
 	b.Lights = lights
 
@@ -106,13 +108,21 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	}
 }
 
+// beside is how much brighter spec burns than the room leaves it where a softbox room lights the model too.
+func beside(spec scenecore3.StudioLightSpec, softbox bool) float32 {
+	if !softbox || spec.Beside == 0 {
+		return 1
+	}
+	return spec.Beside
+}
+
 const (
 	// softboxIntensity keeps a white surface under the room and the lamps short of burning out.
-	softboxIntensity = 0.5
+	softboxIntensity = 0.45
 	// softboxDirection is how much of the difference between the sides of the room its diffuse light keeps. The whole of it turns level white faces plain white under the ceiling while reflections, which show bevels and facets, need the room as it is.
-	softboxDirection = 0.5
+	softboxDirection = 0.8
 	// softboxTilt and softboxTurn, in radians, move the large softbox of the ceiling behind and beside the model. Straight above it would turn every level face white in a view from the top, and dark in one from the front.
-	softboxTilt, softboxTurn = -0.6, 0.5
+	softboxTilt, softboxTurn = -0.6, 3.6
 )
 
 // addSoftbox lights env with the softbox room, unless it already has image-based light, and with stage shows rig's stage behind the model.
@@ -123,30 +133,102 @@ func addSoftbox(env *scenemodel.Environment, rig scenecore5.StudioRigSpec, yaw f
 	if env.IBLIntensity > 0 {
 		return
 	}
-	room := softboxRoom(yaw)
-	env.IBLIrradiance, env.IBLPrefilter, env.IBLIntensity = room.IBLIrradiance, room.IBLPrefilter, softboxIntensity*rig.Softbox
+	env.IBLIntensity = softboxIntensity * rig.Softbox
+	lightFromRoom(env, softboxRoom(yaw))
+	// The room already lights every side, so the flat ambient that would wash the shapes out goes.
+	env.Ambient.Intensity = 0
+}
+
+// lightFromRoom gives env the baked light of room.
+func lightFromRoom(env *scenemodel.Environment, room scenemodel.Environment) {
+	env.IBLIrradiance, env.IBLPrefilter = room.IBLIrradiance, room.IBLPrefilter
 	for i := 1; i < len(env.IBLIrradiance.Coeff); i++ {
 		for c := range env.IBLIrradiance.Coeff[i] {
 			env.IBLIrradiance.Coeff[i][c] *= softboxDirection
 		}
 	}
-	// The room already lights every side, so the flat ambient that would wash the shapes out goes.
-	env.Ambient.Intensity = 0
 }
 
-// softboxRooms keeps the rooms softboxRoom built, since a command lights one model after another.
+// softboxRooms keeps the rooms softboxRoom and StandOnPaper built, by roomKey, since a command lights one model after another.
 var softboxRooms sync.Map
+
+// roomKey is a softbox room turned by yaw radians, with paper of this radiance below the horizon; a zero paper is the room's own floor.
+type roomKey struct {
+	yaw   float32
+	paper math3d.Vec3
+}
+
+// paperGlow is the share of its light a studio's paper gives back to what stands on it, where it lies partly in shadow.
+const paperGlow = 0.6
+
+// StandOnPaper makes the sheet the model of b stands on, of linear colour paper, the lower half of the softbox room that lights it: the sheet shows in metal and gloss and lights the model from below. It does nothing to a scene without such a room.
+func StandOnPaper(b *scenemodel.Built, paper math3d.Vec3) {
+	env := &b.Environment
+	key, room, ok := roomOf(b)
+	if !ok || key.paper != (math3d.Vec3{}) || !(env.IBLIntensity > 0) {
+		return
+	}
+	key.paper = paper.Scale(paperGlow / env.IBLIntensity)
+	if built, ok := softboxRooms.Load(key); ok {
+		lightFromRoom(env, built.(scenemodel.Environment))
+		return
+	}
+	room.SkyCubemap = paperRoom(room.SkyCubemap, key.paper)
+	var err error
+	if room.IBLIrradiance, err = render3d.ComputeIrradianceSHHDR(room.SkyCubemap); err == nil {
+		// The size and samples NSGo Game bakes a scene's sky with.
+		room.IBLPrefilter, err = render3d.PrefilterEnvironmentHDR(room.SkyCubemap, render3d.PrefilterOptions{BaseSize: 16, MipLevels: 4, SampleCount: 16})
+	}
+	if err != nil {
+		panic("kiln: build the studio room: " + err.Error())
+	}
+	softboxRooms.Store(key, room)
+	lightFromRoom(env, room)
+}
+
+// paperRoom is room with paper for everything below the horizon.
+func paperRoom(room *render3d.HDRCubemap, paper math3d.Vec3) *render3d.HDRCubemap {
+	out := *room
+	out.Mips = nil
+	n := room.Size
+	for f := range room.Faces {
+		out.Faces[f] = slices.Clone(room.Faces[f])
+		for i := range out.Faces[f] {
+			d := render3d.CubeFaceDirection(gpu.CubeFace(f), (float32(i%n)+0.5)/float32(n), (float32(i/n)+0.5)/float32(n))
+			t := min(max(-d.Y/d.Len()*8, 0), 1)
+			c := &out.Faces[f][i]
+			for k, v := range [3]float32{paper.X, paper.Y, paper.Z} {
+				c[k] += (v - c[k]) * t
+			}
+		}
+	}
+	return &out
+}
+
+// roomOf finds the softbox room that lights b.
+func roomOf(b *scenemodel.Built) (key roomKey, room scenemodel.Environment, ok bool) {
+	if b.Environment.IBLPrefilter == nil || !StudioLit(b) {
+		return key, room, false
+	}
+	softboxRooms.Range(func(k, v any) bool {
+		if r := v.(scenemodel.Environment); r.IBLPrefilter == b.Environment.IBLPrefilter {
+			key, room, ok = k.(roomKey), r, true
+		}
+		return !ok
+	})
+	return key, room, ok
+}
 
 // softboxRoom is the environment of NSGo Game's studio sky turned by yaw radians. Its baked light is shared and never written to.
 func softboxRoom(yaw float32) scenemodel.Environment {
-	if room, ok := softboxRooms.Load(yaw); ok {
+	if room, ok := softboxRooms.Load(roomKey{yaw: yaw}); ok {
 		return room.(scenemodel.Environment)
 	}
 	room, err := scenecore3.BuildEnvironment(&sceneformat.EnvironmentDoc{Sky: &sceneformat.SkyDoc{Kind: sceneformat.SkyStudio, Rotation: [3]float32{softboxTilt, yaw + softboxTurn, 0}}})
 	if err != nil {
 		panic("kiln: build the studio room: " + err.Error())
 	}
-	softboxRooms.Store(yaw, room)
+	softboxRooms.Store(roomKey{yaw: yaw}, room)
 	return room
 }
 
@@ -168,15 +250,6 @@ func StudioPaper(b *scenemodel.Built) core.Color {
 
 // StudioRoom is the softbox room that lights b, as the path tracer sees it, or nil when b is not lit by one: the environment holds only its baked light, which rays cannot be traced into.
 func StudioRoom(b *scenemodel.Built) *render3d.HDRCubemap {
-	if b.Environment.IBLPrefilter == nil || !StudioLit(b) {
-		return nil
-	}
-	var sky *render3d.HDRCubemap
-	softboxRooms.Range(func(_, v any) bool {
-		if room := v.(scenemodel.Environment); room.IBLPrefilter == b.Environment.IBLPrefilter {
-			sky = room.SkyCubemap
-		}
-		return sky == nil
-	})
-	return sky
+	_, room, _ := roomOf(b)
+	return room.SkyCubemap
 }

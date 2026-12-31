@@ -2529,12 +2529,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 						ptOpts.Samples = rendercore.StudioGPUSamples
 					}
 				}
-				var paper *math3d.Vec3
-				if o.stage.floor != nil {
-					p := renderlookdev.LinearColor(o.stage.floor.Paper)
-					paper = &p
-				}
-				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room, paper)
+				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room)
 			} else if o.drawsBare() {
 				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts)
 				traces = 2

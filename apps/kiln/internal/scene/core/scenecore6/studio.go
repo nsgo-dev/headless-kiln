@@ -134,9 +134,9 @@ func studioRig(preset string) scenecore5.StudioRigSpec {
 	default: // StudioPreset3Point
 		return scenecore5.StudioRigSpec{
 			Lights: []scenecore3.StudioLightSpec{
-				{Name: "_studio_key", Color: "#fff4e6", Intensity: 2.6, Shadows: true, Pitch: -0.65, Yaw: 0.60},
-				{Name: "_studio_fill", Color: "#c8dcff", Intensity: 0.9, Shadows: false, Pitch: -0.35, Yaw: -0.85},
-				{Name: "_studio_rim", Color: "#ffe8d0", Intensity: 1.3, Shadows: false, Pitch: -0.55, Yaw: 2.75},
+				{Name: "_studio_key", Color: "#fff4e6", Intensity: 2.6, Shadows: true, Pitch: -0.65, Yaw: -0.60, Beside: 3.6},
+				{Name: "_studio_fill", Color: "#c8dcff", Intensity: 0.9, Shadows: false, Pitch: -0.35, Yaw: 0.85},
+				{Name: "_studio_rim", Color: "#ffe8d0", Intensity: 1.3, Shadows: false, Pitch: -0.55, Yaw: 2.75, Beside: 2.5},
 			},
 			AmbientColor: math3d.Vec3{X: 0.92, Y: 0.95, Z: 1.0},
 			AmbientInt:   0.25,
