@@ -105,6 +105,7 @@ func TestContacts(t *testing.T) {
 		{"bookcase through the wall", "bookcase", [3]float32{-2.6, 0, .4}, diag.CodeInWall, `0.275 m in a wall of "shell"`, [3]float32{.275, 0, 0}, nil},
 		{"bookcase half in the wall", "bookcase", [3]float32{-2.45, 0, .4}, diag.CodeInWall, `0.125 m in a wall of "shell"`, [3]float32{.125, 0, 0}, nil},
 		{"bookcase mostly behind the wall", "bookcase", [3]float32{-2.65, 0, .4}, diag.CodeInWall, `0.325 m in a wall of "shell"`, [3]float32{.325, 0, 0}, nil},
+		{"bookcase behind the inside of the wall", "bookcase", [3]float32{-2.7, 0, .4}, diag.CodeInWall, `0.375 m in a wall of "shell"`, [3]float32{.375, 0, 0}, nil},
 		{"picture off the wall", "picture", [3]float32{.6, 1.6, -1.8}, diag.CodeFloatingPart, `0.185 m from "shell"`, [3]float32{0, 0, -.185}, nil},
 		{"pendant under the ceiling", "pendant", [3]float32{1, 2.65, .5}, diag.CodeFloatingPart, `0.15 m from "shell"`, [3]float32{0, .15, 0}, nil},
 		{"desk with its books", "desk", [3]float32{0, .1, -1.5}, diag.CodeFloatingPart, `0.1 m above "shell" together with "books"`, [3]float32{0, -.1, 0}, []string{"books"}},
@@ -171,6 +172,12 @@ func TestContactsMeant(t *testing.T) {
 				t.Errorf("%v", ds)
 			}
 		})
+	}
+	hill := study()
+	hill["hill"] = thing{at: [3]float32{1.4, 0, .8}, boxes: [][6]float32{{0, .3, 0, 1.4, .6, 1.4}}}
+	hill["cup"] = thing{at: [3]float32{1.4, .1, .8}, boxes: hung.boxes}
+	if ds := inspectRoom(t, hill); len(ds) != 1 || ds[0].Code != diag.CodeSunkPart || ds[0].Object != "cup" || math.Abs(float64(ds[0].Suggest.PosDelta[1]-.5)) > .003 {
+		t.Errorf("a cup out of sight in a hill: %v", ds)
 	}
 	all := study()
 	all["cup"] = with("        components: {body3d: {kind: static}}\n")

@@ -19,8 +19,8 @@ import (
 const (
 	// separateLift is how far SeparateCoplanar lifts one surface off another, in the distances within which they count as coplanar: 0.6 mm on a 2 m model.
 	separateLift = 3
-	// separateRounds is how often it looks again for what a lift brought into another plane.
-	separateRounds = 3
+	// separateRounds is how often at most it looks again for what a lift brought into another plane.
+	separateRounds = 8
 )
 
 // separateDoc is what SeparateCoplanar reads of a .glb file.
@@ -64,10 +64,10 @@ type separateDoc struct {
 // separatePart is one primitive as one node draws it.
 type separatePart struct {
 	node, accessor int
-	// fixed is whether other nodes draw the same vertices, so that they cannot move for one of them.
-	fixed bool
-	toOwn math3d.Mat4
-	verts []int32 // the welded vertex of each vertex, -1 where no triangle has it
+	// first is the first part that draws the same vertices; it is the part itself unless other nodes repeat its mesh.
+	first          int
+	toWorld, toOwn math3d.Mat4
+	verts          []int32 // the welded vertex of each vertex, -1 where no triangle has it
 }
 
 // separateModel is a model's triangles welded within each part, with where their vertices lie in the file.
@@ -82,13 +82,13 @@ type separateModel struct {
 	keys  []separateKey
 }
 
-// separateKey names a welded vertex: its part and its place in its node's space, to the bit.
+// separateKey names a welded vertex: the first part that draws it and its place in its node's space, to the bit.
 type separateKey struct {
 	part    int
 	x, y, z uint32
 }
 
-// SeparateCoplanar lifts surfaces of glb, a .glb file, that share a plane with a surface of another material off it, where kiln check would find them z-fighting: the smaller of the two closed shells gets the face that overlaps moved out by a hair, without opening a seam. Nothing but positions and their bounds changes. It returns the file and how many shells it changed, and glb itself when that is none.
+// SeparateCoplanar lifts surfaces of glb, a .glb file, that share a plane with a surface of another material off it, where kiln check would find them z-fighting: the smaller of the two closed shells gets the face that overlaps moved out by a hair, without opening a seam. A mesh that several nodes draw changes for all of them. Nothing but positions and their bounds changes. It returns the file and how many shells it changed, and glb itself when that is none.
 func SeparateCoplanar(glb []byte) ([]byte, int, error) {
 	total := 0
 	for range separateRounds {
@@ -122,20 +122,12 @@ func separateOnce(glb []byte) ([]byte, int, error) {
 	for i := range m.tris {
 		area[shell[m.of[i][0]]] += m.tris[i].area
 	}
-	fixed := func(s int32) bool { return m.parts[m.keys[s].part].fixed }
-	// before orders shells by what is lifted last: what cannot move, then the larger.
-	before := func(a, b int32) int {
-		if fixed(a) != fixed(b) {
-			if fixed(a) {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Or(cmp.Compare(area[b], area[a]), cmp.Compare(a, b))
-	}
+	// before puts the larger shells first: of two in one plane the later is lifted.
+	before := func(a, b int32) int { return cmp.Or(cmp.Compare(area[b], area[a]), cmp.Compare(a, b)) }
 	type plane struct {
-		n cadcore.Vec3
-		d float64
+		part int
+		n    cadcore.Vec3
+		d    float64
 	}
 	under := map[int32][]int32{} // the shells each lifted shell lies on
 	planes := map[int32][]plane{}
@@ -144,16 +136,16 @@ func separateOnce(glb []byte) ([]byte, int, error) {
 		if before(top, base) < 0 {
 			base, top, t = top, base, a
 		}
-		if fixed(top) {
-			return
+		if top == base {
+			return // two nodes that draw the same mesh
 		}
 		if !slices.Contains(under[top], base) {
 			under[top] = append(under[top], base)
 		}
 		if !slices.ContainsFunc(planes[top], func(p plane) bool {
-			return p.n.Dot(t.n) >= coplanarParallel && math.Abs(p.d-t.d) <= tol
+			return p.part == t.part && p.n.Dot(t.n) >= coplanarParallel && math.Abs(p.d-t.d) <= tol
 		}) {
-			planes[top] = append(planes[top], plane{t.n, t.d})
+			planes[top] = append(planes[top], plane{t.part, t.n, t.d})
 		}
 	})
 	if len(under) == 0 {
@@ -177,20 +169,21 @@ func separateOnce(glb []byte) ([]byte, int, error) {
 			ofShell[s] = append(ofShell[s], i)
 		}
 	}
-	moves := map[int32]cadcore.Vec3{} // welded vertex to its move in world space
+	moves := map[int32]cadcore.Vec3{} // welded vertex to its move in world space, where the first of the parts that draw it lies
 	for _, s := range lifted {
 		lift := float64(level[s]) * separateLift * tol
 		// A corner of several lifted planes has to clear them all.
 		for range 3 {
 			for _, p := range planes[s] {
+				n := m.inFirst(p.part, p.n)
 				for _, i := range ofShell[s] {
 					t := &m.tris[i]
-					if t.n.Dot(p.n) < coplanarParallel || !withinPlane(t.v, p.n, p.d, tol) {
+					if t.part != p.part || t.n.Dot(p.n) < coplanarParallel || !withinPlane(t.v, p.n, p.d, tol) {
 						continue
 					}
 					for _, v := range m.of[i] {
-						if need := lift - moves[v].Dot(p.n); need > 1e-9 {
-							moves[v] = moves[v].Add(p.n.Scale(need))
+						if need := lift - moves[v].Dot(n); need > 1e-9 {
+							moves[v] = moves[v].Add(n.Scale(need))
 						}
 					}
 				}
@@ -222,7 +215,7 @@ func readSeparateModel(glb []byte) (*separateModel, error) {
 		return nil, fmt.Errorf("reading the glTF document: %w", err)
 	}
 	doc := m.doc
-	drawn := map[int]int{} // how many nodes draw each accessor
+	first := map[int]int{} // the first part that draws each accessor
 	parents := make([]int, len(doc.Nodes))
 	for i := range parents {
 		parents[i] = -1
@@ -284,7 +277,6 @@ func readSeparateModel(glb []byte) (*separateModel, error) {
 			if !ok || len(p.Extensions) > 0 && p.Extensions["KHR_draco_mesh_compression"] != nil {
 				return &separateModel{}, nil
 			}
-			drawn[acc]++
 			if coarser {
 				continue
 			}
@@ -293,7 +285,10 @@ func readSeparateModel(glb []byte) (*separateModel, error) {
 				return &separateModel{}, nil
 			}
 			part := len(m.parts)
-			sp := separatePart{node: ni, accessor: acc, toOwn: own, verts: make([]int32, len(pos))}
+			if _, ok := first[acc]; !ok {
+				first[acc] = part
+			}
+			sp := separatePart{node: ni, accessor: acc, first: first[acc], toWorld: w, toOwn: own, verts: make([]int32, len(pos))}
 			for i := range sp.verts {
 				sp.verts[i] = -1
 			}
@@ -314,7 +309,7 @@ func readSeparateModel(glb []byte) (*separateModel, error) {
 					}
 					v := pos[vi]
 					if sp.verts[vi] < 0 {
-						k := separateKey{part, math.Float32bits(v.X + 0), math.Float32bits(v.Y + 0), math.Float32bits(v.Z + 0)}
+						k := separateKey{sp.first, math.Float32bits(v.X + 0), math.Float32bits(v.Y + 0), math.Float32bits(v.Z + 0)}
 						id, seen := weld[k]
 						if !seen {
 							id = int32(len(m.keys))
@@ -342,17 +337,17 @@ func readSeparateModel(glb []byte) (*separateModel, error) {
 			m.parts, m.drawn = append(m.parts, sp), append(m.drawn, cp)
 		}
 	}
-	// Primitives of one node may share an accessor; other nodes may not, or one would move with the other.
-	for i := range m.parts {
-		inNode := 0
-		for j := range m.parts {
-			if m.parts[j].node == m.parts[i].node && m.parts[j].accessor == m.parts[i].accessor {
-				inNode++
-			}
-		}
-		m.parts[i].fixed = drawn[m.parts[i].accessor] > inNode
-	}
 	return m, nil
+}
+
+// inFirst turns the direction n at part to what it is at the first part that draws the same vertices.
+func (m *separateModel) inFirst(part int, n cadcore.Vec3) cadcore.Vec3 {
+	p := &m.parts[part]
+	if p.first == part {
+		return n
+	}
+	d := m.parts[p.first].toWorld.TransformDir(p.toOwn.TransformDir(math3d.Vec3{X: float32(n.X), Y: float32(n.Y), Z: float32(n.Z)}))
+	return cadcore.Vec3{X: float64(d.X), Y: float64(d.Y), Z: float64(d.Z)}.Norm()
 }
 
 // at returns where item i of an accessor of the given size in bytes begins in the buffer, and its last item's end is inside it.
@@ -473,7 +468,7 @@ func (m *separateModel) followSeams(moves map[int32]cadcore.Vec3) {
 		}
 	}
 	for v := range m.keys {
-		if by, ok := seams[place(int32(v))]; ok && open[int32(v)] && !m.parts[m.keys[v].part].fixed {
+		if by, ok := seams[place(int32(v))]; ok && open[int32(v)] {
 			moves[int32(v)] = by
 		}
 	}
@@ -491,7 +486,7 @@ func (m *separateModel) apply(moves map[int32]cadcore.Vec3) {
 				continue
 			}
 			done[[2]int{p.accessor, i}] = true
-			own := p.toOwn.TransformDir(math3d.Vec3{X: float32(by.X), Y: float32(by.Y), Z: float32(by.Z)})
+			own := m.parts[p.first].toOwn.TransformDir(math3d.Vec3{X: float32(by.X), Y: float32(by.Y), Z: float32(by.Z)})
 			b := m.bin[offset+i*stride:]
 			for k, d := range [3]float32{own.X, own.Y, own.Z} {
 				at := math.Float32frombits(binary.LittleEndian.Uint32(b[4*k:]))

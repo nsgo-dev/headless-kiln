@@ -35,6 +35,7 @@ func TestTrisNearOtherPartsKeepsEveryOverlap(t *testing.T) {
 	for _, tr := range near {
 		kept[tr] = true
 	}
+	sight := &coplanarSight{tris: tris, tol: tol}
 	overlaps := 0
 	area := map[[2]int]float64{}
 	for i := range tris {
@@ -43,8 +44,8 @@ func TestTrisNearOtherPartsKeepsEveryOverlap(t *testing.T) {
 			if a.part == b.part || !withinPlane(b.v, a.n, a.d, tol) || !withinPlane(a.v, b.n, b.d, tol) {
 				continue
 			}
-			got, _, _ := planarOverlap(a, b)
-			if got <= tol*tol || got <= 1e-6*min(a.area, b.area) {
+			got, at, outline := planarOverlap(a, b)
+			if got <= tol*tol || got <= 1e-6*min(a.area, b.area) || !sight.sees(a.n, at, outline) {
 				continue
 			}
 			overlaps++

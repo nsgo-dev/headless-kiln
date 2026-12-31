@@ -110,12 +110,21 @@ func TestStagedObjectsKeepTheirIDs(t *testing.T) {
 	}
 }
 
-// TestModelNamedNull runs commands on a model file called null, which YAML reads as no name when it is not quoted.
+// TestModelNamedNull runs commands on model files called null, true and 12, which YAML reads as no name, a boolean and a number when they are not quoted.
 func TestModelNamedNull(t *testing.T) {
+	for _, name := range []string{"null", "true", "12"} {
+		t.Run(name, func(t *testing.T) { testModelNamed(t, name) })
+	}
+}
+
+func testModelNamed(t *testing.T, name string) {
 	dir := t.TempDir()
-	model := filepath.Join(dir, "null.glb")
+	model := filepath.Join(dir, name+".glb")
 	if err := os.WriteFile(model, modelNodesFixture(false, true), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if _, stdout, stderr := clitest1.RunCapture(t, "check", model); strings.Contains(stdout+stderr, "want string") {
+		t.Errorf("check %s.glb: %s%s", name, stdout, stderr)
 	}
 	for i, args := range []string{
 		"weld -o OUT.glb",

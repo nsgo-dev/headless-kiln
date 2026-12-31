@@ -1372,6 +1372,14 @@ func buildSplineTrench(bs *splineBuilderSet, samples []splineSample, norm resolv
 	sbBuilder := bs.get(sandbagMat)
 	lipW := hw * 0.16
 	lipH := max(0.10, rimH*0.72)
+	// The lips stand out of the bank's ends by a centimetre, or their ends would z-fight with its.
+	lips := slices.Clone(samples)
+	if n := len(lips); !norm.closed && n > 1 {
+		for a := range 3 {
+			lips[0].pos[a] -= .01 * samples[0].tangent[a]
+			lips[n-1].pos[a] += .01 * samples[n-1].tangent[a]
+		}
+	}
 	c3 := false
 	for _, sgn := range []float64{-1, 1} {
 		cx := sgn * (hw * 0.66)
@@ -1381,7 +1389,7 @@ func buildSplineTrench(bs *splineBuilderSet, samples []splineSample, norm resolv
 			{cx + lipW*0.85, rimH*0.75 + lipH},
 			{cx - lipW*0.85, rimH*0.75 + lipH},
 		}
-		if sbBuilder.sweepPolygon(samples, lip, true, false, norm.cap, norm.uvScale) {
+		if sbBuilder.sweepPolygon(lips, lip, true, false, norm.cap, norm.uvScale) {
 			c3 = true
 		}
 	}

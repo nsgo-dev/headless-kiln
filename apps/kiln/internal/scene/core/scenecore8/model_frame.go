@@ -16,9 +16,13 @@ const (
 	PreviewTag = "kiln_preview"
 )
 
-// YAMLName is the asset name or object ID s, made of letters, digits, _ and -, as scene YAML text: quoted when YAML would read it as null, for a model file called null.
+// YAMLName is the asset name or object ID s, made of letters, digits, _ and -, as scene YAML text: quoted when YAML would read it as something else than text, for a model file called null, true or 12.
 func YAMLName(s string) string {
-	if strings.EqualFold(s, "null") {
+	switch strings.ToLower(s) {
+	case "null", "true", "false", "yes", "no", "on", "off", "y", "n", "":
+		return strconv.Quote(s)
+	}
+	if c := s[0]; c == '-' || c >= '0' && c <= '9' {
 		return strconv.Quote(s)
 	}
 	return s
