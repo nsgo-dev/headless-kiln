@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 func TestDeviceFlagDefaults(t *testing.T) {
@@ -155,18 +156,20 @@ func TestGPUFramesUseOneReplica(t *testing.T) {
 	}
 }
 
-// TestPathtraceAutoRendersOnCPU checks that -device auto path-traces on the CPU, where the path tracer is faster, and says so rather than blaming a missing GPU.
-func TestPathtraceAutoRendersOnCPU(t *testing.T) {
-	code, stdout, stderr := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-renderer", "pathtrace", "-spp", "1", "-size", "32x18", "-device", "auto", "-json", "-o", filepath.Join(t.TempDir(), "r.png"))
-	if code != clicore.ExitOK {
-		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+// TestPathFallbackKeepsRunOnCPU checks that once NSGo Game path-traces a frame on the CPU instead of the GPU the run opened, the rest of it stays there and records why.
+func TestPathFallbackKeepsRunOnCPU(t *testing.T) {
+	c := &clicore.Common{Device: rendercore.DeviceGPU, PathDevice: &gpu.HardwareRenderer{}}
+	opened := rendercore.DeviceInfo{Requested: rendercore.DeviceGPU, Device: rendercore.DeviceGPU}
+	c.PinDevice(opened)
+	var heard rendercore.DeviceInfo
+	c.DeviceChanged = func(info rendercore.DeviceInfo) { heard = info }
+	c.PathFallback("fog")
+	want := rendercore.PathTracerFallback(rendercore.DeviceGPU, "fog")
+	if c.PathDevice != nil || *c.Pinned != want || heard != want || c.SessionDevice() != rendercore.DeviceCPU {
+		t.Errorf("after the fallback: path device %v, pinned %+v, heard %+v, sessions on %q", c.PathDevice, *c.Pinned, heard, c.SessionDevice())
 	}
-	var doc climesh.RenderResult
-	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
-		t.Fatal(err)
-	}
-	if doc.Device != rendercore.DeviceCPU || doc.DeviceFallback != rendercore.PathTracerOnCPU {
-		t.Errorf("device %q fallback %q; want cpu with %q", doc.Device, doc.DeviceFallback, rendercore.PathTracerOnCPU)
+	if opened.Device != rendercore.DeviceGPU {
+		t.Error("the fallback changed the DeviceInfo the run was pinned with")
 	}
 }
 

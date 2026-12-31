@@ -52,7 +52,7 @@ func ParseDeviceFlag(s string) (string, error) {
 
 // sessionDevice is the device sessions open on: -device until pinDevice fixes it to the device the first session chose, so replicas, sub-frames and later jobs of one run never mix devices.
 func (c *Common) SessionDevice() string {
-	if c.Pinned != nil {
+	if c.Pinned != nil && c.PathDevice == nil {
 		return c.Pinned.Device
 	}
 	return c.Device
@@ -62,6 +62,15 @@ func (c *Common) SessionDevice() string {
 func (c *Common) PinDevice(info rendercore.DeviceInfo) {
 	if c.Pinned == nil {
 		c.Pinned = &info
+	}
+}
+
+// PathFallback records that NSGo Game path-traced a frame on the CPU because its ray-query shader cannot draw the scene, for reason. The rest of the run stays on the CPU, so its frames do not change device again.
+func (c *Common) PathFallback(reason string) {
+	info := rendercore.PathTracerFallback(c.Device, reason)
+	c.PathDevice, c.Pinned = nil, &info
+	if c.DeviceChanged != nil {
+		c.DeviceChanged(info)
 	}
 }
 

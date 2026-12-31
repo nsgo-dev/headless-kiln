@@ -91,7 +91,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
 	fs.StringVar(&tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor")
-	fs.StringVar(&renderer, "renderer", climesh.RendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU)")
+	fs.StringVar(&renderer, "renderer", climesh.RendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names)")
 	fs.Float64Var(&adaptive, "adaptive", 0, climesh.AdaptiveHelp)
 	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
@@ -335,19 +335,22 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			restoreColor := rendercore.ApplyColorManagementOverride(sc.Built, rOpts)
 			defer restoreColor()
 			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
-				Hardware:        hw,
-				HardwareShadows: device == rendercore.DeviceGPU,
-				HardwareShading: device == rendercore.DeviceGPU,
-				Width:           sz.W,
-				Height:          sz.H,
-				Samples:         spp,
-				AdaptiveError:   adaptive,
-				Bounces:         bounces,
-				DirectOnly:      bounces == 0,
-				Seed:            1,
+				Hardware:           hw,
+				HardwareRayQuery:   hw != nil,
+				HardwareWholePaths: hw != nil,
+				Width:              sz.W,
+				Height:             sz.H,
+				Samples:            spp,
+				AdaptiveError:      adaptive,
+				Bounces:            bounces,
+				DirectOnly:         bounces == 0,
+				Seed:               1,
 			})
 			if perr != nil {
 				return perr
+			}
+			if ci.FallbackReason != "" {
+				info = rendercore.PathTracerFallback(device, ci.FallbackReason)
 			}
 			doc.AdaptiveError = adaptive
 			doc.SamplesTraced = climesh.SampleTotal(ci.SamplePlan)
