@@ -44,7 +44,7 @@ import (
 
 var MeshCommand = &cliassemble2.Command{
 	Name:    "mesh",
-	OutExts: []string{".glb", ".obj", ".stl", ".ply", ".3mf", ".step", ".fbx", ".dae", ".usda", ".usdz", ""},
+	OutExts: []string{".glb", ".obj", ".stl", ".ply", ".3mf", ".step", ".fbx", ".dae", ".usda", ".usdc", ".usdz", ""},
 	Args:    "<scene.yaml|model" + clicore.ModelArgExts + ">",
 	Summary: "Run several geometry modifiers in one pass (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD, which warn about what they drop",
 	Define:  defineMesh,
@@ -161,7 +161,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
 	fs.Float64Var(&normHeight, "normalize-height", 0, "uniformly scale geometry so its height (Y extent) equals `metres`, however wide its arms or props reach (excludes -normalize-size)")
 	axes.Define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, .fbx or .dae and the first into a .usda or .usdz, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, .fbx or .dae and the first into a .usda, .usdc or .usdz, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", clicore.CollisionUsage)
 	fs.StringVar(&protectStr, "protect", "", climesh.ProtectUsage)
 	fs.StringVar(&lodLayout, "lod-layout", climesh.LodLayoutAuto, climesh.LodLayoutUsage)
@@ -173,8 +173,8 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&minIsland, "min-island", scenemesh.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
 	fs.StringVar(&reportPath, "report-out", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.Define(fs)
-	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .dae, .usda or .usdz output")
-	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes), arkit (ARKit's 52 blend shapes) and vrm (VRM's 17 expressions, for a face painted on the base colour texture or in vertex colours, drawing lids and a mouth over it), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body_weight, body_muscle, body_height_torso, body_chest, body_hips, body_waist, body_shoulders, body_arm_length, body_leg_length and body_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda or .usdz output")
+	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .dae, .usda, .usdc or .usdz output")
+	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes), arkit (ARKit's 52 blend shapes) and vrm (VRM's 17 expressions, for a face painted on the base colour texture or in vertex colours, drawing lids and a mouth over it), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body_weight, body_muscle, body_height_torso, body_chest, body_hips, body_waist, body_shoulders, body_arm_length, body_leg_length and body_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda, .usdc or .usdz output")
 	fs.StringVar(&bodyOffsets, "body-offsets", "", "with -add-shapes body, write the sliders' humanoid bones and bone offsets to this `.json` file: per slider, the translation each joint's rest local translation gains at weight 1, which an engine scales by the slider's weight alongside its morph target")
 	fs.StringVar(&facePartsPath, "face-parts", "", "replace the face of a rigged character facing +Z with the parts design's, from the concept's front view `image`: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output")
 	fs.BoolVar(&faceBlush, "face-blush", true, "with -face-parts, paint the concept's blush on the face's skin")
@@ -419,10 +419,10 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 		}
 		if len(addShapes) > 0 && !sceneexportmesh.FormatKeepsMorphs(format) {
-			return clicore.Usagef("-add-shape needs a .glb, .fbx, .dae, .usda or .usdz output, which keep morph targets, not .%s", format)
+			return clicore.Usagef("-add-shape needs a .glb, .fbx, .dae, .usda, .usdc or .usdz output, which keep morph targets, not .%s", format)
 		}
 		if (len(presets) > 0 || bodyShapes) && !sceneexportmesh.FormatKeepsMorphs(format) {
-			return clicore.Usagef("-add-shapes needs a .glb, .fbx, .dae, .usda or .usdz output, which keep morph targets, not .%s", format)
+			return clicore.Usagef("-add-shapes needs a .glb, .fbx, .dae, .usda, .usdc or .usdz output, which keep morph targets, not .%s", format)
 		}
 		if facePartsPath != "" && format != "glb" {
 			return clicore.Usagef("-face-parts needs a .glb output")

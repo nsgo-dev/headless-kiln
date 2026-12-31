@@ -54,7 +54,7 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		opts     = defaults
 		asJSON   bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-meshdeform.glb); -bake-morphs writes .glb, .fbx, .dae, .usda or .usdz")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-meshdeform.glb); -bake-morphs writes .glb, .fbx, .dae, .usda, .usdc or .usdz")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&cagePath, "cage", "", "closed cage `file` (model or scene) at rest, the shape the target binds to (required)")
 	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
@@ -107,7 +107,7 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
 		if animate && !sceneexportmesh.FormatKeepsMorphs(format) {
-			return clicore.Usagef("-bake-morphs bakes morph targets, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda or .usdz", format, out)
+			return clicore.Usagef("-bake-morphs bakes morph targets, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda, .usdc or .usdz", format, out)
 		}
 
 		doc := MeshdeformResult{
@@ -179,7 +179,7 @@ func defineMeshDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 				return err
 			}
 		default:
-			// The baked clip leads, so that a .usda or .usdz, which writes one clip, writes it.
+			// The baked clip leads, so that a .usda, .usdc or .usdz, which writes one clip, writes it.
 			var anims []scenemodel.GLBAnimation
 			if bake, ok, err := authormeshchair.MeshDeformClip(sc.Built, cage); err != nil {
 				return err

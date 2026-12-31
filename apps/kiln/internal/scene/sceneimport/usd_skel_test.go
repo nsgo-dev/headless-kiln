@@ -1,9 +1,12 @@
 package sceneimport
 
 import (
+	"archive/zip"
 	"bytes"
+	"image/color"
 	"math"
 	"math/rand/v2"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -480,5 +483,144 @@ func TestReadUSDSkelRefuses(t *testing.T) {
 			bad[rng.IntN(len(bad))] = junk[rng.IntN(len(junk))]
 		}
 		_, _, _, _ = ReadUSD(fstest.MapFS{"char.usda": {Data: bad}}, "char.usda")
+	}
+}
+
+// TestReadUSDBinary reads a stage Blender wrote as a binary layer and as a package with its texture, a skinned box with two materials and a shape key, and holds them to each other.
+func TestReadUSDBinary(t *testing.T) {
+	read := func(name string) (*scenemodel.Built, []byte) {
+		data, err := os.ReadFile("../../formats/usdread/testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fsys := fstest.MapFS{name: {Data: data}, "textures/tiles.png": {Data: pngBytes(t, color.NRGBA{200, 100, 50, 255})}}
+		if name == "blender.usdz" {
+			delete(fsys, "textures/tiles.png")
+		}
+		got, anims, rep, err := ReadUSD(fsys, name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if rep.Triangles != 12 || rep.Materials != 2 || rep.Textures != 1 || rep.Skins != 1 || rep.Joints != 2 || rep.MorphTargets != 1 || rep.Up != "+z" {
+			t.Errorf("%s: report %+v", name, rep)
+		}
+		paint, brass := materialByName(got, "Paint"), materialByName(got, "Brass")
+		if paint == nil || brass == nil || paint.BaseColorTexture == nil || paint.BaseColorTexture.Image == nil || math.Abs(float64(paint.Roughness-0.3)) > 1e-6 || brass.Metallic != 1 || math.Abs(float64(brass.BaseColor.X-0.8)) > 1e-6 {
+			t.Errorf("%s: paint %+v, brass %+v", name, paint, brass)
+		}
+		box := drawableOf(got, "Cube")
+		if box == nil || box.Skin == nil || len(box.Skin.Joints) != 2 {
+			t.Fatalf("%s: box %+v", name, box)
+		}
+		if len(anims) != 1 || len(anims[0].Times) != 3 {
+			t.Fatalf("%s: clips %+v, want one of three keys", name, anims)
+		}
+		tip := false
+		for _, ch := range anims[0].Channels {
+			if ch.Node.Name == "tip" && ch.Path == scenemodel.GLBPathRotation {
+				q := ch.Rotations[2]
+				tip = math.Abs(math.Abs(float64(q.W))-math.Cos(0.5)) < 1e-5
+			}
+			if ch.Path == scenemodel.GLBPathWeights && !slices.Equal(ch.Weights[2], []float32{1}) {
+				t.Errorf("%s: weights %v", name, ch.Weights)
+			}
+		}
+		if !tip {
+			t.Errorf("%s: the tip does not turn a radian: %+v", name, anims[0].Channels)
+		}
+		glb, _, err := ConvertUSD(fsys, name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return got, glb
+	}
+	crate, _ := read("blender.usdc")
+	pkg, first := read("blender.usdz")
+	if _, again := read("blender.usdz"); !bytes.Equal(first, again) {
+		t.Error("two conversions differ")
+	}
+	a, b := trianglesByMaterial(crate), trianglesByMaterial(pkg)
+	for _, m := range []string{"Paint", "Brass"} {
+		if len(a[m]) == 0 || !slices.Equal(a[m], b[m]) {
+			t.Errorf("%s: corners %v in the layer, %v in the package", m, a[m], b[m])
+		}
+	}
+	// The faces of the box do not share normals, so each of its 6 faces has 4 vertices and none more.
+	n := 0
+	for _, p := range drawableOf(crate, "Cube").Parts {
+		n += len(p.Mesh.Positions)
+	}
+	if n != 24 {
+		t.Errorf("the box has %d vertices, want 24", n)
+	}
+}
+
+// TestReadUSDNestedPackages reads a package that a layer refers to, beside it and inside a package of its own, as Apple's tools nest them, with the textures it holds.
+func TestReadUSDNestedPackages(t *testing.T) {
+	inner, err := os.ReadFile("../../formats/usdread/testdata/blender.usdz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	layer := []byte("#usda 1.0\n(\n metersPerUnit = 1\n upAxis = \"Z\"\n)\ndef \"A\" (\n references = @0/post.usdz@\n)\n{\n}\n")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{"root.usda", layer}, {"0/post.usdz", inner}} {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: f.name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(f.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for name, fsys := range map[string]fstest.MapFS{
+		"beside.usda": {"beside.usda": {Data: layer}, "0/post.usdz": {Data: inner}},
+		"outer.usdz":  {"outer.usdz": {Data: buf.Bytes()}},
+		"twice.usda":  {"twice.usda": {Data: bytes.Replace(layer, []byte("@0/post.usdz@"), []byte("@./in/outer.usdz[0/post.usdz]@"), 1)}, "in/outer.usdz": {Data: buf.Bytes()}},
+	} {
+		got, _, rep, err := ReadUSD(fsys, name)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		p := materialByName(got, "Paint")
+		if rep.Triangles != 12 || rep.Skins != 1 || rep.Textures != 1 || p == nil || p.BaseColorTexture == nil {
+			t.Errorf("%s: report %+v, paint %+v", name, rep, p)
+		}
+	}
+	// A package that is not there is left out as another layer is, and one that is damaged is an error.
+	for _, c := range []struct {
+		fsys fstest.MapFS
+		want string
+	}{
+		{fstest.MapFS{"a.usda": {Data: layer}}, "no triangles"},
+		{fstest.MapFS{"a.usda": {Data: layer}, "0/post.usdz": {Data: inner[:300]}}, "not a valid zip file"},
+		{fstest.MapFS{"a.usda": {Data: layer}, "0/post.usdz/x": {Data: inner}}, "not a USD layer"},
+	} {
+		if _, _, _, err := ReadUSD(c.fsys, "a.usda"); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v, want an error with %q", err, c.want)
+		}
+	}
+}
+
+// TestReadUSDColourRange reads colours a rounding error over 1, which Apple's icons have, as ones glTF takes.
+func TestReadUSDColourRange(t *testing.T) {
+	layer := "#usda 1.0\ndef Mesh \"A\"\n{\n int[] faceVertexCounts = [3]\n int[] faceVertexIndices = [0, 1, 2]\n point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n rel material:binding = </M>\n}\ndef Material \"M\"\n{\n token outputs:surface.connect = </M/S.outputs:surface>\n def Shader \"S\"\n {\n  uniform token info:id = \"UsdPreviewSurface\"\n  color3f inputs:diffuseColor = (1.0000241, -0.25, 0.5)\n  token outputs:surface\n }\n}\n"
+	fsys := fstest.MapFS{"a.usda": {Data: []byte(layer)}}
+	got, _, _, err := ReadUSD(fsys, "a.usda")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := materialByName(got, "M").BaseColor; c != (math3d.Vec4{X: 1, Z: 0.5, W: 1}) {
+		t.Errorf("base colour %v", c)
+	}
+	if _, _, err := ConvertUSD(fsys, "a.usda"); err != nil {
+		t.Error(err)
 	}
 }

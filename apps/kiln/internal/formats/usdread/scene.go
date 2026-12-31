@@ -43,7 +43,7 @@ type Node struct {
 	Children []*Node
 }
 
-// Mesh is a Mesh prim's surface, welded into vertices: every corner with the same point, normal, texture coordinate and colour shares one.
+// Mesh is a Mesh prim's surface, welded into vertices: every corner of the same point with an equal normal, texture coordinate and colour shares one, whether or not the file indexes them.
 type Mesh struct {
 	Positions [][3]float64
 	// Normals, UVs and Colors are per vertex, nil when the mesh has none; UVs keep USD's v up, Colors are linear RGBA from displayColor and displayOpacity.
@@ -346,7 +346,7 @@ func opMatrix(name string, v []float64) (polymesh.Mat4, bool) {
 
 func ints(v *Value) ([]int, bool) {
 	fs := v.Floats()
-	if v != nil && fs == nil && v.Kind == KindList && len(v.Items) == 0 {
+	if v != nil && fs == nil && v.Kind == KindList && len(v.Items) == 0 && len(v.Nums) == 0 {
 		return []int{}, true
 	}
 	out := make([]int, len(fs))
@@ -366,10 +366,35 @@ type primvar struct {
 	width  int
 	interp string
 	idx    []int
+	// first gives, per value, the first value equal to it, once weld has found them.
+	first []int32
+}
+
+// weld lets at name equal values by one index, equal as the single precision numbers a model keeps. A constant or per-point primvar needs none: its corners share their value already.
+func (pv *primvar) weld() {
+	if pv == nil || pv.interp != "faceVarying" && pv.interp != "uniform" {
+		return
+	}
+	n := len(pv.vals) / pv.width
+	pv.first = make([]int32, n)
+	seen := make(map[[3]uint32]int32, n/4)
+	for i := range n {
+		var k [3]uint32
+		for c, v := range pv.get(int32(i)) {
+			// Adding zero turns -0 into 0.
+			k[c] = math.Float32bits(float32(v) + 0)
+		}
+		j, ok := seen[k]
+		if !ok {
+			j = int32(i)
+			seen[k] = j
+		}
+		pv.first[i] = j
+	}
 }
 
 // at returns the value index of face f's corner c (counted over the whole mesh) on point pt, -1 when out of range.
-func (pv *primvar) at(f, c, pt int) int {
+func (pv *primvar) at(f, c, pt int) int32 {
 	if pv == nil {
 		return -1
 	}
@@ -391,11 +416,14 @@ func (pv *primvar) at(f, c, pt int) int {
 	if i < 0 || (i+1)*pv.width > len(pv.vals) {
 		return -1
 	}
-	return i
+	if pv.first != nil {
+		return pv.first[i]
+	}
+	return int32(i)
 }
 
-func (pv *primvar) get(i int) []float64 {
-	return pv.vals[i*pv.width : (i+1)*pv.width]
+func (pv *primvar) get(i int32) []float64 {
+	return pv.vals[int(i)*pv.width : (int(i)+1)*pv.width]
 }
 
 // readPrimvar reads attribute name of p as a primvar of width numbers per element with interpolation fallback, nil (warned) when it is missing or does not fit the mesh.
@@ -515,6 +543,10 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 		}
 		corners += c
 	}
+	if corners > math.MaxInt32 {
+		f.warn("mesh", path, fmt.Sprintf("%d face corners, more than the reader takes; the mesh is left out", corners))
+		return nil
+	}
 	if corners != len(indices) {
 		f.warn("mesh", path, fmt.Sprintf("faceVertexCounts add up to %d corners but faceVertexIndices lists %d; the mesh is left out", corners, len(indices)))
 		return nil
@@ -613,7 +645,11 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 		m.DoubleSided = true
 	}
 
-	type key struct{ pt, n, uv, uv2, c, o int }
+	// Most exporters write a value per corner without indices, so corners are told apart by what their values are, not where they stand.
+	for _, pv := range []*primvar{nrm, uv[0], uv[1], col, opa} {
+		pv.weld()
+	}
+	type key struct{ pt, n, uv, uv2, c, o int32 }
 	var w polymesh.Welder[key]
 	groupOf := map[int]int{}
 	corner := 0
@@ -630,7 +666,7 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 			ci := first + k
 			pt := indices[ci]
 			poly[k] = [3]float64{pts[pt*3], pts[pt*3+1], pts[pt*3+2]}
-			verts[k] = w.Vertex(key{pt, nrm.at(fi, ci, pt), uv[0].at(fi, ci, pt), uv[1].at(fi, ci, pt), col.at(fi, ci, pt), opa.at(fi, ci, pt)})
+			verts[k] = w.Vertex(key{int32(pt), nrm.at(fi, ci, pt), uv[0].at(fi, ci, pt), uv[1].at(fi, ci, pt), col.at(fi, ci, pt), opa.at(fi, ci, pt)})
 		}
 		gi, ok := groupOf[faceMat[fi]]
 		if !ok {
@@ -668,7 +704,7 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 	}
 	for i, k := range w.Keys {
 		m.Positions[i] = [3]float64{pts[k.pt*3], pts[k.pt*3+1], pts[k.pt*3+2]}
-		m.Points[i] = k.pt
+		m.Points[i] = int(k.pt)
 		if nrm != nil && k.n >= 0 {
 			v := nrm.get(k.n)
 			m.Normals[i] = [3]float64{v[0], v[1], v[2]}

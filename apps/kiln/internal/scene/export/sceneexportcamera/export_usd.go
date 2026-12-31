@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -31,13 +32,53 @@ func EncodeUSDA(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte
 	if prefix != "" {
 		prefix += "_"
 	}
-	return encodeUSD(b, opts, prefix)
+	return encodeUSD(b, opts, prefix, ".usda")
 }
 
-// EncodeUSDZ is EncodeUSDA packaged as a USDZ archive: an uncompressed zip whose first entry is the layer, opts.Sidecar+".usda" (scene.usda when empty), followed by its maps under textures/, every entry's data aligned to 64 bytes as the USDZ specification requires.
+// EncodeUSDC is EncodeUSDA with its layer, and the sublayers opts.USDLayers splits it into, written as binary USD.
+func EncodeUSDC(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error) {
+	prefix := opts.Sidecar
+	if prefix != "" {
+		prefix += "_"
+	}
+	return encodeUSDC(b, opts, prefix)
+}
+
+func encodeUSDC(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir string) ([]byte, []sceneexportmesh.MeshFile, int, error) {
+	layer, files, tris, err := encodeUSD(b, opts, texDir, ".usdc")
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	if layer, err = crateLayer(layer); err != nil {
+		return nil, nil, 0, err
+	}
+	for i, f := range files {
+		if strings.HasSuffix(f.Name, ".usdc") {
+			if files[i].Data, err = crateLayer(f.Data); err != nil {
+				return nil, nil, 0, err
+			}
+		}
+	}
+	return layer, files, tris, nil
+}
+
+// crateLayer turns the text layer text into a binary one.
+func crateLayer(text []byte) ([]byte, error) {
+	l, err := usdread.Parse(text, "layer.usda")
+	if err != nil {
+		return nil, fmt.Errorf("scene: %w", err)
+	}
+	data, err := usdread.EncodeCrate(l)
+	if err != nil {
+		return nil, fmt.Errorf("scene: %w", err)
+	}
+	return data, nil
+}
+
+// EncodeUSDZ is EncodeUSDC packaged as a USDZ archive: an uncompressed zip whose first entry is the layer, binary since that is what Apple's viewers take, opts.Sidecar+".usdc" (scene.usdc when empty), followed by its maps under textures/, every entry's data aligned to 64 bytes as the USDZ specification requires.
 // Returns the archive bytes and the total exported triangle count.
 func EncodeUSDZ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte, int, error) {
-	layer, files, tris, err := encodeUSD(b, opts, "textures/")
+	layer, files, tris, err := encodeUSDC(b, opts, "textures/")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -45,7 +86,7 @@ func EncodeUSDZ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte
 	if name == "" {
 		name = "scene"
 	}
-	data, err := sceneexportusd.PackUSDZ(append([]sceneexportmesh.MeshFile{{Name: name + ".usda", Data: layer}}, files...))
+	data, err := sceneexportusd.PackUSDZ(append([]sceneexportmesh.MeshFile{{Name: name + ".usdc", Data: layer}}, files...))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -59,6 +100,7 @@ type usdStage struct {
 	depth    int
 	root     string
 	texDir   string
+	ext      string
 	mats     []sceneexportusd.UsdMaterial
 	matIndex map[uint32]int
 	matUsed  map[string]bool
@@ -81,7 +123,8 @@ type usdStage struct {
 	comp sceneexportusd.UsdComposition
 }
 
-func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir string) ([]byte, []sceneexportmesh.MeshFile, int, error) {
+// encodeUSD writes the layer as text, naming its sublayers with extension ext.
+func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir, ext string) ([]byte, []sceneexportmesh.MeshFile, int, error) {
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
@@ -93,7 +136,7 @@ func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir s
 		return nil, nil, 0, fmt.Errorf("scene: MaterialX shader %q must be one of %s", opts.MtlxShader, strings.Join(sceneexportmtlx.MtlxShaders, ", "))
 	}
 	s := &usdStage{
-		b: b, opts: opts, texDir: texDir,
+		b: b, opts: opts, texDir: texDir, ext: ext,
 		matIndex: map[uint32]int{}, matUsed: map[string]bool{},
 		texNames: map[*scenemodel.Texture]string{}, texUsed: map[string]bool{},
 		vcMats: map[uint32]bool{},

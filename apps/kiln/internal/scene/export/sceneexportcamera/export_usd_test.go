@@ -420,14 +420,14 @@ func TestEncodeUSDZAlignedStoredArchive(t *testing.T) {
 			t.Fatalf("%s overruns the archive", f.Name)
 		}
 	}
-	if want := []string{"crate.usda", "textures/material_1_baseColor.png", "textures/material_1_normal.png"}; strings.Join(names, ",") != strings.Join(want, ",") {
+	if want := []string{"crate.usdc", "textures/material_1_baseColor.png", "textures/material_1_normal.png"}; strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("entries %v, want %v", names, want)
 	}
 	r, _ := zr.File[0].Open()
 	var layer bytes.Buffer
 	_, _ = layer.ReadFrom(r)
 	for _, want := range []string{"asset inputs:file = @textures/material_1_baseColor.png@", `token inputs:sourceColorSpace = "raw"`, "float4 inputs:bias = (-1, -1, -1, 0)", "float4 inputs:scale = (2, 2, 2, 1)"} {
-		if !strings.Contains(layer.String(), want) {
+		if !strings.Contains(usdzText(t, b, sceneexportsolid.SolidOptions{Name: "crate", Sidecar: "crate"}, layer.Bytes()), want) {
 			t.Fatalf("layer lacks %q", want)
 		}
 	}
@@ -435,6 +435,23 @@ func TestEncodeUSDZAlignedStoredArchive(t *testing.T) {
 	if err != nil || !bytes.Equal(again, data) {
 		t.Fatalf("a second export differs (err %v)", err)
 	}
+}
+
+// usdzText returns the text of the layer that the .usdz of b has in binary, which it holds layer to.
+func usdzText(t *testing.T, b *scenemodel.Built, opts sceneexportsolid.SolidOptions, layer []byte) string {
+	t.Helper()
+	text, _, _, err := encodeUSD(b, opts, "textures/", ".usdc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := crateLayer(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(layer, want) {
+		t.Fatalf("the package's layer of %d bytes is not the text layer in binary, %d bytes", len(layer), len(want))
+	}
+	return string(text)
 }
 
 func TestEncodeUSDADeterministic(t *testing.T) {
@@ -469,7 +486,7 @@ func TestUSDOptionsLeaveOtherFormats(t *testing.T) {
 	}
 }
 
-// TestUSDCheckerAcceptsExports runs OpenUSD's usdchecker, where it is installed, over a textured skinned layer and its USDZ package.
+// TestUSDCheckerAcceptsExports runs OpenUSD's usdchecker, where it is installed, over a textured skinned layer, as text and binary, and its USDZ package.
 func TestUSDCheckerAcceptsExports(t *testing.T) {
 	checker, err := exec.LookPath("usdchecker")
 	if err != nil {
@@ -487,6 +504,10 @@ func TestUSDCheckerAcceptsExports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	crate, _, _, err := EncodeUSDC(b, sceneexportsolid.SolidOptions{Animation: clip, Sidecar: "rig"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	write := func(name string, data []byte) string {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, data, 0o644); err != nil {
@@ -497,7 +518,7 @@ func TestUSDCheckerAcceptsExports(t *testing.T) {
 	for _, f := range files {
 		write(f.Name, f.Data)
 	}
-	for _, args := range [][]string{{write("rig.usda", layer)}, {"--arkit", write("rig.usdz", pkg)}} {
+	for _, args := range [][]string{{write("rig.usda", layer)}, {write("rig.usdc", crate)}, {"--arkit", write("rig.usdz", pkg)}} {
 		out, err := exec.Command(checker, args...).CombinedOutput()
 		if err != nil {
 			t.Fatalf("usdchecker %v: %v\n%s", args, err, out)

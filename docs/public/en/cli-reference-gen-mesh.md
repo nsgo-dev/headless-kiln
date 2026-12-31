@@ -16694,7 +16694,7 @@ kiln gen mesh text3d [flags]
 | `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-spacing factor` | `1` | line height factor |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/text3d.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/text3d.glb) |
 | `-offset metres` |  | metres every outline grows, or shrinks when negative |
 | `-resolution segments` | `12` | straight segments per curve of an outline, 1-64 |
 | `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |

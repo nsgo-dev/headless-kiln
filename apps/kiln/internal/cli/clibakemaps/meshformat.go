@@ -36,7 +36,7 @@ import (
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
 const MeshFormatExts = clikit.MeshFormatExts
 
-// meshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda or usdz.
+// meshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda, usdc or usdz.
 func MeshFormat(path string) (string, bool) { return clikit.MeshFormat(path) }
 
 // meshAxisFlags are the -unit and -up flags of the commands that write mesh files.
@@ -47,7 +47,7 @@ func (f *MeshAxisFlags) Define(fs *flag.FlagSet) {
 	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl, .obj or .ply output: y or z (default z for .stl, as slicers expect, and y for .obj and .ply)")
 }
 
-// check refuses the flags for a format that fixes them: .glb, .dae, .usda and .usdz are metres with Y up, and .3mf and .step are Z-up.
+// check refuses the flags for a format that fixes them: .glb, .dae, .usda, .usdc and .usdz are metres with Y up, and .3mf and .step are Z-up.
 func (f MeshAxisFlags) Check(format string) error {
 	if f.unit != "" {
 		if format == "glb" || format == "dae" || IsUSD(format) {
@@ -104,7 +104,7 @@ func DefineFBXSmoothing(fs *flag.FlagSet) *scenefbx.FBXSmoothing {
 }
 
 // isUSD reports whether format is one of the Universal Scene Description outputs.
-func IsUSD(format string) bool { return format == "usda" || format == "usdz" }
+func IsUSD(format string) bool { return format == "usda" || format == "usdc" || format == "usdz" }
 
 // meshDropFix is the fix of the export-attribute-dropped warnings for what scene.MeshFormatDrops says a format output leaves out.
 func MeshDropFix(format string) string {
@@ -125,7 +125,7 @@ func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexp
 // modelClipFPS is the rate at which a model's STEP and CUBICSPLINE channels are sampled for an output.
 const modelClipFPS = 30
 
-// EncodeStillMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae and a .usda, named after out; a .usdz packs its maps. It writes no clips and says nothing of those b has. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+// EncodeStillMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae, a .usda and a .usdc, named after out; a .usdz packs its maps. It writes no clips and says nothing of those b has. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func EncodeStillMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is sceneexportsolid.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
@@ -159,6 +159,10 @@ func EncodeStillMeshFile(b *scenemodel.Built, format, file, out string, opts sce
 		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportcamera.EncodeUSDA(b, opts)
 		return data, tris, files, nil, err
+	case "usdc":
+		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := sceneexportcamera.EncodeUSDC(b, opts)
+		return data, tris, files, nil, err
 	case "usdz":
 		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, tris, err := sceneexportcamera.EncodeUSDZ(b, opts)
@@ -191,7 +195,7 @@ func EncodeStillMeshFile(b *scenemodel.Built, format, file, out string, opts sce
 	return nil, 0, nil, nil, errors.New("unsupported mesh format " + format)
 }
 
-// EncodeClipMeshFile is EncodeStillMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx or a .dae writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats neither clips nor skins, which a model-dropped-content warning names.
+// EncodeClipMeshFile is EncodeStillMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx or a .dae writes every clip, a .usda, .usdc or .usdz the first, reporting the others as export-anim-dropped, and the other formats neither clips nor skins, which a model-dropped-content warning names.
 func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	switch {

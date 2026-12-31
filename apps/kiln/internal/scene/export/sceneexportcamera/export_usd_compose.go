@@ -268,7 +268,7 @@ func (s *usdStage) splitLayers(sec sceneexportusd.UsdSections) ([]byte, []scenee
 			kept = append(kept, parts[part]...)
 			continue
 		}
-		name := stem + "." + part + ".usda"
+		name := stem + "." + part + s.ext
 		subs = append(subs, "./"+name)
 		var l bytes.Buffer
 		s.writeHeader(&l, nil)

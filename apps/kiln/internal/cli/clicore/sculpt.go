@@ -17,7 +17,7 @@ type SculptResult struct {
 	Params map[string]float64 `json:"params,omitempty"`
 	Seed   int64              `json:"seed,omitempty"`
 	File   string             `json:"file,omitempty"`
-	// Sidecars are the files an .obj, .fbx or .usda output references, written beside it: an .obj's material library and base colour maps, and the baked maps of an .fbx or .usda.
+	// Sidecars are the files an .obj, .fbx, .usda or .usdc output references, written beside it: an .obj's material library and base colour maps, and the baked maps of an .fbx, .usda or .usdc.
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Preview  string   `json:"preview,omitempty"`

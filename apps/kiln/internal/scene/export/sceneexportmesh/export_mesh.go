@@ -352,12 +352,12 @@ func cleanZero(v float32) float32 {
 	return v
 }
 
-// The Format* reports are the one record of what each mesh output format (glb, obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) carries, read by MeshFormatDrops and by the commands that warn about or prepare for what a format leaves out.
+// The Format* reports are the one record of what each mesh output format (glb, obj, stl, ply, 3mf, step, fbx, dae, usda, usdc or usdz) carries, read by MeshFormatDrops and by the commands that warn about or prepare for what a format leaves out.
 
 // FormatKeepsMaterials reports whether a format output keeps several named PBR materials, one per part, as .glb does: .obj through its .mtl, .fbx, Collada and USD. 3MF and STEP keep only base colours, PLY only base colours baked into its vertex colours, and STL none.
 func FormatKeepsMaterials(format string) bool {
 	switch format {
-	case "glb", "obj", "fbx", "dae", "usda", "usdz":
+	case "glb", "obj", "fbx", "dae", "usda", "usdc", "usdz":
 		return true
 	}
 	return false
@@ -369,7 +369,7 @@ func FormatKeepsVertexColours(format string) bool { return format == "ply" || Fo
 // FormatKeepsSkins reports whether a format output keeps skins and animation clips: .glb, .fbx, Collada and USD; the others are written at the rest pose.
 func FormatKeepsSkins(format string) bool {
 	switch format {
-	case "glb", "fbx", "dae", "usda", "usdz":
+	case "glb", "fbx", "dae", "usda", "usdc", "usdz":
 		return true
 	}
 	return false
@@ -389,7 +389,7 @@ func FormatKeepsNormalMaps(format string) bool { return FormatKeepsSkins(format)
 // FormatKeepsORMMaps reports whether a format output keeps a material's decoded occlusion and metallic-roughness maps: .glb and USD, whose UsdPreviewSurface reads them; an .fbx has no slot for occlusion, and Collada's common profile for neither.
 func FormatKeepsORMMaps(format string) bool {
 	switch format {
-	case "glb", "usda", "usdz":
+	case "glb", "usda", "usdc", "usdz":
 		return true
 	}
 	return false
@@ -410,14 +410,14 @@ const (
 	readRoughness = 0.8
 )
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. The fbx, dae and USD formats keep skins and vertex colours and drop the maps WrittenMaps does not give for them and usdMaterial, the USD material mode, which are those they have no slot for and those without a decoded image, such as KTX2 textures. Collada has no slot for metalness either. The materials an .stl leaves out, and the metalness and roughness a .ply, .3mf or .step does, are Info.
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda, usdc or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. The fbx, dae and USD formats keep skins and vertex colours and drop the maps WrittenMaps does not give for them and usdMaterial, the USD material mode, which are those they have no slot for and those without a decoded image, such as KTX2 textures. Collada has no slot for metalness either. The materials an .stl leaves out, and the metalness and roughness a .ply, .3mf or .step does, are Info.
 func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop {
 	if b == nil {
 		return nil
 	}
 	var written func(m *scenemodel.Material) []**scenemodel.Texture
 	switch format {
-	case "fbx", "dae", "usda", "usdz":
+	case "fbx", "dae", "usda", "usdc", "usdz":
 		written = WrittenMaps(format, usdMaterial)
 	}
 	// factors are the metallic and roughness factors written per material, whose maps are averaged once.

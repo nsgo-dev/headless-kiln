@@ -5,9 +5,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -55,7 +57,7 @@ func TestExportKeepsUVSets(t *testing.T) {
 		return &sc.Built.Drawables[0].Parts[0]
 	}
 	want := load("in.gltf")
-	for _, c := range []struct{ ext, second string }{{"fbx", "UVMap1"}, {"dae", "UVMap1"}, {"usda", "primvars:st1"}, {"usdz", "primvars:st1"}} {
+	for _, c := range []struct{ ext, second string }{{"fbx", "UVMap1"}, {"dae", "UVMap1"}, {"usda", "primvars:st1"}, {"usdc", "primvars:st1"}, {"usdz", "primvars:st1"}} {
 		out := filepath.Join(dir, "o."+c.ext)
 		if said := runUVSets(t, "export", filepath.Join(dir, "in.scene.yaml"), "-o", out); strings.Contains(said, "normal map") || strings.Contains(said, "base colour map") {
 			t.Errorf("%s: says that a map is left out: %s", c.ext, said)
@@ -86,11 +88,27 @@ func TestExportKeepsUVSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(string(data), c.second) != has {
+			second := strings.Contains(string(data), c.second)
+			if c.ext == "usdc" || c.ext == "usdz" {
+				// A binary layer packs its names.
+				st, err := usdread.Open(os.DirFS(dir), filepath.Base(file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				second = false
+				for _, n := range usdread.Read(st).Roots {
+					second = second || hasUV2s(n)
+				}
+			}
+			if second != has {
 				t.Errorf("%s: has a second UV set: %v", filepath.Base(file), !has)
 			}
 		}
 	}
+}
+
+func hasUV2s(n *usdread.Node) bool {
+	return n.Mesh != nil && len(n.Mesh.UV2s) > 0 || slices.ContainsFunc(n.Children, hasUV2s)
 }
 
 func nearTransform(a, b render3d.UVTransform) bool {

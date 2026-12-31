@@ -52,7 +52,7 @@ func TestMaterialsWarningFollowsFormat(t *testing.T) {
 	clitest2.WriteFile(t, cadIn, twoMaterialCAD)
 	sculptIn := filepath.Join(dir, "beetle.sculpt.yaml")
 	clitest2.WriteFile(t, sculptIn, clitest3.BeetleSculpt)
-	for _, ext := range []string{"fbx", "usda", "usdz", "stl"} {
+	for _, ext := range []string{"fbx", "usda", "usdc", "usdz", "stl"} {
 		want := ext == "stl"
 		t.Run("cad."+ext, func(t *testing.T) {
 			code, st, stderr := clitest1.RunCapture(t, "cad", cadIn, "-o", filepath.Join(dir, "duo."+ext), "-json")

@@ -36,8 +36,8 @@ import (
 
 var ImportCommand = &Command{
 	Name:    "import",
-	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>",
-	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache, 3MF .3mf, Blender .blend, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC_springBone setup that kiln vrm writes back",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>",
+	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdc/.usdz, Collada .dae, Alembic .abc cache, 3MF .3mf, Blender .blend, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC_springBone setup that kiln vrm writes back",
 	Define:  defineImport,
 }
 
@@ -79,12 +79,12 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	climesh.DefineEvaluate(fs, &evaluate)
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm), got %d arguments", len(args))
+			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdc, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !clicore.IsMeshModel(modelPath) && !climesh.IsVRM(modelPath) {
-			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm", modelPath)
+			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdc, .usdz, .usd, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm", modelPath)
 		}
 		if err := clikit.OnlyWith(fs, preview != "", "-preview", "size"); err != nil {
 			return err

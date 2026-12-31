@@ -91,7 +91,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
 | `gen`、`character` | 用约 1100 个程序化生成器之一制作网格、主题套件（如酒馆或地牢）或纹理（`kiln gen -search <关键词>` 查找，`kiln gen <家族> <种类>` 运行），通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
 | `tripo` | 通过 Tripo 从提示词、图片或多视图生成 3D 模型，并登录 Tripo。 |
-| `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdz`、`.dae`、`.abc`、`.3mf`、`.blend`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.dae`、`.obj`、`.stl`、`.ply`、`.3mf`、`.step`、`.usda`、`.usdz`、`.abc` 与笔刷 `.map` 关卡。 |
+| `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdc`、`.usdz`、`.dae`、`.abc`、`.3mf`、`.blend`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.dae`、`.obj`、`.stl`、`.ply`、`.3mf`、`.step`、`.usda`、`.usdc`、`.usdz`、`.abc` 与笔刷 `.map` 关卡。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
 | `uv`、`scopes`、`texdiff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张渲染图。 |

@@ -2,7 +2,6 @@ package sceneimport
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/color"
 	"math"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/collada"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportcamera"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -480,12 +478,12 @@ func TestReadUSDRefuses(t *testing.T) {
 		files fstest.MapFS
 		want  string
 	}{
-		"crate":         {fstest.MapFS{"a.usd": {Data: []byte("PXR-USDC\x00\x00\x00\x00")}}, "not supported yet"},
-		"usdz crate":    {fstest.MapFS{"a.usdz": {Data: usdzOf(t, "scene.usdc", []byte("PXR-USDC"))}}, "not supported yet"},
+		"crate":         {fstest.MapFS{"a.usd": {Data: []byte("PXR-USDC\x00\x00\x00\x00")}}, "truncated"},
+		"usdz crate":    {fstest.MapFS{"a.usdz": {Data: usdzOf(t, "scene.usdc", []byte("PXR-USDC"))}}, "truncated"},
 		"no mesh":       {fstest.MapFS{"a.usda": {Data: []byte("#usda 1.0\ndef Xform \"x\"\n{\n}\n")}}, "no triangles"},
 		"unterminated":  {fstest.MapFS{"a.usda": {Data: []byte("#usda 1.0\ndef Xform \"x\"\n{\n")}}, "not closed"},
 		"cycle":         {fstest.MapFS{"a.usda": {Data: []byte("#usda 1.0\n(\n subLayers = [@a.usda@]\n)\n")}}, "reaches itself"},
-		"not usd":       {fstest.MapFS{"a.usda": {Data: []byte("hello")}}, "not a USD text layer"},
+		"not usd":       {fstest.MapFS{"a.usda": {Data: []byte("hello")}}, "not a USD layer"},
 		"outside":       {fstest.MapFS{"a.usda": {Data: []byte("#usda 1.0\ndef \"x\" (\n references = @../b.usda@\n)\n{\n}\n")}}, "no triangles"},
 		"bad attribute": {fstest.MapFS{"a.usda": {Data: []byte("#usda 1.0\ndef Mesh \"x\"\n{\n point3f[] points = [(0, 0, 0), (1, 0]\n}\n")}}, "want"},
 	}
@@ -497,9 +495,6 @@ func TestReadUSDRefuses(t *testing.T) {
 		_, _, _, err := ReadUSD(c.files, names[0])
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want an error saying %q", name, err, c.want)
-		}
-		if name == "crate" && !errors.Is(err, usdread.ErrCrate) {
-			t.Errorf("crate: %v is not ErrCrate", err)
 		}
 	}
 	// Every truncation and corruption of a real layer fails cleanly or reads; none may panic.

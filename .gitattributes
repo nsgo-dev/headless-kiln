@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.png binary
 *.gif binary
+*.usdc binary
+*.usdz binary

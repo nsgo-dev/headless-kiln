@@ -138,7 +138,7 @@ func BuildCommand(path string) string {
 }
 
 // modelExts are the endings of the model files commands write.
-var modelExts = []string{".glb", ".gltf", ".obj", ".stl", ".fbx", ".ply", ".3mf", ".step", ".dae", ".usda", ".usdz", ".abc", ".blend"}
+var modelExts = []string{".glb", ".gltf", ".obj", ".stl", ".fbx", ".ply", ".3mf", ".step", ".dae", ".usda", ".usdc", ".usdz", ".abc", ".blend"}
 
 // callHint returns the line to run instead when err, which command c gave for positional, comes from one of the mistakes made most: a file of another folder or ending, an authoring file given to a command that reads built models or another kind of file, or an output given without -o. It is "" for any other error.
 func callHint(c *Command, flags *flag.FlagSet, positional []string, err error) string {

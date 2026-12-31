@@ -1,10 +1,13 @@
-// Package usdread reads Universal Scene Description text layers (.usda, and .usdz packages whose root layer is one) far enough to import the models games ship: prims with their transforms, polygon meshes with their primvars and material subsets, UsdPreviewSurface materials with their UsdUVTexture maps, UsdSkel skeletons, skin bindings, blend shapes and animations, time-sampled transforms, stage units and up axis, and the references, payloads, sublayers and selected variants that compose a stage from several layers. It follows the grammar of OpenUSD's sdf/textFileFormat.yy for that subset, reports what it leaves out as warnings and imports only the standard library.
+// Package usdread reads Universal Scene Description layers, text (.usda) and binary (.usdc), and .usdz packages of them, far enough to import the models games ship: prims with their transforms, polygon meshes with their primvars and material subsets, UsdPreviewSurface materials with their UsdUVTexture maps, UsdSkel skeletons, skin bindings, blend shapes and animations, time-sampled transforms, stage units and up axis, and the references, payloads, sublayers and selected variants that compose a stage from several layers. It follows the grammar of OpenUSD's sdf/textFileFormat.yy for that subset, reports what it leaves out as warnings and imports only the standard library. EncodeCrate writes a layer as binary USD.
 package usdread
 
 import (
 	"fmt"
+	"io"
+	"io/fs"
 	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -24,9 +27,9 @@ const (
 	KindAsset
 	// KindPath is a prim or property path, Str.
 	KindPath
-	// KindTuple is a parenthesised tuple, Items.
+	// KindTuple is a parenthesised tuple: Items, or Nums when it holds only numbers.
 	KindTuple
-	// KindList is a bracketed list, Items.
+	// KindList is a bracketed list: Items, or Nums when it holds only numbers or tuples of as many numbers each.
 	KindList
 	// KindDict is a dictionary, Dict.
 	KindDict
@@ -42,8 +45,13 @@ type Value struct {
 	Asset  string
 	Target string
 	Items  []Value
-	Times  []float64
-	Dict   map[string]Value
+	// Nums packs the numbers of a tuple, or of a list whose elements have Width numbers each, in place of Items; a mesh's arrays would take fifty times the memory as Items. Values share it, so it is never written to.
+	Nums  []float64
+	Width int
+	Times []float64
+	Dict  map[string]Value
+	// Type is the type a dictionary entry was declared with, such as string or double3[], and Op the list operation a metadata field was written with, such as prepend, "" for none.
+	Type, Op string
 }
 
 // Attr is a property spec: an attribute or, when Rel is set, a relationship.
@@ -52,6 +60,7 @@ type Attr struct {
 	Type    string // the value type, such as float3, without []
 	Array   bool
 	Uniform bool
+	Custom  bool
 	Rel     bool
 	// Default is the default value, nil when the spec authors none.
 	Default *Value
@@ -72,6 +81,8 @@ type Ref struct {
 	// Target is the prim path named after the asset, empty for the layer's default prim.
 	Target  string
 	Payload bool
+	// Op is the list operation the arc was written with, such as prepend, "" for none.
+	Op string
 	// Layer is the layer that wrote the arc, for internal references.
 	Layer string
 }
@@ -93,12 +104,12 @@ type Prim struct {
 	Arcs []string
 }
 
-// Layer is a parsed text layer.
+// Layer is a parsed layer.
 type Layer struct {
 	// Path is the layer's path in its file system.
 	Path string
 	Meta map[string]Value
-	// SubLayers are its sublayers, strongest first, resolved like Ref.Asset.
+	// SubLayers are its sublayers, strongest first, resolved like Ref.Asset; Meta has them as written.
 	SubLayers []string
 	Prims     []*Prim
 }
@@ -135,10 +146,13 @@ func (a *Attr) Value() *Value {
 	return nil
 }
 
-// Floats flattens v's numbers, tuples and lists into one slice, nil when it holds anything else.
+// Floats flattens v's numbers, tuples and lists into one slice, nil when it holds anything else. The slice may be the value's own and is only to be read.
 func (v *Value) Floats() []float64 {
 	if v == nil {
 		return nil
+	}
+	if v.Nums != nil {
+		return v.Nums
 	}
 	var out []float64
 	var walk func(v *Value) bool
@@ -147,6 +161,7 @@ func (v *Value) Floats() []float64 {
 		case KindNumber:
 			out = append(out, v.Num)
 		case KindTuple, KindList:
+			out = append(out, v.Nums...)
 			for i := range v.Items {
 				if !walk(&v.Items[i]) {
 					return false
@@ -184,16 +199,51 @@ type parser struct {
 	dir   string
 	layer string
 	depth int
+	// mixed is set inside a list or tuple found not to pack, whose items are not tried again.
+	mixed bool
 }
 
-// Parse parses a text layer. name is its path in the stage's file system, against whose directory asset paths are resolved.
+// Parse parses a layer, text or binary. name is its path in the stage's file system, against whose directory asset paths are resolved.
 func Parse(data []byte, name string) (*Layer, error) {
-	src := string(data)
-	if !strings.HasPrefix(src, "#usda ") {
-		if strings.HasPrefix(src, "PXR-USDC") {
-			return nil, fmt.Errorf("%s: %w", name, ErrCrate)
+	if isCrate(data) {
+		return parseCrate(data, name)
+	}
+	return parseText(string(data), name)
+}
+
+// readLayer parses the layer name of fsys. A text layer is read into the one string its numbers are parsed from, without a copy.
+func readLayer(fsys fs.FS, name string) (*Layer, error) {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	head := make([]byte, len(crateMagic))
+	n, err := io.ReadFull(f, head)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, err
+	}
+	if isCrate(head[:n]) {
+		data, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, err
 		}
-		return nil, fmt.Errorf("%s: not a USD text layer (it does not start with #usda)", name)
+		return parseCrate(data, name)
+	}
+	var b strings.Builder
+	if st, err := f.Stat(); err == nil && st.Size() > 0 && st.Size() < math.MaxInt32 {
+		b.Grow(int(st.Size()))
+	}
+	b.Write(head[:n])
+	if _, err := io.Copy(&b, f); err != nil {
+		return nil, err
+	}
+	return parseText(b.String(), name)
+}
+
+func parseText(src, name string) (*Layer, error) {
+	if !strings.HasPrefix(src, "#usda ") {
+		return nil, fmt.Errorf("%s: not a USD layer (it starts with neither #usda nor PXR-USDC)", name)
 	}
 	nl := strings.IndexByte(src, '\n')
 	if nl < 0 {
@@ -267,7 +317,6 @@ func (p *parser) layerMeta(l *Layer) error {
 					l.SubLayers = append(l.SubLayers, it.Asset)
 				}
 			}
-			return
 		}
 		l.Meta[key] = v
 	})
@@ -319,6 +368,7 @@ func (p *parser) metaBlock(f func(op, key string, v Value)) error {
 				return err
 			}
 		}
+		v.Op = op
 		f(op, key, v)
 	}
 	return p.advance()
@@ -352,7 +402,7 @@ func (p *parser) prim() (*Prim, error) {
 		return nil, err
 	}
 	if p.tok.kind == '(' {
-		if err := p.metaBlock(func(op, key string, v Value) { p.primMeta(prim, op, key, v) }); err != nil {
+		if err := p.metaBlock(func(op, key string, v Value) { primMeta(prim, p.layer, op, key, v) }); err != nil {
 			return nil, err
 		}
 	}
@@ -362,8 +412,8 @@ func (p *parser) prim() (*Prim, error) {
 	return prim, nil
 }
 
-// primMeta records one metadata field of prim: composition arcs as Refs or Arcs, the rest in Meta.
-func (p *parser) primMeta(prim *Prim, op, key string, v Value) {
+// primMeta records one metadata field of prim, which layer wrote: composition arcs as Refs or Arcs, the rest in Meta.
+func primMeta(prim *Prim, layer, op, key string, v Value) {
 	switch key {
 	case "references", "payload":
 		if op == "delete" || op == "reorder" {
@@ -372,11 +422,21 @@ func (p *parser) primMeta(prim *Prim, op, key string, v Value) {
 		for _, it := range listItems(v) {
 			switch it.Kind {
 			case KindAsset:
-				prim.Refs = append(prim.Refs, Ref{Asset: it.Asset, Raw: it.Str, Target: it.Target, Payload: key == "payload", Layer: p.layer})
+				prim.Refs = append(prim.Refs, Ref{Asset: it.Asset, Raw: it.Str, Target: it.Target, Payload: key == "payload", Op: op, Layer: layer})
 			case KindPath:
-				prim.Refs = append(prim.Refs, Ref{Target: it.Str, Payload: key == "payload", Layer: p.layer})
+				prim.Refs = append(prim.Refs, Ref{Target: it.Str, Payload: key == "payload", Op: op, Layer: layer})
 			}
 		}
+		// References are stronger than payloads, whichever the layer lists first.
+		slices.SortStableFunc(prim.Refs, func(a, b Ref) int {
+			switch {
+			case a.Payload == b.Payload:
+				return 0
+			case b.Payload:
+				return -1
+			}
+			return 1
+		})
 	case "inherits", "specializes":
 		if op != "delete" && v.Kind != KindNone && v.Kind != KindToken {
 			prim.Arcs = append(prim.Arcs, key)
@@ -481,7 +541,7 @@ func (p *parser) variantSet(prim *Prim) error {
 			return err
 		}
 		if p.tok.kind == '(' {
-			if err := p.metaBlock(func(op, key string, val Value) { p.primMeta(v, op, key, val) }); err != nil {
+			if err := p.metaBlock(func(op, key string, val Value) { primMeta(v, p.layer, op, key, val) }); err != nil {
 				return err
 			}
 		}
@@ -504,7 +564,9 @@ func (p *parser) property(prim *Prim) error {
 qualifiers:
 	for p.tok.kind == tokWord {
 		switch p.tok.text {
-		case "custom", "varying", "config":
+		case "varying", "config":
+		case "custom":
+			a.Custom = true
 		case "uniform":
 			a.Uniform = true
 		case "prepend", "append", "add", "delete", "reorder":
@@ -628,13 +690,13 @@ func (p *parser) value(inList bool) (Value, error) {
 		if n, ok := parseNumber(t.text); ok {
 			return Value{Kind: KindNumber, Num: n}, nil
 		}
-		return Value{Kind: KindToken, Str: t.text}, nil
+		return Value{Kind: KindToken, Str: strings.Clone(t.text)}, nil
 	case tokString:
 		return Value{Kind: KindString, Str: t.text}, p.advance()
 	case tokPath:
 		return Value{Kind: KindPath, Str: t.text}, p.advance()
 	case tokAsset:
-		v := Value{Kind: KindAsset, Str: t.text, Asset: p.resolve(t.text)}
+		v := Value{Kind: KindAsset, Str: t.text, Asset: resolveAsset(p.dir, t.text)}
 		if err := p.advance(); err != nil {
 			return Value{}, err
 		}
@@ -660,6 +722,14 @@ func (p *parser) value(inList bool) (Value, error) {
 		v := Value{Kind: KindTuple}
 		if t.kind == '[' {
 			closer, v.Kind = ']', KindList
+		}
+		if !p.mixed {
+			if nums, width := p.lex.numbers(closer); nums != nil {
+				v.Nums, v.Width = nums, width
+				return v, p.advance()
+			}
+			p.mixed = true
+			defer func() { p.mixed = false }()
 		}
 		if err := p.advance(); err != nil {
 			return Value{}, err
@@ -714,10 +784,12 @@ func (p *parser) braces() (Value, error) {
 			continue
 		}
 		// type[] key = value, the key a name or a string.
-		if _, err := p.word(); err != nil {
+		typ, err := p.word()
+		if err != nil {
 			return Value{}, err
 		}
 		if p.tok.kind == '[' {
+			typ += "[]"
 			if err := p.advance(); err != nil {
 				return Value{}, err
 			}
@@ -739,6 +811,7 @@ func (p *parser) braces() (Value, error) {
 		if err != nil {
 			return Value{}, err
 		}
+		it.Type = typ
 		v.Dict[key] = it
 	}
 	return v, p.advance()
@@ -777,11 +850,11 @@ func (p *parser) samples() (Value, error) {
 	return v, p.advance()
 }
 
-// resolve turns an asset path into a path in the stage's file system, relative to the layer that wrote it; a path into a package (pkg.usdz[file]) resolves to the file inside it, which is only readable when pkg is the package being read.
-func (p *parser) resolve(asset string) string {
+// resolveAsset turns an asset path into a path in the stage's file system, relative to dir, the directory of the layer that wrote it; a path into a package (pkg.usdz[file]) names the file as Packages does (pkg.usdz/file).
+func resolveAsset(dir, asset string) string {
 	a := strings.ReplaceAll(asset, "\\", "/")
 	if i := strings.IndexByte(a, '['); i >= 0 && strings.HasSuffix(a, "]") {
-		a = a[i+1 : len(a)-1]
+		a = strings.ReplaceAll(strings.TrimRight(a, "]"), "[", "/")
 	}
 	if a == "" {
 		return ""
@@ -789,7 +862,7 @@ func (p *parser) resolve(asset string) string {
 	if path.IsAbs(a) {
 		return path.Clean(strings.TrimPrefix(a, "/"))
 	}
-	return path.Clean(path.Join(p.dir, a))
+	return path.Clean(path.Join(dir, a))
 }
 
 func parseNumber(s string) (float64, bool) {

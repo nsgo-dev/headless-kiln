@@ -126,7 +126,7 @@ func ConvertFBXFile(path string) ([]byte, scenefbx.FBXReport, error) {
 	return glb, rep, nil
 }
 
-// IsUSD reports whether path names a USD file: .usda, .usdz or .usd.
+// IsUSD reports whether path names a USD file: .usda, .usdc, .usdz or .usd.
 func IsUSD(path string) bool { return sceneimport.IsUSD(path) }
 
 // ConvertUSDFile converts the USD file at path to GLB bytes, the layers, references and textures it names read from beside it.

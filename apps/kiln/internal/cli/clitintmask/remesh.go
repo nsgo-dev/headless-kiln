@@ -100,7 +100,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&targetTris, "target-tris", 0, "optional post-remesh QEM decimation target triangle budget `N` (0 disables)")
 	fs.BoolVar(&projectDetails, "project-details", false, "re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate clean non-overlapping UV charts after remeshing")
-	fs.BoolVar(&quads, "quads", false, "write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv")
+	fs.BoolVar(&quads, "quads", false, "write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda, .usdc or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv")
 	fs.Float64Var(&iso.TargetEdge, "target-edge", iso.TargetEdge, "-mode isotropic: target edge `length` in metres (0 uses half the input's mean edge length)")
 	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
 	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
@@ -196,8 +196,8 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			switch {
 			case isotropic || targetTris > 0 || unwrapUV:
 				return clicore.Usagef("-quads keeps the faces of the voxel grid or octree and excludes -mode isotropic, -target-tris and -unwrap-uv")
-			case !slices.Contains([]string{"obj", "fbx", "usda", "usdz"}, format):
-				return clicore.Usagef("-quads needs an -o ending in .obj, .fbx, .usda or .usdz, got %q", out)
+			case !slices.Contains([]string{"obj", "fbx", "usda", "usdc", "usdz"}, format):
+				return clicore.Usagef("-quads needs an -o ending in .obj, .fbx, .usda, .usdc or .usdz, got %q", out)
 			}
 		}
 

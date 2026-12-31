@@ -142,7 +142,7 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm) or a .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdc, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)

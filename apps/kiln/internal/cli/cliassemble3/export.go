@@ -40,11 +40,11 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// exportCommand exports a built 3D scene or a model file (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or an Alembic .abc geometry cache.
+// exportCommand exports a built 3D scene or a model file (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc, .usdz or an Alembic .abc geometry cache.
 var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
 	Args:    "<scene.yaml|model>",
-	Summary: "Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Summary: "Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	Note:    "To turn a model file into one .glb, with a report of what its format left out, use kiln convert.",
 	Define:  defineExport,
 }
@@ -88,17 +88,17 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&out, "o", "", "output `file` ending in "+clibakemaps.ExportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities; a .geo.json is a Minecraft Bedrock entity geometry of a scene or a model file (.glb, .gltf, .fbx, .obj, ...): a bone per node, axis-aligned boxes as cubes and other surfaces as voxel cubes or poly meshes, X mirrored, with <stem>.png and the model's clips as <stem>.animation.json beside it")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&plyASCII, "ply-ascii", false, "write a .ply output's body as ASCII text rather than binary little endian")
-	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
+	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda, .usdc or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim, except for an .abc, which samples a model clip at it too)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.Define(fs)
 	textures.Define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda, .usdc or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
 	fs.StringVar(&space, "space", "object", "`space` of an .abc's meshes: object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform")
-	fs.StringVar(&clipName, "clip", "", "`name` or 0-based index of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several)")
-	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
+	fs.StringVar(&clipName, "clip", "", "`name` or 0-based index of the clip, from -anim or the models, that a .usda, .usdc or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several)")
+	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda, .usdc or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within [-1, 1] int16 positions and int8 normals and tangents")
 	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
@@ -107,13 +107,13 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -engine does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
 	fs.StringVar(&importFor, "import-sidecar", "", "also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for "+clibakemaps.ImportEnginesUsage+"; nsgo needs a .glb")
-	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
+	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda, .usdc or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras or -sequence: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.StringVar(&seqFor, "sequence", "", "also write the -anim cutscene beside a .glb or .fbx as an engine cinematic of its cameras (transform, lens and focus keyed at -fps), camera cuts, the objects its tracks drive and its signal markers: `godot` (<stem>.sequence.tscn, a scene with an AnimationPlayer), unity (<stem>.sequence.anim, an AnimationClip, with .unity.json and an editor script building it) or unreal (<stem>.sequence.unreal.json and the .py that builds a Level Sequence)")
-	fs.StringVar(&usdMat, "usd-material", sceneexportmtlx.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
+	fs.StringVar(&usdMat, "usd-material", sceneexportmtlx.USDMaterialPreview, "`mode` of a .usda, .usdc or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
-	fs.BoolVar(&usdVars, "usd-variants", false, "write the KHR_materials_variants of the scene's .glb and .gltf models into a .usda or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, <node>_LOD<n> nodes or MSFT_lod alternates, as the lod variant set")
-	fs.StringVar(&usdLayers, "usd-layers", "", "comma-separated `parts` of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way")
+	fs.BoolVar(&usdVars, "usd-variants", false, "write the KHR_materials_variants of the scene's .glb and .gltf models into a .usda, .usdc or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, <node>_LOD<n> nodes or MSFT_lod alternates, as the lod variant set")
+	fs.StringVar(&usdLayers, "usd-layers", "", "comma-separated `parts` of a .usda, .usdc or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way")
 	level.UsdLayers = &usdLayers
 	level.Define(fs)
 	climesh.DefineMapScale(fs, &mapScale)
@@ -243,7 +243,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		if deformOnly && !sceneexportmesh.FormatKeepsSkins(format) {
-			return clicore.Usagef("-deform-only needs a .glb, .fbx, .dae, .usda or .usdz output, which keep skins, not .%s", format)
+			return clicore.Usagef("-deform-only needs a .glb, .fbx, .dae, .usda, .usdc or .usdz output, which keep skins, not .%s", format)
 		}
 		if plyASCII && format != "ply" {
 			return clicore.Usagef("-ply-ascii applies only to .ply outputs, got a .%s output", format)
@@ -261,19 +261,19 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-meshopt and -meshopt-khr need .glb output, not .%s", format)
 		}
 		if !sceneexportmesh.FormatKeepsSkins(format) && len(animList.Items) > 1 {
-			return clicore.Usagef("multiple -anim clips are supported only for .glb, .fbx, .dae, .usda and .usdz export, not .%s", format)
+			return clicore.Usagef("multiple -anim clips are supported only for .glb, .fbx, .dae, .usda, .usdc and .usdz export, not .%s", format)
 		}
 		if cameras && format != "fbx" && !clibakemaps.IsUSD(format) {
-			return clicore.Usagef("-cameras needs a .fbx, .usda or .usdz output, not .%s", format)
+			return clicore.Usagef("-cameras needs a .fbx, .usda, .usdc or .usdz output, not .%s", format)
 		}
 		if set["clip"] && !clibakemaps.IsUSD(format) {
-			return clicore.Usagef("-clip applies only to .usda, .usdz and .abc outputs, got a .%s output", format)
+			return clicore.Usagef("-clip applies only to .usda, .usdc, .usdz and .abc outputs, got a .%s output", format)
 		}
 		if (set["usd-material"] || set["mtlx-shader"]) && !clibakemaps.IsUSD(format) {
-			return clicore.Usagef("-usd-material and -mtlx-shader apply only to .usda and .usdz outputs, got a .%s output", format)
+			return clicore.Usagef("-usd-material and -mtlx-shader apply only to .usda, .usdc and .usdz outputs, got a .%s output", format)
 		}
 		if (usdVars || set["usd-layers"]) && !clibakemaps.IsUSD(format) {
-			return clicore.Usagef("-usd-variants and -usd-layers apply only to .usda and .usdz outputs, got a .%s output", format)
+			return clicore.Usagef("-usd-variants and -usd-layers apply only to .usda, .usdc and .usdz outputs, got a .%s output", format)
 		}
 		if usdVars && deformOnly {
 			return clicore.Usagef("-usd-variants cannot be combined with -deform-only, whose read-back model no longer pairs with the variants' scenes")

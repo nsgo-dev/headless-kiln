@@ -1,0 +1,131 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    doc = "Every kind of value the reader takes"
+    endTimeCode = 24
+    metersPerUnit = 0.01
+    startTimeCode = 0
+    subLayers = [
+        @./under.usda@
+    ]
+    timeCodesPerSecond = 24
+    upAxis = "Z"
+    customLayerData = {
+        string author = "nobody"
+        int[] numbers = [1, 2, 3]
+        dictionary nested = {
+            bool yes = 1
+            double3 at = (1, 2.5, 3)
+        }
+    }
+)
+
+def Xform "Root" (
+    active = true
+    prepend apiSchemas = ["MaterialBindingAPI", "SkelBindingAPI"]
+    customData = {
+        token kind = "test"
+    }
+    kind = "component"
+    prepend payload = @./load.usda@</Load>
+    prepend references = [
+        @./a.usda@</A>,
+        </Class/Inner>
+    ]
+    variants = {
+        string size = "big"
+    }
+    prepend variantSets = "size"
+)
+{
+    custom bool flag = 1
+    custom uchar small = 200
+    custom int negative = -70000
+    custom uint positive = 4000000000
+    custom int64 wide = -5000000000
+    custom uint64 count = 5000000000
+    custom half h = 0.333251953125
+    custom float f = 0.1
+    custom double d = 0.1
+    custom double whole = 3
+    custom timecode tc = 12.5
+    custom string text = "two\nlines"
+    custom asset file = @./tex/a.png@
+    custom token none = None
+    custom int2 i2 = (1, -2)
+    custom int3 i3 = (1, 2, 300)
+    custom half2 h2 = (0.5, 1)
+    custom float3 f3 = (1, 2, -3)
+    custom float3 f3b = (1.5, 2, -3)
+    custom double4 d4 = (0.1, 0.2, 0.3, 0.4)
+    custom quatf qf = (0.5, 0.1, 0.2, 0.3)
+    custom quatd qd = (1, 0, 0, 0)
+    custom quath qh = (0.5, 0.25, 0.125, 0)
+    custom matrix2d m2 = ( (1, 2), (3, 4) )
+    custom matrix3d m3 = ( (2, 0, 0), (0, 3, 0), (0, 0, -4) )
+    custom matrix4d m4 = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.5, 2, 3, 1) )
+    custom string[] words = ["a", "b", "a"]
+    custom token[] toks = ["x", "y"]
+    custom asset[] files = [@./tex/a.png@, @tex/b.png@]
+    custom bool[] bools = [1, 0, 1]
+    custom uchar[] bytes = [0, 128, 255]
+    custom int[] empty = []
+    custom int[] few = [1, 2, 3]
+    custom int[] many = [5, 5, 5, 6, 7, 300, -300, 70000, -70000, 2147483647, -2147483648, 0, 1, 2, 3, 4, 5]
+    custom uint[] umany = [5, 5, 5, 6, 7, 300, 3000000000, 70000, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+    custom int64[] wides = [5, 5, 5, 6, 7, 300, -300, 70000, -70000, 5000000000, -5000000000, 0, 1, 2, 3, 4, 5]
+    custom float[] wholes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1000]
+    custom float[] table = [0.5, 0.25, 0.5, 0.5, 0.25, 0.5, 0.5, 0.25, 0.5, 0.5, 0.25, 0.5, 0.5, 0.25, 0.5, 0.5]
+    custom double[] plain = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7]
+    custom half[] halves = [0.5, 1.5, -2]
+    custom quatf[] quats = [(1, 0, 0, 0), (0.5, 0.1, 0.2, 0.3)]
+    custom matrix4d[] mats = [( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) ), ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.5, 2, 3, 1) )]
+    texCoord2f[] primvars:st = [(0, 0), (0.5, 1)] (
+        elementSize = 1
+        interpolation = "faceVarying"
+    )
+    double3 xformOp:translate = (0, 0, 1)
+    double3 xformOp:translate.timeSamples = {
+        0: (0, 0, 1),
+        12: (0, 0.5, 1),
+        24: (0, 0, 1),
+    }
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    rel targets = [
+        </Root/Child>,
+        </Class.x>,
+    ]
+    float copied.connect = </Root/Child.outputs:x>
+
+    def Mesh "Child"
+    {
+        token outputs:x
+    }
+
+    over "Aaa"
+    {
+    }
+    variantSet "size" = {
+        "big" {
+            float scale = 2
+
+            def Xform "Extra"
+            {
+            }
+        }
+        "small" (
+            doc = "less"
+        ) {
+            float scale = 0.5
+        }
+    }
+}
+
+class "Class"
+{
+    float x = 1
+
+    def Xform "Inner"
+    {
+    }
+}
