@@ -1,6 +1,7 @@
 package cadcore
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"math"
@@ -41,8 +42,16 @@ func (m *PolyMesh) SizeForEdges() (size, widest float64) {
 	return math.Sqrt(thick * math.Sqrt(rep.SurfaceArea/6)), 0.08 * thick
 }
 
-// Finish returns m, whose units measure that many metres, with its real edges bevelled width wide, in segments steps, and with normals that shade every face as flat or as evenly curved as it is and every bevel as round (PolyMesh.Finished). Edges are those where faces meet at realEdgeDeg or more, but not those of the facets of a curve or of a bevel m already has. It never fails: edges that hang together narrow as far as they need, and those that no width closes stay as they are and are reported.
-func Finish(m *PolyMesh, width, metres float64, segments int) (*PolyMesh, FinishResult) {
+// FinishOptions says how Finish bevels the real edges of a part.
+type FinishOptions struct {
+	Width    float64
+	Segments int
+	Metres   float64 // how many metres the part's unit measures
+	Stray    float64 // how far moving a line between the facets of a curved wall, to make room for a bevel, may cut the wall
+}
+
+// Finish returns m with its real edges bevelled and with normals that shade every face as flat or as evenly curved as it is and every bevel as round (PolyMesh.Finished). Edges are those where faces meet at realEdgeDeg or more, but not those of the facets of a curve or of a bevel m already has. It never fails: edges that hang together narrow as far as they need, and those that no width closes stay as they are and are reported. Once ctx is done it returns soon, with edges left sharp that it says nothing of.
+func Finish(ctx context.Context, m *PolyMesh, opts FinishOptions) (*PolyMesh, FinishResult) {
 	out := m.Clone()
 	for i := range out.Faces {
 		if out.Faces[i].Tag == bevelTag {
@@ -50,9 +59,9 @@ func Finish(m *PolyMesh, width, metres float64, segments int) (*PolyMesh, Finish
 		}
 	}
 	var res FinishResult
-	if sel := out.realEdges(); len(sel) > 0 && width > 0 {
+	if sel := out.realEdges(); len(sel) > 0 && opts.Width > 0 {
 		res.Edges = len(sel)
-		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: width, Segments: segments, Clamp: true, room: finishRoom, taper: true}, metres, &res)
+		out = finishEdges(out, edgeChains(sel), BevelOptions{Width: opts.Width, Segments: opts.Segments, Clamp: true, room: finishRoom, taper: true, stray: opts.Stray, ctx: ctx}, opts.Metres, &res)
 	}
 	for i := range out.Faces {
 		if out.Faces[i].Tag == ownBevelTag {
@@ -91,18 +100,29 @@ func finishEdges(m *PolyMesh, chains [][]EdgeKey, opts BevelOptions, metres floa
 			tries = 5
 		}
 		o := opts
+		moved := false
+		o.moved = &moved
 		for try := range tries {
+			if opts.ctx.Err() != nil {
+				return m
+			}
+			// Where the first try moved no line, the second would be the same again.
+			if try == 1 && !moved {
+				continue
+			}
 			// The first try moves the lines of curved walls out of the way; the later ones, which narrow a single chain, leave them.
 			if o.still = try > 0; try > 1 {
 				o.Width /= 2
 			}
-			out, br, err := bevelFlat(m, o)
-			ok := false
-			if err == nil {
-				out, ok = soundBevel(m, out, o.Width, metres)
+			flat, fres, ferr := bevelFlat(m, o)
+			out, br, ok := flat, fres, false
+			if ferr == nil {
+				out, ok = soundBevel(m, flat, o.Width, metres)
 			}
-			if !ok {
-				if out, br, err = Bevel(m, o); err == nil && br.Width >= tightShare*o.Width {
+			if !ok && opts.ctx.Err() == nil {
+				var err error
+				out, br, err = bevelOr(m, o, func() (*PolyMesh, BevelResult, error) { return flat, fres, ferr })
+				if err == nil && (ferr != nil || out != flat) && br.Width >= tightShare*o.Width {
 					out, ok = soundBevel(m, out, o.Width, metres)
 				}
 			}

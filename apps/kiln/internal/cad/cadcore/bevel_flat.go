@@ -267,9 +267,18 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 		return bevelEdges(o.mesh, opts, o)
 	}
 	o.search = true
+	stopped := func() error {
+		if opts.ctx == nil {
+			return nil
+		}
+		return opts.ctx.Err()
+	}
 	if opts.taper {
 		if !opts.still {
-			o.clearCorners(opts.Width)
+			moved := o.clearCorners(opts.Width, opts.stray)
+			if opts.moved != nil {
+				*opts.moved = moved
+			}
 		}
 		o.numberChains(true)
 		// The room each corner has sets the widths to start from.
@@ -284,6 +293,9 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	const steps = 10
 	fits, folds := make([]float64, len(o.limit)), make([]float64, len(o.limit))
 	for range 3 * steps {
+		if err := stopped(); err != nil {
+			return nil, BevelResult{}, err
+		}
 		if _, _, err := bevelEdges(o.mesh, opts, o); err != nil {
 			return nil, BevelResult{}, err
 		}
@@ -321,6 +333,9 @@ func bevelFlat(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	}
 	o.search = false
 	for range 3 * steps {
+		if err := stopped(); err != nil {
+			return nil, BevelResult{}, err
+		}
 		out, res, err := bevelEdges(o.mesh, opts, o)
 		if err != nil || len(o.folded) == 0 {
 			if opts.taper && err == nil {
@@ -359,8 +374,8 @@ const (
 	tightShare = 0.1
 )
 
-// clearCorners moves the lines between the facets of a curved wall away from the selected edges beside them that a bevel w wide would reach past, as where a notch is cut just beside such a line. A line moves in the plane of the facet it moves over and stays parallel to itself, so only one whose ends both lie partway along selected edges can, and it takes along the lines that share an end with it.
-func (o *flatOutlines) clearCorners(w float64) {
+// clearCorners moves the lines between the facets of a curved wall away from the selected edges beside them that a bevel w wide would reach past, as where a notch is cut just beside such a line. A line moves in the plane of the facet it moves over and stays parallel to itself, so only one whose ends both lie partway along selected edges can, and it takes along the lines that share an end with it. No line moves so far that the wall is cut more than stray deep where the line was. It reports whether any moved.
+func (o *flatOutlines) clearCorners(w, stray float64) bool {
 	d := o.mesh
 	straight := d.straightOn(o.sel)
 	isSel := make(map[EdgeKey]bool, len(o.sel))
@@ -408,7 +423,7 @@ func (o *flatOutlines) clearCorners(w float64) {
 		}
 		return side, spare
 	}
-	moved := make([]bool, len(d.Verts))
+	moved, shifted := make([]bool, len(d.Verts)), false
 	for _, first := range all {
 		if len(beside[first]) != 2 {
 			continue
@@ -427,6 +442,8 @@ func (o *flatOutlines) clearCorners(w float64) {
 		if ahead < by {
 			by = (ahead - behind) / 2
 		}
+		along := d.Verts[first.B].Sub(d.Verts[first.A]).Norm()
+		half := math.Sqrt(max(0, 1-o.norm[beside[first][0]].Dot(o.norm[beside[first][1]])) / 2) // the sine of half the angle the wall turns by at the line
 		type mover struct {
 			v, to int
 			step  float64 // how far to is from v that way
@@ -449,9 +466,14 @@ func (o *flatOutlines) clearCorners(w float64) {
 				a, b := next[v][0], next[v][1]
 				step := d.Verts[a].Sub(d.Verts[v]).Dot(side)
 				if s := d.Verts[b].Sub(d.Verts[v]).Dot(side); s > step {
-					a, step = b, s
+					a, b, step = b, a, s
 				}
 				by = min(by, 0.85*step)
+				// Moved by t, the line leaves a facet from the line behind it, back away, that cuts no more than 2*half*t*back/(t+back) off the wall where it was.
+				back := d.Verts[b].Sub(d.Verts[v])
+				if q := back.Sub(along.Scale(back.Dot(along))).Len(); 2*half*q > stray {
+					by = min(by, stray*q/(2*half*q-stray))
+				}
 				with = append(with, mover{v, a, step})
 				for _, e := range lines[v] {
 					if !seen[e] {
@@ -470,8 +492,10 @@ func (o *flatOutlines) clearCorners(w float64) {
 		}
 		for i, g := range with {
 			d.Verts[g.v], moved[g.v] = at[i], true
+			shifted = true
 		}
 	}
+	return shifted
 }
 
 // even lowers the limits of the vertices of the selected edges, each a chain of its own, to at most w and to widths that rise from a tight spot no faster than taperSlope along the edges, and returns them by vertex.
