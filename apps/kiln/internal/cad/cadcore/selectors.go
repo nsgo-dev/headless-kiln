@@ -165,6 +165,11 @@ func isFaceSide(f Face, n Vec3) bool {
 	return math.Abs(n.Y) <= 0.7071
 }
 
+// namesTag reports whether sel, or a selector it unites, picks edges by the tag of their faces.
+func (sel EdgeSelector) namesTag() bool {
+	return sel.Tag != "" || slices.ContainsFunc(sel.Union, EdgeSelector.namesTag)
+}
+
 // SelectEdges evaluates sel on m and returns a deterministically sorted slice of matching EdgeKeys.
 func (m *PolyMesh) SelectEdges(sel EdgeSelector) []EdgeKey {
 	if m == nil || len(m.Faces) == 0 {
