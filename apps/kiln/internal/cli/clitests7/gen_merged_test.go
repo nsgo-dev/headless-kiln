@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshfiretruck"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshrocket"
@@ -136,6 +137,10 @@ func TestGenMergedKinds(t *testing.T) {
 				}
 				want, err := os.ReadFile(was)
 				if err != nil {
+					t.Fatal(err)
+				}
+				// Every generator's file has its z-fighting surfaces lifted apart.
+				if want, _, err = authorglb.SeparateCoplanar(want); err != nil {
 					t.Fatal(err)
 				}
 				if !bytes.Equal(run(p.args...), want) {

@@ -191,6 +191,15 @@ func separateOnce(glb []byte) ([]byte, int, error) {
 		}
 	}
 	m.followSeams(moves)
+	// Nothing sinks into the ground the model stands on.
+	for v, by := range moves {
+		k := m.keys[v]
+		at := m.parts[k.part].toWorld.TransformPoint(math3d.Vec3{X: math.Float32frombits(k.x), Y: math.Float32frombits(k.y), Z: math.Float32frombits(k.z)})
+		if low := bounds.Min.Y - float64(at.Y); by.Y < low {
+			by.Y = min(low, 0)
+			moves[v] = by
+		}
+	}
 	m.apply(moves)
 	out, _, err := authorbuild.FixMeshBoundsGLBBytes(m.file, authorbuild.DefaultMeshBoundsFixOptions())
 	if err != nil {

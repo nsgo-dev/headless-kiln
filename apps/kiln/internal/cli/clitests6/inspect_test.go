@@ -257,11 +257,15 @@ func TestParseIDs(t *testing.T) {
 	}
 }
 
-// TestCheckCleanScene checks that kiln check passes the render package's basic scene: exit 0, only info lines.
+// TestCheckCleanScene checks that kiln check passes the render package's basic scene: exit 0, info lines and one line of what was checked.
 func TestCheckCleanScene(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "check", basicScene)
 	if code != clicore.ExitOK || stderr != "" {
 		t.Fatalf("exit %d; stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	stdout, passed, _ := strings.Cut(stdout, "ok; checked: ")
+	if passed == "" || strings.Count(passed, "\n") != 1 {
+		t.Errorf("last line %q does not say what was checked", passed)
 	}
 	for line := range strings.Lines(stdout) {
 		if !strings.HasPrefix(line, basicScene+":") || !strings.Contains(line, ": info ") {
@@ -288,9 +292,9 @@ func TestCheckFindings(t *testing.T) {
 		t.Errorf("bad anim: exit %d\n%s", code, stdout)
 	}
 
-	// The sweep runs over every frame: the spinner's off-axis geometry is a warning, so the check passes.
+	// The sweep runs over every frame: the spinner's off-axis geometry is a warning, so the check passes. That the spinner hangs over the ground is the animation's business.
 	code, stdout, _ = clitest1.RunCapture(t, "check", clitest1.SpinScene, "-anim", clitest1.SpinAnim)
-	if code != clicore.ExitOK || !strings.Contains(stdout, "testdata/spin.animation.yaml:6:5: warning pivot-off-axis: ") || !strings.Contains(stdout, "warning floating-part: ") {
+	if code != clicore.ExitOK || !strings.Contains(stdout, "testdata/spin.animation.yaml:6:5: warning pivot-off-axis: ") || strings.Contains(stdout, "floating-part") {
 		t.Errorf("spin: exit %d\n%s", code, stdout)
 	}
 

@@ -3,6 +3,7 @@ package authorglb
 import (
 	"bytes"
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -129,5 +131,63 @@ func TestSeparateCoplanar(t *testing.T) {
 				t.Errorf("after: %v", ds)
 			}
 		})
+	}
+}
+
+// TestSeparateKeepsGround holds that a lift moves nothing below what the model stands on: a plinth flush with a block in front loses its flush front only.
+func TestSeparateKeepsGround(t *testing.T) {
+	in := glbOf(t, box(-1, 0, -1, 1, 1, 1), box(-.5, 0, .5, .5, .3, 1))
+	if ds := findings(t, in); len(ds) == 0 {
+		t.Fatal("nothing shares a plane, so this tests nothing")
+	}
+	out, _, err := SeparateCoplanar(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := findings(t, out); len(ds) != 0 {
+		t.Errorf("after: %v", ds)
+	}
+	m, err := readSeparateModel(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range m.tris {
+		for _, v := range tr.v {
+			if v.Y < 0 {
+				t.Fatalf("a corner sank to %g", v.Y)
+			}
+		}
+	}
+}
+
+// TestSeparateRepeatedMesh holds that parts whose mesh several nodes draw are lifted apart too, wherever each node stands and however it is turned.
+func TestSeparateRepeatedMesh(t *testing.T) {
+	root := scene3d.NewNode("root")
+	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}}
+	part := func(id uint32, m render3d.Mesh) scenemodel.Part {
+		return scenemodel.Part{Mesh: m, MeshID: id, MaterialID: id, Material: scenemodel.Material{Name: string(rune('a' + id)), BaseColor: math3d.Vec4{X: float32(id) / 9, Y: .5, Z: .5, W: 1}, Roughness: 1}}
+	}
+	parts := []scenemodel.Part{part(1, box(-1, 0, -1, 1, 1, 1)), part(2, box(-.5, .2, .5, .5, .8, 1))}
+	for i, turn := range []float32{0, math.Pi / 2, 2} {
+		n := scene3d.NewNode(string(rune('p' + i)))
+		n.SetPosition(math3d.Vec3{X: float32(i) * 4, Z: float32(i)})
+		n.SetRotation(math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, turn))
+		root.AddChild(n)
+		b.Objects[n.Name] = n
+		b.Drawables = append(b.Drawables, &scenemodel.Drawable{Object: n.Name, Node: n, Parts: parts})
+	}
+	in, _, err := sceneexportglb.ExportGLB(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := findings(t, in); len(ds) != 3 {
+		t.Fatalf("before: %v", ds)
+	}
+	out, n, err := SeparateCoplanar(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := findings(t, out); n != 1 || len(ds) != 0 {
+		t.Errorf("%d shells lifted, want 1; after: %v", n, ds)
 	}
 }

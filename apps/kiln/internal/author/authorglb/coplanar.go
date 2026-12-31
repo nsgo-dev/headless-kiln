@@ -24,6 +24,8 @@ const (
 	CoplanarMaxTolerance = 0.008
 	// coplanarParallel is the smallest cosine between two triangle normals considered for a coplanar test.
 	coplanarParallel = 0.999
+	// underReach is how far over the ground, in metres and as a share of the model's height, a face that looks down is out of sight.
+	underReach = 0.02
 )
 
 // coplanarPart is one drawn primitive: its object, the name of its material and the material's NSGo Game depth layer.
@@ -240,11 +242,12 @@ func eachCoplanarPair(parts []coplanarPart, all []coplanarTri, tol float64, fn f
 
 // coplanarSight tells whether an overlap can be seen.
 type coplanarSight struct {
-	tris  []coplanarTri
-	tol   float64
-	bvh   *cadcore.TriBVH
-	floor float64
-	cands []int
+	tris []coplanarTri
+	tol  float64
+	bvh  *cadcore.TriBVH
+	// floor is the lowest point, and stand the height up to which nobody sees the underside of what stands on it.
+	floor, stand float64
+	cands        []int
 }
 
 // sees reports whether the overlap with the normal n, the middle at and the corners outline is in sight anywhere.
@@ -252,6 +255,7 @@ func (s *coplanarSight) sees(n, at cadcore.Vec3, outline []cadcore.Vec3) bool {
 	if s.bvh == nil {
 		bt := make([]cadcore.BVHTri, len(s.tris))
 		s.floor = math.Inf(1)
+		top := math.Inf(-1)
 		for i := range s.tris {
 			t := &s.tris[i]
 			bb := cadcore.EmptyBBox()
@@ -259,12 +263,13 @@ func (s *coplanarSight) sees(n, at cadcore.Vec3, outline []cadcore.Vec3) bool {
 				bb.Expand(v)
 			}
 			bt[i] = cadcore.BVHTri{V: t.v, Normal: t.n, Bounds: bb, Index: i}
-			s.floor = min(s.floor, bb.Min.Y)
+			s.floor, top = min(s.floor, bb.Min.Y), max(top, bb.Max.Y)
 		}
+		s.stand = s.floor + max(s.tol, min(underReach, underReach*(top-s.floor)))
 		s.bvh = cadcore.NewTriBVH(bt)
 	}
-	if n.Y < -coplanarParallel && at.Y <= s.floor+s.tol {
-		return false // what the model stands on
+	if n.Y < -coplanarParallel && at.Y <= s.stand {
+		return false
 	}
 	if s.open(n, at) {
 		return true
