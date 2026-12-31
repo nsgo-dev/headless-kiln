@@ -23,7 +23,7 @@ bones:
   - {name: shin.L, parent: thigh.L, head: [0.4, 0.5, 0], tail: [0.5, 0.05, 0], mirror: true}
 primitives:
   - {shape: ellipsoid, pos: [0, 0.45, 0], radii: [0.2, 0.12, 0.2], bone: body}
-  - {name: leg, shape: tube, radius: 0.04, points: [{pos: [0.12, 0.45, 0]}, {pos: [0.4, 0.5, 0]}, {pos: [0.5, 0.05, 0]}], bones: [[0, body], [0.35, thigh.L], [0.8, shin.L]]}
+  - {name: leg, shape: tube, radius: 0.04, points: [{pos: [0.12, 0.45, 0]}, {pos: [0.4, 0.5, 0]}, {pos: [0.5, 0.05, 0]}], bones: [{t: 0, bone: body}, [0.35, thigh.L], [0.8, shin.L]]}
   - {name: foot, shape: sphere, pos: [0.5, 0.05, 0.03], radius: 0.05, bone: shin.L}
 `
 

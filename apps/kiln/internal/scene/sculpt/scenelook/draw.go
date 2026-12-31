@@ -26,45 +26,49 @@ func tilt(c cell, by float64) float64 {
 func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	cracked := l.Kind.Name != "stone"
 	big := l.fbm(in, q, 0.8, 4, 1)
-	c := cells(l.bend(q, 1.9, 0.16, 2), l.Seed+3)
-	h := 0.11*big + tilt(c, 0.10)
-	// A faceted break where two blocks meet, cracked open or not.
+	c := cells(l.bend(q, 1.9, 0.22, 2), l.Seed+3)
+	h := 0.09*big + tilt(c, 0.085)
+	// A faceted break where two blocks meet, cracked open or not, and finer cracks through some of the blocks.
 	crack := 0.0
 	if cracked {
-		open := step(-0.35, 0.25, noise(scaled(q, 0.9), l.Seed+4))
-		crack = l.line(in, c.edge, 0.020+0.022*open)*lerp(0.35, 1, open) + 0
+		open := step(-0.40, 0.20, noise(scaled(q, 0.9), l.Seed+4))
+		crack = l.line(in, c.edge, 0.026+0.030*open) * lerp(0.45, 1, open)
 		if l.see(in, 0.07) > 0 {
-			f := cells(l.bend(scaled(q, 2.7), 1.7, 0.22, 5), l.Seed+6)
-			some := step(0.02, 0.3, noise(scaled(q, 1.3), l.Seed+7))
-			crack = max(crack, 0.75*some*l.line(in, f.edge/2.7, 0.011))
+			if some := step(-0.10, 0.22, noise(scaled(q, 1.1), l.Seed+7)); some > 0 {
+				f := cells(l.bend(scaled(q, 2.5), 1.7, 0.26, 5), l.Seed+6)
+				crack = max(crack, 0.85*some*l.line(in, f.edge/2.5, 0.018))
+			}
 		}
-		h -= 0.050 * crack
+		h -= 0.060 * crack
 	} else {
 		h -= 0.035 * step(0.10, 0, c.edge)
 	}
-	grit := l.fbm(in, q, 9, 3, 8)
-	pit := step(0.42, 0.70, l.see(in, 0.06)*noise(scaled(q, 10), l.Seed+9)-0.5*grit)
-	h += 0.014*grit - 0.016*pit
+	grit := l.fbm(in, q, 8, 4, 8)
+	pit := step(0.40, 0.68, l.see(in, 0.06)*noise(scaled(q, 10), l.Seed+9)-0.5*grit)
+	h += 0.022*grit - 0.018*pit
 	s.Height += h * l.Scale
+	s.Shade = clamp01(crack + 0.4*pit)
 	if s.heightOnly {
 		return
 	}
-	tone := 1 + 0.55*big + 0.12*cellTone(c.id) + 0.30*grit
-	col := s.Color.times(max(0.3, tone))
+	tone := 1 + 0.75*big + 0.22*cellTone(c.id) + 0.42*grit
+	col := s.Color.times(max(0.28, tone))
 	// Iron stains one side of the tone, damp the other.
 	hue := noise(scaled(q, 0.55), l.Seed+10)
 	col = col.toward(col.mul(RGB{1.22, 1.0, 0.74}), 0.75*step(0.0, 0.5, hue))
-	col = col.toward(col.mul(RGB{0.80, 0.94, 1.08}), 0.7*step(0.0, 0.5, -hue))
+	col = col.toward(col.mul(RGB{0.78, 0.92, 1.05}), 0.7*step(0.0, 0.5, -hue))
 	col = col.toward(col.dark(0.45), 0.7*pit)
+	// Water has run down and left dark streaks.
+	wet := step(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12))
+	col = col.toward(col.dark(0.5), 0.6*wet)
 	// Broken edges are fresh and pale, creases hold dirt.
-	col = col.toward(s.Color.times(1.75), 0.45*clamp01(1.6*in.Curv+0.5*grit))
+	col = col.toward(s.Color.times(1.9), 0.55*clamp01(1.6*in.Curv+0.4*grit))
 	if cracked {
-		halo := step(0.13, 0.02, c.edge)
-		col = col.toward(col.dark(0.55), 0.45*halo*step(-0.3, 0.3, noise(scaled(q, 2.3), l.Seed+11)))
+		halo := step(0.20, 0.02, c.edge)
+		col = col.toward(col.dark(0.45), 0.6*halo*step(-0.4, 0.2, noise(scaled(q, 2.3), l.Seed+11)))
 	}
-	s.Color = col.toward(s.Color.dark(0.10), 0.92*clamp01(crack))
-	s.Rough += 0.07*crack - 0.06*in.Curv + 0.06*grit
-	s.Shade = clamp01(crack + 0.4*pit)
+	s.Color = col.toward(s.Color.dark(0.07), 0.95*clamp01(crack))
+	s.Rough += 0.07*crack - 0.06*in.Curv + 0.06*grit - 0.08*wet
 }
 
 func drawHide(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -74,24 +78,28 @@ func drawHide(s *Sample, in *Point, q [3]float64, l *Look) {
 	big := l.fbm(in, q, 0.16, 3, 24)
 	fold := l.fbm(in, q, 0.42, 2, 25)
 	// Creases run deep where the skin folds and fade out between.
-	depth := step(-0.45, 0.35, l.fbm(in, q, 0.5, 2, 28)-0.8*in.Curv)
-	crease := depth * (1 - step(0, 0.14, c.edge))
-	small := (1 - 0.6*depth) * (1 - step(0, 0.20, f.edge)) * l.see(in, 0.16)
-	h := 0.11*depth*math.Sqrt(clamp01(c.edge*2.6)) - 0.08*crease + 0.05*math.Sqrt(clamp01(f.edge*2.6))*l.see(in, 0.3) + 0.18*fold
+	depth := step(-0.35, 0.40, l.fbm(in, q, 0.5, 2, 28)-0.8*in.Curv)
+	crease := lerp(0.15, 1, depth) * (1 - step(0, 0.15, c.edge))
+	small := (1 - 0.5*depth) * (1 - step(0, 0.20, f.edge)) * l.see(in, 0.16)
+	h := 0.15*lerp(0.4, 1, depth)*math.Sqrt(clamp01(c.edge*2.6)) - 0.08*crease + 0.06*math.Sqrt(clamp01(f.edge*2.6))*l.see(in, 0.3) + 0.18*fold
+	deep := clamp01(0.95*crease + 0.5*small)
 	s.Height += h * l.Scale
+	s.Shade = 0.8 * deep
 	if s.heightOnly {
 		return
 	}
 	grit := l.fbm(in, q, 5, 2, 26)
-	col := s.Color.times(max(0.35, 1+0.55*big+0.18*cellTone(c.id)+0.25*fold+0.18*grit))
-	col = col.toward(col.mul(RGB{1.18, 1.0, 0.78}), 0.8*step(0.0, 0.5, noise(scaled(q, 0.11), l.Seed+27)))
+	col := s.Color.times(max(0.3, 1+0.65*big+0.20*cellTone(c.id)+0.25*fold+0.25*grit))
+	hue := noise(scaled(q, 0.11), l.Seed+27)
+	col = col.toward(col.mul(RGB{1.15, 1.0, 0.80}), 0.7*step(0.0, 0.5, hue))
+	col = col.toward(col.mul(RGB{0.86, 0.97, 1.0}), 0.7*step(0.0, 0.5, -hue))
 	// Paler underneath, as animals are.
 	col = col.toward(col.mul(RGB{1.42, 1.34, 1.18}), 0.55*step(-0.1, -0.9, in.Up))
-	col = col.toward(col.times(1.35), 0.6*clamp01(in.Curv))
-	deep := clamp01(0.85*crease + 0.45*small)
-	s.Color = col.toward(s.Color.dark(0.20), 0.8*deep)
+	col = col.toward(col.times(1.45), 0.6*clamp01(in.Curv))
+	// The skin between two creases is rubbed pale and smooth.
+	col = col.toward(col.times(1.25), 0.4*step(0.15, 0.45, c.edge))
+	s.Color = col.toward(s.Color.dark(0.14), 0.84*deep)
 	s.Rough += 0.14*deep - 0.10*step(0.2, 0.5, c.edge)
-	s.Shade = 0.8 * deep
 }
 
 func drawScales(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -102,6 +110,7 @@ func drawScales(s *Sample, in *Point, q [3]float64, l *Look) {
 	rib := l.fbm(in, q, 4.5, 2, 34)
 	h := 0.24*math.Sqrt(dome*(2-dome)) - 0.05*seam + tilt(c, 0.10) + 0.022*rib
 	s.Height += h * l.Scale
+	s.Shade = 0.9 * seam
 	if s.heightOnly {
 		return
 	}
@@ -115,7 +124,6 @@ func drawScales(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.times(1.45), 0.5*step(0.15, 0.45, c.edge))
 	s.Color = col.toward(s.Color.dark(0.13), 0.9*seam)
 	s.Rough += 0.25*seam - 0.16*step(0.12, 0.4, c.edge) + 0.05*tone
-	s.Shade = 0.9 * seam
 }
 
 func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -127,6 +135,7 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	net := see * (1 - step(0, 0.2, c.edge))
 	h := 0.030*vein - 0.022*net - 0.035*pore
 	s.Height += h * l.Scale
+	s.Shade = 0.3 * clamp01(net+pore)
 	if s.heightOnly {
 		return
 	}
@@ -139,7 +148,6 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{0.62, 0.48, 0.38}), 0.6*spot)
 	s.Color = col.toward(col.dark(0.55), 0.35*clamp01(net+pore))
 	s.Rough += 0.08*net - 0.07*step(0, 0.5, vein) - 0.08*clamp01(in.Curv)
-	s.Shade = 0.3 * clamp01(net+pore)
 }
 
 func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -159,6 +167,7 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.09}, 3.2, 3, 53)
 	h := 0.10*see*deep*t*lerp(0.3, 1, fresh) - 0.09*groove + 0.045*fibre
 	s.Height += h * l.Scale
+	s.Shade = 0.7 * clamp01(groove)
 	if s.heightOnly {
 		return
 	}
@@ -168,7 +177,6 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.times(1.5), 0.5*clamp01(in.Curv))
 	s.Color = col.toward(s.Color.dark(0.18), 0.75*clamp01(groove))
 	s.Rough += 0.25*groove - 0.10*step(0.5, 1, along) + 0.12*fibre
-	s.Shade = 0.7 * clamp01(groove)
 }
 
 func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -179,6 +187,7 @@ func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {
 	crack := step(0, 0.35, noise(scaled(q, 0.9), l.Seed+65)) * l.line(in, c.edge/1.6, 0.012)
 	h := 0.04*big + 0.030*fibre - 0.030*crack
 	s.Height += h * l.Scale
+	s.Shade = 0.5 * crack
 	if s.heightOnly {
 		return
 	}
@@ -191,7 +200,6 @@ func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{0.70, 0.50, 0.29}), 0.8*stain)
 	s.Color = col.toward(s.Color.dark(0.2), 0.75*crack)
 	s.Rough += 0.2*crack + 0.15*stain + 0.1*fibre
-	s.Shade = 0.5 * crack
 }
 
 func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -205,6 +213,7 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	flake := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.8}, 2.2, 2, 75)
 	h := 0.30*plate + 0.085*fibre*lerp(0.5, 1, plate) + 0.05*math.Abs(flake) + tilt(c, 0.10)
 	s.Height += h * l.Scale
+	s.Shade = 0.95 * (1 - plate)
 	if s.heightOnly {
 		return
 	}
@@ -214,7 +223,6 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.times(1.45), 0.5*step(0.30, 0.5, e))
 	s.Color = col.toward(s.Color.dark(0.16), 0.88*(1-plate))
 	s.Rough += 0.05*(1-plate) + 0.05*fibre
-	s.Shade = 0.95 * (1 - plate)
 }
 
 func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -229,6 +237,7 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	pore := step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
 	h := 0.030*late + 0.035*fibre - 0.045*pore
 	s.Height += h * l.Scale
+	s.Shade = 0.4 * pore
 	if s.heightOnly {
 		return
 	}
@@ -241,7 +250,6 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.dark(0.42), 0.6*clamp01(1.4*(1-in.Open)))
 	s.Color = col
 	s.Rough += 0.14*pore - 0.09*late - 0.10*clamp01(in.Curv) + 0.12*fibre
-	s.Shade = 0.4 * pore
 }
 
 func drawMoss(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -251,6 +259,7 @@ func drawMoss(s *Sample, in *Point, q [3]float64, l *Look) {
 	tuft := clamp01(1 - 1.15*c.centre)
 	h := 0.42*tuft + 0.15*leaf
 	s.Height += h * l.Scale
+	s.Shade = 0.8 * step(0.5, 0.05, tuft)
 	if s.heightOnly {
 		return
 	}
@@ -259,7 +268,6 @@ func drawMoss(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{1.8, 1.6, 1.3}), 0.5*step(0.12, 0.5, leaf))
 	s.Color = col.toward(col.dark(0.3), 0.6*step(0.45, 0.05, tuft))
 	s.Rough += 0.03 * leaf
-	s.Shade = 0.8 * step(0.5, 0.05, tuft)
 }
 
 func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -271,6 +279,7 @@ func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
 	seam := see * step(0.20, 0.02, c.edge)
 	h := 0.055*see*math.Sqrt(clamp01(2.5*c.edge)) - 0.10*wrinkle + 0.10*big
 	s.Height += h * l.Scale
+	s.Shade = 0.6 * clamp01(0.7*seam+wrinkle)
 	if s.heightOnly {
 		return
 	}
@@ -280,7 +289,6 @@ func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.dark(0.35), clamp01(0.45*seam+0.65*wrinkle))
 	s.Color = col.toward(col.dark(0.4), 0.65*clamp01(1.4*(1-in.Open)))
 	s.Rough += 0.20*seam + 0.15*wrinkle + 0.14*worn - 0.10*step(0, 0.4, -big)
-	s.Shade = 0.6 * clamp01(0.7*seam+wrinkle)
 }
 
 func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -313,6 +321,7 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 		weave, slub = weave/sum*see, slub/sum*see
 	}
 	s.Height += (0.42*weave + 0.25*big) * l.Scale
+	s.Shade = 0.45 * see * (1 - weave)
 	if s.heightOnly {
 		return
 	}
@@ -322,7 +331,6 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.times(1.5), 0.5*clamp01(1.3*in.Curv))
 	s.Color = col.toward(col.dark(0.45), 0.6*clamp01(1.5*(1-in.Open)))
 	s.Rough += 0.04 * lint
-	s.Shade = 0.45 * see * (1 - weave)
 }
 
 // scratches are fine straight strokes in a few directions, from 0 to 1.
@@ -368,6 +376,7 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 	peel := 0.006 * chip
 	h := 0.0012*l.fbm(in, q, 12, 2, 134) - peel - 0.002*scratch
 	s.Height += h * l.Scale
+	s.Shade = 0.15 * chip
 	if s.heightOnly {
 		return
 	}
@@ -379,7 +388,6 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 	s.Color = col.toward(RGB{0.045, 0.038, 0.030}, 0.65*grime)
 	s.Rough = lerp(s.Rough+0.16*step(0, 0.4, big)+0.12*scratch, 0.52, chip) + 0.3*grime
 	s.Metal = lerp(s.Metal, 0.75, chip) * (1 - 0.7*grime)
-	s.Shade = 0.15 * chip
 }
 
 func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -391,6 +399,7 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	thick := step(0.28, 0.62, m)
 	h := rust*(0.010*fine+0.004) + 0.010*thick*(1+fine) - 0.0025*(1-rust)*l.scratches(in, q, 143)
 	s.Height += h * l.Scale
+	s.Shade = 0.12 * thick
 	if s.heightOnly {
 		return
 	}
@@ -401,5 +410,4 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	s.Color = bare.toward(col, rust)
 	s.Rough = lerp(s.Rough+0.15*fine+0.2*step(-0.4, 0, m), 0.95-0.08*tone, rust)
 	s.Metal = lerp(s.Metal, 0.05, rust)
-	s.Shade = 0.25 * thick * (1 - tone)
 }

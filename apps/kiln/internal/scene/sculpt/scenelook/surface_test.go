@@ -128,14 +128,14 @@ func TestCoatsSettle(t *testing.T) {
 		n, g := 0.0, 0.0
 		sampleGrid(lookOf(name, Coat{Name: "moss", Amount: amount}), 128, 1.0/128, up, func(s Sample, _ [3]float64) {
 			n++
-			if s.Color[1] > 1.3*s.Color[0] {
+			if s.Color[1] > 1.1*s.Color[0] {
 				g++
 			}
 		})
 		return g / n
 	}
 	top, side, much := green("cracked-stone", 0.5, true), green("cracked-stone", 0.5, false), green("cracked-stone", 0.9, true)
-	if top < 0.3 || side > 0.5*top || much < top {
+	if top < 0.25 || top > 0.7 || side > 0.5*top || much < 1.5*top {
 		t.Errorf("moss covers %.2f of the top, %.2f of the side and, at amount 0.9, %.2f of the top", top, side, much)
 	}
 	l := lookOf(Plain, Coat{Color: RGB{1, 0, 0}, HasColor: true, On: "low", Amount: 0.5})
@@ -148,5 +148,18 @@ func TestCoatsSettle(t *testing.T) {
 	}
 	if deep, high, none := at(1), at(0), at(-1); deep[1] > 0.02 || high != (RGB{0.2, 0.2, 0.2}) || none != high {
 		t.Errorf("a coat in the low places colours the bottom %v, the top %v and a place without relief %v", deep, high, none)
+	}
+}
+
+// TestCoatsKeepRelief checks that a coat reads the same surface where only the height is asked for, so its slope is that of its height: the shade of the surface's cracks and of the coats below it moves where moss grows.
+func TestCoatsKeepRelief(t *testing.T) {
+	for _, name := range Names() {
+		l := lookOf(name, Coat{Name: "dirt", Amount: 0.6}, Coat{Name: "moss", Amount: 0.5}, Coat{Name: "rust", Amount: 0.6})
+		for i := range 400 {
+			in := Point{P: [3]float64{float64(i) * 0.0037, 0.3, float64(i) * 0.0011}, Up: 1, Open: 0.8, Side: [3]float64{0, 1, 0}, Along: 0.4, Low: -1, Base: RGB{0.25, 0.22, 0.18}, Texel: 0.002}
+			if full, height := l.eval(&in, false).Height, l.eval(&in, true).Height; full != height {
+				t.Fatalf("%s: the height is %v with the colours and %v alone", name, full, height)
+			}
+		}
 	}
 }
