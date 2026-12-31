@@ -1,6 +1,7 @@
 package cadcompile
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"strings"
@@ -17,6 +18,8 @@ const (
 	edgeSeen  = 0.0012
 	// roundError is how far, as a share of the whole model's diagonal, the facets of a round part may stray from it when nobody says how many it has.
 	roundError = 0.0002
+	// lineStray is how far, as a share of the whole model's diagonal, finishing may cut a curved wall by moving a line between its facets out of a bevel's way. It is less than edgeSeen, and leaves the walls of as many facets as roundError asks for free to move theirs.
+	lineStray = 4 * roundError
 )
 
 // finishSpec is an evaluated edges entry.
@@ -98,6 +101,10 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) 
 		bb.ExpandBox(p.Mesh.Bounds())
 	}
 	seen := bb.Max.Sub(bb.Min).Len()
+	ctx := c.opts.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	results := make([]cadcore.FinishResult, len(parts))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
@@ -129,7 +136,7 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) 
 						segs = 3
 					}
 				}
-				p.Mesh, results[i] = cadcore.Finish(p.Mesh, w, metres, segs)
+				p.Mesh, results[i] = cadcore.Finish(ctx, p.Mesh, cadcore.FinishOptions{Width: w, Segments: segs, Metres: metres, Stray: lineStray * seen})
 			}
 		})
 	}

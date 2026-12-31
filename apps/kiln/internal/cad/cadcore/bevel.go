@@ -1,6 +1,7 @@
 package cadcore
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -21,6 +22,11 @@ type BevelOptions struct {
 	taper bool
 	// still leaves the lines between the facets of curved walls where they are, for a tapered bevel that would otherwise move those in its way.
 	still bool
+	// stray is how far moving such a line may cut the wall it is on, and moved, when not nil, is set when one moves.
+	stray float64
+	moved *bool
+	// ctx, when not nil, stops the search for the widths of a bevel of outlines once it is done.
+	ctx context.Context
 }
 
 // bevelRoom is the share of an edge that a bevel's clamp leaves it at each end, a little less than half so the two never meet.
@@ -87,6 +93,11 @@ const bevelFlatCos = 1 - 1e-9
 // narrowed each as far as they need. A selection with no edge to bevel returns
 // a copy of m and a zero BevelResult.
 func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
+	return bevelOr(m, opts, func() (*PolyMesh, BevelResult, error) { return bevelFlat(m, opts) })
+}
+
+// bevelOr is Bevel with flat, which returns what bevelFlat makes of m, for a caller that already has it.
+func bevelOr(m *PolyMesh, opts BevelOptions, flat func() (*PolyMesh, BevelResult, error)) (*PolyMesh, BevelResult, error) {
 	out, res, err := bevelEdges(m, opts, nil)
 	if m == nil || len(m.Faces) == 0 || opts.Width <= 0 || err == nil && res.Edges == 0 {
 		return out, res, err
@@ -106,7 +117,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 		}
 	}
 	// The pieces booleans cut flat faces into, or edges elsewhere on the part, can hold the whole bevel to a sliver's width, fold its corners or hide that two bevels cross. Whole flat faces and a width for each chain of edges narrow only what has no room.
-	if f, fres, ferr := bevelFlat(m, opts); ferr == nil {
+	if f, fres, ferr := flat(); ferr == nil {
 		wider := fres.Narrowed < res.Narrowed || fres.Width > res.Width*(1+1e-9)
 		if err != nil || (crossed || wider) && !crosses(f) {
 			return f, fres, nil

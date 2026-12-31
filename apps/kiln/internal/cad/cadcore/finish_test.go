@@ -1,6 +1,7 @@
 package cadcore
 
 import (
+	"context"
 	"math"
 	"testing"
 )
@@ -68,6 +69,12 @@ func finishCases(t *testing.T) map[string]*PolyMesh {
 	}
 }
 
+// finishTest finishes m as a model of its own.
+func finishTest(t *testing.T, m *PolyMesh, width, metres float64, segs int) (*PolyMesh, FinishResult) {
+	b := m.Bounds()
+	return Finish(t.Context(), m, FinishOptions{Width: width, Segments: segs, Metres: metres, Stray: 0.0008 * b.Max.Sub(b.Min).Len()})
+}
+
 // TestFinish holds finished parts to a sound solid of nearly the same volume inside the same bounds, with no real edge left.
 func TestFinish(t *testing.T) {
 	for name, m := range finishCases(t) {
@@ -75,7 +82,7 @@ func TestFinish(t *testing.T) {
 			size, widest := m.SizeForEdges()
 			before := m.CheckTopology()
 			for _, segs := range []int{1, 2, 3} {
-				out, res := Finish(m, min(0.02*size, widest), 0.001, segs)
+				out, res := finishTest(t, m, min(0.02*size, widest), 0.001, segs)
 				rep := out.CheckTopology()
 				if !rep.Watertight || rep.OrientationErrors > 0 || rep.Genus != before.Genus || rep.Shells != 1 {
 					t.Fatalf("%d segments: topology %+v", segs, rep)
@@ -97,7 +104,7 @@ func TestFinish(t *testing.T) {
 				if a, b := m.Bounds(), out.Bounds(); a.Max.Sub(b.Max).Len() > tol || a.Min.Sub(b.Min).Len() > tol {
 					t.Errorf("%d segments: bounds %v of %v", segs, b, a)
 				}
-				again, _ := Finish(m, min(0.02*size, widest), 0.001, segs)
+				again, _ := finishTest(t, m, min(0.02*size, widest), 0.001, segs)
 				if len(again.Verts) != len(out.Verts) || again.Verts[len(again.Verts)-1] != out.Verts[len(out.Verts)-1] {
 					t.Errorf("%d segments: a second run differs", segs)
 				}
@@ -112,7 +119,7 @@ func TestFinish(t *testing.T) {
 // TestFinishFar asks for a width no edge has room for: Finish narrows it and never fails.
 func TestFinishFar(t *testing.T) {
 	box, _ := Box(1, 1, 1)
-	out, res := Finish(box, 2, 1, 2)
+	out, res := finishTest(t, box, 2, 1, 2)
 	if rep := out.CheckTopology(); !rep.Watertight || rep.Volume < 0.5 || res.Edges != 12 || len(res.Skipped) > 0 {
 		t.Errorf("%+v, %+v", res, rep)
 	}
@@ -127,7 +134,7 @@ func TestFinishedNormals(t *testing.T) {
 	box, _ := Box(2, 2, 2)
 	for name, m := range map[string]*PolyMesh{"can": can, "box": box} {
 		for _, segs := range []int{1, 2} {
-			out, _ := Finish(m, 0.1, 1, segs)
+			out, _ := finishTest(t, m, 0.1, 1, segs)
 			mesh := out.Triangulate("")[0].Mesh
 			at := map[[3]float32][3]float32{}
 			for i, p := range mesh.Positions {
@@ -163,7 +170,7 @@ func TestFinishMaterials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, res := Finish(m, 0.02, 1, 2)
+	out, res := finishTest(t, m, 0.02, 1, 2)
 	if len(res.Skipped) > 0 {
 		t.Fatal(res)
 	}
@@ -209,7 +216,7 @@ func TestFinishedFolds(t *testing.T) {
 		m       *PolyMesh
 		creases bool
 	}{{"roof", roof, true}, {"panel", panel, true}, {"slot", slot, false}} {
-		out, _ := Finish(tc.m, 0.02, 1, 2)
+		out, _ := finishTest(t, tc.m, 0.02, 1, 2)
 		mesh := out.Triangulate("")[0].Mesh
 		at := map[[3]float32][3]float32{}
 		creased := false
@@ -235,7 +242,99 @@ func TestFinishKeepsOwnBevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The top and bottom outlines have four long edges and four across the corners the bevels cut; the bevels' own eight edges stay.
-	if out, res := Finish(own, 0.05, 1, 1); res.Edges != 16 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
+	if out, res := finishTest(t, own, 0.05, 1, 1); res.Edges != 16 || len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
 		t.Errorf("%+v, want 16 edges bevelled", res)
+	}
+}
+
+// stoppingContext is done once it has been asked left times, and counts how often it is asked after that.
+type stoppingContext struct {
+	context.Context
+	left, after int
+}
+
+func (c *stoppingContext) Err() error {
+	if c.left--; c.left >= 0 {
+		return nil
+	}
+	c.after++
+	return context.Canceled
+}
+
+// TestFinishStops checks that Finish gives up partway through one part once its context is done, with a mesh that is still closed and nothing reported.
+func TestFinishStops(t *testing.T) {
+	m := finishCases(t)["housing"]
+	size, _ := m.SizeForEdges()
+	opts := FinishOptions{Width: 0.02 * size, Segments: 2, Metres: 0.001}
+	full := &stoppingContext{Context: t.Context(), left: 1 << 30}
+	Finish(full, m, opts)
+	asked := 1<<30 - full.left
+	if asked < 4 {
+		t.Fatalf("asked only %d times", asked)
+	}
+	for _, left := range []int{0, 1, asked / 2} {
+		ctx := &stoppingContext{Context: t.Context(), left: left}
+		out, res := Finish(ctx, m, opts)
+		if len(out.Faces) != len(m.Faces) || !out.CheckTopology().Watertight || len(res.Skipped) > 0 {
+			t.Errorf("stopped after %d: %d faces of %d, %+v", left, len(out.Faces), len(m.Faces), res)
+		}
+		if ctx.after > 4 {
+			t.Errorf("stopped after %d: asked %d times more", left, ctx.after)
+		}
+	}
+}
+
+// TestFinishKeepsCoarseWalls checks that making room for the bevel of a notch cut just beside a line between two facets of a coarse wall moves the line, but never cuts the wall deeper than asked, and that the notch is finished all the same.
+func TestFinishKeepsCoarseWalls(t *testing.T) {
+	m, err := Cylinder(10, 10, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notch, _ := Box(30, 6, 9.4)
+	notch.Translate(Vec3{0, 5, 0})
+	if m, err = Boolean(m, notch, BoolSubtract); err != nil {
+		t.Fatal(err)
+	}
+	bottom := func(o *flatOutlines) []Vec3 {
+		for fi, f := range o.mesh.Faces {
+			if o.norm[fi].Y < -0.99 {
+				var ring []Vec3
+				for _, v := range f.Verts {
+					ring = append(ring, o.mesh.Verts[v])
+				}
+				return ring
+			}
+		}
+		t.Fatal("no bottom")
+		return nil
+	}
+	cut := func(stray float64) float64 {
+		o := m.flatten(m.realEdges())
+		before := bottom(o)
+		o.clearCorners(1, stray)
+		after := bottom(o)
+		deepest := 0.0
+		for _, p := range before {
+			near := math.Inf(1)
+			for i, a := range after {
+				d := after[(i+1)%len(after)].Sub(a)
+				at := max(0, min(1, p.Sub(a).Dot(d)/d.LenSq()))
+				near = min(near, p.Sub(a.Add(d.Scale(at))).Len())
+			}
+			deepest = max(deepest, near)
+		}
+		return deepest
+	}
+	if free := cut(math.Inf(1)); free < 0.2 {
+		t.Fatalf("with no limit the wall is cut only %g deep", free)
+	}
+	for _, stray := range []float64{0.1, 0.02} {
+		if got := cut(stray); got > stray || got < 0.8*stray {
+			t.Errorf("the wall is cut %g deep, want nearly %g and no more", got, stray)
+		}
+	}
+	out, res := finishTest(t, m, 0.4, 0.001, 2)
+	if len(res.Skipped) > 0 || !out.CheckTopology().Watertight {
+		t.Errorf("%+v", res)
 	}
 }
