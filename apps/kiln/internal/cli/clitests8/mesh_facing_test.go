@@ -18,13 +18,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshrocket"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
@@ -65,8 +65,8 @@ type facingModel struct {
 	materials []facingMaterial
 	parts     []string
 	min, max  math3d.Vec3
-	overlap   float64 // area in square metres over which parts of different materials share a plane
-	mirrored  int     // triangles that show a texture mirrored
+	warnings  []string // of kiln check
+	mirrored  int      // triangles that show a texture mirrored
 }
 
 // loadFacingModel reads the drawn triangles of a .glb file.
@@ -323,79 +323,18 @@ func (m *facingModel) reversedEdges() []int {
 	return reversed
 }
 
-// overlapArea returns over how many square metres kiln check would find the parts of a .glb file z-fighting.
-func overlapArea(path string) (area float64, err error) {
-	sc, _, err := authorbuild.LoadRawModelWithEnv(authorbuild.NewDiskEnv(context.Background()), path)
+// checkWarnings returns what kiln check warns of in a .glb file.
+func checkWarnings(path string) (warnings []string, err error) {
+	res, err := authorglb.Check(context.Background(), path, authorglb.CheckOptions{})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	authorglb.NameModelNodes(sc)
-	overlaps, _ := authorglb.CoplanarOverlaps(sc)
-	for _, o := range overlaps {
-		area += o.Area
-	}
-	return area, nil
-}
-
-// overlapList holds, for each mesh with parts of different materials that share a plane, over how many square metres they do. It only ever gets shorter: -update lowers areas and removes lines, and never adds or raises one.
-var overlapList = filepath.Join("testdata", "mesh_overlaps.txt")
-
-// overlapSlack is how much an area may be off the listed one, which is rounded and was measured on one architecture.
-func overlapSlack(area float64) float64 { return 1e-6 + 0.02*area }
-
-func readOverlapList(t *testing.T) map[string]float64 {
-	b, err := os.ReadFile(overlapList)
-	if err != nil {
-		t.Fatal(err)
-	}
-	listed := map[string]float64{}
-	for line := range strings.Lines(string(b)) {
-		area, mesh, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
-		v, err := strconv.ParseFloat(area, 64)
-		if !ok || err != nil {
-			t.Fatalf("%s: bad line %q", overlapList, line)
-		}
-		listed[mesh] = v
-	}
-	return listed
-}
-
-// checkOverlaps compares the overlap of each mesh with the list.
-func checkOverlaps(t *testing.T, found map[string]float64) {
-	listed := readOverlapList(t)
-	for mesh, area := range found {
-		was, known := listed[mesh]
-		switch {
-		case area > was+overlapSlack(was) && !known:
-			t.Errorf("%s: parts of different materials share a plane over %.4g m², so they z-fight; kiln check says where: let one into the other or lift it off", mesh, area)
-		case area > was+overlapSlack(was):
-			t.Errorf("%s: parts of different materials share a plane over %.4g m², %.4g m² before", mesh, area, was)
-		case area < was-overlapSlack(was) && !*clitest1.Update:
-			t.Errorf("%s: parts of different materials share a plane over %.4g m², less than the %.4g m² listed; run this test with -update to lower it", mesh, area, was)
+	for _, d := range res.Diagnostics {
+		if d.Severity != diag.Info {
+			warnings = append(warnings, d.Code+": "+d.Message)
 		}
 	}
-	for mesh := range listed {
-		if _, ok := found[mesh]; !ok {
-			t.Errorf("%s lists %s, which is no mesh of kiln", overlapList, mesh)
-		}
-	}
-	if !*clitest1.Update {
-		return
-	}
-	var lines []string
-	for mesh, was := range listed {
-		if area := min(was, found[mesh]); area > overlapSlack(0) {
-			lines = append(lines, fmt.Sprintf("%.4g %s\n", area, mesh))
-		}
-	}
-	slices.SortFunc(lines, func(a, b string) int {
-		_, a, _ = strings.Cut(a, " ")
-		_, b, _ = strings.Cut(b, " ")
-		return strings.Compare(a, b)
-	})
-	if err := os.WriteFile(overlapList, []byte(strings.Join(lines, "")), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	return warnings, nil
 }
 
 // styledMesh is a mesh generator with one value of the flag that picks what it makes.
@@ -480,7 +419,7 @@ func eachMesh(t *testing.T, all []styledMesh, fn func(s styledMesh, m *facingMod
 				}
 				m, err := loadFacingModel(out)
 				if err == nil {
-					m.overlap, err = overlapArea(out)
+					m.warnings, err = checkWarnings(out)
 				}
 				fn(all[i], m, err)
 			}
@@ -501,12 +440,11 @@ var facingRooms = map[string]bool{"cave": true, "tunnel": true, "catacombs": tru
 //   - faces that a renderer leaves out: those wound against their normals, and back faces that are the first thing a viewer sees of the model. A generator that fails has a part wound the wrong way round, which authorwinding.FaceOutward mends, or an open sheet, which needs a double-sided material or a second side;
 //   - edges at which one of two faces is wound the wrong way round, which its builder has to put right: turning faces round afterwards can leave them all alike and inside out;
 //   - triangles without an area, which authorwinding.FaceOutward and authorwinding.WithArea leave out;
-//   - parts of different materials that share a plane, beyond those of overlapList;
+//   - anything kiln check warns of, such as parts of different materials that z-fight in sight;
 //   - faces that show a texture mirrored, beyond those of mirroredOnPurpose. A generator that fails builds its meshes without sceneuvupright.Mesh, which turns the UVs of its parts the right way round.
 func TestMeshFaces(t *testing.T) {
 	var mu sync.Mutex
 	made := map[string]int{}
-	overlaps := map[string]float64{}
 	mirrored := map[string]int{}
 	eachMesh(t, styledMeshes(), func(s styledMesh, m *facingModel, err error) {
 		if err != nil {
@@ -525,7 +463,9 @@ func TestMeshFaces(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		made[s.kind]++
-		overlaps[s.String()] = m.overlap
+		for _, w := range m.warnings {
+			t.Errorf("%s: kiln check warns of it: %s", s, w)
+		}
 		mirrored[s.kind] += m.mirrored
 		if m.mirrored > 0 && mirroredOnPurpose[s.kind] == "" {
 			t.Errorf("%s: %d triangles show a texture mirrored", s, m.mirrored)
@@ -551,7 +491,6 @@ func TestMeshFaces(t *testing.T) {
 			t.Errorf("no style of %s could be made", kind)
 		}
 	}
-	checkOverlaps(t, overlaps)
 	for kind := range mirroredOnPurpose {
 		if mirrored[kind] == 0 {
 			t.Errorf("mirroredOnPurpose lists %s, of which no triangle is mirrored", kind)
@@ -593,7 +532,7 @@ func (m *facingModel) facingFaults(name string, open bool) (faults []string) {
 	return faults
 }
 
-// TestKitsReadUnmirrored makes every kit in every style and looks in all its models for faces that show a texture mirrored and for those that facingFaults lists, as TestMeshFaces does in meshes. Each kit is a subtest.
+// TestKitsReadUnmirrored makes every kit in every style and looks in all its models for faces that show a texture mirrored for those that facingFaults lists and for anything kiln check warns of, as TestMeshFaces does in meshes. Each kit is a subtest.
 func TestKitsReadUnmirrored(t *testing.T) {
 	kits := map[string][]styledMesh{}
 	for _, s := range styledKinds(cligen.Kit) {
@@ -622,6 +561,13 @@ func TestKitsReadUnmirrored(t *testing.T) {
 						return err
 					}
 					made++
+					warnings, err := checkWarnings(path)
+					if err != nil {
+						return err
+					}
+					for _, w := range warnings {
+						t.Errorf("%s: %s: kiln check warns of it: %s", s, filepath.Base(path), w)
+					}
 					if m.mirrored > 0 {
 						t.Errorf("%s: %s: %d triangles show a texture mirrored", s, filepath.Base(path), m.mirrored)
 					}
