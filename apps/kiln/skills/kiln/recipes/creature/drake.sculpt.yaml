@@ -6,12 +6,12 @@ smoothness: .05
 colorBlend: .004
 mirror: x
 color: '#3f8f86'
-roughness: .55
+surface: scaly-hide
 materials:
-- {name: belly, color: '#ecd9a8', roughness: .6}
-- {name: horn, color: '#f1e4c6', roughness: .35}
-- {name: plate, color: '#d9683a', roughness: .5}
-- {name: wing, color: '#e58a4a', roughness: .7, doubleSided: true}
+- {name: belly, surface: hide, color: '#ecd9a8'}
+- {name: horn, surface: horn, color: '#f1e4c6'}
+- {name: plate, surface: horn, color: '#d9683a'}
+- {name: wing, surface: skin, color: '#e58a4a', doubleSided: true}
 - {name: eye, color: '#f4b72e', roughness: .15}
 groups:
 - {name: wings, surface: separate, shells: member, resolution: 480}
@@ -21,7 +21,7 @@ frames:
 - {name: wing, pos: [.13,.88,.2], rot: [0,.5,.35]}
 primitives:
 # trunk: one tube, tail tip to skull
-- {name: trunk, shape: tube, points: [{pos: [0,.32,-1.45], radius: .015},{pos: [0,.36,-1.15], radius: .05},{pos: [0,.5,-.8], radius: .095},{pos: [0,.64,-.45], radius: .17},{pos: [0,.66,-.1], radius: .19},{pos: [0,.7,.25], radius: .21},{pos: [0,.86,.5], radius: .13},{pos: [0,1.05,.68], radius: .1},{pos: [0,1.16,.8], radius: .1}], detail: [{type: voronoi, amplitude: .004, scale: .05, layer: normal}]}
+- {name: trunk, shape: tube, points: [{pos: [0,.32,-1.45], radius: .015},{pos: [0,.36,-1.15], radius: .05},{pos: [0,.5,-.8], radius: .095},{pos: [0,.64,-.45], radius: .17},{pos: [0,.66,-.1], radius: .19},{pos: [0,.7,.25], radius: .21},{pos: [0,.86,.5], radius: .13},{pos: [0,1.05,.68], radius: .1},{pos: [0,1.16,.8], radius: .1}]}
 - {name: bellyPaint, shape: tube, op: paint, material: belly, colorBlend: .02, points: [{pos: [0,.25,-1.2], radius: .07},{pos: [0,.33,-.7], radius: .12},{pos: [0,.4,-.1], radius: .14},{pos: [0,.44,.3], radius: .16},{pos: [0,.72,.62], radius: .11},{pos: [0,.94,.8], radius: .09}]}
 # head, around the skull's centre
 - {name: skull, bone: Head, frame: head, shape: ellipsoid, pos: [0,.03,.02], radii: [.12,.11,.14]}

@@ -9,13 +9,13 @@ color: '#f0c6a4'
 roughness: .6
 materials:
 - {name: hair, color: '#8a4326', roughness: .45}
-- {name: shirt, color: '#efe6d2', roughness: .85}
-- {name: tunic, color: '#3f7d6b', roughness: .85}
-- {name: trousers, color: '#5b4a3d', roughness: .9}
-- {name: leather, color: '#8b5a33', roughness: .55}
-- {name: dark, color: '#4a2f20', roughness: .5}
-- {name: brass, color: '#d9a441', roughness: .3, metallic: 1}
-- {name: scarf, color: '#c8452f', roughness: .9}
+- {name: shirt, surface: cloth, color: '#efe6d2'}
+- {name: tunic, surface: cloth, color: '#3f7d6b'}
+- {name: trousers, surface: cloth, color: '#5b4a3d'}
+- {name: leather, surface: leather, color: '#8b5a33'}
+- {name: dark, surface: leather, color: '#4a2f20'}
+- {name: brass, surface: metal, color: '#d9a441'}
+- {name: scarf, surface: cloth, color: '#c8452f'}
 groups:
 - {name: hair, frame: head, surface: separate, shells: member, resolution: 128}
 - {name: cloth, surface: separate, shells: member, resolution: 200}

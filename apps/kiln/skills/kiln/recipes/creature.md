@@ -22,7 +22,7 @@ When the silhouette is right from all six sides, build it with its maps:
 kiln sculpt drake.sculpt.yaml -o drake.glb -color-texture 2048 -normal-map 2048 -device auto && kiln views drake.glb -o views.png -size 480x420 && kiln render drake.glb -orbit 35,8,1.1 -look-at 0,1.12,0.85 -o head.png -size 640x640
 ```
 
-Look at both pictures; aim `-look-at` at the head. The maps carry markings, scales and fur. Then animate; each clip is added to the same file.
+Look at both pictures; aim `-look-at` at the head. For half the size and time while you still change things, `-color-texture 1024 -normal-map 1024`. The maps carry markings, scales and fur. Then animate; each clip is added to the same file.
 
 **Mammal**; `-gait canter` exists too:
 
@@ -50,16 +50,18 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 
 - **Silhouette first**: the points and radii of the `trunk` tube, tail to skull. Then head frame, legs, extras, colours. Short thick legs and a head 1/4 of the body look young; long thin legs and a head 1/7 grown up. Move joints with the limbs.
 - **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on every part of the head when the file has joints.
-- **Fur**: the fox's `detail` on trunk and tail; scales: the drake's `voronoi`. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
+- **Fur**: the fox's `detail` on trunk and tail; scales, hide, horn: `surface: scaly-hide`, `hide`, `horn` on the material, as in the drake. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
 - **Leg of an insect**: one tube, hip, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes in one frame.
 - **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
+- **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
+- **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.
 - **Horns, claws, plates, teeth**: group `hard`; for an edge as sharp as a blade add `sharp: true, k: 0`.
 - **Other number of limbs all round**: `repeat: {count: 8, rot: [0,5.498,0]}` where `rot` is (count - 1)/count of a turn; the same count and the limb's points go into `limbs.py` as `N` and `J`. `bone: Body` on the body parts.
 - **Rig clips for wings and legs together**: only with joints named as in the drake; `kiln rig` alone would hang wings on the front legs.
 
 ## Good numbers
 
-40k to 50k triangles, 5 to 8 materials, 2048 maps, 3 to 8 MB; low budget `triangles: 15000`, the normal map keeps the scales. Plant error 0 m in every gait.
+40k to 50k triangles, 5 to 8 materials, 2048 maps, 5 to 20 MB; low budget `triangles: 15000`, the normal map keeps the scales. Plant error 0 m in every gait.
 
 ## What goes wrong
 

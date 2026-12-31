@@ -8,9 +8,9 @@ mirror: x
 color: '#c8503a'
 roughness: .5
 materials:
-- {name: belly, color: '#f0b48a', roughness: .6}
-- {name: shell, color: '#e9d3a6', roughness: .45}
-- {name: dark, color: '#5b2a2a', roughness: .4}
+- {name: belly, surface: hide, color: '#f0b48a'}
+- {name: shell, surface: bone, color: '#e9d3a6'}
+- {name: dark, surface: horn, color: '#5b2a2a'}
 - {name: eye, color: '#1c1a22', roughness: .1}
 groups:
 - {name: shell, surface: separate, resolution: 200, k: .02}
