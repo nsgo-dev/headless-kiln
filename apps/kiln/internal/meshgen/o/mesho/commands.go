@@ -10,6 +10,7 @@ var Generators = []*clikit.Command{
 	MeshoilpumpjackCommand,
 	MeshoilrigCommand,
 	MesholivepressCommand,
+	MeshopenbookCommand,
 	MeshoperatingtableCommand,
 	MeshorganCommand,
 	MeshorreryCommand,

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -318,6 +319,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			stopDoc bool  // a frame's diagnostics end the command with the document
 			loopErr error // a frame failed
 		)
+		progress := clikit.NewProgress(a.Stderr, "frames", len(frames), c.Json)
 		clidraw.OrderedJobs(ws, len(frames), func(w *clidraw.FrameWorker, i int) *clidraw.FrameOut {
 			return w.Render(frames[i], c, o, tracks, scenePath, auxList, exrPasses)
 		}, func(i int, out *clidraw.FrameOut) bool {
@@ -414,9 +416,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				copy(cp.Pix, sf.Preview.Pix)
 				imgs = append(imgs, cp)
 			}
-			if !c.Json {
-				fmt.Fprintf(a.Stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
-			}
+			progress.Done(i+1, "%s (%d/%d) %d ms", name, i+1, len(frames), mf.MS)
 			return true
 		})
 		if stopDoc {

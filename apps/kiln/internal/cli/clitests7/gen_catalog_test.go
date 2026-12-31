@@ -102,7 +102,7 @@ func TestGenSearch(t *testing.T) {
 		{"red clay texture", "", "tex/dirt"},
 		{"dirt", "tex", "tex/dirt"},
 		{"tree", "mesh", "mesh/tree"},
-		{"rug", "", "tex/carpet"},
+		{"rug", "", "mesh/rug"},
 		{"carpet", "", "tex/carpet"},
 		{"dentist chair", "", "kit/dentist"},
 		{"dungeon kit", "", "kit/dungeon"},

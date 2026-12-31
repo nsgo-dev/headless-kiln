@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -367,6 +368,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		var empty []int
 		var emptyStats renderlookdev.Stats
 
+		progress := clikit.NewProgress(a.Stderr, "turntable", frameCount, asJSON)
 		for i := range frameCount {
 			n := i + 1
 			frameNums = append(frameNums, n)
@@ -409,10 +411,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				copy(cp.Pix, sf.Preview.Pix)
 				imgs = append(imgs, cp)
 			}
-			// Per-frame progress is for people; -json keeps stderr for warnings and errors.
-			if !asJSON {
-				fmt.Fprintf(a.Stderr, "kiln turntable: %s (%d/%d) %d ms\n", name, n, frameCount, ms)
-			}
+			progress.Done(i+1, "%s (%d/%d) %d ms", name, n, frameCount, ms)
 		}
 		if err := sess.Close(); err != nil {
 			return err

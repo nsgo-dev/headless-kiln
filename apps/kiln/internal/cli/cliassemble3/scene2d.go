@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -118,6 +119,7 @@ func frames2D(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, o *clime
 	m.Format, m.Transparent = rendercore.FormatPNG, o.Transparent
 	var imgs []*image.RGBA
 	var empty []int
+	progress := clikit.NewProgress(a.Stderr, "frames", len(frames), c.Json)
 	for i, n := range frames {
 		t := clip.Time(n)
 		t0 := time.Now()
@@ -134,9 +136,7 @@ func frames2D(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, o *clime
 		if f.gif || f.sheet {
 			imgs = append(imgs, img)
 		}
-		if !c.Json {
-			fmt.Fprintf(a.Stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
-		}
+		progress.Done(i+1, "%s (%d/%d) %d ms", name, i+1, len(frames), mf.MS)
 	}
 	if len(empty) > 0 {
 		doc.Diagnostics = append(doc.Diagnostics, clicore.EmptyRender2DDiag(scenePath, empty))

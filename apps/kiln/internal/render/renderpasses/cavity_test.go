@@ -55,3 +55,23 @@ func TestCavityLeavesTheOutlineOfABallClean(t *testing.T) {
 		}
 	}
 }
+
+// TestGBufferSeesThroughHoles holds that the transparent half of a masked card, such as the space between leaves, shows what is behind it in every pass, and that the cavity shading leaves it alone.
+func TestGBufferSeesThroughHoles(t *testing.T) {
+	tex := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 40, G: 160, B: 40, A: 255})
+	tex.SetNRGBA(1, 0, color.NRGBA{R: 40, G: 160, B: 40})
+	card := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -1, Y: -1}, {X: 1, Y: -1}, {X: 1, Y: 1}, {X: -1, Y: 1}},
+		UVs:       []math3d.Vec2{{Y: 1}, {X: 1, Y: 1}, {X: 1}, {}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+	mat := scenemodel.Material{Name: "leaf", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: tex}, AlphaMode: render3d.AlphaMask, AlphaCutoff: 0.5}
+	built := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Object: "card", Node: scene3d.NewNode("card"), Parts: []scenemodel.Part{{Mesh: card, Material: mat}}}}}
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Z: 4}, 2, 1, 0.05, 20)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	gb := RenderGBuffer(built, cam, 32, 32, image.Rectangle{})
+	if leaf, hole := gb.Hit[16*32+8], gb.Hit[16*32+24]; !leaf || hole {
+		t.Errorf("the leaf is hit: %v, its hole: %v; want true and false", leaf, hole)
+	}
+}

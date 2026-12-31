@@ -179,8 +179,8 @@ func TestFramesJSON(t *testing.T) {
 	if strings.Contains(stderr, "kiln frames: frame-") {
 		t.Errorf("-json printed per-frame progress on stderr: %q", stderr)
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "frames", clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-size", clitest1.TinySize, "-o", t.TempDir(), "-only", "1"); code != clicore.ExitOK || !strings.Contains(stderr, "kiln frames: frame-000001.png (1/1)") {
-		t.Errorf("without -json: exit %d, no progress on stderr: %q", code, stderr)
+	if code, _, stderr := clitest1.RunCapture(t, "frames", clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-size", clitest1.TinySize, "-o", t.TempDir(), "-only", "1"); code != clicore.ExitOK || strings.Contains(stderr, "kiln frames: frame-") {
+		t.Errorf("off a terminal: exit %d, stderr %q, want no line for each frame", code, stderr)
 	}
 }
 

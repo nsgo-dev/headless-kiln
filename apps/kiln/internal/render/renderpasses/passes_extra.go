@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -161,6 +162,8 @@ type GBuffer struct {
 type gbPartMaterial struct {
 	baseCol     math3d.Vec4
 	baseTex     image.Image
+	masked      bool    // whether texels whose alpha is below cutoff are holes
+	cutoff      float32 // of a masked material
 	roughness   float32
 	metallic    float32
 	mrTex       image.Image
@@ -274,6 +277,7 @@ func RenderGBufferWithVelocity(b *scenemodel.Built, cam *scene3d.Camera, fullW, 
 			if part.Material.BaseColorTexture != nil {
 				pMat.baseTex = part.Material.BaseColorTexture.Image
 			}
+			pMat.masked, pMat.cutoff = part.Material.AlphaMode == render3d.AlphaMask, part.Material.AlphaCutoff
 			if part.Material.MetallicRoughnessTexture != nil {
 				pMat.mrTex = part.Material.MetallicRoughnessTexture.Image
 			}
@@ -448,6 +452,17 @@ func (gb *GBuffer) rasterizeTri(
 			uv2 := math3d.Vec2{
 				X: v0.Uv2.X*a0 + v1.Uv2.X*a1 + v2.Uv2.X*a2,
 				Y: v0.Uv2.Y*a0 + v1.Uv2.Y*a1 + v2.Uv2.Y*a2,
+			}
+			if pMat.masked {
+				// What shows through a hole, such as between the leaves of a card, is behind it.
+				alpha := pMat.baseCol.W
+				if hasUV && pMat.baseTex != nil {
+					_, _, _, a := sampleTexRGBA16(pMat.baseTex, baseBnd, baseW, baseH, pMat.baseUV.apply(uv, uv2))
+					alpha *= float32(a) / 0xffff
+				}
+				if alpha < pMat.cutoff {
+					continue
+				}
 			}
 
 			vz := -view.TransformPoint(pos).Z
