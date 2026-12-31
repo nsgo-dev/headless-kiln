@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -296,5 +297,37 @@ func TestGripPresetsAndClip(t *testing.T) {
 	}
 	if code, r, _ := runGrip(t, rig, "-prop", "NoSuchNode"); code == clicore.ExitOK || !strings.Contains(r.Error, "no node") {
 		t.Errorf("missing prop node: %d %q", code, r.Error)
+	}
+}
+
+// TestGripFittedFingers rigs a figure whose skeleton comes from its shape alone with kiln rig -fingers: 15 joints a hand under it, and kiln grip closes them round a handle.
+func TestGripFittedFingers(t *testing.T) {
+	dir := t.TempDir()
+	rig, rr := clitest4.RigModel(t, dir, clitest2.RigHuman, "-fingers")
+	n := 0
+	for _, b := range rr.Bones {
+		for _, f := range []string{"Thumb", "Index", "Middle", "Ring", "Little"} {
+			if strings.HasPrefix(b.Name, "Right"+f) || strings.HasPrefix(b.Name, "Left"+f) {
+				n++
+			}
+		}
+	}
+	if n != 30 {
+		t.Fatalf("%d finger bones, want 30", n)
+	}
+	cyl := filepath.Join(dir, "handle.glb")
+	writeCylinderGLB(t, cyl, 0.015, 0.14, 48)
+	code, r, stderr := runGrip(t, rig, "-prop", cyl)
+	if code != clicore.ExitOK || !r.OK {
+		t.Fatalf("grip: exit %d %s %s", code, r.Error, stderr)
+	}
+	touch := 0
+	for _, f := range r.Hands[0].Fingers {
+		if f.Contact {
+			touch++
+		}
+	}
+	if touch < 3 {
+		t.Errorf("%d fingers touch the handle: %+v", touch, r.Hands[0].Fingers)
 	}
 }

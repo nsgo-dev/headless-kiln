@@ -66,10 +66,14 @@ type quadFitter struct {
 	found  [4]bool
 	// midX is the x of the spine at the chest, in metres.
 	midX float64
+	// wings reports a pair of wings, and wing the voxels findWings gave the left (1) and the right one (2).
+	wings bool
+	wing  []int8
 }
 
 func (q *quadFitter) fit() error {
 	q.findLegs()
+	q.findWings()
 	if err := q.fitSpine(); err != nil {
 		return err
 	}
@@ -78,6 +82,7 @@ func (q *quadFitter) fit() error {
 			return err
 		}
 	}
+	q.placeWings()
 	q.checkPairs()
 	q.checkFacing()
 	return nil
@@ -543,12 +548,14 @@ func (q *quadFitter) checkFacing() {
 	}
 }
 
-// regions returns the body region of every voxel: a front leg's as an arm's and a hind leg's as a leg's below where each meets the body, the torso's for the rest of the body, tail and head included, and regionNone for solid off it.
+// regions returns the body region of every voxel: a wing's its own, a front leg's as an arm's and a hind leg's as a leg's below where each meets the body, the torso's for the rest of the body, tail and head included, and regionNone for solid off it.
 func (q *quadFitter) regions() []int8 {
 	f := q.fitter
 	out := make([]int8, len(f.body))
 	for v := range out {
 		switch {
+		case q.wing != nil && q.wing[v] > 0:
+			out[v] = regionLimb + q.wing[v] - 1
 		case !f.body[v]:
 			out[v] = regionNone
 		case f.legSide[v] > 0:

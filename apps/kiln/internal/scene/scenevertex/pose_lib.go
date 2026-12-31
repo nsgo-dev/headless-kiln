@@ -161,6 +161,10 @@ func ApplyPose(glb []byte, pose *scenelod.PoseAsset, opts scenelod.PoseApplyOpti
 		if err != nil {
 			return nil, rep, fmt.Errorf("pose apply: %w", err)
 		}
+		// The springs name their joints by node, which the rebuilt file numbers anew.
+		if out, _, err = scenelod.CarryGLBSpringBones(glb, out); err != nil {
+			return nil, rep, fmt.Errorf("pose apply: %w", err)
+		}
 		out, carry, err := scenelod.CarryBakeRestClips(out, doc, applied, restLocal, finalLocal)
 		if err != nil {
 			return nil, rep, fmt.Errorf("pose apply: %w", err)

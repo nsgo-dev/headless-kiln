@@ -358,7 +358,12 @@ func (g *grid) components(set []bool) ([]int32, []int) {
 }
 
 // distanceTransform returns, for every voxel of set, the Euclidean distance in voxels from its centre to the nearest voxel centre outside set (Felzenszwalb and Huttenlocher's separable transform), and 0 outside set.
-func (g *grid) distanceTransform(set []bool) []float64 {
+func (g *grid) distanceTransform(set []bool) []float64 { return g.transform(set, false) }
+
+// planeDistance is distanceTransform within each horizontal layer: every voxel's distance to the nearest voxel of its own layer outside set.
+func (g *grid) planeDistance(set []bool) []float64 { return g.transform(set, true) }
+
+func (g *grid) transform(set []bool, planes bool) []float64 {
 	const far = 1e20
 	d := make([]float64, len(set))
 	for v, on := range set {
@@ -396,7 +401,9 @@ func (g *grid) distanceTransform(set []bool) []float64 {
 	}
 	pass(g.ny*g.nz, func(line, q int) int { return line*g.nx + q }, g.nx)
 	pass(g.ny*g.nx, func(line, q int) int { j, i := line/g.nx, line%g.nx; return g.idx(i, j, q) }, g.nz)
-	pass(g.nz*g.nx, func(line, q int) int { k, i := line/g.nx, line%g.nx; return g.idx(i, q, k) }, g.ny)
+	if !planes {
+		pass(g.nz*g.nx, func(line, q int) int { k, i := line/g.nx, line%g.nx; return g.idx(i, q, k) }, g.ny)
+	}
 	for v := range d {
 		if set[v] {
 			d[v] = math.Sqrt(d[v])

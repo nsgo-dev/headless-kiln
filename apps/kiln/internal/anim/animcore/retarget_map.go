@@ -1258,9 +1258,15 @@ func applyTopologyFallback(g *skeletonGraph, slotToNode map[string]int, assign f
 		}
 	}
 
-	// 5. Assign leg chains from hips' leg roots.
+	// 5. Assign leg chains from hips' leg roots, or from the legs already known: a skirt's chains also hang from the hips, farther out than the legs.
 	if len(legRoots) >= 2 {
 		leftLeg, rightLeg := pickLeftRight(g, legRoots, hipsPos.X, leftSign)
+		if n, ok := slotToNode["upper_leg_l"]; ok {
+			leftLeg = n
+		}
+		if n, ok := slotToNode["upper_leg_r"]; ok {
+			rightLeg = n
+		}
 		assignLegChain(g, leftLeg, "l", assign)
 		assignLegChain(g, rightLeg, "r", assign)
 	}

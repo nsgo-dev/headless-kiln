@@ -179,6 +179,7 @@ func (f *fitter) clothing(region []int8, m Mesh, o Options) *clothing {
 		s := int(angleOf(p, c.axis)/(2*math.Pi)*skirtSectors) % skirtSectors
 		c.hem[s] = math.Min(c.hem[s], p[1])
 	}
+	drapes := n > 0 && f.drapes(c.hem)
 	if n > 0 {
 		// A sector the skirt leaves bare, as at a slit, takes the hem of its nearest neighbours.
 		for s := range c.hem {
@@ -204,13 +205,26 @@ func (f *fitter) clothing(region []int8, m Mesh, o Options) *clothing {
 			}
 		}
 	}
-	if n > 0 && slices.Contains(o.Chains, ChainSkirt) {
+	if n > 0 && (slices.Contains(o.Chains, ChainSkirt) || o.AutoSkirt && drapes) {
 		c.fitSkirtChains(f, o.CompactSkirt)
 	}
 	if slices.Contains(o.Chains, ChainHair) {
 		c.fitHair(f, region, m, o.CompactHair)
 	}
 	return c
+}
+
+// drapes reports whether a skirt whose hem hangs at hem in each sector, +Inf where there is none, covers the upper third of the thighs over at least five eighths of the way round.
+func (f *fitter) drapes(hem []float64) bool {
+	hip := math.Min(f.lm["hip.L"].Pos[1], f.lm["hip.R"].Pos[1])
+	knee := math.Max(f.lm["knee.L"].Pos[1], f.lm["knee.R"].Pos[1])
+	n := 0
+	for _, y := range hem {
+		if y < hip-(hip-knee)/3 {
+			n++
+		}
+	}
+	return 8*n >= 5*len(hem)
 }
 
 // skinVoxels marks the voxels of the body nearer the triangles of m whose corners are all skin than any other triangle: a voxel both cross is not skin, so hair lying on the skin keeps the voxels it shares with it.
@@ -354,6 +368,10 @@ func (c *clothing) fitHair(f *fitter, region []int8, m Mesh, compact bool) {
 	skull := largest(g, g.opening(head, g.distanceTransform(head), math.Max(2, 0.5*deepest)))
 	pivot := f.lm["head"].Pos
 	c.hairAxis = [2]float64{pivot[0], pivot[2]}
+	if f.neck != nil {
+		// The head turns about the top of the neck, below the jaw's line, over which the hair is measured.
+		pivot[1] = f.hairY
+	}
 	var skin []bool
 	if c.skin != nil {
 		skin = f.skinVoxels(m, c.skin)

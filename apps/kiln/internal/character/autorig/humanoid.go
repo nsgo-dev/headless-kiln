@@ -38,6 +38,12 @@ type fitter struct {
 	// torso holds, per layer from the crotch up, the components connected to the legs through the layers below; trunk the one of them that carries the torso itself, the largest over the trunk below.
 	torso map[int][]int
 	trunk map[int]int
+	// wrap holds, per layer, the components going all the way round the trunk, the hem of a coat or a robe, which count toward its reach.
+	wrap map[int][]int
+	// armTop is the topmost layer of an arm separateArms followed and cut loose from the body on each side, or 0: it leaves nothing of the arm in the trunk below the armpit.
+	armTop [2]int
+	// split gives the layers between where the thighs first touch and the crotch the column that parts the legs.
+	split map[int]float64
 	// byTrunk marks a side whose armpit was found from the trunk alone (see fitTorso), as it is unless the trunk's reach jumps nowhere.
 	byTrunk [2]bool
 	// cx is the torso's centre in voxel units along i; hw the torso's half-width at each armpit, in voxels, for the left [0] and right [1] sides.
@@ -49,8 +55,15 @@ type fitter struct {
 	// jawJ is the layer of the jaw line, above which the body is the head's; neckR is the neck's radius in voxels and neckZ the depth of its centre in metres. noChin says no chin juts out, so the jaw is taken to slope down forward from the head joint at 45 degrees instead (see regions).
 	jawJ   int
 	noChin bool
+	// arms holds what fitArm measured on each side, and wristT, when over 0, the share of the arm at which it puts the wrist instead of looking for it (see agreeWrists).
+	arms   [2]armFit
+	wristT float64
 	neckR  float64
 	neckZ  float64
+	// neck is the neck findNeck found, nil when the body has none to tell.
+	neck *neckCut
+	// hairY is, where neck is found, the height at the jaw that fitHair measures the hair from.
+	hairY float64
 	// core is the body opened by a ball of about 2% of its height: the torso, legs and head whole, without the sheets and strands of cloth and hair hanging off them; nil until coreOf.
 	core []bool
 
@@ -70,7 +83,7 @@ func newFitter(g *grid, res int, over map[string][3]float64) (*fitter, error) {
 	if best == 0 || sizes[best] < 64 {
 		return nil, errors.New("autorig: the mesh encloses too little volume to fit a skeleton; raise the resolution or close the mesh")
 	}
-	f := &fitter{g: g, res: res, body: make([]bool, len(lab)), over: over, lm: map[string]Landmark{}, torso: map[int][]int{}, trunk: map[int]int{}}
+	f := &fitter{g: g, res: res, body: make([]bool, len(lab)), over: over, lm: map[string]Landmark{}, torso: map[int][]int{}, trunk: map[int]int{}, wrap: map[int][]int{}, split: map[int]float64{}}
 	minI, maxI := g.nx, -1
 	f.j0, f.j1 = g.ny, -1
 	for v, l := range lab {
@@ -202,6 +215,10 @@ func (f *fitter) fit() error {
 			return err
 		}
 	}
+	if err := f.agreeWrists(); err != nil {
+		return err
+	}
+	f.agreeShoulders()
 	f.placeClavicles()
 	f.checkFacing()
 	return nil
@@ -247,6 +264,29 @@ func (f *fitter) fitLegs() {
 		tracked = false
 	}
 	if tracked {
+		// Thighs that touch below the crotch, as a stout or a big-headed figure's do, are still two as long as the body is shallow between them.
+		mean := func(cs []int) float64 {
+			var sum, n int
+			for _, c := range cs {
+				sum, n = sum+f.comps[c].sumI, n+f.comps[c].area
+			}
+			return float64(sum) / float64(n)
+		}
+		a, b := mean(left), mean(right)
+		both := f.overlapping(crotch, crotch-1, append(slices.Clone(left), right...))
+		limit := min(crotch+f.frac(grooveReach), top)
+		if crotch-f.j0 < f.frac(grooveLeast) {
+			limit = crotch
+		}
+		for ; crotch < limit; crotch++ {
+			mid, ok := f.groove(crotch, both, a, b)
+			if !ok {
+				break
+			}
+			f.split[crotch] = mid
+			legs[crotch] = [2][]int{both, both}
+			both = f.overlapping(crotch+1, crotch, both)
+		}
 		for j := jb - 1; j >= f.j0; j-- {
 			up := legs[j+1]
 			legs[j] = [2][]int{f.overlapping(j, j+1, up[0]), f.overlapping(j, j+1, up[1])}
@@ -268,6 +308,7 @@ func (f *fitter) fitLegs() {
 			all = f.overlapping(j, j-1, all)
 		}
 		sides, ok := legs[j]
+		mid, split := f.split[j]
 		for k := range g.nz {
 			for i := range g.nx {
 				v := g.idx(i, j, k)
@@ -276,6 +317,11 @@ func (f *fitter) fitLegs() {
 				}
 				c := int(f.lab[v])
 				switch {
+				case split && slices.Contains(sides[0], c):
+					f.legSide[v] = 2
+					if float64(i) >= mid {
+						f.legSide[v] = 1
+					}
 				case ok && tracked && slices.Contains(sides[0], c):
 					f.legSide[v] = 1
 				case ok && tracked && slices.Contains(sides[1], c):
@@ -336,6 +382,9 @@ func (f *fitter) fitTorso() {
 		}
 		f.trunk[j] = t
 	}
+	for j := f.crotchJ; j <= f.topJ; j++ {
+		f.wrap[j] = f.wraps(j, f.trunk[j])
+	}
 	reachOf := func(cs []int, s int) float64 {
 		r := math.Inf(-1)
 		for _, c := range cs {
@@ -350,7 +399,7 @@ func (f *fitter) fitTorso() {
 	}
 	reach := func(j, s int) float64 {
 		if f.byTrunk[s] {
-			return reachOf([]int{f.trunk[j]}, s)
+			return reachOf(append([]int{f.trunk[j]}, f.wrap[j]...), s)
 		}
 		return reachOf(f.torso[j], s)
 	}
@@ -360,7 +409,16 @@ func (f *fitter) fitTorso() {
 		f.armpitJ[s] = -1
 		for _, byTrunk := range []bool{true, false} {
 			f.byTrunk[s] = byTrunk
-			for j := start + 1; j <= f.topJ; j++ {
+			first := start + 1
+			if f.armTop[s] > 0 {
+				// The arm is known, so what stands out lower is clothing.
+				first = max(first, f.armTop[s]-f.frac(lobeFused)-1)
+			}
+			for j := first; j <= f.topJ; j++ {
+				if len(f.wrap[j]) > 0 && len(f.wrap[j-1]) == 0 && reachOf([]int{f.trunk[j]}, s)-reach(j-1, s) <= jump {
+					// The hem of a coat starts here, not an arm.
+					continue
+				}
 				if reach(j, s)-reach(j-1, s) > jump {
 					f.armpitJ[s] = j
 					break
@@ -372,6 +430,9 @@ func (f *fitter) fitTorso() {
 		}
 		if f.armpitJ[s] < 0 {
 			f.byTrunk[s] = false
+			if f.armTop[s] > 0 {
+				f.byTrunk[s], f.armpitJ[s] = true, min(f.armTop[s]+1, f.topJ)
+			}
 		}
 	}
 	// The torso's centre: the median centroid of its layers between the crotch and the lower armpit, of the trunk alone when an armpit was found from it, so an arm that rises beside it from the hip does not pull the centre over, nor a bag or holster worn on one side the layers it hangs over.
@@ -480,6 +541,16 @@ func (f *fitter) torsoCenter(j int) [3]float64 {
 
 // fitSpine places the crotch, armpits, hips, spine, chest, neck, head and head top.
 func (f *fitter) fitSpine() {
+	if f.neck = f.findNeck(); f.neck != nil {
+		f.hairY = f.neck.joint[1]
+		if f.fitJaw() {
+			jy, top := f.y(float64(f.jawJ))-f.g.h/2, f.y(float64(f.topJ)+0.5)
+			f.hairY = jy + float64(0.1*(top-jy))
+		}
+		f.neckJ = f.layerOf(f.neck.at[1])
+		// fitTorso saw no neck in the layers; this one is no guess.
+		f.warnings = slices.DeleteFunc(f.warnings, func(w Warning) bool { return slices.Contains(w.Landmarks, "neck") })
+	}
 	crotch := f.torsoCenter(f.crotchJ)
 	crotch[1] -= f.g.h / 2
 	f.set("crotch", crotch, Detected)
@@ -504,7 +575,12 @@ func (f *fitter) fitSpine() {
 	f.set("chest", at(cy+float64(0.68*span)), Detected)
 	f.set("neck", at(cy+float64(0.90*span)), Detected)
 	// The head turns about the skull base, just above the jaw line and behind the jaw over the neck's centre, so the whole face turns with it. Without a chin, as on a head that leans forward off a thick neck, it turns a little above the neck, and the head's region starts there, so the mouth turns with the head.
-	if f.fitJaw() {
+	if n := f.neck; n != nil {
+		f.jawJ, f.neckR, f.neckZ = f.layerOf(n.joint[1]), n.radius/f.g.h, n.at[2]
+		head := n.joint
+		head[0] = f.x(f.cx)
+		f.set("head", head, Detected)
+	} else if f.fitJaw() {
 		jy := f.y(float64(f.jawJ)) - f.g.h/2
 		head := at(jy + float64(0.1*(ty-jy)))
 		head[2] = f.neckZ
@@ -534,7 +610,8 @@ func (f *fitter) fitSpine() {
 func (f *fitter) legStats(j, s int) (ci, ck float64, depth, n int) {
 	g := f.g
 	minK, maxK := g.nz, -1
-	si, sk := 0, 0
+	si, sk, over := 0, 0, 0
+	deepest := 0.0
 	for k := range g.nz {
 		for i := range g.nx {
 			v := g.idx(i, j, k)
@@ -545,10 +622,29 @@ func (f *fitter) legStats(j, s int) (ci, ck float64, depth, n int) {
 			sk += k
 			n++
 			minK, maxK = min(minK, k), max(maxK, k)
+			if s < 2 && sign(s)*(float64(i)-f.xb) < 0 {
+				over++
+			} else {
+				deepest = math.Max(deepest, f.dt[v])
+			}
 		}
 	}
 	if n == 0 {
 		return 0, 0, 0, 0
+	}
+	if 5*over > n {
+		// A leg that touches the inside of a robe comes with the cloth all round both legs: its middle is that of the deep part on its own side.
+		var ri, rk, c int
+		for k := range g.nz {
+			for i := range g.nx {
+				if v := g.idx(i, j, k); f.legSide[v] == int8(s+1) && sign(s)*(float64(i)-f.xb) >= 0 && f.dt[v] >= 0.5*deepest {
+					ri, rk, c = ri+i, rk+k, c+1
+				}
+			}
+		}
+		if c > 0 {
+			return float64(ri) / float64(c), float64(rk) / float64(c), maxK - minK + 1, n
+		}
 	}
 	return float64(si) / float64(n), float64(sk) / float64(n), maxK - minK + 1, n
 }
@@ -648,7 +744,7 @@ func (f *fitter) placeLegs() {
 	}
 }
 
-// fitArm finds side s's hand at the body voxel beside the torso, below the neck and off the legs, farthest through the body from the core of the chest, follows the medial path from the chest to it, and places the shoulder where that path leaves the torso, the wrist where the arm thins past the forearm and the elbow at a clear bend, or 53% of the way to the wrist when the arm is nearly straight.
+// fitArm finds side s's hand at the body voxel beside the torso, below the neck and off the legs, farthest through the body from the core of the chest, follows the medial path from the chest to it, and places the shoulder where the upper arm's axis leaves the torso, the wrist where a sleeve ends or the arm is narrowest before the palm (see wristAt) and the elbow at a clear bend, or 55% of the way to the wrist when the arm is nearly straight.
 func (f *fitter) fitArm(s int) error {
 	suffix := sideName(s)
 	names := []string{"shoulder" + suffix, "elbow" + suffix, "wrist" + suffix, "handTip" + suffix}
@@ -659,8 +755,13 @@ func (f *fitter) fitArm(s int) error {
 		}
 	}
 	g := f.g
-	// The core: the deepest torso voxel near the centre, 85% of the way from the crotch to the neck, at the height of the shoulders.
-	jc := f.layerOf(f.y(float64(f.crotchJ)) + 0.85*(f.y(float64(f.neckJ))-f.y(float64(f.crotchJ))))
+	// The core: the deepest torso voxel near the centre, 85% of the way from the crotch to the neck's narrowest layer, or 80% to its narrowest place, which lies higher, at the height of the shoulders, and not under the armpit, where armMask leaves the torso out.
+	up := 0.85
+	if f.neck != nil {
+		up = 0.8
+	}
+	jc := f.layerOf(f.y(float64(f.crotchJ)) + up*(f.y(float64(f.neckJ))-f.y(float64(f.crotchJ))))
+	jc = max(jc, min(f.armpitJ[s], f.neckJ-1))
 	core := -1
 	half := 0.5 * math.Min(f.hw[0], f.hw[1])
 	for k := range g.nz {
@@ -713,6 +814,9 @@ func (f *fitter) fitArm(s int) error {
 	}
 	if hung, hungDepth, ok := f.hangingArm(s, arm, armDepth); ok {
 		arm, armDepth = hung, hungDepth
+	} else {
+		arm = slices.Clone(arm)
+		arm[0] = f.armAxis(s, arm, armDepth, cxm, edge)
 	}
 	// A forearm or hand lying against the hip or the thigh is cut off where it meets them, which the mask leaves out: follow it on through the solid.
 	rests, tipSource := false, Detected
@@ -746,26 +850,19 @@ func (f *fitter) fitArm(s int) error {
 		}
 		return arm[len(arm)-1]
 	}
-	// The wrist: the first point between 60% and 85% of the arm where it thins to 70% of the greatest depth since 40%, where a hand flatter than its forearm begins; else 74% of the way, a human hand's share of the arm.
-	wrist, wristSource, wristT := at(0.74), Estimated, 0.74
-	deepest := 0.0
-	for i := range arm {
-		t := arc[i] / total
-		if t > 0.85 || i >= measured {
-			break
-		}
-		if t >= 0.4 {
-			deepest = math.Max(deepest, armDepth[i])
-		}
-		if t >= 0.6 && armDepth[i] < 0.7*deepest {
-			wrist, wristSource, wristT = arm[i], Detected, t
-			break
-		}
+	// Where the arm shows no wrist, it is put 75% of the way, a human hand taking the last quarter of the arm.
+	wristT, shown := f.wristAt(arm, arc, armDepth, measured)
+	if f.wristT > 0 {
+		wristT, shown = f.wristT, true
 	}
-	if wristSource == Estimated {
-		f.warn(Estimated, fmt.Sprintf("the %s arm does not narrow at the wrist, so the wrist was placed 74%% of the way from the shoulder to the hand tip; set the wrist landmark to place it", [2]string{"left", "right"}[s]), "wrist"+suffix)
+	f.arms[s] = armFit{length: total, shoulder: arm[0], tip: arm[len(arm)-1], wristT: wristT, shown: shown}
+	wristSource := Detected
+	if !shown {
+		wristT, wristSource = 0.75, Estimated
+		f.warn(Estimated, fmt.Sprintf("the %s arm does not narrow at the wrist, so the wrist was placed 75%% of the way from the shoulder to the hand tip; set the wrist landmark to place it", [2]string{"left", "right"}[s]), "wrist"+suffix)
 	}
-	// The elbow: the point between shoulder and wrist farthest from the line joining them, when it lies more than a fifth of that length off it (a bend of about 45 degrees), else 53% of the way.
+	wrist := at(wristT)
+	// The elbow: the point between shoulder and wrist farthest from the line joining them, when it lies more than a fifth of that length off it (a bend of about 45 degrees), else 55% of the way.
 	shoulder := arm[0]
 	chord := sub(wrist, shoulder)
 	cl := length(chord)
@@ -778,7 +875,7 @@ func (f *fitter) fitArm(s int) error {
 			ei, dev = i, d
 		}
 	}
-	elbow := at(0.53 * wristT)
+	elbow := at(0.55 * wristT)
 	if ei >= 0 && dev > 0.2*cl {
 		elbow = arm[ei]
 	}
@@ -858,8 +955,11 @@ func (f *fitter) restsOn(p [3]float64, mask []bool) bool {
 // armMask is the body without the torso's layers below side s's armpit, so a path from the chest reaches only what leaves the torso at the shoulders: a skirt, a coat's tails or a hand resting on the hip, joined to the torso below the armpit, are out of reach, while an arm hanging clear of the body below the armpit is not part of those layers. On a side whose armpit the trunk gave (see fitTorso), only the trunk's layers are, and of them only what is thick enough to survive opening the body by the ball coreOf opens it by, so an arm rising beside the trunk from a hand on the hip, and a forearm lying against the hip, stay in reach. Every thick part counts, not only coreOf's largest: a lay figure's pelvis stands apart from its waist once opened, and left open the path ran over it from one hip to the other.
 func (f *fitter) armMask(s int) []bool {
 	mask := slices.Clone(f.body)
-	blocked := map[int32]bool{}
+	blocked, round := map[int32]bool{}, map[int32]bool{}
 	for j := f.crotchJ; j < f.armpitJ[s]-1; j++ {
+		for _, c := range f.wrap[j] {
+			round[int32(c)] = true
+		}
 		if f.byTrunk[s] {
 			blocked[int32(f.trunk[j])] = true
 			continue
@@ -869,11 +969,11 @@ func (f *fitter) armMask(s int) []bool {
 		}
 	}
 	var core []bool
-	if f.byTrunk[s] {
+	if f.byTrunk[s] && f.armTop[s] == 0 {
 		core = f.g.opening(f.body, f.dt, f.coreRadius())
 	}
 	for v, on := range mask {
-		if on && (blocked[f.lab[v]] && (core == nil || core[v]) || f.legSide[v] != 0) {
+		if on && (round[f.lab[v]] || blocked[f.lab[v]] && (core == nil || core[v]) || f.legSide[v] != 0) {
 			mask[v] = false
 		}
 	}
@@ -1135,6 +1235,8 @@ func (f *fitter) regions() []int8 {
 		switch {
 		case !f.body[v]:
 			out[v] = regionNone
+		case f.neck != nil && f.neck.head[v]:
+			out[v] = regionHead
 		case f.legSide[v] == 1:
 			out[v] = regionLegL
 		case f.legSide[v] == 2:
@@ -1143,7 +1245,7 @@ func (f *fitter) regions() []int8 {
 			i, j, _ := g.coords(v)
 			out[v] = regionTorso
 			switch {
-			case j >= f.jawJ || (j >= neckJ && (!torso[f.lab[v]] || hang[v] || f.noChin && f.aboveJaw(g.center(v), headP))):
+			case f.neck == nil && j >= f.jawJ || (j >= neckJ && (!torso[f.lab[v]] || hang[v] || f.noChin && f.aboveJaw(g.center(v), headP))):
 				out[v] = regionHead
 			case j < f.neckJ:
 				for s := range 2 {
@@ -1179,7 +1281,51 @@ func (f *fitter) regions() []int8 {
 			}
 		}
 	}
+	f.wholeArms(out)
 	return out
+}
+
+// wholeArms gives each arm what of the torso's region hangs together only through it, such as the finger tips past the hand's bones or the flare of a sleeve, so nothing beyond the wrist is taken for loose cloth.
+func (f *fitter) wholeArms(region []int8) {
+	g := f.g
+	rest := make([]bool, len(region))
+	var arms [2]int
+	for v, r := range region {
+		rest[v] = r == regionTorso
+		if r == regionArmL || r == regionArmR {
+			arms[r-regionArmL]++
+		}
+	}
+	lab, sizes := g.components(rest)
+	trunk := 0
+	for id := 1; id < len(sizes); id++ {
+		if trunk == 0 || sizes[id] > sizes[trunk] {
+			trunk = id
+		}
+	}
+	// touches is the arm each part touches, 0 for none and -1 for both or a part that touches a leg or the head too.
+	touches := make([]int8, len(sizes))
+	for v, l := range lab {
+		if l == 0 || int(l) == trunk {
+			continue
+		}
+		g.neighbours26(v, func(u int, _ float64) {
+			r := region[u]
+			if r == regionTorso || r == regionNone {
+				return
+			}
+			if r != regionArmL && r != regionArmR || touches[l] != 0 && touches[l] != r {
+				touches[l] = -1
+				return
+			}
+			touches[l] = r
+		})
+	}
+	for v, l := range lab {
+		if l > 0 && int(l) != trunk && touches[l] > 0 && sizes[l] <= arms[touches[l]-regionArmL] {
+			region[v] = touches[l]
+		}
+	}
 }
 
 // aboveJaw says p, below the head joint at head on a head without a chin line, is above the jaw taken to slope down forward from the head joint at 45 degrees: a chin that hangs over the neck, as on a hunched character, turns with the head.

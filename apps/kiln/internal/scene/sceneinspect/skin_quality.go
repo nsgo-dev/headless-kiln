@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// skinQuality reports skin-weight-bleed for a skin with vertices weighted to joints far apart in its hierarchy, and skin-joint-outside for weighted joints that sit outside the mesh they deform at bind pose, unless it is worn over a body they are inside.
+// skinQuality reports skin-weight-bleed for a skin with vertices weighted to joints far apart in its hierarchy that tear when those joints turn (see skinTears), and skin-joint-outside for weighted joints that sit outside the mesh they deform at bind pose, unless it is worn over a body they are inside.
 func (in *Inspector) skinQuality(r *scenecore3.SkinRec, info scenecore6.SkinInfo, field string) {
 	s := scenelod.GatherSkinSurface(r)
 	if len(s.Pos) == 0 {
@@ -32,9 +32,9 @@ func (in *Inspector) weightBleed(r *scenecore3.SkinRec, info scenecore6.SkinInfo
 	side := map[[2]uint16]bool{}
 	pairs := map[[2]uint16]int{}
 	bled := 0
+	far := make([]bool, len(s.Pos))
 	for v := range s.Pos {
 		js, ws := s.Joints[v], s.Weights[v]
-		far := false
 		for a := range 4 {
 			for b := a + 1; b < 4; b++ {
 				ja, jb := js[a], js[b]
@@ -50,15 +50,25 @@ func (in *Inspector) weightBleed(r *scenecore3.SkinRec, info scenecore6.SkinInfo
 				}
 				if h >= scenelod.BleedHops && !side[key] {
 					pairs[key]++
-					far = true
+					far[v] = true
 				}
 			}
 		}
-		if far {
+		if far[v] {
 			bled++
 		}
 	}
 	if bled == 0 || float64(bled) < scenelod.BleedShare*float64(len(s.Pos)) {
+		return
+	}
+	triangles, torn := skinTears(s, info.Joints, pairs, far)
+	tears := 0
+	for _, on := range torn {
+		if on {
+			tears++
+		}
+	}
+	if tears == 0 || float64(tears) < tearShare*float64(len(s.Pos)) {
 		return
 	}
 	var worst [2]uint16
@@ -69,8 +79,8 @@ func (in *Inspector) weightBleed(r *scenecore3.SkinRec, info scenecore6.SkinInfo
 		}
 	}
 	in.Add(r.Object, field, diag.Warning, diag.CodeSkinWeightBleed,
-		fmt.Sprintf("%d of the %d vertices of skin %q of %q are weighted at least %g to two joints %d or more bones apart, most often %s and %s (%d vertices, %d bones apart), so moving one drags the other's part of the mesh",
-			bled, len(s.Pos), info.Name, r.Object, scenelod.BleedWeight, scenelod.BleedHops, info.Joints[worst[0]].ID, info.Joints[worst[1]].ID, most, hops[worst]),
+		fmt.Sprintf("%d of the %d vertices of skin %q of %q are weighted at least %g to two joints %d or more bones apart, most often %s and %s (%d vertices, %d bones apart), so moving one drags the other's part of the mesh: swinging the limbs between them 30 degrees stretches %d triangles to more than twice their length",
+			bled, len(s.Pos), info.Name, r.Object, scenelod.BleedWeight, scenelod.BleedHops, info.Joints[worst[0]].ID, info.Joints[worst[1]].ID, most, hops[worst], triangles),
 		"weight those vertices to the bones beside them; kiln rig weights an unskinned mesh by distance through the mesh, which keeps limbs that touch apart")
 }
 

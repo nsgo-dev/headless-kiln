@@ -26,8 +26,12 @@ type AutoRigOptions struct {
 	OrientBone bool
 	// Chains asks a humanoid for secondary chains of the autorig.ChainKinds named.
 	Chains []string
+	// AutoSkirt adds a humanoid's skirt chains when a skirt, robe or coat hangs over much of its thighs.
+	AutoSkirt bool
 	// CompactSkirt fits only the four diagonal skirt sectors.
 	CompactSkirt bool
+	// Fingers gives a humanoid's hands finger bones.
+	Fingers bool
 	// CompactHair omits the two cheek chains and the extra crown lock.
 	CompactHair bool
 	// Rigid is autorig's rule for a figure built of separate solid pieces, one of autorig.RigidModes; empty means auto.

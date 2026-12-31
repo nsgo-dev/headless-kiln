@@ -140,7 +140,7 @@ func (h *handPose) hand(side int) (*animcore.HandRig, error) {
 	hr := &h.Det.Hands[side]
 	if hr.Hand < 0 || hr.Lower < 0 || len(hr.Fingers) == 0 {
 		s := []string{"Left", "Right"}[side]
-		return nil, fmt.Errorf("grip: the rig has no %s hand with fingers; it needs the VRM bones %sHand, %sLowerArm and the finger joints (%sIndexProximal, %sThumbMetacarpal and the rest)", HandSides[side], s, s, s, s)
+		return nil, fmt.Errorf("grip: the rig has no %s hand with fingers; it needs the VRM bones %sHand, %sLowerArm and the finger joints (%sIndexProximal, %sThumbMetacarpal and the rest), which kiln rig -fingers fits to a hand", HandSides[side], s, s, s, s)
 	}
 	return hr, nil
 }

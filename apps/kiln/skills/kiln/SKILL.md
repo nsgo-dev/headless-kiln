@@ -41,7 +41,7 @@ No recipe fits (sound, water, terrain, UI, a film with camera moves)? `kiln help
 - **Flags and keys**: never guess them. Help pages are long: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. YAML keys beyond the example: `kiln spec sculpt`, `cad` or `texture` (6 KB each), `kiln spec scene | grep -A3 <word>`.
 - **A name that is gone** fails with exit code 2 and says what to run instead. Exit code 1 is a failure or an error in the file, with its line and a fix.
 - `-json` prints one JSON document, to read a result in a script. Give `-o` on every command and work in the project's directory, not in `/tmp`.
-- **Warnings to ignore** when the picture is fine: sliver triangles, a coplanar overlap of a few mm², `skin-weight-bleed` without stretching.
+- **Warnings to ignore** when the picture is fine: sliver triangles, a coplanar overlap of a few mm².
 
 ## Sculpts (`*.sculpt.yaml`)
 
