@@ -64,8 +64,13 @@ func TestMergedStyles(t *testing.T) {
 				t.Errorf("the report names style %q, %v; want %q", report[args[0][1:]], err, args[1])
 			}
 			got := shapeOf(t, out)
+			// Surfaces that shared a plane have been lifted apart since, by less than a thousandth of the model's size.
+			slack := 0.0
+			for i := range 3 {
+				slack = max(slack, (s.Max[i]-s.Min[i])*1e-3, 1e-3)
+			}
 			near := func(a, b [3]float64) bool {
-				return !slices.ContainsFunc([]int{0, 1, 2}, func(i int) bool { return math.Abs(a[i]-b[i]) > 1e-3 })
+				return !slices.ContainsFunc([]int{0, 1, 2}, func(i int) bool { return math.Abs(a[i]-b[i]) > slack })
 			}
 			if got.Vertices != s.Vertices || got.Triangles != s.Triangles || got.Materials != s.Materials || !near(got.Min, s.Min) || !near(got.Max, s.Max) {
 				t.Errorf("got %+v, want what kiln gen %s %s %s made: %+v", got, family, was, s.Was, s.modelShape)
