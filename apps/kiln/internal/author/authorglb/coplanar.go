@@ -38,6 +38,8 @@ type coplanarTri struct {
 	d    float64
 	area float64
 	part int
+	// src is the triangle's place in the list it was gathered in.
+	src int
 }
 
 // coplanarHit sums the overlap of one pair of parts and keeps the centre of its largest triangle overlap.
@@ -57,7 +59,7 @@ type CoplanarOverlap struct {
 	At   cadcore.Vec3
 }
 
-// CoplanarOverlaps finds z-fighting: triangles of two different drawn primitives (another material, mesh or object) that lie in one plane, within CoplanarRelTolerance of the geometry's size, face the same way and overlap in area, so the depth test picks between them pixel by pixel. Pairs whose materials carry different glTF extras.depthLayer values are already ordered by NSGo Game and are left out. Candidate pairs come from a cadcore.TriBVH, so the check is O(n log n) in the drawn triangles. tol is the distance within which two triangles count as coplanar.
+// CoplanarOverlaps finds z-fighting: triangles of two different drawn primitives (another material, mesh or object) that lie in one plane, within CoplanarRelTolerance of the geometry's size, face the same way and overlap in area, so the depth test picks between them pixel by pixel. Pairs whose materials carry different glTF extras.depthLayer values are already ordered by NSGo Game and are left out, and so is what nobody can see: overlaps inside a solid, under a face that lies on them, and on the underside the model stands on. Candidate pairs come from a cadcore.TriBVH, so the check is O(n log n) in the drawn triangles. tol is the distance within which two triangles count as coplanar.
 func CoplanarOverlaps(sc *sceneclothedit1.Scene) (overlaps []CoplanarOverlap, tol float64) {
 	if sc == nil || sc.Built == nil {
 		return nil, 0
@@ -156,16 +158,41 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 				continue
 			}
 			tri.n, tri.area, tri.part = c.Scale(1/l), l/2, pi
-			tri.d = tri.n.Dot(tri.v[0])
+			tri.d, tri.src = tri.n.Dot(tri.v[0]), len(tris)
 			tris = append(tris, tri)
 		}
 	}
 	return parts, tris, bounds
 }
 
-// coplanarOverlaps returns every pair of parts with coplanar overlapping triangles, ordered by part.
+// coplanarOverlaps returns every pair of parts with coplanar overlapping triangles in sight, ordered by part.
 func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []coplanarHit {
-	tris = trisNearOtherParts(parts, tris, tol)
+	type key struct{ a, b int }
+	byPair := map[key]*coplanarHit{}
+	eachCoplanarPair(parts, tris, tol, func(ti, tj *coplanarTri, area float64, at cadcore.Vec3) {
+		k := key{min(ti.part, tj.part), max(ti.part, tj.part)}
+		h := byPair[k]
+		if h == nil {
+			h = &coplanarHit{a: k.a, b: k.b}
+			byPair[k] = h
+		}
+		h.area += area
+		if area > h.largest {
+			h.largest, h.at = area, at
+		}
+	})
+	out := make([]coplanarHit, 0, len(byPair))
+	for _, h := range byPair {
+		out = append(out, *h)
+	}
+	slices.SortFunc(out, func(x, y coplanarHit) int { return cmp.Or(cmp.Compare(x.a, y.a), cmp.Compare(x.b, y.b)) })
+	return out
+}
+
+// eachCoplanarPair calls fn with every two triangles of different parts that lie in one plane, face the same way and overlap where someone can see it, and with the area and the middle of the overlap.
+func eachCoplanarPair(parts []coplanarPart, all []coplanarTri, tol float64, fn func(a, b *coplanarTri, area float64, at cadcore.Vec3)) {
+	tris := trisNearOtherParts(parts, all, tol)
+	sight := &coplanarSight{tris: all, tol: tol}
 	bt := make([]cadcore.BVHTri, len(tris))
 	for i, t := range tris {
 		bb := cadcore.EmptyBBox()
@@ -175,8 +202,6 @@ func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []c
 		bt[i] = cadcore.BVHTri{V: t.v, Normal: t.n, Bounds: bb, Index: i}
 	}
 	bvh := cadcore.NewTriBVH(bt)
-	type key struct{ a, b int }
-	byPair := map[key]*coplanarHit{}
 	var cands []int
 	for i := range tris {
 		ti := &tris[i]
@@ -201,28 +226,89 @@ func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []c
 			if !withinPlane(tj.v, ti.n, ti.d, tol) || !withinPlane(ti.v, tj.n, tj.d, tol) {
 				continue
 			}
-			area, at := planarOverlap(ti, tj)
+			area, at, outline := planarOverlap(ti, tj)
 			if area <= tol*tol || area <= 1e-6*min(ti.area, tj.area) {
 				continue
 			}
-			k := key{min(ti.part, tj.part), max(ti.part, tj.part)}
-			h := byPair[k]
-			if h == nil {
-				h = &coplanarHit{a: k.a, b: k.b}
-				byPair[k] = h
+			if !sight.sees(ti.n, at, outline) {
+				continue
 			}
-			h.area += area
-			if area > h.largest {
-				h.largest, h.at = area, at
-			}
+			fn(ti, tj, area, at)
 		}
 	}
-	out := make([]coplanarHit, 0, len(byPair))
-	for _, h := range byPair {
-		out = append(out, *h)
+}
+
+// coplanarSight tells whether an overlap can be seen.
+type coplanarSight struct {
+	tris  []coplanarTri
+	tol   float64
+	bvh   *cadcore.TriBVH
+	floor float64
+	cands []int
+}
+
+// sees reports whether the overlap with the normal n, the middle at and the corners outline is in sight anywhere.
+func (s *coplanarSight) sees(n, at cadcore.Vec3, outline []cadcore.Vec3) bool {
+	if s.bvh == nil {
+		bt := make([]cadcore.BVHTri, len(s.tris))
+		s.floor = math.Inf(1)
+		for i := range s.tris {
+			t := &s.tris[i]
+			bb := cadcore.EmptyBBox()
+			for _, v := range t.v {
+				bb.Expand(v)
+			}
+			bt[i] = cadcore.BVHTri{V: t.v, Normal: t.n, Bounds: bb, Index: i}
+			s.floor = min(s.floor, bb.Min.Y)
+		}
+		s.bvh = cadcore.NewTriBVH(bt)
 	}
-	slices.SortFunc(out, func(x, y coplanarHit) int { return cmp.Or(cmp.Compare(x.a, y.a), cmp.Compare(x.b, y.b)) })
-	return out
+	if n.Y < -coplanarParallel && at.Y <= s.floor+s.tol {
+		return false // what the model stands on
+	}
+	if s.open(n, at) {
+		return true
+	}
+	for _, p := range outline {
+		if s.open(n, p.Add(at).Scale(.5)) {
+			return true
+		}
+	}
+	return false
+}
+
+// open reports whether p, on a surface with the normal n, is neither covered by a face that lies on it nor inside a solid.
+func (s *coplanarSight) open(n, p cadcore.Vec3) bool {
+	s.cands = s.bvh.QueryPoint(p, s.tol, s.cands[:0])
+	for _, i := range s.cands {
+		if t := &s.tris[i]; n.Dot(t.n) < -coplanarParallel && math.Abs(t.n.Dot(p)-t.d) <= s.tol && t.covers(p) {
+			return false
+		}
+	}
+	// Inside a solid every way out leads through the back of a face.
+	side := n.Cross(cadcore.Vec3{X: 1})
+	if side.Len() < .5 {
+		side = n.Cross(cadcore.Vec3{Z: 1})
+	}
+	side = side.Norm()
+	from := p.Add(n.Scale(2 * s.tol))
+	for _, dir := range [3]cadcore.Vec3{n, n.Add(side.Scale(.7)).Norm(), n.Add(side.Scale(-.6)).Add(n.Cross(side).Scale(.3)).Norm()} {
+		if h := s.bvh.Raycast(from, dir, 0, math.Inf(1)); !h.Hit || h.Normal.Dot(dir) <= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// covers reports whether p, in the plane of t, lies in t.
+func (t *coplanarTri) covers(p cadcore.Vec3) bool {
+	for e := range 3 {
+		a, b := t.v[e], t.v[(e+1)%3]
+		if b.Sub(a).Cross(p.Sub(a)).Dot(t.n) < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 const (
@@ -308,8 +394,8 @@ func withinPlane(v [3]cadcore.Vec3, n cadcore.Vec3, d, tol float64) bool {
 	return true
 }
 
-// planarOverlap returns the area where b, projected into a's plane, overlaps a, and the centre of that overlap in a's plane.
-func planarOverlap(a, b *coplanarTri) (float64, cadcore.Vec3) {
+// planarOverlap returns the area where b, projected into a's plane, overlaps a, and the centre and corners of that overlap in a's plane.
+func planarOverlap(a, b *coplanarTri) (float64, cadcore.Vec3, []cadcore.Vec3) {
 	u := a.v[1].Sub(a.v[0]).Norm()
 	w := a.n.Cross(u)
 	to2 := func(p cadcore.Vec3) [2]float64 {
@@ -337,7 +423,7 @@ func planarOverlap(a, b *coplanarTri) (float64, cadcore.Vec3) {
 		}
 		poly, next = next, poly
 		if len(poly) < 3 {
-			return 0, cadcore.Vec3{}
+			return 0, cadcore.Vec3{}, nil
 		}
 	}
 	var area2, cx, cy float64
@@ -350,8 +436,13 @@ func planarOverlap(a, b *coplanarTri) (float64, cadcore.Vec3) {
 	}
 	// b keeps its own winding, which is clockwise here when it faces away from a, so the signed area is negative; the centroid's sign cancels.
 	if area2 == 0 {
-		return 0, cadcore.Vec3{}
+		return 0, cadcore.Vec3{}, nil
 	}
 	cx, cy = cx/(3*area2), cy/(3*area2)
-	return math.Abs(area2) / 2, a.v[0].Add(u.Scale(cx)).Add(w.Scale(cy))
+	at := func(x, y float64) cadcore.Vec3 { return a.v[0].Add(u.Scale(x)).Add(w.Scale(y)) }
+	outline := make([]cadcore.Vec3, len(poly))
+	for k, p := range poly {
+		outline[k] = at(p[0], p[1])
+	}
+	return math.Abs(area2) / 2, at(cx, cy), outline
 }

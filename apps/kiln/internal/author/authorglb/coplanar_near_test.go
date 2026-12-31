@@ -43,7 +43,7 @@ func TestTrisNearOtherPartsKeepsEveryOverlap(t *testing.T) {
 			if a.part == b.part || !withinPlane(b.v, a.n, a.d, tol) || !withinPlane(a.v, b.n, b.d, tol) {
 				continue
 			}
-			got, _ := planarOverlap(a, b)
+			got, _, _ := planarOverlap(a, b)
 			if got <= tol*tol || got <= 1e-6*min(a.area, b.area) {
 				continue
 			}
