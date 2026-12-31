@@ -561,7 +561,6 @@ func TestMeshFaces(t *testing.T) {
 
 // mirroredOnPurpose are the meshes some faces of which show a texture mirrored, each with why that is right.
 var mirroredOnPurpose = map[string]string{
-	"rock":    "a few triangles of a boulder fold over under the smart projection, which is of the whole rock",
 	"vfx":     "U is the effect's life from its tail to its leading edge and V its width from the inside out, which a scrolling shader reads, and both sides are seen",
 	"weather": "the scrollUV rates it reports are along its U and V, and both sides of its sheets and cards are seen",
 }
