@@ -1092,7 +1092,7 @@ func bkstAddBookStand(bs *bkstBuilderSet, cx, y0, cz, yaw float64, colorIdx int)
 	// Tilted face-out hardcover book.
 	cover := bkstPickBookMat(&sub, colorIdx)
 	cover.AddOrientedBox([3]float64{0, 0.135, 0.010}, [3]float64{0.17, 0.245, 0.028}, -0.24, 0, 0)
-	sub.ceramicCream.AddOrientedBox([3]float64{0, 0.135, 0.006}, [3]float64{0.16, 0.232, 0.020}, -0.24, 0, 0)
+	sub.ceramicCream.AddOrientedBox([3]float64{0, 0.135, 0.007}, [3]float64{0.16, 0.232, 0.018}, -0.24, 0, 0)
 	// Decorative brass title plate on front cover.
 	sub.polishedBrass.AddOrientedBox([3]float64{0, 0.165, 0.023}, [3]float64{0.10, 0.045, 0.004}, -0.24, 0, 0)
 	bkstPlaceSubSet(bs, &sub, yaw, cx, y0, cz)

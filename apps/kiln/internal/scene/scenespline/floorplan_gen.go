@@ -59,6 +59,7 @@ const (
 const (
 	fpExteriorWall = 0.3
 	fpSlab         = 0.2
+	fpSlabInset    = 0.01
 	fpStairWidth   = 1.1
 	fpTread        = 0.28
 	fpRiser        = 0.18
@@ -1792,6 +1793,21 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 
 	// Floors, slabs and the roof: the slab a storey stands on belongs to it.
 	wings := p.wingRects()
+	// A slab ends just inside the facade, which hides its edge.
+	var skin []scenecore2.FpRect
+	for _, e := range p.edges {
+		b := p.edgeBand(e)
+		near, far := &b.Z0, &b.Z1
+		if !e.alongX {
+			near, far = &b.X0, &b.X1
+		}
+		if e.out > 0 {
+			*near = e.line - fpSlabInset
+		} else {
+			*far = e.line + fpSlabInset
+		}
+		skin = append(skin, b)
+	}
 	for level := 0; level <= norm.floors; level++ {
 		g := &groups[level]
 		y := float64(level) * fh
@@ -1799,9 +1815,11 @@ func (p *fpPlan) BuildParts() ([][]scenemodel.Part, FloorplanStats, error) {
 		if p.core != nil && level > 0 && level < norm.floors {
 			rects = fpRectsMinus(wings, []scenecore2.FpRect{p.core.well})
 		}
-		for _, r := range rects {
+		for _, r := range fpRectsMinus(rects, skin) {
 			g.ceiling.AddOpenBox(r.X0, r.X1, y-fpSlab, y, r.Z0, r.Z1, false, true)
-			if level == norm.floors {
+		}
+		if level == norm.floors {
+			for _, r := range rects {
 				g.slots.roof.AddFloorRect(r, y)
 			}
 		}
