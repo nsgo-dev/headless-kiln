@@ -397,7 +397,7 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	tone := clamp01(0.5 + 1.1*fine + 0.5*noise(scaled(q, 3.1), l.Seed+144))
 	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.37, 0.125, 0.030}, tone)
 	col = col.toward(RGB{0.045, 0.020, 0.013}, 0.65*thick*(1-tone))
-	bare := s.Color.times(1 + 0.14*fine - 0.25*step(-0.5, 0, m)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*step(-0.35, 0, m))
+	bare := s.Color.times(1+0.14*fine-0.25*step(-0.5, 0, m)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*step(-0.35, 0, m))
 	s.Color = bare.toward(col, rust)
 	s.Rough = lerp(s.Rough+0.15*fine+0.2*step(-0.4, 0, m), 0.95-0.08*tone, rust)
 	s.Metal = lerp(s.Metal, 0.05, rust)

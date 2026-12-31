@@ -360,16 +360,18 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 
 	// Decide which PBR maps bake onto the shared UV atlas.
 	keepsORM := sceneexportmesh.FormatKeepsORMMaps(format)
-	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && field.HasORMSettings()))
+	// A material's surface lives in the maps, so it bakes all of them that are not off.
+	looks := field.HasLooks()
+	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && (field.HasORMSettings() || looks)))
 	bakeAO := keepsORM && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
 	aoDarkenColors := (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
 
 	// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
 	bakeColors := false
 	switch {
-	case o.ColorTexture == "auto" && aoDarkenColors:
+	case o.ColorTexture == "auto" && (aoDarkenColors || looks && sculptKeepsNormalMaps(format)):
 		bakeColors = true
-	case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors):
+	case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors || looks):
 		bakeColors = true
 	case colorTexSize > 0:
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
@@ -382,7 +384,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		})
 	}
 	// The normal map bakes with an explicit size, or by default when a detail layer exists only for it.
-	bakeNormals := sculptKeepsNormalMaps(format) && (normalMapSize > 0 || (o.NormalMap == "auto" && field.HasNormalLayers()))
+	bakeNormals := sculptKeepsNormalMaps(format) && (normalMapSize > 0 || (o.NormalMap == "auto" && (field.HasNormalLayers() || looks)))
 	if bakeNormals {
 		scenevetclinic.SculptDetailBaked(doc.Diagnostics)
 	}
@@ -400,7 +402,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		bakeSize, bakeMax = explicitSize, explicitSize
 	case bakeNormals:
 		bakeSize, bakeMax = 1024, 2048
-		minDensity = field.NormalLayerDensity()
+		minDensity = max(field.NormalLayerDensity(), field.LookDensity())
 	default:
 		bakeSize, bakeMax = 512, 2048
 	}
@@ -449,7 +451,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptPaintDiagnostics(inPath, raw, paint)...)
 	doc.VertexColors = paint.VertexColors
 	// One bake makes every map it can, since each texel's place on the detailed surface and its blend of the materials serve them all.
-	modulateBase := bakeColors && (bakeAO || bakeORM)
+	modulateBase := bakeColors && (bakeAO || bakeORM || looks)
 	if bakeColors && !modulateBase {
 		ct, err := scenetoyshop.BakeSculptColorsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
 		if err != nil {
@@ -459,7 +461,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		doc.VertexColors = false
 	}
 	var nm scenesculpt.SculptNormalMap
-	if bakeAO || bakeORM || bakeNormals {
+	if bakeAO || bakeORM || bakeNormals || modulateBase {
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
 			BakeAO:            bakeAO,
