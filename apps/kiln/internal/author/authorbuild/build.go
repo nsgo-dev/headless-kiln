@@ -349,6 +349,7 @@ func SynthesizeCADTexture(maxSize int) cadcompile.TextureSynthesizer {
 			BumpStrength: spec.Bump,
 			EdgeWear:     spec.EdgeWear,
 			CreviceGrime: spec.CreviceGrime,
+			OwnRelief:    spec.EdgeWear != nil || spec.CreviceGrime != nil,
 		}
 		if spec.Roughness != nil {
 			r := *spec.Roughness

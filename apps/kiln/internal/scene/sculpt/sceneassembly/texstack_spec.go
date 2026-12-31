@@ -75,7 +75,7 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"TextureWear.metallic":            {Doc: "file's"},
 			"TextureWear.chip":                {Doc: "recessed chips"},
 			"TextureGrime":                    {Doc: "Hollows of -ao and -curvature inputs."},
-			"TextureLayer":                    {Doc: "Its field (0..1 from pattern, then levels, mapRange, math, pow, steps, invert) paints the channels it sets with coverage opacity*mask."},
+			"TextureLayer":                    {Doc: "Its field (0..1 from pattern, then levels, mapRange, math, pow, steps, invert) paints the channels it sets with coverage opacity*mask; a single value covers opacity*mask*field, so fbm, near 0.5, half fills the mask and solid fills it."},
 			"TextureLayer.name":               {Doc: "for of, mask, warp, mathWith and tone"},
 			"TextureLayer.pattern":            {Required: true},
 			"TextureLayer.seed":               {Default: "0", Doc: "added to the file's"},
@@ -123,6 +123,7 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 		{Name: "diagonal_gradient", Params: []formspec.Param{formspec.P("period", "1")}},
 		{Name: "scratches", Params: []formspec.Param{formspec.P("period", "4"), formspec.P("count", "3"), formspec.P("length", "0.8"), formspec.P("width", "0.02"), formspec.P("angle", "0"), formspec.Param{Name: "jitter", Default: "1", Doc: "half-turns"}}},
 		{Name: "weave", Params: []formspec.Param{formspec.P("period", "32"), outputs(PatWeave, "height")}},
+		{Name: "solid", Doc: "1 everywhere: one value fills the layer's mask"},
 		{Name: "sum", Params: []formspec.Param{formspec.PReq("of"), formspec.P("weights", "1s"), formspec.P("bias", "0")}, Doc: "bias+weights.of"},
 		{Name: "product", Params: []formspec.Param{formspec.PReq("of")}},
 	}

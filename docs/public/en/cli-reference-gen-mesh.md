@@ -28,6 +28,7 @@ kiln gen mesh abacus [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle bead and prop placement variation |
 | `-stand` |  | mount the abacus on an angled desk display easel or plinth |
 | `-style style` | `suanpan` | abacus style: suanpan, soroban, school, russian, roman, or merchant |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-value number` | `12345` | deterministic non-negative number displayed by bead positions |
 
 ## kiln gen mesh airboat
@@ -49,6 +50,7 @@ kiln gen mesh airboat [flags]
 | `-rudders angle` |  | twin air-rudder steering angle in degrees (-30..30) |
 | `-seed seed` | `1` | deterministic PRNG seed for propeller phase and deck variation |
 | `-style style` | `swamp` | airboat style: swamp, rescue, or tour |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.5` | hull beam width in meters (1.4..6.0) |
 
 ## kiln gen mesh airconditioner
@@ -70,6 +72,7 @@ kiln gen mesh airconditioner [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fan angle and detail variation |
 | `-style style` | `split` | air-conditioner style: split, rooftop, or window |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width in meters (0 = style default) |
 
 ## kiln gen mesh airfield
@@ -95,6 +98,7 @@ kiln gen mesh airfield [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle environment variation |
 | `-segments segments` | `16` | radial segments for cylindrical and domed geometry (8..48) |
 | `-style style` | `modern` | airfield style: modern, ww2, desert, carrier, or bush |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-color color` | `#9aa0a8` | ATC tower and structure color in #RRGGBB hex |
 | `-tower-height height` | `9.5` | control tower or main mast height in meters (> 0) |
 | `-windsock` | `true` | include windsock mast and segmented fabric cone |
@@ -118,6 +122,7 @@ kiln gen mesh airhockey [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for striker, puck, and score variation |
 | `-strikers int` | `2` | number of mallets/strikers on the rink (2 or 4) |
 | `-style style` | `arcade` | table style: arcade, neon, home, fourplayer, retro, or mini |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` |  | material color theme: classic, neon, retro, or ice (default depends on style) |
 
 ## kiln gen mesh airlock
@@ -144,6 +149,7 @@ kiln gen mesh airlock [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); starship, dogged-bulkhead, bunker take -width, -depth and -height |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bolt, and breach variation |
 | `-style style` | `bulkhead` | airlock style: bulkhead, iris, chamber, vault, submarine, breached, or one of starship, dogged-bulkhead, bunker, the pressurized starship airlock, submarine wheel-dogged bulkhead and bunker blast vault door sized by -width, -depth and -height |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | overall assembly width along X in meters with starship, dogged-bulkhead, bunker (> 0) |
 
 ## kiln gen mesh airship
@@ -165,6 +171,7 @@ kiln gen mesh airship [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `zeppelin` | airship style: zeppelin, skygalleon, balloon, blimp, carrier; kiln gen mesh zeppelin is the full version of zeppelin, kiln gen mesh hotairballoon of balloon and kiln gen mesh blimp of blimp |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` | `#c89a3e` | brass trim, stripes and accent sRGB #RRGGBB colour |
 
 ## kiln gen mesh airshipdock
@@ -186,6 +193,7 @@ kiln gen mesh airshipdock [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and wind variation |
 | `-style style` | `steampunk` | airship dock style: steampunk, fantasy, or dieselpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall dock base or pier width in meters (0 uses style default) |
 
 ## kiln gen mesh alchemystand
@@ -205,6 +213,7 @@ kiln gen mesh alchemystand [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for flask placement, liquid levels, and prop variation |
 | `-style style` | `workbench` | alchemy stand style: workbench, distiller, or apothecary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.6` | stand width in meters (0.6..4.0) |
 
 ## kiln gen mesh alchemyvat
@@ -226,6 +235,7 @@ kiln gen mesh alchemyvat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubble positions and detail variation |
 | `-style style` | `alchemist` | vat style: alchemist, biotank, or arcane; kiln gen mesh stasis is the full version of biotank |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall vat width in meters (0 = style default) |
 
 ## kiln gen mesh altar
@@ -253,6 +263,7 @@ kiln gen mesh altar [flags]
 | `-steps` | `true` | add a stepped stone dais base underneath the altar |
 | `-stone-color color` | `#8A867E` | primary carved stone hex color (#RRGGBB) |
 | `-style style` | `temple` | altar preset style: temple, runic, enchant, shrine, gothic, one of druid, cathedral, obsidian, the druid standing-stone, gothic marble cathedral and obsidian ritual altars, or one of arcane-enchanting, druidic-table, obsidian-shrine, the arcane enchanting, druidic standing-stone table and obsidian shrine rune altars with pillars |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `1.8` | overall altar width in metres (the style default when unset with druid, cathedral, obsidian, arcane-enchanting, druidic-table, obsidian-shrine) |
 
 ## kiln gen mesh ambulance
@@ -280,6 +291,7 @@ kiln gen mesh ambulance [flags]
 | `-segments segments` | `20` | radial segments for wheels, beacons, and thrusters (8..64) |
 | `-stripe-color color` |  | accent stripe or panel PBR base color in #RRGGBB hex |
 | `-style style` | `box` | ambulance style: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | rubber tire and underbody PBR base color in #RRGGBB hex |
 | `-wheel-radius radius` | `0.44` | wheel or thruster radius in meters (> 0) |
 | `-width width` | `2.4` | overall vehicle width in meters (> 0) |
@@ -306,6 +318,7 @@ kiln gen mesh ammobox [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style can, crate, open, belted, scifi, or stack |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-style style` | `can` | ammo box style: can, crate, open, belted, scifi, or stack; or wood-crate, tactical-case or scifi-crate |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | crate body width in meters (0 uses style default); for -style wood-crate, tactical-case or scifi-crate |
 
 ## kiln gen mesh anchor
@@ -329,6 +342,7 @@ kiln gen mesh anchor [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for chain drape and weathering detail |
 | `-stock` | `true` | include wooden/iron cross-stock bar |
 | `-style style` | `admiralty` | anchor style: admiralty, stockless, grapnel, shipwreck, monument, danforth, or one of oak-stock-admiralty, naval-stockless, four-fluke-grapnel, the stocked iron-and-oak admiralty, the stockless naval cruiser anchor and the heavy four-fluke grapnel, sized by -height, -width and -depth |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wear wear` | `0.25` | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
 | `-width meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target width in meters (0 uses style default) |
 
@@ -352,6 +366,7 @@ kiln gen mesh antenna [flags]
 | `-o file` |  | output GLB file (required) |
 | `-panel-color color` |  | panel/radome material base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `yagi` | antenna style: yagi, cell, military, broadcast, or scifi; kiln gen mesh radiotower is the full version of cell and broadcast |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh anvil
 
@@ -376,6 +391,7 @@ kiln gen mesh anvil [flags]
 | `-seed seed` | `1` | deterministic RNG seed for subtle organic variation |
 | `-stand` |  | mount the anvil on a banded wooden tree-stump stand block |
 | `-style style` | `london` | anvil style: london, continental, dwarven, stump, stake, or one of blacksmith, runic-plinth, camp, the London-pattern oak-stump, dwarven runic stone-plinth and camp field anvil stations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tools` | `true` | include cross-peen hammer, iron tongs and forged steel billet on the anvil face with blacksmith, runic-plinth, camp |
 | `-wood-color #rrggbb` | `#6b472a` | timber stump and hammer handle sRGB #rrggbb colour |
 
@@ -403,6 +419,7 @@ kiln gen mesh apothecary [flags]
 | `-segments segments` | `16` | radial segments for flasks, domes, and curved props (8..48) |
 | `-stories stories` | `2` | number of stories (1..4) |
 | `-style style` | `medieval` | apothecary style: medieval, victorian, witch, herbalist, or alchemist |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vials vials` | `8` | number of display potion vials (0..24) |
 | `-wall-color color` | `#d4c8b2` | stone, plaster, or masonry wall color in #RRGGBB hex |
 | `-width width` | `6.4` | building width in meters (> 0) |
@@ -430,6 +447,7 @@ kiln gen mesh aqueduct [flags]
 | `-segments segments` | `16` | arch and pipe curve segments (6..48) |
 | `-stone-color color` |  | main masonry, timber, or steel color in #RRGGBB hex (defaults to style palette) |
 | `-style style` | `roman` | aqueduct style: roman, ruined, flume, industrial, or arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `2` | number of arcade or bracing tiers (1..3) |
 | `-trim-color color` |  | voussoir, cornice, catwalk, or bronze trim color in #RRGGBB hex (defaults to style palette) |
 | `-water-color color` |  | flowing water or mana stream color in #RRGGBB hex (defaults to style palette) |
@@ -459,6 +477,7 @@ kiln gen mesh arcade [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle proportion and control variation |
 | `-stool` | `true` | include matching cushioned arcade stool(s) with -style astro-candy |
 | `-style style` | `upright` | arcade style: upright, candy, cocktail, pinball, racing, one of woodgrain-upright, candy-cab, cyber, the woodgrain T-molding upright, sit-down candy cab and cyberpunk neon pod sized by -width, -depth and -height, or one of classic-upright, astro-candy, racer-pod, the classic marquee upright, Astro City candy cabinet with -stool and sit-down racing simulator pod; kiln gen mesh pinball is the full version of pinball |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#1a1d24` | bezel, deck, and trim color in #RRGGBB hex |
 | `-width width` |  | cabinet width along X in meters with woodgrain-upright, candy-cab, cyber (0.45..1.60) or classic-upright, astro-candy, racer-pod (0.40..2.60); 0 uses style default |
 
@@ -482,6 +501,7 @@ kiln gen mesh arch [flags]
 | `-segments segments` | `12` | curve segments along the arch ring (4..48); for -style roman, gothic, torii, ruin, or scifi |
 | `-span span` | `3` | clear inner opening span between piers in meters (> 0); for -style roman, gothic, torii, ruin, or scifi |
 | `-style style` | `roman` | archway style: roman, gothic, torii, ruin, or scifi; or triumphal, gothic-gate or canyon; kiln gen mesh torii is the full version of torii |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | optional trim/keystone/glow color override in #RRGGBB hex; for -style roman, gothic, torii, ruin, or scifi |
 | `-width width` | `5.6` | overall arch width in meters (1.5..40); for -style triumphal, gothic-gate or canyon |
 
@@ -504,6 +524,7 @@ kiln gen mesh archery [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for arrow dispersion and wood variation |
 | `-style style` | `medieval` | archery style: medieval, olympic, range, kyudo, quiver, or strawbale |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` |  | material theme: medieval, olympic, woodland, or kyudo (empty uses style default) |
 
 ## kiln gen mesh arena
@@ -526,6 +547,7 @@ kiln gen mesh arena [flags]
 | `-radius metres` | `10` | inner combat floor radius in metres (> 0) |
 | `-seed seed` |  | deterministic RNG seed for bossring pillar breakage |
 | `-style style` | `colosseum` | arena style: colosseum, bossring, tournament, pit, or scifi; kiln gen kit arena makes arenas ready to play in, with spawn sockets, cover and an optional lit scene; kiln gen mesh colosseum is the full version of colosseum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers int` | `5` | number of stepped spectator seating rows (2..10) |
 | `-wall-color #RRGGBB` |  | optional bleachers/wall sRGB #RRGGBB colour override |
 
@@ -547,6 +569,7 @@ kiln gen mesh armchair [flags]
 | `-ottoman` | `true` | include matching footstool ottoman positioned in front of the armchair |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion loft and tuft variation |
 | `-style style` | `wingback` | armchair style: wingback, lounge, or castle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.9` | armchair overall width in meters (> 0) |
 
 ## kiln gen mesh armor
@@ -568,6 +591,7 @@ kiln gen mesh armor [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the armor piece |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wind-colors` |  | with -piece cape, write the cloth-pin weights kiln clothsim -pin vcolor reads into COLOR\_0 (R, G and B, 0 at the shoulders to 1 at the hem), which viewers multiply into the base color |
 
 ## kiln gen mesh armoredcar
@@ -588,6 +612,7 @@ kiln gen mesh armoredcar [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
 | `-style style` | `recon` | armored car style: recon, scout, or swat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-turret angle` |  | roof turret yaw angle in degrees (-180..180) |
 | `-width width` | `2.7` | overall vehicle width in meters (> 0) |
 
@@ -609,6 +634,7 @@ kiln gen mesh armorstand [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle trim and strap variation |
 | `-style style` | `knight` | armor stand style: knight, samurai, or viking |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-weapon` | `true` | include mounted display weapon (longsword, katana, or bearded axe) |
 | `-width metres` | `0.78` | overall stand width in metres (0.25..4.0) |
 
@@ -631,6 +657,7 @@ kiln gen mesh armoryrack [flags]
 | `-shields` | `true` | include shields, helmets, or secondary armor gear on the rack |
 | `-slots slots` | `5` | number of weapon display slots (3..8) |
 | `-style style` | `medieval` | armory rack style: medieval, armorstand, tactical, samurai, wall, or scifi; kiln gen mesh armorstand is the full version of armorstand and kiln gen mesh weaponlocker of tactical |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh astrolabe
 
@@ -652,6 +679,7 @@ kiln gen mesh astrolabe [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed for star pointers and ring orientations |
 | `-style style` | `planispheric` | astrolabe style: planispheric, mariner, spherical, arcane, pedestal, or monument |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh atm
 
@@ -675,6 +703,7 @@ kiln gen mesh atm [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); lobby, wall, crypto-terminal take -width, -depth and -height |
 | `-seed seed` | `1` | deterministic PRNG seed for heist debris, wires, and subtle detail variation |
 | `-style style` | `bank` | ATM style: bank, store, walkup, cyber, heist, driveup, or one of lobby, wall, crypto-terminal, the freestanding bank lobby kiosk with privacy hood, recessed wall-mount street cash dispenser and cyberpunk neon crypto terminal sized by -width, -depth and -height |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width along X in meters with lobby, wall, crypto-terminal (0 = style default; 0.40..4.00) |
 
 ## kiln gen mesh axe
@@ -697,6 +726,7 @@ kiln gen mesh axe [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` |  | deterministic variation seed |
 | `-style style` | `battleaxe` | axe style: battleaxe, greataxe, hatchet, halberd, or scifi; kiln gen mesh halberd is the full version of halberd |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh backhoe
 
@@ -717,6 +747,7 @@ kiln gen mesh backhoe [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for backhoe swing, hydraulic hose, and wheel hub variation |
 | `-style style` | `standard` | backhoe style: standard, compact, or heavy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.4` | overall machine width in metres (> 0) |
 
 ## kiln gen mesh backpack
@@ -738,6 +769,7 @@ kiln gen mesh backpack [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic prop variation |
 | `-style style` | `tactical` | backpack style: tactical, adventurer, hiking, school, scifi, or courier |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bakery
 
@@ -765,6 +797,7 @@ kiln gen mesh bakery [flags]
 | `-segments segments` | `16` | radial and curve tessellation segments (6..48) |
 | `-style style` | `parisian` | bakery style: parisian, medieval, victorian, pizzeria, or modern |
 | `-tables tables` | `2` | number of outdoor sidewalk bistro tables (0..6) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | masonry/stucco wall color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `6.4` | building frontage width in meters (> 0) |
 
@@ -787,6 +820,7 @@ kiln gen mesh balcony [flags]
 | `-rail-color color` | `#26282b` | railing material color in #RRGGBB hex |
 | `-rail-height height` | `1.05` | railing height above deck floor in meters (> 0) |
 | `-style style` | `iron` | balcony style: iron, stone, modern, fireescape, or medieval |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | balcony width in meters (> 0) |
 
 ## kiln gen mesh ballista
@@ -810,6 +844,7 @@ kiln gen mesh ballista [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-span wingspan` | `2` | bow-arm tip-to-tip wingspan in metres (in \[0.4, 20\]) |
 | `-style style` | `siege` | ballista style: siege, scorpion, rampart, harpoon, or elven |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color #RRGGBB` | `#6b4423` | sRGB #RRGGBB colour for timber frame components |
 
 ## kiln gen mesh ballooncart
@@ -831,6 +866,7 @@ kiln gen mesh ballooncart [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for balloon placement and tilt |
 | `-style style` | `carnival` | cart style: carnival, park, or festival |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.4` | cart width in meters (0.5 to 4.0) |
 
 ## kiln gen mesh bamboofence
@@ -853,6 +889,7 @@ kiln gen mesh bamboofence [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for culm node and height variation |
 | `-style style` | `kenninji` | bamboo fence style: kenninji, yotsume, gate, palisade, corner, or roof |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bandsaw
 
@@ -874,6 +911,7 @@ kiln gen mesh bandsaw [flags]
 | `-open fraction` |  | hinged wheel-cover door open fraction in \[0, 1\] revealing spoked wheels and toothed blade |
 | `-seed seed` | `1` | deterministic PRNG seed for detail and fence/vise positioning variation |
 | `-style style` | `woodshop` | bandsaw style: woodshop, metal, or sawmill; kiln gen mesh sawmill makes the whole mill |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall bandsaw width in metres (0 uses style default; range \[0.4, 3.5\]) |
 
 ## kiln gen mesh bandstand
@@ -896,6 +934,7 @@ kiln gen mesh bandstand [flags]
 | `-sides sides` | `8` | number of polygon sides for victorian or seaside pavilion (6..12) |
 | `-steps steps` | `4` | number of front entry steps (2..8) |
 | `-style style` | `victorian` | bandstand style: victorian, shell, or seaside; kiln gen mesh gazebo makes plain garden pavilions |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `8` | overall bandstand width in meters (> 0) |
 
 ## kiln gen mesh bank
@@ -923,6 +962,7 @@ kiln gen mesh bank [flags]
 | `-steps steps` | `5` | entry stair steps (1..12; uses style default when unset) |
 | `-stone-color color` |  | stone/brick/concrete structure color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `classical` | bank style: classical, frontier, artdeco, vault, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vault-open fraction` |  | vault door swing fraction in \[0, 1\] (0=closed, 1=open) |
 | `-width width` | `16` | overall building width in meters (> 0; uses style default when unset) |
 
@@ -951,6 +991,7 @@ kiln gen mesh banquet [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and cloth variation |
 | `-settings` | `true` | include table place settings, plates, goblets/tankards, platters, and centerpiece candelabra; for -style medieval, victorian or tavern-benches |
 | `-style style` | `royal` | banquet style: royal, viking, tavern, gothic, outdoor, or round; or medieval, victorian or tavern-benches |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | tabletop width in meters (0 uses style default); for -style medieval, victorian or tavern-benches |
 
 ## kiln gen mesh barbell
@@ -974,6 +1015,7 @@ kiln gen mesh barbell [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle placement variation |
 | `-style style` | `olympic` | gym prop style: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh barn
 
@@ -994,6 +1036,7 @@ kiln gen mesh barn [flags]
 | `-seed seed` | `1` | deterministic seed for subtle architectural variation |
 | `-silo` |  | attach a side cylindrical grain silo next to a gambrel barn |
 | `-style style` | `gambrel` | building style: gambrel, silo, stable, shed, or granary; kiln gen mesh silo is the full version of silo, kiln gen mesh stable of stable and kiln gen mesh granary of granary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional trim/timber sRGB #RRGGBB material colour override |
 | `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
@@ -1021,6 +1064,7 @@ kiln gen mesh barrel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for stave/dent variation |
 | `-segments segments` | `20` | radial segments (6..128) |
 | `-style style` | `wooden` | barrel style: wooden, oildrum, explosive, keg, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh barricade
 
@@ -1047,6 +1091,7 @@ kiln gen mesh barricade [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic bag/stake jitter |
 | `-struts` | `true` | include deployable rear stabilizing struts / outriggers; for -style t-wall, sandbag-post or riot-shield |
 | `-style style` | `sandbag` | barricade style: sandbag, jersey, spikes, sawhorse, or scifi; or t-wall, sandbag-post or riot-shield; kiln gen mesh roadbarrier is the full version of sawhorse and kiln gen mesh spikewall of spikes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-toprail string` |  | top rail attachment: wire, chevron, or none (default: style default); for -style t-wall, sandbag-post or riot-shield |
 | `-viewport` | `true` | include recessed firing slit / viewing viewport embrasure; for -style t-wall, sandbag-post or riot-shield |
 
@@ -1071,6 +1116,7 @@ kiln gen mesh baseball [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
 | `-style style` | `backstop` | baseball prop style: backstop, dugout, battingcage, mound, batrack, stadium, or park-dugout, the galvanized chain-link community park softball dugout with a corrugated roof; kiln gen mesh dugout is the full version of dugout |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall prop width in meters (> 0; 2.4..18, default 6, with -style park-dugout) |
 
 ## kiln gen mesh basketball
@@ -1104,6 +1150,7 @@ kiln gen mesh basketball [flags]
 | `-segments segments` | `20` | radial mesh segments for poles, rims, and basketballs (8..48); for -style arena, streetball, driveway, court, or arcade |
 | `-shot-clock` | `true` | include glowing LED 24-second shot clock or arcade scoreboard; for -style arena, streetball, driveway, court, or arcade |
 | `-style style` | `arena` | basketball prop style: arena, streetball, driveway, court, or arcade; or street-hoop, arena-hoop, driveway-hoop, padded-arena, slatted-street or yard; the last six take -width, the backboard's, -depth and -lit instead of the color, backboard, rim, shot-clock and segments flags |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.83` | backboard reference width in meters (> 0); for -style street-hoop, arena-hoop or driveway-hoop and -style padded-arena, slatted-street or yard; for -style padded-arena, slatted-street or yard: backboard width in meters (0 uses style default), default 0 |
 
 ## kiln gen mesh bathtub
@@ -1124,6 +1171,7 @@ kiln gen mesh bathtub [flags]
 | `-metal-color color` |  | faucet, feet, hoops, and drain metal color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `clawfoot` | bathtub style: clawfoot, hinoki, modern, wooden, or roman |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tub-color color` |  | tub body base color in #RRGGBB hex (empty uses style default) |
 | `-water` |  | fill the tub interior with a glossy translucent bathwater surface |
 | `-water-color color` |  | bathwater surface color in #RRGGBB hex (empty uses style default) |
@@ -1147,6 +1195,7 @@ kiln gen mesh batteringram [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for timber wear, bolts, and ember variation |
 | `-style style` | `covered` | battering ram style: covered, open, or war |
 | `-swing degrees` |  | ram beam swing degrees \[-25, 25\] (negative pullback, positive strike) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.4` | overall carriage width in meters \[1.0, 12.0\] |
 
 ## kiln gen mesh bazaar
@@ -1173,6 +1222,7 @@ kiln gen mesh bazaar [flags]
 | `-segments segments` | `12` | arch, curve, and cylindrical segments (6..32) |
 | `-stalls bays` | `4` | number of merchant stall bays per side (1..12) |
 | `-style style` | `souk` | bazaar style: souk, medieval, nightmarket, moroccan, or cyberpunk; kiln gen kit stall and kiln gen kit bazaar make separate stalls and props |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | wall/paving base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `6.4` | overall bazaar width in meters (> 0) |
 | `-wood-color color` |  | timber/crate base color in #RRGGBB hex (empty uses style default) |
@@ -1198,6 +1248,7 @@ kiln gen mesh beacon [flags]
 | `-radius radius` | `0.75` | base footprint radius in meters (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-style style` | `scifi` | beacon style: scifi, radio, buoy, pylon, or signal; kiln gen mesh radiotower is the full version of radio, kiln gen mesh buoy of buoy, kiln gen mesh bonfire of signal and kiln gen mesh pylonscifi of pylon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | secondary frame/trim color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh bed
@@ -1221,6 +1272,7 @@ kiln gen mesh bed [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion variation |
 | `-sheet-color color` |  | sheet and pillow material color in #RRGGBB hex (empty uses the style's own color) |
 | `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi; kiln gen mesh bunkbed and kiln gen mesh canopybed are the full versions of bunk and canopy; kiln gen mesh sleepingbag is the full version of bedroll |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.1` | bed width in meters (0.4..8.0) |
 
 ## kiln gen mesh beehive
@@ -1249,6 +1301,7 @@ kiln gen mesh beehive [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-style style` | `langstroth` | beehive style: langstroth, skep, wild, log, or hotel; or tiered-langstroth, sheltered-skep, topbar, apiary, skep-shelter or harvest |
 | `-supers boxes` | `2` | number of stacked hive super boxes (1..5); for -style apiary, skep-shelter or harvest |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers boxes` | `3` | number of stacked brood and honey super boxes on langstroth (2..4); for -style tiered-langstroth, sheltered-skep or topbar |
 | `-width width` |  | optional target overall width in meters (0 uses style default, otherwise 0.15..10); for -style tiered-langstroth, sheltered-skep or topbar and -style apiary, skep-shelter or harvest; for -style apiary, skep-shelter or harvest: assembly width in meters (> 0), default 1.6 |
 
@@ -1272,6 +1325,7 @@ kiln gen mesh beerbarrel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
 | `-segments segments` | `24` | radial segments for barrel staves and hoops (12..48) |
 | `-style style` | `keg` | barrel composition style: keg, rack, or cluster |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.3..6.0) |
 
 ## kiln gen mesh beertap
@@ -1294,6 +1348,7 @@ kiln gen mesh beertap [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for handle profiles, foam variation, and pint placement |
 | `-style style` | `tbar` | beer tap style: tbar, bridge, kegerator, cask, tavern, or cyber |
 | `-taps faucets` | `4` | number of draft faucets (2..6) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bell
 
@@ -1316,6 +1371,7 @@ kiln gen mesh bell [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for patina, timber, and detail variation; for -style bonsho-pavilion, belfry or ship-stand |
 | `-style style` | `church` | bell prop style: church, temple, ship, handbell, or desk; or bonsho-pavilion, belfry or ship-stand |
 | `-swing angle` |  | bell swing tilt angle in degrees (-45 to 45); for -style bonsho-pavilion, belfry or ship-stand: bell or striker swing degrees in \[-25, 25\] |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.4` | stand width along X in metres (> 0); for -style bonsho-pavilion, belfry or ship-stand |
 | `-wood-color color` | `#5c3d24` | timber yoke, frame, and handle base color in #RRGGBB hex; for -style church, temple, ship, handbell, or desk |
 
@@ -1338,6 +1394,7 @@ kiln gen mesh belltower [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and weathering variation |
 | `-spire` | `true` | include tall spire, cupola, or cross finial |
 | `-style style` | `gothic` | bell tower style: gothic, mission, japanese, campanile, orthodox, ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bench
 
@@ -1363,6 +1420,7 @@ kiln gen mesh bench [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic plank and stone variation |
 | `-slats slats` | `4` | number of wooden slats on seat and backrest (1..12); for -style park-street, plaza or transit: number of contoured seat and backrest slats per zone (3..9), default 5 |
 | `-style style` | `park` | bench style: park, tavern, stone, picnic, or modern; or park-street, plaza or transit; kiln gen mesh picnic is the full version of picnic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color color` |  | seat/plank base color in #RRGGBB hex (empty uses style default); for -style park, tavern, stone, picnic, or modern |
 
 ## kiln gen mesh bike
@@ -1384,6 +1442,7 @@ kiln gen mesh bike [flags]
 | `-lit` | `true` | illuminate headlight, taillight, and lightcycle neon wheel rims |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `bicycle` | vehicle style: bicycle, sport, chopper, scooter, or lightcycle; kiln gen mesh scooter is the full version of scooter; kiln gen mesh cyberbike is the full version of lightcycle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#cfd5dc` | chrome rim, fork, and exhaust color in #RRGGBB hex |
 
 ## kiln gen mesh billboard
@@ -1411,6 +1470,7 @@ kiln gen mesh billboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for clump layout |
 | `-spread radius` | `0.35` | scatter radius in meters for clump layout (>= 0) |
 | `-subdiv-y subdivisions` | `1` | vertical quad subdivisions (1..8) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1` | card width in meters (> 0) |
 | `-wind-colors` |  | write COLOR\_0 root-to-tip wind-sway gradient (0 at root to 1 at tips), which viewers multiply into the base color |
 
@@ -1433,6 +1493,7 @@ kiln gen mesh billboardprop [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and display variation |
 | `-style style` | `highway` | billboard style: highway, rooftop, or cyber; kiln gen mesh billboard makes crossed foliage cards |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | display face width in meters (> 0, \<= 100; defaults by style if omitted) |
 
 ## kiln gen mesh biolab
@@ -1454,6 +1515,7 @@ kiln gen mesh biolab [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for specimen and detail variation |
 | `-style style` | `bench` | biolab station style: bench, chamber, or sequencer; kiln gen mesh stasis is the full version of chamber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vials vials` | `6` | number of specimen vials or reagent canisters (0..12) |
 | `-width width` |  | overall station width in meters (0 uses style default) |
 
@@ -1475,6 +1537,7 @@ kiln gen mesh biplane [flags]
 | `-prop degrees` | `22` | propeller rotation degrees |
 | `-seed seed` | `1` | deterministic PRNG seed for livery and detail variation |
 | `-style style` | `fighter` | biplane style: fighter, stunt, or duster |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | wingspan width in meters (0 = style default, or 4.0..18.0) |
 
 ## kiln gen mesh birdbath
@@ -1494,6 +1557,7 @@ kiln gen mesh birdbath [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-style style` | `classical` | birdbath style: classical, bronze, or tiered |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-water` | `true` | include translucent rippled water disc in the basin |
 | `-width width` | `0.62` | overall basin width in meters (0.20..3.00) |
 
@@ -1516,6 +1580,7 @@ kiln gen mesh birdcage [flags]
 | `-radius radius` |  | cage radius in meters (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
 | `-style style` | `victorian` | birdcage style: victorian, bamboo, or aviary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh birdhouse
 
@@ -1537,6 +1602,7 @@ kiln gen mesh birdhouse [flags]
 | `-roof-color color` |  | roof/cap/trim base color in #RRGGBB hex (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
 | `-style style` | `cottage` | birdhouse style: cottage, dovecote, feeder, birdbath, or gourd; kiln gen mesh birdbath is the full version of birdbath; kiln gen mesh dovecote is the full version of dovecote |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh blacksmithforge
 
@@ -1558,6 +1624,7 @@ kiln gen mesh blacksmithforge [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal bed, firewood, and stone variation |
 | `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, field, one of stone-arch, vaulted-smelter, portable, the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of village, armorer, subterranean, the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack; kiln gen mesh smith makes the workshop building |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
 | `-width width` | `2.2` | hearth body width in meters (0.9..6.0; 0.6..6.0 and default 1.8 with stone-arch, vaulted-smelter, portable; > 0 and default 3.2 with village, armorer, subterranean) |
 
@@ -1582,6 +1649,7 @@ kiln gen mesh bleachers [flags]
 | `-rows rows` | `5` | number of seating rows (3..12) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `aluminum` | bleacher style: aluminum, grandstand, gym, bucket, wood, or pressbox |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh blimp
 
@@ -1609,6 +1677,7 @@ kiln gen mesh blimp [flags]
 | `-segments segments` | `24` | radial envelope segments (8..64) |
 | `-stripe-color color` |  | livery stripe and tail fin color in #RRGGBB hex (default per style) |
 | `-style style` | `stadium` | blimp style: stadium, patrol, barrage, tour, or survey |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh boat
 
@@ -1632,6 +1701,7 @@ kiln gen mesh boat [flags]
 | `-sail-color #RRGGBB` | `#E8DFC8` | sRGB #RRGGBB sail cloth and rope lashing colour |
 | `-seed seed` | `1` | deterministic seed for organic plank and log variation |
 | `-style string` | `rowboat` | watercraft style: rowboat, canoe, longboat, raft, skiff, or one of dinghy, river-skiff, shallop, the clinker harbor dinghy, the flat-bottomed river skiff and the swan-prow fantasy shallop with paired oars, where -beam and -length take 0.2..50 and default to the style's size; kiln gen mesh canoe is the full version of canoe and kiln gen mesh raft of raft; kiln gen mesh longship is the full version of longboat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` | `#4A2E1B` | sRGB #RRGGBB gunwale, rib, and trim colour |
 
 ## kiln gen mesh boathouse
@@ -1653,6 +1723,7 @@ kiln gen mesh boathouse [flags]
 | `-piling-height metres` | `1.6` | dock piling height from Y=0 to deck level in metres in \[0.5, 4.5\] |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, shingle, and prop variation |
 | `-style style` | `lakeside` | boathouse style: lakeside, nordic, or harbor |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `6` | boathouse shed width along X in metres in \[3.5, 16.0\] |
 
 ## kiln gen mesh boattrailer
@@ -1674,6 +1745,7 @@ kiln gen mesh boattrailer [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for minor hardware pose variation |
 | `-spare` |  | include tongue-mounted spare wheel and bracket (defaults true for tandem) |
 | `-style style` | `bunk` | boat trailer style: bunk, tandem, or jetski |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall trailer width in meters (0 uses style default) |
 
 ## kiln gen mesh boiler
@@ -1698,6 +1770,7 @@ kiln gen mesh boiler [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style industrial, basement, steampunk, marine, tank, or dual |
 | `-seed seed` | `42` | deterministic PRNG seed for rivet, pipe, and wear variation; for -style horizontal, vertical or steampunk-engine: deterministic PRNG seed for coal bed, gauge needles, and valve angles, default 1 |
 | `-style style` | `industrial` | boiler style: industrial, basement, steampunk, marine, tank, or dual; or horizontal, vertical or steampunk-engine |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-valves int` | `3` | number of handwheel valve assemblies (0..8); for -style horizontal, vertical or steampunk-engine |
 | `-width meters` |  | target overall width in meters (0 = style default); for -style horizontal, vertical or steampunk-engine |
 
@@ -1726,6 +1799,7 @@ kiln gen mesh bollard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and rope variation; for -style urban, chain, harbor, light, hydraulic, or victorian |
 | `-spacing spacing` | `1.6` | center-to-center spacing in meters between bollards (> 0); for -style urban, chain, harbor, light, hydraulic, or victorian |
 | `-style style` | `urban` | bollard style: urban, chain, harbor, light, hydraulic, or victorian; or path-light |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bomb
 
@@ -1747,6 +1821,7 @@ kiln gen mesh bomb [flags]
 | `-stand` | `true` | include ordnance cradle or wheeled dolly |
 | `-sticks sticks` | `7` | number of dynamite sticks for the dynamite style (3..9) |
 | `-style style` | `cartoon` | bomb style: cartoon, aerial, c4, dynamite, depthcharge, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bonfire
 
@@ -1766,6 +1841,7 @@ kiln gen mesh bonfire [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone, bone, log, and flame variation |
 | `-style style` | `souls` | bonfire style: souls, beacon, or camp; kiln gen mesh campfire makes more campfires with a pot |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.6` | overall footprint width in metres (\[0.4, 10.0\]) |
 
 ## kiln gen mesh book
@@ -1790,6 +1866,7 @@ kiln gen mesh book [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0); for -style spellbook, spellbook-stack, chained, floating, lectern or altar |
 | `-seed seed` | `1` | deterministic seed for stack rotation and size variation |
 | `-style style` | `tome` | book prop style: tome, open, grimoire, stack, or scroll; or spellbook, spellbook-stack, chained, floating, lectern or altar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` | `0.045` | single book thickness in metres (> 0); for -style tome, open, grimoire, stack, or scroll |
 | `-trim-color #RRGGBB` | `#c89d46` | brass clasp, bezel, or wax seal sRGB #RRGGBB base color; for -style tome, open, grimoire, stack, or scroll |
 | `-width width` | `0.18` | single book width in metres (> 0); for -style tome, open, grimoire, stack, or scroll |
@@ -1813,6 +1890,7 @@ kiln gen mesh bookbindery [flags]
 | `-press amount` | `0.65` | screw/platen compression amount (0.0 open .. 1.0 compressed) |
 | `-seed seed` | `1` | deterministic PRNG seed for folio stacking and tool micro-variation |
 | `-style style` | `press` | bookbindery style: press, sewing, or workshop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.25` | workbench width in meters (0.45..4.0) |
 
 ## kiln gen mesh bookshelf
@@ -1836,6 +1914,7 @@ kiln gen mesh bookshelf [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for book layout, heights, tilts, and colors |
 | `-shelves tiers` | `5` | number of horizontal shelf tiers (2..8); for -style wizard-ladder, victorian or rustic: number of horizontal shelf tiers in \[3, 7\]; for -style study: number of horizontal shelf tiers (0 = as many as fit), default 0 |
 | `-style style` | `library` | bookshelf style: library, tavern, wizard, industrial, or modern; or wizard-ladder, victorian, rustic or study |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.2` | overall bookcase width in meters (0.3..12); for -style wizard-ladder, victorian or rustic: overall bookcase width in meters (0 = style default), default 0; for -style study: overall bookcase width in meters (0 = style default), default 0 |
 | `-wood-color color` | `#6b4423` | frame material base color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern and -style study; for -style study: color #rrggbb of the wood (empty uses the style's own), default  |
 
@@ -1859,6 +1938,7 @@ kiln gen mesh boommic [flags]
 | `-reach reach` |  | telescoping boom extension reach in meters (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for windscreen fuzz, cable coil, and fader positions |
 | `-style style` | `studio` | boom mic rig style: studio, field, or soundcart |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | base or cart width in meters (0 uses style default) |
 
 ## kiln gen mesh bow
@@ -1882,6 +1962,7 @@ kiln gen mesh bow [flags]
 | `-seed seed` |  | deterministic variation seed |
 | `-string-color #RRGGBB` |  | override sRGB #RRGGBB bowstring/plasma material colour |
 | `-style style` | `recurve` | bow style: recurve, longbow, compound, crossbow, or scifi; kiln gen mesh crossbow is the full version of crossbow |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bowling
 
@@ -1911,6 +1992,7 @@ kiln gen mesh bowling [flags]
 | `-segments segments` | `16` | radial lathe and sphere segments (8..64); for -style lane, cosmic, pinset, ballrack, or skittles |
 | `-stripe-color color` | `#cc2229` | pin neck stripe, arrow inlay, and vinyl trim color in #RRGGBB hex; for -style lane, cosmic, pinset, ballrack, or skittles |
 | `-style style` | `lane` | bowling style: lane, cosmic, pinset, ballrack, or skittles; or retro, cosmic-alley or vintage; kiln gen kit bowling makes the props of a bowling alley |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.6` | lane or prop width in meters (> 0); for -style retro, cosmic-alley or vintage: total lane bay width including gutters and ball return in meters (> 0), default 2 |
 | `-wood-color color` | `#d8a45c` | maple or oak wood deck color in #RRGGBB hex; for -style lane, cosmic, pinset, ballrack, or skittles |
 
@@ -1946,6 +2028,7 @@ kiln gen mesh boxing [flags]
 | `-steps` | `true` | include corner entry stairs; for -style championship, gym or wooden-vintage |
 | `-stools` | `true` | include corner fighter stools and ringside bell; for -style ring, octagon, gymbag, vintage, or cyber and -style championship, gym or wooden-vintage; for -style championship, gym or wooden-vintage: include corner fighter stools, bucket, and brass ringside bell |
 | `-style style` | `ring` | arena style: ring, octagon, gymbag, vintage, or cyber; or championship, gym, wooden-vintage, mma, underground or cyber-octagon; kiln gen mesh punchingbag is the full version of gymbag; kiln gen kit boxing makes the props of a boxing gym |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-white-color color` | `#eceae4` | neutral corner pad, rope, or strap color in #RRGGBB hex; for -style ring, octagon, gymbag, vintage, or cyber |
 | `-width width` |  | outer platform width in meters (0 uses style default; 3.0..12.0); for -style championship, gym or wooden-vintage and -style mma, underground or cyber-octagon; for -style mma, underground or cyber-octagon: target overall width in meters (0 uses style default) |
 
@@ -1968,6 +2051,7 @@ kiln gen mesh boxtruck [flags]
 | `-open fraction` |  | open fraction, 0 or 1: open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo arrangement and detail variation |
 | `-style style` | `moving` | box truck style: moving, reefer, or armored |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.5` | overall truck body width in meters (1.8..3.6) |
 
 ## kiln gen mesh brasspipe
@@ -1990,6 +2074,7 @@ kiln gen mesh brasspipe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for gauge needles, valve rotations, and bolt detail |
 | `-segments segments` | `18` | radial pipe segments (8..48) |
 | `-style style` | `manifold` | pipework style: manifold, boiler, or pneumatic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-valves` | `true` | include crimson spoked shutoff valve handwheels |
 | `-width width` | `2.4` | overall assembly width in meters (> 0) |
 
@@ -2012,6 +2097,7 @@ kiln gen mesh brazier [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal and flame variation |
 | `-style style` | `tripod` | brazier style: tripod, temple, hanging, gothic, roman, or wall |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh bridge
 
@@ -2042,6 +2128,7 @@ kiln gen mesh bridge [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations; for -style stone-arch, suspension, timber, catwalk, or kit and -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian |
 | `-structure-color #rrggbb` |  | structure material base sRGB #rrggbb color override (empty uses style default); for -style stone-arch, suspension, timber, catwalk, or kit |
 | `-style style` | `stone-arch` | bridge style: stone-arch, suspension, timber, catwalk, or kit (all 4 styles); or wood-footbridge, stone-footbridge, rope, grated-catwalk, japanese, stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian; kiln gen mesh ropebridge is the full version of suspension and kiln gen mesh catwalk of catwalk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `3` | bridge deck width along X in metres; for -style wood-footbridge, stone-footbridge, rope, grated-catwalk or japanese: walkable deck width along Z in meters (> 0), default 2; for -style stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge or venetian: roadway width along Z in meters (0 uses style default; 1.2..10, default 3.2, with medieval, taiko-footbridge, venetian), default 0 |
 
 ## kiln gen mesh bridgecrane
@@ -2064,6 +2151,7 @@ kiln gen mesh bridgecrane [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
 | `-span span` | `16` | bridge girder span along X in meters (6.0..48.0) |
 | `-style style` | `factory` | bridge crane style: factory, foundry, or hangar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trolley position` | `0.5` | trolley travel position along bridge span (0.0..1.0) |
 | `-width width` | `4.2` | end-truck carriage width along Z in meters (2.0..12.0) |
 
@@ -2091,6 +2179,7 @@ kiln gen mesh building [flags]
 | `-seed seed` | `1` | deterministic RNG seed for facade, lighting, and block variations |
 | `-spacing metres` | `2` | street/alley spacing between buildings in -block mode in metres |
 | `-style style` | `modern` | building style: medieval, modern, scifi, warehouse, tower, or mixed (with -block); kiln gen mesh warehouse is the full version of warehouse |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
 | `-width metres` | `8` | building footprint width along X in metres |
 
@@ -2123,6 +2212,7 @@ kiln gen mesh bulldozer [flags]
 | `-segments segments` | `16` | radial segments for rollers, cylinders, and tires (8..48); for -style crawler, mining, military, wheeled, wasteland |
 | `-steel-color #RRGGBB` |  | forged steel blade, push arms, and ripper #RRGGBB color (empty uses style default); for -style crawler, mining, military, wheeled, wasteland |
 | `-style style` | `crawler` | bulldozer style: crawler, mining, military, wheeled, wasteland; or high-drive, forestry or armored |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-color #RRGGBB` |  | tracks/tires #RRGGBB color (empty uses style default); for -style crawler, mining, military, wheeled, wasteland |
 | `-width width` |  | chassis width in meters (0 uses style default); for -style high-drive, forestry or armored: target width in meters (0 uses style default; range \[0.5, 30.0\]) |
 
@@ -2146,6 +2236,7 @@ kiln gen mesh bumpercar [flags]
 | `-pole` | `true` | include rear flexible steel ceiling-grid trolley power pole |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `retro` | bumper car style: retro, neon, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall car width in meters (0 uses style default) |
 
 ## kiln gen mesh bunkbed
@@ -2167,6 +2258,7 @@ kiln gen mesh bunkbed [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle bedding and prop variation |
 | `-style style` | `barracks` | bunk bed style: barracks, cabin, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `2.05` | overall bunk bed length along X in meters (1.4..3.2) |
 
 ## kiln gen mesh bunker
@@ -2189,6 +2281,7 @@ kiln gen mesh bunker [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-slits slits` | `3` | number of firing embrasure slits on pillbox/scifi (1..5) |
 | `-style style` | `pillbox` | bunker style: pillbox, shelter, guardhouse, dugout, or scifi; kiln gen mesh silobunker makes missile silo hatches |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` | `#7c7d78` | wall concrete/armor base color in #RRGGBB hex |
 | `-width width` | `4.5` | bunker footprint width in meters (> 0) |
 
@@ -2214,6 +2307,7 @@ kiln gen mesh buoy [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and hardware variation |
 | `-style style` | `channel` | buoy style: channel, weather, mooring, spar, racing, scifi, one of channel-lantern, weather-sensor, naval-mooring (red/green channel bell and lantern buoy, yellow oceanographic sensor buoy and naval mine-warning float), or one of bell, gong, discus-weather (coast-guard channel bell buoy, harbor fog-gong buoy and yellow discus weather buoy) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `2.6` | with bell, gong, discus-weather, hull X footprint in meters (0.8..12.0) |
 
 ## kiln gen mesh bus
@@ -2238,6 +2332,7 @@ kiln gen mesh bus [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for route LED matrix, vents, and trim details; for -style transit, transit-doubledecker or intercity-coach |
 | `-style style` | `city` | bus style: city, doubledecker, school, coach, or shuttle; or transit, transit-doubledecker or intercity-coach; kiln gen mesh schoolbus is the full version of school |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | trim/bumper/rub-rail material sRGB #RRGGBB base color (empty = style default); for -style city, doubledecker, school, coach, or shuttle |
 | `-width width` |  | overall bus width in meters (0 uses style default; else in \[1.8, 4.0\]); for -style transit, transit-doubledecker or intercity-coach |
 
@@ -2258,6 +2353,7 @@ kiln gen mesh bush [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-season season` | `summer` | foliage palette season: spring, summer, autumn or winter |
 | `-seed seed` | `42` | deterministic RNG seed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
 | `-width metres` |  | target spread width in metres (0 uses type default) |
 | `-wind-colors` |  | write wind weights into COLOR\_0 (R=sway, G=tip flutter, B=cluster phase, A=core occlusion), which viewers multiply into the base color |
@@ -2285,6 +2381,7 @@ kiln gen mesh busstop [flags]
 | `-roof-color color` |  | roof/canopy base color in #RRGGBB hex (default depends on style); for -style modern, rural, retro, cyberpunk, or signpost |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `modern` | bus stop style: modern, rural, retro, cyberpunk, or signpost; or arched-modern, timber-rural or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.4` | shelter width in meters (> 0); for -style arched-modern, timber-rural or cyber: overall shelter bay width in meters (> 0, \<= 100), default 3.8 |
 
 ## kiln gen mesh butterchurn
@@ -2307,6 +2404,7 @@ kiln gen mesh butterchurn [flags]
 | `-props` | `true` | include companion dairy props (milk pail, butter dish, catch bucket, or butter board) |
 | `-seed seed` | `1` | deterministic PRNG seed for stave variation and companion prop placement |
 | `-style style` | `dasher` | butter churn style: dasher, barrel, or tabletop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall target width in metres (0 uses style default) |
 
 ## kiln gen mesh cabin
@@ -2329,6 +2427,7 @@ kiln gen mesh cabin [flags]
 | `-roof-color #RRGGBB` |  | base sRGB #RRGGBB colour for roof shingles/slates/parapet (empty uses style default) |
 | `-seed seed` | `1` | deterministic seed for subtle architectural variation |
 | `-style style` | `log` | building style: log, aframe, cottage, adobe, or longhouse |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color #RRGGBB` |  | base sRGB #RRGGBB colour for primary walls (empty uses style default) |
 | `-width metres` | `5.5` | footprint width along X in metres in \[2.4, 30.0\] |
 | `-window-color #RRGGBB` |  | base sRGB #RRGGBB colour for window glass panes (empty uses style default) |
@@ -2353,6 +2452,7 @@ kiln gen mesh cabinet [flags]
 | `-open-angle angle` |  | door swing angle in degrees (0..120), or drawer pull-out on filing/apothecary |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 | `-style style` | `wardrobe` | cabinet style: wardrobe, locker, filing, apothecary, or cupboard; kiln gen mesh wardrobe is the full version of wardrobe, kiln gen mesh seedcabinet of apothecary and kiln gen mesh filecabinet of filing; kiln gen mesh locker is the full version of locker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | override trim/molding/countertop color in #RRGGBB hex |
 | `-width width` |  | override overall width in meters (0 uses style default, else 0.05..50) |
 
@@ -2376,6 +2476,7 @@ kiln gen mesh cable [flags]
 | `-seed seed` | `1` | deterministic RNG seed for bundle phase variations |
 | `-segments N` | `32` | catenary subdivision segments N per span (2-512) |
 | `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting; kiln gen mesh powerline is the full version of powerline and kiln gen mesh chain of chain |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
 | `-wind-colors` |  | write wind weights into COLOR\_0 (R=sway, 0 at the anchors to 1 mid-span, G=position along the span, B=strand phase, A=1), which viewers multiply into the base color |
 
@@ -2398,6 +2499,7 @@ kiln gen mesh cablecar [flags]
 | `-open fraction` |  | open fraction, 0 or 1: slide cabin doors open |
 | `-seed seed` | `1` | deterministic PRNG seed for livery, trim, and detail variation |
 | `-style style` | `street` | cable car style: street, aerial, or funicular; kiln gen mesh gondolalift is the full version of aerial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
 
 ## kiln gen mesh cabletray
@@ -2421,6 +2523,7 @@ kiln gen mesh cabletray [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable sag, routing, and fastener variation |
 | `-style style` | `ladder` | cable tray style: ladder, basket, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.6` | overall cable tray width along X in meters (> 0) |
 
 ## kiln gen mesh cairn
@@ -2442,6 +2545,7 @@ kiln gen mesh cairn [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock displacement, stacking jitter, and scatter |
 | `-style style` | `trail` | cairn style: trail, inukshuk, or burial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | footprint width along X in meters (0 uses style default) |
 
 ## kiln gen mesh camera
@@ -2468,6 +2572,7 @@ kiln gen mesh camera [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `24` | radial cylinder and lens segments (8..64) |
 | `-style style` | `slr` | camera style: slr, cinema, cctv, bellows, or rig; kiln gen mesh securitycam is the full version of cctv |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt angle` |  | camera head pitch angle in degrees (-60..60) |
 | `-tripod` |  | mount camera on a 3-leg tripod stand (defaults true for cinema and bellows) |
 
@@ -2490,6 +2595,7 @@ kiln gen mesh campchair [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fabric and enamel color variation |
 | `-style style` | `folding` | camp chair style: folding, director, or adirondack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.15..3.0) |
 
 ## kiln gen mesh campfire
@@ -2513,6 +2619,7 @@ kiln gen mesh campfire [flags]
 | `-stone-color #RRGGBB` | `#7a756c` | stone material sRGB #RRGGBB color |
 | `-stones stones` | `12` | number of perimeter stones for stone-ring and ashlar styles (3..64) |
 | `-style style` | `campfire` | campfire style: campfire, cookfire, brazier, bonfire, or firepit; kiln gen mesh brazier and kiln gen mesh bonfire are the full versions of brazier and bonfire; kiln gen mesh firepit is the full version of firepit |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color #RRGGBB` | `#6e472b` | wood material sRGB #RRGGBB color |
 
 ## kiln gen mesh campstove
@@ -2534,6 +2641,7 @@ kiln gen mesh campstove [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for flame, ember, and cookware detail variation |
 | `-style style` | `suitcase` | camp stove style: suitcase, canister, or woodstove; kiln gen mesh woodstove makes the stoves of a house |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stove width in metres (0 uses style default; range \[0.08, 3.0\]) |
 
 ## kiln gen mesh canal
@@ -2558,6 +2666,7 @@ kiln gen mesh canal [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for stone, cobble, and wave variation |
 | `-segments segments` | `16` | arch, cylinder, and water mesh segments (6..64) |
 | `-style style` | `venetian` | canal style: venetian, amsterdam, lock, japanese, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | railing, bollard, bridge, or accent color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | embankment wall color in #RRGGBB hex (empty uses style default) |
 | `-wall-height height` | `2.2` | embankment wall height from bed to quay in meters (> 0) |
@@ -2589,6 +2698,7 @@ kiln gen mesh candelabra [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for candle height and wax drip variation |
 | `-style style` | `table` | candelabra style: table, floor, gothic, wall, menorah, melted, or baluster, the standing candelabra with a pedestal base, baluster stem and S-curved branches |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh cannon
 
@@ -2613,6 +2723,7 @@ kiln gen mesh cannon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` |  | deterministic variation seed |
 | `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi; howitzer, deck-gun, or coastal-mortar for the towed split-trail howitzer, barbette naval deck cannon and coastal bombard mortar, which take -length as the overall length (default 5.8, > 0), -elev 0..65 (default 18), -width and -height; modern-howitzer or wwii for the modern towed 155 mm howitzer and WWII anti-tank gun, which take -length 2.5..16, -elev -5..70 (default 15), -width, -height and -material and no -ammo; or napoleonic, carronade, or siege-gun for the Napoleonic field cannon, naval carronade and fortress siege gun, which take -length as the overall length, -elev -5..25 (default 5), -width and -height; these eight styles default to seed 1 and reject the color flags (kiln gen mesh railgun -style siege makes the sci-fi railgun siege cannon); kiln gen mesh mortar is the full version of mortar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall width in metres (unset uses the style default) |
 
 ## kiln gen mesh cannonball
@@ -2635,6 +2746,7 @@ kiln gen mesh cannonball [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cast-iron pitting and placement jitter |
 | `-style style` | `pyramid` | ordnance style: pyramid, triangular, chainshot, rack, mortar, or hotshot |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh canoe
 
@@ -2664,6 +2776,7 @@ kiln gen mesh canoe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-segments segments` | `24` | longitudinal hull segments (8..64) |
 | `-style style` | `birchbark` | canoe style: birchbark, cedar, outrigger, dugout, aluminum, or the wilderness canoes wilderness-birchbark, wilderness-cedar, wilderness-aluminum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh canopybed
 
@@ -2687,6 +2800,7 @@ kiln gen mesh canopybed [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0); for -style fourposter, baroque, gothic-tester, oriental, noble or dais |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle fabric fold and pillow variation |
 | `-style style` | `royal` | canopy bed style: royal, gothic, or tropical; or fourposter, baroque, gothic-tester, oriental, noble or dais |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.5..10.0); for -style royal, gothic, or tropical |
 
 ## kiln gen mesh car
@@ -2707,6 +2821,7 @@ kiln gen mesh car [flags]
 | `-lit` | `true` | illuminate headlights, taillights, and police lightbar or hover thrusters |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `sedan` | vehicle style: sedan, sports, suv, police, or hovercar; kiln gen mesh policecar is the full version of police and kiln gen mesh hovercar of hovercar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-color #RRGGBB` |  | optional rubber tire sRGB #RRGGBB colour override |
 
 ## kiln gen mesh carcarrier
@@ -2728,6 +2843,7 @@ kiln gen mesh carcarrier [flags]
 | `-ramp` |  | deploy rear hydraulic loading ramps down to ground |
 | `-seed seed` | `1` | deterministic PRNG seed for livery and tie-down variation |
 | `-style style` | `doubledeck` | carrier style: doubledeck, motorsport, or lowboy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 = style default) |
 
 ## kiln gen mesh cargoplane
@@ -2750,6 +2866,7 @@ kiln gen mesh cargoplane [flags]
 | `-open fraction` | `0.35` | rear loading ramp lowering fraction in \[0.0, 1.0\] (0 = sealed, 1 = lowered) |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor phase and cargo variation |
 | `-style style` | `military` | cargo aircraft style: military, bush, or dropship; kiln gen mesh dropship is the full version of dropship |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wingspan wingspan` |  | overall wingspan in meters (0 = style default, or 12.0..70.0) |
 
 ## kiln gen mesh cargoship
@@ -2772,6 +2889,7 @@ kiln gen mesh cargoship [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cargo arrangement and color variation |
 | `-stacks tiers` | `3` | ISO container stack height tiers (0..5); for -style panamax, feeder or handysize-bulk |
 | `-style style` | `container` | cargo freighter style: container, bulk, or tanker; or panamax, feeder or handysize-bulk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `22` | hull beam width along X in metres (> 0); for -style panamax, feeder or handysize-bulk: hull beam width in meters (> 0), default 32 |
 
 ## kiln gen mesh cargotruck
@@ -2795,6 +2913,7 @@ kiln gen mesh cargotruck [flags]
 | `-open fraction` |  | open fraction, 0 or 1: open hinged tailgate, rear cargo doors, or armored loading ramp |
 | `-seed seed` | `1` | deterministic PRNG seed for canopy, tread, and cargo variation |
 | `-style style` | `military` | truck style: military, boxvan, or scifi; kiln gen mesh boxtruck is the full version of boxvan |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall truck width along X in meters (0 uses style default) |
 
 ## kiln gen mesh carnival
@@ -2822,6 +2941,7 @@ kiln gen mesh carnival [flags]
 | `-stripe-b color` | `#f7f1e1` | secondary stripe and panel color in #RRGGBB hex |
 | `-stripes stripes` | `8` | awning and panel stripes count (2..32) |
 | `-style style` | `booth` | carnival style: booth, ticket, striker, funhouse, or midway; kiln gen mesh ticketbooth is the full version of ticket and kiln gen mesh strengthtester of striker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | overall prop width in meters (> 0) |
 | `-wood color` | `#6d4528` | painted timber booth and counter color in #RRGGBB hex |
 
@@ -2852,6 +2972,7 @@ kiln gen mesh carousel [flags]
 | `-segments segments` | `24` | radial mesh segments (12..64); for -style victorian, venetian, haunted, playground, or steampunk |
 | `-spin-angle degrees` |  | turntable rotation degrees; for -style roundabout, seated-spinner or mini-fairground: spinning deck rotation angle in degrees (-360..360) |
 | `-style style` | `victorian` | carousel style: victorian, venetian, haunted, playground, or steampunk; or roundabout, seated-spinner or mini-fairground |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood color` |  | wooden deck and mount color in #RRGGBB hex (style default if omitted); for -style victorian, venetian, haunted, playground, or steampunk |
 
 ## kiln gen mesh carriage
@@ -2881,6 +3002,7 @@ kiln gen mesh carriage [flags]
 | `-segments segments` | `16` | radial curve segments (8..48) |
 | `-spokes count` | `12` | spokes per wheel count (6..24) |
 | `-style style` | `landau` | carriage style: landau, hansom, fairytale, imperial, or noble |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | gilded brass trim and finial color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall track width in meters (0 uses style default, otherwise 0.8..5.0) |
 | `-wood-color color` |  | wooden wheel spoke, shaft, and roof color in #RRGGBB hex (empty uses style default) |
@@ -2905,6 +3027,7 @@ kiln gen mesh cart [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spokes spokes` | `8` | wheel spokes count for spoked-wheel styles (3..32) |
 | `-style style` | `handcart` | cart style: handcart, wagon, minecart, wheelbarrow, or flatbed; kiln gen mesh wagon is the full version of wagon; kiln gen mesh wheelbarrow is the full version of wheelbarrow; kiln gen mesh train -type minecart is the full version of minecart, with a track gauge, a load and axle nodes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-radius radius` | `0.42` | wheel radius in meters (> 0) |
 | `-width width` | `1` | bed width in meters (> 0) |
 | `-wood-color color` | `#8b5a2b` | wood material base color in #RRGGBB hex |
@@ -2928,6 +3051,7 @@ kiln gen mesh carwash [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for brush phase, boom angle, and fixture variation |
 | `-style style` | `gantry` | car wash style: gantry, selfserve, or truck |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | wash bay or portal width in meters (0 uses style default; 3.0..12.0) |
 
 ## kiln gen mesh cashregister
@@ -2950,6 +3074,7 @@ kiln gen mesh cashregister [flags]
 | `-scanner` |  | include a countertop handheld barcode scanner and card terminal |
 | `-seed seed` | `1` | deterministic PRNG seed for bill stacks, coins, and receipt variation |
 | `-style style` | `antique` | cash register style: antique, retro, pos, cafe, open, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh castle
 
@@ -2974,6 +3099,7 @@ kiln gen mesh castle [flags]
 | `-segments segments` | `16` | radial segments for cylindrical towers, domes, and spires (8..64) |
 | `-stone-color color` |  | override main masonry color in #RRGGBB hex (empty uses style palette) |
 | `-style style` | `medieval` | castle style: medieval, fairytale, ruined, kasbah, or dread; kiln gen kit fortress makes the separate wall, tower and gate pieces |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-radius radius` | `2` | corner watchtower base radius in meters (> 0) |
 | `-towers towers` | `4` | number of perimeter towers (0..8) |
 | `-trim-color color` |  | override trim and molding color in #RRGGBB hex (empty uses style palette) |
@@ -3001,6 +3127,7 @@ kiln gen mesh catacombs [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, bone, and rubble variation |
 | `-style style` | `corridor` | catacombs style: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed; kiln gen mesh crypt makes a single burial chamber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh catamaran
 
@@ -3021,6 +3148,7 @@ kiln gen mesh catamaran [flags]
 | `-sails` | `true` | hoist full mainsail and jib (false for bare mast and spars) |
 | `-seed seed` | `1` | deterministic PRNG seed for sail stripes, rigging, and deck details |
 | `-style style` | `beach` | catamaran style: beach, cruiser, or polynesian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall beam width in meters (0 uses style default; or 1.0..40.0) |
 
 ## kiln gen mesh catapult
@@ -3045,6 +3173,7 @@ kiln gen mesh catapult [flags]
 | `-seed seed` | `42` | deterministic RNG seed for boulder faceting and timber variation |
 | `-stone-color #RRGGBB` | `#85827c` | sRGB #RRGGBB stone boulder colour |
 | `-style style` | `mangonel` | siege engine style: mangonel, trebuchet, onager, ram, or warwagon, or torsion-onager, iron-mangonel, or firepot for the Roman torsion onager, iron-banded mangonel and fire-pot incendiary launcher, which take -width and -lit, raise -arm-angle from 22 (cocked) to 82 (fired) degrees with 43 as default, and reject -loaded and the color flags (kiln gen mesh trebuchet and kiln gen mesh batteringram make fuller trebuchets and battering rams) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style torsion-onager, iron-mangonel or firepot, overall chassis width in metres (0 uses the style default) |
 | `-wood-color #RRGGBB` | `#6b472a` | sRGB #RRGGBB timber colour |
 
@@ -3072,6 +3201,7 @@ kiln gen mesh cathedral [flags]
 | `-spire-height height` | `38` | tallest spire or dome finial height in meters (>= nave-height) |
 | `-stone-color color` |  | masonry stone color in #RRGGBB hex (empty uses style palette) |
 | `-style style` | `gothic` | cathedral style: gothic, romanesque, byzantine, ruined, or sanctum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | timber door and iron finial color in #RRGGBB hex (empty uses style palette) |
 | `-width width` | `22` | nave and aisle width in meters (> 0) |
 
@@ -3095,6 +3225,7 @@ kiln gen mesh cathedralarch [flags]
 | `-segments segments` | `24` | arch and tracery curve segments (8..64) |
 | `-stone stone` | `limestone` | primary masonry stone: limestone, sandstone, slate, or marble |
 | `-style style` | `nave` | cathedral arch style: nave, rose, or cloister |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `6` | bay span width along X in meters (> 0) |
 
 ## kiln gen mesh catwalk
@@ -3123,6 +3254,7 @@ kiln gen mesh catwalk [flags]
 | `-stairs` |  | add a descending steel access stair flight |
 | `-steel-color color` | `#4c5560` | structural steel I-beam and column color in #RRGGBB hex |
 | `-style style` | `straight` | catwalk style: straight, junction, suspended, refinery, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.4` | walkway deck width in meters (> 0) |
 
 ## kiln gen mesh cauldron
@@ -3147,6 +3279,7 @@ kiln gen mesh cauldron [flags]
 | `-seed seed` | `1` | deterministic RNG seed for bubble placement |
 | `-segments segments` | `20` | radial lathe segments (6..96) |
 | `-style style` | `witch` | cauldron style: witch, tripod, alchemy, ritual, kettle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for handles, rings, bands and tripod hardware |
 
 ## kiln gen mesh cave
@@ -3169,6 +3302,7 @@ kiln gen mesh cave [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-stalactites N` | `12` | count of ceiling stalactites and floor stalagmites N (0-200) |
 | `-style style` | `tunnel` | cave style: tunnel, cavern, mineshaft, lava-tube, ice-grotto; kiln gen mesh tunnel makes straight sections to put end to end |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-voxel-size metres` | `0.4` | Marching Cubes voxel resolution in metres (0.1-2.0) |
 | `-width metres` | `5` | nominal passage width in metres (2-40) |
 
@@ -3192,6 +3326,7 @@ kiln gen mesh cementmixer [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for paint and detail variation |
 | `-spin angle` |  | mixing drum rotation angle in degrees |
 | `-style style` | `truck` | cement mixer style: truck, portable, or trailer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall mixer width in meters (0 uses style default) |
 
 ## kiln gen mesh centrifuge
@@ -3216,6 +3351,7 @@ kiln gen mesh centrifuge [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0); for -style bench, floor, industrial, aerospace, vintage, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
 | `-style style` | `bench` | centrifuge style: bench, floor, industrial, aerospace, vintage, or scifi; or benchtop, floor-cabinet or domed-scifi; the last three take -width, -depth, -height and -material instead of -scale and -finish, and open part way |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tubes 4..12` | `8` | number of sample vials in rotor (4..12); for -style benchtop, floor-cabinet or domed-scifi: number of seated sample test tubes in the rotor (4..12) |
 | `-width width` |  | chassis width in meters (0 uses style default); for -style benchtop, floor-cabinet or domed-scifi |
 
@@ -3240,6 +3376,7 @@ kiln gen mesh chain [flags]
 | `-sag droop` | `0.45` | catenary vertical droop in meters for catenary style (>= 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for natural link twist jitter |
 | `-style style` | `hanging` | chain style: hanging, catenary, anchor, shackle, or coiled |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness radius` | `0.018` | wire/bar cross-section radius in meters (> 0) |
 
 ## kiln gen mesh chair
@@ -3265,6 +3402,7 @@ kiln gen mesh chair [flags]
 | `-seat-height height` | `0.46` | seat height above floor in meters (0.15..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle variations |
 | `-style style` | `tavern` | chair style: tavern, stool, throne, armchair, or scifi; kiln gen mesh throne is the full version of throne and kiln gen mesh commandchair of scifi; kiln gen mesh armchair is the full version of armchair |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.5` | seat footprint width in meters (0.15..4) |
 
 ## kiln gen mesh chairlift
@@ -3286,6 +3424,7 @@ kiln gen mesh chairlift [flags]
 | `-seats seats` | `4` | number of passenger seats (2..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-style style` | `quad` | chairlift style: quad, bubble, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.4` | overall seat bench width in meters (> 0, \<= 100) |
 
 ## kiln gen mesh chaiselounge
@@ -3306,6 +3445,7 @@ kiln gen mesh chaiselounge [flags]
 | `-pillow` | `true` | include cylindrical bolster pillow or headrest cushion at head end |
 | `-seed seed` | `1` | deterministic PRNG seed for upholstery and finish variation |
 | `-style style` | `victorian` | chaise lounge style: victorian, modern, or resort |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall seat width in meters (0 uses style default) |
 
 ## kiln gen mesh chandelier
@@ -3332,6 +3472,7 @@ kiln gen mesh chandelier [flags]
 | `-radius radius` | `0.9` | outer ring radius in metres (> 0) |
 | `-seed seed` | `1` | random seed for deterministic candle and cord height variation |
 | `-style style` | `wheel` | fixture style: wheel, gothic, crystal, industrial, or one of iron, baroque-crystal, antler, the medieval wrought-iron wheel, Baroque crystal palace and rustic antler lodge chandeliers (kiln gen mesh candelabra -style baluster builds the standing candelabra) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `1` | number of stacked rings for gothic and crystal tiers (1..3) |
 | `-width width` |  | overall chandelier width along X in meters with iron, baroque-crystal, antler (0 = style default; else 0.5..5) |
 
@@ -3354,6 +3495,7 @@ kiln gen mesh chariot [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle variation |
 | `-spokes count` | `10` | wheel spoke count (6..16) |
 | `-style style` | `roman` | vehicle style: roman, carriage, stagecoach, sled, or rickshaw; kiln gen mesh carriage is the full version of carriage; kiln gen mesh stagecoach is the full version of stagecoach and kiln gen mesh sled of sled |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | bronze/gilded/iron trim color in #RRGGBB hex (empty uses style default) |
 | `-wheel-color color` |  | spoked wheel/runner base color in #RRGGBB hex (empty uses style default) |
 
@@ -3376,6 +3518,7 @@ kiln gen mesh checkout [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grocery item layout and variation |
 | `-style style` | `supermarket` | checkout style: supermarket, selfcheckout, convenience, express, fastfood, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh checkpoint
 
@@ -3398,6 +3541,7 @@ kiln gen mesh checkpoint [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-spikes` | `true` | deploy retractable road tire-spike strip upward |
 | `-style style` | `military` | checkpoint style: military, quarantine, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `9` | checkpoint overall width in meters (> 0) |
 
 ## kiln gen mesh cheesepress
@@ -3417,6 +3561,7 @@ kiln gen mesh cheesepress [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and prop placement variation |
 | `-style style` | `screw` | cheese press style: screw, lever, or rack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0.25..4.0; 0 uses style default) |
 
 ## kiln gen mesh chemistry
@@ -3443,6 +3588,7 @@ kiln gen mesh chemistry [flags]
 | `-segments segments` | `20` | radial lathe segments (8..64) |
 | `-stand-color color` |  | stand, tray, rack, or chassis color in #RRGGBB hex (style default if empty) |
 | `-style style` | `distillation` | apparatus style: distillation, alchemist, madlab, rack, or bioreactor; alchemist is glassware on a board to stand on a table, and kiln gen mesh alchemystand makes the whole bench |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tubes count` | `6` | test tubes, condenser coil turns, or feed tubes count (2..16) |
 | `-width width` | `0.78` | bench footprint width in meters (> 0) |
 
@@ -3472,6 +3618,7 @@ kiln gen mesh chessboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle piece placement variation |
 | `-segments segments` | `16` | radial lathe segments (8..64) |
 | `-style style` | `staunton` | chessboard style: staunton, table, marble, holo, or medieval |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh chest
 
@@ -3496,6 +3643,7 @@ kiln gen mesh chest [flags]
 | `-open-angle angle` |  | hinged lid opening angle in degrees (0..120); for -style treasure, pirate, coffer, footlocker, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 | `-style style` | `treasure` | chest style: treasure, pirate, coffer, footlocker, or scifi; or pirate-hoard, royal or boss; kiln gen mesh mimicchest makes chests that are monsters |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | override metal straps/trim color in #RRGGBB hex; for -style treasure, pirate, coffer, footlocker, or scifi |
 | `-width width` | `0.9` | overall chest width in meters (0.05..50); for -style pirate-hoard, royal or boss: chest body width in meters (0 uses style default; range 0.3..10.0), default 0 |
 
@@ -3518,6 +3666,7 @@ kiln gen mesh chimneystack [flags]
 | `-pots int` | `3` | number of terracotta chimney pots on victorian style (1..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry relief, cobbles, and weathering |
 | `-style style` | `victorian` | chimney style: victorian, factory, or stone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | target overall width in meters (0 = style default) |
 
 ## kiln gen mesh ciderpress
@@ -3538,6 +3687,7 @@ kiln gen mesh ciderpress [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic prop variation |
 | `-style style` | `twintub` | cider press style: twintub, rack, or tabletop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 
 ## kiln gen mesh cinema
@@ -3564,6 +3714,7 @@ kiln gen mesh cinema [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
 | `-segments segments` | `16` | curved atrium, LED wall, and cylindrical segments (6..48) |
 | `-style style` | `artdeco` | cinema style: artdeco, drivein, multiplex, indie, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | architectural trim and frame color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | facade wall color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `14` | building or screen width in meters (> 0) |
@@ -3597,6 +3748,7 @@ kiln gen mesh circus [flags]
 | `-stripe-b-color color` |  | secondary canvas stripe color in #RRGGBB hex (default per style); for -style bigtop, twinpole, royal, haunted, or bazaar |
 | `-stripes stripes` | `16` | alternating fabric stripes around perimeter (4..64); for -style bigtop-arch, pavilion or sideshow: alternating canvas stripes count (6..36; defaults per style when unset) |
 | `-style style` | `bigtop` | tent style: bigtop, twinpole, royal, haunted, or bazaar; or bigtop-arch, pavilion or sideshow; kiln gen kit circus makes the ring, props and ground around one |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-height height` | `3.2` | side wall eave height in meters (> 0); for -style bigtop, twinpole, royal, haunted, or bazaar |
 | `-width width` | `14` | tent footprint width in meters (> 0; defaults per style when unset); for -style bigtop-arch, pavilion or sideshow |
 
@@ -3619,6 +3771,7 @@ kiln gen mesh clapperboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for timecode digits and prop placement |
 | `-stand` | `true` | include tabletop display easel or studio stand and chalk/marker |
 | `-style style` | `classic` | clapperboard style: classic, timecode, vintage, or director |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.3` | slate board width in meters (0.15..1.20) |
 
 ## kiln gen mesh clawmachine
@@ -3641,6 +3794,7 @@ kiln gen mesh clawmachine [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prize layout and claw position |
 | `-style style` | `arcade` | claw machine style: arcade, ufo, pastel, retro, mini, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh climbingframe
 
@@ -3660,6 +3814,7 @@ kiln gen mesh climbingframe [flags]
 | `-rungs rungs` | `8` | number of ladder, monkey-bar, or climbing-net rungs (3..24) |
 | `-seed seed` | `1` | deterministic PRNG seed for color and hold placement variation |
 | `-style style` | `dome` | climbing frame style: dome, monkeybars, or tower |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh climbingwall
@@ -3681,6 +3836,7 @@ kiln gen mesh climbingwall [flags]
 | `-rope` |  | include top-rope and anchor hardware (defaults on for overhang, tower, speed, and playground) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel, hold, and volume variation |
 | `-style style` | `bouldering` | climbing wall style: bouldering, overhang, tower, speed, cave, or playground |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-volumes volumes` | `5` | number of geometric climbing volumes (0..32) |
 | `-wall-height height` |  | wall height in meters (0 uses style default) |
 | `-width width` |  | wall width in meters (0 uses style default) |
@@ -3706,6 +3862,7 @@ kiln gen mesh clock [flags]
 | `-minute value` | `10` | clock minute hand value in 0..60 |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `grandfather` | clock style: grandfather, street, wall, mantel, or alarm; kiln gen mesh grandfatherclock is the full version of grandfather |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh clocktower
 
@@ -3728,6 +3885,7 @@ kiln gen mesh clocktower [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
 | `-style style` | `victorian` | clock tower style: victorian, medieval, campanile, steampunk, modern, ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh clockworkgear
 
@@ -3746,6 +3904,7 @@ kiln gen mesh clockworkgear [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for gear phasing and detail variation |
 | `-style style` | `train` | clockwork style: train, escapement, or planetary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.4` | overall assembly width in meters (> 0) |
 
 ## kiln gen mesh cloud
@@ -3768,6 +3927,7 @@ kiln gen mesh cloud [flags]
 | `-puff-count int` |  | number of cloud lobes or ribbons (1-96, 0 uses type default) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-storm-glow` |  | add internal emissive lightning glow veins (for storm-anvil thunderheads) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `cumulus` | cloud type: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank |
 | `-width metres` |  | target cloud width or ring diameter in metres (0 uses type default) |
 
@@ -3791,6 +3951,7 @@ kiln gen mesh coaltower [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal heap and structural detail variation |
 | `-style style` | `concrete` | coaling tower style: concrete, timber, or tipple |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall target width along X in meters (0 uses style default) |
 
 ## kiln gen mesh cockpit
@@ -3812,6 +3973,7 @@ kiln gen mesh cockpit [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for switch and indicator variation |
 | `-style style` | `fighter` | cockpit style: fighter, mech, or shuttle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cockpit interior width in meters (0 = style default, or 0.8..6.0) |
 
 ## kiln gen mesh coffeetable
@@ -3835,6 +3997,7 @@ kiln gen mesh coffeetable [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement and subtle variation |
 | `-shelf` | `true` | include lower slatted shelf (modern), base rail plinth (rustic), or quilted futon skirt (kotatsu) |
 | `-style style` | `modern` | coffee table style: modern, rustic, or kotatsu; kiln gen mesh kotatsu is the full version of kotatsu |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | table width in meters (0 uses style default) |
 
 ## kiln gen mesh coffin
@@ -3855,6 +4018,7 @@ kiln gen mesh coffin [flags]
 | `-open factor` | `0.3` | lid ajar/open factor in \[0.0, 1.0\] (0 closed, 1 wide open) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank and detail variation |
 | `-style style` | `vampire` | coffin style: vampire, pine, or cursed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall target width in metres (0 uses style default) |
 
 ## kiln gen mesh coin
@@ -3877,6 +4041,7 @@ kiln gen mesh coin [flags]
 | `-radius radius` |  | single coin radius in meters (0 uses style default: 0.12 pickup/ancient/credchip, 0.03 stack/pile) |
 | `-seed seed` | `1` | deterministic RNG seed for stack jitter and pile scatter |
 | `-style style` | `pickup` | coin style: pickup, stack, pile, ancient, or credchip; kiln gen mesh treasurepile is the full version of pile |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh colosseum
 
@@ -3902,6 +4067,7 @@ kiln gen mesh colosseum [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-stone-color color` |  | outer facade travertine/marble/armor color in #RRGGBB hex (default depends on style) |
 | `-style style` | `roman` | colosseum style: roman, ruined, greek, tournament, or scifi; kiln gen mesh arena makes simpler fighting arenas, and kiln gen kit forum the arches, columns and chariots of a Roman forum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | stacked facade tiers (1..5) |
 | `-trim-color color` |  | interior seating stone/timber/deck color in #RRGGBB hex (default depends on style) |
 
@@ -3930,6 +4096,7 @@ kiln gen mesh columns [flags]
 | `-spacing spacing` | `2.4` | center-to-center column spacing in meters (> 0) |
 | `-stone-color color` |  | main shaft stone, marble, or alloy color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `colonnade` | architectural style: colonnade, ruined, cloister, hypostyle, or scifi; kiln gen mesh portico makes temple fronts and kiln gen mesh cathedralarch cathedral and cloister bays |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | plinth, capital, entablature, and arch trim color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh commandchair
@@ -3952,6 +4119,7 @@ kiln gen mesh commandchair [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for control layout variation |
 | `-style style` | `captain` | command chair style: captain, admiral, or tactical |
 | `-swivel angle` |  | upper seat yaw angle in degrees (-180..180) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.5..4.0) |
 
 ## kiln gen mesh commtower
@@ -3972,6 +4140,7 @@ kiln gen mesh commtower [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna azimuth and detail variation |
 | `-style style` | `relay` | comm tower style: relay, tactical, or subspace; kiln gen mesh radiotower makes broadcast, cell, guyed and military outpost towers |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | base footprint width in meters (0 uses style default) |
 
 ## kiln gen mesh compass
@@ -3993,6 +4162,7 @@ kiln gen mesh compass [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.01..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `pocket` | compass style: pocket, binnacle, lensatic, arcane, sundial, or chart; kiln gen mesh sundial is the full version of sundial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh composter
 
@@ -4013,6 +4183,7 @@ kiln gen mesh composter [flags]
 | `-props` | `true` | include farmyard props (pitchfork, drip tray, sifter screen, and bucket) |
 | `-seed seed` | `1` | deterministic PRNG seed for compost mound, straw, and leaf variation |
 | `-style style` | `cedar` | composter style: cedar, tumbler, or bay |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall composter width in metres (0 uses style default) |
 
 ## kiln gen mesh compressor
@@ -4037,6 +4208,7 @@ kiln gen mesh compressor [flags]
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.25, 4.0\]; for -style garage, vertical, pancake, towable, screw, or twinstack |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hose and detail variation; for -style horizontal, belt-vertical or trailer: deterministic PRNG seed for gauge needles and detail variation, default 42 |
 | `-style style` | `garage` | compressor style: garage, vertical, pancake, towable, screw, or twinstack; or horizontal, belt-vertical or trailer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall compressor width in metres (0 uses style default); for -style horizontal, belt-vertical or trailer |
 
 ## kiln gen mesh confessional
@@ -4058,6 +4230,7 @@ kiln gen mesh confessional [flags]
 | `-open fraction` | `0.25` | central priest-bay door opening fraction (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for drapery folds and detail variation |
 | `-style style` | `gothic` | confessional booth style: gothic, baroque, or abbey |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh console
@@ -4086,6 +4259,7 @@ kiln gen mesh console [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for control and indicator variation |
 | `-segments segments` | `16` | radial curvature segments (8..64); for -style bridge, nuclear, studio, radar, or retro |
 | `-style style` | `bridge` | console style: bridge, nuclear, studio, radar, or retro; or bridge-desk, bunker or security; kiln gen mesh radarconsole is the full version of radar and kiln gen mesh mixingboard of studio; kiln gen mesh cyberdesk is the full version of security |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | brushed metal trim, bezel, and hardware color in #RRGGBB hex; for -style bridge, nuclear, studio, radar, or retro |
 | `-width width` | `1.8` | overall console width in meters (> 0); for -style bridge-desk, bunker or security: overall console desk width along X in meters (> 0), default 2.4 |
 
@@ -4109,6 +4283,7 @@ kiln gen mesh container [flags]
 | `-ribs ribs` | `16` | number of side corrugation or structural ribs per side (2..64) |
 | `-seed seed` |  | deterministic seed for subtle procedural variation |
 | `-style style` | `iso20` | container style: iso20, iso40, open, tank, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` | `#8c9298` | metallic hardware and corner trim sRGB #RRGGBB base color |
 | `-width width` |  | container width in metres (0 uses style default) |
 
@@ -4132,6 +4307,7 @@ kiln gen mesh controlpanel [flags]
 | `-open-angle angle` |  | hinged service cover door opening angle in degrees (0..135) |
 | `-seed seed` | `1` | deterministic PRNG seed for dial readings, switch angles, and indicator variation |
 | `-style style` | `industrial` | panel style: industrial, scifi, or nuclear |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.20..2.50) |
 
 ## kiln gen mesh conveyor
@@ -4157,6 +4333,7 @@ kiln gen mesh conveyor [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0); for -style straight, curve, incline, mining, scanner, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail placement |
 | `-style style` | `straight` | conveyor style: straight, curve, incline, mining, scanner, or scifi; or diverter, sort-incline, sort-curve, carousel, powered-roller or scifi-cargo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1` | belt width in meters (> 0); for -style diverter, sort-incline or sort-curve: conveyor bed width in metres (0 uses style default; 0.45..2.0), default 0; for -style carousel, powered-roller or scifi-cargo: overall belt or carousel width along Z in meters (> 0), default 3.2 |
 
 ## kiln gen mesh cooler
@@ -4178,6 +4355,7 @@ kiln gen mesh cooler [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ice and drink placement |
 | `-style style` | `classic` | cooler style: classic, rotomolded, vintage, jug, wheeled, or cryo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh corral
 
@@ -4197,6 +4375,7 @@ kiln gen mesh corral [flags]
 | `-open factor` |  | gate swing opening factor in \[0, 1\] (0 = closed, 1 = fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for timber, hay, and hurdle variation |
 | `-style style` | `western` | corral style: western, rodeo, or medieval |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `8` | enclosure width along X in metres (> 0) |
 
 ## kiln gen mesh cottoncandy
@@ -4219,6 +4398,7 @@ kiln gen mesh cottoncandy [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for spun-sugar fluff variation |
 | `-style style` | `cart` | cotton-candy style: cart, stall, or tabletop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
 ## kiln gen mesh courthouse
@@ -4245,6 +4425,7 @@ kiln gen mesh courthouse [flags]
 | `-steps steps` | `7` | grand entrance staircase steps (1..16) |
 | `-stone-color color` |  | primary stone, brick, or mahogany color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `classical` | courthouse style: classical, colonial, artdeco, victorian, or courtroom |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `11` | clock tower or belfry height above roof in meters (>= 0) |
 | `-trim-color color` |  | quoins, columns, cornice, or wood trim color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `16` | footprint width along Z in meters (> 0) |
@@ -4268,6 +4449,7 @@ kiln gen mesh crabtrap [flags]
 | `-rope` | `true` | include coiled hemp haul line and bridle harness |
 | `-seed seed` | `1` | deterministic PRNG seed for slat, rope, and ballast variation |
 | `-style style` | `lobster` | trap style: lobster, kingcrab, or creel |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | trap width along X in metres (0 uses style default) |
 
 ## kiln gen mesh craftstation
@@ -4289,6 +4471,7 @@ kiln gen mesh craftstation [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry and placement variation |
 | `-stocked` | `true` | populate station with props (blades, glowing flasks, resting tongs/ingots, tools) |
 | `-style style` | `quench` | station style: quench, grindstone, weaponrack, tanning, or alchemy (kiln gen mesh grindstone builds full sharpening wheels); kiln gen mesh alchemystand is the full version of alchemy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh crane
@@ -4316,6 +4499,7 @@ kiln gen mesh crane [flags]
 | `-reach reach` |  | boom/jib horizontal reach in metres (0 = style default: 10.0 tower, 4.0 harbor, 6.0 gantry, 3.5 jib, 6.5 derrick); for -style tower, harbor, gantry, jib, or derrick |
 | `-seed seed` |  | deterministic variation seed; for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry: deterministic PRNG seed for structural micro-detail, default 1; for -style factory-gantry: deterministic PRNG seed for structural detail variation, default 1 |
 | `-style style` | `tower` | crane style: tower, harbor, gantry, jib, or derrick; or hammerhead, luffing, portal-tower, skyscraper, rail-gantry or factory-gantry; kiln gen mesh harborcrane is the full version of harbor; kiln gen mesh bridgecrane makes overhead beam cranes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trolley fraction` | `0.55` | trolley position fraction along jib in \[0.0, 1.0\]; for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry and -style factory-gantry; for -style factory-gantry: trolley horizontal position along boom or bridge (0.0..1.0), default 0.5 |
 | `-width width` |  | mast section or gantry rail span width in meters (0 uses style default; 1.2..48); for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry and -style factory-gantry; for -style factory-gantry: portal span width in meters (4.0..80.0), default 18 |
 | `-yaw degrees` |  | upper jib/spreader slew rotation degrees around +Y; for -style tower, harbor, gantry, jib, or derrick and -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry; for -style hammerhead, luffing, portal-tower, skyscraper or rail-gantry: jib slew rotation angle in degrees (-180..180) |
@@ -4340,6 +4524,7 @@ kiln gen mesh cranetruck [flags]
 | `-outriggers` | `true` | extend stabilizing outrigger legs and ground pads |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and wheel micro-detail |
 | `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers; wrecker is a heavy recovery crane, and kiln gen mesh towtruck makes trucks that tow cars |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
 | `-yaw angle` |  | turret slewing angle in degrees (-180..180) |
 
@@ -4361,6 +4546,7 @@ kiln gen mesh craps [flags]
 | `-props` | `true` | include red casino dice, stickman curved rattan dice-hook, ON/OFF puck, and stacked player rail chips |
 | `-seed seed` | `1` | deterministic PRNG seed for dice placement and chip stacks |
 | `-style style` | `vegas` | craps table style: vegas, speakeasy, or brass |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall craps table width (length) in meters (> 0) |
 
 ## kiln gen mesh crate
@@ -4380,6 +4566,7 @@ kiln gen mesh crate [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `crate` | prop style: crate, barrel, chest, pallet, or scifi; kiln gen mesh barrel and kiln gen mesh chest are the full versions of barrel and chest |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | optional trim or metal band color override in #RRGGBB hex |
 | `-width width` | `1` | prop width in meters (> 0) |
 
@@ -4410,6 +4597,7 @@ kiln gen mesh crater [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `48` | angular terrain segments (12..128) |
 | `-style style` | `lunar` | crater style: lunar, meteor, bomb, caldera, or alien |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh creature
 
@@ -4428,6 +4616,7 @@ kiln gen mesh creature [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the creature |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
 
 ## kiln gen mesh crossbow
@@ -4450,6 +4639,7 @@ kiln gen mesh crossbow [flags]
 | `-scope` |  | mount an optical scope or aperture sight on the upper rail |
 | `-seed seed` | `42` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `arbalest` | crossbow style: arbalest, repeating, tactical, pistol, gothic, or mounted |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh crusher
 
@@ -4470,6 +4660,7 @@ kiln gen mesh crusher [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock and detail variation |
 | `-style style` | `jaw` | crusher style: jaw, shredder, trommel, stamp, mobile, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh cryopodrack
 
@@ -4492,6 +4683,7 @@ kiln gen mesh cryopodrack [flags]
 | `-open fraction` | `0.35` | cryo-drawer pod extension or canopy opening fraction in \[0.0, 1.0\]; 0 or 1, default 0, with -style hibernation-rack |
 | `-seed seed` | `1` | deterministic PRNG seed for active bay selection, gauge needles, and conduit variation |
 | `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, colony, or hibernation-rack, the stacked colony hibernation rack of cryo tubes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall rack width in meters (1.4..12.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
 
 ## kiln gen mesh crypt
@@ -4519,6 +4711,7 @@ kiln gen mesh crypt [flags]
 | `-segments segments` | `16` | arch and column radial segments (6..48) |
 | `-stone-color color` |  | primary stone vault and wall color in #RRGGBB hex (default: style palette) |
 | `-style style` | `catacomb` | crypt style: catacomb, royal, ossuary, pharaoh, or barrow; each is one burial chamber, and kiln gen mesh catacombs makes tunnel, stair and wall pieces |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | carved marble, sandstone, and sarcophagus color in #RRGGBB hex (default: style palette) |
 | `-width width` | `6` | chamber width along X in meters (1.5..40) |
 
@@ -4540,6 +4733,7 @@ kiln gen mesh cryptgate [flags]
 | `-open factor` |  | twin gate leaf opening factor in \[0, 1\] (0 = closed, 1 = swung open) |
 | `-seed seed` | `1` | deterministic weathering and detail seed |
 | `-style style` | `cemetery` | crypt gate style: cemetery, mausoleum, or iron; kiln gen mesh mausoleum is the full version of mausoleum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `4.8` | overall gate span in metres (> 0) |
 
 ## kiln gen mesh crystal
@@ -4564,6 +4758,7 @@ kiln gen mesh crystal [flags]
 | `-shards prisms` | `7` | number of crystal prisms or ore nuggets (1..24) |
 | `-sides sides` | `6` | prism cross-section sides (4..8) |
 | `-style style` | `cluster` | crystal style: cluster, spire, geode, ore or floating; kiln gen kit crystal makes a cluster and a hollow geode in named mineral colors, and runestones, portals and lanterns, with an optional cavern scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh crystalball
 
@@ -4585,6 +4780,7 @@ kiln gen mesh crystalball [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for nebula swirls, card scatter, and wax drips |
 | `-style style` | `oracle` | crystal ball style: oracle, pedestal, fortune, gothic, conduit, or tripod |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh crystallamp
 
@@ -4604,6 +4800,7 @@ kiln gen mesh crystallamp [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for crystal facet and ornament variation |
 | `-style style` | `elven` | crystal lamp style: elven, dwarven, or lantern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
 
 ## kiln gen mesh cubicle
@@ -4626,6 +4823,7 @@ kiln gen mesh cubicle [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop, binder, and sticky note variation |
 | `-style style` | `standard` | cubicle style: standard, quad, retro, modern, callcenter, or security |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh cup
 
@@ -4647,6 +4845,7 @@ kiln gen mesh cup [flags]
 | `-o file` |  | output .glb file (required) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `porcelain` | cup style: porcelain, stoneware, enamel, glass; porcelain stands on a saucer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh curtain
 
@@ -4669,6 +4868,7 @@ kiln gen mesh curtain [flags]
 | `-rod-color color` | `#3b342d` | rod and hardware material color in #RRGGBB hex |
 | `-seed seed` | `42` | deterministic seed for organic pleat variation |
 | `-style style` | `drapes` | curtain style: drapes, tieback, stage, blinds, or sheer; kiln gen mesh stagecurtain is the full version of stage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#d4af37` | finial, tieback, and trim material color in #RRGGBB hex |
 | `-width width` | `2` | window opening width in meters (> 0) |
 | `-wind strength` | `0.25` | outward cloth breeze billow strength in \[0, 1\] |
@@ -4693,6 +4893,7 @@ kiln gen mesh cyberbike [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel bolts, vents, and trim variation |
 | `-style style` | `street` | cyberbike style: street, lightcycle, or hover; kiln gen mesh hoverbike is the full version of hover |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall vehicle width in meters (0 uses style default; else in \[0.4, 3.0\]) |
 
 ## kiln gen mesh cyberdesk
@@ -4716,6 +4917,7 @@ kiln gen mesh cyberdesk [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for screen tilt, cable routing, and prop variation |
 | `-style style` | `hacker` | workstation style: hacker, security, or netrunner |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.8` | overall desk width in meters (1.0..4.0) |
 
 ## kiln gen mesh dagger
@@ -4738,6 +4940,7 @@ kiln gen mesh dagger [flags]
 | `-sheath` |  | include a fitted leather and metal scabbard beside the blade |
 | `-stand` |  | include a tabletop dagger display stand |
 | `-style style` | `rondel` | dagger style: rondel, stiletto, kris, kukri, kunai, or ritual |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh dais
 
@@ -4758,6 +4961,7 @@ kiln gen mesh dais [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
 | `-steps tiers` | `3` | number of platform step tiers (2..5) |
 | `-style style` | `royal` | dais style: royal, arcane, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `6` | overall dais width in meters (> 0) |
 
 ## kiln gen mesh dam
@@ -4782,6 +4986,7 @@ kiln gen mesh dam [flags]
 | `-spillways bays` | `3` | number of spillway chutes or sluice bays (1..12) |
 | `-steel-color color` |  | sluice gate, railing, and hardware color in #RRGGBB hex (default depends on style) |
 | `-style style` | `arch` | dam style: arch, gravity, weir, timber, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` | `6` | dam crest/wall thickness in meters (> 0) |
 | `-water-color color` |  | reservoir and spillway water color in #RRGGBB hex (default depends on style) |
 | `-water-level level` | `0.78` | normalized reservoir level relative to dam height (0.10..0.98) |
@@ -4806,6 +5011,7 @@ kiln gen mesh dartboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for dart placement and surface variation |
 | `-style style` | `cabinet` | dartboard style: cabinet, tournament, electronic, pubwall, target, or stand |
 | `-surround` | `true` | include foam catch ring and LED halo surround |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood wood` | `oak` | cabinet and frame wood finish: oak, walnut, mahogany, or painted |
 
 ## kiln gen mesh darttrap
@@ -4827,6 +5033,7 @@ kiln gen mesh darttrap [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry relief and dart stagger variation |
 | `-style style` | `temple` | trap style: temple, arrow, or saw |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trigger` | `true` | include floor pressure plate, tripwire assembly, or extended blade floor track |
 | `-width width` | `1.6` | wall trap width in meters (0.6..6.0) |
 
@@ -4849,6 +5056,7 @@ kiln gen mesh datadisk [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for circuit, LED, and sector variation |
 | `-style style` | `disk` | data storage style: disk, datapad, or holocron |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | target width in meters (0 uses style default) |
 
 ## kiln gen mesh deliveryvan
@@ -4870,6 +5078,7 @@ kiln gen mesh deliveryvan [flags]
 | `-open fraction` |  | open fraction, 0 or 1: open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo |
 | `-seed seed` | `1` | deterministic PRNG seed for parcel stack layout and wheel tread phase |
 | `-style style` | `courier` | delivery van style: courier (high-roof parcel van), box (cutaway freight box), or camper (overland conversion) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
 ## kiln gen mesh desk
@@ -4897,6 +5106,7 @@ kiln gen mesh desk [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `executive` | desk style: executive, scholar, school, computer, or console; or executive-office, standing or detective; kiln gen mesh console is the full version of console |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | frame/leg/pull metallic color in #RRGGBB hex (empty uses style default); for -style executive, scholar, school, computer, or console |
 | `-width width` | `1.5` | overall desk width in meters (0.6..4.0); for -style executive-office, standing or detective: desk width in meters (0 uses style default), default 0 |
 
@@ -4918,6 +5128,7 @@ kiln gen mesh destroyer [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for radar orientation and deck detail variation |
 | `-style style` | `stealth` | destroyer style: stealth, ww2, corvette |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-turret angle` |  | main bow turret yaw angle in degrees (-60..60) |
 | `-width width` | `14` | overall hull beam width in meters (4..40) |
 
@@ -4940,6 +5151,7 @@ kiln gen mesh dhow [flags]
 | `-sail factor` | `0.8` | lateen sail deploy and billow factor (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and rigging variation |
 | `-style style` | `sambuk` | dhow style: sambuk, jalboot, baghlah |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `4.2` | hull beam width in meters (1.5..14.0) |
 
 ## kiln gen mesh dice
@@ -4961,6 +5173,7 @@ kiln gen mesh dice [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for dice orientation and scatter |
 | `-segments segments` | `24` | radial segments for cups, chips, coins, and pips (8..48) |
 | `-style style` | `rpg` | dice set style: rpg, casino, or tavern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tray` | `true` | include tray, shaker cup, chips, or tavern cup and coins |
 | `-width width` |  | target overall width in meters (0 = style default) |
 
@@ -4983,6 +5196,7 @@ kiln gen mesh dinerbooth [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement variation |
 | `-style style` | `retro` | booth style: retro, curved, cafe, fastfood, noir, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh diningchair
 
@@ -5002,6 +5216,7 @@ kiln gen mesh diningchair [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
 | `-style style` | `medieval` | chair style: medieval, bistro, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.5` | chair seat reference width in meters (> 0) |
 
 ## kiln gen mesh displaycase
@@ -5023,6 +5238,7 @@ kiln gen mesh displaycase [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..25) |
 | `-seed seed` | `1` | deterministic PRNG seed for shard, trophy, and pastry placement |
 | `-style style` | `museum` | display case style: museum, jewelry, trophy, bakery, broken, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh displayrack
 
@@ -5043,6 +5259,7 @@ kiln gen mesh displayrack [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for merchandise layout and color variation |
 | `-stocked` | `true` | populate rack with colorful merchandise items |
 | `-style style` | `spinner` | display rack style: spinner, gondola, or boutique |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `4` | number of shelf or pocket tiers (2..8) |
 | `-width width` |  | rack width in meters (0 uses style default; otherwise 0.25..5.0) |
 
@@ -5065,6 +5282,7 @@ kiln gen mesh distillery [flags]
 | `-scale float` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and stone variation |
 | `-style style` | `copper` | distillery style: copper, moonshine, brewery, alchemist, column, or cellar; kiln gen mesh alchemystand is the full version of alchemist; kiln gen kit distillery makes the mash tun, barrel rick, bottling line, tasting bar and a whole stillhouse, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh divingbell
 
@@ -5086,6 +5304,7 @@ kiln gen mesh divingbell [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `bathysphere` | diving bell style: bathysphere, saturation, victorian, artdeco, wrecked, or gantry |
 | `-tanks` |  | include external breathing-gas cylinder rack (defaults true for saturation) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh divingboard
 
@@ -5107,6 +5326,7 @@ kiln gen mesh divingboard [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-style style` | `springboard` | diving prop style: springboard, tower, backyard, startingblock, or waterpark; kiln gen mesh lifeguardchair makes lifeguard chairs |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of diving platform tiers for tower style (1..3) |
 
 ## kiln gen mesh djbooth
@@ -5129,6 +5349,7 @@ kiln gen mesh djbooth [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for meter bars, sleeves, and detail variation |
 | `-style style` | `club` | DJ booth style: club, vinyl, festival, lounge, portable, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh doghouse
 
@@ -5149,6 +5370,7 @@ kiln gen mesh doghouse [flags]
 | `-roof-color color` |  | roof base color in #RRGGBB hex (empty uses style default); for -style classic, cottage, hutch, or modern |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle plank variation |
 | `-style style` | `classic` | shelter style: classic, cottage, hutch, or modern; or hound, medieval-kennel or military-kennel; kiln gen mesh henhouse makes chicken coops |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | trim/frame base color in #RRGGBB hex (empty uses style default); for -style classic, cottage, hutch, or modern |
 | `-wall-color color` |  | wall base color in #RRGGBB hex (empty uses style default); for -style classic, cottage, hutch, or modern |
 | `-width width` |  | structure width in meters (0 uses style default; otherwise 0.3..6.0); for -style hound, medieval-kennel or military-kennel: kennel width in meters (0 uses style default; otherwise 0.5..8.0) |
@@ -5173,6 +5395,7 @@ kiln gen mesh dolmen [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock weathering and boulder placement |
 | `-style style` | `portal` | dolmen style: portal, trilithon, or barrow |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall monument width in meters (> 0) |
 
 ## kiln gen mesh door
@@ -5196,6 +5419,7 @@ kiln gen mesh door [flags]
 | `-o file` |  | output GLB file (required) |
 | `-open-angle angle` |  | hinge swing or slide angle in degrees (-120..120) |
 | `-style style` | `panel` | door style: panel, dungeon, double, scifi, or gate |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.2` | doorway width in meters (> 0) |
 
 ## kiln gen mesh dovecote
@@ -5216,6 +5440,7 @@ kiln gen mesh dovecote [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and perch placement |
 | `-style style` | `stone` | dovecote style: stone, post, or rookery |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X width in meters (0 uses style default; else 0.3..30.0) |
 
 ## kiln gen mesh dragonstatue
@@ -5237,6 +5462,7 @@ kiln gen mesh dragonstatue [flags]
 | `-plinth` | `true` | include carved pedestal plinth or heraldic shield base |
 | `-seed seed` | `1` | deterministic PRNG seed for horn curl, tail coil, and wing pitch variation |
 | `-style style` | `guardian` | monument style: guardian, imperial, or bust |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | target X width in metres (0 preserves style proportion) |
 
 ## kiln gen mesh drawbridge
@@ -5258,6 +5484,7 @@ kiln gen mesh drawbridge [flags]
 | `-open factor` | `-1` | optional normalized opening factor in \[0, 1\] (1 = lowered, 0 = closed; overrides -angle) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone and timber variation |
 | `-style style` | `castle` | drawbridge style: castle, bascule, or dungeon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `6` | overall gatehouse/bridgehead width in metres (> 0) |
 
 ## kiln gen mesh drill
@@ -5286,6 +5513,7 @@ kiln gen mesh drill [flags]
 | `-segments segments` | `24` | radial mesh segments (8..64) |
 | `-steel-color color` | `#c8d0d8` | hardened-steel drill bit and cutter color in #RRGGBB hex |
 | `-style style` | `tbm` | drill style: tbm, mole, handheld, or steampunk; kiln gen mesh drillpress makes drill presses |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh drillpress
 
@@ -5305,6 +5533,7 @@ kiln gen mesh drillpress [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for handle angle and workshop detail variation |
 | `-style style` | `floor` | drill press style: floor, bench, radial, mill, vintage, or scifi; kiln gen mesh millmachine is the full version of mill |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vise` | `true` | include drill press vise and metal workpiece block on the worktable |
 
 ## kiln gen mesh drillrig
@@ -5326,6 +5555,7 @@ kiln gen mesh drillrig [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and auger rotation variation |
 | `-style style` | `core` | drill rig style: core, quarry, or asteroid |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | overall rig footprint width in meters (1.2..16.0) |
 
 ## kiln gen mesh drone
@@ -5350,6 +5580,7 @@ kiln gen mesh drone [flags]
 | `-seed seed` | `1` | deterministic RNG seed for subtle mechanical variation |
 | `-span metres` | `0.75` | overall wing or rotor-tip span in metres (0.15..12) |
 | `-style style` | `quad` | drone style: quad, orb, hex, combat, wing, or cinema, recon, or cargo for the cinema heavy-lift quadcopter, tactical recon quadcopter and parcel delivery hexacopter, which take -width, -depth and -height instead of -span |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for carbon/metal arms, rotors and hardware |
 | `-width meters` |  | with -style cinema, recon or cargo, target width in meters (0 uses the style's own; range \[0.15, 5.0\]) |
 
@@ -5372,6 +5603,7 @@ kiln gen mesh dronepad [flags]
 | `-open open` | `0.35` | clamshell roof door open fraction for nest style (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for sensor heading and detail variation |
 | `-style style` | `charging` | drone pad style: charging, nest, or cargo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | pad footprint width along X in meters (> 0; defaults per style when unset) |
 
 ## kiln gen mesh dropship
@@ -5393,6 +5625,7 @@ kiln gen mesh dropship [flags]
 | `-ramp-open` |  | lower rear boarding ramp or deploy underbelly cargo clamps |
 | `-seed seed` | `1` | deterministic PRNG seed for hull panels, antennas, and greebles |
 | `-style style` | `troop` | dropship style: troop, gunship, or cargo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vtol-angle angle` |  | VTOL thruster pod pitch angle in degrees in \[-90, 90\] |
 | `-width width` |  | overall wingspan width in meters (0 = style default; otherwise in \[4.0, 60.0\]) |
 
@@ -5420,6 +5653,7 @@ kiln gen mesh drumkit [flags]
 | `-segments segments` | `24` | radial segments for drum shells and cymbals (8..48) |
 | `-shell-color color` |  | drum shell or barrel color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `rock` | drum kit style: rock, metal, jazz, electronic, or taiko; kiln gen mesh taiko is the full version of taiko |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-throne` | `true` | include cushioned drummer throne or performer stool |
 | `-toms toms` |  | number of toms or secondary drums (0 uses style default, 1..8) |
 
@@ -5442,6 +5676,7 @@ kiln gen mesh drydock [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and articulation variation |
 | `-style style` | `graving` | drydock style: graving, slipway, orbital |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `18` | overall drydock width in meters (6..60) |
 
 ## kiln gen mesh dugout
@@ -5462,6 +5697,7 @@ kiln gen mesh dugout [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for gear placement and detail variation |
 | `-style style` | `baseball` | dugout style: baseball or soccer (kiln gen mesh baseball -style park-dugout builds the chain-link park softball dugout) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `6` | shelter span width along X in meters (2.4 to 18) |
 
 ## kiln gen mesh dumpsterbin
@@ -5485,6 +5721,7 @@ kiln gen mesh dumpsterbin [flags]
 | `-open fraction` |  | hinged lid or tailgate opening fraction (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for waste fill and lid detail variation |
 | `-style style` | `alley` | container style: alley, rolloff, or recycling; kiln gen mesh trashcan makes the small bins of a street, a park or an office |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall container width along X in meters (0 = style default, or 0.5..10.0) |
 
 ## kiln gen mesh dumptruck
@@ -5506,6 +5743,7 @@ kiln gen mesh dumptruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo mound and surface variation |
 | `-style style` | `construction` | dump truck style: construction, mining, or articulated |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tip tip` |  | hydraulic dump-bed tip ratio (0.0 flat to 1.0 full dump) |
 | `-width width` |  | overall truck width in meters (0 uses style default) |
 
@@ -5533,6 +5771,7 @@ kiln gen mesh dungeon [flags]
 | `-segments segments` | `12` | arch and radial curve segments (6..48) |
 | `-stone-color color` | `#5c5a57` | dungeon stone block and arch color in #RRGGBB hex |
 | `-style style` | `corridor` | dungeon style: corridor, hall, prison, flooded, or obsidian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-torches` | `true` | add wall-mounted iron torch sconces or hanging braziers |
 | `-water-color color` | `#24423b` | glossy murky water basin color in #RRGGBB hex |
 | `-width width` | `4.4` | room or corridor width along X in meters (> 0) |
@@ -5555,6 +5794,7 @@ kiln gen mesh dungeoncell [flags]
 | `-open open` |  | door open fraction in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for stone and prop variation |
 | `-style style` | `medieval` | cell style: medieval, cage, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | cell width in meters (> 0) |
 
 ## kiln gen mesh dunktank
@@ -5575,6 +5815,7 @@ kiln gen mesh dunktank [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for water ripples and prop placement |
 | `-style style` | `carnival` | dunk tank style: carnival, medieval, or boardwalk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | overall booth width in meters (1.5..8.0) |
 
 ## kiln gen mesh espresso
@@ -5597,6 +5838,7 @@ kiln gen mesh espresso [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cup placement and bean pile variation |
 | `-style style` | `commercial` | espresso prop style: commercial, vintage, barista, home, diner, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh excavator
 
@@ -5624,6 +5866,7 @@ kiln gen mesh excavator [flags]
 | `-steel-color #RRGGBB` |  | chrome piston rods/teeth/rims sRGB #RRGGBB color (empty uses style default) |
 | `-stick-angle degrees` | `-68` | stick pitch relative to boom in degrees (-150..30; omit for style default) |
 | `-style style` | `crawler` | excavator style: crawler, mini, mining, demolition, wheeled |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-color #RRGGBB` |  | tracks/tires/undercarriage sRGB #RRGGBB color (empty uses style default) |
 | `-width meters` |  | undercarriage width in meters (0 uses style default) |
 
@@ -5649,6 +5892,7 @@ kiln gen mesh exitsign [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lamp aim and hardware variation |
 | `-style style` | `american` | exit sign style: american, runningman, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.36` | overall sign width in meters (> 0) |
 
 ## kiln gen mesh exosuit
@@ -5669,6 +5913,7 @@ kiln gen mesh exosuit [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical pose variation |
 | `-segments segments` | `16` | radial segments for tubes, pistons, and actuators (8..32) |
 | `-style style` | `loader` | exosuit style: loader, combat, or frame |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
 ## kiln gen mesh factory
@@ -5696,6 +5941,7 @@ kiln gen mesh factory [flags]
 | `-stack-height height` | `22` | smokestack or column height in meters (> 0) |
 | `-stacks int` | `2` | number of smokestacks, exhaust towers, or distillation columns (0..8) |
 | `-style style` | `brick` | factory style: brick, foundry, assembly, chemical, or steampunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | optional main hall wall color override in #RRGGBB hex |
 | `-width width` | `14` | main hall width along Z in meters (> 0) |
 
@@ -5728,6 +5974,7 @@ kiln gen mesh fence [flags]
 | `-segment-len metres` | `2` | target post/pillar spacing in metres (>= 0.4); for the styles along a path |
 | `-segments bays` | `1` | number of repeated fence bays (1..32); for the straight styles |
 | `-style style` |  | fence style: along -points, -rect or -circle stone-wall, wooden-fence, iron-railing, chainlink, palisade, scifi-barrier, hedge; a straight run picket, iron, rail, stone, barrier (default wooden-fence with a path, picket without) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness metres` | `0.25` | wall or post thickness in metres (>= 0.04); for the styles along a path |
 
 ## kiln gen mesh ferriswheel
@@ -5755,6 +6002,7 @@ kiln gen mesh ferriswheel [flags]
 | `-segments segments` | `14` | tubular and curved radial segments (8..32) |
 | `-spokes spokes` |  | number of radial spokes per wheel face (0 uses style default; otherwise 4..48) |
 | `-style style` | `carnival` | Ferris wheel style: carnival, observation, vintage, abandoned, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-angle angle` |  | initial wheel rotation angle in degrees (gondolas stay gravity-aligned) |
 
 ## kiln gen mesh ferryboat
@@ -5776,6 +6024,7 @@ kiln gen mesh ferryboat [flags]
 | `-ramp` | `true` | include lower bow/stern hinged vehicle or boarding loading ramp |
 | `-seed seed` | `1` | deterministic PRNG seed for deck furniture and detail variation |
 | `-style style` | `carferry` | ferry style: carferry, commuter, or heritage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `9.6` | hull beam width in meters (3.5..36) |
 
 ## kiln gen mesh filecabinet
@@ -5798,6 +6047,7 @@ kiln gen mesh filecabinet [flags]
 | `-open drawer` | `0.45` | pull-out fraction for the open drawer (0.0..0.85) |
 | `-seed seed` | `1` | deterministic PRNG seed for folder and card tab variation |
 | `-style style` | `steel` | cabinet style: steel, library, or vault |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.48` | overall cabinet width in meters (> 0) |
 
 ## kiln gen mesh firealarm
@@ -5820,6 +6070,7 @@ kiln gen mesh firealarm [flags]
 | `-pulled state` |  | pulled handle, activated striker, or lifted protective cover state (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for fastener orientation and detail variation |
 | `-style style` | `pullstation` | fire alarm style: pullstation, bell, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.18` | overall assembly width in meters (> 0) |
 
 ## kiln gen mesh firepit
@@ -5840,6 +6091,7 @@ kiln gen mesh firepit [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone, log, rock, and flame variation |
 | `-style style` | `stone` | fire pit style: stone, viking, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall pit width in meters (0 uses style default) |
 
 ## kiln gen mesh fireplace
@@ -5863,6 +6115,7 @@ kiln gen mesh fireplace [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone, coal, and flame variation |
 | `-stone-color color` |  | stone/body material base color in #RRGGBB hex (empty uses style default); for -style stone, victorian, stove, forge, or modern |
 | `-style style` | `stone` | fireplace style: stone, victorian, stove, forge, or modern; or tavern, greathall or bakery; forge is a fireplace-sized hearth, and kiln gen mesh blacksmithforge makes full blacksmith forge stations; kiln gen mesh woodstove is the full version of stove |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | mantel/trim material base color in #RRGGBB hex (empty uses style default); for -style stone, victorian, stove, forge, or modern |
 | `-width width` | `1.8` | overall fireplace width in meters (> 0; auto-scaled compact for stove when unset); for -style tavern, greathall or bakery: overall hearth width in meters (0 = style default, or 0.8..8.0), default 0 |
 
@@ -5889,6 +6142,7 @@ kiln gen mesh firestation [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for architectural detail variation |
 | `-segments segments` | `16` | curve and radial detail segments (6..48) |
 | `-style style` | `brick` | fire station style: brick, modern, rural, airport, or victorian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `14.5` | hose/training/watch tower or siren pole height in meters (>= 0; uses style default when unset) |
 | `-trim-color color` |  | stone, terracotta, or steel trim color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | exterior wall material color in #RRGGBB hex (empty uses style default) |
@@ -5920,6 +6174,7 @@ kiln gen mesh firetruck [flags]
 | `-segments segments` | `20` | radial segments for wheels, cylinders, and bells (8..48) |
 | `-stripe-color color` |  | reflective stripe or brass accent color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `ladder` | fire truck style: ladder, pumper, airport, brush, or vintage, or turntable, deck-gun, or crash for the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender, which take -lit, raise the ladder or monitor 25 degrees and keep their own size unless -width, -length or -height is set |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | matte rubber tire color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall vehicle width in meters (0 uses style default) |
 
@@ -5943,6 +6198,7 @@ kiln gen mesh fishingboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for deck gear layout and minor variations |
 | `-style style` | `trawler` | fishing boat style: trawler, lobster, or dory; or stern-trawler, shrimp-trawler or wooden-trawler |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall beam width in meters (0 uses style default; 1.0..20.0); for -style stern-trawler, shrimp-trawler or wooden-trawler: trawler hull beam width along X in metres in \[2.5, 14.0\], default 5.4 |
 
 ## kiln gen mesh fishrack
@@ -5964,6 +6220,7 @@ kiln gen mesh fishrack [flags]
 | `-props` | `true` | include companion props (barrel, salt bucket, brass scale, tackle box, landing net, bait bucket) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic placement variation |
 | `-style style` | `drying` | fish rack style: drying (Nordic stockfish A-frame), market (harbor ice stall), or rods (pier rod stand) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall rack or stall width in meters (0 uses style default) |
 
 ## kiln gen mesh flag
@@ -5988,6 +6245,7 @@ kiln gen mesh flag [flags]
 | `-pole-color color` | `#7a7e84` | pole/hardware material color in #RRGGBB hex; for -style flagpole, banner, pennant, tapestry, or stand |
 | `-seed seed` | `1` | deterministic PRNG seed for cloth ripples, battle wear, and trophy variation; for -style heraldic, tribal or samurai |
 | `-style style` | `flagpole` | flag style: flagpole, banner, pennant, tapestry, or stand; or heraldic, tribal or samurai |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wave amplitude` | `0.12` | sinusoidal cloth ripple amplitude (0..1); for -style heraldic, tribal or samurai: cloth billow and wave intensity (0.0..1.0), default 0.45 |
 | `-width width` | `1.1` | overall banner or crossbar width in meters (0.4..3.0); for -style heraldic, tribal or samurai |
 | `-wind-colors` |  | write COLOR\_0 cloth flutter weights (0 at pinned edge to 1 at free edge), which viewers multiply into the base color; for -style flagpole, banner, pennant, tapestry, or stand |
@@ -6012,6 +6270,7 @@ kiln gen mesh flail [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for forged detail variation |
 | `-spikes spikes` | `14` | forged spikes per head (6..24; defaults per style when unset) |
 | `-style style` | `knight` | flail style: knight, triple, twohand, gothic, meteor, or display |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh flakcannon
 
@@ -6032,6 +6291,7 @@ kiln gen mesh flakcannon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and ammo-detail variation |
 | `-style style` | `wwii` | flak cannon style: wwii, naval, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 | `-yaw yaw` |  | turret traverse yaw in degrees (-360..360) |
 
@@ -6054,6 +6314,7 @@ kiln gen mesh flatbedtruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo stack and detail variation |
 | `-style style` | `utility` | flatbed truck style: utility, semi, or farm |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall truck width in metres (0 uses style default; range \[1.2, 6.0\]) |
 
 ## kiln gen mesh flintlock
@@ -6076,6 +6337,7 @@ kiln gen mesh flintlock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wood, flint, and wear variation |
 | `-stand` |  | include tabletop display stand |
 | `-style style` | `pistol` | flintlock style: pistol, blunderbuss, musket, dueling, double, or steampunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh floatingdock
 
@@ -6097,6 +6359,7 @@ kiln gen mesh floatingdock [flags]
 | `-props` | `true` | include style-specific deck props (pedestal, crate/lantern, swim ladder & diving board) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, drum, and prop variation |
 | `-style style` | `marina` | floating dock style: marina, barrel, or swim; kiln gen mesh pier makes docks on piles |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | dock width along X in meters (0 uses style default; 1.5..16.0) |
 
 ## kiln gen mesh floorlamp
@@ -6118,6 +6381,7 @@ kiln gen mesh floorlamp [flags]
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-shade-color color` |  | color #rrggbb of the shade (empty uses the style's own) |
 | `-style style` | `tripod` | floorlamp style: tripod, arc, classic, pharmacy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color color` |  | color #rrggbb of the wood (empty uses the style's own) |
 
 ## kiln gen mesh flowerstall
@@ -6139,6 +6403,7 @@ kiln gen mesh flowerstall [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for flower arrangement and bouquet variation |
 | `-style style` | `cart` | florist stall style: cart, stand, or booth |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
 ## kiln gen mesh foodtruck
@@ -6161,6 +6426,7 @@ kiln gen mesh foodtruck [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop and signage variation |
 | `-sign` | `true` | include sidewalk A-frame chalkboard menu and roof marquee |
 | `-style style` | `taco` | food truck style: taco, coffee, ramen, icecream, burger, or cyber; kiln gen mesh icecreamtruck is the full version of icecream |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh foosball
 
@@ -6183,6 +6449,7 @@ kiln gen mesh foosball [flags]
 | `-score-b score` |  | Team B abacus score beads on scored side (0..10) |
 | `-seed seed` | `1` | deterministic PRNG seed for rod poses and ball placement |
 | `-style style` | `tournament` | foosball table style: tournament, pub, modern, retro, outdoor, or mini |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh football
 
@@ -6203,6 +6470,7 @@ kiln gen mesh football [flags]
 | `-pylons` |  | include weighted orange endzone corner pylons (enabled by default for college and endzone) |
 | `-seed seed` | `1` | deterministic PRNG seed for wind ribbons, down number, and ball placement |
 | `-style style` | `goalpost` | football prop style: goalpost, college, downmarker, sled, endzone, or rugby |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-upright height` |  | upright height above crossbar in meters (0 uses style default) |
 | `-width width` |  | crossbar, chain span, or sled width in meters (0 uses style default) |
 
@@ -6226,6 +6494,7 @@ kiln gen mesh forcefield [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and emitter micro-detail |
 | `-style style` | `gate` | forcefield style: gate, cover, or lasergrid |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall barrier width in meters (0 uses style default) |
 
 ## kiln gen mesh forklift
@@ -6257,6 +6526,7 @@ kiln gen mesh forklift [flags]
 | `-segments segments` | `20` | radial segments for tires and cylinders (8..64) |
 | `-steel-color color` |  | forged steel mast/cage/forks color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `warehouse` | forklift style: warehouse, reach, terrain, container, or pallet; counterbalance, high-bay, or telehandler for the warehouse counterbalance forklift, narrow-aisle reach truck and telehandler that take -lift, -pallet and -lit and default to 1.25 x 3.1 x 2.25 m; or electric, yard, or scifi for the electric, rough-terrain yard and sci-fi exoloader forklifts that take -lift, -material and -lit and keep their own size unless -width, -length or -height is set |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt-angle degrees` | `-2` | mast tilt degrees (-20..20, negative tilts back) |
 | `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall vehicle width in meters (0 uses style default) |
@@ -6282,6 +6552,7 @@ kiln gen mesh fortress [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-segments segments` | `16` | radial segments for cylindrical towers, walls, and spires (6..64) |
 | `-style style` | `starfort` | fortress style: starfort, seafort, stockade, stronghold, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-towers` | `true` | add corner watchtowers, bartizans, or perimeter turret pylons |
 | `-trim-color color` |  | rampart deck, courtyard, and trim color in #RRGGBB hex (default depends on style) |
 | `-wall-color color` |  | wall masonry/concrete/timber/alloy color in #RRGGBB hex (default depends on style) |
@@ -6305,6 +6576,7 @@ kiln gen mesh fortunebox [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for slip, drapery, and clockwork variation |
 | `-style style` | `automaton` | fortune cabinet style: automaton, omikuji, or oracle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall cabinet width in meters (0 uses style default) |
 
 ## kiln gen mesh foundry
@@ -6326,6 +6598,7 @@ kiln gen mesh foundry [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (0.05..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for brick, charcoal, and ingot variation |
 | `-style style` | `ladle` | foundry style: ladle, smelter, ingot, arc, dwarven, or crucible |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh fountain
 
@@ -6347,6 +6620,7 @@ kiln gen mesh fountain [flags]
 | `-segments segments` | `20` | radial segments for lathed basins and bowls (6..128) |
 | `-stone-color #RRGGBB` | `#9b968c` | stone or concrete PBR base color as #RRGGBB |
 | `-style style` | `tiered` | fountain style: tiered, plaza, wall, zen, modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers 1..4` | `2` | number of stacked water bowls for tiered/modern styles (1..4) |
 | `-water` | `true` | include glossy translucent water pool and cascade stream submesh |
 | `-water-color #RRGGBB` | `#2b7ca8` | water PBR base color as #RRGGBB |
@@ -6370,6 +6644,7 @@ kiln gen mesh fountainplaza [flags]
 | `-scale scale` | `1` | uniform plaza scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for paving, foliage, and weathering variation |
 | `-style style` | `european` | plaza style: european, courtyard, modern, fantasy, garden, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-water` | `true` | include reflective water pool and arcing splash jets |
 
 ## kiln gen mesh fridge
@@ -6391,6 +6666,7 @@ kiln gen mesh fridge [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for stocked items and weathering variation |
 | `-style style` | `retro` | refrigerator style: retro, modern, store, commercial, mini, or abandoned |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh fruitstand
 
@@ -6413,6 +6689,7 @@ kiln gen mesh fruitstand [flags]
 | `-props` | `true` | include hanging brass scale, chalkboard sign, spice sacks, or vinyl banner |
 | `-seed seed` | `1` | deterministic PRNG seed for produce piles and crate placement |
 | `-style style` | `market` | fruit stand style: market, bazaar, or nightmarket |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
 ## kiln gen mesh fuelpump
@@ -6435,6 +6712,7 @@ kiln gen mesh fuelpump [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hose drape variation and readout accents |
 | `-style style` | `retro` | fuel pump style: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
 ## kiln gen mesh fumehood
@@ -6457,6 +6735,7 @@ kiln gen mesh fumehood [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for glassware placement and detail variation |
 | `-style style` | `hood` | containment style: hood, glovebox, biosafety, industrial, scifi, or abandoned |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh furnace
 
@@ -6479,6 +6758,7 @@ kiln gen mesh furnace [flags]
 | `-radius radius` | `0.75` | base furnace radius in metres (\[0.2, 5.0\]) |
 | `-seed seed` | `1` | deterministic RNG seed for organic stone, brick, and coal variation |
 | `-style style` | `stone` | furnace style: stone, kiln, blast, crucible, or dwarven; kiln gen mesh kiln is the full version of kiln |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh furniture
 
@@ -6497,6 +6777,7 @@ kiln gen mesh furniture [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the furniture piece |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh fuseboxwall
 
@@ -6518,6 +6799,7 @@ kiln gen mesh fuseboxwall [flags]
 | `-open opening` |  | hinged front access door opening fraction (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for breaker toggles, fuse slots, and conduit layout |
 | `-style style` | `industrial` | fuse box style: industrial, residential, or rusty |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.48` | enclosure width in meters (> 0) |
 
 ## kiln gen mesh gachapon
@@ -6539,6 +6821,7 @@ kiln gen mesh gachapon [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (0.05..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for capsule packing and dial variation |
 | `-style style` | `bank` | dispenser style: bank, single, gumball, triple, mini, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh galleon
 
@@ -6559,6 +6842,7 @@ kiln gen mesh galleon [flags]
 | `-sail factor` | `0.8` | sail billow and deploy factor in \[0.0, 1.0\]; for -style pirate-galleon, brigantine or ghost: sail factor, 0 or 1: 1 hoists billowing square and jib sails, 0 leaves the masts and yards bare, default 1 |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `pirate` | galleon style: pirate, royal, or treasure; or pirate-galleon, brigantine or ghost; kiln gen mesh ship makes a simple low-poly galleon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall ship beam and yardarm width in metres (0 = style default); for -style pirate-galleon, brigantine or ghost: hull beam width in meters (0 = style default) |
 
 ## kiln gen mesh gantrybridge
@@ -6580,6 +6864,7 @@ kiln gen mesh gantrybridge [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for sign layouts, conduit runs, and fixture details |
 | `-span span` |  | bridge clear span along X in meters (0 uses style default) |
 | `-style style` | `catwalk` | gantry bridge style: catwalk, highway, or hangar; kiln gen mesh catwalk is the full version of catwalk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | bridge deck width along Z in meters (0 uses style default) |
 
 ## kiln gen mesh garagedoor
@@ -6603,6 +6888,7 @@ kiln gen mesh garagedoor [flags]
 | `-open fraction` |  | raised or rolled door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel, slat, and hardware variation |
 | `-style style` | `sectional` | garage door style: sectional, rollup, or glazed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | clear bay width in meters (2.0..8.0) |
 
 ## kiln gen mesh garbage
@@ -6632,6 +6918,7 @@ kiln gen mesh garbage [flags]
 | `-steel-color color` |  | dark steel chassis, hydraulics, and rails PBR base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `rearloader` | vehicle style: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set; kiln gen mesh streetsweeper is the full version of sweeper |
 | `-tailgate-angle angle` |  | rear hopper tailgate or roll-off tilt angle in degrees (0..75) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | heavy rubber tire PBR base color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` | `0.52` | truck wheel outer radius in meters (> 0) |
 | `-width width` | `2.5` | overall vehicle width in meters (> 0) |
@@ -6657,6 +6944,7 @@ kiln gen mesh gargoyle [flags]
 | `-scale float` | `1` | uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
 | `-style style` | `perched` | gargoyle style: perched, waterspout, winged, guardian, awakened, bust, or one of horned, chimera, mossy-abbey, the horned perch, dragon-chimera parapet waterspout and mossy abbey statue sized by -width, -depth and -height |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | target overall width along X in metres with horned, chimera, mossy-abbey (0 uses style default) |
 | `-wings factor` | `0.65` | wing opening factor from 0 (folded) to 1 (wide open) with horned, chimera, mossy-abbey; the other styles take -wingspan |
 | `-wingspan float` | `1` | wing spread multiplier (0.6..1.8) |
@@ -6679,6 +6967,7 @@ kiln gen mesh gasmask [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0, \<= 100) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
 | `-style style` | `tactical` | gas mask style: tactical, vintage, industrial, plague, scifi, or stand |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tint tint` | `smoke` | eye lens tint: clear, amber, smoke, green, or cyber |
 
 ## kiln gen mesh gasstation
@@ -6701,6 +6990,7 @@ kiln gen mesh gasstation [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fixture and accessory variation |
 | `-style style` | `modern` | gas station canopy style: modern, retro, or outpost; kiln gen kit gasstation makes separate pumps, price pylons and workshop props and a whole service station, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `10` | overall canopy drive-through width along Z in meters (5.0..28.0) |
 
 ## kiln gen mesh gatehouse
@@ -6721,6 +7011,7 @@ kiln gen mesh gatehouse [flags]
 | `-open factor` | `0.5` | gate/portcullis/drawbridge opening factor in \[0, 1\] (0 = sealed shut, 1 = fully open) |
 | `-seed seed` |  | deterministic stone/timber variation seed (0 = canonical) |
 | `-style style` | `castle` | gatehouse style: castle, drawbridge, palisade, eastern, or scifi; kiln gen mesh drawbridge is the full version of drawbridge |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional iron/roof/accent trim sRGB #RRGGBB colour override |
 | `-wall-color #RRGGBB` |  | optional masonry/log/pylon wall sRGB #RRGGBB colour override |
 | `-width metres` | `10` | overall gatehouse span in metres (> 0) |
@@ -6746,6 +7037,7 @@ kiln gen mesh gazebo [flags]
 | `-roof-color color` |  | roof/canopy base color in #RRGGBB hex (empty uses style default) |
 | `-sides sides` |  | polygonal column sides (4..12; 0 uses style default: 8 for victorian/rotunda/bandstand, 6 for pavilion, 4 for pergola) |
 | `-style style` | `victorian` | gazebo style: victorian, pavilion, rotunda, pergola, or bandstand; kiln gen mesh bandstand is the full version of bandstand and kiln gen mesh pergola of pergola |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh gear
 
@@ -6768,6 +7060,7 @@ kiln gen mesh gear [flags]
 | `-spokes spokes` | `5` | number of radial spokes for spoked and sprocket styles (3..8) |
 | `-style style` | `spur` | gear style: spur, spoked, helical, bevel, or sprocket |
 | `-teeth teeth` | `16` | number of gear teeth (6..64) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` | `0.14` | face width thickness in meters (> 0) |
 
 ## kiln gen mesh gem
@@ -6790,6 +7083,7 @@ kiln gen mesh gem [flags]
 | `-o file` |  | output GLB file (required) |
 | `-radius radius` | `0.15` | gemstone outer radius in meters (> 0) |
 | `-setting` |  | add a metallic bezel and claw-prong setting around the girdle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh generator
 
@@ -6814,6 +7108,7 @@ kiln gen mesh generator [flags]
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.5, 2.0\] |
 | `-seed seed` | `1` | with -style skid-diesel, outrigger-fusion or roll-cage, deterministic PRNG seed for control switch, gauge, and hardware variation |
 | `-style string` | `diesel` | generator style: diesel, portable, transformer, steam, or fusion, or skid-diesel, outrigger-fusion or roll-cage for the skid-mounted military diesel, armored fusion pod on hydraulic outriggers and roll-cage construction generator pods, which take -material, -width, -depth, -height and -seed and default to 1.6 x 0.95 x 1.25 m; kiln gen mesh powercore is the full version of fusion |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.6` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod width in meters (> 0) |
 
 ## kiln gen mesh glassblower
@@ -6835,6 +7130,7 @@ kiln gen mesh glassblower [flags]
 | `-pipes count` | `3` | number of steel blowpipes on rack/rest count (0..8) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle vessel and prop variation |
 | `-style style` | `studio` | glassblowing station style: studio, venetian, or bench |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.4..12.0) |
 
 ## kiln gen mesh glider
@@ -6862,6 +7158,7 @@ kiln gen mesh glider [flags]
 | `-segments segments` | `20` | radial and airfoil subdivision segments (8..64) |
 | `-style style` | `sailplane` | glider style: sailplane, hangglider, rpg, davinci, or scifi, or competition, vintage, or trike for the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike, which take -height and -bank |
 | `-sweep-angle degrees` | `12` | wing sweep angle in degrees (-15..55) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wing-color color` |  | primary wing or armor color in #RRGGBB hex (empty uses style default) |
 | `-winglets` | `true` | add upturned winglets, tip fins, or wingtip flourishes |
 | `-wingspan meters` |  | overall wingspan in meters (0 uses style default, otherwise 0.5..40.0) |
@@ -6885,6 +7182,7 @@ kiln gen mesh globe [flags]
 | `-radius radius` |  | globe sphere radius in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo) |
 | `-stand-color color` |  | stand/pedestal base color in #RRGGBB hex (default depends on style) |
 | `-style style` | `desk` | globe prop style: desk, floor, armillary, orrery, or holo; kiln gen mesh orrery is the full version of armillary and orrery |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt tilt` | `23.5` | axial tilt in degrees (0..45) |
 
 ## kiln gen mesh goboard
@@ -6905,6 +7203,7 @@ kiln gen mesh goboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for mid-game stone layout and subtle placement variation |
 | `-stones` | `true` | include mid-game black & white biconvex Go stones and stone bowls |
 | `-style style` | `goban` | Go table style: goban, scholar, or tournament |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.1` | overall footprint width along X in meters (> 0) |
 
 ## kiln gen mesh golempedestal
@@ -6926,6 +7225,7 @@ kiln gen mesh golempedestal [flags]
 | `-pillars pillars` | `4` | flanking ward-stone pillars, restraint arms, or obelisk anchor pillars (0..8) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle weathered stone, gear, and rune variation |
 | `-style style` | `stone` | pedestal style: stone, clockwork, or arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | stepped plinth or concentric ring tiers count (1..6) |
 | `-width width` | `3.2` | overall pedestal width in meters (> 0) |
 
@@ -6950,6 +7250,7 @@ kiln gen mesh golf [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for contour, ball, and prop variation |
 | `-style style` | `green` | golf prop style: green, bag, teebox, range, or minigolf; kiln gen mesh golfcart makes golf carts |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh golfcart
 
@@ -6970,6 +7271,7 @@ kiln gen mesh golfcart [flags]
 | `-roof` | `true` | include canopy roof, struts, and split windshield |
 | `-seed seed` | `1` | deterministic PRNG seed for club angles and minor wear variation |
 | `-style style` | `course` | golf cart style: course, utility, or shuttle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall cart width in meters (0 uses style default) |
 
 ## kiln gen mesh gondolaboat
@@ -6996,6 +7298,7 @@ kiln gen mesh gondolaboat [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plank, tuft, and tassel micro-variation |
 | `-segments segments` | `20` | with -style venetian, radial and hull curve segments (8..64) |
 | `-style style` | `classic` | Venetian gondola style: classic, felze, or festival, or venetian for the black lacquered canal boat that takes -seats, -segments and the color flags instead of -lit |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | with -style venetian, trim, upholstery, or beltline color in #RRGGBB hex |
 | `-width width` |  | overall hull beam width in meters (0 uses style default) |
 
@@ -7026,6 +7329,7 @@ kiln gen mesh gondolalift [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for interior strap and detail variation |
 | `-segments segments` | `20` | with -style red-alpine, tramway, vintage or scifi, radial and hull curve segments (8..64) |
 | `-style style` | `alpine` | gondola cabin style: alpine, egg, or urban, or red-alpine, tramway, vintage, or scifi for the Alpine cable car, sky tram, vintage ropeway car and sci-fi sky pod hung from a haul rope, which keep their own size unless -width, -depth or -height is set, take -height as the cabin's height without the hanger and take -hanger-height, -cable-length, -seats, -segments and the color flags instead of -open and -lit |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | with -style red-alpine, tramway, vintage or scifi, trim, upholstery, or beltline color in #RRGGBB hex |
 | `-width width` | `2.2` | overall cabin width along X in meters (0.8..8.0) |
 
@@ -7049,6 +7353,7 @@ kiln gen mesh gong [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hammered surface and cord variation |
 | `-style style` | `temple` | gong style: temple, dojo, symphonic, gamelan, tabletop, or war |
 | `-tassels` | `true` | include hanging crimson silk frame tassels |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh grader
 
@@ -7069,6 +7374,7 @@ kiln gen mesh grader [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire lug, bolt, and detail variation |
 | `-style style` | `road` | grader style: road, mining, or snow |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh grainmill
@@ -7089,6 +7395,7 @@ kiln gen mesh grainmill [flags]
 | `-props` | `true` | include canvas flour sacks, wooden scoop, grain bowl, and spilled flour dust |
 | `-seed seed` | `1` | deterministic PRNG seed for flour sack posture and prop placement variation |
 | `-style style` | `millstone` | grain mill style: millstone, quern, or roller |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
 
 ## kiln gen mesh gramophone
@@ -7120,6 +7427,7 @@ kiln gen mesh gramophone [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-segments segments` | `24` | radial lathe and cylinder segments (8..64); for -style morning-glory, edison-cylinder or record-cabinet: radial curve segments (8..48) |
 | `-style style` | `victorian` | gramophone style: victorian, cylinder, victrola, portable, or steampunk; or morning-glory, edison-cylinder or record-cabinet |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vinyl-color color` | `#141418` | 78-RPM shellac record or wax cylinder color in #RRGGBB hex; for -style victorian, cylinder, victrola, portable, or steampunk |
 | `-width width` |  | overall prop width in meters (> 0; 0 uses style default); for -style morning-glory, edison-cylinder or record-cabinet |
 | `-wood-color color` | `#5c2e16` | plinth wood or suitcase leatherette color in #RRGGBB hex; for -style victorian, cylinder, victrola, portable, or steampunk |
@@ -7144,6 +7452,7 @@ kiln gen mesh granary [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
 | `-style style` | `staddle` | granary style: staddle, takayuka, or corncrib |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
 ## kiln gen mesh grandfatherclock
@@ -7167,6 +7476,7 @@ kiln gen mesh grandfatherclock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weight heights and moonphase angle |
 | `-style style` | `colonial` | grandfather clock style: colonial, gothic, modern, or one of georgian, gothic-mansion, steampunk, the Georgian mahogany, Gothic mansion and steampunk observatory tall-case clocks |
 | `-swing swing` | `0.25` | pendulum swing deflection (-1..1), or angle in degrees (-15..15, default 8) with georgian, gothic-mansion, steampunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.56` | cabinet width in meters (0.25..2.0; 0 for the style default or 0.35..1.40 with georgian, gothic-mansion, steampunk) |
 
 ## kiln gen mesh grapple
@@ -7189,6 +7499,7 @@ kiln gen mesh grapple [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle coil and craft variation |
 | `-style style` | `medieval` | grapple style: medieval, launcher, ninja, steampunk, scifi, or boarding |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh grass
 
@@ -7212,6 +7523,7 @@ kiln gen mesh grass [flags]
 | `-radius metres` |  | clump footprint radius in metres (0 uses style default, 0.25 for tuft) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-style style` | `tuft` | groundcover style: tuft, wheat, fern, flower, moss, or kit (all 5 styles) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | blade or frond width in metres (0 scales with style and height) |
 | `-wind-colors` |  | write wind weights into COLOR\_0 (R=root-to-tip bend, G=per-blade phase, B=root occlusion, A=1), which viewers multiply into the base color |
 
@@ -7234,6 +7546,7 @@ kiln gen mesh grave [flags]
 | `-seed seed` | `1` | deterministic RNG seed for chipping and weathering |
 | `-stone-color #RRGGBB` | `#7a7d78` | carved stone sRGB #RRGGBB color |
 | `-style style` | `headstone` | monument style: headstone, cross, obelisk, sarcophagus, pointed; kiln gen mesh obelisk is the full version of obelisk and kiln gen mesh sarcophagus of sarcophagus |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt degrees` |  | weathered lean angle in degrees (-25..25) |
 | `-wear float` | `0.25` | deterministic corner chipping and weathering intensity (0..1) |
 | `-width meters` | `0.65` | monument width in meters |
@@ -7264,6 +7577,7 @@ kiln gen mesh graveyard [flags]
 | `-segments segments` | `12` | radial and curve segments (6..32) |
 | `-stone-color color` |  | headstone and monument stone color in #RRGGBB hex (default per style) |
 | `-style style` | `gothic` | graveyard style: gothic, medieval, haunted, japanese, or memorial; kiln gen kit graveyard makes the separate headstones, crypts, fences, gates and dead trees, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | plot width along X in meters (4..60) |
 
 ## kiln gen mesh gravitywell
@@ -7287,6 +7601,7 @@ kiln gen mesh gravitywell [flags]
 | `-rings rings` | `3` | number of gimbal, chevron field, or orbital rings (2..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-style style` | `core` | gravity well style: core, lift, or singularity |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X-axis width in meters (0 uses style default) |
 
 ## kiln gen mesh greatsword
@@ -7309,6 +7624,7 @@ kiln gen mesh greatsword [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for forged wear, runes, and stone pedestal detail |
 | `-style style` | `claymore` | greatsword style: claymore, zweihander, colossal, flamberge, runeblade, or pedestal |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh greenhouse
 
@@ -7330,6 +7646,7 @@ kiln gen mesh greenhouse [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `garden` | greenhouse style: garden, victorian, biodome, hoop, or leanto; kiln gen kit greenhouse makes potting and growing props and a furnished conservatory, and kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `4.2` | overall structure width along X in metres (> 0) |
 
 ## kiln gen mesh greenhousebench
@@ -7351,6 +7668,7 @@ kiln gen mesh greenhousebench [flags]
 | `-pots int` | `6` | number of clay pots or planters (0..24) |
 | `-seed seed` | `1` | deterministic PRNG seed for pot, foliage, and prop variation |
 | `-style style` | `potting` | greenhouse bench style: potting, nursery, or victorian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.6` | bench width in meters (0.6..4.0) |
 
 ## kiln gen mesh grenade
@@ -7373,6 +7691,7 @@ kiln gen mesh grenade [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cluster yaw and placement variation |
 | `-style style` | `pineapple` | grenade style: pineapple, frag, smoke, flashbang, stick, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh grid
 
@@ -7402,6 +7721,7 @@ kiln gen mesh grid [flags]
 | `-skirt depth` |  | downward perimeter skirt depth below base-y (>= 0) |
 | `-smooth passes` |  | Laplacian smoothing passes (0-10) over the -heightmap elevations |
 | `-solid-base depth` |  | close the grid into a watertight slab depth metres below base-y, with side walls and a flat bottom (>= 0; excludes -skirt) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-uv-tile-u float` | `1` | UV repeat count along U (> 0) |
 | `-uv-tile-v float` | `1` | UV repeat count along V (> 0) |
 | `-width width` | `10` | grid world X width centered at 0 (> 0) |
@@ -7427,6 +7747,7 @@ kiln gen mesh grill [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0); for -style kettle, gas, smoker, park, hibachi, or brick |
 | `-seed seed` | `1` | deterministic PRNG seed for coal, food, and brick variation |
 | `-style style` | `kettle` | grill style: kettle, gas, smoker, park, hibachi, or brick; or offset-smoker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tools` | `true` | include hanging spatula/tongs and propane tank where applicable; for -style kettle, gas, smoker, park, hibachi, or brick |
 | `-width width` |  | overall footprint width in meters (0 uses style default); for -style offset-smoker |
 
@@ -7447,6 +7768,7 @@ kiln gen mesh grindstone [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for surface wear and prop variation |
 | `-style style` | `medieval` | grindstone style: medieval, handcrank, seated, electric, dwarven, or millstone; millstone is a hopper-fed grain mill, and kiln gen mesh grainmill makes other grain mills |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-treadle` | `true` | include foot-treadle pedal and crank linkage |
 | `-trough` | `true` | include water-cooling wooden/iron trough or quenching basin |
 | `-weapon` | `true` | include leaning sword, axe, or dagger awaiting sharpening |
@@ -7475,6 +7797,7 @@ kiln gen mesh guardbooth [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0); for -style military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
 | `-style style` | `military` | guard booth style: military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage (the last three are a modern security shack, a sandbagged concrete military checkpoint and a vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding); or royal, boom-checkpoint or bartizan; kiln gen mesh tollbooth is the full version of toll |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.4` | with -style modern, concrete-checkpoint or vintage, booth width along X in meters (1.4..8.0); for -style royal, boom-checkpoint or bartizan: footprint width in metres (0 uses style default), default 0 |
 
 ## kiln gen mesh guildsign
@@ -7495,6 +7818,7 @@ kiln gen mesh guildsign [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
 | `-style style` | `tavern` | guild sign style: tavern, smithy, or apothecary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | signboard width in meters (0 uses style default) |
 
 ## kiln gen mesh guillotine
@@ -7517,6 +7841,7 @@ kiln gen mesh guillotine [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank jitter and weathering variation |
 | `-style style` | `classic` | guillotine style: classic, scaffold, dungeon, compact, halifax, or weathered |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh guitar
 
@@ -7545,6 +7870,7 @@ kiln gen mesh guitar [flags]
 | `-string-color #RRGGBB` |  | optional #RRGGBB hex override for strings and A-frame stand tubing |
 | `-strings strings` |  | number of strings (0 uses style default, 4..12) |
 | `-style style` | `electric` | instrument style: electric, acoustic, flyingv, bass, or lute |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh gunpowder
 
@@ -7565,6 +7891,7 @@ kiln gen mesh gunpowder [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `keg` | gunpowder prop style: keg, stack, open, horn, magazine, or blasting |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh gurney
 
@@ -7590,6 +7917,7 @@ kiln gen mesh gurney [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0); for -style er, ambulance, icu, morgue, abandoned, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for caster swivel and cloth/wear variation |
 | `-style style` | `er` | gurney style: er, ambulance, icu, morgue, abandoned, or scifi; or biobed, ward or field-cot |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.95` | bed overall width in meters (0.55..1.8); for -style biobed, ward or field-cot |
 
 ## kiln gen mesh gym
@@ -7617,6 +7945,7 @@ kiln gen mesh gym [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle angle and hardware variation |
 | `-segments segments` | `20` | radial subdivision segments (8..64) |
 | `-style style` | `powerrack` | gym equipment style: powerrack, cable, dumbbells, calisthenics, or cardio; kiln gen mesh weightbench is the full version of powerrack, kiln gen mesh barbell of dumbbells and kiln gen mesh treadmill of cardio |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.45` | reference equipment width in meters (> 0) |
 
 ## kiln gen mesh gyrocopter
@@ -7638,6 +7967,7 @@ kiln gen mesh gyrocopter [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
 | `-spin angle` |  | overhead main rotor and rear pusher propeller phase angle in degrees |
 | `-style style` | `sport` | gyrocopter style: sport, enclosed, or scrap |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
 ## kiln gen mesh haircard
@@ -7675,6 +8005,7 @@ kiln gen mesh haircard [flags]
 | `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
 | `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
 | `-style preset` | `bob` | hairstyle preset for -mode cards: bob, long, spiky, ponytail or mohawk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | hair-card ribbon width in metres (0 scales with head size and style, -mode cards) |
 
 ## kiln gen mesh halberd
@@ -7697,6 +8028,7 @@ kiln gen mesh halberd [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle forging and drape variation |
 | `-style style` | `swiss` | polearm style: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial |
 | `-tassel` | `true` | include cloth tassel/pennant below the head |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh halftrack
 
@@ -7716,6 +8048,7 @@ kiln gen mesh halftrack [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
 | `-style style` | `transport` | half-track style: transport, recon, or antiair |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-turret angle` |  | pintle or AA turret yaw angle in degrees (-180..180) |
 | `-width width` |  | vehicle width in meters (0 uses style default) |
 
@@ -7743,6 +8076,7 @@ kiln gen mesh hammer [flags]
 | `-shaft-color color` | `#6b4423` | shaft material color in #RRGGBB hex; for -style warhammer, maul, mace, sledge, or scifi |
 | `-spikes` | `true` | include crown, beak, and striking-face spikes; for -style medieval, dwarven, nordic, colossal, paladin or stand |
 | `-style style` | `warhammer` | weapon style: warhammer, maul, mace, sledge, or scifi; or medieval, dwarven, nordic, colossal, paladin or stand; kiln gen mesh mace is the full version of mace |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh hammock
 
@@ -7762,6 +8096,7 @@ kiln gen mesh hammock [flags]
 | `-pillow` | `true` | include bolster pillow (stand), rolled blanket (pirate), or sleeping pad (camp) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cloth drape and prop variation |
 | `-style style` | `stand` | hammock style: stand, pirate, or camp |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `3.2` | overall span length along X in metres (1.6..6.0) |
 
 ## kiln gen mesh handtruck
@@ -7783,6 +8118,7 @@ kiln gen mesh handtruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo box sizing and placement variation |
 | `-style style` | `classic` | hand truck style: classic, appliance, or convertible |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt degrees` | `12` | backward rolling tilt angle in degrees in \[0, 45\] |
 | `-width meters` | `0.52` | overall truck width along X in meters in \[0.35, 0.90\] |
 
@@ -7810,6 +8146,7 @@ kiln gen mesh hangar [flags]
 | `-segments segments` | `16` | arch curve tessellation segments (6..48) |
 | `-shell-color color` |  | hangar shell color in #RRGGBB hex (default depends on style) |
 | `-style style` | `arched` | hangar style: arched, military, commercial, starship, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | structural rib, guide line, and trim color in #RRGGBB hex (default depends on style) |
 | `-width width` | `20` | hangar span width along X in meters (> 0) |
 
@@ -7832,6 +8169,7 @@ kiln gen mesh hangardoor [flags]
 | `-open fraction` |  | door opening fraction in \[0, 1\] (0 = sealed, 1 = fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and hardware variation |
 | `-style style` | `blast` | hangar door style: blast, iris, or forcefield; kiln gen mesh forcefield is the full version of forcefield |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | overall portal frame width in meters (3.0..48.0) |
 
 ## kiln gen mesh harborcrane
@@ -7857,6 +8195,7 @@ kiln gen mesh harborcrane [flags]
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
 | `-style style` | `gantry` | harbor crane style: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color; kiln gen mesh crane makes tower and workshop cranes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trolley fraction` | `0.5` | trolley travel along the boom, fraction 0..1, on gantry, rtg and scifi |
 | `-width width` |  | with -style wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane width in metres along X (unset uses the style default: the dock styles' own size, 18 on seaport and yard-rtg) |
 
@@ -7884,6 +8223,7 @@ kiln gen mesh harp [flags]
 | `-string-color color` |  | string material color in #RRGGBB hex (empty = style default) |
 | `-strings strings` |  | number of strings (0 = style default; 4..64) |
 | `-style style` | `concert` | harp style: concert, celtic, lyre, elven, or laser |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall prop width in meters (0 = style default) |
 | `-wood-color color` |  | frame/wood material color in #RRGGBB hex (empty = style default) |
 
@@ -7907,6 +8247,7 @@ kiln gen mesh harpsichord [flags]
 | `-open open` | `0.72` | hinged lid prop open fraction in \[0.0, 1.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for ornamental and finish variation |
 | `-style style` | `french` | harpsichord style: french, flemish, or spinet |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | keyboard-end case width in meters (0 uses style default) |
 
 ## kiln gen mesh harvester
@@ -7938,6 +8279,7 @@ kiln gen mesh harvester [flags]
 | `-segments segments` | `18` | radial mesh segments for wheels, drums, and pipes (8..64); for -style combine, corn, forestry, spice, or scifi |
 | `-steel-color color` |  | cutter bar, auger chute, and hydraulic steel color in #RRGGBB hex; for -style combine, corn, forestry, spice, or scifi |
 | `-style style` | `combine` | harvester style: combine, corn, forestry, spice, or scifi; or grain, corn-head or tracked |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | lugged rubber tire and crawler track color in #RRGGBB hex; for -style combine, corn, forestry, spice, or scifi |
 | `-width width` | `3.4` | chassis body width in meters (> 0); for -style grain, corn-head or tracked: overall width along X in meters (0 uses style default), default 0 |
 
@@ -7960,6 +8302,7 @@ kiln gen mesh haybale [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic straw, lump, and placement variation |
 | `-style style` | `round` | hay bale style: round, rectangular, stack, haystack, silage, or wagon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-twine` | `true` | include sisal baling twine wraps or wrap bands |
 
 ## kiln gen mesh helicopter
@@ -7981,6 +8324,7 @@ kiln gen mesh helicopter [flags]
 | `-o file` |  | output GLB file (required) |
 | `-rotor-angle angle` |  | main rotor spin angle in degrees |
 | `-style style` | `utility` | helicopter style: utility, gunship, civilian, cargo, or vtol |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | rotors and landing gear PBR base color in #RRGGBB hex |
 
 ## kiln gen mesh helipad
@@ -8010,6 +8354,7 @@ kiln gen mesh helipad [flags]
 | `-shape shape` | `octagon` | landing deck planform shape with rooftop-deck, military-deck, scifi-deck: octagon or circle |
 | `-steel-color color` | `#606a73` | structural steel truss and frame color in #RRGGBB hex |
 | `-style style` | `rooftop` | helipad style: rooftop, offshore, hospital, military, scifi, or one of rooftop-deck, military-deck, scifi-deck, the elevated rooftop, military and sci-fi landing deck platforms with stairs, windsock mast and refuel station |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | optional lateral deck width override in meters with rooftop-deck, military-deck, scifi-deck (0 = match the diameter; 8.0..36.0) |
 | `-windsock` | `true` | add windsock pole or atmospheric sensor mast |
 
@@ -8032,6 +8377,7 @@ kiln gen mesh helm [flags]
 | `-seed seed` |  | deterministic variation seed |
 | `-shell-color #RRGGBB` | `#8c929c` | primary armor shell sRGB #RRGGBB base color |
 | `-style style` | `greathelm` | helmet style: greathelm, viking, spartan, kabuto, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` | `#c9a24b` | reinforcing bands and metallic trim sRGB #RRGGBB base color |
 
 ## kiln gen mesh henhouse
@@ -8054,6 +8400,7 @@ kiln gen mesh henhouse [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0 and \<= 20) |
 | `-seed seed` | `1` | deterministic PRNG seed for straw, egg, and plank variation |
 | `-style style` | `coop` | henhouse style: coop, run, redbarn, tractor, medieval, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh hitchingpost
 
@@ -8074,6 +8421,7 @@ kiln gen mesh hitchingpost [flags]
 | `-reins` | `true` | include draped coiled braided hemp/leather tether reins |
 | `-seed seed` | `1` | deterministic PRNG seed for weathered timber, stone, and rope variation |
 | `-style style` | `western` | hitching post style: western, victorian, or tavern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trough` |  | include iron-banded wooden horse watering trough with translucent water (default true for western) |
 | `-width width` |  | overall prop width in meters (0 uses style default; 0.30..6.00) |
 
@@ -8098,6 +8446,7 @@ kiln gen mesh hockey [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and snow variation |
 | `-sticks sticks` | `2` | number of hockey sticks to place (0..12) |
 | `-style style` | `goal` | hockey style: goal, boards, penaltybox, pond, street, or crease |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.83` | goal, board section, or booth width in meters (> 0) |
 
 ## kiln gen mesh hologram
@@ -8121,6 +8470,7 @@ kiln gen mesh hologram [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for orbital, shutter, and panel variation |
 | `-segments segments` | `24` | radial curve segments (12..64) |
 | `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap; kiln gen mesh holotable makes tables with a hologram over them |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.8` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh holotable
@@ -8145,6 +8495,7 @@ kiln gen mesh holotable [flags]
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for projection layout and cable variation |
 | `-style style` | `planet` | holo-table style: planet, tactical, fleet, city, relic, or off, or starmap, terrain or citygrid for the war-room hologram tables, which take -width, -depth and -height, -finish titanium, obsidian, military, cyber or brass, and default to each style's own size and chassis |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style starmap, terrain or citygrid, overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 
 ## kiln gen mesh hopper
@@ -8167,6 +8518,7 @@ kiln gen mesh hopper [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ore chunks, fill mound, and surface variation |
 | `-style style` | `ore` | hopper style: ore, forklift, grain, concrete, rail, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh horsewagon
 
@@ -8189,6 +8541,7 @@ kiln gen mesh horsewagon [flags]
 | `-spokes wheel` |  | spokes per wheel (0 uses style default, otherwise 6..20) |
 | `-steer angle` |  | front axle steering angle in degrees (-35..35) |
 | `-style style` | `haywagon` | wagon style: haywagon, buckboard, or carriage; kiln gen mesh wagon makes covered wagons and caravans; kiln gen mesh carriage is the full version of carriage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | wagon body width in meters (0 uses style default, otherwise 0.8..3.2) |
 
 ## kiln gen mesh hospital
@@ -8216,6 +8569,7 @@ kiln gen mesh hospital [flags]
 | `-segments segments` | `16` | radial and curve segments (8..48) |
 | `-stories stories` | `4` | number of building stories (1..12) |
 | `-style style` | `modern` | hospital style: modern, historic, field, asylum, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | wall facade color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `24` | building width in meters (> 0) |
 
@@ -8239,6 +8593,7 @@ kiln gen mesh hospitalcart [flags]
 | `-open float` | `0.35` | pull-out fraction of the active supply drawer (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for instrument, vial, and caster variation |
 | `-style style` | `crash` | hospital cart style: crash, surgical, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.78` | overall cart width in meters (> 0) |
 
 ## kiln gen mesh hotairballoon
@@ -8260,6 +8615,7 @@ kiln gen mesh hotairballoon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for sandbag sway and trim variation |
 | `-style style` | `classic` | balloon style: classic, montgolfier, or steampunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `10` | overall envelope width along X in meters (> 0) |
 
 ## kiln gen mesh hotdogcart
@@ -8280,6 +8636,7 @@ kiln gen mesh hotdogcart [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-style style` | `nyc` | vendor cart style: nyc, pretzel, icecream, coffee, boardwalk, or taco; kiln gen mesh icecreamcart is the full version of icecream |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-umbrella` | `true` | include tall striped octagonal vendor umbrella or canopy |
 
 ## kiln gen mesh hourglass
@@ -8303,6 +8660,7 @@ kiln gen mesh hourglass [flags]
 | `-progress fraction` | `0.35` | sand elapsed fraction from 0 (upper bulb full) to 1 (lower bulb full) |
 | `-sand-color color` |  | sand material base color in #RRGGBB hex (default depends on style) |
 | `-style style` | `brass` | hourglass style: brass, wood, gothic, giant, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh houseboat
 
@@ -8322,6 +8680,7 @@ kiln gen mesh houseboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, foliage, and prop variation |
 | `-style style` | `canal` | houseboat style: canal, bayou, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.6` | overall hull beam width in meters (2.4..14) |
 
 ## kiln gen mesh hoverbike
@@ -8344,6 +8703,7 @@ kiln gen mesh hoverbike [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for panel, vent, and greeble variation |
 | `-skids` | `true` | deploy retractable landing skids (false retracts skids into underbelly) |
 | `-style style` | `cyberpunk` | hoverbike style: cyberpunk, recon, or wasteland |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall speeder width in meters (0 uses style default; else in \[0.6, 2.5\]) |
 
 ## kiln gen mesh hoverboard
@@ -8365,6 +8725,7 @@ kiln gen mesh hoverboard [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail placement |
 | `-style style` | `cyber` | hoverboard style: retro, cyber, racer, industrial, minimal, or dock |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` |  | color theme: retro, cyber, racer, stealth, or arctic (empty uses style default) |
 
 ## kiln gen mesh hovercar
@@ -8385,6 +8746,7 @@ kiln gen mesh hovercar [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and cargo variation |
 | `-style style` | `spinner` | hovercar style: spinner, sedan, or truck |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall vehicle width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 
 ## kiln gen mesh hovercraft
@@ -8413,6 +8775,7 @@ kiln gen mesh hovercraft [flags]
 | `-skirt-color color` |  | pleated rubber skirt color in #RRGGBB hex (default depends on style) |
 | `-skirt-height height` |  | air-cushion skirt height in meters (0 uses style default) |
 | `-style style` | `military` | hovercraft style: military, rescue, swamp, ferry, scifi, or one of patrol, landing-craft, passenger-ferry, the coast-guard patrol hovercraft, the olive-drab assault landing craft and the civilian passenger ferry |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh humvee
@@ -8433,6 +8796,7 @@ kiln gen mesh humvee [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for detail variation |
 | `-style style` | `guntruck` | humvee style: guntruck, slantback, or cargo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-turret degrees` |  | roof gunner turret yaw degrees (-180..180) |
 | `-width width` | `2.16` | vehicle body width in meters (1.4..3.6) |
 
@@ -8460,6 +8824,7 @@ kiln gen mesh hydrant [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | radial lathe segments (8..64); for -style american, european, industrial, bollard, or vintage |
 | `-style style` | `american` | hydrant style: american, european, industrial, bollard, or vintage; or chained-american, chained-european or chained-industrial; kiln gen mesh bollard is the full version of bollard |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh hydroplane
 
@@ -8480,6 +8845,7 @@ kiln gen mesh hydroplane [flags]
 | `-prop angle` |  | propeller blade rotation angle in degrees |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and livery variation |
 | `-style style` | `floatplane` | hydroplane style: floatplane, racer, or flyingboat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `9.6` | overall wingspan or beam width in meters (1.5..40.0) |
 
 ## kiln gen mesh hydroponics
@@ -8502,6 +8868,7 @@ kiln gen mesh hydroponics [flags]
 | `-plants` | `true` | include procedural leafy crop clusters and sprouts |
 | `-seed seed` | `1` | deterministic PRNG seed for foliage and detail variation |
 | `-style style` | `rack` | hydroponics style: rack, tower, or pod |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` |  | number of vertical grow tiers (1..6, 0 uses style default) |
 | `-width width` |  | overall bay width in meters (0 uses style default) |
 
@@ -8523,6 +8890,7 @@ kiln gen mesh icebox [flags]
 | `-open fraction` |  | door or lid opening fraction in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for interior and prop variation |
 | `-style style` | `antique` | icebox style: antique, store, or merchandiser |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | cabinet width in metres (0 uses style default) |
 
 ## kiln gen mesh icebreaker
@@ -8544,6 +8912,7 @@ kiln gen mesh icebreaker [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic detail variation seed |
 | `-style style` | `research` | icebreaker style: research, nuclear, or cutter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `20` | hull beam width in metres (> 0) |
 
 ## kiln gen mesh icecreamcart
@@ -8566,6 +8935,7 @@ kiln gen mesh icecreamcart [flags]
 | `-palette palette` |  | enamel palette: pastel, mint, vintage, or cream (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for scoop swirl and cone variation |
 | `-style style` | `pushcart` | cart style: pushcart, gelato, or tricycle |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-umbrella` | `true` | include striped sun umbrella or scalloped canopy |
 | `-width width` |  | cart body width in meters (0 uses style default, otherwise 0.5..2.5) |
 
@@ -8588,6 +8958,7 @@ kiln gen mesh icecreamtruck [flags]
 | `-open fraction` | `1` | open fraction, 0 or 1: deploy striped awning, flip-down serving counter, and open serving window |
 | `-seed seed` | `1` | deterministic PRNG seed for menu tiles and counter props |
 | `-style style` | `retro` | ice-cream truck style: retro, gelato, or beach |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall truck body width in meters (0 uses style default) |
 
 ## kiln gen mesh igloo
@@ -8609,6 +8980,7 @@ kiln gen mesh igloo [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for block jitter, snowdrifts, and icicles |
 | `-style style` | `snow` | igloo style: snow, ice, or outpost; kiln gen mesh outpost is the full version of outpost |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `4` | dome diameter along X in meters in \[2.0, 20.0\] |
 
 ## kiln gen mesh incubator
@@ -8630,6 +9002,7 @@ kiln gen mesh incubator [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles, egg tilt, and shard variation |
 | `-style style` | `specimen` | incubator style: specimen, lab, hatchery, neonatal, farm, or broken; kiln gen mesh stasis is the full version of specimen |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh inn
 
@@ -8656,6 +9029,7 @@ kiln gen mesh inn [flags]
 | `-sign` | `true` | include hanging inn lantern sign, paper lanterns, portal braziers, or neon motel pylon |
 | `-stories stories` | `2` | number of stories (1..4) |
 | `-style style` | `coaching` | inn style: coaching, ryokan, chalet, caravanserai, or motel |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | wall masonry/plaster/stucco color in #RRGGBB hex (defaults to style palette) |
 | `-width width` | `10` | overall building footprint width along Z in meters (> 0) |
 | `-wood-color color` |  | timber/balcony/trim color in #RRGGBB hex (defaults to style palette) |
@@ -8679,6 +9053,7 @@ kiln gen mesh ioncannon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural detailing |
 | `-style style` | `planetary` | ion cannon style: planetary, orbital, or siege |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall footprint width in meters (0 uses style default) |
 | `-yaw angle` |  | turret yaw rotation angle in degrees (-360..360) |
 
@@ -8702,6 +9077,7 @@ kiln gen mesh ironmaiden [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, spike, chain, and candle variation |
 | `-spikes` | `true` | include internal forged spikes lining door interiors and chamber |
 | `-style style` | `gothic` | sarcophagus style: gothic, reliquary, or crypt |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.95` | overall shoulder width in meters (0.4..3.0) |
 
 ## kiln gen mesh ivstand
@@ -8724,6 +9100,7 @@ kiln gen mesh ivstand [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle bag and tubing variation |
 | `-style style` | `hospital` | IV stand style: hospital, icu, blood, field, vintage, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh jeep
 
@@ -8743,6 +9120,7 @@ kiln gen mesh jeep [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for wheel rotation and detail variation |
 | `-style style` | `military` | jeep style: military (WWII Willys MB), trail (lifted 4x4 Wrangler), or safari (open-air wildlife canopy) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-top` | `true` | include canvas canopy roof or roll-cage soft top |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.8, 6.0\]) |
 
@@ -8764,6 +9142,7 @@ kiln gen mesh jetpack [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for surface detail variation |
 | `-style style` | `scifi` | jetpack style: scifi, retro, bounty, winged, steampunk, or rack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wings` |  | include deployable stabilizer wings |
 
 ## kiln gen mesh jetski
@@ -8791,6 +9170,7 @@ kiln gen mesh jetski [flags]
 | `-sponsons` | `true` | add contoured side hull stabilizer sponsons |
 | `-steer-angle angle` |  | handlebar and jet-nozzle steering angle in degrees (-40..40, or -25..25 with sport, coast-guard, wave-runner, where it defaults to 0) |
 | `-style style` | `racing` | watercraft style: racing, standup, rescue, touring, hydrofoil, or one of sport, coast-guard, wave-runner, the sport jet ski, the coast-guard rescue water-scooter and the touring wave runner |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | metallic jet-nozzle, handlebar, and hardware color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | maximum beam width in meters (0 uses style default) |
 
@@ -8818,6 +9198,7 @@ kiln gen mesh jetty [flags]
 | `-segments segments` | `12` | radial segments for pilings, boulders, tetrapods, and drums (6..32) |
 | `-stone-color color` | `#7c7d78` | granite riprap boulder and footing color in #RRGGBB hex |
 | `-style style` | `breakwater` | jetty style: breakwater, marsh, tetrapod, tropical, or pontoon; kiln gen mesh pier makes piers, docks and quays; kiln gen mesh seawall makes walls along the shore |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | walkway deck width in meters (1..24) |
 | `-wood-color color` | `#8b623f` | weathered timber, teak, and thatch color in #RRGGBB hex |
 
@@ -8847,6 +9228,7 @@ kiln gen mesh jukebox [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical and light variation |
 | `-segments segments` | `20` | radial arch and dome segments (8..64) |
 | `-style style` | `wurlitzer` | jukebox style: wurlitzer, chrome, wallbox, cyberpunk, or steampunk, or classic, diner or holographic for the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes, which take -material and -lit and default to their own size and material and -seed 1 |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width in meters (0 = style default) |
 | `-wood-color color` |  | cabinet wood, paint, or chassis color in #RRGGBB hex (empty = style default) |
 
@@ -8869,6 +9251,7 @@ kiln gen mesh junkship [flags]
 | `-sail factor` | `0.8` | battened lug-sail billow and deploy factor in \[0.0, 1.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo, rigging, and wind wave variation |
 | `-style style` | `merchant` | junk vessel style: merchant, river, or war |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.8` | hull beam width in meters (> 0) |
 
 ## kiln gen mesh katana
@@ -8890,6 +9273,7 @@ kiln gen mesh katana [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for blade and cord details |
 | `-stand` |  | include horizontal katanakake display stand (default true for daisho) |
 | `-style style` | `katana` | weapon style: katana, daisho, nodachi, tanto, cyber, or naginata |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tsuba shape` | `round` | tsuba handguard shape: round, square, floral, or tactical |
 | `-wrap wrap` | `black` | tsuka silk ito wrap: black, crimson, indigo, white, or cyber |
 
@@ -8918,6 +9302,7 @@ kiln gen mesh kayak [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rigging and paddle variation |
 | `-segments segments` | `24` | hull cross-section segments (8..64) |
 | `-style style` | `touring` | kayak style: touring, whitewater, tandem, inuit, fishing, or one of sea-touring, playboat, sit-on-top, the touring sea kayak with hatches and rudder, the whitewater playboat with grab handles and bumpers, and the sit-on-top fishing kayak with rod holders and tackle crate |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | coaming, hatches, rigging, and hardware color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | hull beam width in meters in \[0.40, 1.50\], or \[0.40, 1.80\] with sea-touring, playboat, sit-on-top (0 uses style default) |
 
@@ -8939,6 +9324,7 @@ kiln gen mesh kayakrack [flags]
 | `-paddles` | `true` | include leaning kayak or canoe paddles |
 | `-seed seed` | `1` | deterministic PRNG seed for hull palette and prop variation |
 | `-style style` | `lakeside` | kayak rack style: lakeside, marina, or canoe |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of vertical storage tiers (1..4) |
 | `-width width` | `2.4` | overall rack width in meters (> 0) |
 
@@ -8962,6 +9348,7 @@ kiln gen mesh key [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bit tooth profile variation |
 | `-style style` | `skeleton` | key style: skeleton, ornate, modern, arcane, or keycard |
 | `-teeth N` | `3` | number of bit notches or cuts N (2-6) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh kiln
 
@@ -8986,6 +9373,7 @@ kiln gen mesh kiln [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pottery, ember, and masonry variation |
 | `-style style` | `beehive` | kiln style: beehive, bottle, studio, anagama, brickoven, or rotary, or brick-beehive, tunnel-anagama or electric for the brick bottle kiln, wood-fired tunnel kiln and electric studio kiln with interior shelves, which take -width, -depth, -height and -open 1 to open the door or lid, and default to their own size, a closed door and -lit false |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style brick-beehive, tunnel-anagama or electric, overall kiln width in meters (0 uses style default; 0.2..30.0) |
 
 ## kiln gen mesh kiosk
@@ -9010,6 +9398,7 @@ kiln gen mesh kiosk [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and detail variation; for -style ramen-yatai, noodle-bar or crepe |
 | `-stools` |  | add front customer stools along the counter (defaults true for yatai and cyberpunk, false for others unless set); for -style ramen-yatai, noodle-bar or crepe: include front customer barstools (defaults true for yatai and cyberpunk, false for crepe unless explicitly set) |
 | `-style style` | `yatai` | kiosk style: yatai, newsstand, ticket, foodcart, or cyberpunk; or ramen-yatai, noodle-bar or crepe; kiln gen mesh newsstand is the full version of newsstand; kiln gen mesh hotdogcart is the full version of foodcart; kiln gen mesh ticketbooth is the full version of ticket |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | kiosk width in metres (0 uses style default); for -style ramen-yatai, noodle-bar or crepe: cart width in metres (0 uses style default) |
 
 ## kiln gen mesh kitchen
@@ -9031,6 +9420,7 @@ kiln gen mesh kitchen [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `counter` | kitchen prop style: counter, stove, fridge, island, or bar; kiln gen mesh kitchenisland is the full version of island; kiln gen mesh oven is the full version of stove; kiln gen mesh fridge is the full version of fridge; kiln gen mesh tavernbar is the full version of bar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-top-color color` | `#8c6239` | countertop or ledge base color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
@@ -9052,6 +9442,7 @@ kiln gen mesh kitchenisland [flags]
 | `-props` | `true` | include cutting board, knife block, fruit bowl, copper pots, and barstools |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and cookware variation |
 | `-style style` | `modern` | kitchen island style: modern, farmhouse, or chef |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.2` | island width in meters (1.2..4.5) |
 
 ## kiln gen mesh kotatsu
@@ -9074,6 +9465,7 @@ kiln gen mesh kotatsu [flags]
 | `-style style` | `classic` | kotatsu style: classic, ryokan, modern, round, summer, or hearth |
 | `-tatami` | `true` | include woven tatami floor mat base with brocade border |
 | `-tea` | `true` | include teapot, teacups, and mikan tangerine bowl (or style tabletop props) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh ladder
 
@@ -9096,6 +9488,7 @@ kiln gen mesh ladder [flags]
 | `-rungs rungs` |  | number of rungs (0 auto-calculates at ~0.3m spacing; 2..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation on wood and rope ladders |
 | `-style style` | `wood` | ladder style: wood, steel, caged, rope, or step |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.5` | ladder width between rail centers in meters (0.25..2.0) |
 
 ## kiln gen mesh lander
@@ -9117,6 +9510,7 @@ kiln gen mesh lander [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hull greebles, cargo layout, and antenna orientation |
 | `-segments segments` | `20` | radial geometry segments (8..64) |
 | `-style style` | `lunar` | lander style: lunar, cargo, or colony |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.8` | overall lander footprint width in meters (1.5..24.0) |
 
 ## kiln gen mesh lantern
@@ -9141,6 +9535,7 @@ kiln gen mesh lantern [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic variation seed; for -style medieval, paper, stone, hurricane, or wall |
 | `-style string` | `medieval` | lantern style: medieval, paper, stone, hurricane, or wall; or hexagonal; kiln gen mesh pagodalantern is the full version of stone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh lanternpost
 
@@ -9160,6 +9555,7 @@ kiln gen mesh lanternpost [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic detail variation |
 | `-style style` | `timber` | lantern post style: timber, victorian, or elven; kiln gen mesh streetlamp is the full version of victorian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
 ## kiln gen mesh lasercannon
@@ -9182,6 +9578,7 @@ kiln gen mesh lasercannon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hull greeble and detail variation |
 | `-style style` | `quad` | laser cannon style: quad, orbital, or tripod |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0.40..25; 0 uses style default) |
 | `-yaw degrees` |  | turret azimuth degrees (-180..180) |
 
@@ -9208,6 +9605,7 @@ kiln gen mesh lathe [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style engine, cnc, vintage, wood, bench, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
 | `-style style` | `engine` | lathe style: engine, cnc, vintage, wood, bench, or scifi; or manual, turning-center or turret; the last three take -length, -width, -height, -material and -open instead of -scale and -color |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default); for -style manual, turning-center or turret |
 | `-workpiece` | `true` | include mounted metal or wood workpiece in chuck; for -style engine, cnc, vintage, wood, bench, or scifi |
 
@@ -9232,6 +9630,7 @@ kiln gen mesh launchramp [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and surface detail variation |
 | `-style style` | `stunt` | launch ramp style: stunt, motocross, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall ramp deck width in meters (0 uses style default; 2.0..20.0) |
 
 ## kiln gen mesh launchsite
@@ -9258,6 +9657,7 @@ kiln gen mesh launchsite [flags]
 | `-style style` | `orbital` | launchsite style: orbital, silo, seaplatform, massdriver, or retro; kiln gen mesh silobunker is the full version of silo |
 | `-swing-arms coils` | `4` | number of umbilical swing arms, service platforms, or accelerator coils (0..12) |
 | `-tank-color color` | `#e6e9ec` | cryogenic tank, dome, and crew walkway color in #RRGGBB hex |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `32` | umbilical tower, crane, or railgun ramp height in meters (> 0) |
 | `-warning-color color` | `#e8a820` | hazard bollard, stripe, and clamp color in #RRGGBB hex |
 
@@ -9279,6 +9679,7 @@ kiln gen mesh lawnmower [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire tread and fabric variation |
 | `-style style` | `push` | lawnmower style: push, riding, zeroturn, reel, robot, or electric |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh levelcrossing
 
@@ -9299,6 +9700,7 @@ kiln gen mesh levelcrossing [flags]
 | `-open factor` |  | barrier arm lift factor in \[0, 1\] (0=lowered, 1=raised) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and surface variation |
 | `-style style` | `american` | level crossing style: american, japanese, or rural |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.5` | barrier arm span width in meters (1.8..12.0) |
 
 ## kiln gen mesh library
@@ -9326,6 +9728,7 @@ kiln gen mesh library [flags]
 | `-steps steps` | `6` | entry staircase or terrace steps count (1..20) |
 | `-stone-color color` |  | limestone/concrete/masonry base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `classical` | library style: classical, gothic, arcane, modern, or readingroom |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `16` | overall Z-axis width in meters (> 0; defaults to style size when unset) |
 | `-wood-color color` |  | oak/mahogany/timber base color in #RRGGBB hex (empty uses style default) |
 
@@ -9348,6 +9751,7 @@ kiln gen mesh lifeboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hull, rope, and detail variation |
 | `-style style` | `solas` | lifeboat style: solas, wooden, or raft; kiln gen mesh raft is the full version of raft |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | hull beam width along X in meters (0 uses style default) |
 
 ## kiln gen mesh lifeguardchair
@@ -9368,6 +9772,7 @@ kiln gen mesh lifeguardchair [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for gear angle and flag wave variation |
 | `-style style` | `beach` | lifeguard chair style: beach, pool, or tower |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-umbrella` | `true` | include sun umbrella or shade canopy |
 | `-width width` |  | overall chair or deck width in meters (> 0; 0 uses style default) |
 
@@ -9390,6 +9795,7 @@ kiln gen mesh lifering [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `ring` | lifebuoy style: ring, cabinet, post, vintage, pool, or shiprail |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh lift
 
@@ -9410,6 +9816,7 @@ kiln gen mesh lift [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
 | `-style style` | `scissor` | lift style: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh lighthouse
 
@@ -9437,6 +9844,7 @@ kiln gen mesh lighthouse [flags]
 | `-stripe-color color` | `#c42820` | stripe and trim band color in #RRGGBB hex; for -style coastal, stone, harbor, pharos, or scifi |
 | `-stripes count` | `5` | alternating horizontal stripe count (0..24); for -style coastal, stone, harbor, pharos, or scifi |
 | `-style style` | `coastal` | lighthouse style: coastal, stone, harbor, pharos, or scifi; or glazed-coastal, skeletal or paneled-scifi; kiln gen kit dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln gen kit lighthouse makes coastal lighthouse kit props |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-top-radius radius` | `1.8` | tower top radius in meters (> 0); for -style coastal, stone, harbor, pharos, or scifi |
 | `-tower-color color` | `#e8e6e0` | main tower masonry/metal color in #RRGGBB hex; for -style coastal, stone, harbor, pharos, or scifi |
 
@@ -9459,6 +9867,7 @@ kiln gen mesh lighthousebeacon [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, boulder, and flame variation |
 | `-style style` | `fresnel` | coastal beacon style: fresnel, breakwater, firebeacon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X width in metres (0 uses style default; else in \[0.5, 50\]) |
 
 ## kiln gen mesh lightship
@@ -9479,6 +9888,7 @@ kiln gen mesh lightship [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle deck and mast variation |
 | `-style style` | `lightship` | vessel style: lightship, tugboat, or research; kiln gen mesh tugboat is the full version of tugboat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | hull beam width in meters (0 uses style default) |
 
 ## kiln gen mesh loadingdock
@@ -9501,6 +9911,7 @@ kiln gen mesh loadingdock [flags]
 | `-open ratio` | `0.35` | bay roll-up or blast door opening ratio (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural detail variation |
 | `-style style` | `warehouse` | loading dock style: warehouse, factory, or starport |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `6` | overall bay width along X in metres (3.5..14.0) |
 
 ## kiln gen mesh locker
@@ -9523,6 +9934,7 @@ kiln gen mesh locker [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware, prop, and wear variation |
 | `-style style` | `school` | locker style: school, gym, station, military, parcel, or horror |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh log
 
@@ -9542,6 +9954,7 @@ kiln gen mesh log [flags]
 | `-radius radius` |  | radius in meters (0 uses the style's own) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `sawn` | log style: sawn, fallen, bench, split, pile |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood tree` | `oak` | tree it comes from: oak, pine, birch |
 
 ## kiln gen mesh loggingtruck
@@ -9563,6 +9976,7 @@ kiln gen mesh loggingtruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for log taper, bark ridges, and length stagger |
 | `-style style` | `semi` | logging truck style: semi, grapple, or forwarder |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `2.6` | overall truck width along X in meters in \[1.8, 5.0\] |
 
 ## kiln gen mesh longship
@@ -9587,6 +10001,7 @@ kiln gen mesh longship [flags]
 | `-shield-count shields` | `-1` | round Viking shields per side (0..14; -1 = style default); for -style rowed-drakkar, rowed-knarr or karve |
 | `-shields` | `true` | mount painted round bossed shields along port and starboard gunwale rails; for -style drakkar, knarr, or snekkja |
 | `-style style` | `drakkar` | Viking ship style: drakkar, knarr, or snekkja; or rowed-drakkar, rowed-knarr or karve |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `4.2` | hull beam width along X in metres (> 0); for -style rowed-drakkar, rowed-knarr or karve: overall hull beam width in meters (0 = style default), default 0 |
 
 ## kiln gen mesh loom
@@ -9611,6 +10026,7 @@ kiln gen mesh loom [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (> 0); for -style floor, tapestry, viking, industrial, tabletop, or workshop |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handcrafted variation |
 | `-style style` | `floor` | loom style: floor, tapestry, viking, industrial, tabletop, or workshop; or quilt-frame, silk or tapestry-pictorial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt factor` | `0.35` | frame tilt or warp-angle factor in \[0, 1\]; for -style quilt-frame, silk or tapestry-pictorial |
 | `-width width` |  | overall frame width in meters (0 uses style default: 1.40 quilt, 1.15 silk, 1.38 tapestry); for -style quilt-frame, silk or tapestry-pictorial |
 
@@ -9633,6 +10049,7 @@ kiln gen mesh lootbox [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 | `-style style` | `scifi` | lootbox style: scifi, airdrop, weaponcase, legendary, cyber, or open; kiln gen mesh supplydrop is the full version of airdrop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh luggagecart
 
@@ -9653,6 +10070,7 @@ kiln gen mesh luggagecart [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for luggage layout and caster angle variation |
 | `-style style` | `bellhop` | cart style: bellhop, airport, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.66` | overall cart width along X in meters (> 0) |
 
 ## kiln gen mesh mace
@@ -9675,6 +10093,7 @@ kiln gen mesh mace [flags]
 | `-spikes` | `true` | include crown or head thrusting spikes |
 | `-stand` |  | include oak weapon display plinth |
 | `-style style` | `flanged` | mace style: flanged, morningstar, paladin, maul, scepter, or club |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh magicmirror
 
@@ -9694,6 +10113,7 @@ kiln gen mesh magicmirror [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for arcane ripple, filigree, and tilt variation |
 | `-style style` | `gilded` | magic mirror style: gilded, gothic, or tabletop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.1` | overall mirror width in meters (> 0; auto-adjusted per style when unset) |
 
 ## kiln gen mesh mahjong
@@ -9714,6 +10134,7 @@ kiln gen mesh mahjong [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for mid-game tile layout, discards, and drawer offsets |
 | `-style style` | `classic` | mahjong table style: classic, automatic, or teahouse |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiles` | `true` | include 4 stacked tile walls, player hands, central discards, wind cube, and dice |
 | `-width metres` | `0.94` | table top width along X in metres (> 0) |
 
@@ -9740,6 +10161,7 @@ kiln gen mesh mailbox [flags]
 | `-post-color color` |  | post, plinth, or mount material color in #RRGGBB hex (default depends on style) |
 | `-seed seed` |  | deterministic variation seed (0 disables variation) |
 | `-style style` | `suburban` | mailbox style: suburban, pillar, street, japanese, or wall; victorian-pillar, navy-collection or retro-twin-slot for the Victorian pillar postbox, navy-blue street collection box and retro twin-slot Japanese postbox, which take -width and -depth and -open-angle 0 to 65, and default to their own size, -open-angle 0 and -seed 1; or american, british or twin-slot for the American collection mailbox, British royal pillar postbox and Japanese twin-slot pedestal postbox, which take -width, -depth and -material and -open-angle up to 58, 54 and 55 degrees, and default to their own size, a closed chute and -seed 1 |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop width in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall width along X (0 = style default; 0.25..2.0) |
 
 ## kiln gen mesh mailtruck
@@ -9761,6 +10183,7 @@ kiln gen mesh mailtruck [flags]
 | `-open fraction` |  | open fraction, 0 or 1: open curbside sliding door and rear cargo door to reveal mail trays and parcels |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and parcel layout |
 | `-style style` | `llv` | mail truck style: llv, royal, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | vehicle body width in meters (0 uses style default) |
 
 ## kiln gen mesh mainframe
@@ -9790,6 +10213,7 @@ kiln gen mesh mainframe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for lamp states and reel angles |
 | `-segments segments` | `20` | radial segments for tape reels, dials, and tubes (8..64) |
 | `-style style` | `ibm360` | mainframe style: ibm360, bunker, vaulttec, pdp, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.8` | overall mainframe bank width in meters (> 0) |
 
 ## kiln gen mesh manaforge
@@ -9809,6 +10233,7 @@ kiln gen mesh manaforge [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for crystal facets, rune accents, and prop variation |
 | `-style style` | `arcane` | forge style: arcane, dwarven, or crystal |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | overall forge width along X in meters (0.8..12.0) |
 
 ## kiln gen mesh manholecover
@@ -9830,6 +10255,7 @@ kiln gen mesh manholecover [flags]
 | `-open fraction` |  | lid opening fraction in \[0.0, 1.0\] (0 = seated flush, 1 = ajar/open revealing shaft rim and ladder rung) |
 | `-seed seed` | `1` | deterministic PRNG seed for lug wear, bolt angle, and lid offset variation |
 | `-style style` | `sewer` | manhole cover style: sewer, grate, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` |  | cover and collar thickness in meters (0 = style default; 0.02..0.30) |
 | `-width width` |  | outer frame width in meters for square grate style (0 = style default; 0.30..2.50) |
 
@@ -9852,6 +10278,7 @@ kiln gen mesh mannequin [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for pose, crack, and detail variation |
 | `-stand` | `true` | include circular glass/wood display plinth or tripod pedestal |
 | `-style style` | `fashion` | mannequin style: fashion, tailor, artist, crashtest, horror, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh mausoleum
 
@@ -9879,6 +10306,7 @@ kiln gen mesh mausoleum [flags]
 | `-steps steps` | `3` | stepped plinth steps count (1..8) |
 | `-stone-color color` |  | primary masonry color in #RRGGBB hex (style default when empty) |
 | `-style style` | `classical` | mausoleum style: classical, gothic, egyptian, rotunda, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `5.6` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh mech
@@ -9904,6 +10332,7 @@ kiln gen mesh mech [flags]
 | `-scene .scene.yaml` |  | optional companion .scene.yaml file with dramatic hangar lighting and hero low-angle framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-segments sides` |  | sides of round parts (8-48, 0 = each part's own) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-torso-width factor` | `1` | torso width factor (0.4-2.5); the mech keeps its -height |
 | `-torso-yaw degrees` |  | turn of the torso, head and arms in degrees around +Y |
 | `-type class` | `assault` | mech class: scout, assault, siege, industrial, spider-walker, sentinel |
@@ -9928,6 +10357,7 @@ kiln gen mesh mechbay [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for crane, clamp, and arm pose variation |
 | `-style style` | `gantry` | mech bay style: gantry, dropdock, or repair |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of catwalk service tiers (1..5) |
 | `-width width` | `14` | bay width along X in meters (6..40) |
 
@@ -9949,6 +10379,7 @@ kiln gen mesh mechhead [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `20` | curved surface segments (8..48) |
 | `-style style` | `gundam` | mecha head style: gundam, cyclops, or titan |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall head width in meters (0 uses style default) |
 
 ## kiln gen mesh mechlegs
@@ -9975,6 +10406,7 @@ kiln gen mesh mechlegs [flags]
 | `-side right` |  | build a single leg, right or left (mirrored across X), instead of the whole chassis: the reverse-joint chicken leg, heavy assault walker leg or spider strut for reverse, biped and quad |
 | `-stride stride` |  | walking stride pose offset in \[0.0, 1.0\] (0 = neutral stance, 1 = full stride) |
 | `-style style` | `reverse` | mech legs style: reverse, biped, or quad |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stance width in meters (0 uses style default; otherwise 0.5..40.0) |
 
 ## kiln gen mesh medcabinet
@@ -9996,6 +10428,7 @@ kiln gen mesh medcabinet [flags]
 | `-open opening` | `0.45` | hinged door opening fraction in \[0.0, 1.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for interior supply placement |
 | `-style style` | `firstaid` | cabinet style: firstaid, scifi, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width in meters (0 uses style default) |
 
 ## kiln gen mesh medkit
@@ -10017,6 +10450,7 @@ kiln gen mesh medkit [flags]
 | `-scale scale` | `1` | uniform scale factor (0.1..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior supply and detail variation |
 | `-style style` | `classic` | medkit style: classic, military, scifi, open, aed, or wallstation |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh medpod
 
@@ -10037,6 +10471,7 @@ kiln gen mesh medpod [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for robotic arm, hose, and monitor variation |
 | `-segments segments` | `20` | radial subdivision segments (8..64) |
 | `-style style` | `autopod` | medical pod style: autopod, surgery, or field |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.35` | overall pod width in meters (0.6..4.0) |
 
 ## kiln gen mesh metaldetector
@@ -10058,6 +10493,7 @@ kiln gen mesh metaldetector [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and sensor angle variation |
 | `-style style` | `arch` | detector style: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tray` | `true` | include adjacent security bin tray table or field gear tray |
 
 ## kiln gen mesh microscope
@@ -10086,6 +10522,7 @@ kiln gen mesh microscope [flags]
 | `-slide` | `true` | include glass specimen slide, cover slip, and spring clips |
 | `-stage-color #RRGGBB` |  | optional matte specimen stage and trim sRGB #RRGGBB color override |
 | `-style style` | `lab` | microscope style: lab, antique, stereo, electron, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh micstand
 
@@ -10106,6 +10543,7 @@ kiln gen mesh micstand [flags]
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cable and angle variation |
 | `-style style` | `vintage` | microphone stand style: vintage, boom, studio, broadcast, overhead, or boxing |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh millmachine
 
@@ -10127,6 +10565,7 @@ kiln gen mesh millmachine [flags]
 | `-open ratio` | `0.35` | sliding enclosure door or safety chip shield opening ratio (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for handwheel angles, tool carousel, and shop detail variation |
 | `-style style` | `knee` | milling machine style: knee, cnc, or boring |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `1.5` | overall machine width along X in metres (0.9..4.5) |
 
 ## kiln gen mesh mimicchest
@@ -10147,6 +10586,7 @@ kiln gen mesh mimicchest [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fangs, coins, eyes, and tentacles |
 | `-style style` | `classic` | mimic chest style: classic, ironbound, or eldritch |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.1` | overall chest width in meters (0.2..20) |
 
 ## kiln gen mesh mine
@@ -10169,6 +10609,7 @@ kiln gen mesh mine [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 | `-style style` | `naval` | mine style: naval, antitank, claymore, bouncing, proximity, or space |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh mininglaser
 
@@ -10191,6 +10632,7 @@ kiln gen mesh mininglaser [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for panel, bolt, and fin variation |
 | `-segments segments` | `16` | radial cylinder and lens tessellation segments (8..48) |
 | `-style style` | `rig` | mining laser style: rig, tripod, or turret |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall assembly width in meters (0 = style default) |
 | `-yaw degrees` |  | gimbal or turret azimuth degrees (-180..180) |
 
@@ -10220,6 +10662,7 @@ kiln gen mesh miningrig [flags]
 | `-segments segments` | `16` | radial cylinder and wheel tessellation segments (6..48); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
 | `-steel-color color` |  | structural steel or timber truss color in #RRGGBB hex (empty = style default); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
 | `-style style` | `bucketwheel` | mining rig style: bucketwheel, headframe, drillrig, scifi, or stampmill; or timber-headframe; kiln gen mesh drillrig is the full version of drillrig, and kiln gen mesh crusher -style stamp makes an open stamp mill |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-color color` |  | forged-steel buckets, tracks, cables, or stamps color in #RRGGBB hex (empty = style default); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
 | `-wheel-radius radius` |  | bucket wheel, sheave pulley, drill head, plasma collar, or flywheel radius in meters (0 = style default); for -style bucketwheel, headframe, drillrig, scifi, or stampmill |
 | `-width width` |  | overall rig width in meters (0 = style default); for -style timber-headframe: overall footprint width in meters (> 0), default 2.6 |
@@ -10244,6 +10687,7 @@ kiln gen mesh missile [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle layout variation |
 | `-style style` | `airtoair` | ordnance style: airtoair, sam, cruise, silo, pod, or scifi; kiln gen mesh missilepod is the full version of pod, with sam launchers too |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh missilepod
 
@@ -10267,6 +10711,7 @@ kiln gen mesh missilepod [flags]
 | `-rows rows` | `2` | missile tube grid rows (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for warhead stagger and rivet detail |
 | `-style style` | `sam` | launcher style: sam, rocket, or vls |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.2` | overall launcher footprint width in meters (> 0) |
 
 ## kiln gen mesh missiletruck
@@ -10288,6 +10733,7 @@ kiln gen mesh missiletruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic PRNG seed for stowage and detail variation |
 | `-style style` | `mlrs` | missile truck style: mlrs, sam, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `3` | nominal chassis width in metres (> 0) |
 | `-yaw angle` |  | launcher turntable yaw angle in degrees (-90..90) |
 
@@ -10311,6 +10757,7 @@ kiln gen mesh mixingboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for fader, knob, and LED meter variation |
 | `-stand` | `true` | include floor console pedestal legs or flight-case stand |
 | `-style style` | `studio` | console style: studio, live, broadcast, compact, lighting, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh monastery
 
@@ -10333,6 +10780,7 @@ kiln gen mesh monastery [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and silhouette variation |
 | `-segments segments` | `16` | radial segments for columns, domes, lanterns, and crags (8..48) |
 | `-style style` | `abbey` | monastery style: abbey, tibetan, zen, meteora, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `14.5` | bell tower, sanctuary, or dome height in meters (> 0) |
 | `-trim-color color` |  | stone trim, cornice, or crag color in #RRGGBB hex (default: style palette) |
 | `-wall-color color` |  | primary masonry or whitewash wall color in #RRGGBB hex (default: style palette) |
@@ -10360,6 +10808,7 @@ kiln gen mesh monolith [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for crater, shard, and fracture variation |
 | `-style style` | `alien` | monolith style: alien, precursor, stonehenge, brutalist, eldritch, or portal; kiln gen mesh stonehenge is the full version of stonehenge |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh monorail
 
@@ -10379,6 +10828,7 @@ kiln gen mesh monorail [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle roof pod and guideway detail variation |
 | `-style style` | `straddle` | monorail style: straddle, retro, or suspended |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track` | `true` | include elevated concrete or steel guideway beam segment and support piers |
 | `-width width` | `3.2` | overall monorail width in meters (> 0) |
 
@@ -10402,6 +10852,7 @@ kiln gen mesh mortar [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for shell, crate, and detail variation |
 | `-style style` | `infantry` | mortar style: infantry, siege, or plasma |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | footprint width in meters (0 uses style default; 0.4..6) |
 
 ## kiln gen mesh mosque
@@ -10427,6 +10878,7 @@ kiln gen mesh mosque [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
 | `-segments segments` | `20` | radial mesh segments (8..48) |
 | `-style style` | `ottoman` | architectural style: ottoman, persian, moorish, mughal, or sahel |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tile-color color` |  | glazed tile or inlay accent color in #RRGGBB hex (style default when empty) |
 | `-trim-color color` |  | carved timber and arch trim color in #RRGGBB hex (style default when empty) |
 | `-wall-color color` |  | wall masonry/marble/adobe color in #RRGGBB hex (style default when empty) |
@@ -10452,6 +10904,7 @@ kiln gen mesh mri [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-style style` | `mri` | scanner style: mri, ct, open, carm, scifi, or abandoned |
 | `-table-pos float` | `0.35` | patient table slide extension into bore (0.0..1.0) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh museum
 
@@ -10479,6 +10932,7 @@ kiln gen mesh museum [flags]
 | `-segments segments` | `24` | radial curve segments for domes, spirals, and columns (8..64) |
 | `-stone-color color` | `#ded6c6` | stone, marble, concrete, or terracotta wall color in #RRGGBB hex |
 | `-style style` | `pyramid` | museum style: pyramid, classical, spiral, victorian, or gallery |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `28` | overall footprint width along Z in meters (> 0) |
 
 ## kiln gen mesh neonpanel
@@ -10498,6 +10952,7 @@ kiln gen mesh neonpanel [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for glyph layout, tube accents, and cabling variation |
 | `-style style` | `vertical` | neon panel style: vertical, marquee, or wall |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | panel width in meters (0 uses style default: 0.90 vertical, 3.20 marquee, 4.40 wall) |
 
 ## kiln gen mesh netshed
@@ -10520,6 +10975,7 @@ kiln gen mesh netshed [flags]
 | `-props` | `true` | include coastal gear props (fish boxes, oars, coiled rope, buoys, workbench, ladder) |
 | `-seed seed` | `1` | deterministic PRNG seed for siding, net, and prop variation |
 | `-style style` | `english` | net shed style: english, shack, or stilt |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | footprint width in meters (0 uses style default; 1.5..12) |
 
 ## kiln gen mesh newsstand
@@ -10540,6 +10996,7 @@ kiln gen mesh newsstand [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for magazine, newspaper, and prop variation |
 | `-style style` | `nyc` | newsstand style: nyc, parisian, or tokyo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | kiosk width in metres (0 uses style default) |
 
 ## kiln gen mesh noticeboard
@@ -10562,6 +11019,7 @@ kiln gen mesh noticeboard [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for flyer/plaque placement and shake variation |
 | `-style style` | `village` | noticeboard style: village, trailhead, or shrine; or medieval, western or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall board width in meters (0 uses style default; 0.8..5.0); for -style medieval, western or cyberpunk: board width in meters (0 uses style default) |
 
 ## kiln gen mesh nvg
@@ -10583,6 +11041,7 @@ kiln gen mesh nvg [flags]
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, fastener, and detail variation |
 | `-style style` | `quad` | NVG style: quad, dual, mono, stealth, helmet, or cased |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh obelisk
 
@@ -10611,6 +11070,7 @@ kiln gen mesh obelisk [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, rubble, and glyph variation |
 | `-stone-color color` |  | main shaft stone/obsidian color in #RRGGBB hex (default: style palette); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-style style` | `egyptian` | obelisk style: egyptian, runic, scifi, ruined, or pylon; or torchlit-egyptian, arcane or cursed; kiln gen mesh monolith makes alien slabs and brutalist spires |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-top-width width` | `0.68` | shaft top width in meters (> 0 and \<= base-width); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-width width` |  | overall obelisk width in meters (0 = style default, or 0.8..10.0); for -style torchlit-egyptian, arcane or cursed |
 
@@ -10643,6 +11103,7 @@ kiln gen mesh observatory [flags]
 | `-slit-open fraction` | `0.75` | dome shutter slit opening fraction in \[0, 1\]; for -style classic, modern-dome or steampunk: dome slit shutter opening fraction (0.0..1.0), default 0.65 |
 | `-style style` | `modern` | observatory style: modern, victorian, radio, arcane, or scifi; or classic, modern-dome or steampunk |
 | `-telescope-pitch degrees` | `38` | telescope, dish, or emitter elevation degrees in \[0, 85\]; for -style classic, modern-dome or steampunk: telescope elevation angle in degrees (15..75), default 42 |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | wall/drum base color override in #RRGGBB hex; for -style modern, victorian, radio, arcane, or scifi |
 | `-width width` | `8` | overall observatory footprint width in meters (> 0); for -style classic, modern-dome or steampunk |
 
@@ -10666,6 +11127,7 @@ kiln gen mesh oilpumpjack [flags]
 | `-phase phase` | `0.15` | walking-beam cycle phase in \[0.0, 1.0\] articulating horsehead, pitman arms, and counterweight cranks |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, scrap, and hardware variation |
 | `-style style` | `classic` | pumpjack style: classic, wasteland, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall skid width in meters (0 uses style default; 1.4..10.0) |
 
 ## kiln gen mesh oilrig
@@ -10694,6 +11156,7 @@ kiln gen mesh oilrig [flags]
 | `-segments segments` | `12` | radial segments for cylindrical legs, silos, and flames (6..32) |
 | `-steel-color color` |  | structural steel jacket and derrick color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `offshore` | oil rig style: offshore, pumpjack, semisub, jackup, fortress (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -length, -width and -seed here) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-warning-color color` |  | safety-yellow cranes, railings, and markings color in #RRGGBB hex (empty uses style default) |
 | `-width meters` |  | platform width along Z in meters (0 uses style default) |
 
@@ -10716,6 +11179,7 @@ kiln gen mesh olivepress [flags]
 | `-press progress` | `0.5` | screw compression, lever angle, or millstone sweep progress (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic placement and detail variation |
 | `-style style` | `roman` | olive press style: roman, millstone, or courtyard |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | overall footprint width in meters (0.5..20.0) |
 
 ## kiln gen mesh openbook
@@ -10740,6 +11204,7 @@ kiln gen mesh openbook [flags]
 | `-ribbon-color color` |  | color #rrggbb of the ribbon (empty uses the style's own) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `novel` | openbook style: novel, picture, journal |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh operatingtable
 
@@ -10760,6 +11225,7 @@ kiln gen mesh operatingtable [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for instrument and wear variation |
 | `-style style` | `modern` | table style: modern, vintage, dental, cyber, field, or abandoned |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tray` | `true` | include wheeled stainless-steel Mayo surgical instrument stand |
 
 ## kiln gen mesh organ
@@ -10788,6 +11254,7 @@ kiln gen mesh organ [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for drawstop, drawbar, and candle variation |
 | `-segments segments` | `16` | radial segments for cylindrical pipes, turned legs, and finials (6..48) |
 | `-style style` | `cathedral` | organ style: cathedral, hammond, baroque, haunted, or theater; gothic-revival, gilded-baroque or manor for the Gothic-Revival cathedral, gilded Baroque and haunted-manor parlor pipe organs, which take -lit and default to their own size, -pipe-count and -manuals; or grand-cathedral, gothic or calliope for the grand cathedral, haunted Gothic mansion and steam-calliope organs, which take -lit and -bench and default to their own size |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall organ width in meters (0 = style default; 0.5..30 with -style gothic-revival, gilded-baroque or manor, 0 or 1.5..12 with grand-cathedral, gothic or calliope) |
 | `-wood-color color` |  | optional organ case wood color override in #RRGGBB hex |
 
@@ -10814,6 +11281,7 @@ kiln gen mesh orrery [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0); for -style clockwork, armillary, holo, arcane, desk, or grand |
 | `-seed seed` | `1` | deterministic PRNG seed for orbital phases and inclinations |
 | `-style style` | `clockwork` | orrery style: clockwork, armillary, holo, arcane, desk, or grand; or library-grand, library-armillary or floating-arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.2` | overall orrery width in meters (> 0); for -style library-grand, library-armillary or floating-arcane |
 
 ## kiln gen mesh outpost
@@ -10833,6 +11301,7 @@ kiln gen mesh outpost [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `scifi` | outpost style: scifi, military, or arctic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `6` | outpost footprint width in meters (> 0) |
 
 ## kiln gen mesh oven
@@ -10855,6 +11324,7 @@ kiln gen mesh oven [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-style style` | `range` | oven style: range, pizza, commercial, vintage, bakery, or retro; kiln gen mesh woodstove is the full version of vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh paddock
 
@@ -10875,6 +11345,7 @@ kiln gen mesh paddock [flags]
 | `-rails rails` | `3` | number of horizontal fence rails (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for timber, hay, and foliage variation |
 | `-style style` | `shelter` | paddock style: shelter, jump, or feeder |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.8` | overall paddock section width in meters (1.2..24.0) |
 
 ## kiln gen mesh pagoda
@@ -10894,6 +11365,7 @@ kiln gen mesh pagoda [flags]
 | `-o file` |  | output GLB file (required) |
 | `-roof-color color` |  | roof tile base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `japanese` | pagoda style: japanese, chinese, castle, stone, or belltower; kiln gen kit pagoda makes a tiered pagoda in the same finishes as its lanterns, pavilions, bridges and gardens, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` |  | stacked roof tiers (2..7; 0 uses style default: 5 japanese/chinese, 3 castle/stone, 2 belltower) |
 | `-trim-color color` |  | pillar/railing/ridge trim color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | wall/plaster base color in #RRGGBB hex (empty uses style default) |
@@ -10918,6 +11390,7 @@ kiln gen mesh pagodalantern [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed for weathering and moss placement |
 | `-style style` | `kasuga` | lantern style: kasuga, yukimi, oribe, bronze, pagoda, or mossy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of roof tiers for pagoda style (1..3) |
 
 ## kiln gen mesh palletjack
@@ -10940,6 +11413,7 @@ kiln gen mesh palletjack [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tiller tilt, steering angle, and hardware variation |
 | `-style style` | `manual` | pallet jack style: manual, electric, or scissor |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 
 ## kiln gen mesh parkingmeter
@@ -10961,6 +11435,7 @@ kiln gen mesh parkingmeter [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and finish variation |
 | `-solar` |  | include top angled solar cell panel |
 | `-style style` | `classic` | parking meter style: classic, double, kiosk, ev, barrier, or retro; kiln gen mesh fuelpump -style ev makes a fast charger and kiln gen mesh roadbarrier -style boomgate a boom gate that opens |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh patrolboat
 
@@ -10982,6 +11457,7 @@ kiln gen mesh patrolboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for deck hardware, antennas, and equipment variation |
 | `-style style` | `gunboat` | patrol boat style: gunboat, coastguard, or stealth |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh pendulumtrap
 
@@ -11001,6 +11477,7 @@ kiln gen mesh pendulumtrap [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and detail variation |
 | `-style style` | `axe` | pendulum trap style: axe, scythe, or flail |
 | `-swing degrees` | `12` | pendulum swing pose degrees (-75..75); the pendulum clears the frame at the default and reaches into it further out, which a warning tells |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall corridor archway span width in meters (> 0) |
 
 ## kiln gen mesh pergola
@@ -11021,6 +11498,7 @@ kiln gen mesh pergola [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for foliage, blossom clusters, and variation |
 | `-style style` | `garden` | pergola style: garden, wisteria, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vines` | `true` | include draped vines, wisteria blossoms, or planter foliage |
 | `-width width` | `3.8` | pergola span width along X in meters (1.5..12.0) |
 
@@ -11043,6 +11521,7 @@ kiln gen mesh periscope [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle fixture and angle variation |
 | `-style style` | `submarine` | periscope style: submarine, mast, trench, tank, steampunk, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh phonebooth
 
@@ -11067,6 +11546,7 @@ kiln gen mesh phonebooth [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 | `-style style` | `british` | phone booth style: british, retro, japanese, police, or cyberpunk, or k6, nyc or green-kiosk for the red K6 domed phone box, 1980s NYC folding-door payphone booth and green-frame Japanese telephone kiosk, which take -material, -width and -depth, -height 1.95 to 3.60 and -door-angle 0 to 85 (80 for nyc), and default to -height 2.45 and the door a quarter open |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.05` | with -style k6, nyc or green-kiosk, overall booth width in meters (0.75..2.20) |
 
 ## kiln gen mesh photobooth
@@ -11088,6 +11568,7 @@ kiln gen mesh photobooth [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for curtain ripple and photo strip variation |
 | `-style style` | `classic` | photo booth style: classic, purikura, passport, vintage, selfie, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh piano
 
@@ -11115,6 +11596,7 @@ kiln gen mesh piano [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | curve and lathe segments (8..64); for -style grand, upright, harpsichord, electric, or synth |
 | `-style style` | `grand` | piano style: grand, upright, harpsichord, electric, or synth; or concert, salon or antique; kiln gen mesh harpsichord is the full version of harpsichord and kiln gen mesh synth of synth |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-white-key-color color` |  | ivory white key color in #RRGGBB hex; for -style grand, upright, harpsichord, electric, or synth |
 | `-width width` |  | left-to-right case width in meters (0 uses style default); for -style concert, salon or antique: piano body width in metres (0 uses style default) |
 
@@ -11137,6 +11619,7 @@ kiln gen mesh pickup [flags]
 | `-rarity tier` | `common` | rarity tier tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary |
 | `-scale factor` | `1` | uniform scale factor applied to the pickup |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic; kiln gen mesh potion, coin, gem, ammobox, medkit, key and chest are the full version of each but orb-relic |
 
 ## kiln gen mesh picnic
@@ -11158,6 +11641,7 @@ kiln gen mesh picnic [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, umbrella, and prop variation |
 | `-style style` | `wood` | picnic style: wood, umbrella, concrete, octagon, blanket, or steel |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-umbrella` |  | include tall octagonal patio sun umbrella (enabled by default for umbrella style) |
 
 ## kiln gen mesh pier
@@ -11193,6 +11677,7 @@ kiln gen mesh pier [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plank, piling, and masonry variation |
 | `-segments segments` | `12` | radial segments for pilings, bollards, lamps, and beacons (6..48); for -style fishing, boardwalk, wharf, boathouse, or stone |
 | `-style style` | `fishing` | pier style: fishing, boardwalk, wharf, boathouse, or stone; or coastal, bait-shack, lake, roped, jetty, tdock, pontoon or quay; kiln gen mesh floatingdock makes marina floats, barrel rafts and swim platforms, kiln gen mesh jetty makes breakwaters, and kiln gen kit dock makes a waterfront with a boathouse, a crane and buoys |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | pier deck width in meters (> 0); for -style coastal, bait-shack or lake: overall pier deck width in meters (0 uses style default), default 0; for -style roped, jetty, tdock, pontoon or quay: deck width along X in metres in \[0.8, 30.0\], default 2.4 |
 | `-wood-color color` |  | primary deck, timber, concrete, or stone color in #RRGGBB hex (empty uses style default); for -style fishing, boardwalk, wharf, boathouse, or stone and -style roped, jetty, tdock, pontoon or quay; for -style roped, jetty, tdock, pontoon or quay: base sRGB #RRGGBB colour for deck planks or quay masonry, default #8B6B4A |
 
@@ -11214,6 +11699,7 @@ kiln gen mesh piergate [flags]
 | `-open fraction` |  | gate or barrier opening fraction in \[0, 1\] (0 closed, 1 fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle weathering and hardware variation |
 | `-style style` | `marina` | pier gate style: marina, boardwalk, or customs |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall gate width along X in meters (0 uses style default) |
 
 ## kiln gen mesh pillar
@@ -11239,6 +11725,7 @@ kiln gen mesh pillar [flags]
 | `-sides segments` | `24` | radial segments for circular/fluted shafts (4..64); for -style doric, square, octagon, broken, or scifi |
 | `-style style` | `doric` | pillar style: doric, square, octagon, broken, or scifi; or ruined-classical, ruined-dungeon or ruined-egyptian |
 | `-taper ratio` | `0.88` | top-to-bottom shaft radius ratio (0.2..1.5\]; for -style doric, square, octagon, broken, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#8e867c` | base, capital, and trim color in #RRGGBB hex; for -style doric, square, octagon, broken, or scifi |
 | `-width width` | `1.2` | plinth base width in meters (> 0); for -style ruined-classical, ruined-dungeon or ruined-egyptian |
 
@@ -11265,6 +11752,7 @@ kiln gen mesh pillory [flags]
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0); for -style standing, stocks, double, platform, dungeon, or weathered |
 | `-seed seed` | `1` | deterministic PRNG seed for timber, hardware, and weathering variation |
 | `-style style` | `standing` | pillory style: standing, stocks, double, platform, dungeon, or weathered; or foot-plinth, double-stocks, covered or post |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default; 0.6..4.0); for -style foot-plinth, double-stocks, covered or post |
 
 ## kiln gen mesh pinball
@@ -11295,6 +11783,7 @@ kiln gen mesh pinball [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for playfield layout variation |
 | `-segments segments` | `16` | radial segments for curved parts (8..48); for -style arcade, retro, scifi, horror, or tabletop |
 | `-style style` | `arcade` | pinball style: arcade, retro, scifi, horror, or tabletop; or classic, modern or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width along X in meters (0 uses style default, else 0.20..2.00); for -style classic, modern or vintage: cabinet width in meters (0 uses style default; custom 0.42..1.10) |
 
 ## kiln gen mesh pingpong
@@ -11317,6 +11806,7 @@ kiln gen mesh pingpong [flags]
 | `-scoreboard` |  | include a flip scoreboard prop beside the table |
 | `-seed seed` | `1` | deterministic PRNG seed for paddle and ball placement |
 | `-style style` | `tournament` | table style: tournament, recroom, outdoor, folded, arena, or mini |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh pitstop
 
@@ -11336,6 +11826,7 @@ kiln gen mesh pitstop [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-style style` | `gantry` | pit-stop style: gantry, pitwall, garage, fuelrig, startarch, or tires |
 | `-team color` | `red` | team livery color: red, blue, silver, yellow, or green |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tires tires` | `4` | number of stacked slick racing tires (2..8) |
 
 ## kiln gen mesh plane
@@ -11355,6 +11846,7 @@ kiln gen mesh plane [flags]
 | `-lit` | `true` | illuminate wingtip navigation lights and jet afterburner exhaust glow |
 | `-o file` |  | output GLB file (required) |
 | `-style string` | `biplane` | aircraft style: biplane, fighter, jet, seaplane, or airliner; kiln gen mesh biplane and kiln gen mesh hydroplane are the full versions of biplane and seaplane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional sRGB #RRGGBB override for stripes, struts, and trim accents |
 | `-wingspan metres` |  | wing tip-to-tip span in metres (0 uses style default: 9.5m biplane/fighter, 12.5m jet/seaplane, 24m airliner) |
 
@@ -11376,6 +11868,7 @@ kiln gen mesh planetarium [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
 | `-style style` | `zeiss` | planetarium projector style: zeiss, compact, or scifi; kiln gen kit planetarium makes the dome's seating and exhibits |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt tilt` | `35` | latitude gimbal tilt angle in degrees (0..90) |
 | `-width width` | `2.4` | overall footprint width in meters (0.40..20) |
 
@@ -11400,6 +11893,7 @@ kiln gen mesh plasmacell [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plasma filament, valve, and bolt variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64) |
 | `-style style` | `canister` | cell style: canister, battery, or drum |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default; > 0 overrides) |
 
 ## kiln gen mesh plasmagun
@@ -11421,6 +11915,7 @@ kiln gen mesh plasmagun [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for variation |
 | `-style style` | `rifle` | weapon style: rifle, pistol, or cannon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh platformbench
 
@@ -11441,6 +11936,7 @@ kiln gen mesh platformbench [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle slat and hardware variation |
 | `-slats slats` | `5` | number of slats per seat and per backrest (3..10) |
 | `-style style` | `victorian` | platform bench style: victorian, canopy, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` | `2.4` | bench length along X in meters (1.2..6.0) |
 
 ## kiln gen mesh plow
@@ -11462,6 +11958,7 @@ kiln gen mesh plow [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
 | `-style style` | `moldboard` | plow style: moldboard, tractor, or snowplow; kiln gen mesh snowplow makes whole vehicles that clear snow |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 = style default; otherwise in \[0.4, 8.0\]) |
 
 ## kiln gen mesh podium
@@ -11483,6 +11980,7 @@ kiln gen mesh podium [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for procedural detail variation |
 | `-style style` | `olympic` | podium style: olympic, motorsport, lectern, esports, award, or marble; kiln gen mesh pulpit makes church pulpits |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trophy` | `true` | include championship trophy cup (style default applies if omitted) |
 
 ## kiln gen mesh pokertable
@@ -11504,6 +12002,7 @@ kiln gen mesh pokertable [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for chip stacks, pot scatter, and card angles |
 | `-style style` | `casino` | poker table style: casino, saloon, or vip |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall table width in meters (0 = style default) |
 
 ## kiln gen mesh policecar
@@ -11530,6 +12029,7 @@ kiln gen mesh policecar [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | radial segments for wheels, pods, and lights (8..64) |
 | `-style style` | `cruiser` | vehicle style: cruiser, suv, swat, pursuit, or spinner |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | rubber tire and pad color in #RRGGBB hex (empty uses style default) |
 | `-trim-color color` |  | steel push-bar, rim, and hardware color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses style default) |
@@ -11559,6 +12059,7 @@ kiln gen mesh policestation [flags]
 | `-segments segments` | `16` | radial segments for globes, arches, bollards, and masts (8..48) |
 | `-stories stories` |  | number of building stories (0 uses style default, 1..12) |
 | `-style style` | `precinct` | police station style: precinct, modern, koban, sheriff, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | limestone, timber, or architectural trim color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | primary masonry, concrete, or armor wall color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | building footprint width in meters (0 uses style default) |
@@ -11582,6 +12083,7 @@ kiln gen mesh pontoonboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic detail and prop layout seed |
 | `-style style` | `leisure` | pontoon boat style: leisure, utility, or fishing |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.6` | overall beam width in metres (> 0) |
 
 ## kiln gen mesh pooltable
@@ -11610,6 +12112,7 @@ kiln gen mesh pooltable [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for ball and cue placement variation |
 | `-segments segments` | `16` | radial lathe and sphere segments (8..48); for -style classic, snooker, barbox, modern, or carom |
 | `-style style` | `classic` | table style: classic, snooker, barbox, modern, or carom; or pub, tournament-snooker or chrome-modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall table width in meters (0 = style default); for -style pub, tournament-snooker or chrome-modern: overall table width along X in meters (0 = style default) |
 | `-wood-color color` |  | table frame, rail, and leg color in #RRGGBB hex (empty = style default); for -style classic, snooker, barbox, modern, or carom |
 
@@ -11632,6 +12135,7 @@ kiln gen mesh popcorn [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for popcorn mound and prop variation |
 | `-style style` | `cart` | popcorn prop style: cart, cinema, tabletop, cottoncandy, fairground, or buckets; kiln gen mesh cottoncandy is the full version of cottoncandy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh portal
 
@@ -11658,6 +12162,7 @@ kiln gen mesh portal [flags]
 | `-segments segments` | `48` | radial ring segments (16..96); for -style jumpgate, astrolabe or crystal |
 | `-steps` | `true` | add stepped entrance dais or ramp at the base; for -style stargate, arcane, obsidian, scifi, or telepad and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: include stepped dais or plinth base |
 | `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad; or jumpgate, astrolabe, crystal, arcane-gate, demonic or waygate; kiln gen mesh teleporter is the full version of telepad |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vortex-color color` |  | vortex energy color in #RRGGBB hex (empty uses style default); for -style stargate, arcane, obsidian, scifi, or telepad |
 | `-width width` | `6` | overall portal span width in meters (> 0, \<= 200); for -style jumpgate, astrolabe or crystal and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: overall gate width in meters (> 0), default 5.6 |
 
@@ -11679,6 +12184,7 @@ kiln gen mesh portcullis [flags]
 | `-open factor` | `0.25` | portcullis grate lift factor in \[0, 1\] (0 = sealed, 1 = raised) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and iron variation |
 | `-style style` | `castle` | portcullis style: castle, dungeon, or fortress; kiln gen mesh gatehouse makes the building around one |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall archway width in meters (1.5..16) |
 
 ## kiln gen mesh portico
@@ -11699,6 +12205,7 @@ kiln gen mesh portico [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, ruin collapse, and detail variation |
 | `-style style` | `doric` | portico style: doric, corinthian, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | overall portico width along X in meters (> 0) |
 
 ## kiln gen mesh postoffice
@@ -11726,6 +12233,7 @@ kiln gen mesh postoffice [flags]
 | `-segments segments` | `16` | radial segments for columns, domes, and pillar boxes (8..48) |
 | `-steps steps` | `4` | number of front entrance steps (1..8) |
 | `-style style` | `classical` | post office style: classical, village, frontier, british, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | cornice, column, and trim color in #RRGGBB hex (default depends on style) |
 | `-wall-color color` |  | wall masonry/timber color in #RRGGBB hex (default depends on style) |
 | `-width width` |  | building footprint width in meters (0 uses style default) |
@@ -11752,6 +12260,7 @@ kiln gen mesh potion [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle glass and bubble variation |
 | `-style style` | `round` | potion bottle style: round, conical, vial, square, or elixir |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh potionrack
 
@@ -11772,6 +12281,7 @@ kiln gen mesh potionrack [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for bottle placement, shapes, colors, and prop variation |
 | `-style style` | `apothecary` | rack style: apothecary, arcane, or witch |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall rack width in meters (0 = style default) |
 
 ## kiln gen mesh pottery
@@ -11795,6 +12305,7 @@ kiln gen mesh pottery [flags]
 | `-seed seed` |  | deterministic seed for subtle handmade ceramic profile variation (0 for canonical) |
 | `-segments N` | `24` | radial lathe segments N (6..128) |
 | `-style style` | `amphora` | vessel silhouette style: amphora, urn, pot, vase, planter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#D4A373` | decorative collar/glaze band PBR hex color (#RRGGBB) |
 
 ## kiln gen mesh potterywheel
@@ -11815,6 +12326,7 @@ kiln gen mesh potterywheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for ceramic and prop variation |
 | `-stool` | `true` | include potter's stool and water bucket accessories |
 | `-style style` | `studio` | pottery wheel style: studio, kickwheel, japanese, workshop, tabletop, or ancient |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vessel vessel` | `vase` | wet clay vessel on the wheelhead: vase, bowl, amphora, teapot, or none |
 
 ## kiln gen mesh powercore
@@ -11836,6 +12348,7 @@ kiln gen mesh powercore [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-style style` | `column` | power core style: column, capacitor, or portable; kiln gen mesh reactorcore is the full version of column |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall unit width in meters (0 uses style default) |
 
 ## kiln gen mesh powerline
@@ -11855,6 +12368,7 @@ kiln gen mesh powerline [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and cable variation |
 | `-style style` | `pylon` | powerline style: pylon, woodpole, urban, hframe, span, or damaged |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` |  | tower or pole height in meters (0 uses style default) |
 | `-transformer` | `true` | include pole-mounted transformer drum or control box |
 | `-wires` | `true` | include sagging catenary conductor cables |
@@ -11880,6 +12394,7 @@ kiln gen mesh powerplant [flags]
 | `-stacks stacks` | `2` | number of exhaust stacks, fan cells offset, or switchyard pylons (1..4) |
 | `-steel-color color` |  | industrial steel cladding and pipe color in #RRGGBB hex (default depends on style) |
 | `-style style` | `nuclear` | power plant style: nuclear, thermal, geothermal, solar, or fusion |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `48` | primary tower or stack height in meters (> 0) |
 | `-towers towers` | `2` | number of primary cooling towers, drums, tanks, or plasma conduits (1..4) |
 | `-trim-color color` |  | structural trim, louver, and mirror color in #RRGGBB hex (default depends on style) |
@@ -11908,6 +12423,7 @@ kiln gen mesh press [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and material detail variation |
 | `-stroke fraction` | `0.25` | ram extension fraction (0..1); for -style brake, stamping-flywheel or hframe: ram stroke closure ratio from 0.0 (open) to 1.0 (closed) |
 | `-style style` | `hydraulic` | press style: hydraulic, shop, printing, wine, stamping, or scifi; or brake, stamping-flywheel or hframe; kiln gen mesh printingpress is the full version of printing and kiln gen mesh winepress of wine |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.6` | overall machine width along X in metres (0.65..5.5); for -style brake, stamping-flywheel or hframe |
 | `-workpiece` | `true` | include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot); for -style hydraulic, shop, printing, wine, stamping, or scifi |
 
@@ -11932,6 +12448,7 @@ kiln gen mesh printeroffice [flags]
 | `-paper` | `true` | include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste |
 | `-seed seed` | `1` | deterministic PRNG seed for printhead position and paper sheet variation |
 | `-style style` | `copier` | printer style: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall printer width in meters (0 uses style default) |
 
 ## kiln gen mesh printingpress
@@ -11953,6 +12470,7 @@ kiln gen mesh printingpress [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for sheet jitter and type layout |
 | `-sheets sheets` | `12` | number of stacked printed broadsheet sheets (0..64) |
 | `-style style` | `gutenberg` | printing press style: gutenberg, albion, or rotary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.4` | overall press width along X in meters (> 0) |
 
 ## kiln gen mesh prison
@@ -11978,6 +12496,7 @@ kiln gen mesh prison [flags]
 | `-segments segments` | `16` | radial segments for cylindrical and curved elements (6..48) |
 | `-steel-color color` | `#32373d` | forged steel bars, catwalk, and gate color in #RRGGBB hex |
 | `-style style` | `compound` | prison style: compound, cellblock, alcatraz, sheriff, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `2` | number of stacked cellblock tiers (1..4) |
 | `-towers towers` | `4` | number of guard watchtowers or security towers (0..8) |
 | `-width width` | `18` | overall compound or building width along Z in meters (> 0) |
@@ -12008,6 +12527,7 @@ kiln gen mesh projector [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for film fill, slide, and holo variation |
 | `-segments segments` | `24` | radial segments for cylindrical optics and reels (8..64) |
 | `-style style` | `cinema` | projector style: cinema, carousel, digital, magiclantern, or holo; kiln gen mesh hologram is the full version of holo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
 
 ## kiln gen mesh prop
@@ -12029,6 +12549,7 @@ kiln gen mesh prop [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the prop |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-stone-color #rrggbb` | `#9a968c` | stone material base sRGB #rrggbb color |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `crate` | prop type: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props); the kit is a matching set; kiln gen mesh crate, barrel, chest, table, bench and lantern are the full version of each |
 | `-wood-color #rrggbb` | `#8b5a2b` | wood material base sRGB #rrggbb color |
 
@@ -12051,6 +12572,7 @@ kiln gen mesh pulpit [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic ornament and candle variation |
 | `-style style` | `cathedral` | pulpit style: cathedral, gothic, or rostrum; kiln gen mesh podium makes lecterns and award podiums |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall pulpit width in meters (0 uses style default) |
 
 ## kiln gen mesh pump
@@ -12072,6 +12594,7 @@ kiln gen mesh pump [flags]
 | `-scale scale` | `1` | uniform mesh scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and weathering variation |
 | `-style style` | `gas` | pump style: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here); kiln gen mesh fuelpump is the full version of gas |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh punchingbag
 
@@ -12093,6 +12616,7 @@ kiln gen mesh punchingbag [flags]
 | `-scale factor` | `1` | uniform scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for creasing, chain twist, and stance variation |
 | `-style style` | `heavy` | training prop style: heavy, speedbag, freestanding, doubleend, rack, or wooden |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh puppetstage
 
@@ -12114,6 +12638,7 @@ kiln gen mesh puppetstage [flags]
 | `-props` | `true` | include puppet clapping sticks, marionette cross-bars, or hyoshigi clappers |
 | `-seed seed` | `1` | deterministic PRNG seed for drapery and prop variation |
 | `-style style` | `punch` | puppet theater style: punch, marionette, or kamishibai |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | theater footprint width in meters (0 uses style default) |
 
 ## kiln gen mesh pylonscifi
@@ -12134,6 +12659,7 @@ kiln gen mesh pylonscifi [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and orbital variation |
 | `-style style` | `alien` | pylon style: alien, relay, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X width in meters (0 uses style default; 0.60..8.00) |
 
 ## kiln gen mesh pyramid
@@ -12158,6 +12684,7 @@ kiln gen mesh pyramid [flags]
 | `-seed seed` | `1` | deterministic RNG seed for ruined block wear and rubble |
 | `-stone-color color` |  | primary stone or obsidian hex color (#RRGGBB); defaults to style palette; for -style egyptian, mayan, ziggurat, ruined, scifi |
 | `-style style` | `egyptian` | pyramid preset style: egyptian, mayan, ziggurat, ruined, scifi; or mesopotamian, mayan-jungle or obsidian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers int` | `6` | number of stepped terrace courses (3..12); for -style mesopotamian, mayan-jungle or obsidian: number of stepped pyramid tiers (3..7), default 4 |
 | `-trim-color color` |  | trim, balustrade and cornice hex color (#RRGGBB); defaults to style palette; for -style egyptian, mayan, ziggurat, ruined, scifi |
 | `-width width` |  | base footprint width in meters (0 uses style default; 6.0..80.0); for -style mesopotamian, mayan-jungle or obsidian |
@@ -12187,6 +12714,7 @@ kiln gen mesh quadbike [flags]
 | `-segments segments` | `16` | radial segments for wheels and tubes (8..48) |
 | `-steer-angle angle` |  | front wheel and handlebar steering angle in degrees (-35..35) |
 | `-style style` | `utility` | quadbike style: utility, sport, military, amphibious, or scifi, or ranch, motocross, or tactical for the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler, which take -lit, steer up to 30 degrees and keep their own proportions unless -width, -length or -height is set |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` | `0.31` | outer wheel radius in meters (> 0) |
 | `-width width` | `1.18` | overall vehicle width in meters (> 0) |
@@ -12210,6 +12738,7 @@ kiln gen mesh racetrack [flags]
 | `-samples samples` |  | uniform arc-length loop samples (0 chooses automatically) |
 | `-scale scale` | `1` | uniform circuit scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `asphalt` | surface theme: asphalt, dirt, futuristic |
 | `-waypoints .json` |  | optional output .json file for dense AI racing-line and checkpoint waypoints |
 | `-width metres` |  | drivable track surface width in metres (default 12.0) |
@@ -12233,6 +12762,7 @@ kiln gen mesh radar [flags]
 | `-o file` |  | output GLB file (required) |
 | `-radius meters` |  | scanner half-width in meters (0 uses style default: military 1.5, naval 0.85) |
 | `-style style` | `military` | radar style: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes; kiln gen mesh radarconsole makes the operator's console; kiln gen mesh radararray makes phased-array and air-search towers |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-yaw angle` |  | azimuth rotation angle in degrees (-180..180) |
 
 ## kiln gen mesh radararray
@@ -12253,6 +12783,7 @@ kiln gen mesh radararray [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-style style` | `phased` | radar installation style: phased, telemetry, or airsearch; kiln gen mesh radar makes smaller surveillance and naval scanners and kiln gen mesh satellitedish other dishes |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 | `-yaw degrees` | `25` | antenna azimuth rotation in degrees (-180..180) |
 
@@ -12278,6 +12809,7 @@ kiln gen mesh radarconsole [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for blip placement, LED states, and toggle positions |
 | `-style style` | `naval` | console style: naval, atc, or scifi |
 | `-sweep angle` | `42` | radar sweep beam angle in degrees (0..360) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall console width in meters (0 uses style default) |
 
 ## kiln gen mesh radarvan
@@ -12299,6 +12831,7 @@ kiln gen mesh radarvan [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna, louver, and equipment detail variation |
 | `-style style` | `news` | radar van style: news, weather, or military |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.3` | overall vehicle width in meters (> 0) |
 | `-yaw azimuth` | `25` | radar dish azimuth rotation in degrees (-180..180) |
 
@@ -12328,6 +12861,7 @@ kiln gen mesh radio [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for dial needles, knobs, and switch states |
 | `-segments segments` | `20` | radial curve segments (8..64) |
 | `-style style` | `cathedral` | radio style: cathedral, boombox, military, bakelite, or ham |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width in metres (0 uses style default) |
 
 ## kiln gen mesh radiotower
@@ -12350,6 +12884,7 @@ kiln gen mesh radiotower [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for antenna azimuths and detail variation |
 | `-shelter` | `true` | include base equipment shelter, generator housing, or comms cabinet |
 | `-style style` | `lattice` | tower style: lattice, cell, guyed, military, rooftop, or scifi; kiln gen mesh commtower makes a planetary relay, a portable field mast and a subspace array |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` |  | tower height in meters (0 uses style default; 3.0..120.0) |
 
 ## kiln gen mesh raft
@@ -12377,6 +12912,7 @@ kiln gen mesh raft [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-segments segments` | `16` | radial and curve tessellation segments (8..64) |
 | `-style style` | `castaway` | raft style: castaway, whitewater, zodiac, liferaft, or bamboo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tube-radius radius` | `0.22` | log or inflatable pontoon tube radius in meters (> 0) |
 | `-width width` | `2.2` | overall raft beam width in meters (> 0) |
 
@@ -12401,6 +12937,7 @@ kiln gen mesh railgun [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for greeble and panel variation |
 | `-style style` | `rifle` | railgun style: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elev -5..70 (default 15) and -material and rejects -coils and -charge |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh railswitch
@@ -12420,6 +12957,7 @@ kiln gen mesh railswitch [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and surface variation |
 | `-style style` | `harp` | switch stand style: harp, minecart, or motor |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thrown` |  | pose lever, throw rod, target vane, and signal lamp in the thrown/diverging position |
 | `-width metres` |  | target overall width along X in metres (0 uses style default) |
 
@@ -12440,6 +12978,7 @@ kiln gen mesh raingauge [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `garden` | rain gauge style: garden, tipping, or farm |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-water-level fraction` | `0.42` | rainfall fill fraction inside the measuring cylinder (0..1) |
 | `-width width` | `0.36` | overall footprint width in meters (0.1..5.0) |
 
@@ -12461,6 +13000,7 @@ kiln gen mesh raisedbed [flags]
 | `-plants` | `true` | include crops, herbs, seedlings, plant-marker stakes, and garden props |
 | `-seed seed` | `1` | deterministic PRNG seed for soil, foliage, and prop variation |
 | `-style style` | `cedar` | planter bed style: cedar, corrugated, or coldframe |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2` | bed width along X in meters (0.6..6.0) |
 
 ## kiln gen mesh reachstacker
@@ -12482,6 +13022,7 @@ kiln gen mesh reachstacker [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire tread phase and subtle industrial detail variation |
 | `-style style` | `container` | reach stacker style: container, timber, or coil |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.2` | overall vehicle width in meters (> 0) |
 
 ## kiln gen mesh reactorcore
@@ -12514,6 +13055,7 @@ kiln gen mesh reactorcore [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
 | `-segments segments` | `24` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, radial lathe and torus segments (8..64); for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 | `-style style` | `warp` | reactor core style: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes); or warp-column, singularity, ring-tokamak, quantum, industrial or critical; kiln gen mesh reactorroom makes a whole reactor chamber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#b8783e` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, copper/brass coils and coolant pipes color in #RRGGBB hex; for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 
 ## kiln gen mesh reactorroom
@@ -12535,6 +13077,7 @@ kiln gen mesh reactorroom [flags]
 | `-rings count` | `6` | containment rings, toroidal coils, or fuel-rod rows count (3..16) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and console variation |
 | `-style style` | `fusion` | reactor room style: fusion, tokamak, or fission; kiln gen mesh reactorcore makes the reactor alone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | chamber interior width in meters (6.0..40.0) |
 
 ## kiln gen mesh recordplayer
@@ -12557,6 +13100,7 @@ kiln gen mesh recordplayer [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for vinyl sleeve order, colors, and subtle variation |
 | `-style style` | `hifi` | record player style: hifi, console, suitcase, dj, audiophile, or crate |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh refinery
 
@@ -12582,6 +13126,7 @@ kiln gen mesh refinery [flags]
 | `-style style` | `petrochem` | refinery style: petrochem, offshore, scifi, smelter, or rusted |
 | `-tank-color color` |  | storage tank color in #RRGGBB hex (empty uses style default) |
 | `-tanks tanks` | `3` | number of storage tanks or silos (1..8) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `24` | tallest tower or flare stack height in meters (> 0) |
 | `-towers towers` | `3` | number of cracking or scrubber towers (1..8) |
 | `-width width` | `18` | overall Z footprint width in meters (> 0) |
@@ -12606,6 +13151,7 @@ kiln gen mesh revolver [flags]
 | `-scale scale` | `1` | uniform mesh scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cartridge layout and variation |
 | `-style style` | `western` | revolver style: western, snubnose, magnum, topbreak, tactical, or holster |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh rifle
 
@@ -12627,6 +13173,7 @@ kiln gen mesh rifle [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for variation |
 | `-style style` | `carbine` | weapon style: carbine, sniper, lever, bullpup, scifi, or rack |
 | `-suppressor` |  | attach cylindrical muzzle suppressor (default true for sniper, false otherwise) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh roadbarrier
 
@@ -12649,6 +13196,7 @@ kiln gen mesh roadbarrier [flags]
 | `-open fraction` |  | boom-arm lift fraction for boomgate (0..1; 0=closed, 1=raised) |
 | `-seed seed` | `1` | deterministic PRNG seed for cap orientation, beacon phase, and hardware variation |
 | `-style style` | `plastic` | barrier style: plastic, sawhorse, or boomgate; kiln gen mesh barricade makes cover to fight behind |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh roadroller
 
@@ -12669,6 +13217,7 @@ kiln gen mesh roadroller [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bolts, tread lugs, and trim variation |
 | `-steer angle` |  | articulated steering angle in degrees (-30 to 30) |
 | `-style style` | `compactor` | road roller style: compactor, tandem, or steamroller |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | target width in meters (0 uses style default) |
 
 ## kiln gen mesh roastspit
@@ -12689,6 +13238,7 @@ kiln gen mesh roastspit [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone, log, coal, and flame variation |
 | `-style style` | `tavern` | roasting spit style: tavern, camp, or viking |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall spit frame width in meters (0 uses style default, range \[0.6, 6.0\]) |
 
 ## kiln gen mesh robot
@@ -12711,6 +13261,7 @@ kiln gen mesh robot [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic RNG seed for subtle pose and proportion variation |
 | `-style style` | `helper` | robot style: helper, mech, rover, retro, automaton; kiln gen mesh mech is the full version of mech and kiln gen mesh rover of rover |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh robotarm
 
@@ -12732,6 +13283,7 @@ kiln gen mesh robotarm [flags]
 | `-reach reach` |  | target nominal arm reach in meters (0 = style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for dress-pack and detail variation |
 | `-style style` | `welding` | robot arm style: welding, cleanroom, or cargo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-yaw yaw` |  | base turret yaw angle in degrees |
 
 ## kiln gen mesh rock
@@ -12763,6 +13315,7 @@ kiln gen mesh rock [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for the type's default); for the fractured types |
 | `-subdiv N` | `3` | icosphere subdivision level N (2-5; 1-5 for the plain types) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `boulder` | rock type: boulder, cliff, crystal, asteroid, pebble, slab, which are fractured, with UVs and tangents, or smooth-boulder, layered-cliff, crystal-cluster, stalagmite, lowpoly, which are plain; kiln gen mesh crystal is the full version of crystal and crystal-cluster |
 
 ## kiln gen mesh rocket
@@ -12784,6 +13337,7 @@ kiln gen mesh rocket [flags]
 | `-lit` | `true` | add glowing emissive thruster exhaust and viewport/porthole glow |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `retro` | rocket style: retro, orbital, booster, lander, or missile; kiln gen mesh missile is the full version of missile and kiln gen mesh lander of lander |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | optional fins, foil, or landing-leg sRGB #RRGGBB colour override |
 
 ## kiln gen mesh rockingchair
@@ -12804,6 +13358,7 @@ kiln gen mesh rockingchair [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for wood, weave, and drape variation |
 | `-style style` | `porch` | rocking chair style: porch, victorian, or wicker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt degrees` |  | rocking pitch angle in degrees (-12 to 12, positive tilts backward) |
 | `-width width` |  | overall rocking chair width in meters (0 uses style default) |
 
@@ -12833,6 +13388,7 @@ kiln gen mesh rollercoaster [flags]
 | `-style style` | `loop` | coaster style: loop, wooden, corkscrew, minetrain, or cyberpunk |
 | `-support-color #RRGGBB` |  | support columns or wooden trestle #RRGGBB color (empty uses style default) |
 | `-supports count` | `8` | number of support bents or columns count (2..32) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-width width` | `1.25` | running rail gauge width in meters (> 0) |
 
 ## kiln gen mesh roof
@@ -12853,6 +13409,7 @@ kiln gen mesh roof [flags]
 | `-o file` |  | output GLB file (required) |
 | `-overhang overhang` | `0.3` | horizontal eaves overhang beyond footprint in meters (>= 0) |
 | `-style style` | `gable` | roof style: gable, hip, shed, pagoda, or dome |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` | `0.12` | roof slab thickness in meters (> 0) |
 | `-trim` | `true` | add ridge beam, fascia, or drum trim in a separate trim material |
 | `-trim-color color` | `#4a3a2e` | trim material base color in #RRGGBB hex |
@@ -12879,6 +13436,7 @@ kiln gen mesh rootcellar [flags]
 | `-props` | `true` | include exterior dressing props (harvest crate, padlock hasp, wine cask, or moss) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, earth mound, and prop variation |
 | `-style style` | `mound` | root cellar style: mound, storm, or vault |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall cellar entrance width in meters (0 uses style default; range 0.5..24.0) |
 
 ## kiln gen mesh ropebridge
@@ -12900,6 +13458,7 @@ kiln gen mesh ropebridge [flags]
 | `-sag factor` | `0.35` | catenary droop factor (0..1) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank jitter, damage, and flag wave |
 | `-style style` | `jungle` | bridge style: jungle, himalayan, or dungeon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `12` | bridge span width along X in meters (2..60) |
 
 ## kiln gen mesh roulette
@@ -12928,6 +13487,7 @@ kiln gen mesh roulette [flags]
 | `-segments segments` | `32` | radial lathe segments (8..64) |
 | `-spin-angle angle` |  | wheel rotor spin angle in degrees |
 | `-style style` | `casino` | roulette style: casino, wheel, saloon, modern, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-radius radius` | `0.42` | roulette wheel bowl outer radius in meters (> 0) |
 | `-width width` | `1.25` | overall table width in meters (> 0) |
 | `-wood-color color` | `#5a2414` | table wood, lacquer, or alloy color in #RRGGBB hex |
@@ -12952,6 +13512,7 @@ kiln gen mesh roundhouse [flags]
 | `-open fraction` |  | open fraction, 0 or 1: swing or roll stall doors open |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `brick` | roundhouse style: brick, timber, or industrial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `5.4` | single stall bay front width in meters (3 to 12) |
 
 ## kiln gen mesh rover
@@ -12972,6 +13533,7 @@ kiln gen mesh rover [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for surface detail and ore variation |
 | `-segments segments` | `18` | radial wheel and cylinder segments (8..48) |
 | `-style style` | `science` | rover style: science, buggy, or mining |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.2` | overall rover track width in meters (> 0) |
 
 ## kiln gen mesh rug
@@ -12993,6 +13555,7 @@ kiln gen mesh rug [flags]
 | `-o file` |  | output .glb file (required) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `persian` | rug style: persian, kilim, berber, braided; braided is round or oval |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width length` |  | length along X in meters (0 uses the style's own) |
 
 ## kiln gen mesh ruinedwall
@@ -13013,6 +13576,7 @@ kiln gen mesh ruinedwall [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fracture profile, rubble, and foliage variation |
 | `-style style` | `castle` | ruined wall style: castle, concrete, or temple |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `6` | wall section width along X in meters (1.5..30.0) |
 
 ## kiln gen mesh runestone
@@ -13037,6 +13601,7 @@ kiln gen mesh runestone [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style nordic, waystone, shattered, celtic, obsidian, or shrine |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, boulders, and glyph variation |
 | `-style style` | `nordic` | runestone style: nordic, waystone, shattered, celtic, obsidian, or shrine; or waystone-beacon, leyline, celtic-marker, celtic-menhir, runic-menhir or forest; kiln gen mesh monolith and kiln gen mesh obelisk make other standing stones |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.4` | overall footprint width in meters (0.5..10.0); for -style waystone-beacon, leyline or celtic-marker and -style celtic-menhir, runic-menhir or forest; for -style celtic-menhir, runic-menhir or forest: main menhir base width in meters (> 0), default 1.2 |
 
 ## kiln gen mesh sailboat
@@ -13059,6 +13624,7 @@ kiln gen mesh sailboat [flags]
 | `-sails` | `true` | hoist billowing full sails (false leaves bare masts, booms, and rigging) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle sail billow and helm variation |
 | `-style style` | `sloop` | sailboat style: sloop, ketch, cutter, or one of coastal-sloop, tanbark-cutter, outrigger, the fiberglass coastal sloop yacht, the varnished gaff cutter with tanbark sails and the tropical outrigger proa, which take -width 0.8..25 (default 2.8), -depth 2..60 (default 8.5) and -height 2..60 (default 9.6); kiln gen mesh yacht makes motor yachts and a catamaran |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall beam width along X in meters (0 = style default; 0.5..50.0) |
 
 ## kiln gen mesh sandbox
@@ -13079,6 +13645,7 @@ kiln gen mesh sandbox [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for sand mounds and toy placement |
 | `-style style` | `canopy` | sandbox style: canopy, octagon, or boat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-toys` | `true` | include sculpted sandcastle, plastic bucket, shovel, rake, and dump truck |
 | `-width width` | `2.1` | overall sandbox width in meters (0.80..12) |
 
@@ -13100,6 +13667,7 @@ kiln gen mesh sarcophagus [flags]
 | `-open factor` |  | lid slide and skew ajar factor (0.0 closed to 1.0 open) |
 | `-seed seed` | `1` | deterministic PRNG seed for flanking props and carving variation |
 | `-style style` | `egyptian` | sarcophagus style: egyptian, gothic, or nordic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
 
 ## kiln gen mesh satellite
@@ -13128,6 +13696,7 @@ kiln gen mesh satellite [flags]
 | `-segments segments` | `24` | radial curvature segments (8..64) |
 | `-solar-color color` | `#182d5a` | photovoltaic solar panel color in #RRGGBB hex |
 | `-style style` | `comms` | satellite style: comms, telescope, cubesat, relay, or weather |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wing-span span` | `6.4` | overall solar wing or radiator span in meters (> 0) |
 
 ## kiln gen mesh satellitedish
@@ -13156,6 +13725,7 @@ kiln gen mesh satellitedish [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `telescope` | dish style: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35 |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-yaw degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
 
 ## kiln gen mesh sawmill
@@ -13178,6 +13748,7 @@ kiln gen mesh sawmill [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for log and lumber variation |
 | `-style style` | `frontier` | sawmill style: frontier, bandsaw, tablesaw, shed, logdeck, or vintage; bandsaw is a horizontal log mill, and kiln gen mesh bandsaw makes workshop band saws |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh saxophone
 
@@ -13204,6 +13775,7 @@ kiln gen mesh saxophone [flags]
 | `-stand` | `true` | include folding tubular tripod saxophone stand |
 | `-stand-color color` | `#222428` | tubular steel tripod stand color in #RRGGBB hex |
 | `-style style` | `alto` | saxophone style: alto, tenor, baritone, soprano, or stage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh scaffolding
 
@@ -13229,6 +13801,7 @@ kiln gen mesh scaffolding [flags]
 | `-rails` | `true` | add safety guardrails and toe-boards along outer deck edges |
 | `-seed seed` |  | deterministic seed for subtle plank variation |
 | `-style style` | `steel` | scaffolding style: steel, timber, bamboo, rolling, or stage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh scarecrow
 
@@ -13250,6 +13823,7 @@ kiln gen mesh scarecrow [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic seed for organic lean and straw variation |
 | `-style style` | `farm` | prop style: farm, pumpkin, dummy, armorstand, or archery; kiln gen mesh archery is the full version of archery and kiln gen mesh armorstand of armorstand |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood-color color` | `#6b4c32` | timber material base color in #RRGGBB hex |
 
 ## kiln gen mesh schoolbus
@@ -13271,6 +13845,7 @@ kiln gen mesh schoolbus [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for window sash offsets, roof vents, and trim details |
 | `-stop` |  | swing out driver-side octagonal STOP sign arm and front yellow crossing gate arm |
 | `-style style` | `classic` | school bus style: classic, transit, or short |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall body width in meters (0 = style default; otherwise in \[1.6, 6.0\]) |
 
 ## kiln gen mesh scooter
@@ -13297,6 +13872,7 @@ kiln gen mesh scooter [flags]
 | `-segments segments` | `20` | radial mesh segments (8..64) |
 | `-steer-angle degrees` |  | front steering turn degrees (-45..45) |
 | `-style style` | `vespa` | scooter style: vespa, electric, delivery, trike, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | matte rubber tire and grip color in #RRGGBB hex (default: style palette) |
 | `-wheel-radius radius` | `0.21` | wheel outer radius in meters (> 0) |
 | `-width width` | `0.68` | overall handlebar/body width in meters (> 0) |
@@ -13319,6 +13895,7 @@ kiln gen mesh scoreboard [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for clock time, innings, and indicator variation |
 | `-style style` | `stadium` | scoreboard style: stadium, jumbotron, baseball, gym, esports, or tabletop |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `classic` | color theme: classic, modern, retro, or esports |
 | `-truss` | `true` | include structural steel support truss, pylons, or rigging frame |
 | `-width width` |  | scoreboard cabinet width in meters (0 uses style default) |
@@ -13350,6 +13927,7 @@ kiln gen mesh screw [flags]
 | `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil, 0.14 for spring and 0.08 for bolt-thread) |
 | `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
 | `-steps N` | `24` | angular segments N per turn (clamped 3-256) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh scythe
 
@@ -13370,6 +13948,7 @@ kiln gen mesh scythe [flags]
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cloth variation |
 | `-style style` | `reaper` | scythe style: reaper, farm, warscythe, bone, kama, or display |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wraps` | `true` | include cloth or leather shaft wrappings |
 
 ## kiln gen mesh seawall
@@ -13392,6 +13971,7 @@ kiln gen mesh seawall [flags]
 | `-railing` | `true` | include promenade safety handrail and mooring bollard |
 | `-seed seed` | `1` | deterministic PRNG seed for block, boulder, and tetrapod variation |
 | `-style style` | `concrete` | seawall style: concrete, quay, or tetrapod; each is a section along the shore, kiln gen mesh jetty makes breakwaters that run out to sea and kiln gen mesh pier makes piers, docks and quays to moor at |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `8` | section width along shoreline in meters (2..40) |
 
 ## kiln gen mesh securitycam
@@ -13415,6 +13995,7 @@ kiln gen mesh securitycam [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit drape, fastener orientation, and detail variation |
 | `-style style` | `bullet` | camera style: bullet, dome, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.24` | camera assembly width in meters (0.05..5) |
 | `-yaw yaw` |  | camera head pan yaw angle in degrees (-180..180) |
 
@@ -13438,6 +14019,7 @@ kiln gen mesh seedcabinet [flags]
 | `-rows rows` |  | drawer rows (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for drawer and prop variation |
 | `-style style` | `apothecary` | cabinet style: apothecary, botanical, or generalstore |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | cabinet width in meters (0 uses style default) |
 
 ## kiln gen mesh seesaw
@@ -13457,6 +14039,7 @@ kiln gen mesh seesaw [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for color and detail variation |
 | `-style style` | `classic` | seesaw style: classic, spring, or quad |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt angle` | `10` | beam tilt angle in degrees (-20..20) |
 | `-width width` |  | target overall width along beam axis in meters (0 uses style default; 1.0..8.0) |
 
@@ -13478,6 +14061,7 @@ kiln gen mesh seismograph [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for seismogram waveform phase and detail variation |
 | `-style style` | `vintage` | seismograph style: vintage, cased, or field |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tremor amplitude` | `0.35` | seismic tremor amplitude (0.0..1.0) controlling stylus deflection and waveform spikes |
 | `-width width` |  | overall assembly width in meters (0 = style default) |
 
@@ -13508,6 +14092,7 @@ kiln gen mesh serverrack [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
 | `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
 | `-style style` | `datacenter` | server rack style: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots; kiln gen mesh mainframe is the full version of retro and mainframe, and kiln gen mesh supercomputer makes supercomputers that fill a room |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-units count` |  | rack unit count U in \[4, 48\] (0 uses style default) |
 | `-width width` |  | cabinet width in meters (0 uses style default) |
 
@@ -13534,6 +14119,7 @@ kiln gen mesh sewer [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
 | `-segments segments` | `20` | arch and pipe curve tessellation segments (8..64) |
 | `-style style` | `victorian` | sewer style: victorian, culvert, junction, industrial, or catacomb; kiln gen kit sewer makes separate corners, sluice gates, pipes, manhole shafts and a cistern, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-walkway-color color` |  | damp stone or grated walkway color in #RRGGBB hex (empty uses style default) |
 | `-wall-color color` |  | brick, concrete, or stone vault color in #RRGGBB hex (empty uses style default) |
 | `-water-color color` |  | murky sewer water color in #RRGGBB hex (empty uses style default) |
@@ -13559,6 +14145,7 @@ kiln gen mesh sewingmachine [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cloth drape and prop variation |
 | `-spools spools` | `2` | number of colorful thread spools or cones (1..6) |
 | `-style style` | `treadle` | sewing machine style: treadle, vintage, modern, industrial, tailor, or serger |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh sextant
 
@@ -13579,6 +14166,7 @@ kiln gen mesh sextant [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 | `-shades` | `true` | include hinged colored sun-filter shades |
 | `-style style` | `brass` | sextant style: brass, octant, cased, stand, steampunk, or modern |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh shield
 
@@ -13599,6 +14187,7 @@ kiln gen mesh shield [flags]
 | `-o file` |  | output GLB file (required) |
 | `-rim-color color` | `#b8bec6` | shield metallic rim color as sRGB #RRGGBB |
 | `-style style` | `heater` | shield style: heater, round, kite, tower, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` | `0.04` | shield body thickness in meters (> 0) |
 | `-width width` |  | shield width in meters (0 uses style default; heater/kite 0.6, round 0.7, tower 0.65, scifi 0.75) |
 
@@ -13625,6 +14214,7 @@ kiln gen mesh shieldgen [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for gimbal angle and conduit variation |
 | `-style style` | `dome` | generator style: dome, pylon, portable, or relay |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X width in meters (0 uses style default) |
 
 ## kiln gen mesh ship
@@ -13647,6 +14237,7 @@ kiln gen mesh ship [flags]
 | `-sails` |  | include billowing canvas sails on masts (defaults true for galleon/caravel) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter; kiln gen mesh galleon is the full version of galleon and makes pirate ships, kiln gen mesh starfighter is the full version of starfighter, kiln gen mesh cargoship of freighter and kiln gen mesh patrolboat of patrol, and kiln gen kit ship makes vessels that sit on a waterline, with furled or full sails and an open-sea scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | trim, mast or thruster sRGB #RRGGBB colour (empty uses style default) |
 
 ## kiln gen mesh shipwheel
@@ -13669,6 +14260,7 @@ kiln gen mesh shipwheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-spokes spokes` |  | number of turned wheel spokes: 6, 8, or 10 (0 uses style default) |
 | `-style style` | `galleon` | ship wheel style: galleon, double, brass, telegraph, wall, or airship |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh shogitable
 
@@ -13688,6 +14280,7 @@ kiln gen mesh shogitable [flags]
 | `-pieces` | `true` | include 9x9 mid-game tapered pentagonal wooden shogi pieces on board and captured pieces on komadai stands |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle piece placement and prop variation |
 | `-style style` | `traditional` | shogi table style: traditional, castle, club |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.86` | overall footprint width in meters (> 0; defaults per style when unset) |
 
 ## kiln gen mesh shoji
@@ -13710,6 +14303,7 @@ kiln gen mesh shoji [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grain and damage variation |
 | `-style style` | `sliding` | shoji style: sliding, folding, yukimi, moon, fusuma, or torn |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh shootinggallery
 
@@ -13731,6 +14325,7 @@ kiln gen mesh shootinggallery [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for target and prop placement |
 | `-style style` | `carnival` | shooting gallery style: carnival, western, or tactical |
 | `-targets targets` | `6` | number of targets per track or rail (2..16) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.8` | overall gallery width in meters (1.5..12.0) |
 
 ## kiln gen mesh shoppingcart
@@ -13756,6 +14351,7 @@ kiln gen mesh shoppingcart [flags]
 | `-seat` | `true` | with -style grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
 | `-style style` | `classic` | shopping cart style: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1 |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `0.6` | with -style grocery, platform or double, overall cart width in metres (> 0) |
 
 ## kiln gen mesh shotgun
@@ -13778,6 +14374,7 @@ kiln gen mesh shotgun [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for loose shell placement and weathering |
 | `-shells shells` | `4` | number of loose 12-gauge shells beside the shotgun (0..12) |
 | `-style style` | `pump` | shotgun style: pump, double, sawedoff, tactical, drum, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh showerstall
 
@@ -13797,6 +14394,7 @@ kiln gen mesh showerstall [flags]
 | `-open open` | `0.25` | glass door swing or curtain pull-back open factor in \[0.0, 1.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for tile and finish variation |
 | `-style style` | `modern` | shower stall style: modern, locker, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
 ## kiln gen mesh shrine
@@ -13822,6 +14420,7 @@ kiln gen mesh shrine [flags]
 | `-steps steps` | `3` | foundation or pathway steps count (0..8) |
 | `-stone-color color` | `#9a968e` | carved stone or sandstone color in #RRGGBB hex |
 | `-style style` | `shinto` | shrine style: shinto, wayside, waypoint, forest, or oasis |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | overall shrine width in meters (> 0) |
 | `-wood-color color` | `#b83224` | timber, ironwork, or gilded trim color in #RRGGBB hex |
 
@@ -13846,6 +14445,7 @@ kiln gen mesh siegetower [flags]
 | `-rawhide` | `true` | include wet rawhide fire-shield or defensive side plating |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, rivet, and banner variation |
 | `-style style` | `belfry` | siege tower style: belfry, ironclad, or helepolis |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheels side` | `2` | wheels per side: 2 or 3 (4 or 6 wheels total) |
 | `-width width` | `4.8` | base chassis width in meters \[2.4, 14.0\] |
 
@@ -13875,6 +14475,7 @@ kiln gen mesh sign [flags]
 | `-post-color color` | `#5a422e` | post/frame base color in #RRGGBB hex; for the blank types |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-text text` |  | display text rendered onto the sign face (with -engine nsgo, drawn over it as a label3d); for the types that show text |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `road-sign` | sign type: showing -text and -icon road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, milestone; with blank panels, their UVs \[0, 1\], waypost, billboard, blank-road-sign, blank-tavern-sign, blank-notice-board; kiln gen mesh noticeboard is the full version of notice-board |
 | `-width width` |  | sign display width in meters (0 uses sign-type default); for the types that show text |
 | `-wind-colors` |  | with -type war-banner, write its cloth's wind weights into COLOR\_0 (R=sway, 0 at the rod to 1 at the hem, G=edge flutter, B=phase, A=1), which viewers multiply into the base color; for the types that show text |
@@ -13897,6 +14498,7 @@ kiln gen mesh signalbox [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for lever positions and trim variation |
 | `-style style` | `victorian` | signal box style: victorian, industrial, or alpine |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `5.6` | main cabin footprint width along X in metres (> 0) |
 
 ## kiln gen mesh silo
@@ -13918,6 +14520,7 @@ kiln gen mesh silo [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and structural detail variation |
 | `-style style` | `grain` | silo style: grain, concrete, hopper, chemical, missile, or weathered; kiln gen mesh silobunker is the full version of missile |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-towers towers` | `1` | number of linked silo towers (1..3; concrete defaults to 2 unless set) |
 
 ## kiln gen mesh silobunker
@@ -13940,6 +14543,7 @@ kiln gen mesh silobunker [flags]
 | `-open fraction` | `0.35` | blast door opening fraction in \[0.0, 1.0\] (0 = sealed, 1 = fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bollard, and hardware variation |
 | `-style style` | `icbm` | silo bunker style: icbm, pillbox, or orbital; kiln gen mesh bunker is the full version of pillbox |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall apron width in meters (0 uses style default; 6.0..60.0) |
 
 ## kiln gen mesh skateboard
@@ -13963,6 +14567,7 @@ kiln gen mesh skateboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
 | `-segments segments` | `20` | radial and curve tessellation segments (8..64) |
 | `-style style` | `street` | board style: street, longboard, retro, electric, or hoverboard; kiln gen mesh hoverboard is the full version of hoverboard |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thickness thickness` |  | deck thickness in meters (0.005..0.08; 0 uses style default) |
 | `-truck-color color` |  | truck, hardware, or thruster housing color in #RRGGBB hex (empty uses style default) |
 | `-truck-height height` |  | truck or thruster height in meters (0.02..0.20; 0 uses style default) |
@@ -13990,6 +14595,7 @@ kiln gen mesh skatepark [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-segments segments` | `16` | curve smoothness segments for transitions and round steel pipes (6..48); for -style quarterpipe, funbox, or plaza |
 | `-style style` | `quarterpipe` | skatepark obstacle style: quarterpipe, funbox, or plaza; or halfpipe, bowl or street-funbox; kiln gen kit skatepark makes ramps, rails and a whole plaza |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.6` | overall obstacle width along X in meters (> 0); for -style halfpipe, bowl or street-funbox: obstacle lateral width in meters (2 to 24), default 6 |
 
 ## kiln gen mesh skee
@@ -14011,6 +14617,7 @@ kiln gen mesh skee [flags]
 | `-scale scale` | `1` | uniform mesh scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for ball placement and score display |
 | `-style style` | `classic` | skee-ball style: classic, neon, vintage, double, compact, or carnival |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` |  | material palette theme: boardwalk, neon, vintage, or carnival (empty uses style default) |
 | `-tickets` | `true` | include front ticket dispenser and coin box |
 
@@ -14033,6 +14640,7 @@ kiln gen mesh ski [flags]
 | `-seats seats` | `4` | number of seats in chairlift style (2..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `alpine` | ski prop style: alpine, vintage, chairlift, rack, slalom, or jumpramp; kiln gen mesh skirack is the full version of rack and kiln gen mesh chairlift of chairlift |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `alpine` | color theme: racing, alpine, vintage, or neon |
 
 ## kiln gen mesh skidsteer
@@ -14054,6 +14662,7 @@ kiln gen mesh skidsteer [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for tread, bolt, and detail variation |
 | `-style style` | `bucket` | skid-steer style: bucket, tracked, or breaker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.75` | overall nominal width in meters (> 0) |
 
 ## kiln gen mesh skirack
@@ -14074,6 +14683,7 @@ kiln gen mesh skirack [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for equipment layout, colors, and lean angles |
 | `-style style` | `lodge` | ski rack style: lodge, resort, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall rack width in meters (0 uses style default) |
 
 ## kiln gen mesh skullthrone
@@ -14096,6 +14706,7 @@ kiln gen mesh skullthrone [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for skull, blade and crystal variation |
 | `-style style` | `bone` | throne style: bone, warlord, or lich |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.6` | overall throne width in metres (0.8..12.0) |
 
 ## kiln gen mesh sled
@@ -14122,6 +14733,7 @@ kiln gen mesh sled [flags]
 | `-slats slats` | `5` | deck or planking slats count (3..12) |
 | `-steel-color color` | `#c8cfd6` | steel runners, frame, and hardware color in #RRGGBB hex |
 | `-style style` | `flyer` | sled style: flyer, toboggan, skeleton, snowracer, or pulk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.54` | overall sled width in meters (> 0) |
 | `-wood-color color` | `#c68b4a` | varnished wood slats, deck, or hull color in #RRGGBB hex |
 
@@ -14145,6 +14757,7 @@ kiln gen mesh sleepingbag [flags]
 | `-scale scale` | `1` | uniform mesh scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for baffle and fold variation |
 | `-style style` | `mummy` | sleeping bag style: mummy, rectangular, rolled, cot, frontier, or shelter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh sleigh
 
@@ -14171,6 +14784,7 @@ kiln gen mesh sleigh [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
 | `-segments segments` | `20` | curve and radial tessellation segments (8..48) |
 | `-style style` | `holiday` | sleigh style: holiday, troika, dogsled, bobsled, or icequeen |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall sleigh width in meters (0 uses style default, otherwise 0.5..2.6) |
 
@@ -14192,6 +14806,7 @@ kiln gen mesh slideset [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for color and structural variation |
 | `-steps steps` | `7` | number of ladder or stair steps (3..20) |
 | `-style style` | `classic` | slide style: classic, spiral, or water |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-waves waves` | `2` | chute wave undulations or spiral coil waves (1..8) |
 | `-width width` | `1.6` | overall slide footprint width in meters (> 0) |
 
@@ -14221,6 +14836,7 @@ kiln gen mesh slotmachine [flags]
 | `-segments segments` | `20` | radial segments for curved parts (8..64) |
 | `-stool` |  | include a padded swivel casino stool in front of the cabinet |
 | `-style style` | `vegas` | slot machine style: vegas, modern, antique, pachinko, or cyberpunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.62` | cabinet width in meters (> 0) |
 
 ## kiln gen mesh smith
@@ -14248,6 +14864,7 @@ kiln gen mesh smith [flags]
 | `-segments segments` | `16` | radial segments for barrels, wheels, stumps, and rings (8..64) |
 | `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (style default if empty) |
 | `-style style` | `medieval` | smithy style: medieval, dwarven, japanese, frontier, or arcane; it makes the whole workshop building, and kiln gen mesh blacksmithforge makes the forge alone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.6` | workshop width along Z in meters (> 0) |
 | `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (style default if empty) |
 
@@ -14270,6 +14887,7 @@ kiln gen mesh smokehouse [flags]
 | `-open open` | `0.25` | door or lid open fraction (0.0 closed to 1.0 wide open) |
 | `-seed seed` | `1` | deterministic PRNG seed for wood, stone, and meat placement variation |
 | `-style style` | `timber` | smokehouse style: timber or stone; kiln gen mesh grill -style offset-smoker makes a barrel smoker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall footprint width in meters (0 uses style default) |
 
 ## kiln gen mesh snipernest
@@ -14292,6 +14910,7 @@ kiln gen mesh snipernest [flags]
 | `-props` | `true` | include shooting mat, tripod spotting scope, ammo box, and radio pack props |
 | `-seed seed` | `1` | deterministic PRNG seed for cover and prop variation |
 | `-style style` | `urban` | sniper nest style: urban, forest, or desert |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall nest width in meters (0 uses style default; 1.2..10.0) |
 
 ## kiln gen mesh snowboard
@@ -14313,6 +14932,7 @@ kiln gen mesh snowboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rack colorway and prop placement variation |
 | `-stance stance` | `duck` | binding stance: regular, goofy, or duck |
 | `-style style` | `freestyle` | snowboard style: freestyle, powder, alpine, rack, rail, or boots |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `alpine` | colorway theme: alpine, neon, wood, stealth, or retro |
 
 ## kiln gen mesh snowcat
@@ -14334,6 +14954,7 @@ kiln gen mesh snowcat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
 | `-style style` | `groomer` | snowcat style: groomer, polar, or quadtrack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.8` | overall track-to-track width in meters \[2.0, 8.0\] |
 
 ## kiln gen mesh snowmobile
@@ -14360,6 +14981,7 @@ kiln gen mesh snowmobile [flags]
 | `-ski-length length` | `1.05` | front steering ski length in meters (> 0) |
 | `-steer-angle angle` |  | front ski and handlebar steering angle in degrees (-35..35) |
 | `-style style` | `sport` | snowmobile style: sport, rescue, military, vintage, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-color color` |  | rubber drive track, ski, and grip color in #RRGGBB hex (default from style) |
 | `-track-length length` | `1.65` | rear caterpillar drive track length in meters (> 0) |
 | `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from style) |
@@ -14391,6 +15013,7 @@ kiln gen mesh snowplow [flags]
 | `-segments segments` | `18` | radial segments for wheels, rollers, and beacons (8..48) |
 | `-steel-color color` |  | chassis and hydraulic steel color in #RRGGBB hex (empty = style default) |
 | `-style style` | `highway` | vehicle style: highway, snowcat, blower, pickup, or arctic; kiln gen mesh snowcat is the full version of snowcat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = style default) |
 | `-width width` |  | overall vehicle width in meters (0 = style default) |
 
@@ -14415,6 +15038,7 @@ kiln gen mesh soccer [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for ball, cone, and net variation |
 | `-style style` | `regulation` | soccer prop style: regulation, futsal, street, training, dugout, or beach; kiln gen mesh dugout is the full version of dugout |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | goal mouth width in meters (0 uses style default) |
 
 ## kiln gen mesh sofa
@@ -14440,6 +15064,7 @@ kiln gen mesh sofa [flags]
 | `-seats seats` | `3` | number of cushion seats divisions (2..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion and pillow angle variation |
 | `-style style` | `modern` | sofa style: modern, chesterfield, sectional, loveseat, or daybed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh solararray
 
@@ -14465,6 +15090,7 @@ kiln gen mesh solararray [flags]
 | `-panels modules` |  | with -style panel-row, tracker, rooftop, portable or wing, number of side-by-side panel modules (1..6); with -style outpost, dual-wing or hex-petal, photovoltaic panels per wing or petals for hex-petal (2..8); style default when omitted |
 | `-seed seed` | `1` | deterministic PRNG seed for cell variation and cable routing |
 | `-style style` | `ground` | solar array style: ground, orbital, or camp; panel-row, tracker, rooftop, portable or wing for the base-building panel row, sun-tracking pedestal, rooftop rack, portable camp charger and spacecraft solar wing, which take -panels 1 to 6, -tilt 0 to 75, -yaw and the color flags and default to 3 panels at 30 degrees; or outpost, dual-wing or hex-petal for the deployable outpost power pod, space-station dual wing and hex-petal heliostat, which take -panels 2 to 8, -tilt -60 to 60 and -deploy and default to 3.6 x 2.2 x 2.8 m at 28 degrees |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt tilt` | `32` | panel elevation tilt angle in degrees (-85..85) |
 | `-width width` | `4.8` | overall array width in meters (0.6..40.0) |
 | `-yaw rotation` |  | with -style panel-row, tracker, rooftop, portable or wing, azimuth rotation in degrees for the tracker (-180..180) |
@@ -14487,6 +15113,7 @@ kiln gen mesh solarheater [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve, bolt, and plumbing variation |
 | `-style style` | `tubes` | solar heater style: tubes, flatplate, or trough |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt tilt` | `35` | collector tilt angle in degrees (10.0..65.0) |
 | `-tubes tube` | `18` | evacuated glass tube or riser count (6..36) |
 | `-width width` |  | overall collector width along X in meters (0 = style default; 0.8..12.0) |
@@ -14510,6 +15137,7 @@ kiln gen mesh solartower [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and damage variation |
 | `-style style` | `csp` | solar tower style: csp, heliostat, colony, parabolic, beacon, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh sonarstation
 
@@ -14532,6 +15160,7 @@ kiln gen mesh sonarstation [flags]
 | `-recorder mode` | `auto` | secondary display mode: auto, stripchart, or monitors |
 | `-seed seed` | `1` | deterministic PRNG seed for spectrogram traces, bearing angle, and switch positions |
 | `-style style` | `submarine` | station style: submarine, bathymetry, or abyssal |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall station width in meters (0 uses style default) |
 
 ## kiln gen mesh spacepod
@@ -14553,6 +15182,7 @@ kiln gen mesh spacepod [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hull panel and tile variation |
 | `-segments segments` | `24` | radial hull segments (8..64) |
 | `-style style` | `escape` | space pod style: escape, droppod, or capsule |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-thrusters clusters` | `4` | number of retro-thruster pods or RCS clusters (0..8) |
 | `-width width` | `2.4` | pod hull width in meters (0.8..12.0) |
 
@@ -14579,6 +15209,7 @@ kiln gen mesh spaceport [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop and hardware variation |
 | `-segments segments` | `24` | radial segments for cylindrical and dome geometry (8..64) |
 | `-style style` | `terminal` | spaceport style: terminal, frontier, military, orbital, or lunar |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` | `14` | control spire, gantry, or comms tower height in meters (> 0) |
 | `-trim-color color` |  | blast deflector and steel truss color in #RRGGBB hex (empty uses style default) |
 
@@ -14602,6 +15233,7 @@ kiln gen mesh spaceprobe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for MLI foil facets and micro-details |
 | `-span span` |  | overall wing or boom span in meters (0 uses style default) |
 | `-style style` | `voyager` | space probe style: voyager, orbiter, or recon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh spacesuit
 
@@ -14622,6 +15254,7 @@ kiln gen mesh spacesuit [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hose routing and locker detail |
 | `-segments segments` | `20` | radial subdivision segments (8..48) |
 | `-style style` | `eva` | spacesuit style: eva, locker, or heavy |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-visor-open fraction` |  | sun visor raise fraction in \[0, 1\]: 1 raises the gold EVA visor shield fully |
 | `-width width` | `1.2` | base or locker bay width in meters (0.6..4.0) |
 
@@ -14645,6 +15278,7 @@ kiln gen mesh speakerstack [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
 | `-style style` | `guitar` | speaker stack style: guitar, festival, reggae, studio, wedge, or boombox; boombox stands on stacked crates, and kiln gen mesh radio -style boombox makes one alone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh spear
 
@@ -14665,6 +15299,7 @@ kiln gen mesh spear [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle weapon variation |
 | `-shaft-color color` | `#6e4b30` | shaft color in #RRGGBB hex |
 | `-style style` | `spear` | polearm style: spear, lance, trident, glaive, or scifi; kiln gen mesh halberd is the full version of glaive |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh speedboat
 
@@ -14685,6 +15320,7 @@ kiln gen mesh speedboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and instrument variation |
 | `-style style` | `runabout` | speedboat style: runabout, racer, or patrol; kiln gen mesh patrolboat is the full version of patrol |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | hull beam width in meters (0 = style default, or 1.2..5.0) |
 
 ## kiln gen mesh spellcircle
@@ -14706,6 +15342,7 @@ kiln gen mesh spellcircle [flags]
 | `-props` | `true` | include perimeter ritual props (crystal pedestals, candle clusters, or obelisk markers) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone, crystal, and candle variation |
 | `-style style` | `arcane` | spell circle style: arcane, summoning, or celestial |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `3` | overall circle width in metres (> 0) |
 
 ## kiln gen mesh sphinx
@@ -14726,6 +15363,7 @@ kiln gen mesh sphinx [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, sandbank, and rubble variation |
 | `-style style` | `great` | sphinx monument style: great, guardian, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0.5..40.0; 0 uses style default) |
 
 ## kiln gen mesh spikewall
@@ -14748,6 +15386,7 @@ kiln gen mesh spikewall [flags]
 | `-rows rows` |  | spike grid rows or stake tiers (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, spike, and ballast variation |
 | `-style style` | `floor` | spike trap or barrier style: floor, crusher, or barricade; kiln gen mesh barricade makes other cover to fight behind |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width along X in meters (0 uses style default) |
 
 ## kiln gen mesh spinningwheel
@@ -14770,6 +15409,7 @@ kiln gen mesh spinningwheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
 | `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
 | `-style style` | `saxony` | spinning wheel style: saxony, castle, greatwheel, fairytale, cottage, or weathered |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh spotlight
 
@@ -14790,6 +15430,7 @@ kiln gen mesh spotlight [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, shutter, and accent variation |
 | `-style style` | `studio` | spotlight style: studio, movinghead, searchlight, worklight, followspot, or parcan |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt angle` | `15` | lamp pitch angle in degrees (-45..75) |
 
 ## kiln gen mesh sprinklerhead
@@ -14812,6 +15453,7 @@ kiln gen mesh sprinklerhead [flags]
 | `-pipe` | `true` | include red-painted overhead steel fire-pipe tee fitting (default false for lawn) |
 | `-seed seed` | `1` | deterministic PRNG seed for detail and orientation variation |
 | `-style style` | `pendent` | sprinkler style: pendent, industrial, or lawn |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall assembly width in meters (0.04..4.0; 0 uses style default) |
 
 ## kiln gen mesh spyglass
@@ -14833,6 +15475,7 @@ kiln gen mesh spyglass [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle ornament variation |
 | `-style style` | `pirate` | spyglass style: pirate, stand, binoculars, lookout, steampunk, or cased |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh stable
 
@@ -14853,6 +15496,7 @@ kiln gen mesh stable [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for gate angles, straw scatter, and weathering variation |
 | `-stalls stalls` |  | number of horse stalls (1..5; 0 uses style default) |
 | `-style style` | `medieval` | stable style: medieval, western, or manor |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
 ## kiln gen mesh stadium
@@ -14879,6 +15523,7 @@ kiln gen mesh stadium [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
 | `-segments segments` | `48` | circumferential tessellation segments (16..96) |
 | `-style style` | `football` | stadium style: football, baseball, athletics, dome, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `2` | grandstand seating tiers (1..4) |
 | `-turf-color color` | `#2d7a36` | pitch and field turf color in #RRGGBB hex |
 | `-width width` | `130` | overall stadium width along Z in meters (> 0) |
@@ -14903,6 +15548,7 @@ kiln gen mesh staff [flags]
 | `-seed seed` | `1` | deterministic seed for organic gnarl and crystal facet variation |
 | `-shaft-color #RRGGBB` |  | optional sRGB #RRGGBB override for the shaft material |
 | `-style string` | `arcane` | staff archetype: arcane, druid, cleric, crescent, or scepter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh stage
 
@@ -14923,6 +15569,7 @@ kiln gen mesh stage [flags]
 | `-lit` | `true` | illuminate stage spotlights, neon arches, and LED strips |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `concert` | stage style: concert, ring, medieval, podium, or dj; kiln gen mesh boxing is the full version of ring, kiln gen mesh podium of podium and kiln gen mesh djbooth of dj; kiln gen mesh dais makes throne, ritual and sci-fi command daises |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-truss-color color` |  | truss/frame/post color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | stage footprint width in meters (0 uses style default) |
 
@@ -14953,6 +15600,7 @@ kiln gen mesh stagecoach [flags]
 | `-segments segments` | `20` | radial segments for wheels, hubs, and arches (8..48) |
 | `-spokes count` |  | wheel spoke count (0 uses style default, otherwise 6..24) |
 | `-style style` | `western` | coach style: western, royal, gothic, armored, or mail |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | gold/brass trim and molding color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall coach width in meters (0 uses style default, otherwise 1.2..4.5) |
 | `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses style default) |
@@ -14977,6 +15625,7 @@ kiln gen mesh stagecurtain [flags]
 | `-pleats pleats` | `18` | vertical drapery pleats per curtain panel (4..48) |
 | `-seed seed` | `1` | deterministic PRNG seed for drapery fold variation |
 | `-style style` | `opera` | proscenium style: opera, cinema, or vaudeville |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `8` | overall proscenium width in meters (2..40) |
 
 ## kiln gen mesh stairs
@@ -15006,6 +15655,7 @@ kiln gen mesh stairs [flags]
 | `-step-height metres` | `0.18` | maximum riser height in metres for character-controller step-up compliance |
 | `-steps steps` |  | exact number of steps or rungs up to 128, instead of the fewest that -step-height allows |
 | `-support support` | `frame` | support of the steps: frame (side stringers and risers, or a spiral's struts), solid (filled down to the ground) or none (floating treads) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt degrees` |  | tilt angle from vertical in degrees for ladders (0-25) |
 | `-top-landing metres` |  | optional top landing depth in metres |
 | `-turn direction` | `right` | turn direction for l-shaped, u-shaped, and spiral stairs: left or right |
@@ -15032,6 +15682,7 @@ kiln gen mesh starfighter [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hull greeble and detail variation |
 | `-skids` |  | extend retractable landing skids underneath the hull |
 | `-style style` | `interceptor` | starfighter style: interceptor, bomber, or recon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | wingspan width along X in meters (0 uses style default) |
 
 ## kiln gen mesh stasis
@@ -15064,6 +15715,7 @@ kiln gen mesh stasis [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hose sag and interior detail variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
 | `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); or biopod, cloning, hazmat, sleeper-tube, specimen-tube, stasis-tube, hypersleep, medtank, specimen-vat or capsule; kiln gen mesh spacepod makes escape and drop pods |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 = style default; 0.50..4.50 with cryosleep-pod, sleeper-coffin, industrial); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style biopod, cloning or hazmat and -style sleeper-tube or specimen-tube; for -style biopod, cloning or hazmat: overall footprint width in meters (> 0), default 1.4; for -style sleeper-tube or specimen-tube: optional overall width along X in metres (0 uses style default) |
 
 ## kiln gen mesh statue
@@ -15087,6 +15739,7 @@ kiln gen mesh statue [flags]
 | `-seed seed` | `1` | deterministic weathering seed |
 | `-statue-color #RRGGBB` | `#8a8d8f` | statue body sRGB #RRGGBB colour |
 | `-style style` | `knight` | monument style: knight, monolith, bust, idol, swordstone; kiln gen mesh monolith is the full version of monolith |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wear [0, 1]` | `0.15` | deterministic weathered stone chipping in \[0, 1\] |
 
 ## kiln gen mesh steamengine
@@ -15108,6 +15761,7 @@ kiln gen mesh steamengine [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for rivet, coal, and pipe variation |
 | `-style style` | `mill` | steam engine style: mill, traction, or dynamo |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | optional overall width along X in meters (0 uses style default) |
 
 ## kiln gen mesh steamship
@@ -15129,6 +15783,7 @@ kiln gen mesh steamship [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hull, deck, and prop detail variation |
 | `-spin angle` |  | paddlewheel or propeller rotation angle in degrees |
 | `-style style` | `riverboat` | steamship style: riverboat, paddle, or launch |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | hull beam width along X in meters (0 uses style default; 1.5..24.0) |
 
 ## kiln gen mesh stonehenge
@@ -15149,6 +15804,7 @@ kiln gen mesh stonehenge [flags]
 | `-ruined ratio` | `0.35` | weathering and toppled stone ratio in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for stone irregularity, lichen, and fallen slabs |
 | `-style style` | `classic` | stone circle style: classic, highland, or arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `24` | overall henge diameter along X in metres (> 0) |
 
 ## kiln gen mesh streetcar
@@ -15173,6 +15829,7 @@ kiln gen mesh streetcar [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0); for -style vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `vintage` | streetcar style: vintage, euro, modern, doubledecker, cyber, or wrecked; or modern-lowfloor, lisbon or doubledeck-pantograph |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tracks` |  | include cobblestone/asphalt embedded steel tram rails beneath; for -style vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-width metres` | `2.45` | overall tramcar width in metres (> 0); for -style modern-lowfloor, lisbon or doubledeck-pantograph |
 
@@ -15200,6 +15857,7 @@ kiln gen mesh streetlamp [flags]
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0); for -style victorian, highway, boulevard, modern, stadium, or cyber |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation; for -style victorian, highway, boulevard, modern, stadium, or cyber |
 | `-style style` | `victorian` | streetlamp style: victorian, highway, boulevard, modern, stadium, or cyber; or gooseneck or scifi-mast |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh streetsweeper
 
@@ -15220,6 +15878,7 @@ kiln gen mesh streetsweeper [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for brush bristle and trim variation |
 | `-style style` | `municipal` | sweeper style: municipal, compact, or runway |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.5` | overall vehicle width in meters (> 0) |
 
 ## kiln gen mesh strengthtester
@@ -15241,6 +15900,7 @@ kiln gen mesh strengthtester [flags]
 | `-score score` | `0.72` | normalized score reading in \[0, 1\] positioning the sliding puck, LED gauge, or dial needle |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `highstriker` | strength-tester style: highstriker, boxing, or grip |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh stump
@@ -15261,6 +15921,7 @@ kiln gen mesh stump [flags]
 | `-radius radius` |  | radius in meters above the roots (0 uses the style's own) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `cut` | stump style: cut, mossy, chopping, broken |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wood tree` | `oak` | tree it comes from: oak, pine, birch |
 
 ## kiln gen mesh submarine
@@ -15289,6 +15950,7 @@ kiln gen mesh submarine [flags]
 | `-seed seed` | `1` | with nuclear, wwii, bathyscaphe-explorer, research-submersible, bathysphere, rov-pod, deterministic PRNG seed for layout and pose variation; for -style research-skids, trieste, rov, solo-bubble, steampunk or scifi-minisub: deterministic PRNG seed, default 42 |
 | `-skids` | `true` | include protective bottom landing skids; for -style research-skids, trieste, rov, solo-bubble, steampunk or scifi-minisub |
 | `-style style` | `research` | submarine style: research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer (nuclear attack sub, WWII U-boat and yellow bathyscaphe explorer), or one of the submersibles research-submersible, bathysphere, rov-pod (deep-sea research submersible, 1930s bathysphere and ROV pod); or research-skids, trieste, rov, solo-bubble, steampunk or scifi-minisub; kiln gen mesh divingbell is the full version of bathysphere |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | trim and hardware color in #RRGGBB hex (empty uses style default); for -style research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer, or one of the submersibles research-submersible, bathysphere, rov-pod |
 
 ## kiln gen mesh submarinedock
@@ -15310,6 +15972,7 @@ kiln gen mesh submarinedock [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for crane carriage and deck prop placement |
 | `-style style` | `pen` | submarine dock style: pen, moonpool, or berth |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall dock bay width in meters (0 uses style default) |
 
 ## kiln gen mesh substation
@@ -15331,6 +15994,7 @@ kiln gen mesh substation [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and wire variation |
 | `-style style` | `yard` | substation style: yard, transformer, switchgear, padmount, tesla, fenced |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wires` | `true` | include overhead catenary busbar cables |
 
 ## kiln gen mesh subwaytrain
@@ -15352,6 +16016,7 @@ kiln gen mesh subwaytrain [flags]
 | `-open fraction` |  | open fraction, 0 or 1: slide passenger doors open to reveal interior seats and grab poles |
 | `-seed seed` | `1` | deterministic PRNG seed for underbody and rooftop detail variation |
 | `-style style` | `metro` | subway car style: metro, commuter, or retro |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.95` | carbody width in meters (2.0..4.5) |
 
 ## kiln gen mesh sunbed
@@ -15372,6 +16037,7 @@ kiln gen mesh sunbed [flags]
 | `-recline angle` | `32` | backrest recline angle in degrees (0..75) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-style style` | `teak` | sunbed style: teak, resort, or cabana |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-towel` | `true` | include draped striped beach towel and chilled side drink prop |
 | `-width width` | `0.78` | lounger width in meters (> 0) |
 
@@ -15393,6 +16059,7 @@ kiln gen mesh sunclock [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic PRNG seed for relief and ornament variation |
 | `-style style` | `celestial` | sun-clock style: celestial, aztec, or equatorial; kiln gen mesh sundial makes garden, Roman and plaza sundials |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `3.2` | overall monument width in metres (> 0) |
 
 ## kiln gen mesh sundial
@@ -15415,6 +16082,7 @@ kiln gen mesh sundial [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
 | `-steps steps` | `2` | number of plinth steps (1..3) |
 | `-style style` | `garden` | sundial style: garden, armillary, roman, ancient, plaza, or puzzle; kiln gen mesh sunclock makes the large celestial, Aztec calendar and equatorial monuments |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh supercomputer
 
@@ -15442,6 +16110,7 @@ kiln gen mesh supercomputer [flags]
 | `-segments segments` | `24` | radial segments (8..64) |
 | `-stages stages` | `5` | number of thermal stages, blade tiers, or lattice rings (2..10) |
 | `-style style` | `cray` | supercomputer style: cray, quantum, exascale, aicore, or nasa |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh supplydrop
 
@@ -15465,6 +16134,7 @@ kiln gen mesh supplydrop [flags]
 | `-open fraction` |  | hinged access doors/petals opening fraction (0.0=closed .. 1.0=open); for -style orbital-crate, airdrop or medical: hatch or lid opening factor in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for loot and smoke variation |
 | `-style style` | `military` | supply drop style: military, carepackage, or orbital; or orbital-crate, airdrop or medical |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.6..4.0); for -style orbital-crate, airdrop or medical: crate body width along X in meters (> 0), default 1.2 |
 
 ## kiln gen mesh surfboard
@@ -15487,6 +16157,7 @@ kiln gen mesh surfboard [flags]
 | `-stand` |  | include an upright wooden display stand |
 | `-stripe stripe` | `classic` | board color and stripe theme: classic, tropical, wood, neon, or vintage |
 | `-style style` | `shortboard` | surfboard style: shortboard, longboard, fish, sup, windsurf, or rack; kiln gen mesh surfboardrack is the full version of rack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh surfboardrack
 
@@ -15506,6 +16177,7 @@ kiln gen mesh surfboardrack [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for board colors, lengths, and subtle variation |
 | `-style style` | `shack` | rack style: shack, bamboo, or horizontal |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.85` | overall rack width in meters (0.6..6.0) |
 
 ## kiln gen mesh swing
@@ -15529,6 +16201,7 @@ kiln gen mesh swing [flags]
 | `-seed seed` | `1` | with -style steel-aframe, porch-arbor or tire-stand, deterministic PRNG seed for subtle structural variation |
 | `-style style` | `park` | playground prop style: park, porch, tire, seesaw, slide; or steel-aframe, porch-arbor or tire-stand for the playground steel A-frame swing set, garden timber porch swing arbor and rustic tire-swing stand, which take -depth and -seed, -swing-angle -30 to 30, and default to -width 3.2, -height 2.5, -seats 2 and -seed 1 (kiln gen mesh seesaw and kiln gen mesh slideset make fuller seesaws and slides) |
 | `-swing-angle angle` |  | seat swing or seesaw tilt angle in degrees (-45..45) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.4` | overall frame width along X in meters (> 0) |
 
 ## kiln gen mesh sword
@@ -15550,6 +16223,7 @@ kiln gen mesh sword [flags]
 | `-length length` |  | overall length in meters (0 uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `broadsword` | weapon style: broadsword, katana, greatsword, dagger, or scifi; kiln gen mesh dagger is the full version of dagger; kiln gen mesh katana is the full version of katana and kiln gen mesh greatsword of greatsword |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh synth
 
@@ -15572,6 +16246,7 @@ kiln gen mesh synth [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for knob angles, LEDs, and cable routing |
 | `-stand` | `true` | include X-frame/Z-frame keyboard stand and sustain pedal |
 | `-style style` | `analog` | synthesizer style: analog, modular, stage, keytar, groovebox, or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh table
 
@@ -15596,6 +16271,7 @@ kiln gen mesh table [flags]
 | `-seed seed` | `1` | deterministic RNG seed for subtle plank variation |
 | `-shelf` |  | add a lower storage shelf between the legs (defaults to true for workbench) |
 | `-style style` | `tavern` | table style: tavern, round, workbench, banquet, or scifi; kiln gen mesh banquet is the full version of banquet, kiln gen mesh workbench of workbench and kiln gen mesh holotable of scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-top-color #RRGGBB` |  | optional sRGB #RRGGBB override for the tabletop material |
 | `-width width` | `0.9` | overall table width along Z in metres |
 
@@ -15618,6 +16294,7 @@ kiln gen mesh taiko [flags]
 | `-sticks` | `true` | include paired wooden bachi drumsticks |
 | `-studs studs` | `24` | brass rim studs count per row (16..40) |
 | `-style style` | `odaiko` | taiko drum style: odaiko, nagado, shime, war, ensemble, or festival |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh tank
 
@@ -15642,6 +16319,7 @@ kiln gen mesh tank [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `16` | radial segments for wheels, barrels, and domes (8..48) |
 | `-style style` | `mbt` | tank style: mbt, ww2, heavy, hover, or ifv |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-track-color color` | `#26282a` | tread, road-wheel, and thruster-cowling color in #RRGGBB hex |
 | `-turret-yaw angle` |  | turret rotation angle in degrees |
 | `-wheel-count wheels` | `6` | road wheels per side (3..10) |
@@ -15668,6 +16346,7 @@ kiln gen mesh tanktruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
 | `-style style` | `fuel` | tank truck style: fuel, aviation, or water; or highway-trailer, airfield-trailer or cryo-trailer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | overall truck width in meters (> 0); for -style highway-trailer, airfield-trailer or cryo-trailer: overall tanker width in meters (0 uses style default), default 0 |
 
 ## kiln gen mesh tankturret
@@ -15691,6 +16370,7 @@ kiln gen mesh tankturret [flags]
 | `-open fraction` |  | commander cupola hatch opening fraction (0.0..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
 | `-style style` | `mbt` | turret style: mbt, wwii, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | turret hull width in meters (0 = style default, or 1.5..8.0) |
 
 ## kiln gen mesh tapereel
@@ -15712,6 +16392,7 @@ kiln gen mesh tapereel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for reel angles, tape balance, and meter needles |
 | `-stand` | `true` | include rolling studio trolley, cabinet pedestal, or field cradle |
 | `-style style` | `studio` | tape reel style: studio, computer, wiretap, mastering, desktop, or scifi; kiln gen mesh mainframe is the full version of computer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh tavern
 
@@ -15738,6 +16419,7 @@ kiln gen mesh tavern [flags]
 | `-sign` | `true` | include hanging tavern sign, saloon fascia, or noren signage |
 | `-stories stories` |  | number of stories (0 = style default; 1..3) |
 | `-style style` | `medieval` | tavern style: medieval, nordic, saloon, pirate, or izakaya |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-timber-color color` |  | timber framing color in #RRGGBB hex (empty = style default) |
 | `-wall-color color` |  | wall material color in #RRGGBB hex (empty = style default) |
 | `-width width` |  | building width along Z in meters (0 = style default; 3.5..24) |
@@ -15764,6 +16446,7 @@ kiln gen mesh tavernbar [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bottle, tankard, and prop placement |
 | `-stools int` | `3` | number of front barstools (0..8); for -style pub, saloon-counter or neon: number of barstools lined up along the front rail (0..5) |
 | `-style style` | `medieval` | tavern bar style: medieval, saloon, or pirate; or pub, saloon-counter or neon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `3.2` | counter width along X in meters (1.6..8.0); for -style pub, saloon-counter or neon: counter width along X in meters (> 0), default 3.6 |
 
 ## kiln gen mesh taxi
@@ -15789,6 +16472,7 @@ kiln gen mesh taxi [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle detail variation |
 | `-segments segments` | `18` | radial segments for wheels, lamps, and pods (8..48) |
 | `-style style` | `nyc` | taxi style: nyc, london, tokyo, tuktuk, or hovercab |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | tire rubber color in #RRGGBB hex (empty uses style default) |
 | `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses style default) |
@@ -15810,6 +16494,7 @@ kiln gen mesh teapot [flags]
 | `-o file` |  | output .glb file (required) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
 | `-style style` | `porcelain` | teapot style: porcelain, stoneware, castiron, enamel |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh teleporter
 
@@ -15833,6 +16518,7 @@ kiln gen mesh teleporter [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
 | `-style style` | `pad` | teleporter style: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default; kiln gen mesh portal makes stargates, portal rings and fantasy gates |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh telescope
 
@@ -15853,6 +16539,7 @@ kiln gen mesh telescope [flags]
 | `-o file` |  | output GLB file (required) |
 | `-stand-color color` |  | tripod/stand/grip base color in #RRGGBB hex (default depends on style) |
 | `-style style` | `brass` | telescope style: brass, spyglass, observatory, viewfinder, or scifi; kiln gen mesh spyglass is the full version of spyglass and kiln gen mesh observatory builds a dome around the telescope |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tube-color color` |  | optical tube base color in #RRGGBB hex (default depends on style) |
 
 ## kiln gen mesh television
@@ -15881,6 +16568,7 @@ kiln gen mesh television [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for dial, antenna, and stack variation |
 | `-segments segments` | `16` | curved screen, dial, and cylinder tessellation segments (8..48) |
 | `-style style` | `vintage` | television style: vintage, crt80s, oled, spaceage, or stack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | override overall width in meters (0 uses style default, else 0.05..20) |
 
 ## kiln gen mesh temple
@@ -15908,6 +16596,7 @@ kiln gen mesh temple [flags]
 | `-steps N` | `3` | platform or terrace step count N (1..12) |
 | `-stone-color color` |  | masonry stone color in #RRGGBB hex (style default if empty) |
 | `-style style` | `greek` | temple style: greek, mayan, egyptian, asian, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | bronze, gold, lacquer, or moss trim color in #RRGGBB hex (style default if empty) |
 | `-width width` | `10` | temple width along X in meters (> 0) |
 
@@ -15930,6 +16619,7 @@ kiln gen mesh tennis [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for scattered balls and prop placement |
 | `-style style` | `court` | tennis asset style: court, umpire, ballmachine, racketset, clay, or grass; kiln gen mesh tennisnet makes the net alone |
 | `-surface surface` | `hard` | court surface palette: hard, clay, grass, or indoor |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-umpire` |  | include an elevated umpire chair beside the net |
 | `-width width` | `10.97` | court doubles width in meters (2..30) |
 
@@ -15951,6 +16641,7 @@ kiln gen mesh tennisnet [flags]
 | `-props` | `true` | include court props (umpire high chair, tennis rackets/balls, or beach volleyball) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-style style` | `championship` | court net style: championship, park, or volleyball |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | net post-to-post span width in meters (0 uses style default) |
 
 ## kiln gen mesh tent
@@ -15977,6 +16668,7 @@ kiln gen mesh tent [flags]
 | `-segments count` | `12` | cloth panel tessellation count (2..64); for -style aframe, pavilion, yurt, stall, tarp |
 | `-stripe-color #RRGGBB` | `#8c2f27` | accent stripe and trim #RRGGBB hex color; for -style aframe, pavilion, yurt, stall, tarp |
 | `-style style` | `aframe` | shelter style: aframe, pavilion, yurt, stall, tarp; or military, medical or war-pavilion; kiln gen mesh yurt is the full version of yurt |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` | `2.6` | footprint width along X in metres (> 0); for -style military, medical or war-pavilion: overall footprint width in meters including guy-lines (0 uses style default; 1.8..24.0), default 0 |
 | `-wood-color #RRGGBB` | `#6e4b30` | wooden poles and frame #RRGGBB hex color; for -style aframe, pavilion, yurt, stall, tarp |
 
@@ -16008,6 +16700,7 @@ kiln gen mesh text3d [flags]
 | `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |
 | `-size size` | `1` | em size in metres |
 | `-text text` |  | UTF-8 text to build, with \\n for a line break and \\\\ for a backslash (required) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-valign string` | `baseline` | vertical alignment on Y = 0: baseline (of the first line), top, center or bottom |
 | `-word-spacing factor` | `1` | advance factor of whitespace |
 
@@ -16036,6 +16729,7 @@ kiln gen mesh theater [flags]
 | `-segments segments` | `20` | curve, dome, and column segments (8..64) |
 | `-stone-color color` | `#dfd5c3` | primary stone, plaster, brick, or shell color in #RRGGBB hex |
 | `-style style` | `opera` | theater style: opera, globe, proscenium, broadway, or concert |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of gallery, balcony, or shell tiers (1..6) |
 | `-width width` | `18` | overall theater width along X in meters (> 0) |
 
@@ -16058,6 +16752,7 @@ kiln gen mesh theaterseat [flags]
 | `-seats seats` | `3` | number of seats in the row (1..8) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle upholstery and plaque variation |
 | `-style style` | `cinema` | seating style: cinema, opera, or recliner |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | per-seat center-to-center width in meters (0 uses style default; 0.40..1.50) |
 
 ## kiln gen mesh throne
@@ -16082,6 +16777,7 @@ kiln gen mesh throne [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style royal, darklord, stone, baroque, ice, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for sculptural detail variation |
 | `-style style` | `royal` | throne style: royal, darklord, stone, baroque, ice, or scifi; or tufted-royal, iron or dwarven |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall throne width in meters (0 uses style default); for -style tufted-royal, iron or dwarven |
 
 ## kiln gen mesh ticketbooth
@@ -16102,6 +16798,7 @@ kiln gen mesh ticketbooth [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior and prop variation |
 | `-style style` | `carnival` | booth style: carnival, cinema, or park |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.8` | overall booth width in meters (> 0) |
 
 ## kiln gen mesh ticketmachine
@@ -16123,6 +16820,7 @@ kiln gen mesh ticketmachine [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for screen UI, ticket roll, and detail variation |
 | `-segments segments` | `24` | radial segments for curved parts (8..64) |
 | `-style style` | `metro` | ticket machine style: metro, japanese, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh tiki
@@ -16143,6 +16841,7 @@ kiln gen mesh tiki [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for carving and detail variation |
 | `-style style` | `idol` | tiki prop style: idol, torch, or bar; kiln gen mesh torch makes torches to hold or hang on a wall |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall target width in meters (0 uses style default) |
 
 ## kiln gen mesh tollbooth
@@ -16166,6 +16865,7 @@ kiln gen mesh tollbooth [flags]
 | `-open fraction` | `0.25` | lane barrier boom-arm opening fraction in \[0.0, 1.0\] (0 = closed, 1 = raised); for -style highway, automated, or customs |
 | `-seed seed` | `1` | deterministic PRNG seed for fare readout and fixture variation |
 | `-style style` | `highway` | toll booth style: highway, automated, or customs; or tollgate |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall canopy and lane width along X in meters (0 uses style default; range 3.0..14.0); for -style tollgate: overall footprint width along X in metres in \[2.0, 24.0\] (0 uses style default) |
 
 ## kiln gen mesh torch
@@ -16193,6 +16893,7 @@ kiln gen mesh torch [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic seed for organic flame and wood variation; for -style sconce, handheld, cage, tiki, or arcane and -style dungeon, gothic or dwarven |
 | `-style style` | `sconce` | torch style: sconce, handheld, cage, tiki, or arcane; or dungeon, gothic, dwarven or basket-sconce; kiln gen mesh tiki makes a tiki torch on a stand |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target sconce width in meters along X (0 uses style default); for -style dungeon, gothic or dwarven |
 | `-wood-color #RRGGBB` | `#5c3a21` | wood shaft sRGB #RRGGBB base color; for -style sconce, handheld, cage, tiki, or arcane |
 
@@ -16216,6 +16917,7 @@ kiln gen mesh torii [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
 | `-style style` | `myojin` | torii style: myojin, shinmei, ryobu, stone, corridor, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh torpedo
 
@@ -16236,6 +16938,7 @@ kiln gen mesh torpedo [flags]
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and banding variation |
 | `-style style` | `ww2` | torpedo style: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh torpedorack
 
@@ -16259,6 +16962,7 @@ kiln gen mesh torpedorack [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
 | `-slots slots` | `2` | number of horizontal torpedo slots per tier (1..4) |
 | `-style style` | `wwii` | torpedo rack style: wwii, modern, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `2` | number of vertical storage tiers (1..4) |
 | `-torpedoes torpedoes` | `-1` | number of loaded torpedoes (-1 fills all slots, 0..tiers\*slots) |
 | `-width width` |  | overall rack bay width in meters (0 uses style/slot default) |
@@ -16280,6 +16984,7 @@ kiln gen mesh totem [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for carving and ornament variation |
 | `-style style` | `cedar` | totem style: cedar, shaman, or stone |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers tiers` | `3` | number of stacked carved guardian tiers (2..5) |
 | `-width width` | `0.8` | base pole width in meters (> 0) |
 | `-wings` | `true` | include crowning wings, horns, or ceremonial headdress |
@@ -16305,6 +17010,7 @@ kiln gen mesh tower [flags]
 | `-roof-color #RRGGBB` |  | optional roof sRGB #RRGGBB material colour override |
 | `-seed seed` | `1` | deterministic seed for organic architectural variation |
 | `-style style` | `castle` | tower style: castle, watchtower, wizard, lighthouse, or scifi; kiln gen mesh watchtower is the full version of watchtower; kiln gen mesh lighthouse is the full version of lighthouse |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
 
 ## kiln gen mesh towtruck
@@ -16326,6 +17032,7 @@ kiln gen mesh towtruck [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `rollback` | tow truck style: rollback, wrecker, or wheellift |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall X-axis width in meters (0 uses style default) |
 
 ## kiln gen mesh track
@@ -16349,6 +17056,7 @@ kiln gen mesh track [flags]
 | `-o file` |  | output GLB file (required) |
 | `-rail-color color` |  | steel rail base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `railroad` | track style: railroad, minecart, tram, bumper, or monorail; kiln gen mesh trainbuffer is the full version of bumper; kiln gen mesh monorail makes the train on its guideway |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tie-color color` |  | sleeper/tie or beam base color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh tractor
@@ -16379,6 +17087,7 @@ kiln gen mesh tractor [flags]
 | `-segments segments` | `24` | radial wheel and cylinder segments (8..64) |
 | `-steer angle` |  | with -style modern, open-station or prairie, front wheel or articulated pivot steering angle in degrees (-30 to 30) |
 | `-style style` | `farm` | tractor style: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | overall tractor width in meters (0 uses style default) |
 
@@ -16403,6 +17112,7 @@ kiln gen mesh trafficcone [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for micro-alignment variation |
 | `-stack int` | `1` | number of nested cones for cone style (1..5) |
 | `-style style` | `cone` | traffic cone style: cone, drum, or runway |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh trafficlight
 
@@ -16424,6 +17134,7 @@ kiln gen mesh trafficlight [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
 | `-state state` | `green` | active lamp state: red, yellow, green, or off |
 | `-style style` | `mastarm` | signal style: mastarm, pedestrian, european, railroad, racing, or cyber; kiln gen mesh levelcrossing is the full version of railroad, with an arm that lifts |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh train
 
@@ -16445,6 +17156,7 @@ kiln gen mesh train [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor applied to the rail vehicle; for the articulated types |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations; for the articulated types |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty; for the articulated types |
 | `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
 | `-type type` | `locomotive` | rail vehicle type: articulated minecart, locomotive, boxcar, flatcar, tram, monorail; in one piece steel-boxcar, streetcar, steam, metro, bullet; kiln gen mesh streetcar makes fuller trams, kiln gen mesh monorail makes fuller monorails and kiln gen mesh subwaytrain makes fuller metro cars |
@@ -16469,6 +17181,7 @@ kiln gen mesh trainbuffer [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for ballast and weathering variation |
 | `-style style` | `steel` | buffer stop style: steel, hydraulic, or timber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | track bed and sleeper width in meters (1.4..5.0) |
 
 ## kiln gen mesh trampoline
@@ -16491,6 +17204,7 @@ kiln gen mesh trampoline [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for spring phase and weave variation |
 | `-springs springs` |  | visible radial springs count (0 uses style default, valid range 8..120) |
 | `-style style` | `backyard` | trampoline style: backyard, olympic, park, rebounder, water, or octagon |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh trap
 
@@ -16508,6 +17222,7 @@ kiln gen mesh trap [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor applied to the trap |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `dungeon` | material theme: dungeon, temple, scifi, or industrial |
 | `-type type` | `spike-trap` | trap type: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade; kiln gen mesh darttrap is the full version of dart-wall, kiln gen mesh spikewall of spike-trap, kiln gen mesh pendulumtrap of pendulum-axe and kiln gen mesh portcullis of portcullis |
 
@@ -16529,6 +17244,7 @@ kiln gen mesh trapdoor [flags]
 | `-open fraction` |  | door opening fraction in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and plank variation |
 | `-style style` | `cellar` | trapdoor style: cellar, pit, or bunker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.2` | outer frame width in meters (> 0) |
 
 ## kiln gen mesh trashcan
@@ -16551,6 +17267,7 @@ kiln gen mesh trashcan [flags]
 | `-open-angle angle` |  | lid hinge opening angle in degrees (0..120) |
 | `-seed seed` |  | deterministic seed for subtle prop variation |
 | `-style style` | `metal` | container style: metal, dumpster, wheelie, park, or office; kiln gen mesh dumpsterbin is the full version of dumpster |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh treadmill
 
@@ -16572,6 +17289,7 @@ kiln gen mesh treadmill [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variations |
 | `-style style` | `commercial` | cardio machine style: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh treasurepile
 
@@ -16593,6 +17311,7 @@ kiln gen mesh treasurepile [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for scatter and prop placement |
 | `-style style` | `hoard` | treasure pile style: hoard, pirate, bullion, relics, small, or cursed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh trebuchet
 
@@ -16616,6 +17335,7 @@ kiln gen mesh trebuchet [flags]
 | `-segments segments` | `16` | radial segments for wheels, axles, ropes, and projectiles \[6, 48\] |
 | `-stone-color color` |  | stone boulder or arcane crystal color in #RRGGBB hex (default depends on style) |
 | `-style style` | `counterweight` | trebuchet style: counterweight, warwolf, traction, rampart, or arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-radius radius` | `0.55` | transport wheel radius in meters \[0.15, 2.5\] |
 | `-width width` | `2.8` | overall frame width in meters \[0.8, 25\] |
 | `-wood-color color` |  | timber frame and beam color in #RRGGBB hex (default depends on style) |
@@ -16646,6 +17366,7 @@ kiln gen mesh tree [flags]
 | `-plain` |  | flat colours and full leaf cards for maps of your own, without the bark and leaf images; for -build cards |
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-style style` | `oak` | tree style: oak, pine, birch, dead, bush, or with solid foliage pine, oak, palm, birch, deadwood; kiln gen mesh bush makes berry bushes, ferns and other shrubs |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height; 0.2 for -build solid) |
 | `-wind-colors` |  | write wind-sway weights into COLOR\_0 (R=height, G=branch bend, B=flutter phase; R=height, G=flutter for -build solid), which viewers multiply into the base color |
 
@@ -16666,6 +17387,7 @@ kiln gen mesh trellis [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for vine, leaf, and bloom variation |
 | `-style style` | `arch` | trellis style: arch, vineyard, or wall |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-vines` | `true` | include climbing woody vines, foliage clusters, and roses or grape clusters |
 | `-width width` |  | overall trellis width in meters (0 uses style default; 0.4..20.0) |
 
@@ -16687,6 +17409,7 @@ kiln gen mesh truck [flags]
 | `-lit` | `true` | illuminate headlights, taillights, and fire-truck emergency lightbar |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `pickup` | truck style: pickup, semi, dump, military, or fire; kiln gen mesh dumptruck is the full version of dump and kiln gen mesh firetruck of fire; kiln gen mesh cargotruck, kiln gen mesh boxtruck and kiln gen mesh flatbedtruck make other bodies |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color #RRGGBB` |  | chrome/steel trim material sRGB #RRGGBB base color (empty uses style default) |
 | `-wheel-color #RRGGBB` |  | rubber tire material sRGB #RRGGBB base color (empty uses default dark rubber) |
 
@@ -16715,6 +17438,7 @@ kiln gen mesh trumpet [flags]
 | `-segments segments` | `20` | radial tube and lathe segments (8..64) |
 | `-silver-color color` | `#d8dce2` | silver-plated body, chrome slide, and mouthpiece color in #RRGGBB hex |
 | `-style style` | `jazz` | trumpet style: jazz, herald, bugle, frenchhorn, or flugelhorn |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-valves valves` | `3` | number of piston or rotary valves (0..4) |
 
 ## kiln gen mesh tugboat
@@ -16736,6 +17460,7 @@ kiln gen mesh tugboat [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for fender wear, towline coils, and deck gear |
 | `-style style` | `harbor` | tugboat style: harbor, steam, or pushboat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.6` | hull beam width in meters (1.5..40) |
 
 ## kiln gen mesh tunnel
@@ -16758,6 +17483,7 @@ kiln gen mesh tunnel [flags]
 | `-rib-color color` |  | structural rib/timber/steel color in #RRGGBB hex (empty uses style default) |
 | `-ribs ribs` | `4` | number of structural arch or timber support ribs along length (2..12) |
 | `-style style` | `mine` | tunnel style: mine, sewer, metro, highway, or scifi; kiln gen mesh sewer is the full version of sewer |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color color` |  | primary wall/vault base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `3.6` | tunnel interior width along X in meters (1.5..20.0) |
 
@@ -16782,6 +17508,7 @@ kiln gen mesh turbinejet [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for plumbing, fasteners, and trim variation |
 | `-style style` | `turbofan` | engine style: turbofan, fighter, or plasma |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh turnstile
 
@@ -16806,6 +17533,7 @@ kiln gen mesh turnstile [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0); for -style subway, speedgate, fullheight, vintage, stadium, or cyber |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
 | `-style style` | `subway` | turnstile style: subway, speedgate, fullheight, vintage, stadium, or cyber; or flap-gate, tripod, canopy-fullheight, metro, nyc or cyber-gantry |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall bank width along X in meters (0 = style default; 0.5..20.0); for -style flap-gate, tripod or canopy-fullheight and -style metro, nyc or cyber-gantry; for -style metro, nyc or cyber-gantry: overall bank width in meters (0 uses style default for lane count) |
 
 ## kiln gen mesh turret
@@ -16831,6 +17559,7 @@ kiln gen mesh turret [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor applied to the turret; for the articulated types; for -type articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon, or in one piece sentry, gatling, missile, laser, tesla |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `military` | faction material theme: military, scifi, industrial, alien, stealth; for the articulated types; for -type articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon, or in one piece sentry, gatling, missile, laser, tesla |
 | `-type type` | `gun-turret` | turret type: articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon, or in one piece sentry, gatling, missile, laser, tesla; or tripod-gatling, autocannon, plasma, laser-sentry, laser-ceiling or laser-orbital; kiln gen mesh flakcannon is the full version of flak-cannon and kiln gen mesh missilepod of missile-pod |
 | `-width width` | `1.1` | overall footprint width in meters (0.25..20); for -type tripod-gatling, autocannon or plasma and -type laser-sentry, laser-ceiling or laser-orbital; for -type laser-sentry, laser-ceiling or laser-orbital: overall footprint width in meters (0.30..25; 0 uses style default), default 0 |
@@ -16856,6 +17585,7 @@ kiln gen mesh typewriter [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `classic` | typewriter style: classic, portable, noir, electric, brass, or weathered |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh ufo
 
@@ -16883,6 +17613,7 @@ kiln gen mesh ufo [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-segments segments` | `32` | radial lathe segments (8..64) |
 | `-style style` | `saucer` | UFO style: saucer, scout, abductor, tripod, or mothership |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh valve
 
@@ -16904,6 +17635,7 @@ kiln gen mesh valve [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bolt rotation, gauge needles, and detail variation |
 | `-spokes spokes` | `5` | number of handwheel spokes (4..6) |
 | `-style style` | `gate` | valve style: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh vanity
 
@@ -16924,6 +17656,7 @@ kiln gen mesh vanity [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement variation |
 | `-stool` | `true` | include matching cushioned vanity stool tucked in front |
 | `-style style` | `victorian` | vanity style: victorian, backstage, or artdeco |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | vanity desk width in meters (0 uses style default) |
 
 ## kiln gen mesh vehicle
@@ -16945,6 +17678,7 @@ kiln gen mesh vehicle [flags]
 | `-primary-color #rrggbb` | `#4a6480` | hull material base sRGB #rrggbb color |
 | `-scale factor` | `1` | uniform scale factor applied to the vehicle |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `spaceship` | vehicle type: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles); the kit is a matching set; kiln gen mesh rover, boat, cart and drone are the full version of each |
 
 ## kiln gen mesh vending
@@ -16969,6 +17703,7 @@ kiln gen mesh vending [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for shelf item variation |
 | `-stocked` | `true` | populate interior shelves with miniature cans or snack boxes; for -style drink, snack, retro, kiosk, or scifi |
 | `-style style` | `drink` | machine style: drink, snack, retro, kiosk, or scifi; or japanese, american or cyber |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#242830` | metallic trim, bezel, and chute color in #RRGGBB hex; for -style drink, snack, retro, kiosk, or scifi |
 | `-width width` | `1.05` | cabinet width in meters (> 0); for -style japanese, american or cyber: optional overall width in metres (0 uses style default), default 0 |
 
@@ -16991,6 +17726,7 @@ kiln gen mesh vent [flags]
 | `-length length` |  | unit length in meters (0 uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `duct` | vent style: duct, rooftop, acunit, louver, or turbine; kiln gen mesh ventduct is the full version of duct and kiln gen mesh airconditioner of acunit |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` | `#383e45` | trim and impeller material color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
@@ -17017,6 +17753,7 @@ kiln gen mesh ventduct [flags]
 | `-sections sections` | `3` | number of modular flanged duct sections (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for blade angle and mechanical detail variation |
 | `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.72` | duct cross-section width in meters (> 0) |
 
 ## kiln gen mesh vfx
@@ -17054,6 +17791,7 @@ kiln gen mesh vfx [flags]
 | `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24; slash-arc/projectile-ribbon/claw-swipe 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
 | `-tail-color #rrggbb` | `#1144ff` | trail types: sRGB trailing-tail color #rrggbb (alpha 0) of the head-to-tail gradient |
 | `-taper factor` | `1` | slash tip taper factor in \[0, 1\] (1 tapers both ends to sharp points) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tilt degrees` |  | trail types: pitch tilt angle around X in degrees |
 | `-turns float` |  | spin-vortex helical turns (default 1.5) |
 | `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top, or the trails' helical ribbon twist along the sweep (default 0) |
@@ -17087,6 +17825,7 @@ kiln gen mesh viaduct [flags]
 | `-spans spans` | `3` | number of modular spans (1..12) |
 | `-stone-color color` |  | masonry or concrete structure color in #RRGGBB hex (style default if empty) |
 | `-style style` | `railway` | viaduct style: railway, highway, truss, ruined, or maglev |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh violin
 
@@ -17107,6 +17846,7 @@ kiln gen mesh violin [flags]
 | `-stand` |  | include collapsible instrument stand |
 | `-strings strings` | `4` | number of strings (4 or 5) |
 | `-style style` | `violin` | instrument style: violin, viola, cello, doublebass, baroque, or electric |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-varnish finish` | `amber` | varnish finish: amber, crimson, ebony, natural, or sunburst |
 
 ## kiln gen mesh volcano
@@ -17135,6 +17875,7 @@ kiln gen mesh volcano [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `48` | angular segments around the cone (12..128) |
 | `-style style` | `stratovolcano` | volcano style: stratovolcano, active, shield, island, or obsidian |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-water-color color` | `#144a66` | ocean water ring color in #RRGGBB hex (island style) |
 
 ## kiln gen mesh vrmachine
@@ -17154,6 +17895,7 @@ kiln gen mesh vrmachine [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and surface detail variation |
 | `-style style` | `chair` | VR rig style: chair, treadmill, or simulator; kiln gen mesh treadmill makes gym treadmills |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-theme theme` | `obsidian` | cyberpunk color theme: obsidian, ivory, or arcade |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
@@ -17183,6 +17925,7 @@ kiln gen mesh wagon [flags]
 | `-segments segments` | `16` | radial cylinder and arch segments (8..48); for -style covered, merchant, vardo, prisoner, or peddler |
 | `-spokes wheel` |  | spokes per wheel (0 uses style default, otherwise 6..20); for -style chuck, merchant-covered or caravan: number of radial wheel spokes (6..24), default 12 |
 | `-style style` | `covered` | wagon style: covered, merchant, vardo, prisoner, or peddler; or chuck, merchant-covered or caravan; kiln gen mesh horsewagon makes hay wagons, buckboards and carriages |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses style default, otherwise 0.25..1.2); for -style covered, merchant, vardo, prisoner, or peddler |
 | `-width width` |  | wagon bed width in meters (0 uses style default, otherwise 0.8..3.5); for -style chuck, merchant-covered or caravan: wagon body width in meters (> 0), default 1.85 |
 | `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses style default); for -style covered, merchant, vardo, prisoner, or peddler |
@@ -17207,6 +17950,7 @@ kiln gen mesh walkietalkie [flags]
 | `-screen` | `true` | enable backlit LCD display and glowing status LEDs |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna flex and control variation |
 | `-style style` | `tactical` | walkie-talkie style: tactical, retro, manpack, firefighter, scifi, or charger |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh wardrobe
 
@@ -17226,6 +17970,7 @@ kiln gen mesh wardrobe [flags]
 | `-open fraction` | `0.25` | hinged double-door opening fraction (0.0 closed .. 1.0 wide open) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior garment and prop variation |
 | `-style style` | `armoire` | wardrobe style: armoire, victorian, or locker; kiln gen mesh locker is the full version of locker |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width in meters (0 uses style default; otherwise 0.4..6.0) |
 
 ## kiln gen mesh wardrum
@@ -17246,6 +17991,7 @@ kiln gen mesh wardrum [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop and detail variation |
 | `-sticks` | `true` | include pair of drumsticks or mallets on stand or drumhead |
 | `-style style` | `odaiko` | drum style: odaiko, tribal, or parade; kiln gen mesh taiko is the full version of odaiko |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.4` | overall drum assembly width in meters (> 0) |
 
 ## kiln gen mesh warehouse
@@ -17272,6 +18018,7 @@ kiln gen mesh warehouse [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rooftop and hardware layout variation |
 | `-segments segments` | `24` | curved and cylindrical segments (8..64) |
 | `-style style` | `logistics` | warehouse style: logistics, brick, quonset, sawtooth, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | dock, structural steel, and trim color in #RRGGBB hex (defaults to style palette) |
 | `-wall-color color` |  | exterior wall color in #RRGGBB hex (defaults to style palette) |
 | `-width width` | `14` | building width along Z in meters (> 0) |
@@ -17297,6 +18044,7 @@ kiln gen mesh warehousebay [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for pallet, carton, and pipe bundle variation |
 | `-style style` | `pallet` | warehouse bay style: pallet, cantilever, or mezzanine |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall bay width in meters (0 uses style default; range 1.2..16.0) |
 
 ## kiln gen mesh warhorn
@@ -17317,6 +18065,7 @@ kiln gen mesh warhorn [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for surface variation, rivets, and drapery |
 | `-stand` | `true` | include carved timber, mahogany, or runic stone display cradle stand |
 | `-style style` | `norse` | warhorn style: norse, royal, or dwarven |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall horn span width in meters (0 = style default) |
 
 ## kiln gen mesh washingmachine
@@ -17339,6 +18088,7 @@ kiln gen mesh washingmachine [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-style style` | `frontload` | washing machine style: frontload, laundromat, stacked, topload, vintage, or abandoned |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh watchtower
 
@@ -17362,6 +18112,7 @@ kiln gen mesh watchtower [flags]
 | `-spotlight` | `true` | include roof/rail searchlight, hanging lantern, or signal brazier; for -style wooden, firelookout, military, medieval, prison, or scifi and -style military-steel, frontier or scifi-guard; for -style military-steel, frontier or scifi-guard: include swivel searchlight, hanging lantern, or illumination pods |
 | `-stairs` | `true` | include access ladder or switchback stairs; for -style wooden, firelookout, military, medieval, prison, or scifi |
 | `-style style` | `wooden` | watchtower style: wooden, firelookout, military, medieval, prison, or scifi; or military-steel, frontier, scifi-guard, lookout or scrap |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` |  | support structure height in meters (0 uses style default); for -style wooden, firelookout, military, medieval, prison, or scifi |
 | `-width width` | `3.2` | tower footprint width in meters (1.5..12.0); for -style military-steel, frontier or scifi-guard and -style lookout or scrap; for -style lookout or scrap: overall footprint width along X in metres in \[2.0, 24.0\] (0 uses style default), default 0 |
 
@@ -17389,6 +18140,7 @@ kiln gen mesh water [flags]
 | `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
 | `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
 | `-tex-size pixels` | `512` | baked texture width and height in pixels (16-4096) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-time seconds` |  | wave simulation time in seconds |
 | `-uv-scale factor` | `1` | UV0 repeat factor across the water mesh (> 0) |
 
@@ -17416,6 +18168,7 @@ kiln gen mesh waterbody [flags]
 | `-roughness [0,1]` | `0.35` | pond shoreline irregularity in \[0,1\] |
 | `-seed seed` |  | deterministic integer seed for shoreline noise and ripples |
 | `-subdiv N` | `32` | mesh subdivision resolution N (4-256) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `river` | waterbody type: river, waterfall, pond; kiln gen mesh waterfall is the full version of waterfall |
 | `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
 | `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
@@ -17439,6 +18192,7 @@ kiln gen mesh watercooler [flags]
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles and prop micro-variation |
 | `-style style` | `office` | water cooler style: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh watercrane
 
@@ -17459,6 +18213,7 @@ kiln gen mesh watercrane [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hose sway and detail variation |
 | `-style style` | `column` | water crane style: column, american, or depot |
 | `-swing angle` |  | spout arm swivel angle in degrees around vertical axis |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.2` | base footprint width in meters (> 0) |
 
 ## kiln gen mesh waterfall
@@ -17484,6 +18239,7 @@ kiln gen mesh waterfall [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rock and water variation |
 | `-segments segments` | `20` | subdivision and radial segments (8..64) |
 | `-style style` | `cliff` | waterfall style: cliff, tiered, cave, frozen, or arcane |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tiers count` | `3` | cascade step count for tiered waterfalls (1..8) |
 | `-water-color color` | `#2c7da0` | flowing water, ice, or mana color in #RRGGBB hex |
 | `-width width` | `4.5` | overall cliff and cascade width in meters (> 0) |
@@ -17507,6 +18263,7 @@ kiln gen mesh waterfountain [flags]
 | `-scale scale` | `1` | uniform scale multiplier in \[0.2, 5.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone, pebble, and bamboo variation |
 | `-style style` | `park` | fountain style: park (fluted cast-iron pedestal), wall (dual-height stainless bubbler), or tsukubai (Japanese granite & bamboo basin) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-water` | `true` | include translucent water surface and pouring/bubbler stream |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.2, 4.0\]) |
 
@@ -17529,6 +18286,7 @@ kiln gen mesh waterheater [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve wheel angles, dial needles, and rivet variation |
 | `-style style` | `standing` | water heater style: standing, boiler, or tankless; kiln gen mesh boiler is the full version of boiler |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width meters` |  | target overall width in meters (0 = style default, otherwise 0.20..6.00) |
 
 ## kiln gen mesh watermill
@@ -17550,6 +18308,7 @@ kiln gen mesh watermill [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
 | `-style style` | `medieval` | watermill style: medieval, stone, frontier, japanese, ruined, or dual |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wheel-angle degrees` |  | waterwheel rotation angle in degrees (0..360) |
 
 ## kiln gen mesh watertower
@@ -17578,6 +18337,7 @@ kiln gen mesh watertower [flags]
 | `-tank-color color` |  | tank stave/steel/brick color in #RRGGBB hex (empty uses style default) |
 | `-tank-height height` |  | tank body height in meters (0 uses style default) |
 | `-tank-radius radius` |  | tank radius in meters (0 uses style default) |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tower-height height` |  | support structure height under the tank in meters (0 uses style default) |
 
 ## kiln gen mesh waterwheel
@@ -17600,6 +18360,7 @@ kiln gen mesh waterwheel [flags]
 | `-radius radius` | `1.8` | outer wheel radius in meters (0.4..8.0) |
 | `-stand` |  | add grounded A-frame axle support stand resting on Y=0 (otherwise axle is centered at origin) |
 | `-style style` | `overshot` | waterwheel style: overshot, undershot, noria, steampunk, or paddleboat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `0.7` | wheel face width in meters (0.15..4.0) |
 | `-wood-color color` |  | timber/bamboo base color in #RRGGBB hex (empty uses style default) |
 
@@ -17623,6 +18384,7 @@ kiln gen mesh weapon [flags]
 | `-out-dir directory` |  | output directory for -type kit batch export |
 | `-scale factor` | `1` | uniform scale factor applied to the weapon |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` | `sword` | weapon type: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons); the kit is a matching set; kiln gen mesh sword, axe, spear, shield, staff, bow, hammer and dagger are the full version of each |
 | `-wood-color #rrggbb` | `#7a4f2a` | wood shaft and limb material base sRGB #rrggbb color |
 
@@ -17645,6 +18407,7 @@ kiln gen mesh weaponlocker [flags]
 | `-open opening` | `0.65` | hinged double door opening fraction (0.0 closed .. 1.0 wide open) |
 | `-seed seed` | `1` | deterministic PRNG seed for weapon and gear micro-variation |
 | `-style style` | `military` | weapon locker style: military, scifi, or police |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.2` | cabinet width in meters (0.60..3.00) |
 
 ## kiln gen mesh weather
@@ -17666,6 +18429,7 @@ kiln gen mesh weather [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-radius metres` |  | weather volume radius in metres (defaults per type) |
 | `-seed seed` | `1` | deterministic PRNG seed |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-type type` |  | weather VFX type: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required) |
 | `-wind-colors` |  | with -type snow-drift or falling-leaves, write each card's drift phase into COLOR\_0 (B, in place of the tint's), which viewers multiply into the base color |
 | `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
@@ -17690,6 +18454,7 @@ kiln gen mesh weatherstation [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `stevenson` | weather station style: stevenson, alpine, or planetary |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width metres` |  | overall station footprint width in metres (0 = style default) |
 
 ## kiln gen mesh weathervane
@@ -17711,6 +18476,7 @@ kiln gen mesh weathervane [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `rooster` | weathervane style: rooster, dragon, ship, anemometer, cupola, or witch |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh weightbench
 
@@ -17731,6 +18497,7 @@ kiln gen mesh weightbench [flags]
 | `-plates plates` | `3` | weight plates per side of the barbell (0..5) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop orientation variation |
 | `-style style` | `olympic` | bench style: olympic, incline, or cage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall frame width in meters (0 uses style default) |
 
 ## kiln gen mesh welder
@@ -17756,6 +18523,7 @@ kiln gen mesh welder [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
 | `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with its pose and yaw to set |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the style default; range \[0.3, 1.4\]) |
 
 ## kiln gen mesh well
@@ -17779,6 +18547,7 @@ kiln gen mesh well [flags]
 | `-segments segments` | `16` | radial segments for circular wellhead (6..64) |
 | `-stone-color color` |  | masonry base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `village` | well style: village, stone, oriental, desert, or ruined |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-height height` | `0.85` | stone wellhead height in meters (0.25..4.0) |
 | `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
 
@@ -17800,6 +18569,7 @@ kiln gen mesh wellhead [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for valve, bolt, and detail variation |
 | `-style style` | `oil` | wellhead style: oil or geothermal; kiln gen mesh miningrig -style timber-headframe makes a mine shaft headframe |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `2.6` | overall footprint width in meters (> 0) |
 
 ## kiln gen mesh wheelbarrow
@@ -17821,6 +18591,7 @@ kiln gen mesh wheelbarrow [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-shovel` |  | include leaning spade/shovel resting in tray (defaults true for concrete and garden) |
 | `-style style` | `steel` | wheelbarrow style: steel, medieval, garden, mining, concrete, or tipped |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh wheelchair
 
@@ -17841,6 +18612,7 @@ kiln gen mesh wheelchair [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spokes spokes` | `12` | number of radial wheel spokes (8..20) |
 | `-style style` | `hospital` | wheelchair style: hospital, vintage, electric, sports, abandoned, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh whiteboard
 
@@ -17862,6 +18634,7 @@ kiln gen mesh whiteboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for note layout and prop variation |
 | `-strings` | `true` | include red conspiracy string web for detective and heist styles |
 | `-style style` | `rolling` | board style: rolling, detective, chalkboard, heist, flipchart, or smartboard |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh windmill
 
@@ -17884,6 +18657,7 @@ kiln gen mesh windmill [flags]
 | `-sail-color #RRGGBB` |  | optional sail cloth/blade sRGB #RRGGBB colour override |
 | `-seed seed` |  | deterministic variation seed (0 = canonical) |
 | `-style style` | `dutch` | windmill style: dutch, stone, farm, mediterranean, or turbine; kiln gen mesh windturbine is the full version of turbine and, as prairie, of farm; kiln gen kit windmill makes a mill's machinery, sluices and wagons, watermills and a whole homestead, with an optional scene |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-wall-color #RRGGBB` |  | optional tower wall/steel sRGB #RRGGBB colour override |
 
 ## kiln gen mesh window
@@ -17907,6 +18681,7 @@ kiln gen mesh window [flags]
 | `-panes-x panes` | `2` | horizontal mullion panes (1..8) |
 | `-panes-y panes` | `2` | vertical mullion panes (1..8) |
 | `-style style` | `casement` | window style: casement, arched, shuttered, industrial, or porthole |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `1.4` | window width in meters (> 0) |
 
 ## kiln gen mesh windturbine
@@ -17929,6 +18704,7 @@ kiln gen mesh windturbine [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
 | `-style style` | `modern` | wind turbine style: modern, offshore, vertical, prairie, micro, or scifi |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh winepress
 
@@ -17949,6 +18725,7 @@ kiln gen mesh winepress [flags]
 | `-props` | `true` | include catch bucket, wicker grape basket, or terracotta amphora props |
 | `-seed seed` | `1` | deterministic PRNG seed for grape, stave, and prop placement variation |
 | `-style style` | `basket` | press style: basket (vineyard stave basket), beam (monastery lever-beam), or olive (Roman stone basin); kiln gen mesh olivepress is the full version of olive |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | target overall width along X in meters (0 = style default; 0.4..8.0) |
 
 ## kiln gen mesh winerack
@@ -17972,6 +18749,7 @@ kiln gen mesh winerack [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bottle placement and bottle variation |
 | `-style style` | `cellar` | wine rack style: cellar, diamond, iron, barrel, cooler, or counter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh wizarddesk
 
@@ -17992,6 +18770,7 @@ kiln gen mesh wizarddesk [flags]
 | `-props` | `true` | include tabletop arcane props (tomes, scrolls, orb, instruments, candles) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop jitter, book stacks, and scroll angles |
 | `-style style` | `archmage` | desk style: archmage, astrologer, or enchanter |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall desk width in meters (0 = style default) |
 
 ## kiln gen mesh woodstove
@@ -18012,6 +18791,7 @@ kiln gen mesh woodstove [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for firewood and ember variation |
 | `-style style` | `potbelly` | woodstove style: potbelly, range, or nordic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall stove width in meters (0 uses style default) |
 
 ## kiln gen mesh workbench
@@ -18032,6 +18812,7 @@ kiln gen mesh workbench [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
 | `-style style` | `garage` | workbench style: garage, carpenter, weapon, electronics, alchemist, or scifi; kiln gen mesh alchemystand is the full version of alchemist |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-tools` | `true` | populate desktop and backpanel with hand tools and station props |
 | `-vise` | `true` | include cast-iron, wooden, or pneumatic bench vise |
 
@@ -18059,6 +18840,7 @@ kiln gen mesh wrestling [flags]
 | `-steps` | `true` | include diamond-plate steel corner steps; for -style pro, cage, hex, indie, ramp, or mat |
 | `-style style` | `pro` | wrestling arena style: pro, cage, hex, indie, ramp, or mat; or broadcast-pro, boxing or lucha; kiln gen mesh boxing is the full version of boxing |
 | `-table` |  | include ringside announcer table with monitors; for -style pro, cage, hex, indie, ramp, or mat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | ring platform width in meters (0 uses style default); for -style broadcast-pro, boxing or lucha |
 
 ## kiln gen mesh xray
@@ -18080,6 +18862,7 @@ kiln gen mesh xray [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `radiology` | X-ray prop style: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh xrayscanner
 
@@ -18100,6 +18883,7 @@ kiln gen mesh xrayscanner [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `airport` | scanner style: airport, cargo, or fullbody; kiln gen mesh metaldetector is the full version of fullbody |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trays trays` | `3` | number of plastic security trays or cargo pallets (0..6) |
 | `-width width` |  | overall scanner width in meters along Z (0 uses style default) |
 
@@ -18131,6 +18915,7 @@ kiln gen mesh yacht [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `24` | hull and curve segments (8..64); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-style style` | `superyacht` | yacht style: superyacht, sport, sailing, runabout, or catamaran; or helipad-superyacht, express or explorer; kiln gen mesh sailboat is the full version of sailing and kiln gen mesh catamaran of catamaran; kiln gen mesh speedboat makes a runabout with its number of engines to set, a racer and a patrol boat |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses style default); for -style superyacht, sport, sailing, runabout, or catamaran |
 | `-width meters` | `7.6` | hull beam width along X in meters (3.0..24.0); for -style helipad-superyacht, express or explorer |
 
@@ -18155,6 +18940,7 @@ kiln gen mesh yurt [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic cloth, stone, and prop variation |
 | `-segments segments` | `24` | radial wall and roof tessellation segments (12..48) |
 | `-style style` | `steppe` | yurt style: steppe, warlord, or nordic |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `5.4` | footprint width along X in meters (> 0) |
 
 ## kiln gen mesh zamboni
@@ -18176,6 +18962,7 @@ kiln gen mesh zamboni [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `arena` | resurfacer style: arena, compact, or vintage |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | overall resurfacer width in meters (0 uses style default) |
 
 ## kiln gen mesh zeppelin
@@ -18205,6 +18992,7 @@ kiln gen mesh zeppelin [flags]
 | `-segments segments` | `24` | radial hull segments (8..64) |
 | `-stripe-color #RRGGBB` |  | optional stripe or camouflage #RRGGBB hex color override |
 | `-style style` | `transatlantic` | zeppelin style: transatlantic, military, steampunk, cyberpunk, or dreadnought |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh zeppelinhangar
 
@@ -18225,4 +19013,5 @@ kiln gen mesh zeppelinhangar [flags]
 | `-open fraction` | `0.35` | hangar door opening fraction in \[0.0, 1.0\] (0 = sealed, 1 = fully open) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural bay and fixture variation |
 | `-style style` | `airdock` | zeppelin hangar style: airdock, barn, or steampunk |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `36` | overall hangar span width in meters (14.0..120.0) |

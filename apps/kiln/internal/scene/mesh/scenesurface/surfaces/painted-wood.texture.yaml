@@ -1,0 +1,13 @@
+version: 1
+name: painted-wood
+size: 512
+color: '#ffffff'
+roughness: 0.8
+metallic: 1
+bump: 0.6
+occlusion: 0.15
+layers:
+  - {name: warp, pattern: fbm, period: [6, 2], octaves: 3}
+  - {name: fade, pattern: fbm, period: 4, octaves: 5, levels: [0.3, 0.75], color: ['#dedad4', '#ffffff'], blend: multiply, opacity: 0.35, roughness: [1, 0.76]}
+  - {name: grain, pattern: fbm, period: [36, 2], octaves: 4, warp: warp, warpAmount: 3, levels: [0.3, 0.7], height: 0.35, color: ['#cfc9c1', '#ffffff'], blend: multiply, opacity: 0.3}
+  - {name: brush, pattern: fbm, period: [150, 4], octaves: 2, height: 0.12, color: ['#e8e5e1', '#ffffff'], blend: multiply, opacity: 0.4}

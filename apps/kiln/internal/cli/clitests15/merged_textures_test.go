@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
-// mergedTextures lists calls of the texture kinds merged into another one, and of the gradient types whose names changed, as the last kiln that had them ran: the old call, the call that replaces it, and each PNG the old one wrote with its size, the start of the SHA-256 of its RGBA pixels on arm64 and the average colour of its four quarters.
+// mergedTextures lists calls of the texture kinds merged into another one, and of the gradient types whose names changed, as the last kiln that had them ran: the old call, the call that replaces it, and each PNG the old one wrote with its size, the start of the SHA-256 of its RGBA pixels on arm64 and the average colour of its four quarters. The presets mossy-bark, linen, mud, scifi-hull and grass-ground were redrawn later, and their images are those of the preset as it is now.
 //
 //go:embed testdata/merged_textures.golden
 var mergedTextures string

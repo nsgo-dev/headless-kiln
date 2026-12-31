@@ -2,6 +2,7 @@ package scenesurface
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -26,8 +27,10 @@ const (
 	Rope     Surface = "rope"
 	Foliage  Surface = "foliage"
 	Paint    Surface = "paint"
-	Moss     Surface = "moss"
-	Soil     Surface = "soil"
+	// PaintedWood is wood under a coat of paint, through which the grain only just shows.
+	PaintedWood Surface = "painted-wood"
+	Moss        Surface = "moss"
+	Soil        Surface = "soil"
 	// Plain is a material that keeps its flat colour: glass, light, liquid, skin and what a tile would only dirty.
 	Plain Surface = "plain"
 	// Kept is a material that Options.Only or Skip leaves as it is.
@@ -35,7 +38,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, Plain}
+var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -53,6 +56,9 @@ var surfaceWords = map[Surface]string{
 }
 
 var wordSurface = invert(surfaceWords)
+
+// coatWords in a name say that paint covers the wood or metal it names too.
+var coatWords = map[string]bool{"painted": true, "paint": true, "lacquered": true, "enamelled": true, "enameled": true}
 
 // invert gives the surface of each word of words.
 func invert(words map[Surface]string) map[string]Surface {
@@ -115,16 +121,23 @@ func Finish(m *scenemodel.Material) Surface {
 	return Cast
 }
 
-// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
 func Classify(m *scenemodel.Material) Surface {
 	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
 		return Plain
 	}
 	words := nameWords(m.Name)
+	coated := m.Metallic < 0.6 && slices.ContainsFunc(words, func(w string) bool { return coatWords[w] })
 	for i := len(words) - 1; i >= 0; i-- {
 		s, ok := wordSurface[words[i]]
 		if !ok {
 			continue
+		}
+		if coated && s == Wood {
+			return PaintedWood
+		}
+		if coated && s == Metal {
+			return Paint
 		}
 		if s != Metal && s != Plain && m.Metallic >= 0.6 {
 			return Metal

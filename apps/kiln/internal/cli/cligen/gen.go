@@ -143,9 +143,9 @@ func Run(a *cliassemble2.App, args []string) int {
 	code := clikit.Exec(clikit.AsGenerator(g.Command.Kit(a), g.Family, g.Kind), rest, *a.KitIO())
 	if code == 0 && g.Family == "mesh" && !slices.ContainsFunc(rest, func(arg string) bool {
 		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		return strings.HasPrefix(arg, "-") && slices.Contains([]string{"json", "h", "help"}, name)
+		return strings.HasPrefix(arg, "-") && slices.Contains([]string{"json", "h", "help", textured.flag}, name)
 	}) && !hasImages(outputOf(rest)) {
-		fmt.Fprintln(a.Stderr, "Its materials are flat colours; kiln texture -auto <model.glb> -o <textured.glb> gives them wood grain, metal, stone, cloth and other detail to match.")
+		fmt.Fprintln(a.Stderr, "Its materials are flat colours; -textured gives them wood grain, metal, stone, cloth and other detail to match, as kiln texture -auto does for any model.")
 	}
 	return code
 }

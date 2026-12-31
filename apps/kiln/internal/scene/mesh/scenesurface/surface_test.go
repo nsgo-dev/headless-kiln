@@ -188,7 +188,7 @@ func TestOnlySkipAsStrength(t *testing.T) {
 	}
 	b, plain := fresh(), fresh()
 	res := dress(t, b, Options{Strength: 1, Skip: []string{"OAK_*"}, As: []As{{"steel", Moss}}})
-	if want := []Slot{{"oak_top", Kept}, {"oak_leg", Kept}, {"steel", Moss}}; !slices.Equal(res.Slots, want) {
+	if want := []Slot{{Material: "oak_top", Surface: Kept}, {Material: "oak_leg", Surface: Kept}, {Material: "steel", Surface: Moss, Repeat: 0.4}}; !slices.Equal(res.Slots, want) {
 		t.Errorf("slots %v, want %v", res.Slots, want)
 	}
 	for i := range 2 {

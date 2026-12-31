@@ -207,6 +207,8 @@ func (x *texGraphMtlx) value(i int) mval {
 		default:
 			v = x.add(name, "ND_worleynoise3d_float", p.in("position"), mtlxNum("jitter", 0.7), mtlxNum("style", 1))
 		}
+	case sceneassembly.PatSolid:
+		v = cval(1)
 	case sceneassembly.PatSum:
 		v = cval(l.Bias)
 		for k, r := range l.Of {

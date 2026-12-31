@@ -56,7 +56,7 @@ Clips from elsewhere, Mixamo .fbx or .bvh included: `kiln retarget -from dance.f
 
 ```sh
 kiln skill rig-animate/hand.py > hand.py
-kiln gen mesh sword -style broadsword -hd -o w.glb && kiln texture -auto w.glb -o w.glb   # or the weapon you were given
+kiln gen mesh sword -style broadsword -hd -textured -o w.glb   # or the weapon you were given
 kiln socket w.glb -add socket_grip::0,0,0:0,90,0 -o sword.glb
 kiln rig in.glb -o bones.glb && python3 hand.py bones.glb .532,.668,0
 kiln skinbind in.glb -rig bones.glb -method bone-heat -o rig.glb && kiln pose apply -pose arms.pose.yaml -bake-rest rig.glb -o rig.glb

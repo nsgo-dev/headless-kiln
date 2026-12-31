@@ -392,6 +392,8 @@ func (e *texEval) Field(i int, sc *texScratch, x, y int, u, v float64) float64 {
 		f = vmathField(l.VOp, sc.vec[l.Of[0]], sc.vec[l.Of[len(l.Of)-1]])
 	case sceneassembly.PatNoise3D, sceneassembly.PatFBM3D, sceneassembly.PatVoronoi3D:
 		f = e.sample3D(l, sc)
+	case sceneassembly.PatSolid:
+		f = 1
 	case sceneassembly.PatSum:
 		f = l.Bias
 		for k, r := range l.Of {

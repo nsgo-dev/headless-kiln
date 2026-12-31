@@ -92,8 +92,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&presetStr, "preset", string(sceneproctex.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml (-list describes some): "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb file when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
-	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a *.texture.yaml's size when not given)")
-	fs.Float64Var(&tileSize, "tile-size", scenelod.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
+	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a *.texture.yaml's size when not given; with -auto -wear, the whole model's atlas, 1024 to 4096 by its surface when not given)")
+	fs.Float64Var(&tileSize, "tile-size", scenelod.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; with -auto, one that suits each surface and the model unless given; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
 	fs.BoolVar(&triplanar, "triplanar", false, "write uv: {triplanar: true, scale} into the *.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs")
 	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0), a whole number 1..16 for the presets from clay-brick on")
@@ -103,7 +103,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1] for a -preset")
 	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1] for a -preset")
 	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on)")
-	fs.Float64Var(&wear, "wear", 0, "weathering, grime and roughness `amount` in [0, 1] of the presets from clay-brick on; the others take -edge-wear and -crevice-grime")
+	fs.Float64Var(&wear, "wear", 0, "wear `amount` in [0, 1]: with -auto, how used the model looks, with bare metal or wood along the edges of what is painted, rubbed edges on the rest, dirt in the crevices and each material's own colour between them, baked with the detail to one set of UVs; of the presets from clay-brick on, weathering, grime and roughness, the others taking -edge-wear and -crevice-grime")
 	fs.BoolVar(&list, "list", false, "list the presets and exit")
 	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1], where -curvature is convex or, without -ao and -curvature, on the ridges of the texture's own height")
 	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1], where -ao is dark or -curvature is concave or, without either, in the hollows of the texture's own height")
@@ -124,7 +124,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
-	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint) in one step, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json")
+	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json")
 	fs.StringVar(&only, "only", "", "with -auto, texture only these comma-separated `materials`, by name or glob")
 	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob")
 	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames())
@@ -151,7 +151,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if stackPath != "" {
 				return clicore.Usagef("-auto picks the maps itself and takes no *.texture.yaml, got %s", stackPath)
 			}
-			opts := scenesurface.Options{Seed: seed, Strength: strength, Only: nameList(only), Skip: nameList(skip)}
+			opts := scenesurface.Options{Seed: seed, Strength: strength, Wear: wear, Only: nameList(only), Skip: nameList(skip)}
 			for _, pair := range nameList(as) {
 				material, surface, ok := strings.Cut(pair, "=")
 				if !ok {
@@ -477,6 +477,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			doc.TilePreview = tilePreview
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, thinLayerDiags(stackPath, opts.Stack, scale, seed)...)
 		doc.Size, doc.Height, doc.Seed = res.Width, res.Height, res.Seed
 		doc.Strips, doc.Strip = res.Strips, strip
 		if inPath != "" || triplanar {
@@ -909,8 +910,8 @@ func surfaceNames() string {
 // runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
 func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, asJSON bool) error {
 	for _, f := range slices.Sorted(maps.Keys(set)) {
-		if !slices.Contains([]string{"auto", "only", "skip", "as", "strength", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
-			return clicore.Usagef("-%s does not apply to -auto, which takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed and -preview", f)
+		if !slices.Contains([]string{"auto", "only", "skip", "as", "strength", "wear", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
+			return clicore.Usagef("-%s does not apply to -auto, which takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed and -preview", f)
 		}
 	}
 	if inPath == "" {
@@ -918,6 +919,9 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	}
 	if math.IsNaN(opts.Strength) || opts.Strength < 0 || opts.Strength > 2 {
 		return clicore.Usagef("-strength must be between 0 and 2, got %v", opts.Strength)
+	}
+	if math.IsNaN(opts.Wear) || opts.Wear < 0 || opts.Wear > 1 {
+		return clicore.Usagef("-wear must be between 0 and 1, got %v", opts.Wear)
 	}
 	if set["size"] {
 		w, h, err := sceneproctex.ParseTextureSize(sizeStr)
@@ -970,7 +974,7 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 		return err
 	}
 	doc.File, doc.Bytes, doc.Surfaces = out, len(raw), res.Slots
-	doc.Size, doc.Height, doc.TileSize = res.Size, res.Size, res.Repeat
+	doc.Size, doc.Height, doc.TileSize, doc.TexelSize = res.Size, res.Size, opts.Repeat, res.Texel
 	if preview != "" {
 		if err := writeModelPreview(sc.Built, preview); err != nil {
 			return err
@@ -980,11 +984,35 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", out, len(raw))
 		for _, s := range res.Slots {
-			fmt.Fprintf(a.Stdout, "  %s: %s\n", s.Material, s.Surface)
+			fmt.Fprintf(a.Stdout, "  %s: %s", s.Material, s.Surface)
+			if s.Repeat > 0 {
+				fmt.Fprintf(a.Stdout, ", %.3g m a repeat", s.Repeat)
+			}
+			fmt.Fprintln(a.Stdout)
+		}
+		if res.Texel > 0 {
+			fmt.Fprintf(a.Stdout, "  worn atlas %d, %.3g mm a texel\n", res.Size, 1000*res.Texel)
 		}
 		if preview != "" {
 			fmt.Fprintln(a.Stdout, preview)
 		}
 	}
 	return a.Finish(asJSON, &doc, &doc.JSONResult)
+}
+
+// thinLayerDiags warns of the layers of texture file path whose one value never fills the mask they are given.
+func thinLayerDiags(path string, st *sceneassembly.TextureStack, scale float64, seed int64) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for _, l := range sceneterraingen.ThinLayers(st, scale, seed) {
+		name := fmt.Sprintf("layers[%d]", l.Index)
+		if l.Name != "" {
+			name += " (" + l.Name + ")"
+		}
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeTextureLayerThin, Stage: diag.StageLint, File: path, Field: fmt.Sprintf("layers[%d].pattern", l.Index),
+			Message: fmt.Sprintf("%s covers about %.0f%% of its mask: a single value paints as strongly as its pattern is bright", name, 100*l.Cover),
+			Fix:     "set pattern: solid to fill the mask, or give the layer levels to say which part of it to cover",
+		})
+	}
+	return ds
 }

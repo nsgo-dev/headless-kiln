@@ -350,7 +350,7 @@ func LayOutSky(sky SkyColor, equirect *image.NRGBA, meta SkyboxMetadata) *Skybox
 func renderCubemapFace(sky SkyColor, face CubemapFace, size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	invN := 1.0 / float64(size)
-	parallelRows(size, func(y0, y1 int) {
+	ParallelRows(size, func(y0, y1 int) {
 		for y := y0; y < y1; y++ {
 			v := 1.0 - 2.0*(float64(y)+0.5)*invN
 			rowOff := y * img.Stride
@@ -373,7 +373,7 @@ func renderEquirect(shader *skyboxShader, width, height int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	invW := 1.0 / float64(width)
 	invH := 1.0 / float64(height)
-	parallelRows(height, func(y0, y1 int) {
+	ParallelRows(height, func(y0, y1 int) {
 		for y := y0; y < y1; y++ {
 			v := (float64(y) + 0.5) * invH
 			phi := (0.5 - v) * math.Pi
@@ -396,7 +396,7 @@ func renderEquirect(shader *skyboxShader, width, height int) *image.NRGBA {
 	return img
 }
 
-func parallelRows(height int, fn func(y0, y1 int)) {
+func ParallelRows(height int, fn func(y0, y1 int)) {
 	workers := runtime.GOMAXPROCS(0)
 	if workers < 1 {
 		workers = 1

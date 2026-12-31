@@ -564,10 +564,10 @@ file d/m_orm.png 32x32 5664c83dd8488ab8 dcb000ffdcb000ffdcb000ffdcb000ff
 
 old kiln gen tex bake -material bark -size 32 -o {}/d
 new kiln texture -preset mossy-bark -seed 1 -size 32 -name m -o {}/d
-file d/m_basecolor.png 32x32 de58c4d62d081188 4a3928ff4a3a28ff493928ff493728ff
-file d/m_height.png 32x32 3bfdfb916e7442c5 8a8a8aff8c8c8cff898989ff898989ff
-file d/m_normal.png 32x32 45984005ab79f4a2 807fffff7f7fffff8080ffff7f80ffff
-file d/m_orm.png 32x32 3c3f770dc3f56e2d c1e600ffc3e600ffc0e600ffc0e500ff
+file d/m_basecolor.png 32x32 5ecc394da71ddd48 514532ff504531ff4c432eff514433ff
+file d/m_height.png 32x32 6a655e0d12713561 7b7b7bff828282ff828282ff828282ff
+file d/m_normal.png 32x32 d1a28859ea80279a 8080ffff7f80ffff7f7fffff807fffff
+file d/m_orm.png 32x32 eab3ec64f770f257 e2f100ffe8f200ffe5f200ffe5f100ff
 
 old kiln gen tex bake -material concrete -size 32 -o {}/d
 new kiln texture -preset formed-concrete -seed 1 -size 32 -name m -o {}/d
@@ -599,10 +599,10 @@ file d/m_orm.png 32x32 d487481b561f8062 de9389ffe08c96ffd2b949ffd6b353ff
 
 old kiln gen tex bake -material fabric -size 32 -o {}/d
 new kiln texture -preset linen -seed 1 -size 32 -name m -o {}/d
-file d/m_basecolor.png 32x32 13016fe94f5e7e16 827663ff847865ff837764ff877a67ff
-file d/m_height.png 32x32 92a3c8ca72e447c6 9b9b9bff9b9b9bff9b9b9bff9b9b9bff
-file d/m_normal.png 32x32 ebf2063589a250de 7f7fffff8080ffff7f80ffff8080ffff
-file d/m_orm.png 32x32 9c285fedbbb6db2a e2e500ffe2e600ffe2e500ffe2e500ff
+file d/m_basecolor.png 32x32 1b7895dfd86dd73e a29176ffa59477ffa19075ffa09075ff
+file d/m_height.png 32x32 4021c18d75839c50 9c9c9cffa0a0a0ff9d9d9dff9d9d9dff
+file d/m_normal.png 32x32 05916df7caf6f1dc 7f80ffff807fffff807fffff7f80ffff
+file d/m_orm.png 32x32 c50fe726e5bf81b7 fbed00fffbed00fffbed00fffced00ff
 
 old kiln gen tex bake -material sand -size 32 -o {}/d
 new kiln texture -preset desert-sand -seed 1 -size 32 -name m -o {}/d
@@ -620,10 +620,10 @@ file d/m_orm.png 32x32 0180fab9f39b1e14 e4aa00ffe4a900ffe6a700ffe7a400ff
 
 old kiln gen tex bake -material mud -size 32 -o {}/d
 new kiln texture -preset mud -seed 1 -size 32 -name m -o {}/d
-file d/m_basecolor.png 32x32 da1a3388a9e2768d 382a1cff35281bff36291dff36291cff
-file d/m_height.png 32x32 e080843e4109679a 7a7a7aff797979ff7a7a7aff7b7b7bff
-file d/m_normal.png 32x32 0b4019bcca6dbabd 7f80ffff807fffff807fffff7f80ffff
-file d/m_orm.png 32x32 14f5b01e136e6cd8 d57a00ffd57300ffd67300ffd57700ff
+file d/m_basecolor.png 32x32 0238f70036d3a9d4 483726ff453424ff4a3928ff4c3a29ff
+file d/m_height.png 32x32 b57e4f39537145f0 6f6f6fff6b6b6bff737373ff757575ff
+file d/m_normal.png 32x32 43a664e1055f1139 7f7fffff8080ffff8080ffff7f7fffff
+file d/m_orm.png 32x32 3f0462dfdbe9d2c1 c99500ffcc8d00ffc99b00ffc79e00ff
 
 old kiln gen tex bake -material marble -size 32 -o {}/d
 new kiln texture -preset marble -seed 1 -size 32 -name m -o {}/d
@@ -641,17 +641,17 @@ file d/m_orm.png 32x32 fffc318ccd45cf4b fa2f00fffa2f00fffa2f00fffa2f00ff
 
 old kiln gen tex bake -material scifi-hull -size 32 -o {}/d
 new kiln texture -preset scifi-hull -seed 1 -size 32 -name m -o {}/d
-file d/m_basecolor.png 32x32 12be2f4c7c227611 535e6eff4b5563ff525d6cff4d5765ff
-file d/m_height.png 32x32 6847034f64cb6315 aeaeaeffaeaeaeffaeaeaeffaeaeaeff
-file d/m_normal.png 32x32 35f097d96f0d4ad7 7f7fffff8080ffff7f7fffff7f7fffff
-file d/m_orm.png 32x32 93a06788126ccdd3 e26fc1ffe26fc1ffe26fc1ffe26fc1ff
+file d/m_basecolor.png 32x32 2983c349c83e78b6 676a6dff616365ff656666ff646566ff
+file d/m_height.png 32x32 bc4ba6e3afc43d38 8a8a8aff838383ff828282ff878787ff
+file d/m_normal.png 32x32 092d481c685f95b9 807fffff7f80ffff8080ffff7f7fffff
+file d/m_orm.png 32x32 10e8f7656ff5ca51 d986a9ffca88a9ffc181b3ffcd86aeff
 
 old kiln gen tex bake -material grass-ground -size 32 -o {}/d
 new kiln texture -preset grass-ground -seed 1 -size 32 -name m -o {}/d
-file d/m_basecolor.png 32x32 6b3e856dd2e21886 3a5a1fff3b5c20ff39591fff3b5c20ff
-file d/m_height.png 32x32 cc9ddd3ebe9fa1bf afafafffb1b1b1ffacacacffb1b1b1ff
-file d/m_normal.png 32x32 c9c2581a2fbbaccd 807fffff7f7fffff8080ffff7f80ffff
-file d/m_orm.png 32x32 aeb6c5d64ed314f2 d1d600ffd2d600ffd0d700ffd3d600ff
+file d/m_basecolor.png 32x32 b40d085cf664a752 42551eff3f511dff3f521dff41551eff
+file d/m_height.png 32x32 f5520f2a86a90194 6c6c6cff686868ff6a6a6aff6d6d6dff
+file d/m_normal.png 32x32 9cb4ed4afb93cd50 7f7fffff8080ffff8080ffff7f7fffff
+file d/m_orm.png 32x32 b67d02204b412fc2 d6b500ffcfb600ffd2b400ffd7b400ff
 
 old kiln gen tex bake -material rust -size 48x32 -scale 2 -wear 0.6 -normal-strength 4 -seed 7 -o {}/d
 new kiln texture -preset rust -size 48x32 -scale 2 -wear 0.6 -bump 4 -seed 7 -name m -o {}/d

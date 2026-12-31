@@ -59,16 +59,18 @@ type TextureResult struct {
 	Seed          int64                  `json:"seed"`
 	Scale         float64                `json:"scale"`
 	TileSize      float64                `json:"tileSize,omitempty"`
-	Triplanar     bool                   `json:"triplanar,omitempty"`
-	File          string                 `json:"file,omitempty"`
-	Bytes         int                    `json:"bytes,omitempty"`
-	MaterialFile  string                 `json:"materialFile,omitempty"`
-	MapFiles      map[string]string      `json:"mapFiles,omitempty"`
-	MeanRoughness float64                `json:"meanRoughness"`
-	MeanMetallic  float64                `json:"meanMetallic"`
-	MeanAO        float64                `json:"meanAO"`
-	MeanWear      float64                `json:"meanWear,omitempty"`
-	MeanGrime     float64                `json:"meanGrime,omitempty"`
+	// TexelSize is the metres one texel of a -wear atlas covers.
+	TexelSize     float64           `json:"texelSize,omitempty"`
+	Triplanar     bool              `json:"triplanar,omitempty"`
+	File          string            `json:"file,omitempty"`
+	Bytes         int               `json:"bytes,omitempty"`
+	MaterialFile  string            `json:"materialFile,omitempty"`
+	MapFiles      map[string]string `json:"mapFiles,omitempty"`
+	MeanRoughness float64           `json:"meanRoughness"`
+	MeanMetallic  float64           `json:"meanMetallic"`
+	MeanAO        float64           `json:"meanAO"`
+	MeanWear      float64           `json:"meanWear,omitempty"`
+	MeanGrime     float64           `json:"meanGrime,omitempty"`
 	// Library describes a preset of mediasprite's material library.
 	Library *TextureLibrary `json:"library,omitempty"`
 	Preview string          `json:"preview,omitempty"`

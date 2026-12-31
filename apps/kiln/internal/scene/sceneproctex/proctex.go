@@ -186,7 +186,7 @@ func DefaultPresetSpec(p ProcTexPreset) (PresetSpec, error) {
 			Metallic:       0.0,
 			WearRoughness:  0.34,
 			WearMetallic:   0.0,
-			BumpStrength:   0.85,
+			BumpStrength:   2.2,
 			EdgeWear:       0.40,
 			CreviceGrime:   0.35,
 		}, nil
@@ -214,7 +214,7 @@ func DefaultPresetSpec(p ProcTexPreset) (PresetSpec, error) {
 			Metallic:       0.0,
 			WearRoughness:  0.88,
 			WearMetallic:   0.0,
-			BumpStrength:   0.75,
+			BumpStrength:   2.0,
 			EdgeWear:       0.20,
 			CreviceGrime:   0.30,
 		}, nil

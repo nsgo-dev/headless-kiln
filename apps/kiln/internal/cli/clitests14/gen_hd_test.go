@@ -72,3 +72,47 @@ func TestGenMeshHD(t *testing.T) {
 		}
 	}
 }
+
+// TestGenMeshTextured checks -textured gives a generator's plain materials their maps in the same command, with -hd too, and lists them in the -json document.
+func TestGenMeshTextured(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "barrel.glb")
+	c, stdout, errOut := clitest3.RunCLIForTest(t, "gen", "mesh", "barrel", "-textured", "-hd", "-o", file, "-json")
+	if c != 0 {
+		t.Fatalf("exit %d: %s%s", c, stdout, errOut)
+	}
+	var doc struct {
+		HD       struct{ Triangles int }
+		Textured struct {
+			Surfaces []struct{ Material, Surface string }
+			Bytes    int
+		}
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v in %s", err, stdout)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.HD.Triangles == 0 || len(doc.Textured.Surfaces) == 0 || doc.Textured.Bytes != len(raw) {
+		t.Errorf("document %+v of a file of %d bytes", doc, len(raw))
+	}
+	sc, _, err := climesh.LoadMeshInput(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps := 0
+	for _, d := range sc.Built.Drawables {
+		for i := range d.Parts {
+			if d.Parts[i].Material.NormalTexture != nil {
+				maps++
+			}
+		}
+	}
+	if maps == 0 {
+		t.Error("no part has a normal map")
+	}
+	if c, _, _ := clitest3.RunCLIForTest(t, "gen", "mesh", "barrel", "-textured", "-o", file+".obj"); c != 2 {
+		t.Errorf("-textured on an .obj exits %d, want 2", c)
+	}
+}

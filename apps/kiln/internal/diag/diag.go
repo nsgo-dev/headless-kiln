@@ -232,6 +232,8 @@ const (
 	CodeChipNone = "chip-none"
 	// kiln sprite of a model whose clips no flag plays
 	CodeSpriteClipUnplayed = "sprite-clip-unplayed"
+	// kiln texture of a layer whose one value never fills its mask
+	CodeTextureLayerThin = "texture-layer-thin"
 	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
 	CodeMeshoptUnused = "meshopt-unused"
 	// kiln mirror, meshmirror, symmetrize and meshsymmetry on a skinned mesh

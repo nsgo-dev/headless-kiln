@@ -26,7 +26,7 @@ kiln texture wall.texture.yaml -o wall -preview wall_p.png -tile-preview wall_t.
 
 This writes `wall/wall_basecolor.png`, `_normal.png` (OpenGL, green up), `_orm.png` (occlusion, roughness, metal in R, G, B), `_height.png`, `_emissive.png` when used, and `wall.material.yaml`.
 
-How it works: layers paint in order. A pattern gives 0 to 1, `levels: [a, b]` stretches that range, a list of colours is a ramp across it. `opacity: 0` keeps a layer only for others to name in `mask`, `warp` or `of`; `height`, `cavity`, `slope` and `curvature` can be named too. `period` is cells per tile, whole numbers so it wraps. Patterns: fbm perlin ridged musgrave cells bricks tiles planks hexes stripes wave checker gradient scratches weave sum product.
+How it works: layers paint in order. A pattern gives 0 to 1, `levels: [a, b]` stretches that range, a list of colours is a ramp across it. One colour covers its mask only as far as the pattern is bright, so fbm half covers it: to fill a mask write `pattern: solid`. `opacity: 0` keeps a layer only for others to name in `mask`, `warp` or `of`; `height`, `cavity`, `slope` and `curvature` can be named too. `period` is cells per tile, whole numbers so it wraps. Patterns: fbm perlin ridged musgrave cells bricks tiles planks hexes stripes wave checker gradient scratches weave solid sum product.
 
 Order that works for any surface: bent shape with `height: 1`, its mask, a tone per piece, broad variation, cracks, fine grain, growth or wear, dirt in the cavities.
 
