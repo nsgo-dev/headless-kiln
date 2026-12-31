@@ -19,7 +19,8 @@ templates:
   arm:
     parts:
       - {name: rods, material: dark_steel, primitive: cylinder, radius: 3, height: arm, segments: 20, move: [-7, arm / 2, 0], pattern: {kind: points, points: [[0, 0, 0], [14, 0, 0]]}}
-      - {name: spring, material: brass, primitive: sweep, radius: 1, segments: 8, path: [[0, 20, 0], [0, 30, 0], [5, 32, 0], [0, 34, 5], [-5, 36, 0], [0, 38, -5], [5, 40, 0], [0, 42, 5], [-5, 44, 0], [0, 46, -5], [5, 48, 0], [0, 50, 5], [-5, 52, 0], [0, 54, -5], [5, 56, 0], [0, 58, 5], [-5, 60, 0], [0, 62, -5], [5, 64, 0], [0, 66, 5], [-5, 68, 0], [0, 70, -5], [0, 74, 0], [0, 100, 0]]}
+      - {name: spring, material: brass, primitive: sweep, radius: 1, segments: 8, path: {helix: 5, turns: 7, height: 44, plane: xz, center: [0, 28, 0]}}
+      - {name: spring_rod, material: dark_steel, primitive: cylinder, radius: 1.2, height: 80, segments: 16, move: [0, 60, 0]}
       - {name: bridge, material: teal_paint, primitive: box, size: [24, 10, 9], move: [0, 100, 0], ops: [{op: bevel, width: 1.5, segments: 3}]}
 parts:
   - {name: base, material: teal_paint, primitive: revolve, segments: 96, profile: [[0, 0], [base_r, 0], [base_r, 12], {fillet: 5}, [30, 20], {fillet: 20}, [16, 26], {fillet: 3}, [16, 44], {fillet: 2}, [0, 44]]}

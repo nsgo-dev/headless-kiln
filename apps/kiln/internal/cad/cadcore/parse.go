@@ -279,11 +279,15 @@ type ProfileEntry struct {
 	Span       Span
 }
 
-// CurveSpec is a sweep path given as a circular or elliptical arc instead of a list of points.
+// CurveSpec is a sweep path given as a circular or elliptical arc, a helix or a smooth curve through points instead of a list of points joined by straight lines.
 type CurveSpec struct {
 	Set      bool
-	Radius   Expr     // arc
-	Radii    Vec2Expr // ellipse
+	Smooth   []Vec3Expr // points the curve runs through
+	Helix    bool       // Radius is a helix's
+	Turns    Expr       // helix
+	Height   Expr       // helix
+	Radius   Expr       // arc
+	Radii    Vec2Expr   // ellipse
 	Ellipse  bool
 	Center   Vec3Expr
 	Plane    string // xy, xz or yz (default xy)
@@ -1309,7 +1313,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			if vn.Kind == yaml.MappingNode {
 				part.PathCurve = p.parseCurve(vn, kf)
 			} else if vn.Kind != yaml.SequenceNode {
-				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points or an arc or ellipse mapping", "")
+				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points or a smooth, arc, ellipse or helix mapping", "")
 			} else {
 				for pi, pn := range vn.Content {
 					if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
@@ -1729,6 +1733,9 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		}
 	}
 	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
+	if kind == "circular" || kind == "polar" {
+		kind = "radial"
+	}
 	if !slices.Contains(patternKinds, kind) {
 		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear, radial, grid or points, got %q", spec.Kind), "")
 	} else {
@@ -1969,23 +1976,43 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 	return op, true
 }
 
-// parseCurve reads a sweep path given as an arc (arc: radius) or an ellipse (ellipse: [rx, ry]).
+// parseCurve reads a sweep path given as a smooth curve through points (smooth: [...]), an arc (arc: radius), an ellipse (ellipse: [rx, ry]) or a helix (helix: radius).
 func (p *yamlParser) parseCurve(n *yaml.Node, field string) CurveSpec {
 	c := CurveSpec{Set: true, Plane: "xy", Span: Span{Line: n.Line, Col: n.Column}}
-	hasArc := false
+	kinds := 0
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadCurveObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown path key %q", key), "allowed keys: arc, ellipse, center, plane, start, startDeg, angle, angleDeg, segments")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown path key %q", key), "allowed keys: smooth, arc, ellipse, helix, turns, height, center, plane, start, startDeg, angle, angleDeg, segments")
 			continue
 		}
 		switch key {
+		case "smooth":
+			kinds++
+			if vn.Kind != yaml.SequenceNode || len(vn.Content) < 2 {
+				p.schemaErr(vn, kf, "smooth needs a sequence of at least two [x, y, z] points", "")
+				continue
+			}
+			for pi, pn := range vn.Content {
+				if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
+					c.Smooth = append(c.Smooth, pt)
+				}
+			}
+		case "helix":
+			kinds++
+			c.Helix = true
+			c.Radius = p.parseExpr(vn, kf)
+		case "turns":
+			c.Turns = p.parseExpr(vn, kf)
+		case "height":
+			c.Height = p.parseExpr(vn, kf)
 		case "arc":
-			hasArc = true
+			kinds++
 			c.Radius = p.parseExpr(vn, kf)
 		case "ellipse":
+			kinds++
 			c.Ellipse = true
 			c.Radii, _ = p.parseVec2Expr(vn, kf)
 		case "center":
@@ -2010,8 +2037,14 @@ func (p *yamlParser) parseCurve(n *yaml.Node, field string) CurveSpec {
 			c.Segments = p.parseExpr(vn, kf)
 		}
 	}
-	if hasArc == c.Ellipse {
-		p.schemaErr(n, field, "path mapping needs exactly one of arc: radius or ellipse: [rx, ry]", "")
+	if kinds != 1 {
+		p.schemaErr(n, field, "path mapping needs exactly one of smooth: [[x, y, z], ...], arc: radius, ellipse: [rx, ry] or helix: radius", "")
+	}
+	if c.Helix != (c.Turns.Set && c.Height.Set) || !c.Helix && (c.Turns.Set || c.Height.Set) {
+		p.schemaErr(n, field, "a helix path needs turns and height, and only a helix takes them", "helix: 5, turns: 8, height: 40")
+	}
+	if len(c.Smooth) > 0 && (c.Center.Set || c.Start.Set || c.StartDeg.Set || c.Angle.Set || c.AngleDeg.Set) || c.Helix && (c.Angle.Set || c.AngleDeg.Set) {
+		p.schemaErr(n, field, "center, start and angle place an arc or ellipse; a helix takes center and start, a smooth path none of them", "")
 	}
 	if c.Start.Set && c.StartDeg.Set {
 		p.schemaErr(n, field, "cannot set both start and startDeg", "")

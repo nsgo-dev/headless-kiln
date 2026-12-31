@@ -7,7 +7,7 @@ One `*.cad.yaml` holds the whole object. `kiln cad` builds it in a second, `kiln
 ## Files
 
 - `hard-surface/radio.cad.yaml`: handheld radio. Gadgets, boxes, electronics: shell seam, recesses, grille, knobs, keys, screws, text, clip.
-- `hard-surface/blaster.cad.yaml`: pistol drawn from the side. Weapons and tools with a side silhouette.
+- `hard-surface/blaster.cad.yaml`: pistol drawn from the side, glass cell with a coil, louvres with a glow behind, fins, gauge, hose. Weapons, tools and anything meant to impress.
 - `hard-surface/nightstand.cad.yaml`: two drawers, four legs. Furniture.
 - `hard-surface/lamp.cad.yaml`: jointed desk lamp. Round and hollow parts, arms at angles, cables and springs.
 - `hard-surface/bracket.cad.yaml`: machined motor bracket. Parts to a drawing with exact holes.
@@ -29,6 +29,7 @@ Fill the picture: a third number in `-orbit` is the distance in metres, about 2.
 Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane and stands up with `rotDeg: [90, 0, 0]`; `revolve` takes [radius, height] from the bottom up.
 
 - **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front.
+- **Hose, handle, spring**: a `sweep` whose `path` is `{smooth: [[x, y, z], ...]}` bends without corners; `{helix: 5, turns: 7, height: 44, plane: xz}` is a coil standing up.
 - **Furniture**: one box per board so the grain follows each, a tiny bevel on all. One leg in its final place as a template, then `mirror: x`, `mirror: z`, `mirror: [x, z]`. A wood piece broader than 0.42 m is drawn as planks.
 - **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read the sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints `dimensions`: the overall sizes, each bore as `4X Ø3.4 THRU` and its position.
 - **Machined faces, a painted casting with bare metal, a rubber lining**: a `material` on the tool of a `subtract` colours every face it cuts: `{material: bare_steel, primitive: cylinder, axis: z, radius: bore / 2, height: 60}`. `-auto` makes metal look worn; for a clean face, after `texture`: `kiln matswap x_t.glb -slot bare_steel -library brushed-steel -o x_t.glb`.
@@ -43,8 +44,8 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 ## Good numbers
 
 - Every visible edge catches a thin highlight: bevel 1 to 3 % of the part, 2 to 4 segments. Bare boxes look like a blockout.
-- Three sizes of detail: the silhouette, then recesses, seams and panels, then screws, marks and ribs.
-- 5k to 25k triangles, bounds as asked (`kiln inspect radio_t.glb`), budget score above 90.
+- Three sizes of detail: the silhouette, then recesses, seams and panels, then screws, marks and ribs. A plain box with a barrel reads as a toy: mix flat bodies with turned ones, let one part stand proud (a dome, a cage, a tank), put a second material on the largest face, show something inside through glass or slots, and finish every end with a cap, a lip or a knob.
+- 5k to 25k triangles, bounds as asked (`kiln inspect radio_t.glb`), budget score above 90. More than 30 parts cost draw calls: as the last step `kiln merge radio_t.glb -o radio_m.glb` leaves one per material. Round things need 40 to 56 `segments`, and small fillets `segments: 16`.
 - No part floats, no gap shows the inside, no recess is filled by what sits in it, and the back makes sense too.
 
 ## What goes wrong

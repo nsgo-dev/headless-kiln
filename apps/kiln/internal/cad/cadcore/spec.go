@@ -127,7 +127,9 @@ func init() {
 		key("angleDeg", e()),
 		key("rotate", formspec.Bool()).Def("true"),
 	}}
-	cadCurveObj = &formspec.Object{Name: "Curve", Doc: "Arc from the plane's +1st axis toward +2nd.", Fields: []formspec.Field{
+	cadCurveObj = &formspec.Object{Name: "Curve", Doc: "One of smooth|arc|ellipse|helix. Turns from the plane's +1st axis toward +2nd; a helix climbs its normal.", Fields: []formspec.Field{
+		key("smooth", formspec.List(v3)).Note("through points"),
+		key("helix", e()).Note("r"), key("turns", e()), key("height", e()),
 		key("arc", e()).Note("radius"), key("ellipse", v2).Note("radii"),
 		key("center", v3).Def("[0,0,0]"),
 		key("plane", formspec.Enum(curvePlanes...)).Def("xy"),

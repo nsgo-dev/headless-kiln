@@ -297,6 +297,22 @@ func SpecSections(name string, topics []string) (string, error) {
 		}
 		return len(texts) > 0
 	}
+	// variantsWithKey writes the variants that alone take the key topic, as sweep takes path, and reports whether there are any.
+	variantsWithKey := func(topic string) bool {
+		found := false
+		for _, s := range sections {
+			for _, v := range s.variants {
+				if slices.ContainsFunc(v.keys, func(k string) bool {
+					return slices.ContainsFunc(strings.Split(strings.TrimSuffix(k, "!"), "|"), func(n string) bool { return strings.EqualFold(n, topic) })
+				}) {
+					found = true
+					b.WriteString(s.name + " " + strings.TrimSpace(v.text) + "\n")
+					refer(v.text)
+				}
+			}
+		}
+		return found
+	}
 	var usual []specSection
 	for i, s := range sections {
 		if i == 0 || slices.Contains(specEssentials[name], s.name) {
@@ -321,7 +337,7 @@ func SpecSections(name string, topics []string) (string, error) {
 				refer(v.text)
 			}
 		}
-		if found || keys(topic, sections) {
+		if found || keys(topic, sections) || variantsWithKey(topic) {
 			continue
 		}
 		if names := sectionsWithWord(sections, topic); len(names) > 0 {

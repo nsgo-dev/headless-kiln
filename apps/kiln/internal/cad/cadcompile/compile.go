@@ -731,7 +731,7 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		closed := pd.Closed
 		var path []cadcore.Vec3
 		if pd.PathCurve.Set {
-			pts, full, ok := c.curvePoints(pd.PathCurve, vars, obj)
+			pts, full, ok := c.curvePoints(pd.PathCurve, vars, closed, obj)
 			if !ok {
 				return nil, false
 			}
@@ -777,6 +777,9 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			scales, ok := c.evalVec2Slice(pd.PathScales, vars, "pathScales", obj)
 			if !ok {
 				return nil, false
+			}
+			if n := len(pd.PathCurve.Smooth); n == len(scales) && n > 0 {
+				scales = smoothScales(scales, len(path), closed)
 			}
 			opts.PathScales = scales
 		}
