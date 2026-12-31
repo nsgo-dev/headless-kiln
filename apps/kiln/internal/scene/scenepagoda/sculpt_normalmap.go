@@ -95,7 +95,9 @@ func SculptTangents(d *scenemodel.Drawable) error {
 type normalBaker struct {
 	f    *sceneclothedit2.SculptField
 	surf []*bakeSurface
-	m, w [16]float64
+	// smooth is f with its tubes divided finer, whose surfaces those of surf hold, or nil.
+	smooth *sceneclothedit2.SculptField
+	m, w   [16]float64
 }
 
 // bakeBrick is the side in voxels of the bricks a bake finds its keeps for. A bake reads the field many times around each texel, so it gains from smaller bricks, which keep fewer primitives, than the ones the mesh is extracted by; below 3 their number costs more memory than they save time.
@@ -126,6 +128,7 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 		return &bakeSurface{F: sf, side: bakeBrick * sf.InternalVoxel, reach: (bakeBrick/2*math.Sqrt(3) + 0.01) * sf.InternalVoxel, step: sf.InternalVoxel / 2, Eps: min(sf.InternalVoxel, finest) / 8}
 	}
 	smooth := f.SmoothTubes()
+	b.smooth = smooth
 	for tag := range 1 + len(f.Shells) {
 		bs := surface(f.SurfaceField(int32(tag)))
 		if smooth != nil {
@@ -359,6 +362,20 @@ type BakeTexel struct {
 
 // Texel places texel (x, y) on the detailed surface, searching the field of its triangle's surface alone, so a texel of one shell never finds another shell's surface or the main solid's, however close they lie. It leaves s on that surface, and reports false for a texel no triangle covers.
 func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
+	t, ok := at.Place(x, y)
+	if !ok {
+		return t, false
+	}
+	s.On(at.normalBaker, t.Tag)
+	t.Hit, t.Found = at.Search(s, t.Point, BakeUnit(at.NormalToSculpt(t.Normal)), at.Cage)
+	return t, true
+}
+
+// On points s at the surface of tag, for a caller that measures there itself.
+func (at *AtlasBake) On(s *Sampler, tag int32) { s.On(at.normalBaker, tag) }
+
+// Place is texel (x, y) on the mesh, without its Hit, or false for a texel no triangle covers.
+func (at *AtlasBake) Place(x, y int) (BakeTexel, bool) {
 	bw, tri, ok := scenesculpt.AtlasTexelBary(at.Size, at.Meshes, at.tris, at.Owner[y*at.Size+x], x, y)
 	if !ok {
 		return BakeTexel{}, false
@@ -367,7 +384,6 @@ func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
 	if at.tags != nil {
 		t.Tag = at.tags[tri.Mesh][tri.Idx[0]]
 	}
-	s.On(at.normalBaker, t.Tag)
 	m := &at.Meshes[tri.Mesh]
 	var pos, nrm [3]float64
 	for k, vi := range tri.Idx {
@@ -376,7 +392,6 @@ func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
 		nrm = [3]float64{nrm[0] + bw[k]*float64(n.X), nrm[1] + bw[k]*float64(n.Y), nrm[2] + bw[k]*float64(n.Z)}
 	}
 	t.Point, t.Normal = at.Point(pos), nrm
-	t.Hit, t.Found = at.Search(s, t.Point, BakeUnit(at.NormalToSculpt(nrm)), at.Cage)
 	return t, true
 }
 
@@ -432,16 +447,18 @@ func (nt *NormalTexels) Finish(d *scenemodel.Drawable, f *sceneclothedit2.Sculpt
 	cov := scenesculpt.DilateAtlas(size, lin, owner)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	enc := func(v float32) uint8 { return uint8(math.Round(max(0, min(1, float64(v)*0.5+0.5)) * 255)) }
-	for o := range cov {
-		p := img.Pix[4*o : 4*o+4 : 4*o+4]
-		if cov[o] {
-			p[0], p[1], p[2] = enc(lin[3*o]), enc(lin[3*o+1]), enc(lin[3*o+2])
-		} else {
-			// The flat normal, so a texel no chart reaches never tilts the surface.
-			p[0], p[1], p[2] = 128, 128, 255
+	scenesculpt.ParallelChunks(len(cov), func(lo, hi int) {
+		for o := lo; o < hi; o++ {
+			p := img.Pix[4*o : 4*o+4 : 4*o+4]
+			if cov[o] {
+				p[0], p[1], p[2] = enc(lin[3*o]), enc(lin[3*o+1]), enc(lin[3*o+2])
+			} else {
+				// The flat normal, so a texel no chart reaches never tilts the surface.
+				p[0], p[1], p[2] = 128, 128, 255
+			}
+			p[3] = 255
 		}
-		p[3] = 255
-	}
+	})
 	covered, missed := 0, 0
 	for _, own := range owner {
 		if own != scenesculpt.AtlasUncovered {

@@ -64,6 +64,15 @@ type SculptPBRBakeResult struct {
 	ORM          *SculptORMMap
 	ColorTexture *SculptColorTexture
 	Normal       *SculptNormalMap
+	// Texels counts who baked the covered texels, nil for a field without a GPU.
+	Texels *SculptBakeTexels
+}
+
+// SculptBakeTexels counts the covered texels of a bake by the device that measured the surface at them.
+type SculptBakeTexels struct {
+	// GPU is the texels whose surface point, normal, occlusion and curvature the GPU found; CPU is those it left to the CPU.
+	GPU int `json:"gpu"`
+	CPU int `json:"cpu"`
 }
 
 // sculptAOSteps are the normalized marching fractions (k/5)^1.5 for k=1..5, sampling densely near crevices while reaching out to the full AO radius.
@@ -118,14 +127,16 @@ func FinishLinearAtlas(size int, lin []float32, owner []int32, fallback [3]float
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	enc := func(v float64) uint8 { return uint8(math.Round(ClampF64(v, 0, 1) * 255)) }
 	mr, mg, mb := enc(mean[0]), enc(mean[1]), enc(mean[2])
-	for o := range cov {
-		p := img.Pix[4*o : 4*o+4 : 4*o+4]
-		if cov[o] {
-			p[0], p[1], p[2] = enc(float64(lin[3*o])), enc(float64(lin[3*o+1])), enc(float64(lin[3*o+2]))
-		} else {
-			p[0], p[1], p[2] = mr, mg, mb
+	ParallelChunks(len(cov), func(lo, hi int) {
+		for o := lo; o < hi; o++ {
+			p := img.Pix[4*o : 4*o+4 : 4*o+4]
+			if cov[o] {
+				p[0], p[1], p[2] = enc(float64(lin[3*o])), enc(float64(lin[3*o+1])), enc(float64(lin[3*o+2]))
+			} else {
+				p[0], p[1], p[2] = mr, mg, mb
+			}
+			p[3] = 255
 		}
-		p[3] = 255
-	}
+	})
 	return img
 }
