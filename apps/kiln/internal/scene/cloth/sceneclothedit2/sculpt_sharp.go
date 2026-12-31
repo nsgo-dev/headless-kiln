@@ -51,7 +51,7 @@ func (f *SculptField) SharpGate(x, y, z int, hits []int32) []int32 {
 	return hits
 }
 
-// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement. Every vertex stays inside the cell, inset by 0.05 voxel, so neighbouring vertices never weld. ok is false for a cell with no crossing.
+// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement, with the normal of the face it lies on (faceNormal) rather than a blend of the two beside a crease. Every vertex stays inside the cell, inset by 0.05 voxel, or 0.01 on a crease, so neighbouring vertices never weld. ok is false for a cell with no crossing.
 func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cval *[2][2][2]float64, x, y, z int, gated bool) (pos, nrm math3d.Vec3, feature, ok bool) {
 	minB, voxel := f.MinB, f.InternalVoxel
 	gradEps := voxel * 0.25
@@ -110,6 +110,7 @@ func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cva
 		return math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}, nv, false, true
 	}
 
+	var faces [][3]float64
 	if gated {
 		// The tangent plane at each crossing, from the field's gradient there. Its central differences span sculptQEFEps voxels, far less than the Newton step's, so a crossing near a crease takes the normal of its own face rather than a blend of both; they stay within the cell's own edges, where a brick's keep gives the whole field's values.
 		qefEps := voxel * scenesculpt.SculptQEFEps
@@ -132,12 +133,22 @@ func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cva
 			}
 			n++
 		}
-		// A crease or corner fit must lie inside the inset cell: one beyond it would be clamped onto the cell's face, off the crease, and fold its triangles, so the fit slides along the crease into the cell or drops to fewer directions and, flat, falls back to the ungated placement.
-		box := [2][3]float64{{loX, loY, loZ}, {hiX, hiY, hiZ}}
+		// A crease or corner fit must lie inside the cell: one beyond it would be clamped onto the cell's face, off the crease, and fold its triangles, so the fit slides along the crease into the cell or drops to fewer directions and, flat, falls back to the ungated placement. The whole cell counts, since a crease that runs along the wall between two cells would else belong to neither, which chamfers it for as long as it stays there; the vertex then moves the 0.01 voxel into the cell that keeps it from welding with a neighbour's.
+		tight := voxel * 0.01
+		cell := [2][3]float64{{f.GridCoord(0, x), f.GridCoord(1, y), f.GridCoord(2, z)}, {f.GridCoord(0, x+1), f.GridCoord(1, y+1), f.GridCoord(2, z+1)}}
+		box := cell
+		for c := range 3 {
+			box[0][c], box[1][c] = cell[0][c]+tight, cell[1][c]-tight
+		}
 		m := [3]float64{px, py, pz}
-		if q, rank := scenesculpt.SolveQEF(ps[:n], ns[:n], m, &box); rank >= 2 {
+		faces = ns[:n]
+		if q, rank := scenesculpt.SolveQEF(ps[:n], ns[:n], m, &cell); rank >= 2 {
+			q = f.refitFeature(ps[:n], ns[:n], q, m, &cell)
+			for c := range 3 {
+				q[c] = scenesculpt.ClampF64(q[c], box[0][c], box[1][c])
+			}
 			// A fit that cannot be settled onto the surface falls back to the ungated placement.
-			if q, on := f.settleFeature(f.refitFeature(ps[:n], ns[:n], q, m, &box), &box); on {
+			if q, on := f.settleFeature(q, &box); on {
 				nv := math3d.Vec3{Y: 1}
 				if l := math.Sqrt(mean[0]*mean[0] + mean[1]*mean[1] + mean[2]*mean[2]); l > 1e-12 {
 					nv = math3d.Vec3{X: float32(mean[0] / l), Y: float32(mean[1] / l), Z: float32(mean[2] / l)}
@@ -173,7 +184,34 @@ func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cva
 	} else {
 		nv = math3d.Vec3{Y: 1}
 	}
+	if len(faces) > 0 {
+		nv = faceNormal(faces, nv)
+	}
 	return math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}, nv, false, true
+}
+
+// faceNormal is the normal of a vertex beside a crease, from the unit normals faces of the surface at its cell's edge crossings. The gradient's normal nv spans half a voxel, so near a crease it blends both faces: where it is more than 10 degrees off the face most crossings lie on, the mean normal of that face, the first of two with as many, replaces it.
+func faceNormal(faces [][3]float64, nv math3d.Vec3) math3d.Vec3 {
+	best, most := [3]float64{}, 0
+	for _, a := range faces {
+		sum, n := [3]float64{}, 0
+		for _, b := range faces {
+			if scenecore3.Dot3(a, b) >= 0.94 {
+				n++
+				for c := range 3 {
+					sum[c] += b[c]
+				}
+			}
+		}
+		if n > most {
+			best, most = sum, n
+		}
+	}
+	l := math.Sqrt(scenecore3.Dot3(best, best))
+	if !(l > 0) || scenecore3.Dot3(best, scenesculpt.Vec64(nv)) >= 0.985*l {
+		return nv
+	}
+	return math3d.Vec3{X: float32(best[0] / l), Y: float32(best[1] / l), Z: float32(best[2] / l)}
 }
 
 // refitFeature refines the crease or corner fit q of the planes through ps with unit normals ns (solveQEF from m within box) by fitting it again to planes taken nearer q: each crossing's plane moves to the surface point found from halfway between q and the crossing, when the normal there is within 25 degrees of the crossing's own, so it lies on the same face. On a curved face the planes at the cell's edges tilt away from the face at the crease, and the planes nearer it put the fit on the crease rather than up to a fifth of a voxel off it. It evaluates the whole field, so the sparse and the dense extraction agree, and returns q unchanged when the second fit is not a crease or corner.

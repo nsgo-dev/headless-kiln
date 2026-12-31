@@ -65,6 +65,54 @@ func TestSculptSharpHardCut(t *testing.T) {
 	}
 }
 
+// TestSculptSharpEdgeAlongCellWalls cuts a slot turned a little from the grid out of a plate, so its edges cross from one row of cells into the next again and again: they stay on the crease all along, and every vertex on the plate's top has the top's normal.
+func TestSculptSharpEdgeAlongCellWalls(t *testing.T) {
+	for _, rot := range []float64{0, 0.02, 0.05, 0.3} {
+		doc := scenesculpt.SculptDoc{Version: scenesculpt.SculptVersion, Resolution: 96, Primitives: []scenesculpt.SculptPrimitive{
+			{Shape: "box", Size: [3]float64{1, 0.1, 0.6}},
+			{Shape: "box", Op: "subtract", Size: [3]float64{0.7, 1, 0.12}, Rot: [3]float64{0, rot, 0}, K: new(0.0), Sharp: true},
+		}}
+		f, err := CompileSculpt(&doc, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, _, err := f.Polygonize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, c := math.Sincos(rot)
+		tilted, cut, top := 0, 0, 0
+		for tri := 0; tri+2 < len(m.Indices); tri += 3 {
+			a, b, d := m.Positions[m.Indices[tri]], m.Positions[m.Indices[tri+1]], m.Positions[m.Indices[tri+2]]
+			x, y, z := float64(a.X+b.X+d.X)/3, float64(a.Y+b.Y+d.Y)/3, float64(a.Z+b.Z+d.Z)/3
+			// Near the slot's long edges at the top, away from its ends and the plate's own rounded rim.
+			u, v := x*c-z*s, x*s+z*c
+			if y < 0.03 || math.Abs(u) > 0.3 || math.Abs(v) > 0.12 {
+				continue
+			}
+			fn := scenesculpt.Vec64(b.Sub(a).Cross(d.Sub(a)))
+			l := math.Sqrt(scenecore3.Dot3(fn, fn))
+			switch up := fn[1] / l; {
+			case up > 0.9:
+				top++
+				for k := range 3 {
+					if m.Normals[m.Indices[tri+k]].Y < 0.98 {
+						tilted++
+					}
+				}
+			case up > 0.2 && l > 0.05*f.Voxel()*f.Voxel():
+				cut++
+			}
+		}
+		if top == 0 {
+			t.Fatalf("rot %v: no triangle of the top near the slot", rot)
+		}
+		if tilted > 0 || cut > 0 {
+			t.Errorf("rot %v: %d tilted normals on the top beside the slot, %d triangles cut its edges", rot, tilted, cut)
+		}
+	}
+}
+
 // TestSculptSharpRoundStaysOnSurface checks a sharp box whose round is a quarter of a voxel, where the planes of its faces meet outside the round: its feature vertices settle onto the round instead of standing proud of it at the sharp corner, so no vertex lies further off the surface, or more than 0.1 voxel off it more often, than plain Surface Nets' do (a box square to the grid has none beyond 0.1; a turned one has a few plain vertices that the cell's walls keep off the round).
 func TestSculptSharpRoundStaysOnSurface(t *testing.T) {
 	for _, rot := range [][3]float64{{}, {0.3, 0.5, 0.2}} {
