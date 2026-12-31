@@ -1,7 +1,7 @@
 package cadcore
 
-// edgeChain is how many edges of one lower vertex an edgeIndex keeps in a list before the rest go into a map, so the hub of a fan of thousands of triangles costs no more than any other vertex.
-const edgeChain = 32
+// edgeListLen is how many edges of one lower vertex an edgeIndex keeps in a list before the rest go into a map, so the hub of a fan of thousands of triangles costs no more than any other vertex.
+const edgeListLen = 32
 
 // edgeIndex numbers the undirected edges of a mesh from 0 in the order they are added. It finds an edge in the short list of those that share its lower vertex, which takes a fraction of the time and memory of a map of EdgeKeys on meshes of millions of triangles.
 type edgeIndex struct {
@@ -26,7 +26,7 @@ func (x *edgeIndex) find(a, b int) int {
 			return int(e - 1)
 		}
 	}
-	if x.degree[a] == edgeChain {
+	if x.degree[a] == edgeListLen {
 		if e, ok := x.far[EdgeKey{a, b}]; ok {
 			return int(e)
 		}
@@ -44,7 +44,7 @@ func (x *edgeIndex) add(a, b int) int {
 	}
 	e := int32(len(x.high))
 	x.high = append(x.high, int32(b))
-	if x.degree[a] == edgeChain {
+	if x.degree[a] == edgeListLen {
 		if x.far == nil {
 			x.far = make(map[EdgeKey]int32)
 		}
