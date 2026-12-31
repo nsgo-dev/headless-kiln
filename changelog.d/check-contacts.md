@@ -1,7 +1,6 @@
 ### Added
 
 - Find the furniture of a scene that floats, is sunk into the floor (`sunk-part`) or stands in a wall (`in-wall`) with `kiln check`, inside rooms too, by how much and with the position that repairs it (#3607 by @houko)
-
 - Lift surfaces that share a plane with one of another material off it with `kiln check -budget <preset> -fix` (#3607 by @houko)
 
 ### Changed
