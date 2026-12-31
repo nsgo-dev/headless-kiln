@@ -134,9 +134,9 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	see := l.see(in, 0.12)
 	pore := see * step(0.16, 0.05, c.centre)
 	net := see * (1 - step(0, 0.2, c.edge))
-	h := 0.030*vein - 0.022*net - 0.035*pore
+	h := 0.030*vein - 0.010*net - 0.030*pore
 	s.Height += h * l.Scale
-	s.Shade = 0.3 * clamp01(net+pore)
+	s.Shade = 0.25 * clamp01(0.3*net+pore)
 	if s.heightOnly {
 		return
 	}
@@ -147,8 +147,8 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{0.94, 0.98, 0.84}), 0.6*step(0.0, 0.45, -big))
 	spot := step(0.50, 0.62, l.see(in, 0.25)*noise(scaled(q, 2.7), l.Seed+44))
 	col = col.toward(col.mul(RGB{0.62, 0.48, 0.38}), 0.6*spot)
-	s.Color = col.toward(col.dark(0.55), 0.35*clamp01(net+pore))
-	s.Rough += 0.08*net - 0.07*step(0, 0.5, vein) - 0.08*clamp01(in.Curv)
+	s.Color = col.toward(col.dark(0.55), 0.30*clamp01(0.3*net+pore))
+	s.Rough += 0.05*net - 0.07*step(0, 0.5, vein) - 0.08*clamp01(in.Curv)
 }
 
 func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -287,7 +287,7 @@ func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
 	worn := clamp01(1.5*in.Curv + 0.5*step(0.15, 0.5, big))
 	col := s.Color.times(max(0.4, 1+0.38*big+0.10*cellTone(c.id)*see))
 	col = col.toward(s.Color.mul(RGB{1.75, 1.60, 1.45}), 0.6*worn)
-	col = col.toward(col.dark(0.35), clamp01(0.45*seam+0.65*wrinkle))
+	col = col.toward(col.dark(0.35), clamp01(0.28*seam+0.65*wrinkle))
 	s.Color = col.toward(col.dark(0.4), 0.65*clamp01(1.4*(1-in.Open)))
 	s.Rough += 0.20*seam + 0.15*wrinkle + 0.14*worn - 0.10*step(0, 0.4, -big)
 }
@@ -371,8 +371,8 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 	// Paint goes first where hands and corners knock: on edges, then in stray chips.
 	w := l.soft(in, 0.05)
 	m := 1.5*max(0, in.Curv) + 0.95*chipNoise + 0.30*big
-	chip := step(0.72, 0.72+w, m)
-	rim := step(0.55, 0.72, m) * (1 - chip)
+	chip := step(0.58, 0.58+w, m)
+	rim := step(0.42, 0.58, m) * (1 - chip)
 	scratch := l.scratches(in, q, 133)
 	peel := 0.006 * chip
 	h := 0.0012*l.fbm(in, q, 12, 2, 134) - peel - 0.002*scratch
@@ -405,7 +405,7 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 		return
 	}
 	tone := clamp01(0.5 + 1.1*fine + 0.5*noise(scaled(q, 3.1), l.Seed+144))
-	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.37, 0.125, 0.030}, tone)
+	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.30, 0.105, 0.030}, tone)
 	col = col.toward(RGB{0.045, 0.020, 0.013}, 0.65*thick*(1-tone))
 	bare := s.Color.times(1+0.14*fine-0.25*step(-0.5, 0, m)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*step(-0.35, 0, m))
 	s.Color = bare.toward(col, rust)
