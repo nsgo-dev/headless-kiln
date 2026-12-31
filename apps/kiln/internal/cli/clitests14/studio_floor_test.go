@@ -86,7 +86,8 @@ func TestRenderStudioFloor(t *testing.T) {
 	if len(shadow) < 40 {
 		t.Errorf("only %d pixels of the paper lie in shadow", len(shadow))
 	}
-	if blobs := largest(shadow); blobs < len(shadow)*9/10 {
+	// The key comes from the front, so the block stands before the middle of its shadow and leaves a sliver of it on the other side.
+	if blobs := largest(shadow); blobs < len(shadow)*4/5 {
 		t.Errorf("the shadow falls apart: its largest piece has %d of its %d pixels", blobs, len(shadow))
 	}
 

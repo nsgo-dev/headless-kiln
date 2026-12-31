@@ -54,6 +54,8 @@ type StudioLightSpec struct {
 	Shadows   bool
 	Pitch     float32 `json:"-" yaml:"-" xml:"-"`
 	Yaw       float32 `json:"-" yaml:"-" xml:"-"`
+	// Beside is how many times as bright the light burns beside the softbox room of StudioOptions.Softbox, which dims it, so that it still models the shape; 0 is once.
+	Beside float32 `json:"-" yaml:"-" xml:"-"`
 }
 
 // HDRIOptions configures ApplyHDRIOverride.

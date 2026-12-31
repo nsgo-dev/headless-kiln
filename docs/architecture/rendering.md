@@ -83,7 +83,7 @@ Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scen
 A model file under the studio lights is drawn without a background, and `OutputFlags.ApplyPostOverlays` lays the paper and its shadow under it, so every renderer shows the same floor.
 
 - `renderlookdev.GroundShadow` traces the key light and the room from a grid of floor texels once per pose, on the CPU on every device; `ApplyStudioFloor` looks the shadow up for each pixel.
-- `GroundShadow.Occlude` darkens the rasterizer's creases by rays from each visible pixel. The path tracer skips it, as it traces the room itself: `rendercore.TraceStudio` hands it the softbox room, of which the environment holds only the baked light, with the paper as its lower half, and takes what the room adds behind the model out again. On the GPU, whose path tracer has no environment sampling to aim at the softboxes, it takes `StudioGPUSamples` a pixel instead.
+- `GroundShadow.Occlude` darkens the rasterizer's creases by rays from each visible pixel. The path tracer skips it, as it traces the room itself: `rendercore.TraceStudio` hands it the softbox room, of which the environment holds only the baked light, and takes what the room adds behind the model out again. On the GPU, whose path tracer has no environment sampling to aim at the softboxes, it takes `StudioGPUSamples` a pixel instead. `scenecore7.StandOnPaper` makes the paper the lower half of that room for both, so metal reflects it and light bounces off it.
 - `OutputFlags.SetStage` finds the floor's height and the outline a clip's camera frames over all the poses of the run before the first frame, so neither moves from frame to frame.
 
 ## Concurrency and performance model

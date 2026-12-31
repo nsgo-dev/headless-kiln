@@ -49,7 +49,7 @@ func (s *stage) backdrop() core.Color {
 	return s.floor.Paper
 }
 
-// NewStudioFloor returns the floor under b's model as posed now, or nil when b is not under studio lights before their own backdrop, or has nothing to stand on it.
+// NewStudioFloor returns the floor under b's model as posed now, or nil when b is not under studio lights before their own backdrop, or has nothing to stand on it. The floor becomes part of the room that lights b.
 func NewStudioFloor(b *scenemodel.Built, shading string) *StudioFloor {
 	if shading != rendercore.ShadingLit && shading != rendercore.ShadingClay {
 		return nil
@@ -61,7 +61,9 @@ func NewStudioFloor(b *scenemodel.Built, shading string) *StudioFloor {
 	if err != nil || !ok {
 		return nil
 	}
-	return &StudioFloor{Y: bounds.Min.Y, Paper: scenecore7.StudioPaper(b), Occlude: !scenecore5.AllToonShaded(b)}
+	paper := scenecore7.StudioPaper(b)
+	scenecore7.StandOnPaper(b, renderlookdev.LinearColor(paper))
+	return &StudioFloor{Y: bounds.Min.Y, Paper: paper, Occlude: !scenecore5.AllToonShaded(b)}
 }
 
 // Shadow measures the shadow b leaves on the floor in its present pose, for pictures of w x h pixels.
