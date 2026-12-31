@@ -545,7 +545,7 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 	if p.is(builtInWords) || p.is(airborneWords) || p.height() < .05 {
 		return move, nil, false
 	}
-	floored := standsOver(things, i, math3d.Vec3{})
+	floored := standsOver(things, i, math3d.Vec3{}, .6*p.height())
 	for j, o := range things {
 		if i == j || boxGap(p.box, o.box) > 0 || o.footprint()*o.height() < p.footprint()*p.height() {
 			continue
@@ -564,7 +564,7 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 			bestFloor, bestLen := false, float32(math.Inf(1))
 			take := func(f *flatFace, behind float32) {
 				m := f.n.Scale(behind)
-				floor := standsOver(things, i, out.Add(m))
+				floor := standsOver(things, i, out.Add(m), 0)
 				if floor && !bestFloor || floor == bestFloor && behind < bestLen {
 					best, bestFloor, bestLen = m, floor, behind
 				}
@@ -614,8 +614,9 @@ func (p *placed) comesOut(o *placed, walls []*flatFace, f *flatFace, shift math3
 	})
 }
 
-// standsOver reports whether things[i], moved by shift, has a floor under its middle that is level with its feet or half a metre lower at most. A floor that only its edge is over would let it tip.
-func standsOver(things []*placed, i int, shift math3d.Vec3) bool {
+// standsOver reports whether things[i], moved by shift, has a floor under its middle that is level with its feet, half a metre lower at most, or higher by deep at most. A floor that only its edge is over would let it tip.
+func standsOver(things []*placed, i int, shift math3d.Vec3, deep float32) bool {
+	deep = max(deep, .05)
 	c := things[i].box.Center().Add(shift)
 	feet := things[i].box.Min.Y + shift.Y
 	return slices.ContainsFunc(things, func(o *placed) bool {
@@ -623,11 +624,11 @@ func standsOver(things []*placed, i int, shift math3d.Vec3) bool {
 			return false
 		}
 		return slices.ContainsFunc(o.tris, func(t surfaceTri) bool {
-			if t.n.Y <= .1 || t.min.Y > feet+.05 || t.max.Y < feet-hoverReach {
+			if t.n.Y <= .1 || t.min.Y > feet+deep || t.max.Y < feet-hoverReach {
 				return false
 			}
 			y, ok := t.heightAt(c.X, c.Z)
-			return ok && y <= feet+.05 && y >= feet-hoverReach
+			return ok && y <= feet+deep && y >= feet-hoverReach
 		})
 	})
 }
