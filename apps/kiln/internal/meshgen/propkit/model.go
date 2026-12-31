@@ -243,8 +243,16 @@ func ParseColor(s string) (Vec, error) {
 	if err != nil || len(h) != 6 {
 		return Vec{}, clikit.Usagef("a colour is #rrggbb, got %q", s)
 	}
-	return Vec{linear(float64(v>>16&255) / 255), linear(float64(v>>8&255) / 255), linear(float64(v&255) / 255)}, nil
+	return Vec{linearByte[v>>16&255], linearByte[v>>8&255], linearByte[v&255]}, nil
 }
+
+// linearByte is linear for every byte, since the painters ask for a colour again and again.
+var linearByte = func() (t [256]float64) {
+	for i := range t {
+		t[i] = linear(float64(i) / 255)
+	}
+	return t
+}()
 
 // RGB is ParseColor for a colour written in the source or already checked.
 func RGB(s string) Vec {

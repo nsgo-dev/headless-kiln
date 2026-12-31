@@ -2,6 +2,7 @@ package clitests14
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// TestMaskColorsAreOptIn holds the generators that can bake a wind, cloth-pin or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks, trees, shrubs and grass to never writing it. A finished tree has the shade of its crown in COLOR_0, which is a colour and no mask, so the plain one stands for it.
+// TestMaskColorsAreOptIn holds the generators that can bake a wind, cloth-pin or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks, trees, shrubs and grass to never writing one. A finished tree has the shade of its crown in COLOR_0, which is a colour and no mask: a plain tree stands for it among the generators, and in a landscape only its leaves may have it.
 func TestMaskColorsAreOptIn(t *testing.T) {
 	colored := func(t *testing.T, path string) bool {
 		t.Helper()
@@ -32,6 +33,34 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 			}
 		}
 		return false
+	}
+	// masked reports the first COLOR_0 of a model that is not the shade of a crown: a grey that turns a little warmer, on alpha-tested leaves. Wind weights have three channels that go their own ways and are on the bark too.
+	masked := func(t *testing.T, path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range g.Meshes {
+			for _, p := range m.Primitives {
+				if len(p.Colors0) == 0 {
+					continue
+				}
+				if p.Material < 0 || g.Materials[p.Material].AlphaMode != gltf.AlphaMask {
+					return m.Name + " has a COLOR_0 and is not a crown of leaves"
+				}
+				for _, c := range p.Colors0 {
+					if c.X < 0.8*c.Y-0.01 || c.X > c.Y+0.01 || c.Z < 0.73*c.Y-0.01 || c.Z > c.Y+0.01 {
+						return fmt.Sprintf("%s has the COLOR_0 %v, which is no shade", m.Name, c)
+					}
+				}
+			}
+		}
+		return ""
 	}
 	run := func(t *testing.T, args ...string) {
 		t.Helper()
@@ -70,10 +99,11 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 	for _, tc := range []struct {
 		args     string
 		prefixes []string
+		trees    []string
 	}{
-		{"gen kit biome -out-dir DIR", []string{"rock_", "tree_", "grass_"}},
-		{"gen kit island -o DIR/isle.glb -scene DIR/isle.scene.yaml", []string{"isle_rock_", "isle_tree_", "isle_grass_"}},
-		{"ecosystem TERRAIN -out-dir DIR", []string{"rock", "canopy", "shrub", "grass"}},
+		{"gen kit biome -out-dir DIR", []string{"rock_", "grass_"}, []string{"tree_"}},
+		{"gen kit island -o DIR/isle.glb -scene DIR/isle.scene.yaml", []string{"isle_rock_", "isle_grass_"}, []string{"isle_tree_"}},
+		{"ecosystem TERRAIN -out-dir DIR", []string{"rock", "grass"}, []string{"canopy", "shrub"}},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
 			dir := t.TempDir()
@@ -82,7 +112,7 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 				args[i] = strings.NewReplacer("DIR", dir, "TERRAIN", terrain).Replace(a)
 			}
 			run(t, args...)
-			for _, prefix := range tc.prefixes {
+			for i, prefix := range append(tc.prefixes, tc.trees...) {
 				files, err := filepath.Glob(filepath.Join(dir, prefix+"*.glb"))
 				if err != nil {
 					t.Fatal(err)
@@ -91,8 +121,11 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 					t.Errorf("no %s*.glb is written", prefix)
 				}
 				for _, f := range files {
-					if colored(t, f) {
+					if i < len(tc.prefixes) && colored(t, f) {
 						t.Errorf("%s has a COLOR_0", filepath.Base(f))
+					}
+					if bad := masked(t, f); bad != "" {
+						t.Errorf("%s: %s", filepath.Base(f), bad)
 					}
 				}
 			}

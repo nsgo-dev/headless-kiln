@@ -10,17 +10,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/scenebiome"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -121,6 +121,8 @@ type EcosystemInstance struct {
 	SlopeDeg     float64    `json:"slopeDeg"`
 	CanopyShade  float64    `json:"canopyShade"`
 	CanopyRadius float64    `json:"canopyRadius,omitempty"`
+
+	turn [3]float64 // the rotation as the angles of an object of a scene
 }
 
 // EcosystemLayerManifest groups all placed instances and draw-call stats for one ecological layer.
@@ -185,43 +187,56 @@ type EcosystemResult struct {
 	SceneDoc     *sceneformat.SceneDoc
 	SceneYAML    []byte
 	Assets       []EcosystemAsset
+	Terrain      *sceneclothedit1.Scene // the terrain with a painted ground, nil where the given one has an image of its own
+	Extras       []EcosystemAsset       // what surrounds the instances: small plants, water, the land and woods around the terrain
+	Sky          []byte                 // EcosystemSkyFile
 	Instances    []EcosystemInstance
 }
 
 type ecosystemPresetConfig struct {
 	moodPreset     string
-	moodOpts       scenelighting.MoodOptions
 	canopySpec     scenevfx.TreeSpec
-	canopyRadius   float64 // base canopy shade radius at scale 1.0
-	trunkClearance float64 // base trunk exclusion radius at scale 1.0
-	shrubSpec      BushSpec
-	shrubShadeBias float64 // 0..1 affinity for canopy edge / shade zones
-	rockSpec       sceneperf.RockSpec
+	canopyRadius   float64              // base canopy shade radius at scale 1.0
+	trunkClearance float64              // base trunk exclusion radius at scale 1.0
+	shrubSpec      BushSpec             // the shrub, unless one of the next two is set
+	shrubTree      scenevfx.TreeSpec    // a shrub made as a small tree with leaves
+	shrubPlant     landscape.PlantStyle // a shrub made of plant cards
+	shrubShadeBias float64              // 0..1 affinity for canopy edge / shade zones
+	rock           landscape.RockStyle
 	rockFootprint  float64 // base boulder exclusion footprint radius for grass at scale 1.0
-	grassSpec      scenevfx.GrassSpec
+	grass          landscape.PlantStyle
 	canopyRule     scenescatter.ScatterLayerRule
 	shrubRule      scenescatter.ScatterLayerRule
 	rockRule       scenescatter.ScatterLayerRule
 	grassRule      scenescatter.ScatterLayerRule
+	cover, stones  int // small plants and pebbles of a terrain of 64 m
+	woods          int // trees beyond it
+}
+
+const ecosystemPalm = "palm"
+
+func ecosystemRock(kind string, size float64, color string, lichen, moss float64) landscape.RockStyle {
+	r := landscape.RockStyle{Kind: kind, Size: size, Color: color, Coats: []scenelook.Coat{{Name: "lichen", Amount: lichen}}}
+	if moss > 0 {
+		r.Coats = append(r.Coats, scenelook.Coat{Name: "moss", Amount: moss})
+	}
+	return r
 }
 
 func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
-	flatTrue := true
-	strataHigh := 0.72
-
 	switch preset {
 	case EcosystemPresetAlpineMeadow:
 		return ecosystemPresetConfig{
 			moodPreset:     "snow",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 1.05, Fog: 0.65},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetPine, Height: 7.8, LeafColor: "#264d2b"},
+			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetPine, Height: 9, LeafColor: "#36542f"},
 			canopyRadius:   3.2,
 			trunkClearance: 1.15,
-			shrubSpec:      BushSpec{Type: BushTypeShrub, Season: BushSeasonSummer, Width: 1.25, Height: 0.95},
+			shrubTree:      scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.2, LeafColor: "#6f8a40"},
 			shrubShadeBias: 0.65,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#7c8085"},
+			rock:           ecosystemRock("boulder", 1.25, "#7f8184", 0.4, 0.35),
 			rockFootprint:  1.35,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFlower, Height: 0.46, Color: "#4c7d34", FlowerColor: "#e6c844"},
+			grass:          landscape.PlantStyle{Kind: "flower", Color: "#5f8038", Bloom: "#e9c93f"},
+			cover:          12000, stones: 1200, woods: 900,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 0.9, MinSpacing: 4.8, MinNormH: 0.05, MaxNormH: 0.72,
 				MinSlopeDeg: 0, MaxSlopeDeg: 26, WaterClearance: 0.25,
@@ -247,15 +262,15 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	case EcosystemPresetAridScrub:
 		return ecosystemPresetConfig{
 			moodPreset:     "desert",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 1.05, Fog: 0.75},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetDead, Height: 4.6, BarkColor: "#8c7456"},
+			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetDead, Height: 4.6, BarkColor: "#9a8468"},
 			canopyRadius:   2.6,
 			trunkClearance: 1.05,
-			shrubSpec:      BushSpec{Type: BushTypeDesertCactus, Season: BushSeasonSummer, Width: 1.1, Height: 1.8},
+			shrubSpec:      BushSpec{Type: BushTypeDesertCactus, Season: BushSeasonAutumn, Width: 1.1, Height: 1.8},
 			shrubShadeBias: 0.50,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, Strata: &strataHigh, FlatBottom: &flatTrue, Color: "#b58656"},
+			rock:           ecosystemRock("slab", 1.4, "#c08a5e", 0, 0),
 			rockFootprint:  1.45,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetWheat, Height: 0.58, Color: "#bda052"},
+			grass:          landscape.PlantStyle{Kind: "wheat", Color: "#b39c58", Bloom: "#d9bf82"},
+			cover:          4500, stones: 1500, woods: 0,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 0.5, MinSpacing: 6.5, MinNormH: 0.04, MaxNormH: 0.85,
 				MinSlopeDeg: 0, MaxSlopeDeg: 24, WaterClearance: 0.20,
@@ -281,15 +296,15 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	case EcosystemPresetSwampMarsh:
 		return ecosystemPresetConfig{
 			moodPreset:     "forest",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 0.85, Fog: 1.35},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetOak, Height: 6.8, BarkColor: "#4a3e32", LeafColor: "#325228"},
+			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetOak, Height: 9, BarkColor: "#51463a", LeafColor: "#4a6a33"},
 			canopyRadius:   3.8,
 			trunkClearance: 1.30,
-			shrubSpec:      BushSpec{Type: BushTypeFernCluster, Season: BushSeasonSummer, Width: 1.35, Height: 0.85},
+			shrubPlant:     landscape.PlantStyle{Kind: "fern", Color: "#46712f"},
 			shrubShadeBias: 0.85,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#596152"},
+			rock:           ecosystemRock("boulder", 1.1, "#5d6056", 0.3, 1.1),
 			rockFootprint:  1.25,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Height: 0.56, Color: "#2f5e28"},
+			grass:          landscape.PlantStyle{Kind: "reed", Color: "#6d7a38"},
+			cover:          11000, stones: 0, woods: 2000,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 1.2, MinSpacing: 4.5, MinNormH: 0.02, MaxNormH: 0.90,
 				MinSlopeDeg: 0, MaxSlopeDeg: 25, WaterClearance: 0.15,
@@ -315,15 +330,15 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	case EcosystemPresetBorealTaiga:
 		return ecosystemPresetConfig{
 			moodPreset:     "snow",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 0.95, Fog: 0.90},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetPine, Height: 9.2, BarkColor: "#4a3527", LeafColor: "#214228"},
+			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetPine, Height: 10.5, BarkColor: "#5a4535", LeafColor: "#304f2f"},
 			canopyRadius:   3.0,
 			trunkClearance: 1.10,
-			shrubSpec:      BushSpec{Type: BushTypeBerryBush, Season: BushSeasonAutumn, Width: 1.3, Height: 1.0},
+			shrubTree:      scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.2, LeafColor: "#8a6a35"},
 			shrubShadeBias: 0.75,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, Color: "#666b70"},
+			rock:           ecosystemRock("cliff", 1.3, "#6f7275", 0.4, 0.5),
 			rockFootprint:  1.40,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetMoss, Height: 0.20, Color: "#3d632a"},
+			grass:          landscape.PlantStyle{Kind: "moss", Color: "#56702c"},
+			cover:          9000, stones: 800, woods: 2600,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 1.5, MinSpacing: 4.0, MinNormH: 0.04, MaxNormH: 0.86,
 				MinSlopeDeg: 0, MaxSlopeDeg: 28, WaterClearance: 0.22,
@@ -349,15 +364,15 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	case EcosystemPresetTropicalJungle:
 		return ecosystemPresetConfig{
 			moodPreset:     "forest",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 1.10, Fog: 1.05},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetOak, Height: 8.8, BarkColor: "#54402f", LeafColor: "#286624"},
+			canopySpec:     scenevfx.TreeSpec{Preset: ecosystemPalm, Height: 9.5, LeafColor: "#4b7230"},
 			canopyRadius:   4.4,
 			trunkClearance: 1.35,
-			shrubSpec:      BushSpec{Type: BushTypeFernCluster, Season: BushSeasonSpring, Width: 1.5, Height: 1.05},
+			shrubTree:      scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 2, LeafColor: "#3f6f2d"},
 			shrubShadeBias: 0.90,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#5e6456"},
+			rock:           ecosystemRock("boulder", 1.25, "#6d6a5c", 0.3, 0.9),
 			rockFootprint:  1.30,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Height: 0.65, Color: "#2b7028"},
+			grass:          landscape.PlantStyle{Kind: "fern", Color: "#3f6f2d"},
+			cover:          13000, stones: 300, woods: 2400,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 1.6, MinSpacing: 4.2, MinNormH: 0.02, MaxNormH: 0.88,
 				MinSlopeDeg: 0, MaxSlopeDeg: 28, WaterClearance: 0.18,
@@ -383,15 +398,15 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	default: // EcosystemPresetTemperateForest
 		return ecosystemPresetConfig{
 			moodPreset:     "forest",
-			moodOpts:       scenelighting.MoodOptions{Intensity: 1.0, Fog: 0.80},
-			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetOak, Height: 7.4, BarkColor: "#5c4330", LeafColor: "#3c6e2c"},
+			canopySpec:     scenevfx.TreeSpec{Preset: scenevfx.TreePresetOak, Height: 9, LeafColor: "#4c7034"},
 			canopyRadius:   3.6,
 			trunkClearance: 1.25,
-			shrubSpec:      BushSpec{Type: BushTypeBerryBush, Season: BushSeasonSummer, Width: 1.4, Height: 1.1},
+			shrubTree:      scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.4, LeafColor: "#5f8a3c"},
 			shrubShadeBias: 0.80,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#75736c"},
+			rock:           ecosystemRock("boulder", 1.25, "#7f7a6e", 0.35, 0.6),
 			rockFootprint:  1.35,
-			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetTuft, Height: 0.45, Color: "#4a7d2e"},
+			grass:          landscape.PlantStyle{Kind: "tuft", Color: "#5f8436"},
+			cover:          12000, stones: 500, woods: 2200,
 			canopyRule: scenescatter.ScatterLayerRule{
 				Per100M2: 1.3, MinSpacing: 4.5, MinNormH: 0.04, MaxNormH: 0.84,
 				MinSlopeDeg: 0, MaxSlopeDeg: 28, WaterClearance: 0.20,
@@ -786,83 +801,11 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 		return nil, err
 	}
 
-	// 1. Generate the four deterministic prototype GLB-ready assets.
-	canopySpec := cfg.canopySpec
-	canopySpec.Seed = norm.Seed + 101
-	canopyScene, canopyStats, err := scenevfx.BuildTree(canopySpec)
+	assets, err := ecosystemModels(cfg, norm.Seed)
 	if err != nil {
-		return nil, fmt.Errorf("ecosystem: build canopy.glb: %w", err)
+		return nil, fmt.Errorf("ecosystem: %w", err)
 	}
-
-	shrubSpec := cfg.shrubSpec
-	shrubSpec.Seed = norm.Seed + 202
-	shrubScene, shrubStats, err := BuildBush(shrubSpec)
-	if err != nil {
-		return nil, fmt.Errorf("ecosystem: build shrub.glb: %w", err)
-	}
-
-	rockSpec := cfg.rockSpec
-	rockSpec.Seed = norm.Seed + 303
-	rockSpec.Subdiv = sceneperf.DefaultRockSubdiv
-	rockScene, rockStats, err := sceneperf.BuildRock(rockSpec)
-	if err != nil {
-		return nil, fmt.Errorf("ecosystem: build rock.glb: %w", err)
-	}
-
-	grassSpec := cfg.grassSpec
-	grassSpec.Seed = norm.Seed + 404
-	grassScene, grassStats, err := scenevfx.BuildGrass(grassSpec)
-	if err != nil {
-		return nil, fmt.Errorf("ecosystem: build grass.glb: %w", err)
-	}
-
-	countParts := func(sc *sceneclothedit1.Scene) int {
-		n := 0
-		if sc != nil && sc.Built != nil {
-			for _, d := range sc.Built.Drawables {
-				n += len(d.Parts)
-			}
-		}
-		if n == 0 {
-			return 1
-		}
-		return n
-	}
-
-	assets := []EcosystemAsset{
-		{
-			Name:      "canopy.glb",
-			Layer:     EcosystemLayerCanopy,
-			Scene:     canopyScene,
-			Vertices:  canopyStats.BarkVertices + canopyStats.LeafVertices,
-			Triangles: canopyStats.BarkTriangles + canopyStats.LeafTriangles,
-			Parts:     countParts(canopyScene),
-		},
-		{
-			Name:      "shrub.glb",
-			Layer:     EcosystemLayerShrub,
-			Scene:     shrubScene,
-			Vertices:  shrubStats.Vertices,
-			Triangles: shrubStats.Triangles,
-			Parts:     countParts(shrubScene),
-		},
-		{
-			Name:      "rock.glb",
-			Layer:     EcosystemLayerRock,
-			Scene:     rockScene,
-			Vertices:  rockStats.Vertices,
-			Triangles: rockStats.Triangles,
-			Parts:     countParts(rockScene),
-		},
-		{
-			Name:      "grass.glb",
-			Layer:     EcosystemLayerGrass,
-			Scene:     grassScene,
-			Vertices:  grassStats.Vertices,
-			Triangles: grassStats.Triangles,
-			Parts:     countParts(grassScene),
-		},
-	}
+	land := newEcosystemLand(norm, sampler)
 
 	// 2. Allocate layer budgets within MaxInstances and run 4-layer ecological competition.
 	canopyT, shrubT, rockT, grassT := computeEcosystemTargets(sampler.eligibleArea, norm.Density, norm.MaxInstances, cfg)
@@ -883,13 +826,31 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 	}
 
 	makeInstance := func(id, layer, proto string, pos, normal [3]float64, slopeDeg, normalAlign, scale, shade, canopyRadius float64) EcosystemInstance {
-		q := scenescatter.AlignUpQuat(normal, normalAlign)
 		yaw := rng.Float64() * 2.0 * math.Pi
-		q = scenecore3.QuatMul(q, scenescatter.QuatFromAxisAngle([3]float64{0, 1, 0}, yaw))
+		// Trees stand upright, rocks lie in the ground and plants lean with it.
+		up := landscape.Tip(propkit.Vec(normal), normalAlign, 90)
+		switch layer {
+		case EcosystemLayerRock:
+			rest := landscape.SetRock(land.height, cfg.rock.Kind, cfg.rock.Size*scale, pos[0], pos[2], yaw)
+			pos, up = [3]float64(rest.Position), rest.Up
+			pos[1] -= rest.Clear
+			land.style.Land.Set(pos[0]-land.cx, pos[2]-land.cz, cfg.rock.Size*scale)
+		case EcosystemLayerCanopy:
+			rest := landscape.SetTree(land.height, landscape.Foot(cfg.canopySpec.Preset, cfg.canopySpec.Height)*scale, pos[0], pos[2], yaw)
+			pos, up = [3]float64(rest.Position), rest.Up
+			land.style.Land.Shade(pos[0]-land.cx, pos[2]-land.cz, canopyRadius*1.1)
+		case EcosystemLayerShrub:
+			pos[1] -= 0.04
+		}
+		if norm.HasWaterLevel {
+			pos[1] = max(pos[1], norm.WaterLevel+1e-3)
+		}
+		q := scenecore3.QuatMul(scenescatter.AlignUpQuat([3]float64(up), 1), scenescatter.QuatFromAxisAngle([3]float64{0, 1, 0}, yaw))
 		q = instancerCanonicalQuat(scenescatter.QuatNormalize(q))
 		eulerDeg := scenescatter.QuatToEulerYXZDeg(q)
 		const degToRad = math.Pi / 180.0
 		rs := scenescatter.Round6(scale)
+		tx, ty, tz := landscape.Euler(up, yaw)
 		return EcosystemInstance{
 			ID:           id,
 			Layer:        layer,
@@ -902,6 +863,7 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 			SlopeDeg:     scenescatter.Round6(slopeDeg),
 			CanopyShade:  scenescatter.Round6(shade),
 			CanopyRadius: scenescatter.Round6(canopyRadius),
+			turn:         [3]float64{tx, ty, tz},
 		}
 	}
 
@@ -1246,12 +1208,22 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 		return nil, fmt.Errorf("ecosystem: encode manifest: %w", err)
 	}
 
-	// 4. Assemble and validate NSGo Game version-4 scene YAML with biome-matched lighting.
-	doc, vistaDist := buildEcosystemSceneDoc(norm, sampler, allInstances)
-	if _, err := scenelighting.ApplyMood(doc, cfg.moodPreset, scenebiome.VistaMood(cfg.moodOpts, vistaDist)); err != nil {
-		return nil, fmt.Errorf("ecosystem: apply mood %q: %w", cfg.moodPreset, err)
+	// 4. Paint the ground now that it is known what stands on it, and put the scene together.
+	painted, err := land.painted(terrain)
+	if err != nil {
+		return nil, fmt.Errorf("ecosystem: %w", err)
 	}
-	if err := sceneformat.Validate(doc); err != nil {
+	cameras, dist := land.cameras(allInstances)
+	extras, sky, err := land.surroundings(norm, cfg, assets[0].Scene)
+	if err != nil {
+		return nil, fmt.Errorf("ecosystem: %w", err)
+	}
+	titleParts := strings.Split(string(norm.Preset), "-")
+	for i, part := range titleParts {
+		titleParts[i] = strings.ToUpper(part[:1]) + part[1:]
+	}
+	doc, err := land.scene(norm, cameras, dist, allInstances, extras, strings.Join(titleParts, " ")+" Ecosystem")
+	if err != nil {
 		return nil, fmt.Errorf("ecosystem: validate scene: %w", err)
 	}
 	sceneYAML, err := sceneformat.Encode(doc)
@@ -1265,128 +1237,9 @@ func BuildEcosystem(terrain *sceneclothedit1.Scene, opts EcosystemOptions) (*Eco
 		SceneDoc:     doc,
 		SceneYAML:    sceneYAML,
 		Assets:       assets,
+		Terrain:      painted,
+		Extras:       extras,
+		Sky:          sky,
 		Instances:    allInstances,
 	}, nil
-}
-
-// buildEcosystemSceneDoc also returns how far the vista camera stands from the point it looks at.
-func buildEcosystemSceneDoc(
-	opts EcosystemOptions,
-	sampler *ecosystemTerrainSampler,
-	instances []EcosystemInstance,
-) (*sceneformat.SceneDoc, float64) {
-	cx := 0.5 * (sampler.xMin + sampler.xMax)
-	cz := 0.5 * (sampler.zMin + sampler.zMax)
-	spanX := sampler.xMax - sampler.xMin
-	spanZ := sampler.zMax - sampler.zMin
-	diag := math.Hypot(spanX, spanZ)
-	height := math.Max(sampler.yMax-sampler.yMin, 2.0)
-
-	camX := cx + spanX*0.44
-	camZ := cz + spanZ*0.44
-	cornerY := sampler.meanElev
-	if y, _, _, ok := sampler.Sample(camX, camZ); ok {
-		cornerY = y
-	}
-	camY := math.Max(cornerY+height*0.55, sampler.yMax+height*0.25)
-	targetY := sampler.meanElev
-	if opts.HasWaterLevel && opts.WaterLevel > targetY {
-		targetY = opts.WaterLevel
-	}
-	target := [3]float64{cx, targetY, cz}
-	fov := float32(50)
-	spots := make([][3]float64, len(instances))
-	for i, inst := range instances {
-		spots[i] = inst.Position
-	}
-	corners := scenebiome.TerrainCorners(sampler.xMin, sampler.xMax, sampler.yMax, sampler.zMin, sampler.zMax)
-	vista, vistaDist := scenebiome.StepBackToFit([3]float64{camX, camY, camZ}, target, float64(fov), spots, corners)
-	camPitch, camYaw := scenebiome.LookAtEuler(vista[0], vista[1], vista[2], cx, targetY, cz)
-
-	ovX := cx - spanX*0.48
-	ovZ := cz - spanZ*0.48
-	ovY := sampler.yMax + diag*0.32
-	over, _ := scenebiome.StepBackToFit([3]float64{ovX, ovY, ovZ}, target, float64(fov), spots, corners)
-	ovPitch, ovYaw := scenebiome.LookAtEuler(over[0], over[1], over[2], cx, targetY, cz)
-
-	near := float32(0.2)
-	far := float32(math.Max(500, diag*8))
-
-	objects := make([]sceneformat.ObjectDoc, 0, len(instances)+3)
-	objects = append(objects,
-		sceneformat.ObjectDoc{
-			ID:   "vista_cam",
-			Name: "Vista Camera",
-			X:    scenebiome.RoundF32Signed(vista[0]),
-			Y:    scenebiome.RoundF32Signed(vista[1]),
-			PosZ: scenebiome.RoundF32Signed(vista[2]),
-			RotX: scenebiome.RoundF32Signed(camPitch),
-			RotY: scenebiome.RoundF32Signed(camYaw),
-			Camera: &sceneformat.Camera3DDoc{
-				FOV:     &fov,
-				Near:    &near,
-				Far:     &far,
-				Current: true,
-			},
-		},
-		sceneformat.ObjectDoc{
-			ID:   "overview_cam",
-			Name: "Overview Camera",
-			X:    scenebiome.RoundF32Signed(over[0]),
-			Y:    scenebiome.RoundF32Signed(over[1]),
-			PosZ: scenebiome.RoundF32Signed(over[2]),
-			RotX: scenebiome.RoundF32Signed(ovPitch),
-			RotY: scenebiome.RoundF32Signed(ovYaw),
-			Camera: &sceneformat.Camera3DDoc{
-				FOV:  &fov,
-				Near: &near,
-				Far:  &far,
-			},
-		},
-		sceneformat.ObjectDoc{
-			ID:     "terrain",
-			Name:   "Terrain",
-			Groups: []string{"terrain"},
-			Model:  opts.TerrainFile,
-		},
-	)
-
-	for _, inst := range instances {
-		sx := scenebiome.RoundF32Signed(inst.Scale[0])
-		sy := scenebiome.RoundF32Signed(inst.Scale[1])
-		sz := scenebiome.RoundF32Signed(inst.Scale[2])
-		objects = append(objects, sceneformat.ObjectDoc{
-			ID:     inst.ID,
-			Groups: []string{inst.Layer},
-			X:      scenebiome.RoundF32Signed(inst.Position[0]),
-			Y:      scenebiome.RoundF32Signed(inst.Position[1]),
-			PosZ:   scenebiome.RoundF32Signed(inst.Position[2]),
-			RotX:   scenebiome.RoundF32Signed(inst.Euler[0]),
-			RotY:   scenebiome.RoundF32Signed(inst.Euler[1]),
-			RotZ:   scenebiome.RoundF32Signed(inst.Euler[2]),
-			ScaleX: &sx,
-			ScaleY: &sy,
-			ScaleZ: &sz,
-			Model:  inst.Prototype,
-		})
-	}
-
-	titleParts := strings.Split(string(opts.Preset), "-")
-	for i, part := range titleParts {
-		if len(part) > 0 {
-			titleParts[i] = strings.ToUpper(part[:1]) + part[1:]
-		}
-	}
-	title := strings.Join(titleParts, " ") + " Ecosystem"
-
-	return &sceneformat.SceneDoc{
-		Version: sceneformat.CurrentVersion,
-		Name:    title,
-		Layers: []sceneformat.LayerDoc{
-			{
-				Name:    "main",
-				Objects: objects,
-			},
-		},
-	}, vistaDist
 }

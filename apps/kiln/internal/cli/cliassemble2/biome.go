@@ -55,6 +55,7 @@ func defineBiome(a *App, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&biome, "biome", string(scenebiome.DefaultBiomePreset),
 		fmt.Sprintf("biome `preset`: %s", strings.Join(scenebiome.BiomePresets(), ", ")))
+	fs.StringVar(&biome, "preset", string(scenebiome.DefaultBiomePreset), "another name for -biome")
 	fs.Float64Var(&size, "size", scenebiome.DefaultBiomeSize,
 		fmt.Sprintf("terrain extent in `metres` (%.0f-%.0f)", scenebiome.MinBiomeSize, scenebiome.MaxBiomeSize))
 	fs.Float64Var(&density, "density", scenebiome.DefaultBiomeDensity,
@@ -117,6 +118,11 @@ func defineBiome(a *App, fs *flag.FlagSet) func([]string) error {
 				Triangles: asset.Triangles,
 			})
 		}
+
+		if err := mediaexr.WriteFile(filepath.Join(outDir, scenebiome.BiomeSkyFile), built.Sky); err != nil {
+			return err
+		}
+		totalBytes += len(built.Sky)
 
 		scenePath := filepath.Join(outDir, "biome.scene.yaml")
 		if err := mediaexr.WriteFile(scenePath, built.SceneYAML); err != nil {

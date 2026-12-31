@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,7 +44,7 @@ func lavaPit(t *testing.T, dir string) liquidLevel {
 // shore is a tropical island in a sea whose bed it goes on as.
 func shore(t *testing.T, dir string) liquidLevel {
 	l := liquidLevel{path: filepath.Join(dir, "island.glb"), material: "island_ocean", wet: [2]float64{-30, -30}, land: [2]float64{0, 0}}
-	genLevel(t, l.path, "island", "-type", "tropical", "-radius", "20", "-height", "8", "-islets", "0")
+	genLevel(t, l.path, "island", "-type", "tropical", "-radius", "20", "-height", "8", "-islets", "0", "-resolution", "64")
 	sc, _, _, err := clispatial.LoadModelFile(l.path, clicore.ModelVars{})
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +311,8 @@ func TestGeneratedLiquidsAreNamed(t *testing.T) {
 		for _, l := range liquids {
 			got = append(got, l.Surface)
 		}
-		if strings.Join(got, ",") != c.want {
+		// A sea may be in more than one material.
+		if strings.Join(slices.Compact(got), ",") != c.want {
 			t.Errorf("gen %v: liquids %v, want %s", c.args, liquids, c.want)
 		}
 	}
