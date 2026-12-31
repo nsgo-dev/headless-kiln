@@ -532,7 +532,7 @@ func runBatchJob(
 		}
 	}
 	if jb.SPP > 0 {
-		o.Spp = jb.SPP
+		o.Spp, o.SppSet = jb.SPP, true
 	}
 	if jb.Bounces > 0 {
 		o.Bounces = jb.Bounces

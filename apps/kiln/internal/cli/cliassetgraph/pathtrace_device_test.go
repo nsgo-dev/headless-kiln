@@ -13,6 +13,57 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
+// TestPathtraceStudioOnGPU checks that a model file on the studio floor traces on the GPU with the samples its softboxes take there and shows what the CPU's fewer, aimed samples show, and that what the GPU cannot draw goes to the CPU with the CPU's number of samples.
+func TestPathtraceStudioOnGPU(t *testing.T) {
+	dir := t.TempDir()
+	model := filepath.Join(dir, "block.cad.yaml")
+	if err := os.WriteFile(model, []byte("version: 1\nname: block\nmaterials:\n  paint: {color: '#d8d4c8', roughness: 0.6}\nparts:\n  - {name: block, material: paint, primitive: box, size: [1, 0.7, 0.8], move: [0, 0.35, 0]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const w, h, block = 64, 48, 16
+	out := filepath.Join(dir, "r.png")
+	render := func(args ...string) climesh.RenderResult {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"render", model, "-renderer", "pathtrace", "-size", "64x48", "-json", "-o", out}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d: %s %s", args, code, stdout, stderr)
+		}
+		var doc climesh.RenderResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		return doc
+	}
+	doc := render()
+	if doc.Device != rendercore.DeviceGPU {
+		t.Skipf("no hardware GPU with ray queries path-traces: %s", doc.DeviceFallback)
+	}
+	if doc.SPP != rendercore.StudioGPUSamples || doc.DeviceFallback != "" {
+		t.Errorf("the GPU took %d samples, fallback %q; want %d and none", doc.SPP, doc.DeviceFallback, rendercore.StudioGPUSamples)
+	}
+	gpu := clitest1.ReadPNG(t, out)
+	if doc := render("-device", rendercore.DeviceCPU); doc.SPP != 64 {
+		t.Errorf("the CPU took %d samples, want 64", doc.SPP)
+	}
+	cpu := clitest1.ReadPNG(t, out)
+	for by := 0; by < h; by += block {
+		for bx := 0; bx < w; bx += block {
+			var d [3]int
+			for i := range block * block {
+				g, c := gpu.RGBAAt(bx+i%block, by+i/block), cpu.RGBAAt(bx+i%block, by+i/block)
+				d[0], d[1], d[2] = d[0]+int(g.R)-int(c.R), d[1]+int(g.G)-int(c.G), d[2]+int(g.B)-int(c.B)
+			}
+			if most := max(d[0], -d[0], d[1], -d[1], d[2], -d[2]); most > 3*block*block {
+				t.Errorf("the block at %d,%d is %.1f levels brighter on the GPU than on the CPU, or darker", bx, by, float64(most)/(block*block))
+			}
+		}
+	}
+	if doc := render("-spp", "8"); doc.SPP != 8 || doc.Device != rendercore.DeviceGPU {
+		t.Errorf("-spp 8 took %d samples on the %s", doc.SPP, doc.Device)
+	}
+	if doc := render("-caustics"); doc.SPP != 64 || doc.Device != rendercore.DeviceCPU || !strings.Contains(doc.DeviceFallback, "caustics") {
+		t.Errorf("-caustics took %d samples on the %s, fallback %q; want 64 on the cpu and the reason", doc.SPP, doc.Device, doc.DeviceFallback)
+	}
+}
+
 // TestPathtraceReportsDevice checks that a path-traced render says which device traced it: the GPU for a scene its shader can draw, and the CPU, with the reason, for glass with -transmissive-shadows, which it cannot.
 func TestPathtraceReportsDevice(t *testing.T) {
 	dir := t.TempDir()

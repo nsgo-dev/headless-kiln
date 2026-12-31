@@ -358,6 +358,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			baseName := mediaexr.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
+			m.SPP = max(m.SPP, sf.Stats.SPP)
 			mf := mediacore.ManifestFrame{GPUReadbacks: sf.Stats.GPUReadbacks, GPULightSamples: sf.Stats.GPULightSamples, SamplesTraced: sf.Stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.Track, MS: sf.Stats.Elapsed.Milliseconds()}
 			if exrPasses {
 				var auxImgs map[string]*image.RGBA

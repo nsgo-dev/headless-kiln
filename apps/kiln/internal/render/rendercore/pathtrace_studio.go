@@ -16,6 +16,23 @@ import (
 // studioFloorGlow is the share of its light a studio floor gives back to what stands on it, where it lies partly in shadow.
 const studioFloorGlow = 0.6
 
+// StudioGPUSamples is how many samples a pixel gets where the GPU traces a studio and the caller asks for no number. The GPU path tracer finds the small bright softboxes by chance alone, which takes about four times the samples of the CPU's for the same picture, and next to no time.
+const StudioGPUSamples = 256
+
+// StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray there, and is empty when the GPU can draw it.
+func StudioDeviceGap(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (string, error) {
+	if opts.Caustics != nil {
+		// The photon map would be built twice.
+		return "caustics", nil
+	}
+	opts.Width, opts.Height, opts.Samples, opts.AdaptiveError = 1, 1, 1, 0
+	img, err := lightbake.RenderCamera(b, cam, opts)
+	if err != nil {
+		return "", err
+	}
+	return img.FallbackReason, nil
+}
+
 // TraceStudio path-traces b in room, the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it. With paper, the linear colour of the floor b stands on, the lower half of the room is that floor, which shows through glass and lights b from below.
 func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, room *render3d.HDRCubemap, paper *math3d.Vec3) (*lightbake.CameraImage, *image.Alpha, error) {
 	studio := *b
@@ -25,9 +42,11 @@ func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Camera
 	}
 	env.SkyKind, env.SkyCubemap = sceneformat.SkyHDR, room
 	env.Doc.Sky = &sceneformat.SkyDoc{Kind: sceneformat.SkyHDR}
-	// The softboxes are small and bright, so rays that find them by chance alone leave speckle. The GPU path tracer cannot aim at them.
-	opts.EnvironmentSampling = opts.Hardware == nil
-	opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
+	if opts.Hardware == nil {
+		// The softboxes are small and bright, so rays that find them by chance alone leave speckle. The GPU path tracer has none of these and would leave the scene to the CPU, slowly and full of speckle.
+		opts.EnvironmentSampling = true
+		opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
+	}
 	img, err := lightbake.RenderCamera(&studio, cam, opts)
 	if err != nil {
 		return nil, nil, err
