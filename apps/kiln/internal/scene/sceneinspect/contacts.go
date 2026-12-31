@@ -538,14 +538,20 @@ func (p *placed) comesOut(o *placed, walls []*flatFace, f *flatFace, shift math3
 	})
 }
 
-// standsOver reports whether things[i], moved by shift, has something under it as close as it is now, or half a metre at most.
+// standsOver reports whether things[i], moved by shift, has a floor under its middle that is level with its feet or half a metre lower at most. A floor that only its edge is over would let it tip.
 func standsOver(things []*placed, i int, shift math3d.Vec3) bool {
-	for j, o := range things {
-		if i != j {
-			if d, _ := things[i].drop(o.solid, shift, .03); d <= hoverReach {
-				return true
-			}
+	c := things[i].box.Center().Add(shift)
+	feet := things[i].box.Min.Y + shift.Y
+	return slices.ContainsFunc(things, func(o *placed) bool {
+		if o == things[i] || o.box.Min.X > c.X || o.box.Max.X < c.X || o.box.Min.Z > c.Z || o.box.Max.Z < c.Z {
+			return false
 		}
-	}
-	return false
+		return slices.ContainsFunc(o.tris, func(t surfaceTri) bool {
+			if t.n.Y <= .1 || t.min.Y > feet+.05 || t.max.Y < feet-hoverReach {
+				return false
+			}
+			y, ok := t.heightAt(c.X, c.Z)
+			return ok && y <= feet+.05 && y >= feet-hoverReach
+		})
+	})
 }

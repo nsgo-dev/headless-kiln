@@ -5937,9 +5937,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `no-camera` | scene | error | The scene has no camera. |
 | `no-lights` | scene | warning | The scene declares no light, no `environment` section and no baked lighting. |
 | `outside-view` | scene | error | Nothing of an object is in the camera's view. |
-| `behind-camera` | scene | warning | Part of an object is behind the camera. |
+| `behind-camera` | scene | warning | An object reaches behind the camera, and the camera is in it or within 0.2 m of its surface. |
 | `too-small` | scene | warning | An object covers under 16 pixels. |
-| `camera-inside` | scene | warning | The camera is inside an object. |
+| `camera-inside` | scene | warning | The camera is inside a solid object; in the air of a room it is not. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `sunk-part` | scene | warning | A model or a group of shapes that stands in a floor; comes with `suggest`. |
 | `in-wall` | scene | warning | A model or a group of shapes that stands in or through a wall; comes with `suggest`. |

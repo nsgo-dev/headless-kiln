@@ -77,6 +77,7 @@ type Inspector struct {
 	camRef    string             // the camera as messages name it: camera "id", or cutscene camera "track"
 	frustum   math3d.Frustum
 	view      math3d.Mat4
+	surfaces  map[int]*solid    // of the drawables asked for, by index in draws
 	Ds        []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
@@ -432,7 +433,7 @@ func (in *Inspector) framing() {
 	outside := func(oi *scenescatter.ObjInfo) bool { return oi.Screen.Valid && !oi.Screen.InFrustum }
 	// A horizontal plane, such as the ground, reaching behind the camera hides nothing.
 	behind := func(oi *scenescatter.ObjInfo) bool {
-		return oi.Screen.Valid && oi.Screen.Behind && !outside(oi) && oi.Sub.Size().Y > scenescatter.FlatY
+		return oi.Screen.Valid && oi.Screen.Behind && !outside(oi) && oi.Sub.Size().Y > scenescatter.FlatY && in.byCamera(oi.SubDraws)
 	}
 	small := func(oi *scenescatter.ObjInfo) bool {
 		return oi.Screen.Valid && oi.Screen.HasBox && !oi.Screen.Behind && oi.Screen.Area < scenescatter.TooSmallPx
@@ -456,12 +457,47 @@ func (in *Inspector) framing() {
 				fmt.Sprintf("%q covers %s square pixels at %dx%d, too small to see", oi.Id, scenescatter.Num(scenecore2.R4(oi.Screen.Area)), in.o.Width, in.o.Height),
 				fmt.Sprintf("move %s closer, narrow its field of view, or render larger", camRef))
 		}
-		if !oi.Own.Empty() && scenescatter.StrictlyInside(oi.Own, in.cam.Pos) {
+		if !oi.Own.Empty() && scenescatter.StrictlyInside(oi.Own, in.cam.Pos) && in.aroundCamera(oi.Draws) {
 			in.Add(oi.Id, "", diag.Warning, diag.CodeCameraInside,
-				fmt.Sprintf("%s is inside the bounds of %q, so it may look out from within it", camRef, oi.Id),
+				fmt.Sprintf("%s is inside %q, so it looks out from within it", camRef, oi.Id),
 				fmt.Sprintf("move %s out of %q", camRef, oi.Id))
 		}
 	}
+}
+
+// cameraReach is how close, in metres, a surface must be to the camera for it to sit in or right next to it, unless its near plane is farther away than half of that.
+const cameraReach = 0.2
+
+// byCamera reports whether the camera sits in or right next to one of draws. Around an object that only reaches past the camera, such as a room or an arch, it has air on all sides. An orthographic camera has no such place: what reaches behind it is cut wherever it is.
+func (in *Inspector) byCamera(draws []int) bool {
+	if in.cam.Projection.Kind == scene3d.ProjectionOrthographic {
+		return true
+	}
+	reach := max(cameraReach, 2*in.cam.Projection.Near)
+	eye := math3d.AABB{Min: in.cam.Pos, Max: in.cam.Pos}
+	return in.aroundCamera(draws) || slices.ContainsFunc(draws, func(i int) bool {
+		return boxGap(in.draws[i].Box, eye) <= reach && in.surface(i).within(in.cam.Pos, reach)
+	})
+}
+
+// aroundCamera reports whether the camera is inside the solid one of draws bounds: in the air of a room modelled with its walls it is not.
+func (in *Inspector) aroundCamera(draws []int) bool {
+	return slices.ContainsFunc(draws, func(i int) bool {
+		return scenescatter.StrictlyInside(in.draws[i].Box, in.cam.Pos) && in.surface(i).tree().Inside(wide(in.cam.Pos))
+	})
+}
+
+// surface returns the surface of drawable i at the current pose, gathering it once.
+func (in *Inspector) surface(i int) *solid {
+	if in.surfaces == nil {
+		in.surfaces = map[int]*solid{}
+	}
+	s := in.surfaces[i]
+	if s == nil {
+		s = newSolid([]*scenemodel.Drawable{in.draws[i].D})
+		in.surfaces[i] = s
+	}
+	return s
 }
 
 // islandSets groups the drawables into islands by union-find over the touching relation (see IslandGap), and returns each island's drawable indices, islands ordered by their first drawable, and which are grounded.

@@ -7,7 +7,7 @@ environment:
 layers:
   - name: main
     objects:
-      - {id: product, model: radio_t.glb, scaleX: 4.6, scaleY: 4.6, scaleZ: 4.6}
+      - {id: product, model: radio_t.glb, y: 0.285, scaleX: 4.6, scaleY: 4.6, scaleZ: 4.6}
       - {id: backdrop, model: backdrop.glb}
       - {id: key, x: -1.6, y: 2.2, posZ: 1.6, rotX: -0.77, rotY: -0.785, light: {kind: area, size: [1.6, 1.6], color: '#fff1e2', intensity: 24, shadows: true}}
       - {id: fill, x: 2.4, y: 1.2, posZ: 1.4, rotX: -0.3, rotY: 1.05, light: {kind: area, size: [1.6, 1.6], color: '#dce8ff', intensity: 6}}
