@@ -2,6 +2,7 @@ package sceneclothedit2
 
 import (
 	"math"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -31,9 +32,10 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 			s.Bone[b1] += wi * w1
 			continue
 		}
-		b := f.Prims[i].Bone
-		if s.Mirrored[i] && f.Prims[i].MirrorBone >= 0 {
-			b = f.Prims[i].MirrorBone
+		cp := &f.Prims[i]
+		b := cp.Bone
+		if cp.MirrorBone >= 0 && (s.Mirrored[i] || cutsAcross(cp, [3]float64{x, y, z})) {
+			b = cp.MirrorBone
 		}
 		if b < 0 {
 			unbound += wi
@@ -57,6 +59,12 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 	}
 	scale := 1 / top[0]
 	return idx, render3d.NormalizeSkinWeights(math3d.Vec4{X: float32(top[0] * scale), Y: float32(top[1] * scale), Z: float32(top[2] * scale), W: float32(top[3] * scale)})
+}
+
+// cutsAcross reports whether p lies on the far side of the mirror plane from a mirrored cut. Its reflection is the one that belongs there, yet a cut wide enough to reach over the plane, such as the box that flattens both soles, is as near as its reflection and would give one foot's sole to the other.
+func cutsAcross(cp *scenesculpt.CompiledPrim, p [3]float64) bool {
+	axis := strings.Index("xyz", cp.MirrorAxis)
+	return cp.MirrorAxis != "" && axis >= 0 && cp.Tube == nil && (cp.Op == "subtract" || cp.Op == "intersect") && p[axis]*cp.Pos[axis] < 0
 }
 
 // envelopeWeights writes into env (one entry per bone, with dists as scratch of the same length) the envelope weights of point p in sculpt space, summing to 1 over the four strongest bones. Each bone weighs (h + envelopeFloor) / d², with d the distance to the bone's head-tail segment and h the cubic Hermite falloff (1-t)²(1+2t) of t = d over four skin blend radii (0 beyond them), so the weights stay local within the radius, fall back to inverse-square distance beyond every radius, and change continuously everywhere: unlike NSGo Game's computeEnvelopeWeights (pkg/scenemodel/envelope_skin.go), which normalises the Hermite term alone and switches to inverse-square only when no bone is in range, a vertex leaving the one bone in range does not jump from that bone's full weight to the inverse-square split. Ties keep the lower bone index; a degenerate case falls to the nearest bone.

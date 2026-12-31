@@ -117,6 +117,7 @@ type AssemblyAutoRig struct {
 	Voxels    int                   `yaml:"voxels,omitempty"`
 	Orient    string                `yaml:"orient,omitempty"`
 	Landmarks map[string][3]float64 `yaml:"landmarks,omitempty"`
+	Rigid     string                `yaml:"rigid,omitempty"`
 }
 
 // problems lists what is wrong with the rig settings, each beginning with the key it is about.
@@ -134,6 +135,9 @@ func (r *AssemblyAutoRig) problems() []string {
 	}
 	if r.Orient != "" && r.Orient != "world" && r.Orient != "bone" {
 		out = append(out, fmt.Sprintf("orient must be world or bone, got %q", r.Orient))
+	}
+	if r.Rigid != "" && !slices.Contains(autorig.RigidModes, r.Rigid) {
+		out = append(out, fmt.Sprintf("rigid must be %s, got %q", strings.Join(autorig.RigidModes, ", "), r.Rigid))
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.Landmarks)) {
 		if names != nil && !slices.Contains(names, name) {
@@ -618,7 +622,7 @@ func AutoRigAssemblyPart(sc *sceneclothedit1.Scene, spec AssemblyPart, file stri
 	if root == "" {
 		return nil, fmt.Errorf("assembly part %q: autoRig: the part has no object to join the joints to", spec.ID)
 	}
-	rep, err := AutoRig(sc, root, sceneautorig.AutoRigOptions{Template: r.Template, Up: r.Up, Front: r.Front, Resolution: r.Voxels, Landmarks: r.Landmarks, OrientBone: r.Orient == "bone"})
+	rep, err := AutoRig(sc, root, sceneautorig.AutoRigOptions{Template: r.Template, Up: r.Up, Front: r.Front, Resolution: r.Voxels, Landmarks: r.Landmarks, OrientBone: r.Orient == "bone", Rigid: r.Rigid})
 	if err != nil {
 		return nil, fmt.Errorf("assembly part %q: autoRig: %w; set the landmarks the fit could not find under autoRig.landmarks", spec.ID, err)
 	}

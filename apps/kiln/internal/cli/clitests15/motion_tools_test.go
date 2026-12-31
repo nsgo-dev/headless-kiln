@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 )
 
 // motionJSON runs kiln with args and -json and decodes its document into v.
@@ -322,8 +323,25 @@ func TestQuadrupedHipsMirror(t *testing.T) {
 	var ignore map[string]any
 	motionJSON(t, &ignore, "gen", "mesh", "creature", "-type", "quadruped", "-o", at("beast.glb"))
 	rig, rep := clitest4.RigModel(t, dir, at("beast.glb"), "-template", "quadruped")
-	if len(rep.Diagnostics) != 0 {
+	// The beast is built of solids that each move with one bone, so a bone inside the next one's solid, such as a shoulder blade, holds no vertex.
+	if slices.ContainsFunc(rep.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity != diag.Info }) {
 		t.Errorf("rig reports %+v", rep.Diagnostics)
+	}
+	// Its knees and ankles turn about the middle of the balls between the solids, or the shin would part from the foot.
+	for _, b := range rep.Bones {
+		if !strings.HasSuffix(b.Name, "LowerLeg") && !strings.HasSuffix(b.Name, "Foot") {
+			continue
+		}
+		if !slices.ContainsFunc(rep.Pieces, func(p sceneautorig.AutoRigPiece) bool {
+			for a := range 3 {
+				if math.Abs(p.Max[a]-p.Min[a]-p.Max[1]+p.Min[1]) > 0.004 || math.Abs((p.Min[a]+p.Max[a])/2-b.Head[a]) > 0.004 {
+					return false
+				}
+			}
+			return true
+		}) {
+			t.Errorf("%s turns about %v, where no ball of the beast is", b.Name, b.Head)
+		}
 	}
 	motionJSON(t, &ignore, "clip", "quadruped", rig, "-gait", "trot", "-o", at("trot.glb"))
 	trot := motionStats(t, at("trot.glb"))["trot"]

@@ -18,7 +18,7 @@ import (
 var RigcheckCommand = &cliassemble2.Command{
 	Name:    "rigcheck",
 	Args:    "<model" + clicore.ModelArgExts + ">",
-	Summary: "Audit game-engine rig/skinning integrity; kiln meshskinfix repairs the skin weights it finds broken",
+	Summary: "Audit a rig's integrity and how it bends: turn every joint through its normal range, report each piece's bones and stretch, and fail solid pieces that bend and limbs that drag another along; kiln meshskinfix repairs the skin weights it finds broken",
 	Define:  defineRigCheck,
 }
 
@@ -121,6 +121,10 @@ func rigcheckFix(path string, rep *animbvh.RigCheckReport) string {
 		case "out_of_range_joint", "non_finite_weight", "negative_weight", "zero_weight_vertex", "unnormalized_weight", "duplicate_joint_slot":
 			fix = "kiln meshskinfix " + path + " -o <fixed.glb>"
 			rep.Issues[i].Fix = fix
+		case "solid_piece_bends":
+			rep.Issues[i].Fix = "kiln rig <the unskinned model>, which binds each solid piece to one bone, or -bind <piece>=<Bone> to move one"
+		case "crossed_limb_weight":
+			rep.Issues[i].Fix = "kiln rig <the unskinned model>, or build the sculpt again: both part limbs that only lie close together"
 		}
 	}
 	return fix
@@ -152,6 +156,22 @@ func printRigCheckReport(a *cliassemble2.App, inPath, fix string, rep animbvh.Ri
 		fmt.Fprintf(a.Stdout, "humanoid: %d/%d core bones (%s, confidence %.2f)\n",
 			rep.HumanoidCoverage.CoreMapped, rep.HumanoidCoverage.CoreTotal,
 			rep.HumanoidCoverage.DetectedConvention, rep.HumanoidCoverage.Confidence)
+	}
+	for _, iss := range rep.Issues {
+		if iss.Fix != "" && iss.Fix != fix {
+			fmt.Fprintf(a.Stdout, "%s: %s\n", iss.Code, iss.Fix)
+		}
+	}
+	if rep.PieceCount > 0 {
+		what := "piece(s)"
+		if rep.Jointed {
+			what = "separate solid pieces"
+		}
+		how := "all rigid on one bone"
+		if bending := rep.PieceCount - rep.RigidPieces; bending > 0 {
+			how = fmt.Sprintf("%d rigid on one bone, %d bending: 99%% of the edges of each that bends stretch no more than %.0f%% as each joint turns through its normal range", rep.RigidPieces, bending, 100*rep.MaxStretch)
+		}
+		fmt.Fprintf(a.Stdout, "bend: %d %s, %s (-json lists the pieces)\n", rep.PieceCount, what, how)
 	}
 	if fix != "" {
 		fmt.Fprintf(a.Stdout, "repair the skin weights with %s\n", fix)

@@ -108,6 +108,9 @@ primitives:
 	if f, ok := rig.Field("orient"); ok {
 		f.Type = formspec.Enum("world", "bone")
 	}
+	if f, ok := rig.Field("rigid"); ok {
+		f.Type = formspec.Enum(autorig.RigidModes...)
+	}
 	scenemarina.InternalAssemblyFormat = &formspec.Format{
 		Name:  "assembly",
 		Title: "kiln assembly: *.assembly.yaml, sculpt, CAD and model parts with procedural PBR materials merged into one .glb; build with kiln assemble <file> -o out.glb [-scene out.scene.yaml]",

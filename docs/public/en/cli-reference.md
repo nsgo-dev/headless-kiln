@@ -2999,6 +2999,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bind piece=Bone` |  | give a piece wholly to one bone, piece=Bone: the piece by its number, as the output lists them, or every piece of a node or material by its name; repeatable |
 | `-body` |  | replace a humanoid's body with the parts design's template body once rigged: a quad ring loft with the full VRM humanoid skeleton below the face (UpperChest, fifteen finger bones a hand and the toes), its skin a flat colour; the model's skin it replaces goes, its clothing stays as shells weighted to the body near it, and the body's faces under the clothing go. The model needs the toon parts kiln mesh -toon names |
 | `-body-back file` |  | with -body, fit the body's visible skin to the concept's back view, image file, too; -body-front and -body-back go together |
 | `-body-front file` |  | with -body, fit the body's visible skin to the concept's front view, image file, as the model stands in it |
@@ -3033,6 +3034,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3m
 | `-outfit-fit mode` |  | with -outfit, mode mesh fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours |
 | `-preview file` |  | also render the skin weights to PNG file: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows |
 | `-remap file` |  | remap the skeleton and deterministically fold vertex skin weights onto a compact target hierarchy described by a YAML file (see kiln spec rigremap), preserving separate primitives, materials and facial morph targets |
+| `-rigid rule` | `auto` | rule for a figure built of separate solid pieces, such as a mannequin or a robot: auto takes it for one where most shoulders, elbows, hips and knees are cut, and then binds each piece wholly to one bone, blends only a piece that runs across several joints, and moves the joints to the joint balls' centres; on treats any model so; off blends every piece |
 | `-segments N` | `8` | with -template serpent, the spine bones N from the neck to the tail's base (3-32) |
 | `-size N\|WxH` | `480x480` | -preview size N\|WxH |
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
@@ -5192,7 +5194,7 @@ kiln perf [flags] <scene.yaml|asset.glb|chunks.json>
 
 ## kiln rigcheck
 
-Audit game-engine rig/skinning integrity; kiln meshskinfix repairs the skin weights it finds broken.
+Audit a rig's integrity and how it bends: turn every joint through its normal range, report each piece's bones and stretch, and fail solid pieces that bend and limbs that drag another along; kiln meshskinfix repairs the skin weights it finds broken.
 
 ```sh
 kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>

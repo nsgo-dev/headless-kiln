@@ -81,6 +81,14 @@ type RigCheckReport struct {
 	UnusedBones         []string             `json:"unusedBones,omitempty"`
 	Issues              []RigCheckIssue      `json:"issues"`
 	HumanoidCoverage    *RigHumanoidCoverage `json:"humanoidCoverage,omitempty"`
+	// Jointed reports a figure built of separate solid pieces, which must move without bending.
+	Jointed bool `json:"jointed,omitempty"`
+	// Pieces are the connected solids of the skinned meshes, PieceCount of them, and MaxStretch the most an edge of one stretches as a joint turns through its normal range.
+	PieceCount int             `json:"pieceCount"`
+	MaxStretch float64         `json:"maxStretch"`
+	Pieces     []RigCheckPiece `json:"pieces,omitempty"`
+	// RigidPieces is how many of them follow one bone alone and so do not stretch.
+	RigidPieces int `json:"-"`
 }
 
 // Raw glTF JSON structures used to inspect even malformed or cyclic rigs safely.
@@ -111,6 +119,8 @@ type rigchkMesh struct {
 
 type rigchkPrimitive struct {
 	Attributes map[string]int `json:"attributes"`
+	Indices    *int           `json:"indices"`
+	Mode       *int           `json:"mode"`
 }
 
 type rigchkSkin struct {
@@ -540,6 +550,8 @@ func rigchkAnalyze(parsed *rigchkParsed, rawData []byte, opts RigCheckOptions) R
 			addIssue(RigCheckInfo, "unused_bones", fmt.Sprintf("%d joint(s) have zero vertex skin weight across all meshes", len(unused)), len(unused))
 		}
 	}
+
+	rigchkPieces(parsed, &rep, addIssue)
 
 	// Humanoid readiness detection.
 	if rep.Joints > 0 {

@@ -118,7 +118,7 @@ func outNameFor(c *cliassemble2.Command, f *flag.Flag) string {
 	return ""
 }
 
-// TestRigDiagnosticsNameTheModel rigs a mannequin whose skin weights bleed: every diagnostic names the model given, not the scene kiln writes around it for the time of the run.
+// TestRigDiagnosticsNameTheModel rigs a mannequin of separate pieces, whose collar bones carry no vertex: every diagnostic names the model given, not the scene kiln writes around it for the time of the run.
 func TestRigDiagnosticsNameTheModel(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "mannequin", "-o", "mann.glb"); code != clicore.ExitOK {
@@ -130,14 +130,14 @@ func TestRigDiagnosticsNameTheModel(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("rig: exit %d, %s", code, stderr)
 	}
-	bleed := false
+	skin := false
 	for _, d := range doc.Diagnostics {
-		bleed = bleed || d.Code == diag.CodeSkinWeightBleed
+		skin = skin || d.Code == diag.CodeSkinJointUnweighted
 		if d.File != "mann.glb" || d.Line != 0 {
 			t.Errorf("%s names %s:%d, want mann.glb", d.Code, d.File, d.Line)
 		}
 	}
-	if !bleed {
-		t.Errorf("no warning of the skin check, which named the wrapper: %+v", doc.Diagnostics)
+	if !skin {
+		t.Errorf("no note of the skin check, which named the wrapper: %+v", doc.Diagnostics)
 	}
 }

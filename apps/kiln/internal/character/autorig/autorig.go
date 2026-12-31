@@ -4,6 +4,7 @@ package autorig
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -40,6 +41,18 @@ type Options struct {
 	Skin []bool
 	// LandmarksOnly stops once the landmarks and bones are placed, leaving Result.Influences and Chains empty, for a caller that needs to know where the body is but not how to skin it.
 	LandmarksOnly bool
+	// Rigid is the rule for a figure built of separate solid pieces, one of RigidModes; empty means RigidAuto. In a jointed figure every piece moves rigidly with one bone, except one that runs across several joints, which blends among those bones alone.
+	Rigid string
+	// Bind gives pieces of the mesh wholly to a bone, whatever Rigid says.
+	Bind []Binding
+}
+
+// Binding gives a piece of the mesh wholly to a bone.
+type Binding struct {
+	// Piece numbers the piece as Result.Pieces does, from 0; -1 takes every piece most of whose vertices are of From up to but not including To instead.
+	Piece    int
+	From, To int
+	Bone     string
 }
 
 // LandmarkNames are the landmarks Humanoid reports, in report order: the crotch and armpits it measures first, then the joints, .L and .R the character's own left and right.
@@ -219,6 +232,12 @@ type Result struct {
 	Chains []Chain
 	// Props are the rigid parts the hands hold, each bound wholly to its hand.
 	Props []Prop
+	// Jointed reports a figure built of separate solid pieces, bound piece by piece (see Options.Rigid).
+	Jointed bool
+	// Pieces are the mesh's connected solids, in the order of their first triangles, for a jointed figure and for Options.Bind; Piece.Bones is nil for one with weights of its own.
+	Pieces []Piece
+	// PartedVertices counts the vertices that lost the share of a limb they only lie close to.
+	PartedVertices int
 }
 
 // Humanoid fits HumanoidBones to m and weights every vertex of m to them.
@@ -290,6 +309,13 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			return nil, fmt.Errorf("autorig: unknown %s landmark %q (want one of %s)", template, name, strings.Join(names, ", "))
 		}
 	}
+	rigid := o.Rigid
+	if rigid == "" {
+		rigid = RigidAuto
+	}
+	if !slices.Contains(RigidModes, rigid) {
+		return nil, fmt.Errorf("autorig: unknown rigid mode %q (want one of %s)", rigid, strings.Join(RigidModes, ", "))
+	}
 	res := o.Resolution
 	if res == 0 {
 		res = DefaultResolution
@@ -297,12 +323,22 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	if res < MinResolution || res > MaxResolution {
 		return nil, fmt.Errorf("autorig: resolution %d is outside %d to %d", res, MinResolution, MaxResolution)
 	}
+	var pm *pieceMesh
+	var fromPieces map[string][3]float64
+	if !o.LandmarksOnly {
+		pm = splitPieces(m)
+		if template == TemplateHumanoid && rigid != RigidOff {
+			fromPieces = pieceLandmarks(pm, m, res)
+		}
+	}
 	g, open := newGridAlong(m, res, slices.Contains(CreatureTemplates, template))
 	f, err := newFitter(g, res, o.Landmarks)
 	if err != nil {
 		return nil, err
 	}
 	var fit fitted
+	// fitErr is why the fit failed, when the figure's pieces may still place its joints.
+	var fitErr error
 	// held is each vertex held by the left (1) or right (2) hand, nil when they hold nothing; cut is what of the solid they hold.
 	var held []int8
 	var cut []bool
@@ -332,7 +368,13 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		fit = fitted{lm: c.lm, warnings: c.warnings, regions: c.regions(), height: c.span(), owners: c.owners}
 	default:
 		if err := f.fit(); err != nil {
-			return nil, err
+			if fromPieces == nil {
+				return nil, err
+			}
+			fitErr = err
+			// The cross-sections do not show this figure's limbs, but its pieces do.
+			fit = fitted{lm: f.lm, regions: make([]int8, len(g.solid)), height: f.height()}
+			break
 		}
 		if held, cut = f.props(m); held != nil {
 			// Fit again without what the hands hold, which drew the arms' paths, and so the hands, out along it.
@@ -357,25 +399,78 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			out.SolidVoxels++
 		}
 	}
-	for _, name := range names {
-		out.Landmarks = append(out.Landmarks, fit.lm[name])
-	}
 	index := map[string]int{}
 	owners := make([]int8, len(bones))
 	for i, hb := range bones {
-		b := Bone{Name: hb.Name, Parent: -1, Head: fit.lm[hb.Head].Pos, Tail: fit.lm[hb.Tail].Pos}
-		if hb.Parent != "" {
-			b.Parent = index[hb.Parent]
-		}
-		if length(sub(b.Tail, b.Head)) < 1e-6 {
-			return nil, fmt.Errorf("autorig: bone %s has its tail at its head (landmarks %s and %s coincide); move one with a landmark override", hb.Name, hb.Head, hb.Tail)
-		}
 		index[hb.Name] = i
 		owners[i] = hb.region
 		if r, ok := fit.owners[hb.Name]; ok {
 			owners[i] = r
 		}
-		out.Bones = append(out.Bones, b)
+	}
+	// skeleton places the bones at the landmarks as they are now.
+	skeleton := func() ([]Bone, error) {
+		var out []Bone
+		for _, hb := range bones {
+			b := Bone{Name: hb.Name, Parent: -1, Head: fit.lm[hb.Head].Pos, Tail: fit.lm[hb.Tail].Pos}
+			if hb.Parent != "" {
+				b.Parent = index[hb.Parent]
+			}
+			if length(sub(b.Tail, b.Head)) < 1e-6 {
+				return nil, fmt.Errorf("autorig: bone %s has its tail at its head (landmarks %s and %s coincide); move one with a landmark override", hb.Name, hb.Head, hb.Tail)
+			}
+			out = append(out, b)
+		}
+		return out, nil
+	}
+	var fig *jointed
+	if fromPieces != nil {
+		// Where the pieces show a whole jointed figure, its joints are theirs.
+		saw := maps.Clone(fit.lm)
+		for name, p := range fromPieces {
+			if at, ok := o.Landmarks[name]; ok {
+				fit.lm[name] = Landmark{Name: name, Pos: at, Source: Override}
+			} else {
+				fit.lm[name] = Landmark{Name: name, Pos: p, Source: Detected}
+			}
+		}
+		sk, err := skeleton()
+		if err == nil && (matchPieces(pm, sk).cut || rigid == RigidOn) {
+			out.Warnings = slices.DeleteFunc(out.Warnings, func(w Warning) bool { return w.Kind == Estimated })
+			held = nil
+		} else {
+			fit.lm = saw
+			if fitErr != nil {
+				return nil, fitErr
+			}
+		}
+	}
+	if out.Bones, err = skeleton(); err != nil {
+		return nil, err
+	}
+	if pm != nil && rigid != RigidOff && len(pm.pieces) > 1 && (pm.parted() || rigid == RigidOn) {
+		if fig = matchPieces(pm, out.Bones); fig.cut || rigid == RigidOn {
+			// The balls at a jointed figure's joints say where those are better than the fit does.
+			moved := false
+			for b, at := range fig.snap() {
+				if name := bones[b].Head; o.Landmarks[name] != at && fit.lm[name].Source != Override {
+					fit.lm[name] = Landmark{Name: name, Pos: at, Source: Detected}
+					moved = true
+				}
+			}
+			if moved {
+				if out.Bones, err = skeleton(); err != nil {
+					return nil, err
+				}
+				fig = matchPieces(pm, out.Bones)
+			}
+			out.Jointed = true
+		} else {
+			fig = nil
+		}
+	}
+	for _, name := range names {
+		out.Landmarks = append(out.Landmarks, fit.lm[name])
 	}
 	if o.LandmarksOnly {
 		return out, nil
@@ -390,12 +485,29 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			}
 		}
 	}
-	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, pinned)
-	if template == TemplateHumanoid {
+	if fig != nil {
+		out.Influences = make([]Influence, len(m.Positions))
+		for v := range out.Influences {
+			out.Influences[v].Weights[0] = 1
+		}
+	} else {
+		out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, pinned)
+	}
+	if template == TemplateHumanoid && fig == nil {
 		smoothShoulders(g, m, out.Bones, out.Influences)
 		rigidFeet(g, m, out.Bones, out.Influences)
 	}
-	if c := fit.clothing; c != nil {
+	if fig != nil {
+		fig.bind()
+		fig.weigh(out.Influences, func(v int32) bool { return pinned != nil && pinned[v] >= 0 })
+	}
+	var solid func(v int) bool
+	if fig != nil {
+		// A piece on one bone stays solid, whatever lies close to it.
+		solid = func(v int) bool { return pm.of[v] >= 0 && len(pm.pieces[pm.of[v]].Bones) == 1 }
+	}
+	out.PartedVertices = partLimbs(pm, fit.height, out.Bones, out.Influences, solid)
+	if c := fit.clothing; c != nil && (fig == nil || len(o.Chains) > 0) {
 		chainBones, chains := c.chainBones(out.Bones)
 		base := len(out.Bones)
 		out.Bones = append(out.Bones, chainBones...)
@@ -403,7 +515,56 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
 	}
 	out.Props = pin(m, pinned, out.Influences)
+	if err := bindPieces(pm, o.Bind, index, out.Influences); err != nil {
+		return nil, err
+	}
+	if fig != nil {
+		pm.carryLoose(out.Influences)
+	}
+	if fig != nil || len(o.Bind) > 0 {
+		out.Pieces = pm.pieces
+	}
 	return out, nil
+}
+
+// bindPieces gives the pieces the bindings name wholly to their bones.
+func bindPieces(pm *pieceMesh, bind []Binding, index map[string]int, infl []Influence) error {
+	for _, bd := range bind {
+		b, ok := index[bd.Bone]
+		if !ok {
+			return fmt.Errorf("autorig: no bone %q to bind a piece to", bd.Bone)
+		}
+		if bd.Piece >= len(pm.pieces) {
+			return fmt.Errorf("autorig: no piece %d to bind to %s: the mesh has %d", bd.Piece+1, bd.Bone, len(pm.pieces))
+		}
+		found := false
+		for i := range pm.pieces {
+			p := &pm.pieces[i]
+			if bd.Piece >= 0 && i != bd.Piece {
+				continue
+			}
+			if bd.Piece < 0 {
+				in := 0
+				for _, v := range p.Vertices {
+					if int(v) >= bd.From && int(v) < bd.To {
+						in++
+					}
+				}
+				if 2*in <= len(p.Vertices) {
+					continue
+				}
+			}
+			found = true
+			p.Bones = []int{b}
+			for _, v := range p.Vertices {
+				infl[v] = Influence{Joints: [4]uint16{uint16(b)}, Weights: [4]float32{1}}
+			}
+		}
+		if !found {
+			return fmt.Errorf("autorig: no piece of the mesh to bind to %s", bd.Bone)
+		}
+	}
+	return nil
 }
 
 // ankleBand is half the height, as a share of the ankle's height over the soles, over which rigidFeet hands a leg's skin from the foot to the shin.
