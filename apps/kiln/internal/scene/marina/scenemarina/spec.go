@@ -7,8 +7,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
 )
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
@@ -39,11 +39,11 @@ var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos/capsule a/tub
 }}
 
 var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.", Fields: []formspec.Field{
-	formspec.Key("name", formspec.Enum(scenesurface.CoatNames()...)),
+	formspec.Key("name", formspec.Enum(scenelook.CoatNames()...)),
 	formspec.Key("color", formspec.Str()).Note("needed without name"),
 	formspec.Key("roughness", formspec.Num()),
 	formspec.Key("metallic", formspec.Num()),
-	formspec.Key("where", formspec.Enum(scenesurface.Masks...)).Note("low, high: of detail"),
+	formspec.Key("where", formspec.Enum(scenelook.Masks...)).Note("low, high: of detail"),
 	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
 }}
 
@@ -73,7 +73,7 @@ var SculptNotes = map[string]formspec.Note{
 
 	"SculptMaterial":                {Doc: "Unset keys: the file's."},
 	"SculptMaterial.name":           {Required: true},
-	"SculptMaterial.surface":        {Enum: scenesurface.Names(), Doc: "baked colour, roughness and relief; one word is enough"},
+	"SculptMaterial.surface":        {Enum: scenelook.Names(), Doc: "baked colour, roughness and relief; one word is enough"},
 	"SculptMaterial.surfaceScale":   {Default: "1", Doc: "times the automatic size"},
 	"SculptMaterial.surfaceRelief":  {Default: "1"},
 	"SculptMaterial.variation":      {Doc: "0..1, tint per primitive"},

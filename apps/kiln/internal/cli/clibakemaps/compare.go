@@ -1,7 +1,6 @@
 package clibakemaps
 
 import (
-	"context"
 	"cmp"
 	"errors"
 	"flag"
@@ -596,12 +595,11 @@ func LoadSculptModelVars(path string, vars scenecore3.Vars) (CompareModel, []dia
 	}
 	field, err := sceneclothedit2.CompileSculpt(parsed, 0)
 	if err != nil {
-		return nil, sceneclothedit2.SculptErrorDiagnostics(context.Background(), path, raw, parsed, 0, err), nil
+		return nil, []diag.Diagnostic{scenesculpt.SculptDiagnostic(path, raw, err)}, nil
 	}
 	ds = append(ds, sceneclothedit2.SculptThinDiagnostics(path, raw, field)...)
 	ds = append(ds, sceneclothedit2.SculptColorBlendDiagnostics(path, raw, field)...)
 	ds = append(ds, sceneclothedit2.SculptGroupDiagnostics(path, raw, field)...)
-	ds = append(ds, sceneclothedit2.SculptNoteDiagnostics(path, raw, field)...)
 	return &SculptModel{Doc: parsed, field: field, Data: raw}, ds, nil
 }
 

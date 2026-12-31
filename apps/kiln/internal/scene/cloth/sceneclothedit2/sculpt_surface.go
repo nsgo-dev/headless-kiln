@@ -4,8 +4,8 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -147,7 +147,7 @@ func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		in := scenesurface.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel}
+		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
 )
@@ -49,7 +49,7 @@ type surfaceKeys struct {
 }
 
 // compileSurface reads the surface keys of a material, whose keys are at field, or returns nil without any. A material with coats alone wears them over its plain colour.
-func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*scenesurface.Look, error) {
+func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*scenelook.Look, error) {
 	name := strings.TrimSpace(k.name)
 	if name == "" && len(k.coats) == 0 {
 		for _, kv := range []struct {
@@ -57,17 +57,17 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 			v   *float64
 		}{{"surfaceScale", k.scale}, {"surfaceRelief", k.relief}, {"variation", k.variation}} {
 			if kv.v != nil {
-				return nil, SculptFieldErrFix(field(kv.key), "add surface: one of "+strings.Join(scenesurface.Names(), ", "), "%s changes a surface, and the material has none", kv.key)
+				return nil, SculptFieldErrFix(field(kv.key), "add surface: one of "+strings.Join(scenelook.Names(), ", "), "%s changes a surface, and the material has none", kv.key)
 			}
 		}
 		return nil, nil
 	}
-	kind := scenesurface.Named(name)
+	kind := scenelook.Named(name)
 	if name == "" {
-		kind = scenesurface.Named(scenesurface.Plain)
+		kind = scenelook.Named(scenelook.Plain)
 	}
 	if kind == nil {
-		return nil, SculptFieldErrFix(field("surface"), "use one of "+strings.Join(scenesurface.Names(), ", "), "unknown surface %q", k.name)
+		return nil, SculptFieldErrFix(field("surface"), "use one of "+strings.Join(scenelook.Names(), ", "), "unknown surface %q", k.name)
 	}
 	vals := []float64{1, 1, kind.Vary}
 	for i, kv := range []struct {
@@ -90,25 +90,25 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 		}
 		vals[i] = *kv.v
 	}
-	coats := make([]scenesurface.Coat, 0, len(k.coats))
+	coats := make([]scenelook.Coat, 0, len(k.coats))
 	for i := range k.coats {
 		c := &k.coats[i]
 		at := func(key string) string { return loaderr.Join(loaderr.Join(field("coats"), i), key) }
-		out := scenesurface.Coat{Name: strings.ToLower(strings.TrimSpace(c.Name)), On: strings.ToLower(strings.TrimSpace(c.Where)), Amount: 0.5}
-		if out.Name != "" && !scenesurface.KnownCoat(out.Name) {
-			return nil, SculptFieldErrFix(at("name"), "use one of "+strings.Join(scenesurface.CoatNames(), ", ")+", or drop name and give the coat a color", "unknown coat %q", c.Name)
+		out := scenelook.Coat{Name: strings.ToLower(strings.TrimSpace(c.Name)), On: strings.ToLower(strings.TrimSpace(c.Where)), Amount: 0.5}
+		if out.Name != "" && !scenelook.KnownCoat(out.Name) {
+			return nil, SculptFieldErrFix(at("name"), "use one of "+strings.Join(scenelook.CoatNames(), ", ")+", or drop name and give the coat a color", "unknown coat %q", c.Name)
 		}
 		if strings.TrimSpace(c.Color) != "" {
 			v, err := ParseSculptColor(at("color"), c.Color)
 			if err != nil {
 				return nil, err
 			}
-			out.Color, out.HasColor = scenesurface.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
+			out.Color, out.HasColor = scenelook.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
 		} else if out.Name == "" {
-			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenesurface.CoatNames(), ", ")+") or a color", "a coat needs a name or a color")
+			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenelook.CoatNames(), ", ")+") or a color", "a coat needs a name or a color")
 		}
-		if out.On != "" && !slices.Contains(scenesurface.Masks, out.On) {
-			return nil, SculptFieldErrFix(at("where"), "use one of "+strings.Join(scenesurface.Masks, ", "), "unknown place %q", c.Where)
+		if out.On != "" && !slices.Contains(scenelook.Masks, out.On) {
+			return nil, SculptFieldErrFix(at("where"), "use one of "+strings.Join(scenelook.Masks, ", "), "unknown place %q", c.Where)
 		}
 		for _, kv := range []struct {
 			key string
@@ -127,7 +127,7 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 		}
 		coats = append(coats, out)
 	}
-	look := scenesurface.NewLook(kind, vals[1], vals[2], coats, seed)
+	look := scenelook.NewLook(kind, vals[1], vals[2], coats, seed)
 	look.Times = vals[0]
 	return look, nil
 }
@@ -135,7 +135,7 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 // wear gives the material the surface its keys name and, for the values it leaves out, the surface's own; hasColor to hasDarken say which it sets itself.
 func (s *SculptSurface) wear(field func(key string) string, k surfaceKeys, seed int64, hasColor, hasRough, hasMetal, hasDarken bool) error {
 	var err error
-	if s.Look, err = compileSurface(field, k, seed); err != nil || s.Look == nil || s.Look.Kind.Name == scenesurface.Plain {
+	if s.Look, err = compileSurface(field, k, seed); err != nil || s.Look == nil || s.Look.Kind.Name == scenelook.Plain {
 		return err
 	}
 	kind := s.Look.Kind

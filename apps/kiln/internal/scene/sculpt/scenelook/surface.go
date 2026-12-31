@@ -1,5 +1,5 @@
-// Package scenesurface holds the named surfaces of a sculpt's materials: what stone, bark, hide or horn looks like at a point of a solid, in colour, roughness and relief drawn from one pattern, so the three always agree. A surface is evaluated in object space per texel of the maps kiln sculpt bakes; it knows nothing of sculpts, meshes or textures.
-package scenesurface
+// Package scenelook holds the named surfaces of a sculpt's materials: what stone, bark, hide or horn looks like at a point of a solid, in colour, roughness and relief drawn from one pattern, so the three always agree. A surface is evaluated in object space per texel of the maps kiln sculpt bakes; it knows nothing of sculpts, meshes or textures.
+package scenelook
 
 import (
 	"math"

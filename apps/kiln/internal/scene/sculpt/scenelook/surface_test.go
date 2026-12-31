@@ -1,4 +1,4 @@
-package scenesurface
+package scenelook
 
 import (
 	"math"
