@@ -21,11 +21,11 @@ import (
 // writeUnreadyGLB writes two boxes with no UVs and two identical materials, one box mirrored and scaled: a model the game-readiness checks of kiln check -budget fail and -fix repairs.
 func writeUnreadyGLB(t *testing.T, path string) {
 	t.Helper()
-	writeTwoBoxes(t, path, func(*scene3d.Node, *scenemodel.Material) {})
+	writeTwoBoxes(t, path, func(_, _ *scene3d.Node, _ *scenemodel.Material) {})
 }
 
-// writeTwoBoxes writes the boxes of writeUnreadyGLB after change has moved the second one or painted it.
-func writeTwoBoxes(t *testing.T, path string, change func(node *scene3d.Node, mat *scenemodel.Material)) {
+// writeTwoBoxes writes the boxes of writeUnreadyGLB after change has moved them or painted the second one.
+func writeTwoBoxes(t *testing.T, path string, change func(first, second *scene3d.Node, mat *scenemodel.Material)) {
 	t.Helper()
 	positions := []math3d.Vec3{
 		{X: -0.5, Y: 0, Z: 0.5},
@@ -71,7 +71,7 @@ func writeTwoBoxes(t *testing.T, path string, change func(node *scene3d.Node, ma
 	}
 	mat2 := mat1
 	mat2.Name = "Paint_B"
-	change(n2, &mat2)
+	change(n1, n2, &mat2)
 
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -148,9 +148,10 @@ func TestCheckBudgetGameReadyAndFix(t *testing.T) {
 func TestCheckFixSeparates(t *testing.T) {
 	dir := t.TempDir()
 	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
-	writeTwoBoxes(t, in, func(node *scene3d.Node, mat *scenemodel.Material) {
-		node.SetPosition(math3d.Vec3{X: .5, Y: 1.5})
-		node.SetScale(math3d.Vec3{X: .5, Y: .5, Z: .5})
+	writeTwoBoxes(t, in, func(first, second *scene3d.Node, mat *scenemodel.Material) {
+		first.SetScale(math3d.Vec3{X: 2, Y: 2, Z: 2})
+		second.SetPosition(math3d.Vec3{X: .5, Y: 1.5})
+		second.SetScale(math3d.Vec3{X: .5, Y: .5, Z: .5})
 		mat.BaseColor.X = 1
 	})
 	overlaps := func(args ...string) (n int, res cliassemble3.CheckResult) {
