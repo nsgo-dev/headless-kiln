@@ -42,7 +42,7 @@ func viewLines(m *features.Mesh, bvh *cadcore.TriBVH, b basis, pxPerUnit float64
 	eps := max(1e-6*m.Diag, 1e-12)
 	lines := lineSet{tol: eps}
 	for _, e := range m.Edges {
-		if !drawnEdge(m, e, b) {
+		if !drawnEdge(m, e, b) || inFace(m, bvh, e) {
 			continue
 		}
 		pa, pb := m.Pos[e.A], m.Pos[e.B]
@@ -82,6 +82,56 @@ func drawnEdge(m *features.Mesh, e features.Edge, b basis) bool {
 	f0 := m.Normal[e.Tris[0]].Dot(b.toward) > 1e-9
 	f1 := m.Normal[e.Tris[1]].Dot(b.toward) > 1e-9
 	return f0 != f1
+}
+
+// inFace reports whether the surface goes on smoothly across e, an edge of one triangle, beside a sliver or of a fold: where a boolean leaves a corner in the middle of another triangle's edge, the two sides of a flat face do not share their edges, or a sliver whose normal means nothing fills the crack; and a bevel may fold a narrow triangle of a flat face back over its neighbours.
+func inFace(m *features.Mesh, bvh *cadcore.TriBVH, e features.Edge) bool {
+	if len(e.Tris) > 2 {
+		return false
+	}
+	if len(e.Tris) == 2 && m.Normal[e.Tris[0]].Dot(m.Normal[e.Tris[1]]) < -0.9999 {
+		return goesOn(m, bvh, e, e.Tris[0], 0) || goesOn(m, bvh, e, e.Tris[1], 0)
+	}
+	ti, narrow := -1, 0.0
+	for _, i := range e.Tris {
+		if h := height(m, i); h < 1e-4*m.Diag {
+			narrow = max(narrow, h)
+		} else if ti >= 0 {
+			return false
+		} else {
+			ti = i
+		}
+	}
+	return ti < 0 || goesOn(m, bvh, e, ti, narrow)
+}
+
+// goesOn reports whether another triangle carries the surface of triangle ti on beyond its edge e, across a crack narrow wide.
+func goesOn(m *features.Mesh, bvh *cadcore.TriBVH, e features.Edge, ti int, narrow float64) bool {
+	t, nrm := m.Tris[ti], m.Normal[ti]
+	a, b := m.Pos[e.A], m.Pos[e.B]
+	inner := m.Pos[t[0]+t[1]+t[2]-e.A-e.B].Sub(a)
+	out := b.Sub(a).Cross(nrm).Norm()
+	if out.Dot(inner) > 0 {
+		out = out.Neg()
+	}
+	step := max(1e-5*m.Diag, 2*narrow)
+	for _, at := range []float64{0.5, 0.2, 0.8} {
+		p := a.Lerp(b, at).Add(out.Scale(step)).Add(nrm.Scale(step))
+		if hit := bvh.Raycast(p, nrm.Neg(), 0, 2*step); hit.Hit && hit.TriIndex != ti && m.Normal[hit.TriIndex].Dot(nrm) > math.Cos(featureEdgeRad) {
+			return true
+		}
+	}
+	return false
+}
+
+// height is that of triangle ti over its longest side.
+func height(m *features.Mesh, ti int) float64 {
+	t := m.Tris[ti]
+	longest := 0.0
+	for k := range 3 {
+		longest = max(longest, m.Pos[t[k]].Sub(m.Pos[t[(k+1)%3]]).Len())
+	}
+	return 2 * m.Area[ti] / longest
 }
 
 // occluded reports whether a ray from p toward the viewer hits a triangle other than the ones the edge belongs to.

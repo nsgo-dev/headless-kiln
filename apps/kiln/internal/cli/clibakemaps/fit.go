@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Limits of kiln fit.
@@ -287,7 +288,17 @@ type CadFitEval struct {
 	Doc     *cadcore.Doc
 	Params  []cadcompile.CADParam `json:"-" yaml:"-" xml:"-"`
 	Targets []FitTarget
-	evals   int
+	// Stand sets the part on the reference's ground at every step, however high its own origin is.
+	Stand bool
+	evals int
+}
+
+// view is rv, lowered to the foot of a part that is to stand on the ground.
+func (e *CadFitEval) view(rv ReferenceView, b math3d.AABB) ReferenceView {
+	if e.Stand {
+		return LowerViews([]ReferenceView{rv}, float64(b.Min.Y))[0]
+	}
+	return rv
 }
 
 func (e *CadFitEval) EvalCount() int { return e.evals }
@@ -308,7 +319,7 @@ func (e *CadFitEval) Eval(values []float64) FitScore {
 	s := FitScore{Views: make([]float64, len(e.Targets)), Ok: true}
 	b := asm.AABB()
 	for i, t := range e.Targets {
-		cam, err := t.Rv.Camera(t.W, t.H, t.f, t.Mpp, t.anchor, b)
+		cam, err := e.view(t.Rv, b).Camera(t.W, t.H, t.f, t.Mpp, t.anchor, b)
 		if err != nil {
 			return FitScore{Total: math.Inf(1)}
 		}
@@ -332,7 +343,7 @@ func (e *CadFitEval) FullIoU(values []float64) ([]float64, error) {
 	out := make([]float64, len(e.Targets))
 	for i, t := range e.Targets {
 		w, h := t.Rv.Rect.Dx(), t.Rv.Rect.Dy()
-		cam, err := t.Rv.FullCamera(m.Bounds())
+		cam, err := e.view(t.Rv, m.Bounds()).FullCamera(m.Bounds())
 		if err != nil {
 			return nil, err
 		}

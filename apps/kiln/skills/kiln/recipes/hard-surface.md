@@ -32,7 +32,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **Furniture**: one box per board so the grain follows each, a tiny bevel on all. One leg in its final place as a template, then `mirror: x`, `mirror: z`, `mirror: [x, z]`. A wood piece broader than 0.42 m turns its whole material into planks: give it a material of its own.
 - **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read the sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints `dimensions`: the overall sizes, each bore as `4X Ø3.4 THRU` and its position.
 - **Machined faces, a painted casting with bare metal, a rubber lining**: a `material` on the tool of a `subtract` colours every face it cuts: `{material: bare_steel, primitive: cylinder, axis: z, radius: bore / 2, height: 60}`. `-auto` makes metal look worn; for a clean face, after `texture`: `kiln matswap x_t.glb -slot bare_steel -library brushed-steel -o x_t.glb`.
-- **CAD file and drawing**: `kiln cad part.cad.yaml -o part.step` keeps holes and round bosses exact; `kiln draw part.cad.yaml -iso -o part.svg` dimensions the overall sizes, bores and hole places. It calls a counterbore `THRU` and leaves out radii, wall and rib thickness: say so when you hand it over, do not redraw it by hand.
+- **CAD file and drawing**: `kiln cad part.cad.yaml -o part.step` keeps holes and round bosses exact; `kiln draw part.cad.yaml -iso -o part.svg` dimensions the overall sizes, bores with their counterbores and countersinks, hole places and pitches, steps and radii; look at it with `-o part.png`. Wall and rib thickness are left out: say so when you hand it over, do not redraw it by hand.
 - **A label, screen or printed picture**: `kiln decal x_t.glb -texture label.png -pos 0,.15,.3 -dir 0,0,-1 -size .2,.1 -o x_t.glb` lays it once on the face that `-dir` meets. As the texture of a material it would repeat.
 - **Copies** come from `pattern` (`{kind: points, points: [[0, 0, 0], [40, 0, 0]]}` for free places); `mirror` moves a part, it does not copy it.
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
@@ -52,6 +52,6 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - `cad-bevel-clamped` to a tiny width, edges look sharp: the profile already has `fillet` arcs, whose short edges limit the bevel. Draw the profile with sharp corners and round everything with one `{op: bevel, width: 3, segments: 4}`. Never `clamp: false`; it folds the faces.
 - `cad-non-manifold` on a bevel after booleans: use `segments: 1` there, or bevel first and cut after.
 - Flicker where faces meet: overlap parts by 0.5 to 2 mm instead of making them flush.
-- A hollow `revolve` (lampshade, cup, tube) comes out solid when its profile starts and ends off the axis: begin and end at radius 0 (inner wall down, rim, outer wall up), as in the lamp, or repeat the first point at the end.
+- A `revolve` whose profile starts and ends off the axis closes onto itself, hollow like a lampshade or a tube; for a solid one begin and end at radius 0.
 
 Stop when both pictures pass the list above, usually after two or three rounds. A final picture with soft shadows: `kiln skill present`.

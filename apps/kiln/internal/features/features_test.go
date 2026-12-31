@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -30,6 +31,54 @@ func holedPlate(t *testing.T) *cadcore.PolyMesh {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// TestSlotArcs reads the half-round ends of a slot and the corner radii of a plate, and leaves them out of the cylinders.
+func TestSlotArcs(t *testing.T) {
+	var outline []cadcore.Vec2
+	for q, c := range []cadcore.Vec2{{X: 34, Y: 19}, {X: -34, Y: 19}, {X: -34, Y: -19}, {X: 34, Y: -19}} {
+		for i := range 9 {
+			sin, cos := math.Sincos(math.Pi / 2 * (float64(q) + float64(i)/8))
+			outline = append(outline, cadcore.Vec2{X: c.X + 6*cos, Y: c.Y + 6*sin})
+		}
+	}
+	var slot []cadcore.Vec2
+	for _, end := range []float64{1, -1} {
+		for i := range 17 {
+			sin, cos := math.Sincos(math.Pi * (float64(i)/16 - 0.5))
+			slot = append(slot, cadcore.Vec2{X: end * (15 + 5*cos), Y: end * 5 * sin})
+		}
+	}
+	slices.Reverse(slot)
+	m, err := cadcore.Extrude2D(outline, [][]cadcore.Vec2{slot}, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Analyze("mm", []Input{{Name: "plate", Tris: m.Triangles()}}).Parts[0]
+	if len(p.Cylinders) != 0 {
+		t.Errorf("cylinders %+v, want none", p.Cylinders)
+	}
+	got := map[string]int{}
+	for _, a := range p.Arcs {
+		got[a.Kind]++
+		want := 6.0
+		if a.Kind == Bore {
+			want = 5
+		}
+		if math.Abs(a.Radius-want) > 0.02 || a.Depth != 8 {
+			t.Errorf("arc %+v, want radius %v and depth 8", a, want)
+		}
+		var d float64
+		for k := range 3 {
+			d += (a.Middle[k] - a.Center[k]) * (a.Middle[k] - a.Center[k])
+		}
+		if math.Abs(math.Sqrt(d)-want) > 0.05 {
+			t.Errorf("the middle of %+v is %v from its axis, want %v", a, math.Sqrt(d), want)
+		}
+	}
+	if got[Boss] != 4 || got[Bore] != 2 {
+		t.Errorf("arcs %v, want 4 corners and 2 slot ends", got)
+	}
 }
 
 func TestPlateWithFourHoles(t *testing.T) {

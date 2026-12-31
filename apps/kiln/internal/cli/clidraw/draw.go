@@ -27,7 +27,7 @@ import (
 var DrawCommand = &cliassemble2.Command{
 	Name:    "draw",
 	Args:    "<file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model" + clicore.ModelArgExts + ">",
-	Summary: "Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block",
+	Summary: "Write a dimensioned SVG or PNG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall, step and hole pitch dimensions, callouts of bores, counterbores, countersinks, bosses and radii, and a title block",
 	Define:  defineDraw,
 }
 
@@ -45,7 +45,7 @@ func defineDraw(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out, units, name, isolateStr, hideStr string
 		iso, asJSON                           bool
 	)
-	fs.StringVar(&out, "o", "", "output SVG `file` (default out/<name>.svg)")
+	fs.StringVar(&out, "o", "", "output .svg or .png `file` (default out/<name>.svg)")
 	fs.BoolVar(&iso, "iso", false, "add an isometric view, visible edges only")
 	fs.StringVar(&units, "units", "", "drawing `units`: mm, cm, in or m (default: a CAD file's declared units, else m)")
 	fs.StringVar(&name, "name", "", "`name` in the title block (default: the file's name)")
@@ -87,8 +87,9 @@ func defineDraw(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if out == "" {
 			out = filepath.Join("out", stem+".svg")
 		}
-		if !strings.EqualFold(filepath.Ext(out), ".svg") {
-			return clicore.Usagef("-o %q must end with .svg", out)
+		png := strings.EqualFold(filepath.Ext(out), ".png")
+		if !png && !strings.EqualFold(filepath.Ext(out), ".svg") {
+			return clicore.Usagef("-o %q must end with .svg or .png", out)
 		}
 		sc, ds, err := loadDrawInput(path, *params)
 		if err != nil {
@@ -118,7 +119,15 @@ func defineDraw(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
-		if err := mediaexr.WriteFile(out, doc.SVG); err != nil {
+		if png {
+			img, err := draw.Image(doc.SVG)
+			if err != nil {
+				return err
+			}
+			if err := mediaexr.WritePNG(out, img); err != nil {
+				return err
+			}
+		} else if err := mediaexr.WriteFile(out, doc.SVG); err != nil {
 			return err
 		}
 		doc.File = out

@@ -152,7 +152,7 @@ func TestDrawCommand(t *testing.T) {
 	if !doc.OK || doc.File != out || doc.Units != "mm" || doc.Scale != "2:1" || len(doc.Views) != 4 {
 		t.Fatalf("draw result %+v", doc)
 	}
-	for _, want := range []string{"80", "8", "50", "4X Ø10 THRU", "10", "70", "7.5", "42.5"} {
+	for _, want := range []string{"80", "8", "50", "4X Ø10 THRU", "10", "60", "7.5", "35"} {
 		if !slices.Contains(doc.Dimensions, want) {
 			t.Errorf("dimensions %q lack %q", doc.Dimensions, want)
 		}

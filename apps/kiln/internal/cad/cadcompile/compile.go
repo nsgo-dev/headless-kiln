@@ -680,6 +680,10 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			}
 			ang = deg * math.Pi / 180.0
 		}
+		if cadcore.RevolvesRing(prof) {
+			c.warn(diag.CodeCADGeometry, pd.Profile.Span, "profile", obj, "the profile starts and ends off the axis with its ends beside each other, so it is closed onto itself and the middle stays open", "repeat the first point at the end to say so, or start and end at r = 0 for a solid")
+			prof = append(slices.Clone(prof), prof[0])
+		}
 		mesh, err = cadcore.Revolve(prof, segs, ang)
 
 	case "loft":

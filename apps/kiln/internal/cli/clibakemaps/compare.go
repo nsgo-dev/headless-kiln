@@ -696,6 +696,8 @@ type cadModel struct {
 	asm     *cadcompile.CompiledAssembly
 	depth   []float64
 	partIdx []int32
+	// bottom is the lowest point of the whole file, -target or not.
+	bottom float64
 }
 
 func LoadCADModel(path, target string, params clicore.ParamFlag) (CompareModel, []diag.Diagnostic, error) {
@@ -715,6 +717,7 @@ func LoadCADModel(path, target string, params clicore.ParamFlag) (CompareModel, 
 	if diag.HasErrors(ds) || asm == nil {
 		return nil, ds, nil
 	}
+	bottom := float64(asm.AABB().Min.Y)
 	if target != "" {
 		var kept []cadcompile.CompiledPart
 		b := cadcore.EmptyBBox()
@@ -735,7 +738,7 @@ func LoadCADModel(path, target string, params clicore.ParamFlag) (CompareModel, 
 	if len(asm.Parts) == 0 || asm.Bounds.IsEmpty() {
 		return nil, append(ds, climesh.EmptyRenderDiag(path, nil, renderlookdev.Stats{})), nil
 	}
-	return &cadModel{asm: asm}, ds, nil
+	return &cadModel{asm: asm, bottom: bottom}, ds, nil
 }
 
 func (c *cadModel) Bounds() math3d.AABB { return c.asm.AABB() }
