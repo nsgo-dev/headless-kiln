@@ -94,7 +94,7 @@ func (w *FrameWorker) Render(n int, c *clicore.Common, o *climesh.OutputFlags, t
 				return out
 			}
 		}
-		if o.Freestyle || o.Grid || o.Bounds || o.Wireframe || o.Skeleton || o.Gizmos || o.Colliders {
+		if o.OverlaysNeedPose() {
 			w.Clip.Pose(t)
 		}
 		climesh.ApplyPostOverlays(sf, w.Sc, c, o, tracks, w.Clip.FPS, w.Clip.Loop, n, scenePath, t.Seconds())

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // ApplyStudioLightingWith replaces b.Lights with the selected studio lighting preset rotated around world Y by opts.RotateDeg degrees.
@@ -54,7 +55,7 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	softbox := opts.Softbox && !toon
 	if softbox {
 		// The room lights every side, so the lamps only model the shape and cast the shadows.
-		scale = 1 - 0.75*rig.Softbox
+		scale = 1 - 0.65*rig.Softbox
 	}
 	lights := make([]*scenemodel.Light, len(rig.Lights))
 	for i, spec := range rig.Lights {
@@ -107,7 +108,7 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 
 const (
 	// softboxIntensity keeps a white surface under the room and the lamps short of burning out.
-	softboxIntensity = 0.6
+	softboxIntensity = 0.5
 	// softboxDirection is how much of the difference between the sides of the room its diffuse light keeps. The whole of it turns level white faces plain white under the ceiling while reflections, which show bevels and facets, need the room as it is.
 	softboxDirection = 0.5
 	// softboxTilt and softboxTurn, in radians, move the large softbox of the ceiling behind and beside the model. Straight above it would turn every level face white in a view from the top, and dark in one from the front.
@@ -152,4 +153,30 @@ func softboxRoom(yaw float32) scenemodel.Environment {
 // StudioLit reports whether b's lights are a studio rig that ApplyStudioLightingWith set up, rather than lights of the scene's own.
 func StudioLit(b *scenemodel.Built) bool {
 	return len(b.Lights) > 0 && strings.HasPrefix(b.Lights[0].Object, "_studio_")
+}
+
+// studioPaper is the sheet a model stands on in the light studios, brighter than their StageClear so that a shadow reads on it.
+const studioPaper = 0xd0d0d2
+
+// StudioPaper is the colour of the seamless paper a model under the studio lights of b stands on: a light neutral grey, or the backdrop of a rig that is dark or coloured on purpose.
+func StudioPaper(b *scenemodel.Built) core.Color {
+	if c := b.Environment.SkyClearColor; c != scenecore6.StageClear && b.Environment.IBLPrefilter != nil {
+		return c
+	}
+	return core.RGB(studioPaper)
+}
+
+// StudioRoom is the softbox room that lights b, as the path tracer sees it, or nil when b is not lit by one: the environment holds only its baked light, which rays cannot be traced into.
+func StudioRoom(b *scenemodel.Built) *render3d.HDRCubemap {
+	if b.Environment.IBLPrefilter == nil || !StudioLit(b) {
+		return nil
+	}
+	var sky *render3d.HDRCubemap
+	softboxRooms.Range(func(_, v any) bool {
+		if room := v.(scenemodel.Environment); room.IBLPrefilter == b.Environment.IBLPrefilter {
+			sky = room.SkyCubemap
+		}
+		return sky == nil
+	})
+	return sky
 }

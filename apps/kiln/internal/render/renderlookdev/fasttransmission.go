@@ -44,12 +44,14 @@ type TransmissionFrame struct {
 	Environment *scenemodel.Environment
 	ToWorld     math3d.Mat4 `json:"-" yaml:"-" xml:"-"`
 	Background  *image.RGBA `json:"-" yaml:"-" xml:"-"`
-	Tiles       []GlassTile
-	Columns     int `json:"-" yaml:"-" xml:"-"`
-	rank        int32
-	Depth       []float32
-	Proj, inv   math3d.Mat4 `json:"-" yaml:"-" xml:"-"`
-	ortho       bool
+	// Backdrop is the colour glass shows where Background is clear.
+	Backdrop  color.RGBA
+	Tiles     []GlassTile
+	Columns   int `json:"-" yaml:"-" xml:"-"`
+	rank      int32
+	Depth     []float32
+	Proj, inv math3d.Mat4 `json:"-" yaml:"-" xml:"-"`
+	ortho     bool
 }
 
 func NewTransmissionFrame(cam *scene3d.Camera, w, h int) *TransmissionFrame {
@@ -236,6 +238,9 @@ func (f *TransmissionFrame) Sample(u, v, z float32, x, y int, roughness float32,
 			exclude = -1
 		}
 		c, _ := f.behind(i, j, z, exclude)
+		if c.A == 0 {
+			c = f.Backdrop
+		}
 		return math3d.Vec3{X: float32(PreviewLinear[c.R]), Y: float32(PreviewLinear[c.G]), Z: float32(PreviewLinear[c.B])}
 	}
 	tap := func(a, b float32) math3d.Vec3 {

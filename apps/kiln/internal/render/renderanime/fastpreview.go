@@ -340,6 +340,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 					if transmission == nil {
 						return nil, renderlookdev.Stats{}, fmt.Errorf("render: transmission requires an invertible camera projection")
 					}
+					if opts.Transparent {
+						transmission.Backdrop = rendercore.Rgba8(opts.GlassBackdrop)
+					}
 				}
 				glass = &rendercore.PreviewGlass{Factor: p.Material.Transmission, Ior: p.Material.EffectiveIOR(), AlphaBlend: p.Material.AlphaMode == render3d.AlphaBlend}
 				if onSet(sceneuvsets.Transmission) {

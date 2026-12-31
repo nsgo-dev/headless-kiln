@@ -28,14 +28,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.
@@ -89,6 +92,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		isolateStr       string
 		hideStr          string
 		studio           bool
+		studioPreset     string
+		studioFloor      bool
 		lightsMode       string
 		asJSON           bool
 		device           string
@@ -120,6 +125,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
+	fs.StringVar(&studioPreset, "studio-preset", "", "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio)")
+	fs.BoolVar(&studioFloor, "studio-floor", true, climesh.StudioFloorHelp)
 	fs.StringVar(&lightsMode, "lights", "auto", "`mode` of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise")
 	dofIn.Define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -222,6 +229,13 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		}
 
+		if studioPreset != "" {
+			if studioPreset, err = scenecore6.ParseStudioPreset(studioPreset); err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			studio = true
+		}
+
 		scenePath := args[0]
 		if err := clibakemaps.RequireModelVars(clicore.ModelVars{Params: *params}, scenePath); err != nil {
 			return err
@@ -280,7 +294,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		defer restoreVis()
 		if studio {
-			defer scenecore8.ApplyPreviewStudio(sc.Built)()
+			defer scenecore7.ApplyStudioLightingWith(sc.Built, scenecore3.StudioOptions{Preset: studioPreset, Softbox: true})()
 		} else {
 			defer scenecore8.PreviewDefaultStudio(sc.Built)()
 		}
@@ -322,6 +336,15 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return err
 		}
 
+		isLinear := rendercore.IsLinearFormat(format)
+		var floor *climesh.StudioFloor
+		if studioFloor && clispatial.IsModelFile(scenePath) && !transparent && !isLinear && dof == nil {
+			floor = climesh.NewStudioFloor(sc.Built, shading)
+		}
+		var glassBackdrop core.Color
+		if floor != nil {
+			glassBackdrop = floor.Paper
+		}
 		opts := rendercore.Options{
 			W:                sz.W,
 			H:                sz.H,
@@ -331,7 +354,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			ShadowRes:        shadow,
 			FogShadowSamples: fogShadowSamples,
 			Shading:          shading,
-			Transparent:      transparent,
+			Transparent:      transparent || floor != nil,
+			GlassBackdrop:    glassBackdrop,
 			Format:           format,
 			Device:           device,
 			DOF:              dof,
@@ -361,8 +385,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		elevRad := math3d.DegToRad(float32(elevation))
 		dist := scenecore6.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
 		ext := renderpasses.FormatExt(format)
-		isLinear := rendercore.IsLinearFormat(format)
 		keep := gif || sheet
+		var shadow *renderlookdev.GroundShadow
 		var imgs []*image.RGBA
 		var frameNums []int
 		var empty []int
@@ -389,6 +413,14 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return fmt.Errorf("frame %d: %w", n, ferr)
 			default:
 				blank.Add(n, "", sf.Preview)
+			}
+			if floor != nil {
+				// Lights that turn with the camera take the shadow along.
+				if shadow == nil || lightsMode == "camera" {
+					shadow = floor.Shadow(sc.Built, sz.W, sz.H)
+				}
+				sf.OwnPixels()
+				floor.Draw(sf, sc.Built, shadow, sz.W, sz.H, image.Rectangle{})
 			}
 			if wireframe && !isLinear {
 				sf.Img, sf.Preview = climesh.ApplyWireframeOverlay(sf.Img, sf.Preview, sc, cam, sz.W, sz.H, image.Rectangle{}, wireCol)

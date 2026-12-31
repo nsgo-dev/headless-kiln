@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -27,7 +29,7 @@ type ShadowCatcherOptions struct {
 
 // ApplyShadowCatcher composites a Cycles-style invisible ground plane at the scene's bottom (bounds.Min.Y)
 // underneath dst (*image.RGBA or *image.RGBA64). Lit ground pixels remain alpha=0, while pixels occluded
-// from the key light or nearby geometry receive dark alpha-blended directional and contact shadows.
+// from the key light or the room around the scene receive one soft, dark alpha-blended shadow (see GroundShadow).
 func ApplyShadowCatcher(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, opts ShadowCatcherOptions) {
 	if dst == nil || b == nil || cam == nil {
 		return
@@ -62,28 +64,15 @@ func ApplyShadowCatcher(dst image.Image, b *scenemodel.Built, cam *scene3d.Camer
 		return
 	}
 
-	tris := collectShadowCatcherTris(b)
-	if len(tris) == 0 {
+	keyDir := shadowCatcherKeyDir(b, wb.Center())
+	if scenecore7.StudioLit(b) {
+		keyDir = StudioKeyDir(b)
+	}
+	ground := NewGroundShadow(b, keyDir, wb.Min.Y, max(fullW, fullH))
+	if ground == nil {
 		return
 	}
-	bvh := buildSCBVH(tris)
-
-	groundY := wb.Min.Y
-	size := wb.Size()
-	diag := size.Len()
-	if diag < 1e-4 {
-		diag = 1
-	}
-	eps := max(float32(1e-4), diag*1e-4)
-	margin := max(diag*2.5, float32(1.0))
-	minX, maxX := wb.Min.X-margin, wb.Max.X+margin
-	minZ, maxZ := wb.Min.Z-margin, wb.Max.Z+margin
-	fadeBand := max(margin*0.2, float32(0.1))
-	aoDist := max(float32(0.25), diag*0.45)
-
-	keyDir := shadowCatcherKeyDir(b, wb.Center())
-	sunRays := buildSoftSunRays(keyDir, 0.105)
-	aoRays := buildHemisphereAORays()
+	groundY := ground.Y
 
 	fw, fh := float32(fullW), float32(fullH)
 	offX, offY := float32(region.Min.X), float32(region.Min.Y)
@@ -127,41 +116,7 @@ func ApplyShadowCatcher(dst image.Image, b *scenemodel.Built, cam *scene3d.Camer
 				continue
 			}
 			hit := orig.Add(dir.Scale(tPlane))
-			if hit.X < minX || hit.X > maxX || hit.Z < minZ || hit.Z > maxZ {
-				continue
-			}
-
-			// Smoothly fade near the outer margin so shadows never clip abruptly.
-			edgeDist := min(min(hit.X-minX, maxX-hit.X), min(hit.Z-minZ, maxZ-hit.Z))
-			edgeFade := 1.0
-			if edgeDist < fadeBand {
-				t := float64(edgeDist / fadeBand)
-				edgeFade = t * t * (3 - 2*t)
-			}
-
-			p := math3d.Vec3{X: hit.X, Y: groundY + eps, Z: hit.Z}
-
-			// Directional soft shadow from key light.
-			var dirHits int
-			for i := range sunRays {
-				if bvh.hitAny(p, sunRays[i], diag*8+10) {
-					dirHits++
-				}
-			}
-			dirOcc := float64(dirHits) / float64(len(sunRays))
-
-			// Short-range hemisphere contact AO.
-			var aoSum float64
-			for i := range aoRays {
-				if tHit, hit := bvh.hitClosest(p, aoRays[i], aoDist); hit {
-					f := 1.0 - float64(tHit/aoDist)
-					aoSum += f * f
-				}
-			}
-			aoOcc := min(1.0, (aoSum/float64(len(aoRays)))*1.8)
-
-			shadow := 1.0 - (1.0-0.68*dirOcc)*(1.0-0.55*aoOcc)
-			sa := shadow * edgeFade * opacity
+			sa := groundOcclusion(ground.At(hit.X, hit.Z)) * opacity
 			if sa <= 1e-4 {
 				continue
 			}
@@ -303,54 +258,20 @@ func shadowCatcherKeyDir(b *scenemodel.Built, center math3d.Vec3) math3d.Vec3 {
 	return math3d.Vec3{X: 0.45, Y: 0.85, Z: 0.35}.Norm()
 }
 
-func buildSoftSunRays(keyDir math3d.Vec3, tanHalfAngle float32) [9]math3d.Vec3 {
-	up := math3d.Vec3{Y: 1}
-	if math.Abs(float64(keyDir.Y)) > 0.95 {
-		up = math3d.Vec3{X: 1}
-	}
-	tU := up.Cross(keyDir).Norm()
-	tV := keyDir.Cross(tU).Norm()
-
-	var rays [9]math3d.Vec3
-	rays[0] = keyDir
-	const goldenAngle = 2.39996322972865332
-	for i := range 8 {
-		r := float32(math.Sqrt((float64(i)+0.5)/8.0)) * tanHalfAngle
-		ang := float64(i) * goldenAngle
-		dx := float32(math.Cos(ang)) * r
-		dy := float32(math.Sin(ang)) * r
-		d := keyDir.Add(tU.Scale(dx)).Add(tV.Scale(dy)).Norm()
-		if d.Y < 0.02 {
-			d.Y = 0.02
-			d = d.Norm()
-		}
-		rays[i+1] = d
-	}
-	return rays
-}
-
-func buildHemisphereAORays() [8]math3d.Vec3 {
-	var rays [8]math3d.Vec3
-	const goldenAngle = 2.39996322972865332
-	for i := range 8 {
-		// Cosine-weighted stratified elevation in (0.25, 0.94) so rays hug ground crevices and overhead silhouette.
-		u := (float64(i) + 0.5) / 8.0
-		y := math.Sqrt(0.15 + 0.80*u)
-		r := math.Sqrt(max(0, 1-y*y))
-		ang := float64(i) * goldenAngle
-		rays[i] = math3d.Vec3{
-			X: float32(math.Cos(ang) * r),
-			Y: float32(y),
-			Z: float32(math.Sin(ang) * r),
-		}.Norm()
-	}
-	return rays
+// groundOcclusion is how dark a shadow the lamp and the room leave together, from the shares of their light that are missing.
+func groundOcclusion(lamp, room float32) float64 {
+	return 1 - (1-0.55*float64(lamp))*(1-0.8*float64(room))
 }
 
 type scTri struct {
 	v0, e1, e2 math3d.Vec3
 	min, max   math3d.Vec3
 	cx, cy, cz float32
+	// pass is the share of light the triangle lets through.
+	pass float32
+	// n holds the normals of the corners when the surface is smooth, and glow is whether it gives light all over.
+	n            [3]math3d.Vec3
+	smooth, glow bool
 }
 
 type scBVHNode struct {
@@ -366,6 +287,7 @@ type scBVH struct {
 
 func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 	var tris []scTri
+	textures := map[*scenemodel.Texture]*texsample.Sampler{}
 	for _, d := range b.Drawables {
 		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
@@ -374,6 +296,14 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 			m, wm := d.PosedMesh(pi)
 			if len(m.Positions) < 3 {
 				continue
+			}
+			pass := triPass(&d.Parts[pi], &m, textures)
+			mat := &d.Parts[pi].Material
+			glow := mat.Unlit || mat.Emissive != (math3d.Vec3{}) && mat.EmissiveTexture == nil
+			smooth := len(m.Normals) == len(m.Positions)
+			turn := wm
+			if inv, ok := wm.Inverse(); ok {
+				turn = inv.Transpose()
 			}
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -395,7 +325,7 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 				p2 := wm.TransformPoint(m.Positions[idx[2]])
 				e1 := p1.Sub(p0)
 				e2 := p2.Sub(p0)
-				if e1.Cross(e2).LenSq() < 1e-12 {
+				if e1.Cross(e2).LenSq() == 0 {
 					continue
 				}
 				tMin := math3d.Vec3{
@@ -408,16 +338,29 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 					Y: max(p0.Y, max(p1.Y, p2.Y)),
 					Z: max(p0.Z, max(p1.Z, p2.Z)),
 				}
-				tris = append(tris, scTri{
-					v0:  p0,
-					e1:  e1,
-					e2:  e2,
-					min: tMin,
-					max: tMax,
-					cx:  (tMin.X + tMax.X) * 0.5,
-					cy:  (tMin.Y + tMax.Y) * 0.5,
-					cz:  (tMin.Z + tMax.Z) * 0.5,
-				})
+				var open float32
+				if pass != nil {
+					open = pass(idx[0], idx[1], idx[2])
+				}
+				t := scTri{
+					pass:   open,
+					glow:   glow,
+					smooth: smooth,
+					v0:     p0,
+					e1:     e1,
+					e2:     e2,
+					min:    tMin,
+					max:    tMax,
+					cx:     (tMin.X + tMax.X) * 0.5,
+					cy:     (tMin.Y + tMax.Y) * 0.5,
+					cz:     (tMin.Z + tMax.Z) * 0.5,
+				}
+				if smooth {
+					for k, i := range idx {
+						t.n[k] = turn.TransformDir(m.Normals[i]).Norm()
+					}
+				}
+				tris = append(tris, t)
 			}
 		}
 	}
@@ -500,73 +443,6 @@ func (b *scBVH) buildNode(start, end int) int32 {
 	return nodeIdx
 }
 
-func (b *scBVH) hitAny(orig, dir math3d.Vec3, maxT float32) bool {
-	if len(b.nodes) == 0 {
-		return false
-	}
-	invDir := safeInvDir(dir)
-	var stack [64]int32
-	sp := 1
-	stack[0] = 0
-	for sp > 0 {
-		sp--
-		n := &b.nodes[stack[sp]]
-		if !rayHitsAABB(orig, invDir, n.min, n.max, maxT) {
-			continue
-		}
-		if n.count > 0 {
-			end := n.start + n.count
-			for i := n.start; i < end; i++ {
-				if _, ok := rayHitsTri(orig, dir, &b.tris[i], maxT); ok {
-					return true
-				}
-			}
-			continue
-		}
-		if sp+2 <= len(stack) {
-			stack[sp] = n.left
-			stack[sp+1] = n.right
-			sp += 2
-		}
-	}
-	return false
-}
-
-func (b *scBVH) hitClosest(orig, dir math3d.Vec3, maxT float32) (float32, bool) {
-	if len(b.nodes) == 0 {
-		return 0, false
-	}
-	invDir := safeInvDir(dir)
-	best := maxT
-	hit := false
-	var stack [64]int32
-	sp := 1
-	stack[0] = 0
-	for sp > 0 {
-		sp--
-		n := &b.nodes[stack[sp]]
-		if !rayHitsAABB(orig, invDir, n.min, n.max, best) {
-			continue
-		}
-		if n.count > 0 {
-			end := n.start + n.count
-			for i := n.start; i < end; i++ {
-				if t, ok := rayHitsTri(orig, dir, &b.tris[i], best); ok {
-					best = t
-					hit = true
-				}
-			}
-			continue
-		}
-		if sp+2 <= len(stack) {
-			stack[sp] = n.left
-			stack[sp+1] = n.right
-			sp += 2
-		}
-	}
-	return best, hit
-}
-
 // safeInvDir returns 1/d per axis, infinite on an axis d runs parallel to, which rayHitsAABB tests apart.
 func safeInvDir(d math3d.Vec3) math3d.Vec3 {
 	inv := func(v float32) float32 {
@@ -597,26 +473,23 @@ func scSlab(o, inv, lo, hi, tMin, tMax float32, ok bool) (float32, float32, bool
 	return max(tMin, min(t1, t2)), min(tMax, max(t1, t2)), ok
 }
 
-func rayHitsTri(orig, dir math3d.Vec3, tri *scTri, maxT float32) (float32, bool) {
+// rayTriDistance is the t > 0 at which the ray orig + t*dir meets tri, or 0 where it does not.
+func rayTriDistance(orig, dir math3d.Vec3, tri *scTri) float32 {
 	pvec := dir.Cross(tri.e2)
 	det := tri.e1.Dot(pvec)
-	if math.Abs(float64(det)) < 1e-8 {
-		return 0, false
+	if math.Abs(float64(det)) < 1e-14 {
+		return 0
 	}
 	invDet := 1 / det
 	tvec := orig.Sub(tri.v0)
 	u := tvec.Dot(pvec) * invDet
 	if u < 0 || u > 1 {
-		return 0, false
+		return 0
 	}
 	qvec := tvec.Cross(tri.e1)
 	v := dir.Dot(qvec) * invDet
 	if v < 0 || u+v > 1 {
-		return 0, false
+		return 0
 	}
-	t := tri.e2.Dot(qvec) * invDet
-	if t <= 0 || t >= maxT {
-		return 0, false
-	}
-	return t, true
+	return max(tri.e2.Dot(qvec)*invDet, 0)
 }

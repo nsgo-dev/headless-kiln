@@ -11,7 +11,7 @@ var lookGroups = []clikit.FlagGroup{
 	{Title: "Camera", Flags: "camera cam-pos look-at focal-length sensor sensor-fit ortho-scale shift frame-object panorama stereo ipd convergence dof-focus dof-range dof-blur"},
 	{Title: "Lighting", Flags: "studio studio-preset studio-rotate hdri hdri-strength hdri-rotate sky sky-preset sky-sun sun-elevation sun-azimuth sun-at geo probes lookdev-balls light-groups"},
 	{Title: "Shadows", Flags: "shadow-res shadow-catcher shadow-catcher-opacity fog-shadow-samples transmissive-shadows"},
-	{Title: "Background", Flags: "bg-color bg-image transparent"},
+	{Title: "Background", Flags: "studio-floor bg-color bg-image transparent"},
 	{Title: "Path tracing", Flags: "renderer spp bounces denoise denoise-filter denoise-albedo adaptive caustics clamp-radiance subsurface-walk subsurface-anisotropy seed"},
 	{Title: "Shading", Flags: "matcap cavity cavity-strength depth-range target-td td-tex-size variant"},
 	{Title: "Lines and overlays", Flags: "wireframe wireframe-color wireframe-quads freestyle freestyle-width freestyle-color bounds colliders skeleton gizmos grid guides guide-style passepartout stamp"},
@@ -36,7 +36,7 @@ var lookCommon = []string{
 // renderGuides are the guides of the commands that show a model or scene.
 var renderGuides = map[string]*clikit.Guide{
 	"render": {
-		About: "Render a scene, a source file or a model to one PNG; a model gets studio lights and is framed to fit. For several sides at once use kiln views",
+		About: "Render a scene, a source file or a model to one PNG; a model stands on a studio floor under studio lights, framed to fit. For several sides at once use kiln views",
 		Examples: []string{
 			"kiln render goblin.glb -orbit 30,15 -size 800 -o goblin.png",
 			"kiln render level.scene.yaml -size 1280x720 -o level.png",
@@ -112,7 +112,7 @@ var renderGuides = map[string]*clikit.Guide{
 		},
 		Groups: []clikit.FlagGroup{
 			{Title: "Framing", Flags: "target fit margin fov lights hide isolate"},
-			{Title: "Look", Flags: "wireframe wireframe-color variant dof-focus dof-range dof-blur"},
+			{Title: "Look", Flags: "studio-preset studio-floor wireframe wireframe-color variant dof-focus dof-range dof-blur"},
 			{Title: "Quality and speed", Flags: "ss msaa fxaa device shadow-res fog-shadow-samples probes"},
 			{Title: "Files", Flags: "sheet format param asset-root no-cache"},
 		},

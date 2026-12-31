@@ -49,6 +49,8 @@ const (
 type OutputFlags struct {
 	// seedModel is whether -seed also seeds the sculpt or assembly input (kiln render), so the raster renderer takes it too.
 	SeedModel            bool `json:"-" yaml:"-" xml:"-"`
+	studioFloor          bool
+	stage                stage
 	Transparent          bool
 	Format               string `json:"-" yaml:"-" xml:"-"`
 	Shading              string
@@ -164,6 +166,7 @@ type OutputFlags struct {
 	targetTD             float64
 	tdTexSize            int
 	denoise              bool
+	denoiseSet           bool
 	denoiseAlbedo        bool
 	denoiseFilter        string
 	ClampRadiance        float64 `json:"-" yaml:"-" xml:"-"`
@@ -228,7 +231,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
-	fs.BoolVar(&o.denoise, "denoise", false, "apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
+	fs.BoolVar(&o.denoise, "denoise", false, "apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
 	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
 	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterRegression), "denoise `filter`: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
 	fs.Float64Var(&o.ClampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
@@ -281,6 +284,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.Float64Var(&o.Convergence, "convergence", 0, "stereo convergence distance in `metres` (0 keeps parallel eyes; needs -stereo)")
 	fs.BoolVar(&o.Studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop")
 	fs.StringVar(&o.studioPreset, "studio-preset", "", "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio)")
+	fs.BoolVar(&o.studioFloor, "studio-floor", true, StudioFloorHelp)
 	fs.Float64Var(&o.studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees` (needs -studio or -studio-preset)")
 	fs.StringVar(&o.hdriPath, "hdri", "", "override the scene sky and IBL with an equirectangular .hdr or .exr `file`")
 	fs.Float64Var(&o.hdriRotate, "hdri-rotate", 0, "rotate the -hdri sky and IBL around world Y in `degrees` (needs -hdri)")
@@ -424,6 +428,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
 			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
 		}
+		o.denoiseSet = set["denoise"]
 		if set["denoise-albedo"] && !o.denoise {
 			return clicore.Usagef("-denoise-albedo needs -denoise")
 		}
@@ -1284,17 +1289,8 @@ func (o *OutputFlags) compositorOptions() rendercore.CompositorOptions {
 	}
 }
 
-// applyPostOverlays applies compositor post-processing and all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
-func ApplyPostOverlays(sf *SampledFrame, sc *sceneclothedit1.Scene, c *clicore.Common, o *OutputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
-	if sf == nil || sf.Img == nil {
-		return
-	}
-	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || len(o.holdoutIDs) > 0 || o.ShadowCatcher || o.bgColorSet || o.bgImg != nil || o.Freestyle || o.Grid || o.Bounds || o.Wireframe || o.Skeleton || o.Gizmos || o.Colliders || len(o.MotionPathIDs) > 0 || o.guidesActive() || o.LookdevBalls || o.Stamp
-	if !needCopy {
-		return
-	}
-	// Make writable copies so we never mutate the software GPU surface buffer in place.
+// OwnPixels gives sf writable copies of its images, which may be the surface of the session that rendered them.
+func (sf *SampledFrame) OwnPixels() {
 	switch im := sf.Img.(type) {
 	case *image.RGBA:
 		cp := image.NewRGBA(im.Bounds())
@@ -1310,6 +1306,19 @@ func ApplyPostOverlays(sf *SampledFrame, sc *sceneclothedit1.Scene, c *clicore.C
 			sf.Preview = prev
 		}
 	}
+}
+
+// applyPostOverlays applies compositor post-processing and all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
+func ApplyPostOverlays(sf *SampledFrame, sc *sceneclothedit1.Scene, c *clicore.Common, o *OutputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
+	if sf == nil || sf.Img == nil {
+		return
+	}
+	compOpts := o.compositorOptions()
+	needCopy := compOpts.Active() || len(o.holdoutIDs) > 0 || o.ShadowCatcher || o.bgColorSet || o.bgImg != nil || o.stage.floor != nil || o.Freestyle || o.Grid || o.Bounds || o.Wireframe || o.Skeleton || o.Gizmos || o.Colliders || len(o.MotionPathIDs) > 0 || o.guidesActive() || o.LookdevBalls || o.Stamp
+	if !needCopy {
+		return
+	}
+	sf.OwnPixels()
 	drawBoth := func(fn func(image.Image)) {
 		fn(sf.Img)
 		if sf.Preview != nil && sf.Preview != sf.Img {
@@ -1332,6 +1341,9 @@ func ApplyPostOverlays(sf *SampledFrame, sc *sceneclothedit1.Scene, c *clicore.C
 		if sf.Linear != nil {
 			renderpasses.ApplyHoldout(sf.Linear, cov)
 		}
+	}
+	if f := o.stage.floor; f != nil {
+		f.Draw(sf, sc.Built, f.Shadow(sc.Built, c.Size.W, c.Size.H), c.Size.W, c.Size.H, o.region)
 	}
 	if o.bgColorSet {
 		drawBoth(func(dst image.Image) {
@@ -1920,7 +1932,8 @@ func applyMotionPathOverlay(img image.Image, preview *image.RGBA, cam *scene3d.C
 
 func (o *OutputFlags) SessionOptions(c *clicore.Common) rendercore.Options {
 	opts := c.RenderOptions()
-	opts.Transparent = o.Transparent || o.bgColorSet || o.bgImg != nil
+	opts.Transparent = o.drawsBare()
+	opts.GlassBackdrop = o.stage.backdrop()
 	opts.Format = o.Format
 	opts.Shading = o.Shading
 	opts.Matcap = o.matcap
@@ -2438,15 +2451,16 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				defer restore()
 			}
 			img, st, err := renderanime.FastPreview(sc.Built, cam, renderlookdev.FastPreviewOptions{
-				TerrainCache: &terrainCache,
-				W:            c.Size.W,
-				H:            c.Size.H,
-				Region:       o.region,
-				Shading:      o.Shading,
-				Matcap:       o.matcap,
-				Transparent:  o.Transparent || o.bgColorSet || o.bgImg != nil,
-				DepthNear:    o.depthNear,
-				DepthFar:     o.depthFar,
+				TerrainCache:  &terrainCache,
+				W:             c.Size.W,
+				H:             c.Size.H,
+				Region:        o.region,
+				Shading:       o.Shading,
+				Matcap:        o.matcap,
+				Transparent:   o.drawsBare(),
+				GlassBackdrop: o.stage.backdrop(),
+				DepthNear:     o.depthNear,
+				DepthFar:      o.depthFar,
 			})
 			if err == nil && o.Cavity && (o.Shading == rendercore.ShadingLit || o.Shading == rendercore.ShadingClay || o.Shading == rendercore.ShadingMatcap) {
 				renderpasses.ApplyCavity(img, sc.Built, cam, c.Size.W, c.Size.H, o.region, float32(o.cavityStrength))
@@ -2500,8 +2514,17 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			var ci *lightbake.CameraImage
 			var mask *image.Alpha
 			var err error
-			if o.Transparent {
+			traces := 1
+			if room := scenecore7.StudioRoom(sc.Built); room != nil {
+				var paper *math3d.Vec3
+				if o.stage.floor != nil {
+					p := renderlookdev.LinearColor(o.stage.floor.Paper)
+					paper = &p
+				}
+				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room, paper)
+			} else if o.drawsBare() {
 				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts)
+				traces = 2
 			} else {
 				ci, err = lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
 			}
@@ -2512,10 +2535,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				c.PathFallback(ci.FallbackReason)
 			}
 			readbacks, lightSamples := ci.HardwareReadbacks, ci.HardwareLightSamples
-			samples := SampleTotal(ci.SamplePlan)
-			if mask != nil {
-				samples *= 2
-			}
+			samples := SampleTotal(ci.SamplePlan) * uint64(traces)
 			if o.ClampRadiance > 0 {
 				ci = renderlookdev.ClampCameraImage(ci, float32(o.ClampRadiance))
 			}
@@ -2528,6 +2548,10 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				if err != nil {
 					return nil, nil, nil, renderlookdev.Stats{}, err
 				}
+			}
+			if mask != nil && !o.drawsBare() {
+				overBackdrop(ci.Pix, mask.Pix, sc.Built.Environment.SkyColor)
+				mask = nil
 			}
 			if mask != nil {
 				img := ci.ToneMap(sc.Built.Environment.ToneMap)
@@ -2687,8 +2711,8 @@ func stagedCamera(sc *sceneclothedit1.Scene) bool {
 
 // resolveFramedCamera is ResolveCamera before -ortho-scale and -shift, which change the projection of whatever camera it frames.
 func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *OutputFlags) (*scene3d.Camera, string, bool) {
-	// A posed frame keeps the looser frame around the bounding sphere, which does not breathe with the motion, and so does one with gizmos, whose lights and cameras stand around the model.
-	closeUp := clip == nil && !o.Gizmos
+	// A clip that travels keeps the looser frame around the bounding sphere, which does not breathe with the motion, and so does a frame with gizmos, whose lights and cameras stand around the model.
+	closeUp := (clip == nil || len(o.stage.points) > 0) && !o.Gizmos
 	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.FocalLength > 0 {
@@ -2697,7 +2721,7 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 		fovDeg = math3d.RadToDeg(sc3.Projection.FOVY)
 	}
 	if o.OrbitSet {
-		bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject)
+		bounds, ok, err := o.targetBounds(sc.Built, clip)
 		if err != nil || !ok {
 			return nil, "", false
 		}
@@ -2705,7 +2729,7 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 			return scenecore6.OrbitCameraAround(o.LookAt, bounds, o.OrbitAz, o.OrbitEl, o.OrbitDist, fovDeg, aspect), "", true
 		}
 		if closeUp && o.OrbitDist <= 0 {
-			return scenecore8.FittedOrbitCamera(sc.Built, o.FrameObject, bounds, o.OrbitAz, o.OrbitEl, fovDeg, aspect), "", true
+			return o.fitCamera(sc.Built, clip, bounds, scenecore7.OrbitCamera(bounds, o.OrbitAz, o.OrbitEl, 0, fovDeg, aspect), aspect), "", true
 		}
 		return scenecore7.OrbitCamera(bounds, o.OrbitAz, o.OrbitEl, o.OrbitDist, fovDeg, aspect), "", true
 	}
@@ -2713,13 +2737,13 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 		target := math3d.Vec3{}
 		if o.LookAtSet {
 			target = o.LookAt
-		} else if bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject); err == nil && ok {
+		} else if bounds, ok, err := o.targetBounds(sc.Built, clip); err == nil && ok {
 			target = bounds.Center()
 		}
 		return scenecore5.FreeCamera(o.CamPos, target, fovDeg, aspect), "", true
 	}
 	if o.View != "" {
-		bounds, ok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject)
+		bounds, ok, err := o.targetBounds(sc.Built, clip)
 		if err != nil || !ok {
 			return nil, "", false
 		}
@@ -2734,7 +2758,7 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 			}
 		}
 		if closeUp && !o.LookAtSet && cam.Projection.Kind == scene3d.ProjectionPerspective {
-			cam = scenecore8.FitCameraOn(sc.Built, o.FrameObject, bounds, cam, aspect)
+			cam = o.fitCamera(sc.Built, clip, bounds, cam, aspect)
 		}
 		if o.LookAtSet {
 			cam = scenecore5.AimCameraAt(cam, o.LookAt)
@@ -2761,18 +2785,22 @@ func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess 
 	}
 	if o.FocalLength > 0 {
 		cam = o.lens.applyFocal(cam, o.FocalLength, aspect)
-	} else if closeUp && o.FrameObject == "" && !o.LookAtSet && stagedCamera(sc) {
-		// The camera a model file is staged with stands off far enough for its clips; at rest it closes in.
-		if bounds, bok, err := scenecore8.TargetBounds(sc.Built, ""); err == nil && bok {
-			cam = scenecore8.FitCameraOn(sc.Built, "", bounds, cam, aspect)
+	} else if closeUp && trk == "" && o.FrameObject == "" && !o.LookAtSet && stagedCamera(sc) {
+		// The camera a model file is staged with stands off far enough for any of its clips; it closes in on what the run shows.
+		if bounds, bok, err := o.targetBounds(sc.Built, clip); err == nil && bok {
+			cam = o.fitCamera(sc.Built, clip, bounds, cam, aspect)
 		}
 	}
 	if o.FrameObject != "" {
-		bounds, bok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject)
+		bounds, bok, err := o.targetBounds(sc.Built, clip)
 		if err != nil || !bok {
 			return nil, "", false
 		}
-		cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
+		if closeUp && !o.LookAtSet {
+			cam = o.fitCamera(sc.Built, clip, bounds, cam, aspect)
+		} else {
+			cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
+		}
 	}
 	if o.LookAtSet {
 		cam = scenecore5.AimCameraAt(cam, o.LookAt)

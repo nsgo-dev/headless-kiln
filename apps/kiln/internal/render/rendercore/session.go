@@ -90,6 +90,8 @@ type Options struct {
 	FogShadowSamples int
 	// Transparent leaves the background (sky and clear color) at alpha 0 while keeping sky IBL lighting on surfaces.
 	Transparent bool
+	// GlassBackdrop is what glass shows where nothing stands behind it in a Transparent frame, black when zero: the colour the frame is laid over afterwards.
+	GlassBackdrop core.Color
 	// Format selects "png" (8-bit, default) or "png16" (16-bit tone-mapped PNG from a linear RGBA16Float render).
 	Format string
 	// Shading selects "lit" (default), "clay", "unlit", "depth", "normal", "id", "face-orientation", "uv", "matcap", "ao", "weights", "texel-density" or "overdraw".
@@ -265,6 +267,16 @@ func CameraDOF(built *scenemodel.Built, cam *scene3d.Camera, scale float32) (ren
 // rgba8 converts c (0xRRGGBBAA) to the 8-bit pixel the software device stores when it clears an RGBA8 target with c (nsgo internal/driver/gpu_software.go clearColorBuffer).
 func Rgba8(c core.Color) color.RGBA {
 	return color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
+}
+
+// LinearCode is c with its channels in linear light, as a linear target is cleared to it.
+func LinearCode(c core.Color) core.Color {
+	out := c & 0xff
+	for shift := 8; shift <= 24; shift += 8 {
+		v := srgbToLinearF64(float64(c>>shift&0xff) / 0xff)
+		out |= core.Color(v*0xff+0.5) << shift
+	}
+	return out
 }
 
 // uniform reports whether every pixel of img equals c.
