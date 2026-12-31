@@ -80,6 +80,7 @@ func referenceRows(path, target, ref string, vars clicore.ModelVars, sc *scenecl
 		return nil, ds, err
 	}
 	defer m.Close()
+	src.Paint = func() (*sceneclothedit1.Scene, []diag.Diagnostic, error) { return sc, nil, nil }
 	src.WholeScene = target == "" && strings.Contains(path, ".scene.")
 	cmps, cds, err := clibakemaps.CompareReference(m, views, src)
 	ds = append(ds, cds...)
@@ -100,11 +101,7 @@ func referenceRows(path, target, ref string, vars clicore.ModelVars, sc *scenecl
 		concept := image.NewRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
 		draw.Draw(concept, concept.Rect, image.NewUniform(color.White), image.Point{}, draw.Src)
 		// The colour image says more than the image, which may be a bare mask; without it the image does.
-		colour, cds := clibakemaps.ReferenceColor(ref, src.Data, c.Reference)
-		for i := range cds {
-			cds[i].Severity = diag.Warning
-		}
-		ds = append(ds, cds...)
+		colour, _ := clibakemaps.ReferenceColor(ref, src.Data, c.Reference)
 		if colour != nil {
 			draw.Draw(concept, concept.Rect, colour, colour.Bounds().Min, draw.Over)
 		} else {
@@ -119,7 +116,13 @@ func referenceRows(path, target, ref string, vars clicore.ModelVars, sc *scenecl
 			mediacore.DrawLabel(over, image.Pt(min(max(at.X, 0), tile.W-24), min(max(at.Y, 0), tile.H-20)), fmt.Sprint(i+1), 2, color.RGBA{R: 255, G: 255, B: 255, A: 255}, color.RGBA{R: 28, G: 32, B: 36, A: 255})
 		}
 		name := strings.ToUpper(c.View.View)
-		out.Tiles = append(out.Tiles, centreTile(resizeTo(concept, w, h), tile), centreTile(img, tile), over)
+		seen, model := centreTile(resizeTo(concept, w, h), tile), centreTile(img, tile)
+		if cc := c.View.Colors; cc != nil {
+			at := image.Rect(0, 0, w, h).Add(image.Pt((tile.W-w)/2, (tile.H-h)/2))
+			clibakemaps.LabelColors(seen, at, rect.Dx(), rect.Dy(), cc.Regions)
+			clibakemaps.LabelColors(model, at, rect.Dx(), rect.Dy(), cc.Regions)
+		}
+		out.Tiles = append(out.Tiles, seen, model, over)
 		out.Labels = append(out.Labels, name+" REF", name, fmt.Sprintf("IOU %.2f", c.Masks.IoU))
 		out.Views = append(out.Views, c.View)
 		out.Shown[c.View.View] = true

@@ -20,6 +20,8 @@ While you still shape, `kiln views part.sculpt.yaml -draft -ref ref.reference.ya
 
 Red sticks out of the drawing, blue is missing; it prints the overlap of each view (IoU, 1 is perfect) and the regions, largest first. Fix the largest first. Compare the built .glb, for a sculpt's .yaml leaves out groups with `surface: separate`, such as hair and clothes. Red and blue in pairs along an arm mean another pose, not another size.
 
+Then the colours: `C1`, `C2` and so on are regions of colour that are missing, extra, of the wrong colour or end in the wrong place, with metres and the primitive or part to edit, such as a beard that ends 3 cm too high. A sheet without colours gets none. What no view shows is named too: look at it yourself.
+
 **Let kiln find the numbers.** For a CAD file name params and how far each may move, in the file's units; four numbers take ten seconds:
 
 ```sh

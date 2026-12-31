@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -23,6 +24,8 @@ type ReferenceSource struct {
 	// Subject names what is compared, "the model" or a quoted -target, and WholeScene is whether that is a whole scene, whose ground or backdrop may be what reaches the view's edge.
 	Subject    string
 	WholeScene bool
+	// Paint returns the model in its colours and in the space it is compared in. It is called at most once, and only for a reference with colours; without it a scene or model file is drawn as it is and silhouettes alone are compared for others.
+	Paint func() (*sceneclothedit1.Scene, []diag.Diagnostic, error)
 }
 
 // ReferenceComparison is one view of a reference held against the model.
@@ -54,6 +57,22 @@ func LoadReference(path string) (ReferenceSource, []ReferenceView, []diag.Diagno
 func CompareReference(m CompareModel, views []ReferenceView, src ReferenceSource) ([]ReferenceComparison, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	out := make([]ReferenceComparison, 0, len(views))
+	if src.Paint == nil {
+		if sm, ok := m.(*SceneModel); ok {
+			src.Paint = func() (*sceneclothedit1.Scene, []diag.Diagnostic, error) { return sm.Sc, nil, nil }
+		}
+	}
+	var painted *sceneclothedit1.Scene
+	asked := false
+	paint := func() (*sceneclothedit1.Scene, error) {
+		if asked {
+			return painted, nil
+		}
+		asked = true
+		sc, pds, err := src.Paint()
+		painted, ds = sc, append(ds, asWarnings(pds)...)
+		return sc, err
+	}
 	for _, rv := range views {
 		w, h := rv.Rect.Dx(), rv.Rect.Dy()
 		cam, err := rv.FullCamera(m.Bounds())
@@ -101,9 +120,58 @@ func CompareReference(m CompareModel, views []ReferenceView, src ReferenceSource
 			warn(diag.CodeReferenceClipped, field, msg, fix)
 		}
 		c, v := CompareView1(m, rv, cam, mask)
+		if src.Paint != nil && v.IoU >= minColorIoU {
+			var col image.Image
+			if !src.Direct {
+				var cds []diag.Diagnostic
+				col, cds = ReferenceColor(src.File, src.Data, rv)
+				ds = append(ds, asWarnings(cds)...)
+			}
+			at := func(px image.Point) *comparePart {
+				part := m.attribute(cam, w, h, px)
+				switch m := m.(type) {
+				case *SculptModel:
+					part = m.colorPart(part)
+				case *sculptMeshModel:
+					part = m.sculpt.colorPart(part)
+				}
+				return part
+			}
+			if v.Colors, err = compareColors(rv, col, paint, m.Bounds(), newViewFrame(rv, cam), at); err != nil {
+				return nil, ds, err
+			}
+		}
 		out = append(out, ReferenceComparison{Reference: rv, Cam: cam, Mask: mask, Masks: c, View: v})
 	}
 	return out, ds, nil
+}
+
+// UnseenSides names which of the front, the back and a side none of views shows. A perspective view speaks for all of them.
+func UnseenSides(views []ReferenceView) []string {
+	seen := map[string]bool{}
+	for _, v := range views {
+		if v.Spec.Camera != nil {
+			return nil
+		}
+		seen[v.Spec.View] = true
+	}
+	var out []string
+	for _, s := range []string{"front", "right", "back"} {
+		if !seen[s] && (s != "right" || !seen["left"]) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// asWarnings is ds with its errors made warnings: colours that cannot be compared do not keep the silhouettes from it.
+func asWarnings(ds []diag.Diagnostic) []diag.Diagnostic {
+	for i := range ds {
+		if ds[i].Severity == diag.Error {
+			ds[i].Severity = diag.Warning
+		}
+	}
+	return ds
 }
 
 // ReferenceColor returns the colour image of rv, a view of the reference file at path with contents data, or nil when it has none. One that cannot be read or is not the size of the view's rectangle is a diagnostic.

@@ -1,6 +1,8 @@
 package cliassemble2
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -8,7 +10,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -16,6 +21,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 )
@@ -130,8 +137,23 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer m.Close()
 
+		// The model in colour, built once and only when something asks for it.
+		var paintDs []diag.Diagnostic
+		paint := sync.OnceValues(func() (sc *sceneclothedit1.Scene, err error) {
+			sc, paintDs, err = paintedModel(inPath, target, params)
+			return sc, err
+		})
 		if useDirect {
-			views, ds = direct.LoadViews(m.Bounds())
+			bounds := m.Bounds()
+			if isSculpt {
+				// The field's own bounds are the box it is sampled in, wider than its surface, and the scale of a bare image hangs on them.
+				if sc, err := paint(); err == nil && sc != nil {
+					if b, ok, err := scenecore8.TargetBounds(sc.Built, ""); err == nil && ok {
+						bounds = b
+					}
+				}
+			}
+			views, ds = direct.LoadViews(bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if diag.HasErrors(doc.Diagnostics) {
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
@@ -143,34 +165,56 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 			src.Subject = fmt.Sprintf("%q", target)
 		}
 		src.WholeScene = target == "" && !isSculpt && !isCAD && !isAssembly && !isModel
+		if isSculpt || isCAD || isAssembly {
+			src.Paint = func() (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+				sc, err := paint()
+				return sc, paintDs, err
+			}
+		}
 		cmps, ds, err := clibakemaps.CompareReference(m, views, src)
 		if err != nil {
 			return err
 		}
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		tiles := make([]*image.RGBA, 0, len(views))
+		tiles := make([]*image.RGBA, 0, 2*len(views))
 		labels := make([]string, 0, len(views))
 		for _, c := range cmps {
 			doc.Views = append(doc.Views, c.View)
 			tiles = append(tiles, mediacore.DrawSilhouetteOverlay(c.Reference.Img, c.Reference.Rect, c.Mask, c.Reference.Mask, c.Masks))
 			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(c.View.View), c.Masks.IoU))
+			if cc := c.View.Colors; cc != nil {
+				tiles = append(tiles, cc.Overlay)
+				labels = append(labels, fmt.Sprintf("%s COLOURS %.0f%%", strings.ToUpper(c.View.View), cc.Agree*100))
+			}
 		}
 		if suggest {
 			sm := m.(*clibakemaps.SculptModel)
 			sg := clibakemaps.SuggestVary(sm.Doc, sm.Data, doc.Views, clibakemaps.FitMaxParams)
 			doc.Suggest = &sg
 		}
-		sheet := mediacore.LabeledSheet(clibakemaps.PadTiles(tiles), labels, min(3, len(tiles)))
+		cols := min(3, len(tiles))
+		if len(tiles) > len(cmps) {
+			// A view and its colours side by side.
+			cols = min(4, len(tiles))
+		}
+		sheet := mediacore.LabeledSheet(clibakemaps.PadTiles(tiles), labels, cols)
 		if err := climesh.WritePNGFile(out, sheet); err != nil {
 			return err
 		}
 		doc.File = out
+		doc.NoReference = clibakemaps.UnseenSides(views)
 		doc.PixelSHA256 = renderanime.PixelHash(sheet)
 		diag.Sort(doc.Diagnostics)
 		if !asJSON {
 			fmt.Fprintln(a.Stdout, out)
 			for _, v := range doc.Views {
 				fmt.Fprintln(a.Stdout, clibakemaps.CompareLine(v))
+				for _, l := range clibakemaps.ColorLines(v) {
+					fmt.Fprintln(a.Stdout, l)
+				}
+			}
+			if len(doc.NoReference) > 0 {
+				fmt.Fprintf(a.Stdout, "not compared, for the reference does not show it: %s\n", strings.Join(doc.NoReference, ", "))
 			}
 			if doc.Suggest != nil && len(doc.Suggest.Vary) > 0 {
 				refArgs := []string{"-ref", refPath}
@@ -182,6 +226,26 @@ func defineCompare(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// paintedModel builds the sculpt, CAD model or assembly at path at draft quality in its own space, for its colours. It is nil when target, which names a part of it, has no object of its own there.
+func paintedModel(path, target string, params clicore.ParamFlag) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	res, err := authorglb.Build(context.Background(), path, authorbuild.BuildOptions{Quality: authorbuild.QualityDraft, StudioLighting: true, NoCenter: true, NoGround: true, Params: params})
+	if errors.Is(err, scenecore2.ErrNotBuilt) {
+		return nil, res.Diagnostics, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if diag.HasErrors(res.Diagnostics) {
+		return nil, res.Diagnostics, nil
+	}
+	if target != "" {
+		if _, err := scenecore6.ApplyVisibility(res.Scene.Built, []string{target}, nil); err != nil {
+			return nil, nil, nil
+		}
+	}
+	return res.Scene, nil, nil
 }
 
 func loadSceneModel(path, target string) (clibakemaps.CompareModel, []diag.Diagnostic, error) {
