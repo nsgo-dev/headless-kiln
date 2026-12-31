@@ -18,6 +18,8 @@ const (
 	finishRoom = 0.25
 	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
 	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
+	// chamferTag marks the chamfers a primitive was built with, which a later bevel leaves as they are.
+	chamferTag = "chamfer"
 )
 
 // SkippedEdges is one run of connected edges that Finish left sharp.
@@ -278,7 +280,7 @@ func (m *PolyMesh) realEdges() []EdgeKey {
 // cornerBetween reports whether faces f and g, whose normals' cosine is cos, meet at e in a corner rather than in a curve.
 func (m *PolyMesh) cornerBetween(f, g Face, e EdgeKey, cos float64) bool {
 	limit := float64(realEdgeDeg)
-	if f.Tag == ownBevelTag || g.Tag == ownBevelTag {
+	if f.Tag == ownBevelTag || g.Tag == ownBevelTag || f.Tag == chamferTag || g.Tag == chamferTag {
 		limit = ownBevelDeg
 	} else if f.Smooth && g.Smooth && !m.IsEdgeSharp(e.A, e.B) {
 		limit = facetDeg

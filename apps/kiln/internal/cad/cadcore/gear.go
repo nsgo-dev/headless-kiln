@@ -292,8 +292,8 @@ func chamferedPrism(rims []gearRim, height, cham float64) (*PolyMesh, error) {
 			j := (i + 1) % n
 			face(tag, lo[i], lo[j], hi[j], hi[i])
 			if cham > 0 {
-				face("bevel", bot[i], bot[j], lo[j], lo[i])
-				face("bevel", hi[i], hi[j], top[j], top[i])
+				face(chamferTag, bot[i], bot[j], lo[j], lo[i])
+				face(chamferTag, hi[i], hi[j], top[j], top[i])
 			}
 			for _, l := range [][]int{lo, hi, bot, top} {
 				m.SetEdgeSharp(l[i], l[j], 1)

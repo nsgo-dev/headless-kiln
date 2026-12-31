@@ -133,11 +133,11 @@ func TestGearDefaults(t *testing.T) {
 		}
 		return n
 	}
-	if n := tags(""); n["bevel"] == 0 || n["sides"] < 20*20 {
+	if n := tags(""); n["chamfer"] == 0 || n["sides"] < 20*20 {
 		t.Errorf("default gear: %v", n)
 	}
 	for _, off := range []string{", chamfer: 0", ", chamfer: false"} {
-		if n := tags(off); n["bevel"] != 0 {
+		if n := tags(off); n["chamfer"] != 0 {
 			t.Errorf("%s: %v", off, n)
 		}
 	}
@@ -184,6 +184,34 @@ func TestGearChamferUnasked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestBevelRoundChamferedGear bevels the rims of a hub that a gear with a chamfer of its own is part of: the hub's rims and feet are bevelled, the gear's chamfer stays as it was built, and a warning says so.
+func TestBevelRoundChamferedGear(t *testing.T) {
+	const segments = 48
+	build := func(bevel string) (tags map[string]int, ds []diag.Diagnostic) {
+		asm, ds := compileFinished(t, "version: 1\nparts:\n  - {name: p, primitive: cylinder, radius: 8, height: 14, segments: "+strconv.Itoa(segments)+", ops: [{op: union, part: {primitive: gear, teeth: 20, module: 2, thickness: 8.5, bore: 5, chamfer: 0.2}}"+bevel+"]}\n")
+		if asm == nil || !asm.Watertight {
+			t.Fatalf("not a closed solid: %v", ds)
+		}
+		tags = map[string]int{}
+		for _, f := range asm.Parts[0].Mesh.Faces {
+			tags[f.Tag]++
+		}
+		return tags, ds
+	}
+	plain, ds := build("")
+	if len(ds) > 0 || plain["chamfer"] == 0 || plain["bevel"] != 0 {
+		t.Fatalf("faces %v with %v before the bevel", plain, ds)
+	}
+	got, ds := build(", {op: bevel, edges: [top_rim, bottom_rim], width: 0.3}")
+	if len(ds) != 1 || ds[0].Code != diag.CodeCADEdgesSkipped {
+		t.Errorf("diagnostics %v, want one that names the edges left out", ds)
+	}
+	// Both ends of the hub and both circles where it leaves the gear.
+	if got["chamfer"] != plain["chamfer"] || got["bevel"] < 4*segments {
+		t.Errorf("%d faces of the gear's chamfer and %d of the bevel, want %d and at least %d", got["chamfer"], got["bevel"], plain["chamfer"], 4*segments)
 	}
 }
 

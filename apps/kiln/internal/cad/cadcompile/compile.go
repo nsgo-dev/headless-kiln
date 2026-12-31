@@ -1696,7 +1696,13 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					c.err(code, op.Span, opField, items[i].Name, err.Error(), "check bevel width, segments, and edge selector")
 					return false
 				}
+				if br.Chamfered > 0 {
+					c.warn(diag.CodeCADEdgesSkipped, op.Span, opField, items[i].Name,
+						fmt.Sprintf("bevel on part %q left out %d edges of a gear's own chamfer", items[i].Name, br.Chamfered),
+						"give the gear chamfer: false to bevel its edges here instead")
+				}
 				switch {
+				case br.Edges == 0 && br.Chamfered > 0:
 				case br.Edges == 0:
 					sp := op.Edges.Span
 					if !op.Edges.Set {

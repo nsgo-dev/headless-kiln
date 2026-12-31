@@ -70,11 +70,13 @@ type bevelPatchFace struct {
 	smooth   bool
 }
 
-// BevelResult says what a bevel did: how many edges it bevelled, the narrowest width it applied, which clamping can make narrower than the one asked for, and to how many edges it applied less than was asked.
+// BevelResult says what a bevel did: how many edges it bevelled, the narrowest width it applied, which clamping can make narrower than the one asked for, to how many edges it applied less than was asked, and how many it left alone because they border a chamfer the primitive was built with.
 type BevelResult struct {
 	Edges    int
 	Width    float64
 	Narrowed int
+
+	Chamfered int
 
 	// tight lists the ends of the edges a tapered bevel left hardly any width, narrow the vertices where it is less than half as wide as asked, and crowded those where it met the bevel of edges that do not hang together with its own.
 	tight           [][2]Vec3
@@ -91,9 +93,34 @@ const bevelFlatCos = 1 - 1e-9
 // faces are never bevelled, and coplanar faces meeting at a bevelled corner
 // move together as one face. With Clamp, edges that do not hang together are
 // narrowed each as far as they need. A selection with no edge to bevel returns
-// a copy of m and a zero BevelResult.
+// a copy of m and a BevelResult of no edges. Edges of a primitive's own chamfer,
+// such as a gear's, are left out unless the selection names a tag.
 func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
-	return bevelOr(m, opts, func() (*PolyMesh, BevelResult, error) { return bevelFlat(m, opts) })
+	chamfered := 0
+	if m != nil && opts.only == nil && !opts.Edges.namesTag() {
+		opts.only, chamfered = m.withoutChamfered(m.SelectEdges(opts.Edges))
+	}
+	out, res, err := bevelOr(m, opts, func() (*PolyMesh, BevelResult, error) { return bevelFlat(m, opts) })
+	res.Chamfered = chamfered
+	return out, res, err
+}
+
+// withoutChamfered returns the edges that border no chamfer a primitive was built with, and how many do: a second bevel on them would eat into the chamfer. It returns nil when none does.
+func (m *PolyMesh) withoutChamfered(edges []EdgeKey) ([]EdgeKey, int) {
+	if !slices.ContainsFunc(m.Faces, func(f Face) bool { return f.Tag == chamferTag }) {
+		return nil, 0
+	}
+	adj := buildAdjacency(m)
+	kept := make([]EdgeKey, 0, len(edges))
+	for _, e := range edges {
+		if !slices.ContainsFunc(adj.edgeFaces[e], func(f int) bool { return m.Faces[f].Tag == chamferTag }) {
+			kept = append(kept, e)
+		}
+	}
+	if len(kept) == len(edges) {
+		return nil, 0
+	}
+	return kept, len(edges) - len(kept)
 }
 
 // bevelOr is Bevel with flat, which returns what bevelFlat makes of m, for a caller that already has it.
