@@ -165,8 +165,8 @@ func TestHairCardCLIRenderNotTinted(t *testing.T) {
 					continue
 				}
 				hair++
-				// The cool softbox of the studio turns a glossy strand a shade bluer than it is.
-				if max(g, bl) > r+0x1400 {
+				// The cool softbox of the studio leaves a glossy strand grey, bluer than red by a step or two.
+				if max(g, bl) > r+0x0300 {
 					off++
 				}
 			}
