@@ -166,17 +166,17 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	// A ring rises slowly and drops off at its edge.
 	groove := see * deep * (step(0.18, 0, t) + step(0.90, 1, t)) * lerp(0.35, 1, fresh)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.09}, 3.2, 3, 53)
-	h := 0.10*see*deep*t*lerp(0.3, 1, fresh) - 0.09*groove + 0.045*fibre
+	h := 0.14*see*deep*t*lerp(0.3, 1, fresh) - 0.12*groove + 0.045*fibre
 	s.Height += h * l.Scale
 	s.Shade = 0.7 * clamp01(groove)
 	if s.heightOnly {
 		return
 	}
 	tone := 2*unit01(hash3(int64(n), 1, 0, l.Seed+52)) - 1
-	col := s.Color.times(lerp(0.42, 1.22, step(0.0, 0.75, along)) * (1 + 0.13*tone*see + 0.50*fibre))
-	col = col.toward(col.mul(RGB{1.10, 0.92, 0.70}), step(0, 0.4, noise(scaled(q, 0.6), l.Seed+54)))
+	col := s.Color.times(lerp(0.34, 1.22, step(0.0, 0.75, along)) * (1 + 0.13*tone*see + 0.50*fibre))
+	col = col.toward(col.mul(RGB{1.08, 0.94, 0.76}), step(0, 0.4, noise(scaled(q, 0.6), l.Seed+54)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(in.Curv))
-	s.Color = col.toward(s.Color.dark(0.18), 0.75*clamp01(groove))
+	s.Color = col.toward(s.Color.dark(0.12), 0.85*clamp01(groove))
 	s.Rough += 0.25*groove - 0.10*step(0.5, 1, along) + 0.12*fibre
 }
 

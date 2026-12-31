@@ -82,7 +82,7 @@ var kinds = []Kind{
 	{Name: "hide", Doc: "thick creased animal skin", Color: "#74664f", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
-	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#b39a72", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
+	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#a8946f", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
 	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: girth(0.5), draw: drawBone},
 	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: girth(0.21), draw: drawBark},
 	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: girth(0.16), draw: drawWood},
