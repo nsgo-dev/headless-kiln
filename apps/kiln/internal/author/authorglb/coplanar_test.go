@@ -111,15 +111,15 @@ func TestPlanarOverlapArea(t *testing.T) {
 	}
 	a := tri(cadcore.Vec3{}, cadcore.Vec3{X: 2}, cadcore.Vec3{Y: 2})
 	b := tri(cadcore.Vec3{}, cadcore.Vec3{X: 1}, cadcore.Vec3{Y: 1})
-	if area, _ := planarOverlap(&a, &b); area < 0.4999 || area > 0.5001 {
+	if area, _, _ := planarOverlap(&a, &b); area < 0.4999 || area > 0.5001 {
 		t.Errorf("contained triangle: area %v, want 0.5", area)
 	}
 	flipped := tri(cadcore.Vec3{}, cadcore.Vec3{Y: 1}, cadcore.Vec3{X: 1})
-	if area, at := planarOverlap(&a, &flipped); area < 0.4999 || area > 0.5001 || at.X < 0.33 || at.X > 0.34 {
+	if area, at, _ := planarOverlap(&a, &flipped); area < 0.4999 || area > 0.5001 || at.X < 0.33 || at.X > 0.34 {
 		t.Errorf("contained triangle wound the other way: area %v at %v, want 0.5 at its centroid", area, at)
 	}
 	apart := tri(cadcore.Vec3{X: 3}, cadcore.Vec3{X: 4}, cadcore.Vec3{X: 3, Y: 1})
-	if area, _ := planarOverlap(&a, &apart); area != 0 {
+	if area, _, _ := planarOverlap(&a, &apart); area != 0 {
 		t.Errorf("disjoint triangle: area %v, want 0", area)
 	}
 }

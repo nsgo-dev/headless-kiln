@@ -69,6 +69,9 @@ func build() []Generator {
 			withFinish(c, hd)
 			withFinish(c, textured)
 		}
+		if family != Tex {
+			withSeparate(c)
+		}
 		c.OutDirShort()
 		gens = append(gens, Generator{Family: family, Kind: kind, Command: c})
 	}
