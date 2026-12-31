@@ -435,9 +435,17 @@ func (in *Inspector) framing() {
 	behind := func(oi *scenescatter.ObjInfo) bool {
 		return oi.Screen.Valid && oi.Screen.Behind && !outside(oi) && oi.Sub.Size().Y > scenescatter.FlatY && in.byCamera(oi.SubDraws)
 	}
-	small := func(oi *scenescatter.ObjInfo) bool {
+	tiny := func(oi *scenescatter.ObjInfo) bool {
 		return oi.Screen.Valid && oi.Screen.HasBox && !oi.Screen.Behind && oi.Screen.Area < scenescatter.TooSmallPx
 	}
+	// Of a model the scene repeats, such as grass or trees, some may stand far off while others are seen.
+	seen := map[string]bool{}
+	for _, oi := range in.objs {
+		if m := oi.Doc.Model; m != "" && oi.Screen.Valid && oi.Screen.HasBox && oi.Screen.InFrustum && !tiny(oi) {
+			seen[m] = true
+		}
+	}
+	small := func(oi *scenescatter.ObjInfo) bool { return tiny(oi) && !seen[oi.Doc.Model] }
 	topmost := func(oi *scenescatter.ObjInfo, test func(*scenescatter.ObjInfo) bool) bool {
 		return test(oi) && (oi.Parent == nil || !test(oi.Parent))
 	}
