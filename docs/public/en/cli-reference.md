@@ -3445,7 +3445,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-collider-tolerance metres` |  | how far, in metres, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side) |
 | `-coplanar` |  | also report coplanar-overlap z-fighting between a scene's objects; a model is always checked |
-| `-fix` |  | with -budget, repair what a model's game-readiness checks can (bake unapplied transforms, merge duplicate materials and, over the draw-call budget, compatible rigid parts, limit and normalize skin weights, project missing UV0), write the model to -o and check it |
+| `-fix` |  | with -budget, repair what a model's game-readiness checks can (bake unapplied transforms, merge duplicate materials and, over the draw-call budget, compatible rigid parts, limit and normalize skin weights, project missing UV0, lift surfaces off those of another material they share a plane with), write the model to -o and check it |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lightmap-res N` |  | hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of N texels per side (8-4096) in TEXCOORD\_1: gutters, charts sharing texels, charts outside \[0,1\] and charts under a texel (0 disables) |
