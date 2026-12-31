@@ -1,6 +1,6 @@
-# Builds testdata/uvsets_b52.blend, meshes with several UV maps, one with seams only in its second and third maps and one whose render map is not its first, and uvsets_b52.glb, Blender's glTF export of it, so kiln's TEXCOORD sets and the vertices they split can be held to the exporter's:
+# Builds testdata/uv/uvsets_b52.blend, meshes with several UV maps, one with seams only in its second and third maps and one whose render map is not its first, and uvsets_b52.glb, Blender's glTF export of it, so kiln's TEXCOORD sets and the vertices they split can be held to the exporter's:
 #
-#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_uvsets_fixtures.py -- <testdata dir>
+#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_uvsets_fixtures.py -- <testdata/uv dir>
 import bmesh
 import bpy
 import os
