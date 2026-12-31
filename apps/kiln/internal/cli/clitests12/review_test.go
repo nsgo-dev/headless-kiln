@@ -21,7 +21,7 @@ units: mm
 materials:
   steel: {color: '#b4b9c0', roughness: 0.35, metallic: 0.9}
 parts:
-  - {name: gear, material: steel, primitive: gear, teeth: 20, module: 2, thickness: 12, boreRadius: 5}
+  - {name: gear, material: steel, primitive: gear, teeth: 20, module: 2, thickness: 12, boreRadius: 5, chamfer: 0}
 `
 
 // spread is the range from the 5th to the 95th percentile of the brightness of tile's pixels that are not background, in sRGB steps.
