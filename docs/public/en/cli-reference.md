@@ -2693,7 +2693,7 @@ kiln cardfit [flags] <sheet.png|cards.glb|.gltf>
 
 ## kiln draw
 
-Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
+Write a dimensioned SVG or PNG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall, step and hole pitch dimensions, callouts of bores, counterbores, countersinks, bosses and radii, and a title block.
 
 ```sh
 kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
@@ -2706,7 +2706,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 | `-isolate ids` |  | comma-separated object ids to draw alone |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | name in the title block (default: the file's name) |
-| `-o file` |  | output SVG file (default out/\<name>.svg) |
+| `-o file` |  | output .svg or .png file (default out/\<name>.svg) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-units units` |  | drawing units: mm, cm, in or m (default: a CAD file's declared units, else m) |
 

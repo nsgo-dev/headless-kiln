@@ -2,6 +2,7 @@ package cadcompile
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,6 +54,35 @@ func TestProfileArcsAndFilletsMatchTheirAreas(t *testing.T) {
 			rep := solid(t, "{primitive: extrude2d, height: 1, profile: "+tc.profile+"}")
 			within(t, "area", rep.Volume, tc.area, 0.005)
 		})
+	}
+}
+
+// TestOpenRevolveProfileMakesRing revolves the outline of a lampshade without repeating its first point, and a turned foot whose ends are far apart.
+func TestOpenRevolveProfileMakesRing(t *testing.T) {
+	for name, c := range map[string]struct {
+		profile string
+		genus   int
+	}{
+		"shade":  {"[[0.10, 0], [0.06, 0.2], [0.05, 0.2], [0.09, 0]]", 1},
+		"collar": {"[[0.02, 0], [0.05, 0], [0.05, 0.1], [0.02, 0.1]]", 1},
+		"foot":   {"[[0.03, 0], [0.05, 0.05], [0.04, 0.1], [0.02, 0.2]]", 0},
+		"solid":  {"[[0, 0], [0.05, 0], [0.05, 0.1], [0, 0.1]]", 0},
+	} {
+		doc, ds := cadcore.Parse("a.cad.yaml", []byte("version: 1\nparts:\n  - name: a\n    primitive: revolve\n    profile: "+c.profile+"\n"))
+		if diag.HasErrors(ds) {
+			t.Fatalf("%s: %+v", name, ds)
+		}
+		asm, ds := Compile(doc)
+		if diag.HasErrors(ds) || asm == nil {
+			t.Fatalf("%s: %+v", name, ds)
+		}
+		said := slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return strings.Contains(d.Message, "closed onto itself") })
+		if said != (c.genus == 1) {
+			t.Errorf("%s: findings %+v, want the ring named: %v", name, ds, c.genus == 1)
+		}
+		if g := asm.Parts[0].Mesh.CheckTopology().Genus; g != c.genus {
+			t.Errorf("%s has genus %d, want %d", name, g, c.genus)
+		}
 	}
 }
 

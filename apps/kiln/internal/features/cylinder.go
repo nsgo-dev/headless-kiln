@@ -30,10 +30,12 @@ type cylFit struct {
 	tris       []int
 }
 
-// findCylinders fits full cylinders to groups of triangles whose normals are perpendicular to a common axis, an axis found from the edges between neighbouring facets. It returns them with the triangles they claim.
-func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []bool) {
+// findCylinders fits full cylinders to groups of triangles whose normals are perpendicular to a common axis, an axis found from the edges between neighbouring facets. It returns them, the arcs that are too short for one, and the triangles the cylinders claim.
+func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []Arc, []bool) {
 	claimed := make([]bool, len(m.Tris))
 	out := []Cylinder{}
+	var arcs []Arc
+	onArc := make([]bool, len(m.Tris))
 	edgesOf := make([][]int, len(m.Tris))
 	for ei, e := range m.Edges {
 		for _, ti := range e.Tris {
@@ -62,10 +64,22 @@ func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []bool
 		for _, g := range uf.groups(func(i int) bool { return cand[i] }) {
 			if f, ok := fitCylinder(m, g, a, u, v, edgesOf); ok {
 				fits = append(fits, f)
+				continue
+			}
+			for _, g := range withoutWalls(m, g, a, edgesOf) {
+				if f, ok := fitCylinder(m, g, a, u, v, edgesOf); ok {
+					fits = append(fits, f)
+				}
 			}
 		}
 		for _, f := range mergeFits(fits, m.Diag) {
 			if coverageGap(f.angles) > maxCoverageGapRad {
+				if arc, ok := f.arc(a, u, v, rd); ok && !slices.ContainsFunc(f.tris, func(ti int) bool { return onArc[ti] }) {
+					arcs = append(arcs, arc)
+					for _, ti := range f.tris {
+						onArc[ti] = true
+					}
+				}
 				continue
 			}
 			for _, ti := range f.tris {
@@ -79,9 +93,11 @@ func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []bool
 				Facets: distinctAngles(f.angles),
 			}
 			if f.kind == Bore {
-				reach := (f.tmax-f.tmin)/2 + max(1e-3*m.Diag, 1e-9)
-				through := !bvh.Raycast(center, a, 0, reach).Hit && !bvh.Raycast(center, a.Neg(), 0, reach).Hit
+				// A broken edge at the foot of a counterbore keeps its ledge a little way off.
+				reach := (f.tmax-f.tmin)/2 + max(1e-3*m.Diag, 0.1*f.r, 1e-9)
+				through := openAlong(bvh, center, a, u, v, f.r, reach)
 				c.Through = &through
+				c.Countersink = f.countersink(m, a, u, v, edgesOf, rd)
 			}
 			out = append(out, c)
 		}
@@ -89,7 +105,187 @@ func findCylinders(m *Mesh, bvh *cadcore.TriBVH, rd rounder) ([]Cylinder, []bool
 	slices.SortStableFunc(out, func(x, y Cylinder) int {
 		return cmp.Or(cmp.Compare(x.Kind, y.Kind), cmp.Compare(y.Diameter, x.Diameter), cmpVec(x.Axis, y.Axis), cmpVec(x.Center, y.Center))
 	})
-	return out, claimed
+	slices.SortStableFunc(arcs, func(x, y Arc) int {
+		return cmp.Or(cmp.Compare(x.Kind, y.Kind), cmp.Compare(y.Radius, x.Radius), cmpVec(x.Axis, y.Axis), cmpVec(x.Center, y.Center))
+	})
+	return out, arcs, claimed
+}
+
+// withoutWalls splits a group of facets round the axis a, which no single cylinder fits, at its flat walls: the facets much wider than a facet next to them, such as the sides of a slot between its round ends.
+func withoutWalls(m *Mesh, g []int, a cadcore.Vec3, edgesOf [][]int) [][]int {
+	const wider = 1.6
+	at := make(map[int]int, len(g))
+	for i, ti := range g {
+		at[ti] = i
+	}
+	flat, round := newUnionFind(len(g)), newUnionFind(len(g))
+	type pair struct{ i, j int }
+	var next []pair
+	for i, ti := range g {
+		for _, ei := range edgesOf[ti] {
+			e := m.Edges[ei]
+			if len(e.Tris) != 2 || e.Tris[0] != ti {
+				continue
+			}
+			j, ok := at[e.Tris[1]]
+			if !ok {
+				continue
+			}
+			if m.Dihedral(e) < coplanarRad {
+				flat.union(i, j)
+			} else {
+				next = append(next, pair{i, j})
+			}
+		}
+	}
+	lo, hi := make([]float64, len(g)), make([]float64, len(g))
+	for i := range g {
+		lo[i], hi[i] = math.Inf(1), math.Inf(-1)
+	}
+	for i, ti := range g {
+		f := flat.find(i)
+		across := m.Normal[g[f]].Cross(a)
+		for _, vi := range m.Tris[ti] {
+			d := m.Pos[vi].Dot(across)
+			lo[f], hi[f] = min(lo[f], d), max(hi[f], d)
+		}
+	}
+	wall := make([]bool, len(g))
+	for _, p := range next {
+		i, j := flat.find(p.i), flat.find(p.j)
+		if hi[i]-lo[i] > wider*(hi[j]-lo[j]) {
+			wall[i] = true
+		} else if hi[j]-lo[j] > wider*(hi[i]-lo[i]) {
+			wall[j] = true
+		}
+	}
+	for i := range g {
+		if f := flat.find(i); !wall[f] {
+			round.union(i, f)
+		}
+	}
+	for _, p := range next {
+		if !wall[flat.find(p.i)] && !wall[flat.find(p.j)] {
+			round.union(p.i, p.j)
+		}
+	}
+	out := round.groups(func(i int) bool { return !wall[flat.find(i)] })
+	for _, s := range out {
+		for k, i := range s {
+			s[k] = g[i]
+		}
+	}
+	return out
+}
+
+// openAlong reports whether a hole of radius r about center is open for reach both ways along a, over its middle and near its wall: the ledge of a counterbore stops only the rays near the wall. A ray or two may meet something else, as a pin across the hole.
+func openAlong(bvh *cadcore.TriBVH, center, a, u, v cadcore.Vec3, r, reach float64) bool {
+	if bvh.Raycast(center, a, 0, reach).Hit || bvh.Raycast(center, a.Neg(), 0, reach).Hit {
+		return false
+	}
+	const rays = 8
+	for _, dir := range []cadcore.Vec3{a, a.Neg()} {
+		hits := 0
+		for k := range rays {
+			sin, cos := math.Sincos(2 * math.Pi * (float64(k) + 0.31) / rays)
+			if bvh.Raycast(center.Add(u.Scale(0.9*r*cos)).Add(v.Scale(0.9*r*sin)), dir, 0, reach).Hit {
+				hits++
+			}
+		}
+		if hits > rays/2 {
+			return false
+		}
+	}
+	return true
+}
+
+// countersink finds the cone that widens from an end of the bore f: the facets next to the bore that share one slope to its axis, start at its radius and go all the way round. One that widens the bore by less than two fifths is a broken edge.
+func (f *cylFit) countersink(m *Mesh, a, u, v cadcore.Vec3, edgesOf [][]int, rd rounder) *Countersink {
+	const flattest, steepest = 0.17, 0.985 // sines of 10 and 80 degrees
+	var out *Countersink
+	for _, end := range []float64{1, -1} {
+		sloped := func(ti int) bool {
+			s := end * m.Normal[ti].Dot(a)
+			return s > flattest && s < steepest
+		}
+		seen := map[int]bool{}
+		var cone []int
+		reach := func(ti int, slope float64) {
+			for _, ei := range edgesOf[ti] {
+				for _, tj := range m.Edges[ei].Tris {
+					if !seen[tj] && sloped(tj) && (slope == 0 || math.Abs(end*m.Normal[tj].Dot(a)-slope) < 0.02) {
+						seen[tj] = true
+						cone = append(cone, tj)
+					}
+				}
+			}
+		}
+		for _, ti := range f.tris {
+			reach(ti, 0)
+		}
+		for i := 0; i < len(cone); i++ {
+			reach(cone[i], end*m.Normal[cone[i]].Dot(a))
+		}
+		var angles []float64
+		near, far := math.Inf(1), 0.0
+		lo, hi := math.Inf(1), math.Inf(-1)
+		for _, ti := range cone {
+			n := m.Normal[ti]
+			angles = append(angles, math.Atan2(n.Dot(v), n.Dot(u)))
+			for _, vi := range m.Tris[ti] {
+				p := m.Pos[vi]
+				r := math.Hypot(p.Dot(u)-f.cx, p.Dot(v)-f.cy)
+				near, far = min(near, r), max(far, r)
+				lo, hi = min(lo, p.Dot(a)), max(hi, p.Dot(a))
+			}
+		}
+		if len(cone) == 0 || coverageGap(angles) > maxCoverageGapRad || math.Abs(near-f.r) > 0.05*f.r || far < 1.4*f.r || out != nil && rd.f(2*far) <= out.Diameter {
+			continue
+		}
+		angle := math.Round(2*math.Atan2(far-f.r, hi-lo)*180/math.Pi*10) / 10
+		for _, usual := range []float64{60, 82, 90, 100, 118, 120} {
+			// The facets of a cone lean a little from it.
+			if math.Abs(angle-usual) < 1 {
+				angle = usual
+			}
+		}
+		out = &Countersink{Diameter: rd.f(2 * far), Angle: angle}
+	}
+	return out
+}
+
+// arc describes a fit that covers too little of the turn for a cylinder: at least a twelfth of it, over four facets.
+func (f *cylFit) arc(a, u, v cadcore.Vec3, rd rounder) (Arc, bool) {
+	const least = 30 * math.Pi / 180
+	facets := distinctAngles(f.angles)
+	if facets < 4 {
+		return Arc{}, false
+	}
+	// The arc is what the widest gap between the facets' directions leaves, and a facet more, for each stands for its own width.
+	s := slices.Clone(f.angles)
+	slices.Sort(s)
+	gap, from := s[0]+2*math.Pi-s[len(s)-1], s[0]
+	for i := 1; i < len(s); i++ {
+		if d := s[i] - s[i-1]; d > gap {
+			gap, from = d, s[i]
+		}
+	}
+	span := 2*math.Pi - gap
+	if span < least {
+		return Arc{}, false
+	}
+	middle := from + span/2
+	span *= float64(facets) / float64(facets-1)
+	if f.kind == Bore {
+		// A hollow surface faces its axis.
+		middle += math.Pi
+	}
+	sin, cos := math.Sincos(middle)
+	center := u.Scale(f.cx).Add(v.Scale(f.cy)).Add(a.Scale((f.tmin + f.tmax) / 2))
+	return Arc{
+		Kind: f.kind, Axis: rd.dir(a), Center: rd.v(center), Middle: rd.v(center.Add(u.Scale(f.r * cos)).Add(v.Scale(f.r * sin))),
+		Radius: rd.f(f.r), Depth: rd.f(f.tmax - f.tmin), Angle: math.Round(span*180/math.Pi*10) / 10,
+	}, true
 }
 
 // candidateAxes returns the directions of edges between facets that meet at a shallow angle, binned to about a degree, clustered and ordered by total edge length.

@@ -73,6 +73,13 @@ func CompareReference(m CompareModel, views []ReferenceView, src ReferenceSource
 		painted, ds = sc, append(ds, asWarnings(pds)...)
 		return sc, err
 	}
+	if c, ok := m.(*cadModel); ok && StandsOnGround(c.asm, c.bottom, views) {
+		views = LowerViews(views, c.bottom)
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Info, Code: diag.CodeReferenceMask, Stage: diag.StageCompare, File: src.File,
+			Message: fmt.Sprintf("the CAD file's lowest point is at y = %.4g m, so it is compared standing on the reference's ground", c.bottom),
+		})
+	}
 	for _, rv := range views {
 		w, h := rv.Rect.Dx(), rv.Rect.Dy()
 		cam, err := rv.FullCamera(m.Bounds())

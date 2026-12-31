@@ -48,10 +48,31 @@ type Cylinder struct {
 	Radius   float64 `json:"radius"`
 	Diameter float64 `json:"diameter"`
 	Depth    float64 `json:"depth"`
-	// Through is set for bores: true when the axis leaves the part at both ends, false for a blind bore.
+	// Through is set for bores: true when the whole hole goes on or leaves the part at both ends, false for a blind bore and for a counterbore, whose floor its smaller hole leaves open only in the middle.
 	Through *bool `json:"through,omitempty"`
 	// Facets is the number of flat sides around the axis for a faceted cylinder, 0 when they are too fine to count.
 	Facets int `json:"facets,omitempty"`
+	// Countersink is the cone an end of a bore opens into, the wider one when both do.
+	Countersink *Countersink `json:"countersink,omitempty"`
+}
+
+// Countersink is the conical mouth of a bore: its widest diameter and its included angle.
+type Countersink struct {
+	Diameter float64 `json:"diameter"`
+	Angle    float64 `json:"angleDeg"`
+}
+
+// Arc is part of a cylinder, such as the rounded end of a lug or the fillet between two walls: at least a twelfth of a turn, but too little for a Cylinder.
+type Arc struct {
+	// Kind is Boss for a surface that bulges, as a rounded corner, and Bore for one that is hollow, as a fillet.
+	Kind string `json:"kind"`
+	// Axis is the unit direction, with its largest component positive; Center is the axis point midway along Depth and Middle the point of the surface halfway along the arc there.
+	Axis   Vec     `json:"axis"`
+	Center Vec     `json:"center"`
+	Middle Vec     `json:"middle"`
+	Radius float64 `json:"radius"`
+	Depth  float64 `json:"depth"`
+	Angle  float64 `json:"angleDeg"`
 }
 
 // Symmetry is a mirror plane perpendicular to a world axis through the part's centroid.
@@ -71,6 +92,7 @@ type Part struct {
 	Topology            Topology   `json:"topology"`
 	Planes              []Plane    `json:"planes"`
 	Cylinders           []Cylinder `json:"cylinders"`
+	Arcs                []Arc      `json:"arcs,omitempty"`
 	Symmetry            []Symmetry `json:"symmetry"`
 }
 
@@ -133,8 +155,8 @@ func analyzePart(name string, m *Mesh, rd rounder) Part {
 	t := m.topology()
 	p.Topology = Topology{EulerChar: t.EulerChar, Genus: t.Genus, Shells: t.Shells, Watertight: t.Watertight}
 	bvh := m.BVH()
-	cyls, claimed := findCylinders(m, bvh, rd)
-	p.Cylinders = cyls
+	cyls, arcs, claimed := findCylinders(m, bvh, rd)
+	p.Cylinders, p.Arcs = cyls, arcs
 	p.Planes = findPlanes(m, claimed, rd)
 	p.Symmetry = findSymmetry(m, bvh, centroid, rd)
 	return p

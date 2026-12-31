@@ -95,6 +95,8 @@ type callout struct {
 	centers [][2]float64
 	r       float64
 	text    string
+	// arc marks a radius: centers are then the points of its arcs the leader may touch.
+	arc bool
 }
 
 func (o *ortho) gap(s side) float64 {
@@ -120,19 +122,25 @@ func Drawing(m *features.Mesh, parts []features.Part, opts Options) Result {
 	front := newOrtho("front", frontBasis, m)
 	top := newOrtho("top", topBasis, m)
 	right := newOrtho("right", rightBasis, m)
-	var cyls []features.Cylinder
-	for _, p := range parts {
-		cyls = append(cyls, p.Cylinders...)
-	}
 	f := numFormat(opts.Units)
+	var rounds []round
+	var arcs []features.Arc
+	for _, p := range parts {
+		rounds = append(rounds, partRounds(p, f)...)
+		arcs = append(arcs, p.Arcs...)
+	}
 	front.dims[sideBottom] = append(front.dims[sideBottom], overall(front, 0, f))
 	front.dims[sideLeft] = append(front.dims[sideLeft], overall(front, 1, f))
 	right.dims[sideBottom] = append(right.dims[sideBottom], overall(right, 0, f))
-	front.addCylinders(cyls, f, sideBottom, sideLeft)
-	top.addCylinders(cyls, f, sideTop, sideLeft)
-	right.addCylinders(cyls, f, sideBottom, sideRight)
+	front.addRounds(rounds, f, sideBottom, sideLeft)
+	top.addRounds(rounds, f, sideTop, sideLeft)
+	right.addRounds(rounds, f, sideBottom, sideRight)
+	front.addSteps(parts, 0, sideBottom, f)
+	front.addSteps(parts, 1, sideLeft, f)
+	right.addSteps(parts, 0, sideBottom, f)
 	views := []*ortho{front, top, right}
 	for _, o := range views {
+		o.addArcs(arcs, f)
 		for s := range o.dims {
 			slices.SortStableFunc(o.dims[s], func(x, y dim) int { return cmp.Compare(math.Abs(x.b-x.a), math.Abs(y.b-y.a)) })
 		}
@@ -157,9 +165,13 @@ func Drawing(m *features.Mesh, parts []features.Part, opts Options) Result {
 	blockW := scale*(fw+rz) + left + mid + rightEdge
 	blockH := scale*(fh+tz) + topEdge + vmid + bottom
 	// An isometric view takes the space right of the top view, up to as wide as the orthographic views; the whole composition is centred.
-	isoW := 0.0
+	// It starts where the callouts of the top view end.
+	isoW, isoX := 0.0, 0.0
 	if opts.Iso {
-		isoW = math.Max(0, math.Min(availW-blockW, math.Max(blockW*0.6, 240)-scale*rz-mid))
+		for _, c := range top.circle {
+			isoX = max(isoX, dimFirst+textWidth(c.text)+30-mid)
+		}
+		isoW = math.Max(0, math.Min(availW-blockW, isoX+math.Max(blockW*0.6, 240)-scale*rz-mid))
 	}
 	ox := border + 20 + left + (availW-blockW-isoW)/2
 	oy := border + 20 + (availH-blockH)/2 + topEdge
@@ -179,6 +191,9 @@ func Drawing(m *features.Mesh, parts []features.Part, opts Options) Result {
 	if opts.Iso {
 		cellX0, cellY0 := right.x, border+20.0
 		cellX1, cellY1 := right.x+scale*rz+rightEdge+isoW, top.y+scale*tz
+		if cellX1-cellX0-isoX > 180 {
+			cellX0 += isoX
+		}
 		if cellX1-cellX0 > 80 && cellY1-cellY0 > 80 {
 			iso := newOrtho("iso", isoBasis, m)
 			iw, ih := iso.max[0]-iso.min[0], iso.max[1]-iso.min[1]
@@ -221,75 +236,6 @@ func overall(o *ortho, axis int, f func(float64) string) dim {
 		d.ea, d.eb = [2]float64{o.min[0], o.min[1]}, [2]float64{o.min[0], o.max[1]}
 	}
 	return d
-}
-
-// addCylinders adds diameter callouts for the cylinders seen end-on, with location dimensions from the view's bottom-left corner on sides hs and vs, and centre lines for those seen side-on.
-func (o *ortho) addCylinders(cyls []features.Cylinder, f func(float64) string, hs, vs side) {
-	type group struct {
-		key string
-		c   callout
-	}
-	var groups []group
-	var xs, ys []float64
-	for _, c := range cyls {
-		a := cadcore.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}
-		center := o.b.project(cadcore.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]})
-		if math.Abs(a.Dot(o.b.toward)) < 0.9999 {
-			if math.Abs(a.Dot(o.b.toward)) < 1e-4 {
-				o.axes = append(o.axes, c)
-			}
-			continue
-		}
-		text := "Ø" + f(c.Diameter)
-		if c.Through != nil {
-			if *c.Through {
-				text += " THRU"
-			} else {
-				text += " DEEP " + f(c.Depth)
-			}
-		}
-		i := slices.IndexFunc(groups, func(g group) bool { return g.key == text })
-		if i < 0 {
-			groups = append(groups, group{key: text, c: callout{r: c.Radius, text: text}})
-			i = len(groups) - 1
-		}
-		if !slices.ContainsFunc(groups[i].c.centers, func(p [2]float64) bool { return near2(p, center) }) {
-			groups[i].c.centers = append(groups[i].c.centers, center)
-		}
-		xs = appendDistinct(xs, center[0])
-		ys = appendDistinct(ys, center[1])
-	}
-	for _, g := range groups {
-		if n := len(g.c.centers); n > 1 {
-			g.c.text = fmt.Sprintf("%dX %s", n, g.c.text)
-		}
-		o.circle = append(o.circle, g.c)
-	}
-	slices.Sort(xs)
-	slices.Sort(ys)
-	midX, midY := (o.min[0]+o.max[0])/2, (o.min[1]+o.max[1])/2
-	if !(len(xs) == 1 && math.Abs(xs[0]-midX) <= 1e-3*(o.max[0]-o.min[0])) {
-		for _, x := range xs[:min(len(xs), maxLocations)] {
-			if x-o.min[0] > 1e-9 {
-				ref := o.min[1]
-				if hs == sideTop {
-					ref = o.max[1]
-				}
-				o.dims[hs] = append(o.dims[hs], dim{a: o.min[0], b: x, ea: [2]float64{o.min[0], ref}, eb: [2]float64{x, ref}, text: f(x - o.min[0])})
-			}
-		}
-	}
-	if !(len(ys) == 1 && math.Abs(ys[0]-midY) <= 1e-3*(o.max[1]-o.min[1])) {
-		for _, y := range ys[:min(len(ys), maxLocations)] {
-			if y-o.min[1] > 1e-9 {
-				ref := o.min[0]
-				if vs == sideRight {
-					ref = o.max[0]
-				}
-				o.dims[vs] = append(o.dims[vs], dim{a: o.min[1], b: y, ea: [2]float64{ref, o.min[1]}, eb: [2]float64{ref, y}, text: f(y - o.min[1])})
-			}
-		}
-	}
 }
 
 func near2(a, b [2]float64) bool {
@@ -389,6 +335,9 @@ func (w *svgWriter) view(o *ortho, vis, hid []seg2, scale float64) {
 func (w *svgWriter) annotations(o *ortho, scale float64) {
 	var centers strings.Builder
 	for _, c := range o.circle {
+		if c.arc {
+			continue
+		}
 		for _, p := range c.centers {
 			x, y := o.sheet(p, scale)
 			e := c.r*scale + 4
@@ -414,17 +363,34 @@ func (w *svgWriter) annotations(o *ortho, scale float64) {
 		fmt.Fprintf(&w.buf, `<g class="center" stroke="#777777" stroke-width="0.6" stroke-dasharray="12 3 2 3" fill="none">`+"\n%s</g>\n", centers.String())
 	}
 	fmt.Fprintf(&w.buf, `<g class="dimensions" stroke="#1d3f8a" fill="#1d3f8a" stroke-width="0.7" font-size="12">`+"\n")
-	// Lead up and right from the top-right-most circle of each group, largest circles first and each at its own angle so concentric callouts part, with every shoulder outside the view and a line above the last.
+	// Lead up and right from the top-right-most circle of each group, largest circles first and each at its own angle so concentric callouts part, with every shoulder outside the view and a line above the last. The radii of the outer corners come first, low, so that the leaders from inside pass above them.
 	circles := slices.Clone(o.circle)
-	slices.SortStableFunc(circles, func(a, b callout) int { return cmp.Compare(b.r, a.r) })
-	angles := []float64{45, 65, 25, 80, 10}
+	slices.SortStableFunc(circles, func(a, b callout) int {
+		if a.arc != b.arc {
+			if a.arc {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(b.r, a.r)
+	})
+	angles := []float64{45, 65, 35, 80, 15}
+	radii := 0
 	prevKy := math.Inf(1)
 	for i, c := range circles {
 		p := slices.MaxFunc(c.centers, func(a, b [2]float64) int { return cmp.Compare(a[0]+a[1], b[0]+b[1]) })
 		x, y := o.sheet(p, scale)
-		th := angles[i%len(angles)] * math.Pi / 180
+		th := angles[(i-radii)%len(angles)] * math.Pi / 180
+		if c.arc {
+			radii++
+			th = 25 * math.Pi / 180
+		}
 		ux, uy := math.Cos(th), -math.Sin(th)
 		sx, sy := x+c.r*scale*ux, y+c.r*scale*uy
+		if c.arc {
+			// The leader of a radius ends on its arc, not on the circle about its centre.
+			sx, sy = x, y
+		}
 		vw, vh := o.size(scale)
 		blocked := func(d float64) bool {
 			kx, ky := sx+ux*d, sy+uy*d
@@ -438,8 +404,13 @@ func (w *svgWriter) annotations(o *ortho, scale float64) {
 		kx, ky := sx+ux*d, sy+uy*d
 		prevKy = ky
 		w.arrow(kx, ky, sx, sy)
-		w.line(kx, ky, kx+textWidth(c.text)+6, ky)
-		w.text(kx+3, ky-4, "start", c.text)
+		if tw := textWidth(c.text) + 6; kx+tw > sheetW-border-6 {
+			w.line(kx-tw, ky, kx, ky)
+			w.text(kx-3, ky-4, "end", c.text)
+		} else {
+			w.line(kx, ky, kx+tw, ky)
+			w.text(kx+3, ky-4, "start", c.text)
+		}
 	}
 	for s := range o.dims {
 		for k, d := range o.dims[s] {

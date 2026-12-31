@@ -122,6 +122,7 @@ func defineFit(a *App, fs *flag.FlagSet) func(args []string) error {
 			deltas    []float64
 			unitScale = 1.0
 			initBox   math3d.AABB
+			cadAsm    *cadcompile.CompiledAssembly
 			minSize   = scenesculpt.SculptFitMinSize
 			// backend constructors delayed until targets are ready
 			sculptDoc    *scenesculpt.SculptDoc
@@ -259,6 +260,7 @@ func defineFit(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			minSize = cadcompile.CADFitMinSize / unitScale
 			initBox = asm.AABB()
+			cadAsm = asm
 			meta = make([]clibakemaps.FitParamMeta, len(cadParams))
 			v0 = make([]float64, len(cadParams))
 			for k, p := range cadParams {
@@ -291,6 +293,7 @@ func defineFit(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		cadStands := cadAsm != nil && clibakemaps.StandsOnGround(cadAsm, float64(initBox.Min.Y), views)
 		targets := make([]clibakemaps.FitTarget, 0, len(views))
 		for _, rv := range views {
 			t := clibakemaps.NewFitTarget(rv, size)
@@ -329,7 +332,7 @@ func defineFit(a *App, fs *flag.FlagSet) func(args []string) error {
 		if isSculpt {
 			ev = &clibakemaps.FitEval{File: inPath, Data: data, Doc: sculptDoc, Params: sculptParams, Targets: targets}
 		} else {
-			ev = &clibakemaps.CadFitEval{File: inPath, Data: data, Doc: cadDoc, Params: cadParams, Targets: targets}
+			ev = &clibakemaps.CadFitEval{File: inPath, Data: data, Doc: cadDoc, Params: cadParams, Targets: targets, Stand: cadStands}
 		}
 
 		searchStart := time.Now()

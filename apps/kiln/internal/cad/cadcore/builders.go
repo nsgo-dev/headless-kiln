@@ -286,6 +286,24 @@ func triangulate2DWithHoles(allPts []Vec2, nOut int, holes [][]Vec2, holeStarts 
 	return out, nil
 }
 
+// RevolvesRing reports whether an open profile of (radius, y) points is the outline of a ring, such as a lampshade or a tube, rather than the silhouette of a solid: both its ends lie off the axis, and either they lie beside each other, because the outline goes up one side of a wall and comes back down the other, or it leaves and comes back level, along the ends of a wall that a solid's flat ends would hide.
+func RevolvesRing(profile []Vec2) bool {
+	const eps = 1e-9
+	n := len(profile)
+	if n < 4 || profile[0].X <= eps || profile[n-1].X <= eps || profile[0].Sub(profile[n-1]).LenSq() < 1e-16 {
+		return false
+	}
+	lo, hi := profile[0].Y, profile[0].Y
+	for _, p := range profile {
+		lo, hi = min(lo, p.Y), max(hi, p.Y)
+	}
+	if math.Abs(profile[n-1].Y-profile[0].Y) < 0.5*(hi-lo) {
+		return true
+	}
+	level := func(end, next Vec2) bool { return math.Abs(end.Y-next.Y) <= 1e-6*(hi-lo) && next.X > end.X+eps }
+	return level(profile[0], profile[1]) && level(profile[n-1], profile[n-2])
+}
+
 // Revolve sweeps a 2D profile of (radius, y) points around the Y axis.
 // When angle <= 0 or >= 2*pi - 1e-9, a full 360-degree revolution is produced,
 // automatically closing poles at r=0 and capping open ends.
