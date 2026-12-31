@@ -72,7 +72,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-clamp-radiance max` |  | clamp linear HDR path-traced pixel luminance to max before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
+| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
 | `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) in metres for -shading depth and -passes depth, near white and far black, or the reverse with -renderer pathtrace (default fitted to what the camera sees, once for a whole clip, and recorded as depthRange in the -json document or the frames manifest; -panorama takes the camera's near and far planes) |
@@ -160,6 +160,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
+| `-studio-floor` | `true` | stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
 | `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
@@ -210,7 +211,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-clip name` |  | a model file's own clip to render in place of -anim, by name or 0-based index (the only clip when omitted); kiln inspect lists them |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
+| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
 | `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) in metres for -shading depth and -passes depth, near white and far black, or the reverse with -renderer pathtrace (default fitted to what the camera sees, once for a whole clip, and recorded as depthRange in the -json document or the frames manifest; -panorama takes the camera's near and far planes) |
@@ -300,6 +301,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
+| `-studio-floor` | `true` | stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
 | `-subsurface-anisotropy g` |  | Henyey-Greenstein phase g of -subsurface-walk in (-1, 1): positive scatters light onward, as skin and wax do, negative back, 0 evenly (needs -subsurface-walk) |
@@ -466,6 +468,8 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-size N\|WxH` | `480x270` | output size N\|WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
+| `-studio-floor` | `true` | stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop |
+| `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-target id` |  | optional object id (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
 | `-transparent` |  | write background as alpha 0 in RGBA PNG (excludes -gif and -mp4) |
 | `-variant name` |  | draw a model file with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
