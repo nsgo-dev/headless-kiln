@@ -78,8 +78,8 @@ const Plain = "plain"
 var kinds = []Kind{
 	{Name: "stone", Doc: "mottled, chipped rock", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone},
 	{Name: "cracked-stone", Doc: "rock with dark cracks and pale lichen", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.42}}},
-	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#827f77", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.36}, {Name: "moss", Amount: 0.5}}},
-	{Name: "hide", Doc: "thick creased animal skin", Color: "#7a6a52", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
+	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#827f77", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.30}, {Name: "moss", Amount: 0.5}}},
+	{Name: "hide", Doc: "thick creased animal skin", Color: "#74664f", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
 	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#b39a72", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
@@ -140,7 +140,7 @@ func (l *Look) ReadsRelief() bool {
 }
 
 // The surfaces' length scales. A viewer sees the whole sculpt, so a pattern is a share of its span, but no coarser than a share of the part it lies on.
-func blocky(span, part float64) float64 { return min(span/3, max(span/14, part*0.42)) }
+func blocky(span, part float64) float64 { return min(span/3, max(span/20, part*0.42)) }
 
 func fine(ofSpan, ofPart float64) func(span, part float64) float64 {
 	return func(span, part float64) float64 { return max(span/140, min(span/ofSpan, part/ofPart)) }

@@ -24,22 +24,27 @@ type coatKind struct {
 	color, tip   RGB
 	rough, metal float64
 	on           string
-	// patch is how much noise breaks the mask's edge up, soft how wide the edge is, freq the noise's frequency per unit of the surface's scale, thick the coat's thickness in units of the scale and bump the relief of its own top.
-	patch, soft, freq, thick, bump float64
-	// cavity adds to an up mask what settles in sheltered places.
-	cavity float64
+	// patch is how much noise breaks the mask up, freq that noise's frequency per unit of the surface's scale, soft how wide the coat's edge is and fray how far fine noise scatters it, so the coat thins out into tufts and flecks.
+	patch, freq, soft, fray float64
+	// thick is the coat's thickness in units of the scale and bump the relief of its own top, whose frequency is fine, or 9 times freq when 0.
+	thick, bump, fine float64
+	// up, cavity, crease and edge weigh what faces up, sheltered places, the surface's own creases and convex edges in an up mask, and bias shifts it, most at an amount of 0.5 and not at 0 or 1, so that half the amount covers about half of a dome.
+	up, cavity, crease, edge, bias float64
+	// film is what the coat's thin outskirts multiply the surface's colour by, none when 0, and dry how much of the coat has yellowed.
+	film RGB
+	dry  float64
 	// shine keeps the surface's own colour and changes it by tip instead of covering it.
 	shine bool
 }
 
 var coatKinds = []coatKind{
-	{name: "moss", color: RGB{0.038, 0.066, 0.014}, tip: RGB{0.15, 0.20, 0.04}, rough: 0.97, on: "up", cavity: 0.55, patch: 1.05, soft: 0.10, freq: 1.7, thick: 0.05, bump: 0.05},
-	{name: "lichen", color: RGB{0.27, 0.30, 0.22}, tip: RGB{0.44, 0.44, 0.33}, rough: 0.94, on: "noise", patch: 1, soft: 0.10, freq: 3.4, thick: 0.008, bump: 0.012},
-	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", cavity: 0.35, patch: 0.6, soft: 0.6, freq: 1.4},
-	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, soft: 0.45, freq: 1.8},
-	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", cavity: 0.1, patch: 0.5, soft: 0.10, freq: 1.6, thick: 0.09, bump: 0.01},
-	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "cavity", patch: 1.1, soft: 0.16, freq: 2.2, thick: 0.004, bump: 0.02},
-	{name: "wear", tip: RGB{1.5, 1.42, 1.3}, rough: -0.12, on: "edge", patch: 0.6, soft: 0.35, freq: 4, shine: true},
+	{name: "moss", color: RGB{0.030, 0.050, 0.012}, tip: RGB{0.135, 0.170, 0.034}, rough: 0.97, on: "up", up: 0.38, cavity: 1.5, crease: 0.40, edge: -0.35, bias: -0.44, patch: 1.1, freq: 1.3, soft: 0.12, fray: 0.42, thick: 0.045, bump: 0.040, fine: 17, film: RGB{0.52, 0.60, 0.34}, dry: 0.6},
+	{name: "lichen", color: RGB{0.27, 0.29, 0.20}, tip: RGB{0.47, 0.45, 0.27}, rough: 0.94, on: "noise", patch: 1, freq: 2.2, soft: 0.10, fray: 0.12, thick: 0.008, bump: 0.010},
+	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.75, cavity: 0.7, crease: 0.25, patch: 0.6, freq: 1.4, soft: 0.6},
+	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15},
+	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 0.75, cavity: 0.2, crease: 0.25, patch: 0.5, freq: 1.6, soft: 0.10, fray: 0.10, thick: 0.09, bump: 0.01},
+	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "cavity", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
+	{name: "wear", tip: RGB{1.5, 1.42, 1.3}, rough: -0.12, on: "edge", patch: 0.6, freq: 4, soft: 0.35, shine: true},
 }
 
 // CoatNames are the named coats.
@@ -66,18 +71,18 @@ func namedCoat(name string) *coatKind {
 
 // filled is the coat with its kind looked up and its own fields laid over it.
 func (c Coat) filled() Coat {
-	k := coatKind{rough: 0.9, on: "noise", patch: 0.7, soft: 0.2, freq: 2}
+	k := coatKind{rough: 0.9, on: "noise", up: 0.75, crease: 0.25, patch: 0.7, freq: 2, soft: 0.2, fray: 0.15}
 	if n := namedCoat(c.Name); n != nil {
 		k = *n
 	}
 	if c.HasColor {
-		k.color, k.tip, k.shine = c.Color, c.Color.times(1.35), false
+		k.color, k.tip, k.film, k.shine = c.Color, c.Color.times(1.35), RGB{}, false
 	}
 	if c.On != "" && c.On != k.on {
-		k.on, k.cavity = c.On, 0
+		k.on, k.up, k.cavity, k.crease, k.edge, k.bias = c.On, 0.75, 0, 0.25, 0, 0
 		if c.On == "low" || c.On == "high" {
 			// The detail draws the coat's outline, so noise only frays it.
-			k.patch, k.soft = 0.15, 0.3
+			k.patch, k.fray, k.soft = 0.15, 0, 0.3
 		}
 	}
 	if c.HasRough {
@@ -90,6 +95,9 @@ func (c Coat) filled() Coat {
 	return c
 }
 
+// filmReach is how far below the coat's threshold its film still tints the surface.
+const filmReach = 0.55
+
 // lay covers s with the coat where its mask is above the amount's threshold.
 func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	k := c.kind
@@ -97,7 +105,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	var m float64
 	switch k.on {
 	case "up":
-		m = 0.75*in.Up + k.cavity*(1-in.Open)*2 + 0.25*s.Shade
+		m = k.bias*4*c.Amount*(1-c.Amount) + k.up*in.Up + k.cavity*(1-in.Open) + k.crease*s.Shade + k.edge*max(0, in.Curv)
 	case "cavity":
 		m = 1.5*(1-in.Open) - 0.7*in.Curv + 0.6*s.Shade - 0.2
 	case "edge":
@@ -114,32 +122,52 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	// The threshold runs from above anything the mask reaches at amount 0 to below everything at 1.
 	th := lerp(1.25, -0.95, c.Amount)
-	reach := k.patch * 0.9
+	stains := k.film != RGB{} && !s.heightOnly
+	reach := k.patch*1.2 + k.fray
+	if stains {
+		reach = max(reach, k.patch*1.2+filmReach)
+	}
 	if m+reach < th {
 		return
 	}
-	n := l.fbm(in, q, k.freq, 4, seed) * k.patch * 1.35
+	m += l.fbm(in, q, k.freq, 4, seed) * k.patch * 1.35
+	// Deep inside the coat is thick; towards its edge it thins out, and fine noise takes over.
+	body := step(th-0.05, th+0.55, m)
+	fine := 0.0
+	if k.fray > 0 {
+		fine = l.fbm(in, q, k.freq*8.5, 3, seed+3)
+	}
 	w := l.soft(in, k.soft)
-	cover := step(th, th+w, m+n)
+	cover := step(th, th+w, m+k.fray*fine*(1.2-body))
+	if stains {
+		s.Color = s.Color.toward(s.Color.mul(k.film), 0.75*step(th-filmReach, th+0.10, m+0.2*fine))
+	}
 	if cover == 0 {
 		return
 	}
-	tuft := l.fbm(in, q, k.freq*9, 2, seed+7)
-	s.Height += l.Scale * cover * (k.thick*step(th, th+0.45, m+n) + k.bump*tuft)
+	freq := k.fine
+	if freq == 0 {
+		freq = k.freq * 9
+	}
+	tuft := l.fbm(in, q, freq, 3, seed+7)
+	s.Height += l.Scale * cover * (k.thick*(0.4+body) + k.bump*tuft)
+	s.Shade *= 1 - 0.7*cover
 	if s.heightOnly {
 		return
 	}
-	s.Shade *= 1 - 0.7*cover
 	if k.shine {
 		t := 0.75 * cover
 		s.Color = s.Color.toward(s.Color.mul(k.tip), t)
 		s.Rough += k.rough * t
 		return
 	}
-	tone := clamp01(0.5 + 1.1*l.fbm(in, q, k.freq*0.8, 2, seed+13) + 0.8*tuft)
+	tone := clamp01(0.45 + 1.0*l.fbm(in, q, k.freq*0.8, 3, seed+13) + 0.9*tuft)
 	col := k.color.toward(k.tip, tone)
 	// A coat's own light comes from its tufts: dark between them, bright on their tips.
-	col = col.times(1 + 0.5*tuft)
+	col = col.times(1 + 0.6*tuft)
+	if k.dry > 0 {
+		col = col.toward(col.mul(RGB{1.5, 1.05, 0.8}), k.dry*step(0.05, 0.45, l.fbm(in, q, k.freq*0.7, 2, seed+21))).times(0.72 + 0.35*body)
+	}
 	s.Color = s.Color.toward(col, cover)
 	s.Rough = lerp(s.Rough, k.rough, cover)
 	s.Metal = lerp(s.Metal, k.metal, cover)

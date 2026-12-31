@@ -3392,7 +3392,7 @@ primitives:
   - shape: tube
     mirror: x
     points: [{pos: [0.16, 0.76, 0.25], radius: 0.13}, {pos: [0.32, 0.4, 0.3], radius: 0.08}, {pos: [0.3, 0.05, 0.27], radius: 0.07}]
-    bones: [{t: 0, bone: LeftUpperLeg}, {t: 0.45, bone: LeftUpperLeg}, {t: 0.6, bone: LeftLowerLeg}]
+    bones: [[0, LeftUpperLeg], [0.45, LeftUpperLeg], [0.6, LeftLowerLeg]]
 ```
 
 The other side's tube follows `RightUpperLeg` and `RightLowerLeg`; a bone in the middle, `spine` here, keeps its name on both. Bones of both sides declared by hand pair by the same names, and `mirrorBones: [paw2, ...]`, one for each key of `bones`, names them where the names do not.

@@ -3,6 +3,7 @@ package scenesculpt
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -18,16 +19,26 @@ type SculptKey struct {
 // SculptKeys are a tube's gradient or bones: [t, value] keys at increasing t in [0, 1] along its length.
 type SculptKeys []SculptKey
 
-// UnmarshalYAML reads a list of [t, value] pairs; any other shape is a type error on its line.
+// UnmarshalYAML reads a list of [t, value] pairs, or of mappings such as {t: 0.4, bone: shin}; any other shape is a type error on its line.
 func (k *SculptKeys) UnmarshalYAML(n *yaml.Node) error {
 	n = yamlDeref(n)
-	bad := &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: must be a list of [t, value] keys", n.Line)}}
+	bad := &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: must be a list of [t, value] keys, such as [[0, thigh], [0.6, shin]]", n.Line)}}
 	if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
 		return bad
 	}
 	out := make(SculptKeys, len(n.Content))
 	for i, item := range n.Content {
 		item = yamlDeref(item)
+		if item.Kind == yaml.MappingNode && len(item.Content) == 4 {
+			// The other list keys of a tube, its points, are mappings, so a key written like them means the same.
+			t, v := item.Content[0:2], item.Content[2:4]
+			if t[0].Value != "t" {
+				t, v = v, t
+			}
+			if t[0].Value == "t" && slices.Contains([]string{"bone", "color", "value"}, v[0].Value) {
+				item = &yaml.Node{Kind: yaml.SequenceNode, Line: item.Line, Content: []*yaml.Node{yamlDeref(t[1]), v[1]}}
+			}
+		}
 		if item.Kind != yaml.SequenceNode || len(item.Content) != 2 || item.Content[0].Decode(&out[i].T) != nil || yamlDeref(item.Content[1]).Kind != yaml.ScalarNode {
 			return bad
 		}
