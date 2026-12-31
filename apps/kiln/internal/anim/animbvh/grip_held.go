@@ -85,3 +85,57 @@ func gripPlacement(y, z, origin Vec, inv math3d.Mat4) (GripPlacement, bool) {
 		Scale:       [3]float64{animcore.R6(float64(scl.X)), animcore.R6(float64(scl.Y)), animcore.R6(float64(scl.Z))},
 	}, true
 }
+
+// HeldSocket is the socket_grip a prop without one is held by: its origin, its +Y toward the index finger, and its +Z along its blade's width, so a sword or an axe modelled facing sideways goes into the hand edge first, the bit of an axe leading. A prop that is not a long flat blade above its origin keeps its own axes.
+func HeldSocket(tris [][3][3]float64) math3d.Mat4 {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, tri := range tris {
+		for _, p := range tri {
+			lo, hi = min(lo, p[1]), max(hi, p[1])
+		}
+	}
+	if !(hi > 0) || -lo > 0.5*hi {
+		return math3d.Mat4Identity()
+	}
+	// The blade is what lies past the guard.
+	var area, xx, zz, xz float64
+	for _, tri := range tris {
+		if (tri[0][1]+tri[1][1]+tri[2][1])/3 < 0.35*hi {
+			continue
+		}
+		a := VecOf(math3d.Vec3{X: float32(tri[1][0] - tri[0][0]), Y: float32(tri[1][1] - tri[0][1]), Z: float32(tri[1][2] - tri[0][2])})
+		b := VecOf(math3d.Vec3{X: float32(tri[2][0] - tri[0][0]), Y: float32(tri[2][1] - tri[0][1]), Z: float32(tri[2][2] - tri[0][2])})
+		w := a.Cross(b).Len()
+		area += w
+		for _, p := range tri {
+			xx, zz, xz = xx+w*p[0]*p[0], zz+w*p[2]*p[2], xz+w*p[0]*p[2]
+		}
+	}
+	if area == 0 {
+		return math3d.Mat4Identity()
+	}
+	turn := 0.5 * math.Atan2(2*xz, zz-xx)
+	mean, diff := (xx+zz)/2, math.Hypot((xx-zz)/2, xz)
+	if mean-diff > 0.25*(mean+diff) {
+		return math3d.Mat4Identity()
+	}
+	if q := math.Round(turn/(math.Pi/2)) * math.Pi / 2; math.Abs(turn-q) < 0.05 {
+		turn = q
+	}
+	// The wider side leads: the bit of an axe, either edge of a sword.
+	s, c := math.Sincos(turn)
+	var front, back float64
+	for _, tri := range tris {
+		for _, p := range tri {
+			d := p[0]*s + p[2]*c
+			front, back = max(front, d), max(back, -d)
+		}
+	}
+	if front+back > 0.6*(hi-lo) {
+		return math3d.Mat4Identity()
+	}
+	if back > 1.3*front {
+		turn += math.Pi
+	}
+	return math3d.RotateY(float32(turn))
+}

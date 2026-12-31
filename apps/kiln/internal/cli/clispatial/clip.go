@@ -26,9 +26,10 @@ var ClipFlags = map[string][]string{
 	animcore.GaitRun:         {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
 	animcore.GaitIdle:        {"map", "duration", "sway"},
 	animcore.GaitIdleAlt:     {"map", "duration"},
-	animcore.GaitAttack:      {"map", "duration", "intensity", "side"},
-	animcore.GaitAttack1:     {"map", "duration", "intensity", "side"},
-	animcore.GaitAttack2:     {"map", "duration", "intensity", "side"},
+	animcore.GaitAttack:      {"map", "duration", "intensity", "side", "weapon", "style"},
+	animcore.GaitAttack1:     {"map", "duration", "intensity", "side", "weapon", "style"},
+	animcore.GaitAttack2:     {"map", "duration", "intensity", "side", "weapon", "style"},
+	animbvh.GaitGuard:        {"map", "duration", "intensity", "side", "weapon"},
 	animcore.GaitJump:        {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
 	animcore.GaitHit:         {"map", "duration", "intensity", "dir"},
 	animbvh.GaitStagger:      {"map", "duration", "intensity", "dir", "distance", "in-place"},
@@ -63,10 +64,16 @@ var ClipFlags = map[string][]string{
 // clipGenerated are the clip operations that generate a clip rather than edit one.
 var ClipGenerated = []string{
 	animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt,
-	animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
+	animbvh.GaitGuard, animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
 	animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animbvh.GaitStun,
 	animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
 	animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
+}
+
+func init() {
+	for _, op := range append([]string{ClipQuadruped, ClipCreature}, ClipGenerated...) {
+		ClipFlags[op] = append(ClipFlags[op], "sheet")
+	}
 }
 
 // clipGraph is the clip operation that samples an animation graph, clipSprings the one that only bakes a clip's springs, clipQuadruped the one that generates a quadruped's gaits and clipCreature a bird's, serpent's, hexapod's or spider's.
@@ -95,6 +102,8 @@ type ClipResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Clip   string `json:"clip,omitempty"`
+	// Sheet is the picture of the clip's moments -sheet wrote.
+	Sheet string `json:"sheet,omitempty"`
 	// Sidecars are the files clip events -engine writes beside -o.
 	Sidecars []string `json:"sidecars,omitempty"`
 	// SyncMarkers is how many foot-plant sync markers clip events -engine -sync-markers wrote.

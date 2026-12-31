@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -68,5 +69,198 @@ func TestPlaceHeldProp(t *testing.T) {
 
 	if _, _, ok, err := animbvh.PlaceHeldProp(&gltf.Document{Nodes: []gltf.Node{{Name: "RightHand", Parent: -1, WorldMatrix: math3d.Mat4Identity()}}}, 0, 1, tris, socket); ok || err != nil {
 		t.Errorf("a hand with no arm: ok %t, %v", ok, err)
+	}
+}
+
+// TestHeldSocket turns a prop without a socket_grip in the hand by its shape: a blade modelled facing sideways goes in edge first, an axe with its bit leading, and a staff, a shield and anything held by its middle keep their own axes.
+func TestHeldSocket(t *testing.T) {
+	box := func(lo, hi [3]float64) [][3][3]float64 {
+		p := func(i int) [3]float64 {
+			v := lo
+			for a := range 3 {
+				if i>>a&1 == 1 {
+					v[a] = hi[a]
+				}
+			}
+			return v
+		}
+		var tris [][3][3]float64
+		for _, q := range [][4]int{{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}} {
+			tris = append(tris, [3][3]float64{p(q[0]), p(q[1]), p(q[2])}, [3][3]float64{p(q[0]), p(q[2]), p(q[3])})
+		}
+		return tris
+	}
+	blade := box([3]float64{-0.03, -0.12, -0.005}, [3]float64{0.03, 0.9, 0.005})
+	handle := box([3]float64{-0.015, -0.1, -0.015}, [3]float64{0.015, 0.7, 0.015})
+	for _, c := range []struct {
+		name string
+		tris [][3][3]float64
+		// edge is the prop's own axis that comes to lead, along +Z or -Z when either edge may.
+		edge   math3d.Vec3
+		either bool
+	}{
+		{"blade across X", blade, math3d.Vec3{X: 1}, true},
+		{"blade along Z", box([3]float64{-0.005, -0.12, -0.03}, [3]float64{0.005, 0.9, 0.03}), math3d.Vec3{Z: 1}, true},
+		{"axe with its bit at -X", slices.Concat(handle, box([3]float64{-0.2, 0.5, -0.01}, [3]float64{0.02, 0.7, 0.01})), math3d.Vec3{X: -1}, false},
+		{"axe with its bit at +X", slices.Concat(handle, box([3]float64{-0.02, 0.5, -0.01}, [3]float64{0.2, 0.7, 0.01})), math3d.Vec3{X: 1}, false},
+		{"staff", box([3]float64{-0.02, -0.1, -0.02}, [3]float64{0.02, 1.4, 0.02}), math3d.Vec3{Z: 1}, false},
+		{"shield", box([3]float64{-0.3, -0.4, -0.02}, [3]float64{0.3, 0.4, 0.02}), math3d.Vec3{Z: 1}, false},
+	} {
+		m := animbvh.HeldSocket(c.tris)
+		z := m.TransformPoint(math3d.Vec3{Z: 1}).Sub(m.TransformPoint(math3d.Vec3{}))
+		d := float64(z.Dot(c.edge))
+		if c.either {
+			d = math.Abs(d)
+		}
+		if d < 0.999 {
+			t.Errorf("%s: %v leads, want %v", c.name, z, c.edge)
+		}
+		if y := m.TransformPoint(math3d.Vec3{Y: 1}); math.Abs(float64(y.Y)-1) > 1e-6 {
+			t.Errorf("%s: the grip leans to %v", c.name, y)
+		}
+	}
+}
+
+// hold hangs a flat blade from doc's hand joint named hand, reaching from back metres behind the hand to front metres ahead of it, under an armature scaled by scale.
+func hold(t *testing.T, doc *gltf.Document, hand string, back, front, scale float32) {
+	t.Helper()
+	h := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == hand })
+	var pts []math3d.Vec3
+	for n := range 20 {
+		z := -back + (front+back)*float32(n)/19
+		pts = append(pts, math3d.Vec3{X: 0.003, Y: -0.02, Z: z}, math3d.Vec3{X: -0.003, Y: 0.02, Z: z})
+	}
+	doc.Meshes = append(doc.Meshes, gltf.Mesh{Name: "blade", Primitives: []gltf.Primitive{{Positions: pts}}})
+	doc.Nodes = append(doc.Nodes, gltf.Node{Name: "blade", Parent: h, Translation: math3d.Vec3{Y: -0.08 / scale}, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1 / scale, Y: 1 / scale, Z: 1 / scale}, Mesh: len(doc.Meshes) - 1, Skin: -1, Camera: -1, Light: -1})
+	doc.Nodes[h].Children = append(doc.Nodes[h].Children, len(doc.Nodes)-1)
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// armedRig is vrmRig with a flat blade reaching from back metres behind the right hand to front metres ahead of it, the whole figure under an armature scaled by scale and seen at the same size, as an FBX in centimetres imports.
+func armedRig(t *testing.T, back, front, scale float32) *gltf.Document {
+	t.Helper()
+	doc := vrmRig(t)
+	named := func(name string) int {
+		return slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == name })
+	}
+	hips := named("Hips")
+	for i := range doc.Nodes {
+		doc.Nodes[i].Translation = doc.Nodes[i].Translation.Scale(1 / scale)
+	}
+	hold(t, doc, "RightHand", back, front, scale)
+	doc.Nodes = append(doc.Nodes, gltf.Node{Name: "Armature", Parent: -1, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3{X: scale, Y: scale, Z: scale}, Mesh: -1, Skin: -1, Camera: -1, Light: -1})
+	armature := len(doc.Nodes) - 1
+	doc.Nodes[armature].Children = []int{hips}
+	doc.Nodes[hips].Parent = armature
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// TestAttackScaledArmature strikes with the same sword under armatures of three scales: each finds it, takes it for the same kind of weapon and swings it at the size it is seen.
+func TestAttackScaledArmature(t *testing.T) {
+	var want animcore.StrikeReport
+	for _, scale := range []float32{1, 0.01, 100} {
+		_, rep, err := animbvh.Gait(armedRig(t, 0.1, 0.75, scale), animcore.GaitOptions{Kind: animcore.GaitAttack, FPS: 30})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := *rep.Strike
+		if s.Held != "blade" || s.Weapon != animbvh.WeaponOneHand {
+			t.Fatalf("armature scaled %g: holds %q as %s, want the blade in one hand", scale, s.Held, s.Weapon)
+		}
+		if scale == 1 {
+			want = s
+			continue
+		}
+		if math.Abs(s.Reach-want.Reach) > 1e-3 || math.Abs(s.TipSpeed-want.TipSpeed) > 0.05 || math.Abs(s.Elbow-want.Elbow) > 0.1 {
+			t.Errorf("armature scaled %g: %+v, want %+v", scale, s, want)
+		}
+	}
+}
+
+// TestAttackEdgeOfThrust thrusts with a flat spear in a combo's first strike: a point going in has no edge to lead with, so none is reported off its cut.
+func TestAttackEdgeOfThrust(t *testing.T) {
+	_, rep, err := animbvh.Gait(armedRig(t, 0.7, 1.1, 1), animcore.GaitOptions{Kind: animcore.GaitAttack, FPS: 30, Style: "combo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := rep.Strike; s.Weapon != animbvh.WeaponSpear || s.EdgeOff != 0 {
+		t.Errorf("strike %+v, want a spear whose thrust reports no edge", s)
+	}
+}
+
+// handPieces gives doc's hands meshes of their own, bound wholly to their joints, as kiln rig binds a mannequin's or a robot's: a palm as long as a person's from the wrist to the finger tips and, apart from it, a strip of fingers.
+func handPieces(t *testing.T, doc *gltf.Document) {
+	t.Helper()
+	var skin gltf.Skin
+	joints := len(doc.Nodes)
+	for i := range joints {
+		inv, ok := doc.Nodes[i].WorldMatrix.Inverse()
+		if !ok {
+			t.Fatalf("joint %s is singular", doc.Nodes[i].Name)
+		}
+		skin.Joints, skin.InverseBindMatrices = append(skin.Joints, i), append(skin.InverseBindMatrices, inv)
+	}
+	doc.Skins = append(doc.Skins, skin)
+	for hand := range joints {
+		name := doc.Nodes[hand].Name
+		if name != "LeftHand" && name != "RightHand" {
+			continue
+		}
+		at := doc.Nodes[hand].WorldMatrix.TransformPoint(math3d.Vec3{})
+		piece := func(from, to float32) gltf.Primitive {
+			var pr gltf.Primitive
+			for n := range 9 {
+				y := -from - (to-from)*float32(n)/8
+				for _, c := range [][2]float32{{-0.015, -0.04}, {0.015, -0.04}, {0.015, 0.04}, {-0.015, 0.04}} {
+					pr.Positions = append(pr.Positions, at.Add(math3d.Vec3{X: c[0], Y: y, Z: c[1]}))
+					pr.Joints0 = append(pr.Joints0, [4]uint16{uint16(hand)})
+					pr.Weights0 = append(pr.Weights0, math3d.Vec4{X: 1})
+				}
+			}
+			return pr
+		}
+		doc.Meshes = append(doc.Meshes, gltf.Mesh{Name: name + "Mesh", Primitives: []gltf.Primitive{piece(0.005, 0.19), piece(0.1, 0.19)}})
+		doc.Nodes = append(doc.Nodes, gltf.Node{Name: name + "Mesh", Parent: -1, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}, Mesh: len(doc.Meshes) - 1, Skin: len(doc.Skins) - 1, Camera: -1, Light: -1})
+	}
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAttackHandIsNoWeapon attacks with a figure whose hands are pieces of their own: empty-handed it swings the blade a game attaches later, not its fingers, and with a weapon in one hand that hand strikes with it, a dagger shorter than the reach of the hand's own fingers included.
+func TestAttackHandIsNoWeapon(t *testing.T) {
+	attack := func(doc *gltf.Document) animcore.GaitReport {
+		t.Helper()
+		_, rep, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: animcore.GaitAttack, FPS: 30})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+	bare := attack(vrmRig(t))
+	doc := vrmRig(t)
+	handPieces(t, doc)
+	if rep := attack(doc); rep.Strike.Held != "" || rep.Strike.Weapon != bare.Strike.Weapon || rep.Duration != bare.Duration || rep.Side != "right" {
+		t.Errorf("empty-handed: %s holds %q as %s for %g s, want the %s blow of bare joints, %g s", rep.Side, rep.Strike.Held, rep.Strike.Weapon, rep.Duration, bare.Strike.Weapon, bare.Duration)
+	}
+	for _, c := range []struct {
+		hand, side, weapon string
+		back, front        float32
+	}{
+		{"LeftHand", "left", animbvh.WeaponOneHand, 0.1, 0.75},
+		{"LeftHand", "left", animbvh.WeaponDagger, 0.05, 0.17},
+		{"RightHand", "right", animbvh.WeaponDagger, 0.05, 0.17},
+	} {
+		doc := vrmRig(t)
+		handPieces(t, doc)
+		hold(t, doc, c.hand, c.back, c.front, 1)
+		if rep := attack(doc); rep.Strike.Held != "blade" || rep.Strike.Weapon != c.weapon || rep.Side != c.side {
+			t.Errorf("a blade from %g to %g m in the %s: the %s hand strikes with %q as %s, want it as %s", -c.back, c.front, c.hand, rep.Side, rep.Strike.Held, rep.Strike.Weapon, c.weapon)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package animbvh
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -17,6 +18,9 @@ type transition struct {
 	// v is the gait's speed in metres a second.
 	v    float64
 	segs []animcore.TransSeg
+	// low is how far the hips give at each frame, frameTime apart, for both feet to reach where they stand.
+	low       []float64
+	frameTime float64
 }
 
 // pose returns the body and feet of the transition at t.
@@ -29,7 +33,59 @@ func (tr *transition) Pose(t float64) (animcore.BodyPose, [2]animcore.FootPose) 
 		}
 	}
 	b, feet := s.Pose(min(max(0, t-s.Start), s.Length))
-	return s.At.Body(b), [2]animcore.FootPose{s.At.Foot(feet[0]), s.At.Foot(feet[1])}
+	b = s.At.Body(b)
+	if len(tr.low) > 0 {
+		x := min(max(0, t/tr.frameTime), float64(len(tr.low)-1))
+		i := min(int(x), len(tr.low)-2)
+		b.HipsPos.Y -= float32(tr.low[i] + (x-float64(i))*(tr.low[i+1]-tr.low[i]))
+	}
+	return b, [2]animcore.FootPose{s.At.Foot(feet[0]), s.At.Foot(feet[1])}
+}
+
+// give plans low for g: the hips sink before a step longer than the leg from their height and rise again after it, the first and last frames, which belong to other clips, kept.
+func (tr *transition) give(g *gaitPose, times []float64) {
+	n := len(times)
+	need := make([]float64, n)
+	worst := 0.0
+	for f, t := range times {
+		b, feet := tr.Pose(t)
+		for i, hip := range g.upperJoints(b) {
+			if !feet[i].Down {
+				continue
+			}
+			d := feet[i].Ankle.Sub(hip)
+			reach := 0.9995 * g.legs[i].Length
+			flat := float64(d.X*d.X + d.Z*d.Z)
+			if up := math.Sqrt(max(0, reach*reach-flat)); -float64(d.Y) > up {
+				need[f] = max(need[f], -float64(d.Y)-up)
+			}
+		}
+		worst = max(worst, need[f])
+	}
+	if worst == 0 || n < 3 {
+		return
+	}
+	span := max(2, int(0.13/(times[1]-times[0])+0.5))
+	around := func(v []float64, of func(sum []float64) float64) []float64 {
+		out := make([]float64, n)
+		for f := range out {
+			r := min(span, f, n-1-f)
+			out[f] = of(v[f-r : f+r+1])
+		}
+		return out
+	}
+	low := around(need, slices.Max[[]float64])
+	low = around(low, func(v []float64) float64 {
+		sum := 0.0
+		for _, x := range v {
+			sum += x
+		}
+		return sum / float64(len(v))
+	})
+	for f := range low {
+		low[f] = max(low[f], need[f])
+	}
+	tr.low, tr.frameTime = low, times[1]-times[0]
 }
 
 // duration is the length of the segments together.
@@ -148,9 +204,11 @@ func (tr *transition) start(fps, froude float64) (seg animcore.TransSeg, end ani
 	T, L, d := p.Duration, p.Stride, p.Duty
 	length := math.Round(((1-d)*T+animcore.TransitionLead*froude)*fps) / fps
 	// The right foot is planted where it stands, half a cycle back from its next landing.
-	dist := (0.5 - d/2) * L
+	dist := L/2 - tr.gait.lead()
 	power := tr.v * length / dist
-	shift := math3d.Vec3{Z: float32(dist)}
+	// The gait steps closer to the body's middle than it stands, so the body moves over beside the foot that stays.
+	aside := -tr.gait.track(tr.gait.legs[1])
+	shift := math3d.Vec3{X: aside, Z: float32(dist)}
 	standB, standF := tr.standPose()
 	_, land := tr.gaitAt(0)
 	lift, swing := (d-1)*T, (1-d)*T
@@ -160,9 +218,14 @@ func (tr *transition) start(fps, froude float64) (seg animcore.TransSeg, end ani
 		gb, _ := tr.gaitAt(tau)
 		b := animcore.BlendBody(standB, gb, animcore.Ease(u))
 		b.HipsPos.Z += float32(dist * animclipedit.PlantedEase(u, power, false))
+		b.HipsPos.X += aside * float32(animcore.Ease(u))
 		var feet [2]animcore.FootPose
 		_, right := tr.gaitAt(max(tau, flat))
 		feet[1] = animcore.Moved(right[1], shift)
+		if p.Run && tau > (d-0.5)*T-0.5/fps {
+			// The body, still gathering speed, is further ahead than the run has it, so the toe leaves a frame early instead of pulling the hips down.
+			feet[1].Down = false
+		}
 		switch {
 		case tau >= 0:
 			feet[0] = animcore.Moved(land[0], shift)
@@ -179,23 +242,24 @@ func (tr *transition) start(fps, froude float64) (seg animcore.TransSeg, end ani
 // stop is a stop from the gait's first frame to standing: the left foot, landing, stays planted, the right finishes its stance as the gait's does and swings forward to land flat beside it, and the hips brake along join's planted easing from the gait's speed to rest over both feet as the body eases into the standing pose. Its end is the standing pose moved forward to the left foot's landing.
 func (tr *transition) stop(fps, froude float64) (seg animcore.TransSeg, end animcore.Heading) {
 	p := tr.gait.p
-	T, L, d := p.Duration, p.Stride, p.Duty
+	T, d := p.Duration, p.Duty
 	land := 0.5 * T
 	length := math.Round((land+animcore.TransitionLead*froude)*fps) / fps
-	dist := d * L / 2
+	dist := tr.gait.lead()
+	aside := tr.gait.track(tr.gait.legs[0])
 	power := tr.v * length / dist
 	standB, _ := tr.standPose()
 	lift, swing := (d-0.5)*T, (1-d)*T
 	flat := tr.flatFrom() * T
 	_, off := tr.gaitAt(lift)
-	_, on := tr.gaitAt(land)
-	rest := tr.stand.legs[1].Ankle.Add(math3d.Vec3{Z: float32(dist)})
+	rest := tr.stand.legs[1].Ankle.Add(math3d.Vec3{X: aside, Z: float32(dist)})
 	target := animcore.FootPose{Ankle: rest, Down: true, Contact: rest}
 	pose := func(t float64) (animcore.BodyPose, [2]animcore.FootPose) {
 		u := min(1, t/length)
 		gb, gf := tr.gaitAt(t)
 		b := animcore.BlendBody(gb, standB, animcore.Ease(u))
 		b.HipsPos.Z += float32(dist * animclipedit.PlantedEase(u, power, true))
+		b.HipsPos.X += aside * float32(animcore.Ease(u))
 		var feet [2]animcore.FootPose
 		_, left := tr.gaitAt(min(t, flat))
 		feet[0] = left[0]
@@ -205,17 +269,16 @@ func (tr *transition) stop(fps, froude float64) (seg animcore.TransSeg, end anim
 		case t >= land:
 			feet[1] = target
 		default:
-			// A swing already under way when the stop starts turns toward its new landing gradually, so the foot keeps its course and speed at first.
-			r := 1.0
+			feet[1] = tr.gait.swing(off[1], animcore.FootPose{Ankle: rest}, (t-lift)/swing)
 			if lift < 0 {
-				r = animcore.Smoothstep(0, land, t)
+				// A swing already under way when the stop starts leaves the gait's course gradually, so the foot keeps its place and speed at first.
+				r, f := animcore.Smoothstep(0, land, t), gf[1]
+				feet[1] = animcore.FootPose{Ankle: f.Ankle.Lerp(feet[1].Ankle, float32(r)), Pitch: f.Pitch + (feet[1].Pitch-f.Pitch)*r}
 			}
-			to := animcore.FootPose{Ankle: on[1].Ankle.Lerp(rest, float32(r)), Pitch: on[1].Pitch * (1 - r)}
-			feet[1] = tr.gait.swing(off[1], to, (t-lift)/swing)
 		}
 		return b, feet
 	}
-	return animcore.TransSeg{Length: length, Pose: pose}, animcore.Heading{At: math3d.Vec3{Z: float32(dist)}}
+	return animcore.TransSeg{Length: length, Pose: pose}, animcore.Heading{At: math3d.Vec3{X: aside, Z: float32(dist)}}
 }
 
 // transitionClip generates the turn, start, stop or pivot o asks for, built from the standing clip's first pose and the gait as Gait generates them with the same options, so a start ends on the gait's first frame and a stop leaves from it.
@@ -309,5 +372,6 @@ func transitionClip(doc *gltf.Document, o animcore.GaitOptions) (scenecore4.GLBN
 	g.tr, g.Act = tr, nil
 	times := animcore.FrameTimes(tr.duration(), o.FPS)
 	rep.Duration, rep.Frames = animcore.R6(tr.duration()), len(times)
+	tr.give(&g, times)
 	return g.Sample(times, o, rep, true, wasDown)
 }

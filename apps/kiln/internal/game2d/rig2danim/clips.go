@@ -112,22 +112,41 @@ func (g *gen) idle() *clip {
 	return &clip{duration: T, loop: true, at: at, reach: 0.99}
 }
 
-// cycle is a walk or run: two steps a cycle, each foot planted for the gait's duty share and still on the ground while it is (the ground moving back under it at the clip's ground speed), rolling heel to toe on a foot bone; the swinging foot travels on the 3D gait's path, lifting by the step height early in the swing. The hips bob twice a cycle, lowest just after a walk's contact and at a run's mid-stance, where the body squashes; the arms swing against the legs a beat behind them.
+// cycleGait is the shape of a walk or run seen from the side, on legs S metres long: lengths in metres, angles in radians and the foot roll's times as shares of the contact, or for liftPeak of the swing.
+type cycleGait struct {
+	duty, reach, stride, cadence, stepH, bounce, arm, elbow, elbowSwing, lean float64
+	heel, toe, heelEnd, toeStart, liftPeak                                    float64
+}
+
+// cycleShape is the 2D walk's or run's own shape. The 3D gait of package animcore plans its hips and swinging legs moment by moment, which a cycle's cosines do not, so its longer strides and straighter legs do not suit this one.
+func cycleShape(run bool, S float64) cycleGait {
+	deg := math.Pi / 180
+	if run {
+		return cycleGait{duty: 0.38, reach: 0.97, stride: 1.9 * S, cadence: 165, stepH: 0.22 * S, bounce: 0.04 * S,
+			arm: 32 * deg, elbow: 80 * deg, elbowSwing: 10 * deg, lean: 10 * deg,
+			heel: 10 * deg, toe: 40 * deg, heelEnd: 0.2, toeStart: 0.35, liftPeak: 0.4}
+	}
+	return cycleGait{duty: 0.6, reach: 0.985, stride: 1.3 * S, cadence: 110, stepH: 0.08 * S, bounce: 0.02 * S,
+		arm: 18 * deg, elbow: 10 * deg, elbowSwing: 12 * deg, lean: 3 * deg,
+		heel: 15 * deg, toe: 30 * deg, heelEnd: 0.18, toeStart: 0.55, liftPeak: 0.4}
+}
+
+// cycle is a walk or run: two steps a cycle, each foot planted for the gait's duty share and still on the ground while it is (the ground moving back under it at the clip's ground speed), rolling heel to toe on a foot bone; the swinging foot travels in an arc, lifting by the step height early in the swing. The hips bob twice a cycle, lowest just after a walk's contact and at a run's mid-stance, where the body squashes; the arms swing against the legs a beat behind them.
 func (g *gen) cycle(kind string) (*clip, error) {
 	r := g.r
 	if !r.hasLegs || !g.legs[0].ok || !g.legs[1].ok {
 		return nil, errors.New(kind + " needs both legs' upper and lower bones; name them, or map them with roles in the skeleton file")
 	}
 	run := kind == Run
-	gp := animcore.GaitDefaults(kind, 0.9)
+	gp := cycleShape(run, 0.9)
 	S, e, px := g.S, g.e, g.S/0.9
-	// A side view shows every step's length, which reads long at the 3D gait's stride: 2D steps are a sixth shorter.
-	stride := gp.Stride * px * 0.85
+	// A side view shows every step's length, which reads long at a body's own stride: 2D steps are a sixth shorter.
+	stride := gp.stride * px * 0.85
 	if g.o.Stride > 0 {
 		stride = g.o.Stride
 	}
-	// 2D animation reads its motion at a glance: the 3D gait's bounce and arm swing, made for a body seen in depth, are doubled and half again.
-	bounce := 2 * gp.Bounce * px * e
+	// 2D animation reads its motion at a glance: a body's own bounce and arm swing, right for one seen in depth, are doubled and half again.
+	bounce := 2 * gp.bounce * px * e
 	if run {
 		// A run's flight shows in its rise between steps.
 		bounce *= 1.5
@@ -135,19 +154,19 @@ func (g *gen) cycle(kind string) (*clip, error) {
 	if g.o.Bounce > 0 {
 		bounce = g.o.Bounce
 	}
-	stepH := gp.StepH * px * (0.6 + 0.4*e)
+	stepH := gp.stepH * px * (0.6 + 0.4*e)
 	if run {
-		// A run's knee drives up in front: the swing lifts higher than the 3D gait's.
+		// A run's knee drives up in front: the swing lifts higher than a body's own.
 		stepH *= 1.3
 	}
 	fps := float64(g.o.FPS)
-	cadence := gp.Cadence * g.o.Speed
+	cadence := gp.cadence * g.o.Speed
 	frames := max(4, int(math.Round(120/cadence*fps)))
 	T := float64(frames) / fps
 	cadence = 120 / T
-	duty := gp.Duty
+	duty := gp.duty
 	half := stride * duty / 2
-	heel, toe := gp.Foot.Heel, gp.Foot.Toe
+	heel, toe := gp.heel, gp.toe
 	for _, l := range g.legs {
 		if fl := l.footLen(); fl > 0 {
 			lim := math.Asin(min(1, animcore.MaxRollLift*S/fl))
@@ -157,7 +176,7 @@ func (g *gen) cycle(kind string) (*clip, error) {
 		}
 	}
 	lift := func(s float64) float64 {
-		return stepH * (1 - math.Cos(2*math.Pi*math.Pow(s, math.Log(0.5)/math.Log(gp.Foot.LiftPeak)))) / 2
+		return stepH * (1 - math.Cos(2*math.Pi*math.Pow(s, math.Log(0.5)/math.Log(gp.liftPeak)))) / 2
 	}
 	footAt := func(l leg, ph float64) foot {
 		if ph < duty {
@@ -165,10 +184,10 @@ func (g *gen) cycle(kind string) (*clip, error) {
 			x := half * (1 - 2*sp)
 			ft := foot{down: true, ankle: rig2d.Vec{x, 0}, contact: rig2d.Vec{x, 0}}
 			switch {
-			case sp < gp.Foot.HeelEnd:
-				ft.pitch = heel * (1 - animcore.Ease(sp/gp.Foot.HeelEnd))
-			case sp >= gp.Foot.ToeStart && l.End >= 0:
-				ft.pitch = -toe * animcore.Ease((sp-gp.Foot.ToeStart)/(1-gp.Foot.ToeStart))
+			case sp < gp.heelEnd:
+				ft.pitch = heel * (1 - animcore.Ease(sp/gp.heelEnd))
+			case sp >= gp.toeStart && l.End >= 0:
+				ft.pitch = -toe * animcore.Ease((sp-gp.toeStart)/(1-gp.toeStart))
 				ft.toe = true
 				ft.ankle = g.onToe(l, x, ft.pitch)
 			}
@@ -186,8 +205,8 @@ func (g *gen) cycle(kind string) (*clip, error) {
 			pitch: -toe + (heel+toe)*animcore.Ease(s),
 		}
 	}
-	armA := gp.Arm * 1.5 * e
-	lean := gp.Lean * 1.3 * e
+	armA := gp.arm * 1.5 * e
+	lean := gp.lean * 1.3 * e
 	at := func(t float64) params {
 		s := t / T
 		p := params{lean: lean, squash: 1}
@@ -211,11 +230,11 @@ func (g *gen) cycle(kind string) (*clip, error) {
 			// The left arm swings with the right leg, a beat behind it.
 			sw := -armA * math.Cos(2*math.Pi*(s-0.5*float64(i)-0.06))
 			fwd := 0.5 + 0.5*sw/max(armA, 1e-9)
-			p.arms[i] = arm{swing: sw, bend: gp.Elbow + gp.ElbowSwing*e*fwd, wrist: deg(8) * e * math.Cos(2*math.Pi*(s-0.5*float64(i)-0.16))}
+			p.arms[i] = arm{swing: sw, bend: gp.elbow + gp.elbowSwing*e*fwd, wrist: deg(8) * e * math.Cos(2*math.Pi*(s-0.5*float64(i)-0.16))}
 		}
 		return p
 	}
-	c := &clip{duration: T, loop: true, at: at, reach: gp.Reach}
+	c := &clip{duration: T, loop: true, at: at, reach: gp.reach}
 	c.events = []rig2d.Event{{Time: 0, Name: "footstep", Payload: "left"}, {Time: T / 2, Name: "footstep", Payload: "right"}}
 	c.rep.Stride, c.rep.Cadence, c.rep.GroundSpeed = r6(stride), r6(cadence), r6(stride/T)
 	return c, nil

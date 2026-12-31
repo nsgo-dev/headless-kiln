@@ -23,7 +23,7 @@ func (g *gaitPose) planStairs(cycles int) error {
 	g.stairs = make([]stairPlant, n)
 	for j := range g.stairs {
 		l := g.legs[1-j%2]
-		z := float64(l.Ankle.Z) + (float64(j-1)+p.Duty)*p.Stride/2
+		z := float64(l.Ankle.Z) + float64(j-1)*p.Stride/2 + g.lead()
 		a := &g.stairs[j]
 		found := false
 		// Search symmetrically within half a step. Disjoint windows keep consecutive landings in order.

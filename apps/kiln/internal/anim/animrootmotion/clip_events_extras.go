@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -111,6 +112,10 @@ func DetectFootContacts(doc *gltf.Document, ai int, feet []string, fps, heightTo
 		}
 		spans := animcore.CevxContactSpans(pos[i], times, heightTol, speedTol)
 		last := len(times) - 1
+		if n := len(spans); n > 0 && spans[0][0] == 0 && spans[n-1][1] < last && math.Abs(pos[i][last][1]-pos[i][0][1]) < 1e-3 {
+			// The clip starts on the foot and ends as it comes down, still moving into the last frame: that is the step on the loop seam.
+			spans = append(spans, [2]int{last, last})
+		}
 		for _, sp := range spans {
 			c := animcore.AnimFootContact{Foot: name, Marker: marker, Start: animcore.R6(times[sp[0]]), End: animcore.R6(times[sp[1]]), Onset: sp[0] > 0}
 			if c.Onset && sp[0] == last && spans[0][0] == 0 {

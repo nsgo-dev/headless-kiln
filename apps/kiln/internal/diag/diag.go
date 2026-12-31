@@ -115,6 +115,8 @@ const (
 	CodeIKError         = "ik-error"
 	CodeLoopSeam        = "loop-seam"
 	CodeNoFootContact   = "no-foot-contact"
+	CodeRunBentLegs     = "run-bent-legs"
+	CodeWeaponClips     = "weapon-clips"
 	CodeCycleSeam       = "cycle-seam"
 	CodeExtrapolateHeld = "extrapolate-held"
 	// per-frame spatial checks, opt-in through kiln check -anim-contacts

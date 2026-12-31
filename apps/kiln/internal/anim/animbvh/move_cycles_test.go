@@ -429,6 +429,20 @@ func TestHeldWalks(t *testing.T) {
 		}
 		light := genMove(t, animcore.GaitOptions{Kind: kind, Load: 0})
 		heavy := genMove(t, animcore.GaitOptions{Kind: kind, Load: 1})
+		if kind == GaitCarry {
+			// A heavy box is carried on lower feet, the swinging knee folding less.
+			fold := func(c moveClip) float64 {
+				most := 0.0
+				for f := range c.frames {
+					hip, knee, foot := c.at(t, "LeftUpperLeg", f), c.at(t, "LeftLowerLeg", f), c.at(t, "LeftFoot", f)
+					most = max(most, math.Acos(min(1, max(-1, float64(knee.Sub(hip).Norm().Dot(foot.Sub(knee).Norm())))))*180/math.Pi)
+				}
+				return most
+			}
+			if l, h := light.rep.StepHeight, heavy.rep.StepHeight; h > 0.85*l || fold(heavy) > fold(light) {
+				t.Errorf("a heavy box: the foot lifts %.4f m and the knee folds %.1f degrees, against %.4f m and %.1f with an empty one, want both less", h, fold(heavy), l, fold(light))
+			}
+		}
 		if heavy.rep.Stride >= light.rep.Stride {
 			t.Errorf("%s: stride %g under a heavy load, %g light, want shorter", kind, heavy.rep.Stride, light.rep.Stride)
 		}

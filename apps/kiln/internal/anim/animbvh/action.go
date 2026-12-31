@@ -11,7 +11,7 @@ import (
 // gravity is the jump's downward acceleration in metres per second squared.
 const gravity = 9.81
 
-// action is a keyed motion with the feet planted except while a jump is in the air: the one-shot attacks, jump, hit reaction and cast from standing back to standing, and idle_alt, a loop that ends where it starts.
+// action is a keyed motion with the feet planted except while a jump is in the air: the one-shot jump, hit reaction and cast from standing back to standing, and idle_alt, a loop that ends where it starts.
 type action struct {
 	kind      string
 	S         float64
@@ -33,6 +33,8 @@ type action struct {
 
 	// trav is a traversal's plan against its obstacle, nil for any other action.
 	Trav *Traversal `json:"-" yaml:"-" xml:"-"`
+	// strike is an attack's or guard's plan, nil for any other action.
+	strike *strike
 	// Move is a swim's, tread's, crawl's or prone crawl's plan, nil for any other action.
 	Move *moveCycle `json:"-" yaml:"-" xml:"-"`
 
@@ -91,12 +93,12 @@ const restElbow = 8
 const headLag = 0.05
 
 // actionDefaults are the lengths in seconds of the actions on 0.9 m legs, scaling with the square root of leg length, and idle_alt's.
-var actionDefaults = map[string]float64{animcore.GaitAttack: 1, animcore.GaitAttack1: 1.3, animcore.GaitAttack2: 1.4, animcore.GaitHit: 0.9, animcore.GaitCast: 1.5}
+var actionDefaults = map[string]float64{animcore.GaitHit: 0.9, animcore.GaitCast: 1.5}
 
 // idleAltDuration is idle_alt's default length in seconds: two looks round and a weight shift each way.
 const idleAltDuration = 6
 
-// newAction sets up an attack, jump, hit, cast or idle_alt for legs S metres long from o.
+// newAction sets up a jump, hit, cast or idle_alt for legs S metres long from o.
 func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs [2]animcore.GaitLeg) (*action, *animcore.GaitParams, error) {
 	a := &action{kind: o.Kind, S: S, intensity: o.Intensity}
 	if a.intensity <= 0 {
@@ -105,83 +107,6 @@ func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs 
 	froude := math.Sqrt(S / 0.9)
 	p := &animcore.GaitParams{Reach: 0.98}
 	switch o.Kind {
-	case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2:
-		a.sideName = o.Side
-		if a.sideName == "" {
-			a.sideName = "right"
-			if o.Kind == animcore.GaitAttack2 {
-				a.sideName = "left"
-			}
-		}
-		switch a.sideName {
-		case "left":
-			a.side = 1
-		case "right":
-			a.side = -1
-		default:
-			return nil, nil, fmt.Errorf("clip %s: unknown side %q (want left or right)", o.Kind, o.Side)
-		}
-		armed := false
-		for _, arm := range arms {
-			armed = armed || arm.Side == a.side
-		}
-		if !armed {
-			role := "RightUpperArm"
-			if a.side > 0 {
-				role = "LeftUpperArm"
-			}
-			return nil, nil, fmt.Errorf("clip %s: the rig maps no bone to %s, the arm a %s attack swings; name it in a boneMap file passed with -map", o.Kind, role, a.sideName)
-		}
-		a.event, a.eventKey = "hit", 4
-		s := a.side
-		switch o.Kind {
-		case animcore.GaitAttack2:
-			// Overhead chop: the arm rises high over a back arched and turned away as the weight sits back over the back foot, hangs there a beat; the front foot steps in as the arm chops down and forward, the hips turn through and the body folds over the strike, overshoots, holds a few frames and steps back to standing, slower than it struck.
-			a.keys = []actionKey{
-				{t: 0, elbow: restElbow, oelbow: restElbow},
-				{t: 0.1, flex: 30, abd: 15, elbow: 30, oelbow: 15, yaw: -6 * s, lean: 3, drop: 0.015, hand: 0.2, flow: true},
-				{t: 0.3, flex: 116, abd: 28, elbow: 78, wrist: -15, oflex: 25, oabd: 18, oelbow: 45, yaw: 25 * s, hipsYaw: 12 * s, lean: -12, drop: 0.03, shift: -0.06, sway: 0.035 * s, headPitch: 7, hand: 0.5, ohand: -0.2, lookPitch: -2},
-				{t: 0.4, flex: 120, abd: 30, elbow: 84, wrist: -20, oflex: 28, oabd: 18, oelbow: 50, yaw: 28 * s, hipsYaw: 13 * s, lean: -14, drop: 0.035, shift: -0.065, sway: 0.037 * s, headPitch: 8, hand: 0.5, ohand: -0.2, lookPitch: -2},
-				{t: 0.5, flex: 45, abd: 10, elbow: 4, wrist: 12, oflex: -20, oabd: 16, oelbow: 30, yaw: -22 * s, hipsYaw: -16 * s, lean: 28, drop: 0.13, shift: 0.14, sway: -0.03 * s, headPitch: -7, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.35, lookPitch: 7, easeIn: true},
-				{t: 0.55, flex: 26, abd: 8, elbow: 12, wrist: 20, oflex: -24, oabd: 16, oelbow: 32, yaw: -27 * s, hipsYaw: -19 * s, lean: 33, drop: 0.145, shift: 0.15, sway: -0.032 * s, headPitch: -9, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.2, lookPitch: 7, flow: true},
-				{t: 0.59, flex: 23, abd: 8, elbow: 15, wrist: 18, oflex: -24, oabd: 16, oelbow: 32, yaw: -28 * s, hipsYaw: -19 * s, lean: 34, drop: 0.15, shift: 0.15, sway: -0.032 * s, headPitch: -9, hand: 0.5, ohand: -0.3, jaw: 4, lookPitch: 7},
-				{t: 0.67, flex: 24, abd: 8, elbow: 16, wrist: 16, oflex: -23, oabd: 15, oelbow: 31, yaw: -27 * s, hipsYaw: -18 * s, lean: 33, drop: 0.145, shift: 0.148, sway: -0.031 * s, headPitch: -8, hand: 0.45, ohand: -0.25, jaw: 3, lookPitch: 6},
-				{t: 0.83, flex: 14, abd: 6, elbow: 20, wrist: 6, oflex: -8, oabd: 8, oelbow: 18, yaw: -8 * s, hipsYaw: -6 * s, lean: 12, drop: 0.05, shift: 0.05, sway: -0.01 * s, headPitch: -3, hand: 0.3, lookPitch: 3, flow: true},
-				{t: 1, elbow: restElbow, oelbow: restElbow},
-			}
-			a.steps = []actionStep{{side: -s, lift: 0.38, plant: 0.5, to: 0.3}, {side: -s, lift: 0.72, plant: 0.88}}
-		case animcore.GaitAttack1:
-			// Horizontal strike with a step: a small dip the other way, then the arm swings out and back at shoulder height as the chest and hips turn away from the target and the weight settles on the back foot, drifting on a beat; the front foot steps in as the arm whips forward and across fully extended, the hips turning through ahead of the chest and the weight driving down over the front foot; it carries past the strike, holds a few frames and steps back to standing, slower than it struck.
-			a.keys = []actionKey{
-				{t: 0, elbow: restElbow, oelbow: restElbow},
-				{t: 0.07, flex: 8, sweep: -6, elbow: 14, oelbow: 12, yaw: -6 * s, lean: 2, drop: 0.015, shift: 0.01, hand: 0.15, flow: true},
-				{t: 0.26, flex: 85, sweep: 95, elbow: 68, wrist: -22, oflex: 35, oabd: 12, oelbow: 65, yaw: 40 * s, hipsYaw: 18 * s, lean: -8, drop: 0.05, shift: -0.06, sway: 0.035 * s, headYaw: -10 * s, hand: 0.5, ohand: 0.2, lookYaw: -6 * s},
-				{t: 0.36, flex: 88, sweep: 100, elbow: 72, wrist: -26, oflex: 36, oabd: 12, oelbow: 66, yaw: 43 * s, hipsYaw: 19 * s, lean: -9, drop: 0.055, shift: -0.065, sway: 0.037 * s, headYaw: -11 * s, hand: 0.5, ohand: 0.2, lookYaw: -7 * s},
-				{t: 0.47, flex: 82, sweep: -15, elbow: 3, wrist: 10, oflex: -35, oabd: 18, oelbow: 40, yaw: -36 * s, hipsYaw: -24 * s, lean: 16, drop: 0.11, shift: 0.14, sway: -0.03 * s, headYaw: 6 * s, hand: 0.5, ohand: -0.2, jaw: 5, lookYaw: 4 * s, easeIn: true},
-				{t: 0.52, flex: 74, sweep: -42, elbow: 8, wrist: 20, oflex: -38, oabd: 18, oelbow: 38, yaw: -46 * s, hipsYaw: -28 * s, lean: 21, drop: 0.12, shift: 0.15, sway: -0.032 * s, headYaw: 9 * s, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.25, lookYaw: 5 * s, flow: true},
-				{t: 0.56, flex: 72, sweep: -46, elbow: 12, wrist: 18, oflex: -36, oabd: 17, oelbow: 36, yaw: -48 * s, hipsYaw: -28 * s, lean: 22, drop: 0.12, shift: 0.15, sway: -0.032 * s, headYaw: 10 * s, hand: 0.5, ohand: -0.3, jaw: 4, lookYaw: 5 * s},
-				{t: 0.64, flex: 70, sweep: -45, elbow: 14, wrist: 15, oflex: -34, oabd: 16, oelbow: 34, yaw: -47 * s, hipsYaw: -27 * s, lean: 21, drop: 0.118, shift: 0.148, sway: -0.031 * s, headYaw: 9 * s, hand: 0.45, ohand: -0.25, jaw: 3, lookYaw: 4 * s},
-				{t: 0.8, flex: 36, sweep: -20, elbow: 24, wrist: 6, oflex: -12, oabd: 10, oelbow: 20, yaw: -15 * s, hipsYaw: -10 * s, lean: 8, drop: 0.05, shift: 0.06, sway: -0.01 * s, headYaw: 3 * s, hand: 0.3, lookYaw: 2 * s, flow: true},
-				{t: 1, elbow: restElbow, oelbow: restElbow},
-			}
-			a.steps = []actionStep{{side: -s, lift: 0.34, plant: 0.47, to: 0.32}, {side: -s, lift: 0.7, plant: 0.86}}
-		default:
-			// Wind-up: a small dip the other way, then the arm swings out and back at shoulder height behind a chest turned to its side as the weight sits back, and drifts on slowly while the eyes hold the target; the strike sweeps it forward and across as the chest turns through and the weight drives forward; it carries on past the strike, recoils a little and settles back to standing. Kept level, the arm clears a large head and ears.
-			a.keys = []actionKey{
-				{t: 0, elbow: restElbow, oelbow: restElbow},
-				{t: 0.1, flex: 8, sweep: -6, elbow: 14, oelbow: 12, yaw: -5 * s, lean: 2, drop: 0.012, shift: 0.008, hand: 0.15, flow: true},
-				{t: 0.32, flex: 85, sweep: 85, elbow: 60, wrist: -20, oflex: 30, oabd: 10, oelbow: 60, yaw: 30 * s, hipsYaw: 10 * s, lean: -6, drop: 0.03, shift: -0.04, headYaw: -6 * s, hand: 0.5, ohand: 0.25, lookYaw: -4 * s},
-				{t: 0.40, flex: 90, sweep: 97, elbow: 70, wrist: -25, oflex: 30, oabd: 10, oelbow: 62, yaw: 35 * s, hipsYaw: 11 * s, lean: -7, drop: 0.032, shift: -0.042, headYaw: -7 * s, hand: 0.5, ohand: 0.25, lookYaw: -5 * s},
-				{t: 0.52, flex: 75, sweep: -5, elbow: 10, wrist: 15, oflex: -30, oabd: 15, oelbow: 30, yaw: -34 * s, hipsYaw: -12 * s, lean: 16, drop: 0.08, shift: 0.07, headYaw: 8 * s, hand: 0.5, ohand: -0.3, jaw: 5, lookYaw: 4 * s, easeIn: true},
-				{t: 0.60, flex: 64, sweep: -40, elbow: 20, wrist: 22, oflex: -28, oabd: 16, oelbow: 30, yaw: -44 * s, hipsYaw: -16 * s, lean: 20, drop: 0.1, shift: 0.075, headYaw: 10 * s, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.25, lookYaw: 5 * s, flow: true},
-				{t: 0.72, flex: 58, sweep: -32, elbow: 24, wrist: 10, oflex: -20, oabd: 14, oelbow: 28, yaw: -38 * s, hipsYaw: -13 * s, lean: 16, drop: 0.085, shift: 0.068, headYaw: 7 * s, hand: 0.4, ohand: -0.15, jaw: 2, lookYaw: 3 * s, flow: true},
-				{t: 1, elbow: restElbow, oelbow: restElbow},
-			}
-		}
-		a.duration = o.Duration
-		if a.duration <= 0 {
-			a.duration = actionDefaults[o.Kind] * froude
-		}
 	case animcore.GaitHit:
 		// A blow from the front: the head and chest snap back in two frames, the hips knocked back under them, with the arms flung forward and the eyes screwed shut; the head trails and whips back further, the body hangs there a beat, then recovers slowly, the hips last.
 		a.both = true
@@ -325,6 +250,10 @@ func (a *action) quantize(fps float64) float64 {
 		for i := range a.steps {
 			a.steps[i].lift, a.steps[i].plant = snap(a.steps[i].lift*a.duration), snap(a.steps[i].plant*a.duration)
 		}
+		if a.strike != nil {
+			a.strike.quantize(a, fps)
+			return a.duration
+		}
 		if a.event != "" {
 			at := snap(a.keys[a.eventKey].t)
 			a.keys[a.eventKey].t = at
@@ -392,6 +321,10 @@ func (a *action) Report(rep *animcore.GaitReport) {
 	}
 	if a.Move != nil {
 		a.Move.report(rep)
+		return
+	}
+	if a.strike != nil {
+		rep.Side, rep.Strike = a.sideName, a.strike.rep
 		return
 	}
 	if a.kind != animcore.GaitJump {
@@ -590,6 +523,9 @@ func (a *action) Pose(g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animc
 	}
 	if a.Move != nil {
 		return a.Move.pose(g, t)
+	}
+	if a.strike != nil {
+		return a.strike.pose(a, g, t, drop)
 	}
 	k := a.At(t)
 	b, feet := a.poseKeyedBody(g, t)

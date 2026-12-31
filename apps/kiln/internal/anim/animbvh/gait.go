@@ -20,10 +20,10 @@ import (
 // isAction reports whether kind is keyed by newAction rather than generated as a walk, run or idle.
 func isAction(kind string) bool {
 	switch kind {
-	case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animcore.GaitIdleAlt:
+	case animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animcore.GaitIdleAlt:
 		return true
 	}
-	return isCombatAction(kind) || isAmbientAction(kind) || isHitReaction(kind) || isTraversal(kind) || isMoveCycle(kind) || isPairRole(kind)
+	return isCombatAction(kind) || isAmbientAction(kind) || isHitReaction(kind) || isTraversal(kind) || isMoveCycle(kind) || isStrike(kind) || isPairRole(kind)
 }
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
@@ -168,6 +168,12 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		if err != nil {
 			return none, nil, rep, err
 		}
+		if isStrike(o.Kind) {
+			p.Reach = 0.995
+			if err := newStrike(act, o, doc, strikeRig{rp: rp, arms: arms, legs: legs}, S, math.Sqrt(S/0.9)); err != nil {
+				return none, nil, rep, err
+			}
+		}
 		if isTraversal(o.Kind) {
 			if err := act.planTraversal(&gaitPose{rp: rp, legs: legs, arms: arms, S: S, hips: hips, Act: act}, o); err != nil {
 				return none, nil, rep, err
@@ -187,7 +193,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		p = heldParams(o.Kind, S, o.Load)
 	}
 	if p == nil {
-		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, stagger, knockdown, getup, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy, swim, tread, crawl, prone, carry, push or pull)", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, guard, jump, hit, stagger, knockdown, getup, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy, swim, tread, crawl, prone, carry, push or pull)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64
@@ -208,6 +214,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		total = p.Duration
 		rep.Sway = animcore.R6(p.Sway)
 	default:
+		p.Stride = min(p.Stride, robeStride(rp, rp.RestG[hips].Pos, float64(max(rp.RestG[legs[0].Lower].Pos.Y, rp.RestG[legs[1].Lower].Pos.Y))))
 		for _, v := range []*struct {
 			dst *float64
 			val float64
@@ -226,14 +233,25 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 				ratio := p.Foot.Heel / p.Foot.Toe
 				p.Foot.Toe = o.FootRoll * math.Pi / 180
 				p.Foot.Heel = ratio * p.Foot.Toe
+			} else if o.Stairs {
+				// A heel lifted further swings the shoe's upper into the riser ahead.
+				toe := 30.0
+				if p.Run {
+					toe = 40
+				}
+				p.Foot.Toe = min(p.Foot.Toe, toe*math.Pi/180)
 			}
 			// A long foot rolled as far as a person's would lift the ankle, and so the knee, well past a stride's: the toe-off is held to lifting the heel, and the heel strike to lifting the toe tip, at most maxRollLift leg lengths.
 			for _, l := range legs {
 				toe, foot := l.ToeZ(), l.HeelZ()+l.ToeZ()
-				p.Foot.Toe = min(p.Foot.Toe, math.Asin(min(1, animcore.MaxRollLift*S/toe)))
+				lift := p.Foot.MaxLift
+				if lift == 0 {
+					lift = animcore.MaxRollLift
+				}
+				p.Foot.Toe = min(p.Foot.Toe, math.Asin(min(1, lift*S/toe)))
 				p.Foot.Heel = min(p.Foot.Heel, math.Asin(min(1, animcore.MaxRollLift*S/foot)))
 			}
-			rep.FootRoll, rep.HeelStrike = animcore.R6(p.Foot.Toe*180/math.Pi), animcore.R6(p.Foot.Heel*180/math.Pi)
+			rep.HeelStrike = animcore.R6(p.Foot.Heel * 180 / math.Pi)
 			rep.Heel, rep.Toe = animcore.R6(legs[0].HeelZ()), animcore.R6(legs[0].ToeZ())
 		}
 		if o.TravelSpeed > 0 && o.Cadence == 0 {
@@ -241,6 +259,10 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 			p.Cadence = max(p.Cadence/2, 120*o.TravelSpeed/p.Stride)
 		}
 		frames := max(4, int(math.Round(120/p.Cadence*fps)))
+		if p.Run && o.Cadence == 0 {
+			// Both feet land and leave on a frame, so the straight leg of each push-off is one the clip keys.
+			frames = max(4, 2*int(math.Round(60/p.Cadence*fps)))
+		}
 		p.Duration = float64(frames) / fps
 		p.Cadence = 120 / p.Duration
 		if o.TravelSpeed > 0 {
@@ -251,7 +273,14 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 			}
 		}
 		total = p.Duration * float64(o.Cycles)
-		rep.Stride, rep.Cadence, rep.StepHeight, rep.Bounce = animcore.R6(p.Stride), animcore.R6(p.Cadence), animcore.R6(p.StepH), animcore.R6(p.Bounce)
+		if p.Run && o.Stairs && p.Shape != nil {
+			// A tread is climbed off a foot that stays on it longer, under the body.
+			p.Duty, p.Shape.HipsAhead = max(p.Duty, 0.38), 0
+		}
+		if p.Run {
+			p.Duty = min(0.45, max(1, math.Round(p.Duty*float64(frames)))/float64(frames))
+		}
+		rep.Stride, rep.Cadence = animcore.R6(p.Stride), animcore.R6(p.Cadence)
 		rep.ArmSwing = animcore.R6(p.Arm * 180 / math.Pi)
 		if !o.InPlace {
 			rep.Speed = animcore.R6(p.Stride / p.Duration)
@@ -283,6 +312,20 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		}
 		if err := g.planStairs(o.Cycles); err != nil {
 			return none, nil, rep, err
+		}
+	}
+	if p.Shape != nil {
+		if err := g.planShape(o); err != nil {
+			return none, nil, rep, err
+		}
+	}
+	if act == nil && !p.Idle {
+		rep.StepHeight, rep.Bounce = animcore.R6(p.StepH), animcore.R6(p.Bounce)
+		if g.shape != nil && g.stairs == nil {
+			rep.StepHeight = animcore.R6(g.shape.lift)
+		}
+		if p.Foot != nil {
+			rep.FootRoll = animcore.R6(p.Foot.Toe * 180 / math.Pi)
 		}
 	}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape. A traversal plans its hips to reach each held contact and lets the feet in the air tuck.
@@ -320,7 +363,10 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	if o.Ground != nil && g.drop >= maxDrop {
 		return none, nil, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
 	}
-	rep.HipDrop = animcore.R6(g.drop + p.KneeBend)
+	rep.HipDrop = animcore.R6(g.drop + p.KneeBend - g.shape.mean())
+	if act != nil && act.strike != nil {
+		act.strike.plan(doc, act, g, times)
+	}
 	return g, times, rep, nil
 }
 
@@ -352,6 +398,7 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 	rp, legs := g.rp, g.legs
 	clip := animcore.SampledClip{Times: times}
 	var states []animcore.DetailState
+	var straight [2]float64
 	for frame, t := range times {
 		local, feet, err := g.Body(t, g.drop)
 		if err != nil {
@@ -361,6 +408,9 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		g.det.Apply(local, g.state)
 		if g.Act != nil && g.Act.Trav != nil {
 			rep.HandError = max(rep.HandError, g.solveHands(local, t))
+		}
+		if g.Act != nil && g.Act.strike != nil {
+			g.Act.strike.solve(g, local, t)
 		}
 		if g.Act != nil && g.Act.Move != nil {
 			plant, hand := g.Act.Move.solve(g, local, t)
@@ -374,6 +424,9 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		for i, l := range legs {
 			if footsteps && feet[i].Down && !wasDown[i] && frame < len(times)-1 {
 				rep.Events = append(rep.Events, animcore.GaitEvent{Time: t, Name: "footstep", Payload: [2]string{"left", "right"}[i]})
+			}
+			if feet[i].Down || wasDown[i] {
+				straight[i] = max(straight[i], kneeAngle(gl, l))
 			}
 			wasDown[i] = feet[i].Down
 			if !feet[i].Down {
@@ -400,6 +453,9 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		clip.Frames = append(clip.Frames, local)
 	}
 	rep.PlantError, rep.HandError = animcore.R6(rep.PlantError), animcore.R6(rep.HandError)
+	if o.Kind == animcore.GaitRun {
+		rep.PushKnee = animcore.R6(min(straight[0], straight[1]))
+	}
 	an := rp.Animation("", clip)
 	if ch := g.det.Weights(states); ch != nil {
 		an.Channels = append(an.Channels, *ch)
@@ -408,6 +464,13 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}
 	return an, rep, nil
+}
+
+// kneeAngle is the angle in degrees between leg l's thigh and shin in the pose gl, 180 straight.
+func kneeAngle(gl []math3d.Transform, l animcore.GaitLeg) float64 {
+	hip, knee, foot := gl[l.Upper].Pos, gl[l.Lower].Pos, gl[l.Foot].Pos
+	c := float64(knee.Sub(hip).Norm().Dot(foot.Sub(knee).Norm()))
+	return 180 - math.Acos(min(1, max(-1, c)))*180/math.Pi
 }
 
 // gaitPose poses a rig for a gait at a time.
@@ -432,6 +495,8 @@ type gaitPose struct {
 	det        *animclipedit.Detail
 	upperChest int
 	state      animcore.DetailState
+	// shape is the planned hip height and leg swing of a walk or run whose parameters have a Shape, nil without.
+	shape *gaitShape
 	// drop is how far below its rest height, past the idle's knee bend, the hips are lowered so every foot placement is in reach.
 	drop float64
 }
@@ -499,10 +564,14 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 			u := t/T + l.PhaseOffset
 			k := math.Floor(u)
 			ph := u - k
-			plant := (k-l.PhaseOffset)*p.Stride + p.Duty*p.Stride/2
+			plant := (k-l.PhaseOffset)*p.Stride + g.lead()
 			travelZ[i] = plant
 			if ph >= p.Duty {
 				travelZ[i] += p.Stride * animcore.SmoothCycle((ph-p.Duty)/(1-p.Duty))
+			}
+			if g.shape != nil && g.stairs == nil && ph >= p.Duty {
+				// The swinging foot hangs from the leg, posed once the hips are.
+				continue
 			}
 			if p.Foot != nil {
 				feet[i] = g.rollFoot(l, ph, plant, t)
@@ -518,7 +587,7 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 			if g.inPlace {
 				z -= v * t
 			}
-			feet[i].Ankle = l.Ankle.Add(math3d.Vec3{Y: float32(y), Z: float32(z)})
+			feet[i].Ankle = l.Ankle.Add(math3d.Vec3{X: g.track(l), Y: float32(y), Z: float32(z)})
 			feet[i].Contact = feet[i].Ankle
 		}
 		// The hips are highest over the planted foot when walking and lowest when running, twice a cycle.
@@ -532,12 +601,8 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 			travel = 0
 		}
 		b.HipsPos = hips0.Add(math3d.Vec3{X: float32(p.Lateral * side), Y: float32(p.Bounce*mid - drop), Z: float32(travel)})
-		if g.stairs != nil {
-			g.climb(t, &b, &feet)
-		} else if g.ground != nil {
-			if err := g.followTerrain(t, &b, &feet, travelZ); err != nil {
-				return b, feet, err
-			}
+		if g.shape != nil {
+			b.HipsPos.Y = hips0.Y + float32(g.shape.at(phi)-drop)
 		}
 		// The pelvis turns its left side forward as the left foot lands and rises on the side of the planted foot; the chest counters the turn.
 		yaw := -p.Yaw * math.Cos(2*math.Pi*phi)
@@ -574,8 +639,21 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 			fwd := -a.Side * math.Cos(2*math.Pi*phi)
 			return p.Elbow + p.ElbowSwing*max(0, fwd)
 		}
+		if p.Shape != nil {
+			g.shapeBody(&b, phi, yaw, side)
+		}
 		if g.held != nil {
 			g.held.adjust(&b)
+		}
+		if g.shape != nil {
+			g.swingLegs(t, b, &feet, &travelZ)
+		}
+		if g.stairs != nil {
+			g.climb(t, &b, &feet)
+		} else if g.ground != nil {
+			if err := g.followTerrain(t, &b, &feet, travelZ); err != nil {
+				return b, feet, err
+			}
 		}
 	}
 	return b, feet, nil
@@ -644,7 +722,7 @@ func (g *gaitPose) followTerrain(t float64, b *animcore.BodyPose, feet *[2]animc
 func (g *gaitPose) rollFoot(l animcore.GaitLeg, ph, plant, t float64) animcore.FootPose {
 	p, r := g.p, g.p.Foot
 	var f animcore.FootPose
-	shift := math3d.Vec3{}
+	shift := math3d.Vec3{X: g.track(l)}
 	if g.inPlace {
 		shift.Z = float32(-p.Stride / p.Duration * t)
 	}
@@ -660,7 +738,12 @@ func (g *gaitPose) rollFoot(l animcore.GaitLeg, ph, plant, t float64) animcore.F
 			f.Ankle = l.Ankle.Add(off)
 			f.Contact = f.Ankle
 		default:
-			f.Pitch = -r.Toe * animcore.Ease((sp-r.ToeStart)/(1-r.ToeStart))
+			x := (sp - r.ToeStart) / (1 - r.ToeStart)
+			f.Pitch = -r.Toe * animcore.Ease(x)
+			if p.Shape != nil {
+				// The heel leaves the ground gathering speed and is still rising as the toe does.
+				f.Pitch = -r.Toe * x * x * (1.6 - 0.6*x)
+			}
 			f.Ankle, f.Contact, f.Pivot = l.Rolled(f.Pitch, off)
 		}
 		return f

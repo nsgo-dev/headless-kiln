@@ -54,6 +54,8 @@ type GaitOptions struct {
 	Intensity float64
 	// Side is the arm an attack swings, or the foot a one-footed jump lands on first: "left" or "right" (the default, but for attack2's left).
 	Side string
+	// Weapon is what an attack or guard holds, auto, one-hand, two-hand, spear, dagger or unarmed: auto, or empty, takes what hangs from the hand, else a one-handed blade a game would attach. Style is how an attack strikes: slash, horizontal, backhand, overhead, thrust or combo, by default the one its kind and weapon suit.
+	Weapon, Style string
 	// Dir is the side the blow a hit, stagger or knockdown reacts to comes from, or for a getup the side the knockdown's blow came from: "front" (the default), "back", "left" or "right".
 	Dir string
 	// Land is how a jump lands: "both" feet together (the default), or "one", the Side foot first and the other a few frames later.
@@ -79,6 +81,32 @@ type GaitEvent struct {
 	Time    float64 `json:"time"`
 	Name    string  `json:"name"`
 	Payload string  `json:"payload,omitempty"`
+}
+
+// StrikeReport is how an attack or guard holds and moves its weapon.
+type StrikeReport struct {
+	// Weapon is the kind of weapon and Held the node in the hand it was taken from, empty for none; Style is the attack's.
+	Weapon string `json:"weapon"`
+	Held   string `json:"held,omitempty"`
+	Style  string `json:"style,omitempty"`
+	// Reach is how far in metres ahead of where the character stands the weapon's tip is at the first hit, Elbow the striking elbow's angle there in degrees, 180 straight, Lunge how far the front foot steps in, and TipSpeed the tip's highest speed in metres per second.
+	Reach    float64 `json:"reach,omitempty"`
+	Elbow    float64 `json:"elbow,omitempty"`
+	Lunge    float64 `json:"lunge,omitempty"`
+	TipSpeed float64 `json:"tipSpeed,omitempty"`
+	// BodyGap and GroundGap are the least distances in metres from the blade to the body's skin, measured to capsules fitted round it, and to the ground.
+	BodyGap   float64 `json:"bodyGap,omitempty"`
+	GroundGap float64 `json:"groundGap,omitempty"`
+	// EdgeOff is how many degrees a flat blade's edge is off the way it moves at the first hit, 0 leading squarely.
+	EdgeOff float64 `json:"edgeOff,omitempty"`
+	// Moments are the attack's phases in order.
+	Moments []StrikeMoment `json:"moments,omitempty"`
+}
+
+// StrikeMoment is a named moment of an attack in seconds.
+type StrikeMoment struct {
+	Name string  `json:"name"`
+	Time float64 `json:"time"`
 }
 
 // GaitBone is a humanoid role and the rig bone it drives.
@@ -116,6 +144,10 @@ type GaitReport struct {
 	Height    float64 `json:"height,omitempty"`
 	Distance  float64 `json:"distance,omitempty"`
 	AirTime   float64 `json:"airTime,omitempty"`
+	// Strike is what an attack or guard planned.
+	Strike *StrikeReport `json:"strike,omitempty"`
+	// PushKnee is how straight a run's legs get while they push off, the less straight of the knees in degrees, 180 straight.
+	PushKnee float64 `json:"pushKnee,omitempty"`
 	// Stand, Gait, Angle and Steps are a transition's standing pose, gait, turn in degrees and steps after defaults; Distance is how far its hips' ground point travels, and Stride to Speed are the gait's.
 	Stand string  `json:"stand,omitempty"`
 	Gait  string  `json:"gait,omitempty"`
@@ -156,6 +188,22 @@ type GaitParams struct {
 	Breath, Sway, Duration, KneeBend float64 `json:"-" yaml:"-" xml:"-"`
 	// foot is the foot roll of a walk or run, nil with flat feet.
 	Foot *footRoll `json:"-" yaml:"-" xml:"-"`
+	// Shape is the per-moment shape of a walk's or run's legs, hips and arms; nil carries the hips on one cosine at the height the longest reach leaves them.
+	Shape *GaitShape `json:"-" yaml:"-" xml:"-"`
+}
+
+// GaitShape shapes a walk or run moment by moment, so the legs straighten where a person's do instead of sitting in one crouch: angles are in radians and lengths in leg lengths.
+type GaitShape struct {
+	// Extend is the share of the leg's length from hip to ankle over a contact, as (share of the contact, share of the length) keys; a run takes its first as the landing and its last as the push-off.
+	Extend [][2]float64
+	// Smooth is how far either side of a moment, as a share of the cycle, a walk's hips look ahead for the lowest height they must pass through.
+	Smooth float64
+	// Knee is how far the swinging knee bends at KneeAt of the swing, KneeOut when it has straightened to land, and Thigh how far forward the thigh is raised at ThighAt.
+	Knee, KneeAt, KneeOut, Thigh, ThighAt float64
+	// HipsPitch tips the pelvis forward, HipsAhead carries the hips ahead of midway through each contact, and Track is how far out from the body's middle the feet land, as a share of where they stand.
+	HipsPitch, HipsAhead, Track float64
+	// ArmLead is how much of the cycle the arms lead the legs, ArmForward the middle of their swing ahead of hanging, ArmOut how far they are held out from the body and ArmIn how far they turn in across it at the front of the swing.
+	ArmLead, ArmForward, ArmOut, ArmIn float64
 }
 
 // footRoll shapes a walk's or run's foot roll: the foot lands pitched heel radians toe up and rolls flat about its heel over the first heelEnd of its contact, then from toeStart of it peels its heel up about its toe to toe radians at toe-off. In the swing the foot's lift peaks at liftPeak of it, early, as the heel kicks up behind, so the knee is low again by the time the leg reaches forward.
@@ -163,6 +211,8 @@ type footRoll struct {
 	Heel, Toe         float64 `json:"-" yaml:"-" xml:"-"`
 	HeelEnd, ToeStart float64
 	LiftPeak          float64 `json:"-" yaml:"-" xml:"-"`
+	// MaxLift is how far, in leg lengths, the roll may lift the heel at toe-off; 0 is MaxRollLift.
+	MaxLift float64 `json:"-" yaml:"-" xml:"-"`
 }
 
 // maxRollLift is how far, in leg lengths, a foot roll may lift the heel at toe-off or the toe tip at heel strike: about a person's.
@@ -182,7 +232,7 @@ type GaitLeg struct {
 	LeftWidth, RightWidth float32       // Lateral spans from the ankle along +X and -X.
 }
 
-// rolled returns where the ankle is when the foot is moved by off from rest and pitched pitch radians toe up, standing on the point of its sole lowest at that pitch, with that point, which stays where it would touch the ground with the foot flat, in model space and in the foot joint's frame. Each point of the sole so touches down where it lands when the foot rolls flat, and the foot never dips below the ground.
+// rolled returns where the ankle is when the foot is moved by off from rest and pitched pitch radians toe up, standing on the point of its sole lowest at that pitch, with that point, which stays where the foot rolls onto it, in model space and in the foot joint's frame. Each point of the sole so touches down where it lands when the foot rolls flat, and the foot never dips below the ground.
 func (l GaitLeg) Rolled(pitch float64, off math3d.Vec3) (ankle, contact, pivot math3d.Vec3) {
 	c, s := 0, math.Sin(pitch)
 	cs := math.Cos(pitch)
@@ -192,8 +242,30 @@ func (l GaitLeg) Rolled(pitch float64, off math3d.Vec3) (ankle, contact, pivot m
 		}
 	}
 	at := l.Sole[c]
-	contact = math3d.Vec3{X: at.X, Y: l.SoleY, Z: at.Z}.Add(off)
+	contact = math3d.Vec3{X: at.X, Y: l.SoleY, Z: l.rolledTo(c)}.Add(off)
 	return contact.Add(RotX(-pitch).RotateVec3(l.Ankle.Sub(at))), contact, l.SoleLocal[c]
+}
+
+// rolledTo is where along the ground point c of the sole comes down as the foot rolls onto it from standing flat: as far past the last point it stood on as the sole is long between them, so a sole curving up at its toe or heel does not slip.
+func (l GaitLeg) rolledTo(c int) float32 {
+	flat := 0
+	for i, p := range l.Sole {
+		if p.Y < l.Sole[flat].Y || p.Y == l.Sole[flat].Y && i <= c {
+			flat = i
+		}
+	}
+	z := float64(l.Sole[flat].Z)
+	for flat < c {
+		a, b := l.Sole[flat], l.Sole[flat+1]
+		z += math.Hypot(float64(b.Y-a.Y), float64(b.Z-a.Z))
+		flat++
+	}
+	for flat > c {
+		a, b := l.Sole[flat], l.Sole[flat-1]
+		z -= math.Hypot(float64(b.Y-a.Y), float64(b.Z-a.Z))
+		flat--
+	}
+	return float32(z)
 }
 
 // heelZ and toeZ are how far behind and ahead of the ankle the sole reaches.
@@ -212,21 +284,25 @@ type GaitArm struct {
 	Hang   math3d.Quat `json:"-" yaml:"-" xml:"-"`
 }
 
-// gaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
+// GaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
 func GaitDefaults(kind string, S float64) *GaitParams {
 	deg := math.Pi / 180
 	froude := math.Sqrt(0.9 / S)
 	switch kind {
 	case GaitWalk:
-		return &GaitParams{Duty: 0.6, Reach: 0.985, Stride: 1.3 * S, Cadence: 110 * froude, StepH: 0.08 * S, Bounce: 0.02 * S,
-			Arm: 18 * deg, Elbow: 10 * deg, ElbowSwing: 12 * deg, Yaw: 5 * deg, Roll: 3 * deg, Lean: 3 * deg, Lateral: 0.02 * S,
-			Foot: &footRoll{Heel: 15 * deg, Toe: 30 * deg, HeelEnd: 0.18, ToeStart: 0.55, LiftPeak: 0.4}}
+		return &GaitParams{Duty: 0.6, Reach: 0.998, Stride: 1.4 * S, Cadence: 110 * froude, StepH: 0.08 * S, Bounce: 0.02 * S,
+			Arm: 20 * deg, Elbow: 14 * deg, ElbowSwing: 16 * deg, Yaw: 6 * deg, Roll: 4 * deg, Lean: 2 * deg, Lateral: 0.025 * S,
+			Foot: &footRoll{Heel: 16 * deg, Toe: 45 * deg, HeelEnd: 0.16, ToeStart: 0.5, LiftPeak: 0.4, MaxLift: 0.17},
+			Shape: &GaitShape{Extend: [][2]float64{{0, 0.996}, {0.22, 0.99}, {0.5, 0.995}, {0.75, 0.998}, {1, 0.998}}, Smooth: 0.05,
+				Knee: 58 * deg, KneeAt: 0.36, KneeOut: 0.96, Thigh: 27 * deg, ThighAt: 0.78, Track: 0.7, ArmLead: 0.03, ArmForward: 6 * deg, ArmOut: 3 * deg, ArmIn: 6 * deg}}
 	case GaitRun:
-		return &GaitParams{Duty: 0.38, Reach: 0.97, Stride: 1.9 * S, Cadence: 165 * froude, StepH: 0.22 * S, Bounce: 0.04 * S,
-			Arm: 32 * deg, Elbow: 80 * deg, ElbowSwing: 10 * deg, Yaw: 8 * deg, Roll: 3 * deg, Lean: 10 * deg, Run: true,
-			Foot: &footRoll{Heel: 10 * deg, Toe: 40 * deg, HeelEnd: 0.2, ToeStart: 0.35, LiftPeak: 0.4}}
+		return &GaitParams{Duty: 0.28, Reach: 0.998, Stride: 2.9 * S, Cadence: 165 * froude, StepH: 0.22 * S, Bounce: 0.04 * S,
+			Arm: 42 * deg, Elbow: 88 * deg, ElbowSwing: 22 * deg, Yaw: 11 * deg, Roll: 4 * deg, Lean: 19 * deg, Lateral: 0.012 * S, Run: true,
+			Foot: &footRoll{Heel: 7 * deg, Toe: 60 * deg, HeelEnd: 0.2, ToeStart: 0.35, LiftPeak: 0.4, MaxLift: 0.24},
+			Shape: &GaitShape{Extend: [][2]float64{{0, 0.985}, {0.5, 0.92}, {1, 0.998}},
+				Knee: 118 * deg, KneeAt: 0.42, KneeOut: 1, Thigh: 62 * deg, ThighAt: 0.7, HipsPitch: 10 * deg, HipsAhead: 0.05, Track: 0.45, ArmLead: 0.07, ArmForward: 0, ArmOut: 6 * deg, ArmIn: 14 * deg}}
 	case GaitIdle:
-		return &GaitParams{Idle: true, Reach: 0.99, Duration: 4, Sway: 0.025 * S, Breath: 1.5 * deg, Roll: 1.5 * deg, Elbow: 8 * deg, KneeBend: 0.02 * S}
+		return &GaitParams{Idle: true, Reach: 0.998, Duration: 4, Sway: 0.03 * S, Breath: 1.5 * deg, Roll: 2.5 * deg, Elbow: 14 * deg, KneeBend: 0.002 * S}
 	}
 	return nil
 }
