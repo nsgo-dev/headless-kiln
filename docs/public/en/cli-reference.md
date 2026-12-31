@@ -6337,7 +6337,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
 | `-friction friction` | `0.5` | media (air) friction slowing every point, in \[0, 50\] |
-| `-goal weight` | `0.7` | uniform goal weight in \[0, 1\]; 1 follows the input exactly, 0 is free, and a closed mesh then holds its volume |
+| `-goal weight` | `0.7` | uniform goal weight in \[0, 1\]; 1 follows the input exactly, 0 is free, and a closed mesh holds its volume by itself where the goal is too weak to |
 | `-goal-damping damping` | `0.2` | goal spring damping toward the goal's velocity in \[0, 1\] |
 | `-goal-gradient axis` |  | goal weights rising along an axis: x, y or z, signed (+y pins the top, -y the bottom) |
 | `-goal-max weight` | `1` | goal weight that a painted or gradient weight of 1 maps to |
@@ -6353,7 +6353,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-out-dir directory` |  | output directory: for -format vat, of vat\_pos.png, vat\_norm.png, softbody.json and the base .glb; for -format morph without -o, of \<input stem>-softbody.glb |
 | `-pull stiffness` | `0.5` | edge spring stiffness when stretched, in \[0, 1\] |
 | `-push stiffness` | `0.5` | edge spring stiffness when compressed, in \[0, 1\] |
-| `-substeps steps` | `8` | fixed solver steps per frame (1-64) |
+| `-substeps steps` | `8` | solver steps per frame (1-64); a small or thin closed mesh that holds its own volume takes more where it needs them |
 | `-velocity vx,vy,vz` | `0,0,0` | initial velocity vx,vy,vz in m/s given to every free point |
 
 ## kiln rigidbody
