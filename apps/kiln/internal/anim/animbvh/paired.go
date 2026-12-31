@@ -493,7 +493,9 @@ func newPairBody(doc *gltf.Document, g *gaitPose) (*pairBody, error) {
 		}
 		arm := slices.ContainsFunc(b.arms[:], func(a animcore.GaitArm) bool { return j == a.Upper || rp.Rig.IsDescendant(a.Upper, j) })
 		foot := slices.ContainsFunc(g.legs[:], func(l animcore.GaitLeg) bool { return j == l.Foot || rp.Rig.IsDescendant(l.Foot, j) })
-		if !arm && !foot && (j != g.hips || p.Y >= hips0.Y) {
+		// A skirt gives way, whether it hangs on the hips or on chains.
+		skirt := j == g.hips && p.Y < hips0.Y || strings.HasPrefix(rp.Rig.BoneName(j), "Skirt")
+		if !arm && !foot && !skirt {
 			skin = append(skin, pairPoint{j, p})
 		}
 		dz, dx := float64(p.Z-hips0.Z), math.Abs(float64(p.X-hips0.X))

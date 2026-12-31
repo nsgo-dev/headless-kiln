@@ -26,9 +26,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// reachAngle is how far, in degrees about +Y, the reach clip swings the left upper arm in from the T-pose at frame k of 31: still for ten frames, in over five, held for five, out over five and still again.
+// reachAngle is how far, in degrees about reachAxis, the reach clip swings the left upper arm in from the T-pose at frame k of 31: still for ten frames, in over five, held for five, out over five and still again.
 func reachAngle(k int) float64 {
-	const peak = -160.0
+	const peak = -155.0
 	switch {
 	case k < 10 || k > 24:
 		return 0
@@ -40,6 +40,9 @@ func reachAngle(k int) float64 {
 		return peak * float64(25-k) / 5
 	}
 }
+
+// reachAxis is upright but for a little lean that brings the forearm down onto the chest.
+var reachAxis = math3d.Vec3{X: -0.07, Y: 1}
 
 // reachRig rigs autorig's T-pose humanoid and keys two clips on it at 30 fps: reach, which swings the left arm in across the chest so the forearm passes through the torso, and lift, which raises it a little and touches nothing. It returns the rig's path.
 func reachRig(t *testing.T) string {
@@ -79,7 +82,7 @@ func reachRig(t *testing.T) string {
 		return an
 	}
 	lift := func(k int) float64 { return 20 * math.Sin(float64(k)*math.Pi/30) }
-	out, _, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{clip("reach", reachAngle, math3d.Vec3{Y: 1}), clip("lift", lift, math3d.Vec3{Z: 1})})
+	out, _, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{clip("reach", reachAngle, reachAxis), clip("lift", lift, math3d.Vec3{Z: 1})})
 	if err != nil {
 		t.Fatal(err)
 	}

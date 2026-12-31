@@ -24,16 +24,14 @@ kiln sculpt hero.sculpt.yaml -o hero.glb -color-texture 2048 -device auto && kil
 Look at both pictures; aim `-look-at` at the middle of your head. When the shape is right:
 
 ```sh
-kiln rig hero.glb -voxels 256 -chains hair,skirt -landmark neck=0,1.12,0 -landmark head=0,1.2,0 -landmark shoulder.L=.13,1.13,0 -landmark elbow.L=.31,.925,0 -landmark wrist.L=.435,.785,0 -landmark handTip.L=.53,.67,0 -landmark shoulder.R=-.13,1.13,0 -landmark elbow.R=-.31,.925,0 -landmark wrist.R=-.435,.785,0 -landmark handTip.R=-.53,.67,0 -o hero-rig.glb -preview weights.png -view front >/dev/null
+kiln rig hero.glb -chains hair,skirt -o hero-rig.glb -preview weights.png -view front >/dev/null
 kiln skill rig-animate/arms.pose.yaml > arms.pose.yaml
-kiln pose apply -pose arms.pose.yaml -as-clip arms hero-rig.glb -o hero-rig.glb
-for c in idle walk run attack jump; do kiln clip $c hero-rig.glb -o hero-rig.glb && kiln clip layer hero-rig.glb -clip $c -overlay arms -mode add -add-ref rest -repeat 0 -mask LeftUpperArm,RightUpperArm -name $c -o hero-rig.glb; done
-kiln animcopy hero-rig.glb -exclude arms -o hero-rig.glb
-kiln frames hero-rig.glb -clip run -fps 8 -orbit 40,8,3.2 -size 300x400 -o frames 2>/dev/null
+kiln pose apply -pose arms.pose.yaml -bake-rest hero-rig.glb -o hero-rig.glb
+for c in idle walk run attack jump; do kiln clip $c hero-rig.glb -sheet $c.png -o hero-rig.glb; done
 kiln check hero-rig.glb
 ```
 
-Set all landmarks to your model: base of the neck, base of the skull, the joints of the arm, middle of the four fingertips. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. Without the arm's joints a wide coat or a belly pulls them into the body and hands and sleeves tear. The dwarf: neck .84, head .93, then .22,.82 .36,.67 .47,.54 .57,.39. In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. The layer `arms` lowers the arms from the A-pose by 25 degrees, or the character would walk with them spread; the angle is in `arms.pose.yaml`, less for a stout body. Do not bake it with `-bake-rest`, which stops the skirt and hair from swinging. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. Look at the contact sheet of run and of attack. More clips, a weapon in the hand, other animation: `kiln skill rig-animate`.
+In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. If one is off, or a landmark is reported as estimated, give it: `-landmark elbow.L=.31,.925,0 -landmark elbow.R=-.31,.925,0`, likewise neck, head, shoulder, wrist, handTip. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. The pose lowers the arms from the A-pose by 25 degrees, or the character would walk with them spread; the angle is in `arms.pose.yaml`, less for a stout body. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. Look at `run.png` and `attack.png`. A weapon goes into the hand before the clips, which aim it: `kiln skill rig-animate`, also for more clips.
 
 ## Another character
 
@@ -43,7 +41,7 @@ Set all landmarks to your model: base of the neck, base of the skull, the joints
 - **Hat or helmet**: drop the locks, which would grow over it, and shape the cap as in the dwarf, with its rim.
 - **Clothes**: a panel wraps the body at `wrap: [[radius, y], ...]`; its `outline` is in metres round and down. Closed all round: half the outline's width above 3.2 x the largest radius. Trousers: drop the skirt.
 - **Coat, closed, to the knee**: start from `character/coat.sculpt.yaml`. The coat is one hollow solid in its own group, buttons snapped onto it; arms and legs need .03 of room inside.
-- **Robe**: skirt `wrap: [[.115,.92],[.17,.8],[.2,.5],[.25,.12]]`, half width .85, v to .8. So that legs do not poke through when it walks, drop `thigh` and `bootTop` and thin `shin` to .03 and `bootLeg` to .04. After `kiln rig` and before the clips, `kiln skinbind mage.glb -rig mage-rig.glb -method heat -o mage-rig.glb`, or the robe breaks at the knee.
+- **Robe**: skirt `wrap: [[.115,.92],[.17,.8],[.2,.5],[.25,.12]]`, half width .85, v to .8. It swings with the legs in every clip; for a run drop `thigh` and `bootTop`, which it hides, and thin `shin` to .03 and `bootLeg` to .04.
 - **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
 
 A picture of the finished character, posed: `kiln skill present`.
@@ -54,7 +52,7 @@ A picture of the finished character, posed: `kiln skill present`.
 
 ## What goes wrong
 
-- Fingers stretch across the picture in a clip: they were weighted to hips or skirt. Keep the A-pose, hands clear of clothes, and check the arm's landmarks.
+- Fingers stretch across the picture in a clip: they are fused with hips or skirt. Keep the A-pose, hands clear of clothes, and check the arm's landmarks.
 - Skirt or belt open at the back: outline too narrow, see Clothes.
 - Panel torn between the legs: `conform` follows each leg, leave it out below the waist.
 - Dark patches in a skirt or coat: hips or thighs come through, widen it there.

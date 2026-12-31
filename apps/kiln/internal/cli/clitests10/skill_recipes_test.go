@@ -211,18 +211,6 @@ func TestSkillRecipeCommands(t *testing.T) {
 	if total < 100 {
 		t.Errorf("found only %d kiln commands in the skill's code blocks and scripts", total)
 	}
-
-	// hand.py runs kiln pose, whose operations and flags it gives as Python strings.
-	pose := flagsOf(cliassetgraph.Lookup("pose"))
-	flags := regexp.MustCompile(`'-([a-z]+)[='%]`).FindAllStringSubmatch(skillFile(t, "recipes/rig-animate/hand.py"), -1)
-	if len(flags) == 0 {
-		t.Error("hand.py gives kiln pose no flags")
-	}
-	for _, m := range flags {
-		if pose.Lookup(m[1]) == nil {
-			t.Errorf("hand.py gives kiln pose the flag -%s, which it lacks", m[1])
-		}
-	}
 }
 
 // skillFile reads a file of the skill by its path in the skill directory.
@@ -396,10 +384,9 @@ func TestSkillExamplesBuild(t *testing.T) {
 	runSkill(t, "gen", "kit", "dungeon", "-map", writeSkillFile(t, "recipes/scene/level.txt"), "-ceiling", "-scene", "level.scene.yaml", "-o", "level.glb")
 	built["recipes/scene/level.txt"] = true
 
-	// Rigs and clips, on the coarse sculpts; the pose and hand.py belong to the hero.
+	// Rigs and clips, on the coarse sculpts; the pose belongs to the hero.
 	built["recipes/rig-animate/arms.pose.yaml"] = true
-	built["recipes/rig-animate/hand.py"] = true // TestSkillRecipeCommands checks its commands
-	runSkill(t, "rig", "hero.glb", "-voxels", "96", "-landmark", "neck=0,1.12,0", "-landmark", "head=0,1.2,0", "-landmark", "handTip.L=.53,.67,0", "-landmark", "handTip.R=-.53,.67,0", "-o", "rig.glb")
+	runSkill(t, "rig", "hero.glb", "-voxels", "96", "-fingers", "-o", "rig.glb")
 	runSkill(t, "pose", "apply", "-pose", writeSkillFile(t, "recipes/rig-animate/arms.pose.yaml"), "-bake-rest", "rig.glb", "-o", "rig.glb")
 	clips := regexp.MustCompile("Also `(hit [a-z0-9_ ]+)`").FindStringSubmatch(skillFile(t, "recipes/rig-animate.md"))
 	if clips == nil {

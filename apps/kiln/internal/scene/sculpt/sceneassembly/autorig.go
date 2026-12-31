@@ -187,7 +187,16 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			return rep, fmt.Errorf("auto-rig: no piece, node or material %q to bind to %s", name, o.Bind[name])
 		}
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind})
+	// Chains nobody asked for give way to nodes that have their names.
+	autoSkirt := o.AutoSkirt
+	for n := range taken {
+		var chain int
+		var joint string
+		if got, _ := fmt.Sscanf(n, "Skirt%d_%s", &chain, &joint); got == 2 {
+			autoSkirt = false
+		}
+	}
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind})
 	if err != nil {
 		return rep, err
 	}
@@ -198,6 +207,12 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			names = append(names, ch.Helper)
 		}
 		rep.Chains = append(rep.Chains, sceneautorig.AutoRigChain{Kind: ch.Kind, Joints: ch.Joints, Helper: ch.Helper})
+	}
+	// The bones the mesh called for beyond the template's, a pair of wings'.
+	for _, bn := range fit.Bones[len(bones):] {
+		if !slices.Contains(names, bn.Name) {
+			names = append(names, bn.Name)
+		}
 	}
 	if err := clash(names); err != nil {
 		return rep, err

@@ -100,7 +100,7 @@ func (l *landmarkFlag) Set(s string) error {
 	if !ok || name == "" {
 		return fmt.Errorf("want name=x,y,z, got %q", s)
 	}
-	if !slices.ContainsFunc(autorig.Templates, func(t string) bool { return slices.Contains(autorig.TemplateLandmarksN(t, autorig.MaxSegments), name) }) {
+	if !slices.ContainsFunc(autorig.Templates, func(t string) bool { return slices.Contains(autorig.SettableLandmarks(t, autorig.MaxSegments), name) }) {
 		return fmt.Errorf("unknown landmark %q (want one of %s; or for a quadruped %s; or another template's, which kiln rig -json lists)", name, strings.Join(autorig.LandmarkNames, ", "), strings.Join(autorig.QuadrupedLandmarkNames, ", "))
 	}
 	parts := strings.Split(val, ",")
@@ -171,22 +171,23 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		rigid                                     string
 		bind                                      bindFlag
 		asJSON, body, bodyKeep, normalizeWeights  bool
+		fingers                                   bool
 		bodyTemplate, bodyHands, remapFile        string
 		compactHair, compactFingers, compactSkirt bool
 		lockWeights, levelsWeights, levelsBones   string
 	)
 	prevSz := clicore.Size{W: 480, H: 480}
 	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb)")
-	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis")
+	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs, with a pair of wings when it has them; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis")
 	fs.IntVar(&segments, "segments", autorig.DefaultSegments, fmt.Sprintf("with -template serpent, the spine bones `N` from the neck to the tail's base (%d-%d)", autorig.MinSegments, autorig.MaxSegments))
 	fs.StringVar(&mapOut, "map-out", "", "also write the fitted bones' roles as a boneMap YAML `file`, which the -map flags of kiln clip and kiln retarget take: NSGo Game's humanoid or quadruped profile, or for the other templates a custom profile named for the template whose roles are its bones")
 	fs.StringVar(&up, "up", "+y", "`axis` the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y")
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
-	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
+	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw, hindToe, wingRoot, wingElbow, wingWrist or wingTip, limbs with .L or .R (the character's left and right); repeatable")
 	fs.StringVar(&rigid, "rigid", autorig.RigidAuto, "`rule` for a figure built of separate solid pieces, such as a mannequin or a robot: auto takes it for one where most shoulders, elbows, hips and knees are cut, and then binds each piece wholly to one bone, blends only a piece that runs across several joints, and moves the joints to the joint balls' centres; on treats any model so; off blends every piece")
 	fs.Var(&bind, "bind", "give a piece wholly to one bone, `piece=Bone`: the piece by its number, as the output lists them, or every piece of a node or material by its name; repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
-	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
+	fs.StringVar(&chains, "chains", "auto", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: auto (skirt, when a skirt, robe or coat hangs over much of the thighs, so the legs do not come through it; not with -body), none, hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
 	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin), lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes), brows (LeftInnerBrow, LeftOuterBrow, RightInnerBrow and RightOuterBrow over the eyes), cheeks (LeftCheek and RightCheek below and outside the eyes, toward the mouth line) and lips (UpperLip and LowerLip either side of the mouth line, the lower under Jaw when there is one, and LeftLipCorner and RightLipCorner at its ends); each brow, cheek and lip joint takes a soft region of the face's front on its own side, and the brows and cheeks are placed from the eyeballs or by a head's usual proportions. What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
 	fs.StringVar(&faceShapes, "face-shapes", "", "add preset morph target `sets` to a humanoid's face, comma-separated: arkit (ARKit's 52 blend shapes) and visemes (the 15 Oculus viseme_ shapes), generated on the face found on the head as kiln mesh -add-shapes generates them, rigging the model or on one already rigged, whose face is looked for on the side -front names, +z or -z, or without -front the side its skeleton faces, as it stands along +Y")
 	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
@@ -196,6 +197,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom, isometric, dimetric (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22")
 	fs.BoolVar(&compactHair, "compact-hair", false, "with hair chains, fit up to five side and back chains without separate cheek or crown chains")
 	fs.BoolVar(&compactSkirt, "compact-skirt", false, "with skirt chains, fit four diagonal sectors instead of eight")
+	fs.BoolVar(&fingers, "fingers", false, "give a humanoid's hands finger bones, three a finger and thumb as VRM names them, so kiln grip and kiln pose close them: separate fingers each get their own, a mitten or a paw four side by side that close it as a whole; -body brings its own")
 	fs.BoolVar(&compactFingers, "compact-fingers", false, "with -body, add only one joint per finger, keeping existing joints")
 	fs.BoolVar(&body, "body", false, "replace a humanoid's body with the parts design's template body once rigged: a quad ring loft with the full VRM humanoid skeleton below the face (UpperChest, fifteen finger bones a hand and the toes), its skin a flat colour; the model's skin it replaces goes, its clothing stays as shells weighted to the body near it, and the body's faces under the clothing go. The model needs the toon parts kiln mesh -toon names")
 	fs.StringVar(&bodyTemplate, "body-template", basebody.TemplateAnimeFemale, "with -body, the body `template` to build: "+strings.Join(basebody.Templates, " or "))
@@ -231,7 +233,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if clicore.FlagSet(fs, "segments") && template != autorig.TemplateSerpent {
 			return clicore.Usagef("-segments needs -template serpent")
 		}
-		names := autorig.TemplateLandmarksN(template, segments)
+		names := autorig.SettableLandmarks(template, segments)
 		if names == nil {
 			return clicore.Usagef("-segments must be %d to %d, got %d", autorig.MinSegments, autorig.MaxSegments, segments)
 		}
@@ -268,14 +270,20 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		var chainKinds []string
-		if chains != "" {
+		autoSkirt := false
+		switch strings.TrimSpace(chains) {
+		case "", "none":
+		case "auto":
+			// -body builds its own clothing, whose chains it is told of.
+			autoSkirt = template == autorig.TemplateHumanoid && !body
+		default:
 			if template != autorig.TemplateHumanoid {
 				return clicore.Usagef("-chains needs -template humanoid")
 			}
 			for _, k := range strings.Split(chains, ",") {
 				k = strings.TrimSpace(k)
 				if !slices.Contains(autorig.ChainKinds, k) {
-					return clicore.Usagef("-chains takes %s, got %q", strings.Join(autorig.ChainKinds, " and "), k)
+					return clicore.Usagef("-chains takes auto, none, or %s, got %q", strings.Join(autorig.ChainKinds, " and "), k)
 				}
 				if !slices.Contains(chainKinds, k) {
 					chainKinds = append(chainKinds, k)
@@ -347,6 +355,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		if bodyHands == sceneassembly.HandsTemplate && !bodyKeep {
 			return clicore.Usagef("-body-hands %s needs -body-keep-surface", sceneassembly.HandsTemplate)
+		}
+		if fingers && (template != autorig.TemplateHumanoid || body) {
+			return clicore.Usagef("-fingers fits finger bones to a humanoid's own hands, so it takes neither another -template nor -body")
 		}
 		if compactFingers && !body {
 			return clicore.Usagef("-compact-fingers needs -body")
@@ -560,12 +571,18 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			doc.Template = ""
 			rawRemapOnly = remapFile != "" && !hasWeightOp && len(faceKinds) == 0 && len(shapeSets) == 0 && !body && strings.EqualFold(filepath.Ext(abs), ".glb")
 		default:
+			if !scenelod.HasSkin(sc.Built) {
+				if d, off := rigFrame(sc.Built, inPath, template, up, front); off {
+					doc.Diagnostics = append(doc.Diagnostics, d)
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
+				}
+			}
 			// A replacement skirt needs chains fitted to its own hem, not to the discarded source garment.
 			if skirtChains && slices.Contains(pieces, garment.PieceSkirt) && !slices.Contains(pieces, scenegarments.PieceGenerated) {
 				chainKinds = slices.DeleteFunc(chainKinds, func(k string) bool { return k == autorig.ChainSkirt })
 			}
 			var err error
-			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind})
+			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, AutoSkirt: autoSkirt, Fingers: fingers, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
@@ -842,6 +859,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				fmt.Fprintf(a.Stdout, "%s (%d bones, %d vertices, %d landmarks estimated)\n", out, len(doc.Bones), doc.Vertices, estimated)
 				if len(rep.Pieces) > 0 {
 					fmt.Fprintf(a.Stdout, "  %s\n", piecesLine(rep))
+				}
+				if autoSkirt && len(rep.Chains) > 0 {
+					fmt.Fprintf(a.Stdout, "  %d skirt chains follow the thighs under the cloth hanging over them; -chains none leaves it to the hips\n", len(rep.Chains))
 				}
 				for _, pr := range rep.Props {
 					fmt.Fprintf(a.Stdout, "  %s holds a rigid part of %d vertices, from %v to %v, bound wholly to it\n", pr.Bone, pr.Vertices, pr.Min, pr.Max)

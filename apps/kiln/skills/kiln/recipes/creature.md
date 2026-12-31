@@ -57,7 +57,7 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.
 - **Horns, claws, plates, teeth**: group `hard`; for an edge as sharp as a blade add `sharp: true, k: 0`.
 - **Other number of limbs all round**: `repeat: {count: 8, rot: [0,5.498,0]}` where `rot` is (count - 1)/count of a turn; the same count and the limb's points go into `limbs.py` as `N` and `J`. `bone: Body` on the body parts.
-- **Rig clips for wings and legs together**: only with joints named as in the drake; `kiln rig` alone would hang wings on the front legs.
+- **Rig clips for wings and legs together**: `kiln rig -template quadruped` finds wings that leave the back and names them as the drake's joints, so the drake's commands work on it.
 
 ## Good numbers
 
@@ -66,7 +66,7 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 ## What goes wrong
 
 - Wing full of holes: one grid spans both wings, so its cells are large. Raise the group's `resolution` (480 in the drake) or `thickness`.
-- Shell or wings move with a leg: give the part a `bone:` and write the joints as in the drake.
+- Shell moves with a leg: give the part a `bone:` and write the joints as in the drake.
 - A layered clip jumps at its end: both clips must last equally long; `-travel-speed` sets that of a gallop.
 - A crease where a limb meets the body: start the limb inside the body, make it as thick there as the shoulder or haunch it leaves (a bear from the fox needs legs twice as thick), or raise its `k`.
 - A pale nose or eye rim: a painted mask colours everything it touches, in the order of the file; end it before the nose, or paint the nose again after it.

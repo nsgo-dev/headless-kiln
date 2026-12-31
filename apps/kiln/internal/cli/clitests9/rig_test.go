@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -162,9 +163,7 @@ func TestRigRetargetWalk(t *testing.T) {
 	// The roles nearly every rig has, which the rig's bones are named after.
 	names := slices.DeleteFunc(slices.Clone(anim3d.HumanoidBones), func(r string) bool { return slices.Contains(anim3d.HumanoidOptionalBones, r) })
 	var golden []rigPoseAt
-	worstForearm, worstStretch, worstLimb, lowest := 0.0, 0.0, 0.0, 10.0
-	// The arms past the armpits and the legs below the crotch.
-	onLimb := func(p [3]float64) bool { return math.Abs(p[0]) > 0.25 || p[1] < 0.8 }
+	worstForearm, worstStretch, lowest := 0.0, 0.0, 10.0
 	for f := 0; f <= 24; f++ {
 		at := time.Duration(f) * time.Second / 30
 		clip.Pose(at)
@@ -188,9 +187,6 @@ func TestRigRetargetWalk(t *testing.T) {
 				}
 				r := edge(ps.Verts, a, b) / l0
 				worstStretch = math.Max(worstStretch, r)
-				if onLimb(rs.Verts[a]) && onLimb(rs.Verts[b]) {
-					worstLimb = math.Max(worstLimb, r)
-				}
 			}
 		}
 		if f%6 == 0 {
@@ -208,11 +204,11 @@ func TestRigRetargetWalk(t *testing.T) {
 	if lowest > 1.3 {
 		t.Errorf("the left forearm stays at y >= %.3f, so the T-pose arm never came down to the knight's", lowest)
 	}
-	// Dropping a T-pose arm by 80 degrees folds the armpit, where a few edges between the chest and the upper arm stretch to about three times their rest length under linear blend skinning; along the limbs nothing should stretch or tear.
-	if worstStretch > 3.5 || worstLimb > 1.5 {
-		t.Errorf("triangle edges stretch to %.2f times their rest length, %.2f along the limbs", worstStretch, worstLimb)
+	// Dropping a T-pose arm by 80 degrees folds the armpit, and a walk bends the knee; neither may show a stretched triangle.
+	if worstStretch > 2 {
+		t.Errorf("triangle edges stretch to %.2f times their rest length", worstStretch)
 	}
-	t.Logf("forearm error %.5f m, largest edge stretch %.3f, along the limbs %.3f", worstForearm, worstStretch, worstLimb)
+	t.Logf("forearm error %.5f m, largest edge stretch %.3f", worstForearm, worstStretch)
 
 	path := filepath.Join("testdata", "golden", "rig-walk.pose.json")
 	if *clitest1.Update {
@@ -968,8 +964,8 @@ func TestRigBodyKeepSurface(t *testing.T) {
 			}
 		}
 	}
-	for _, j := range []string{"UpperChest", "LeftIndexProximal", "RightToes"} {
-		if !weighted[j] {
+	for _, j := range []string{"UpperChest", "LeftIndex", "RightToes"} {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(weighted)), func(name string) bool { return strings.HasPrefix(name, j) }) {
 			t.Errorf("no vertex weighs on %s; weighted %v", j, weighted)
 		}
 	}

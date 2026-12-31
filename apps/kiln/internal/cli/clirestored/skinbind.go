@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,8 +15,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -176,6 +179,12 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.Error = err.Error()
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
 		}
+		if rigPath != "" {
+			if data, err = carryRigSprings(rigPath, data); err != nil {
+				doc.Error = err.Error()
+				return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
+			}
+		}
 		if err := mediaexr.WriteFile(outPath, data); err != nil {
 			doc.Error = err.Error()
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
@@ -189,4 +198,21 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				outPath, rep.Skeleton, rep.Method, rep.BoneCount, rep.VertexCount, rep.AvgInfluences, rep.MaxInfluences, rep.WeightNormMaxError)
 		})
 	}
+}
+
+// carryRigSprings gives the bound model glb the hair and skirt springs of the glTF model it took its skeleton from, so its chains still swing in kiln clip and in engines.
+func carryRigSprings(rig string, glb []byte) ([]byte, error) {
+	ext := strings.ToLower(filepath.Ext(rig))
+	if ext != ".glb" && ext != ".gltf" {
+		return glb, nil
+	}
+	src, err := os.ReadFile(rig)
+	if err != nil {
+		return nil, err
+	}
+	if ext == ".gltf" {
+		src = scenecore1.PackGLB(src, nil)
+	}
+	out, _, err := scenelod.CarryGLBSpringBones(src, glb)
+	return out, err
 }

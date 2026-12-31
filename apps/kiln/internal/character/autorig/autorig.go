@@ -33,10 +33,14 @@ type Options struct {
 	Landmarks map[string][3]float64
 	// Chains asks a humanoid fit for secondary chains of the ChainKinds named, where the mesh has hair or a skirt hanging loose for them.
 	Chains []string
+	// AutoSkirt adds the skirt's chains, whether or not Chains names them, when a skirt, robe or coat hangs over much of the thighs (see drapes), which only passes through the legs while it rides the hips.
+	AutoSkirt bool
 	// CompactSkirt fits only the four diagonal skirt sectors.
 	CompactSkirt bool
 	// CompactHair omits the two cheek chains and the extra crown lock.
 	CompactHair bool
+	// Fingers gives a humanoid's hands finger bones, three a finger (see fitFingers).
+	Fingers bool
 	// Skin marks, by vertex of the mesh, its bare skin, such as the parts kiln mesh -toon names face and skin; nil marks none. The hair chains leave skin to the body, and only with the face marked does a humanoid's hair get chains for the locks either side of it, Hair1 and Hair7: those locks lie against the cheeks, and the face, which stands out of the skull as the hair does, cannot be told from them by its shape alone.
 	Skin []bool
 	// LandmarksOnly stops once the landmarks and bones are placed, leaving Result.Influences and Chains empty, for a caller that needs to know where the body is but not how to skin it.
@@ -186,6 +190,15 @@ func TemplateLandmarksN(template string, segments int) []string {
 	return nil
 }
 
+// SettableLandmarks returns the landmark names Options.Landmarks may place on template: its TemplateLandmarksN and, for a quadruped, those of the wings it may have.
+func SettableLandmarks(template string, segments int) []string {
+	names := TemplateLandmarksN(template, segments)
+	if template == TemplateQuadruped {
+		names = slices.Concat(names, QuadrupedWingLandmarkNames)
+	}
+	return names
+}
+
 // The body regions the fit splits the solid into, which a bone's geodesic distance crosses out of at a cost (see regionCost).
 const (
 	regionNone  int8 = -1 // solid off the body, in parts of their own
@@ -304,9 +317,12 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			return nil, fmt.Errorf("autorig: %s chains need the humanoid template", k)
 		}
 	}
+	if o.Fingers && template != TemplateHumanoid {
+		return nil, errors.New("autorig: fingers need the humanoid template")
+	}
 	for name := range o.Landmarks {
-		if !slices.Contains(names, name) {
-			return nil, fmt.Errorf("autorig: unknown %s landmark %q (want one of %s)", template, name, strings.Join(names, ", "))
+		if settable := SettableLandmarks(template, segments); !slices.Contains(settable, name) {
+			return nil, fmt.Errorf("autorig: unknown %s landmark %q (want one of %s)", template, name, strings.Join(settable, ", "))
 		}
 	}
 	rigid := o.Rigid
@@ -342,6 +358,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	// held is each vertex held by the left (1) or right (2) hand, nil when they hold nothing; cut is what of the solid they hold.
 	var held []int8
 	var cut []bool
+	var neck *neckCut
 	switch template {
 	case TemplateQuadruped:
 		q := &quadFitter{fitter: f}
@@ -349,6 +366,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			return nil, err
 		}
 		fit = fitted{lm: q.lm, warnings: q.warnings, regions: q.regions(), height: q.height()}
+		if q.wings {
+			bones, names = slices.Concat(bones, QuadrupedWingBones), slices.Concat(names, QuadrupedWingLandmarkNames)
+		}
 	case TemplateBird, TemplateSerpent, TemplateHexapod, TemplateSpider:
 		c := &creatureFitter{fitter: f}
 		var err error
@@ -367,7 +387,8 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		}
 		fit = fitted{lm: c.lm, warnings: c.warnings, regions: c.regions(), height: c.span(), owners: c.owners}
 	default:
-		if err := f.fit(); err != nil {
+		armTop := [2]int{}
+		if f, armTop, err = fitApart(f, o.Landmarks); err != nil {
 			if fromPieces == nil {
 				return nil, err
 			}
@@ -386,14 +407,17 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			if f, err = newFitter(g, res, o.Landmarks); err != nil {
 				return nil, err
 			}
+			f.armTop = armTop
 			if err := f.fit(); err != nil {
 				return nil, err
 			}
 		}
+		f.mirrorArm()
+		neck = f.neck
 		regions := f.regions()
 		fit = fitted{lm: f.lm, warnings: f.warnings, regions: regions, height: f.height(), clothing: f.clothing(regions, m, o), armpit: math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
 	}
-	out := &Result{VoxelSize: g.h, Open: open, Warnings: fit.warnings}
+	out := &Result{VoxelSize: g.h, Open: open, Warnings: unguessed(fit.warnings, o.Landmarks)}
 	for _, s := range g.solid {
 		if s {
 			out.SolidVoxels++
@@ -496,6 +520,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	if template == TemplateHumanoid && fig == nil {
 		smoothShoulders(g, m, out.Bones, out.Influences)
 		rigidFeet(g, m, out.Bones, out.Influences)
+		if neck != nil {
+			headShare(g, m, out.Bones, fit.regions, neck, out.Influences)
+		}
 	}
 	if fig != nil {
 		fig.bind()
@@ -514,7 +541,18 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		out.Chains = chains
 		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
 	}
+	if fig == nil {
+		settle(m, out.Bones, pinned, out.Influences)
+	}
+	if o.Fingers {
+		var ws []Warning
+		out.Bones, ws = fitFingers(m, out.Bones, pinned, out.Influences)
+		out.Warnings = append(out.Warnings, ws...)
+	}
 	out.Props = pin(m, pinned, out.Influences)
+	for i, b := range out.Bones {
+		index[b.Name] = i
+	}
 	if err := bindPieces(pm, o.Bind, index, out.Influences); err != nil {
 		return nil, err
 	}
@@ -567,10 +605,66 @@ func bindPieces(pm *pieceMesh, bind []Binding, index map[string]int, infl []Infl
 	return nil
 }
 
-// ankleBand is half the height, as a share of the ankle's height over the soles, over which rigidFeet hands a leg's skin from the foot to the shin.
-const ankleBand = 0.2
+// fitApart fits f, and where that leaves an arm guessed or finds none, tries again with the arms cut loose from what they hang against (see separateArms) and keeps the better of the two, with the topmost layer of each arm it cut loose.
+func fitApart(f *fitter, over map[string][3]float64) (*fitter, [2]int, error) {
+	guesses := func(f *fitter) int {
+		n := 0
+		for _, w := range unguessed(f.warnings, over) {
+			for _, l := range w.Landmarks {
+				if name, _, ok := strings.Cut(l, "."); ok && slices.Contains([]string{"shoulder", "elbow", "wrist", "handTip"}, name) {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	err := f.fit()
+	if err == nil && guesses(f) == 0 {
+		return f, [2]int{}, nil
+	}
+	g := f.g
+	whole := slices.Clone(g.solid)
+	apart, err2 := newFitter(g, f.res, over)
+	if err2 != nil {
+		return f, [2]int{}, err
+	}
+	tops, cut := apart.separateArms()
+	if cut {
+		if apart, err2 = newFitter(g, f.res, over); err2 != nil {
+			copy(g.solid, whole)
+			return f, [2]int{}, err
+		}
+	}
+	apart.armTop = tops
+	if tops != [2]int{} && apart.fit() == nil && (err != nil || guesses(apart) < guesses(f)) {
+		return apart, tops, nil
+	}
+	copy(g.solid, whole)
+	return f, [2]int{}, err
+}
 
-// rigidFeet shares each leg's skin between its shin and its foot by height alone: below the ankle less ankleBand of its height, the foot takes all of it, above the ankle plus that, the shin, and between the two the shin's share rises smoothly. The geodesic binding splits a heel or a boot's back, as near the shin's end as the foot's start, between the two, so a planted foot bending at the ankle drags its heel down into the ground and bends the boot like a sausage; a shoe or boot is rigid, and turns only at the ankle.
+// unguessed drops from warnings the landmarks placed by hand, and a warning about guessed landmarks once none is left: what the caller set is no guess.
+func unguessed(warnings []Warning, over map[string][3]float64) []Warning {
+	var out []Warning
+	for _, w := range warnings {
+		if w.Kind == Estimated && len(w.Landmarks) > 0 {
+			w.Landmarks = slices.DeleteFunc(slices.Clone(w.Landmarks), func(n string) bool { _, ok := over[n]; return ok })
+			if len(w.Landmarks) == 0 {
+				continue
+			}
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// ankleBand and ankleSkin are how far below and above the ankle, as shares of its height over the soles, rigidFeet hands a leg's skin from the foot to the shin. The skin above gives more, as a shoe's upper or a heel does not bend, and a band as short above as below tears when the foot rolls over its toes.
+const (
+	ankleBand = 0.2
+	ankleSkin = 0.6
+)
+
+// rigidFeet shares each leg's skin between its shin and its foot by height alone: below the ankle less ankleBand of its height, the foot takes all of it, above the ankle plus ankleSkin of it, the shin, and between the two the shin's share rises smoothly. The geodesic binding splits a heel or a boot's back, as near the shin's end as the foot's start, between the two, so a planted foot bending at the ankle drags its heel down into the ground and bends the boot like a sausage; a shoe or boot is rigid, and turns only at the ankle.
 func rigidFeet(g *grid, m Mesh, bones []Bone, infl []Influence) {
 	index := map[string]uint16{}
 	for i, b := range bones {
@@ -587,7 +681,7 @@ func rigidFeet(g *grid, m Mesh, bones []Bone, infl []Influence) {
 			continue
 		}
 		ankle := bones[foot].Head[1]
-		band := math.Max(ankleBand*(ankle-ground), g.h)
+		below, above := math.Max(ankleBand*(ankle-ground), g.h), math.Max(ankleSkin*(ankle-ground), g.h)
 		for v, in := range infl {
 			var both float64
 			for k := range 4 {
@@ -598,7 +692,7 @@ func rigidFeet(g *grid, m Mesh, bones []Bone, infl []Influence) {
 			if both == 0 {
 				continue
 			}
-			s := smoothstep(ankle-band, ankle+band, m.Positions[v][1])
+			s := smoothstep(ankle-below, ankle+above, m.Positions[v][1])
 			w := weights{}
 			w.addInfluence(in, 1)
 			w[shin], w[foot] = both*s, both*(1-s)

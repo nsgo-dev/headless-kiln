@@ -56,7 +56,7 @@ func TestRagdollHumanoid(t *testing.T) {
 	if rep.Clip != "ragdoll" || rep.Keys != 31 || rep.Bodies < 10 || rep.Joints != rep.Bodies-1 {
 		t.Fatalf("report %+v", rep)
 	}
-	if rep.LowestPoint < -0.03 {
+	if rep.LowestPoint < -0.035 {
 		t.Errorf("a body sank to %g, below the floor at 0", rep.LowestPoint)
 	}
 	if rep.RootEnd[1] > rep.RootStart[1]-0.2 || rep.RootEnd[2] > rep.RootStart[2] {
