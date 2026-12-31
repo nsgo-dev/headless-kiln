@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvlscm"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsparse"
 )
 
 // Angle Based Flattening (Sheffer and de Sturler 2001) solved as in ABF++ (Sheffer, Lévy, Mogilnitsky and Bogomyakov, ACM TOG 2005). In angle space the solver looks for the planar corner angles alpha closest, in relative squared error, to target angles beta taken from the 3D mesh, subject to the constraints that make them a flat triangulation; LSCM (Lévy, Petitjean, Ray and Maillot 2002) then turns the angles into UVs.
@@ -21,6 +22,9 @@ const (
 	abfMaxIter = 30
 	// abfTolerance bounds the root mean square, over the corner angles, of the gradient of the Lagrangian with respect to the angles and the multipliers (ABF++ equation 18 stops on the norm of that gradient, without giving a threshold). At 1e-9 the angles close up far below float32 UV precision, so LSCM reproduces them exactly; the residual falls roughly quadratically, and smooth hemispheres of 300 to 3,500 triangles reach it in 5 to 7 steps.
 	abfTolerance = 1e-9
+	// abfStepTolerance bounds the residual of each Newton step's linear system, relative to its right side. The matrix changes little from step to step, so the factor of an earlier one brings conjugate gradients there in a few of abfStepRounds iterations, each a small part of the work of factoring again, which is done when they do not suffice.
+	abfStepTolerance = 1e-8
+	abfStepRounds    = 12
 )
 
 // solveABFLayout lays chart ch out from its ABF++ angles, or returns nil when ABF does not converge or its layout flips more triangles than plain LSCM.
@@ -70,13 +74,7 @@ func abfCornerAngle(p, a, b [3]float64) float64 {
 	return math.Atan2(scenesculpt.Norm3(scenecore3.Cross3(e1, e2)), sceneuvproject.UvDot3(e1, e2))
 }
 
-// abfEntry is one nonzero entry of a corner angle's column in the Jacobian of the vertex constraints: the constraint's row and the derivative.
-type abfEntry struct {
-	row int
-	val float64
-}
-
-// solveABFChart minimizes sum (alpha - beta)^2 / beta^2 over the corner angles alpha of ch, beta being its 3D angles (kept within abfMinTarget and abfMaxTarget and scaled to sum to 2 pi around interior vertices), subject to every triangle summing to pi, every interior vertex's angles summing to 2 pi and, around every interior vertex, the product of the sines of the angles after it in their triangles equalling the product of those before it (the reconstruction constraint, ABF++ equations 2 to 4). It takes the Newton steps of ABF++ §3: the constraints are linearised at each step, so the Hessian is the diagonal 2/beta^2 of the energy, and the system is reduced first to the multipliers and then, eliminating the triangle multipliers, to a sparse symmetric positive semi-definite system in the interior vertices' two multipliers each (equations 16, 17 and 10), solved here with Jacobi-preconditioned conjugate gradients. The angles come back per local triangle in corner order; ok is false when the iteration does not reach abfTolerance within abfMaxIter steps.
+// solveABFChart minimizes sum (alpha - beta)^2 / beta^2 over the corner angles alpha of ch, beta being its 3D angles (kept within abfMinTarget and abfMaxTarget and scaled to sum to 2 pi around interior vertices), subject to every triangle summing to pi, every interior vertex's angles summing to 2 pi and, around every interior vertex, the product of the sines of the angles after it in their triangles equalling the product of those before it (the reconstruction constraint, ABF++ equations 2 to 4). It takes the Newton steps of ABF++ §3: the constraints are linearised at each step, so the Hessian is the diagonal 2/beta^2 of the energy, and the system is reduced first to the multipliers and then, eliminating the triangle multipliers, to a sparse symmetric positive semi-definite system in the interior vertices' two multipliers each (equations 16, 17 and 10), solved here with sceneuvsparse. The angles come back per local triangle in corner order; ok is false when the iteration does not reach abfTolerance within abfMaxIter steps.
 func solveABFChart(ch sceneuvlscm.LscmChart) ([][3]float64, bool) {
 	nt, nv := len(ch.LocalTri), len(ch.VertPos)
 	if nt == 0 {
@@ -149,21 +147,43 @@ func solveABFChart(ch sceneuvlscm.LscmChart) ([][3]float64, bool) {
 		alpha[a] = b
 	}
 
-	nc := 2 * nInt // rows 2i (angle sum) and 2i+1 (sine products) of interior vertex i
+	// Each interior vertex has two unknowns in the reduced system, the multipliers of its angle sum and of its sine products.
+	nc := 2 * nInt
+	rowsOf := make([][3]int32, nt)
+	for t, tri := range ch.LocalTri {
+		for k := range 3 {
+			rowsOf[t][k] = int32(interior[tri[k]])
+		}
+	}
+	solver := sceneuvsparse.NewSolver(nInt, rowsOf)
+	elems := make([]sceneuvsparse.Elem, nt)
+	factored := false
+
 	lamTri := make([]float64, nt)
 	lamVert := make([]float64, nc)
+	dLamVert := make([]float64, nc)
+	rhs := make([]float64, nc)
 	sinA := make([]float64, na)
 	cotA := make([]float64, na)
 	prodNext := make([]float64, nInt)
 	prodPrev := make([]float64, nInt)
-	jac := make([][3]abfEntry, na)
-	jacN := make([]int, na)
 	grad := make([]float64, na)
 	cTri := make([]float64, nt)
 	cVert := make([]float64, nc)
-	invS := make([]float64, nt)
 	mu := make([]float64, nt)
-	rows := make([]map[int]float64, nc)
+	// jacobian returns the derivatives of triangle t's vertex constraints, two rows for each corner's vertex, with respect to its three angles: an angle enters its own vertex's angle sum, and the sine products of the next vertex (where it is the angle before) and of the previous vertex (where it is the angle after). Rows of vertices on the boundary, which have no constraints, stay zero.
+	jacobian := func(t int) (j [6][3]float64) {
+		for k := range 3 {
+			i := rowsOf[t][k]
+			if i < 0 {
+				continue
+			}
+			j[2*k][k] = 1
+			j[2*k+1][(k+2)%3] = -cotA[3*t+(k+2)%3] * prodPrev[i]
+			j[2*k+1][(k+1)%3] = cotA[3*t+(k+1)%3] * prodNext[i]
+		}
+		return j
+	}
 
 	for iter := 0; ; iter++ {
 		for a, x := range alpha {
@@ -184,37 +204,19 @@ func solveABFChart(ch sceneuvlscm.LscmChart) ([][3]float64, bool) {
 			}
 		}
 
-		// Constraint Jacobian columns: an angle enters its own vertex's angle sum, the sine products of the next vertex (where it is the angle before) and of the previous vertex (where it is the angle after).
-		for t, tri := range ch.LocalTri {
-			for k := range 3 {
-				a := 3*t + k
-				n := 0
-				if i := interior[tri[k]]; i >= 0 {
-					jac[a][n] = abfEntry{2 * i, 1}
-					n++
-				}
-				if i := interior[tri[(k+1)%3]]; i >= 0 {
-					jac[a][n] = abfEntry{2*i + 1, -cotA[a] * prodPrev[i]}
-					n++
-				}
-				if i := interior[tri[(k+2)%3]]; i >= 0 {
-					jac[a][n] = abfEntry{2*i + 1, cotA[a] * prodNext[i]}
-					n++
-				}
-				jacN[a] = n
-			}
-		}
-
 		// Gradient of the Lagrangian: with respect to the angles, then the constraints themselves.
 		sq := 0.0
 		for t := range nt {
 			cTri[t] = alpha[3*t] + alpha[3*t+1] + alpha[3*t+2] - math.Pi
 			sq += cTri[t] * cTri[t]
+			jac := jacobian(t)
 			for k := range 3 {
 				a := 3*t + k
 				g := 2*(alpha[a]-beta[a])/(beta[a]*beta[a]) + lamTri[t]
-				for _, e := range jac[a][:jacN[a]] {
-					g += e.val * lamVert[e.row]
+				for c, i := range rowsOf[t] {
+					if i >= 0 {
+						g += jac[2*c][k]*lamVert[2*i] + jac[2*c+1][k]*lamVert[2*i+1]
+					}
 				}
 				grad[a] = g
 				sq += g * g
@@ -236,57 +238,56 @@ func solveABFChart(ch sceneuvlscm.LscmChart) ([][3]float64, bool) {
 		}
 
 		// Newton step on [Lambda J^T; J 0] [dAlpha; dLambda] = [b1; b2] with b1 = -grad and b2 = -C. Per triangle, with D = Lambda^-1 and s the sum of its three D, eliminating the triangle multiplier leaves dAlpha_k = D_k (q_k - (sum_j D_j q_j - b2_tri) / s) where q = b1 - J2^T dLambda2, so J2 dAlpha = -C_vert is the reduced system below.
+		clear(rhs)
 		for t := range nt {
-			d0, d1, d2 := invLambda[3*t], invLambda[3*t+1], invLambda[3*t+2]
-			invS[t] = 1 / (d0 + d1 + d2)
-			mu[t] = (-d0*grad[3*t] - d1*grad[3*t+1] - d2*grad[3*t+2] + cTri[t]) * invS[t]
-		}
-		dLamVert := make([]float64, nc)
-		if nc > 0 {
-			rhs := make([]float64, nc)
-			for i := range rows {
-				rows[i] = make(map[int]float64, 16)
-			}
-			for t := range nt {
+			d := [3]float64{invLambda[3*t], invLambda[3*t+1], invLambda[3*t+2]}
+			invS := 1 / (d[0] + d[1] + d[2])
+			mu[t] = (-d[0]*grad[3*t] - d[1]*grad[3*t+1] - d[2]*grad[3*t+2] + cTri[t]) * invS
+			jac := jacobian(t)
+			// jm is the triangle's J2 (D - D D^T / s), whose product with J2^T is its part of the matrix.
+			var jm [6][3]float64
+			for r := range 6 {
+				mean := (jac[r][0]*d[0] + jac[r][1]*d[1] + jac[r][2]*d[2]) * invS
 				for k := range 3 {
-					a := 3*t + k
-					ck := invLambda[a] * (-grad[a] - mu[t])
-					for _, e := range jac[a][:jacN[a]] {
-						rhs[e.row] += e.val * ck
+					jm[r][k] = (jac[r][k] - mean) * d[k]
+				}
+				if i := rowsOf[t][r/2]; i >= 0 {
+					sum := 0.0
+					for k := range 3 {
+						sum += jac[r][k] * d[k] * (-grad[3*t+k] - mu[t])
 					}
-					// J2 (D - D D^T / s) J2^T for this triangle's three angles.
-					for l := range 3 {
-						b := 3*t + l
-						m := -invLambda[a] * invLambda[b] * invS[t]
-						if l == k {
-							m += invLambda[a]
-						}
-						for _, e1 := range jac[a][:jacN[a]] {
-							row := rows[e1.row]
-							for _, e2 := range jac[b][:jacN[b]] {
-								row[e2.row] += e1.val * m * e2.val
-							}
-						}
-					}
+					rhs[2*int(i)+r%2] += sum
+				}
+				for c := range r + 1 {
+					elems[t][sceneuvsparse.At(r, c)] = jm[r][0]*jac[c][0] + jm[r][1]*jac[c][1] + jm[r][2]*jac[c][2]
 				}
 			}
-			for r := range nc {
-				rhs[r] += cVert[r]
-			}
-			dLamVert = sceneuvlscm.SolvePCG(sceneuvlscm.BuildCSR(rows), rhs, 1e-12, 4*nc+1000)
+		}
+		for r := range nc {
+			rhs[r] += cVert[r]
+		}
+		clear(dLamVert)
+		if !factored || !solver.Refine(elems, rhs, dLamVert, abfStepTolerance, abfStepRounds) {
+			solver.Factor(elems)
+			solver.Solve(rhs, dLamVert)
+			factored = true
 		}
 		for t := range nt {
 			var q [3]float64
 			dq := 0.0
+			jac := jacobian(t)
 			for k := range 3 {
 				a := 3*t + k
 				q[k] = -grad[a]
-				for _, e := range jac[a][:jacN[a]] {
-					q[k] -= e.val * dLamVert[e.row]
+				for c, i := range rowsOf[t] {
+					if i >= 0 {
+						q[k] -= jac[2*c][k]*dLamVert[2*i] + jac[2*c+1][k]*dLamVert[2*i+1]
+					}
 				}
 				dq += invLambda[a] * q[k]
 			}
-			dLamTri := (dq + cTri[t]) * invS[t]
+			invS := 1 / (invLambda[3*t] + invLambda[3*t+1] + invLambda[3*t+2])
+			dLamTri := (dq + cTri[t]) * invS
 			lamTri[t] += dLamTri
 			for k := range 3 {
 				a := 3*t + k

@@ -39,7 +39,7 @@ import (
 var UvCommand = &cliassemble2.Command{
 	Name:    "uv",
 	Args:    "<scene.yaml|model" + clicore.ModelArgExts + ">",
-	Summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix",
+	Summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, least-stretch, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix",
 	Define:  defineUV,
 }
 
@@ -57,6 +57,7 @@ type UvResult struct {
 	EdgeLengthMode   string                                   `json:"edgeLengthMode,omitempty"`
 	Quads            int                                      `json:"quads,omitempty"`
 	ABFFallbacks     int                                      `json:"abfFallbacks,omitempty"`
+	SlimFallbacks    int                                      `json:"slimFallbacks,omitempty"`
 	MinimizeStretch  *sceneuvminimize.UVMinimizeStretchReport `json:"minimizeStretch,omitempty"`
 	Stitch           *sceneuvstitch.UVStitchReport            `json:"stitch,omitempty"`
 	Weld             *sceneuvstitch.UVEditReport              `json:"weld,omitempty"`
@@ -94,6 +95,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		projectMode    string
 		seamsMode      string
 		edgeLengthMode string
+		maxStretch     float64
 		minStretch     bool
 		stretchIters   int
 		stretchBlend   float64
@@ -148,11 +150,12 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sz, "size", 512, "square output PNG image size in `pixels` (64-4096)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
-	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads); for box tiles of a real-world size use kiln triplanar, and for a cylinder or sphere with a chosen seam angle, or a cylinder with a chosen tile size, kiln unwrap")
-	fs.StringVar(&seamsMode, "seams", string(sceneuvlscm.UVSeamAuto), "comma-separated seam `sources`: one angle mode auto, sharp or symmetry for -project lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:<name> (around a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute), edges:<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle")
+	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: slim (the least stretch, no triangle turned over, few charts: the one to take for organic shapes and textures to paint), smart (flat projections, many charts), box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads); for box tiles of a real-world size use kiln triplanar, and for a cylinder or sphere with a chosen seam angle, or a cylinder with a chosen tile size, kiln unwrap")
+	fs.StringVar(&seamsMode, "seams", string(sceneuvlscm.UVSeamAuto), "comma-separated seam `sources`: one angle mode auto, sharp or symmetry for -project slim, lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:<name> (around a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute), edges:<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle")
 	fs.StringVar(&edgeLengthMode, "edge-length-mode", string(sceneuvfollow.UVEdgeLengthAverage), "grid spacing `mode` for -project follow-quads: even, length or length-average")
-	fs.BoolVar(&minStretch, "minimize-stretch", false, "relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre")
-	fs.IntVar(&stretchIters, "iterations", sceneuvminimize.DefaultUVStretchIterations, "relaxation `sweeps` for -minimize-stretch (1-10000)")
+	fs.Float64Var(&maxStretch, "max-stretch", sceneuvproject.DefaultMaxStretch, "with -project slim, the most L2 `stretch` a chart may keep before it is cut further, 1 being none: nearer 1 cuts more and smaller charts, higher fewer and larger ones")
+	fs.BoolVar(&minStretch, "minimize-stretch", false, "move the vertices of every UV island to where its L2 texture stretch is least (what Blender's Minimize Stretch is for), turning no triangle over, then pack the islands again, as they change shape, at the sizes they have to one another; with -pin-boundary they stay where they are, as UVs that tile a texture should")
+	fs.IntVar(&stretchIters, "iterations", sceneuvminimize.DefaultUVStretchIterations, "most `steps` -minimize-stretch takes (1-10000); islands settle after ten or twenty")
 	fs.Float64Var(&stretchBlend, "blend", 0, "`factor` (0-1) blending the original UVs back in after -minimize-stretch")
 	fs.BoolVar(&pinBoundary, "pin-boundary", false, "keep island boundary vertices in place during -minimize-stretch")
 	fs.BoolVar(&stitch, "stitch", false, "join UV islands along shared 3D seam edges, rotating and moving the smaller island of each pair onto the larger (Blender's Stitch with Snap Islands)")
@@ -167,7 +170,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&marginAudit, "margin-audit", false, "audit minimum pixel gutter between distinct UV islands and from the [0,1]^2 border against -min-gutter-px at -tex-size")
 	fs.IntVar(&texSize, "tex-size", authoruv.DefaultUVToolTexSize, "texture size in `pixels` (64-8192) for -margin-audit")
 	fs.Float64Var(&minGutterPx, "min-gutter-px", authoruv.DefaultUVMinGutterPx, "minimum required mipmap bleed margin in `pixels` for -margin-audit")
-	fs.Float64Var(&angleLimit, "angle-limit", sceneuvproject.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart and -project lscm")
+	fs.Float64Var(&angleLimit, "angle-limit", sceneuvproject.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart, and above which -seams auto and sharp cut an edge for slim, lscm and abf")
 	fs.StringVar(&axis, "axis", sceneuvproject.DefaultProjectAxis, "symmetry `axis` (x, y or z) for -project cylinder and -project sphere")
 	fs.BoolVar(&packFlag, "pack", false, "repack UV islands into [0,1]^2 with uniform world-scale texel density")
 	fs.IntVar(&margin, "margin", sceneuvpack.DefaultUVPackMargin, "pixel `margin` between packed UV islands and atlas border (0-256)")
@@ -242,9 +245,9 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		}
 		projectMode = strings.ToLower(strings.TrimSpace(projectMode))
 		switch projectMode {
-		case "", "smart", "box", "cylinder", "sphere", "unfold", "lscm", "abf", "follow-quads":
+		case "", "smart", "box", "cylinder", "sphere", "unfold", "lscm", "abf", "slim", "follow-quads":
 		default:
-			return clicore.Usagef("-project must be smart, box, cylinder, sphere, unfold, lscm, abf or follow-quads, got %q", projectMode)
+			return clicore.Usagef("-project must be slim, smart, box, cylinder, sphere, unfold, lscm, abf or follow-quads, got %q", projectMode)
 		}
 		edgeLengthMode = strings.ToLower(strings.TrimSpace(edgeLengthMode))
 		switch sceneuvfollow.UVEdgeLengthMode(edgeLengthMode) {
@@ -265,9 +268,9 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if seamSpec.Explicit() {
 			switch projectMode {
-			case "smart", "lscm", "abf", "follow-quads":
+			case "smart", "lscm", "abf", "slim", "follow-quads":
 			default:
-				return clicore.Usagef("-seams material, vgroup, edges and keep need -project smart, lscm, abf or follow-quads")
+				return clicore.Usagef("-seams material, vgroup, edges and keep need -project slim, smart, lscm, abf or follow-quads")
 			}
 		}
 
@@ -282,6 +285,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		texSizeSet := false
 		stretchFlagsSet := ""
 		edgeLengthSet := false
+		maxStretchSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "heatmap":
@@ -306,6 +310,8 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 				stretchFlagsSet = f.Name
 			case "edge-length-mode":
 				edgeLengthSet = true
+			case "max-stretch":
+				maxStretchSet = true
 			}
 		})
 		if stretchFlagsSet != "" && !minStretch {
@@ -340,6 +346,12 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if edgeLengthSet && projectMode != "follow-quads" {
 			return clicore.Usagef("-edge-length-mode requires -project follow-quads")
+		}
+		if maxStretchSet && (projectMode != "slim" || seamSpec.Mode != sceneuvlscm.UVSeamAuto) {
+			return clicore.Usagef("-max-stretch requires -project slim with -seams auto (alone or with other sources), since only those seams may be added to")
+		}
+		if !(maxStretch > 1) || math.IsInf(maxStretch, 0) {
+			return clicore.Usagef("-max-stretch must be above 1, the stretch of a sheet laid flat, got %v", maxStretch)
 		}
 		// -pack -channel 1 packs TEXCOORD_1 alone; -audit-uv2 and -generate-uv2 only pick the channel to audit.
 		packChannel := 0
@@ -513,7 +525,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			doc.UDIMTiles = []int{udimTile}
 		}
 		// The unwraps Kiln adds from Blender report distortion before and after; the older modes keep their output unchanged.
-		reportDistortion := projectMode == "abf" || projectMode == "follow-quads" || minStretch
+		reportDistortion := projectMode == "abf" || projectMode == "slim" || projectMode == "follow-quads" || minStretch
 		if reportDistortion {
 			if d, ok := sceneuvminimize.MeasureBuiltUVDistortion(sc.Built, objectID); ok {
 				doc.DistortionBefore = &d
@@ -525,6 +537,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 				AngleLimit: angleLimit,
 				Seams:      scenecore.UVSeamMode(seamsMode),
 				Axis:       axis,
+				MaxStretch: maxStretch,
 				Pack:       packFlag && !hasUDIM && !rectifyFlag && !minStretch,
 				PackOpts:   packOpts,
 			}
@@ -542,7 +555,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 				if seamSpec.Explicit() {
 					doc.Seams = seamsMode
 				}
-			case "lscm", "abf":
+			case "lscm", "abf", "slim":
 				doc.Seams = seamsMode
 			case "follow-quads":
 				doc.Seams = seamsMode
@@ -551,7 +564,8 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			doc.SeamEdges = projRep.SeamEdges
 			doc.Quads = projRep.Quads
 			doc.ABFFallbacks = projRep.ABFFallbacks
-			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm" || projectMode == "abf" || projectMode == "follow-quads"
+			doc.SlimFallbacks = projRep.SlimFallbacks
+			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm" || projectMode == "abf" || projectMode == "slim" || projectMode == "follow-quads"
 			doc.Charts = projRep.Charts
 		}
 		if stitch {
@@ -655,7 +669,18 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			doc.Charts = packRep.Charts
 			doc.MergedIslands = packRep.MergedIslands
 		}
-		if (packFlag || hasUDIM) && !mergeOverlap {
+		if minStretch && !pinBoundary && !packFlag && !hasUDIM {
+			// The islands have new outlines, so where they were they may overlap or leave the texture. They keep their sizes to one another.
+			again := packOpts
+			again.KeepScale = true
+			packRep, err := sceneuvpack.PackBuiltUVs(sc.Built, objectID, again)
+			if err != nil {
+				return err
+			}
+			doc.Packed = true
+			doc.Charts = packRep.Charts
+		}
+		if (packFlag || hasUDIM || minStretch) && !mergeOverlap {
 			overlaps, err := sceneuvpack.OverlappingUVs(sc.Built, objectID, packOpts, packChannel)
 			if err != nil {
 				return err
@@ -820,6 +845,9 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			if doc.ABFFallbacks > 0 {
 				fmt.Fprintf(a.Stdout, "abf: %d chart(s) fell back to LSCM\n", doc.ABFFallbacks)
 			}
+			if doc.SlimFallbacks > 0 {
+				fmt.Fprintf(a.Stdout, "slim: %d chart(s) fell back to LSCM, as these seams leave them no layout without turned triangles; add auto to -seams\n", doc.SlimFallbacks)
+			}
 			if doc.AlignReport != nil {
 				fmt.Fprintf(a.Stdout, "align-islands: %d/%d islands aligned\n", doc.AlignReport.AlignedIslands, doc.AlignReport.Islands)
 			}
@@ -844,7 +872,7 @@ func packOverlapDiags(file string, overlaps map[string]int) []diag.Diagnostic {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning, Code: diag.CodeUVOverlap, Stage: diag.StageBuild, File: file, Object: id,
 			Message: fmt.Sprintf("%d triangles still overlap others in UV space after packing, as in an island folded over itself, so a bake writes several surfaces into the same texels", overlaps[id]),
-			Fix:     "unwrap the object again with -project unfold, which folds no island over itself, or leave it when the overlap is meant, as for mirrored halves that share a texture",
+			Fix:     "unwrap the object again with -project slim, which cuts an island until it lies nowhere over itself, or leave it when the overlap is meant, as for mirrored halves that share a texture",
 		})
 	}
 	return ds

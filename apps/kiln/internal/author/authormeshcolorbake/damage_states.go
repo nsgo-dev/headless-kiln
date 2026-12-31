@@ -852,7 +852,7 @@ func (p *damagePlan) stampDecals(b *scenemodel.Built, stamps []DecalStampSpec) (
 		}
 		texel := 1 / float64(p.opts.TexSize*p.opts.TexSize)
 		if !inRange || uvArea > 1.15*float64(res.Report.CoveredTexels)*texel+0.01 {
-			p.warn(fmt.Sprintf("material %s has UVs that leave [0, 1] or overlap, so it gets no decals; unwrap it first (kiln uv -project smart)", name))
+			p.warn(fmt.Sprintf("material %s has UVs that leave [0, 1] or overlap, so it gets no decals; unwrap it first (kiln uv -project slim)", name))
 			continue
 		}
 		covered += res.Report.CoveredTexels

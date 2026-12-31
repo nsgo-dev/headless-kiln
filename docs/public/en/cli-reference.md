@@ -3171,7 +3171,7 @@ kiln viewmodel [flags] [<model.glb>]
 
 ## kiln uv
 
-Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix.
+Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, least-stretch, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix.
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
@@ -3181,7 +3181,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.da
 | --- | --- | --- |
 | `-align-islands` |  | rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes |
 | `-align-uv axis` |  | flatten the selected UVs onto one line through their centre: axis x, y or auto (Blender's Align) |
-| `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart and -project lscm |
+| `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart, and above which -seams auto and sharp cut an edge for slim, lscm and abf |
 | `-audit-uv2` |  | audit TEXCOORD\_1 (UV2s) lightmap readiness (shorthand for -channel 1) |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
 | `-blend factor` |  | factor (0-1) blending the original UVs back in after -minimize-stretch |
@@ -3196,14 +3196,15 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.da
 | `-heatmap mode` | `coverage` | UV PNG visualization mode: coverage or stretch |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
-| `-iterations sweeps` | `100` | relaxation sweeps for -minimize-stretch (1-10000) |
+| `-iterations steps` | `100` | most steps -minimize-stretch takes (1-10000); islands settle after ten or twenty |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-scale` |  | with -pack, keep each UV island's size relative to the others instead of giving every island the same texel density per metre |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
 | `-margin-audit` |  | audit minimum pixel gutter between distinct UV islands and from the \[0,1\]^2 border against -min-gutter-px at -tex-size |
+| `-max-stretch stretch` | `1.1` | with -project slim, the most L2 stretch a chart may keep before it is cut further, 1 being none: nearer 1 cuts more and smaller charts, higher fewer and larger ones |
 | `-merge-overlapping` |  | with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels |
 | `-min-gutter-px pixels` | `4` | minimum required mipmap bleed margin in pixels for -margin-audit |
-| `-minimize-stretch` |  | relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre |
+| `-minimize-stretch` |  | move the vertices of every UV island to where its L2 texture stretch is least (what Blender's Minimize Stretch is for), turning no triangle over, then pack the islands again, as they change shape, at the sizes they have to one another; with -pin-boundary they stay where they are, as UVs that tile a texture should |
 | `-no-rotate` |  | lock UV island orientation during packing |
 | `-normalize-uv` |  | fit all UVs tightly into \[0,1\]^2 preserving aspect ratio (respects -margin and -uv-size) |
 | `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb when modifying UVs) |
@@ -3213,9 +3214,9 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.da
 | `-pin-material materials` |  | with -pack, keep the UV islands of these comma-separated materials in place and pack the rest around them |
 | `-pin-object ids` |  | with -pack, keep the UV islands of these comma-separated object ids (and descendants) in place and pack the rest around them |
 | `-pixel-round mode` | `center` | where -snap-pixels lands UVs: mode center or corner |
-| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads); for box tiles of a real-world size use kiln triplanar, and for a cylinder or sphere with a chosen seam angle, or a cylinder with a chosen tile size, kiln unwrap |
+| `-project mode` |  | UV projection/unwrap mode: slim (the least stretch, no triangle turned over, few charts: the one to take for organic shapes and textures to paint), smart (flat projections, many charts), box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads); for box tiles of a real-world size use kiln triplanar, and for a cylinder or sphere with a chosen seam angle, or a cylinder with a chosen tile size, kiln unwrap |
 | `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
-| `-seams sources` | `auto` | comma-separated seam sources: one angle mode auto, sharp or symmetry for -project lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:\<name> (around a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute), edges:\<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle |
+| `-seams sources` | `auto` | comma-separated seam sources: one angle mode auto, sharp or symmetry for -project slim, lscm, abf and the triangles follow-quads leaves out of quads, plus material (cut where an object's materials meet, unwrapping its parts as one surface), vgroup:\<name> (around a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute), edges:\<file> (listed edges) and keep (where the input UVs already split) for those and -project smart; listing only these cuts no edges by angle |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-snap-pixels w[,h]` |  | round the selected UVs to the texel grid of a w\[,h\] pixel texture (Blender's Snap to Pixels) |
 | `-stitch` |  | join UV islands along shared 3D seam edges, rotating and moving the smaller island of each pair onto the larger (Blender's Stitch with Snap Islands) |

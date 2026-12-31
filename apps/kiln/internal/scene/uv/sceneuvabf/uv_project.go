@@ -31,9 +31,9 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 	}
 	mode := sceneuvproject.UVProjectMode(strings.ToLower(strings.TrimSpace(string(opts.Mode))))
 	switch mode {
-	case sceneuvproject.UVProjectSmart, sceneuvproject.UVProjectBox, sceneuvproject.UVProjectCylinder, sceneuvproject.UVProjectSphere, sceneuvproject.UVProjectUnfold, sceneuvproject.UVProjectLSCM, sceneuvproject.UVProjectABF, sceneuvproject.UVProjectFollowQuads:
+	case sceneuvproject.UVProjectSmart, sceneuvproject.UVProjectBox, sceneuvproject.UVProjectCylinder, sceneuvproject.UVProjectSphere, sceneuvproject.UVProjectUnfold, sceneuvproject.UVProjectLSCM, sceneuvproject.UVProjectABF, sceneuvproject.UVProjectSlim, sceneuvproject.UVProjectFollowQuads:
 	default:
-		return sceneuvproject.UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere, unfold, lscm, abf or follow-quads)", opts.Mode)
+		return sceneuvproject.UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere, unfold, lscm, abf, slim or follow-quads)", opts.Mode)
 	}
 	edgeLength, err := sceneuvfollow.ValidEdgeLengthMode(sceneuvfollow.UVEdgeLengthMode(strings.ToLower(strings.TrimSpace(string(opts.EdgeLength)))))
 	if err != nil {
@@ -47,9 +47,9 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 		return sceneuvproject.UVProjectReport{}, err
 	}
 	seams := spec.Mode
-	seamable := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectFollowQuads
+	seamable := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectSlim || mode == sceneuvproject.UVProjectFollowQuads
 	if spec.Explicit() && !seamable {
-		return sceneuvproject.UVProjectReport{}, fmt.Errorf("uv project: seam sources material, vgroup, edges and keep apply to smart, lscm, abf and follow-quads, not %s", mode)
+		return sceneuvproject.UVProjectReport{}, fmt.Errorf("uv project: seam sources material, vgroup, edges and keep apply to smart, lscm, abf, slim and follow-quads, not %s", mode)
 	}
 	angleLimit := opts.AngleLimit
 	if angleLimit == 0 {
@@ -57,6 +57,13 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 	}
 	if math.IsNaN(angleLimit) || math.IsInf(angleLimit, 0) || angleLimit <= 0 || angleLimit >= 90 {
 		return sceneuvproject.UVProjectReport{}, fmt.Errorf("angle-limit must be in (0, 90) degrees, got %v", angleLimit)
+	}
+	maxStretch := opts.MaxStretch
+	if maxStretch == 0 {
+		maxStretch = sceneuvproject.DefaultMaxStretch
+	}
+	if !(maxStretch > 1) {
+		return sceneuvproject.UVProjectReport{}, fmt.Errorf("max-stretch must be above 1, the stretch of a flat sheet, got %v", maxStretch)
 	}
 	axis := strings.ToLower(strings.TrimSpace(opts.Axis))
 	if axis == "" {
@@ -85,8 +92,8 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 		worldPos  [][][3]float64
 	)
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
-	needsExplicitPack := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectBox || mode == sceneuvproject.UVProjectUnfold || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectFollowQuads
-	var abfFallbacks, nQuads int
+	needsExplicitPack := mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectBox || mode == sceneuvproject.UVProjectUnfold || mode == sceneuvproject.UVProjectLSCM || mode == sceneuvproject.UVProjectABF || mode == sceneuvproject.UVProjectSlim || mode == sceneuvproject.UVProjectFollowQuads
+	var abfFallbacks, slimFallbacks, nQuads int
 
 	// unwrap lays src out by mode, cutting the welded edges in extra beside the angle mode.
 	unwrap := func(src render3d.Mesh, srcWM math3d.Mat4, extra map[[2]int]bool) partUnwrap {
@@ -104,6 +111,10 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 			var fb int
 			u.cornerUV, u.triChart, fb = UnwrapProjectChartsSeams(src, srcWM, angleLimit, seams, extra, true)
 			abfFallbacks += fb
+		case sceneuvproject.UVProjectSlim:
+			var fb int
+			u.cornerUV, u.triChart, fb = SlimProjectCharts(src, srcWM, angleLimit, seams, extra, maxStretch)
+			slimFallbacks += fb
 		case sceneuvproject.UVProjectFollowQuads:
 			var nq int
 			u.cornerUV, u.triChart, u.quadRegions, nq = FollowQuadsProjectChartsSeams(src, srcWM, edgeLength, angleLimit, seams, extra, opts.PairQuads)
@@ -238,10 +249,10 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts sceneuvproject.U
 		return sceneuvproject.UVProjectReport{}, errors.New("uv project: no visible mesh parts to project")
 	}
 
-	rep := sceneuvproject.UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, Quads: nQuads, SeamEdges: seamTally.edges}
+	rep := sceneuvproject.UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, SlimFallbacks: slimFallbacks, Quads: nQuads, SeamEdges: seamTally.edges}
 	switch {
 	case needsExplicitPack:
-		opts.PackOpts.Nest = opts.PackOpts.Nest || mode == sceneuvproject.UVProjectSmart
+		opts.PackOpts.Nest = opts.PackOpts.Nest || mode == sceneuvproject.UVProjectSmart || mode == sceneuvproject.UVProjectSlim
 		packRep, err := sceneuvpack.PackExplicitCharts(meshes, allCharts, opts.PackOpts, mode != sceneuvproject.UVProjectFollowQuads)
 		if err != nil {
 			return sceneuvproject.UVProjectReport{}, err

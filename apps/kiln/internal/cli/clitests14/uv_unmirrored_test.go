@@ -96,7 +96,7 @@ func TestMadeFacesReadUnmirrored(t *testing.T) {
 		"mesh as it was":        {"mesh", crate},
 		"mirrored node, unwrap": {"mesh", mirrored, "-unwrap-uv"},
 	}
-	for _, mode := range []string{"smart", "box", "lscm", "abf", "unfold", "follow-quads"} {
+	for _, mode := range []string{"smart", "box", "lscm", "abf", "slim", "unfold", "follow-quads"} {
 		cases["mirrored node, "+mode] = []string{"uv", mirrored, "-project", mode}
 	}
 	for name, args := range cases {

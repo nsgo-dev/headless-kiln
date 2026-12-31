@@ -3804,9 +3804,19 @@ kiln check out/cup.glb
 
 The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces about 70%, 16 pieces 15 to 20% and the default 32, which stops at about 20, under 10%, none of it more than 5 mm from the wall. Rounding differs between architectures, so the pieces and these figures do too, by a few points.
 
+### Unwrapping with little stretch
+
+`kiln uv model.glb -project slim -o model.uv.glb` is the unwrap to take for creatures, characters, rocks and anything else that is not made of flat faces, and for every texture that will be painted by hand or looked at closely. It moves the vertices of each chart to where their triangles keep their shape and size best, turns none over, and cuts a chart in two where it would stretch or lie over itself, along the shortest seam and creases first.
+
+- A chart keeps an L2 stretch of at most `-max-stretch`, 1.1 unless set; 1 is a sheet laid flat. Nearer 1 cuts more and smaller charts.
+- With `-seams sharp`, `symmetry` or only listed sources it cuts nowhere else than they say and where a chart has to be opened, so the stretch is what those seams allow and `-max-stretch` does not apply.
+- `smart` stays the default of the commands that unwrap on their own way to a bake: its flat charts are many but quick to make, and nobody reads them. `unfold` suits papercraft, `box` and `follow-quads` tiling textures.
+
+`-minimize-stretch` does the same to the islands a model already has, without cutting them, and packs them again, since they change shape. `-pin-boundary` keeps their outlines and places instead, as UVs that tile a texture need.
+
 ### Choosing UV seams
 
-`kiln uv -project smart|lscm|abf|follow-quads -seams <sources>` says where the unwrap may cut, as marking seams in Blender before unwrapping does. The list is comma-separated and combines one angle mode with any of the other sources:
+`kiln uv -project slim|smart|lscm|abf|follow-quads -seams <sources>` says where the unwrap may cut, as marking seams in Blender before unwrapping does. The list is comma-separated and combines one angle mode with any of the other sources:
 
 ```sh
 kiln uv hero.glb -project lscm -seams keep,material -o out/hero-uv.glb -json
@@ -3815,7 +3825,7 @@ kiln uv hero.glb -project abf -seams sharp,vgroup:Spine,edges:seams.json -o out/
 
 | Source | Cuts |
 | --- | --- |
-| `auto`, `sharp`, `symmetry` | By angle, for `lscm`, `abf` and follow-quads' leftover triangles: creases past `-angle-limit` (`auto` and `sharp`), or the X = 0 plane and the front/back silhouette (`symmetry`). `auto` is the default. |
+| `auto`, `sharp`, `symmetry` | By angle, for `slim`, `lscm`, `abf` and follow-quads' leftover triangles: creases past `-angle-limit` (`auto` and `sharp`), or the X = 0 plane and the front/back silhouette (`symmetry`). `auto` is the default, and lets `slim` cut more where a chart would stretch. |
 | `material` | Where triangles of different materials meet. Each object's parts unwrap as one surface, so parts sharing a material join into one island where they touch. |
 | `vgroup:<name>` | Round a vertex group: between triangles whose three vertices weigh at least 0.5 and those that do not. `<name>` is a joint (also `joint:<name>`), `color:r\|g\|b\|a` (a `COLOR_0` channel) or a vertex attribute starting with `_`. |
 | `edges:<file>` | The edges a file lists, each as two vertex indices of a part or two world-space positions in metres, matched within 0.1% of the part's size. Two vertices that share no edge are joined by the shortest path along the mesh's edges. |
@@ -3960,7 +3970,7 @@ kiln damage crate.glb -stages 4 -missing 0.25 -engine unity,unreal,godot -out-di
 
 - Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals, the `scorch-halo` and `crack` types of `kiln gen tex decal`, spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
 - Materials and UVs stay: decals are stamped into a base color texture per material, cuts interpolate every vertex attribute, and holes are closed with the cut faces in a `damage_inner` material (`-holes cap`, coloured by the `-material` preset) or left open (`-holes keep`). A model that encloses no volume, such as one of flat cards, or whose solids cannot be cut is cut by cells of its bounding box with its holes left open, and the output warns.
-- Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln subdiv -scheme simple` before they show.
+- Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project slim`. Dents move vertices, so a model of a few large faces needs `kiln subdiv -scheme simple` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-engine` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
 
 ### Edge chips

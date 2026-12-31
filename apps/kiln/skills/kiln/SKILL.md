@@ -19,7 +19,7 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 | room, landscape, level, light | `scene` |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above |
 | rig a given mesh, clips, weapon in the hand | `rig-animate` |
-| repair, fewer triangles, LODs, bake, budget, convert, report | `fix-optimise` |
+| repair, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` |
 | tileable material, sprite sheet | `texture-2d` |
 | product shot, turntable, icon | `present` |
 

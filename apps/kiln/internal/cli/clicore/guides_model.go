@@ -40,13 +40,14 @@ var modelGuides = map[string]*clikit.Guide{
 		About: "Unwrap, pack or edit a model's UVs, or, without an edit, audit them and draw their layout to a PNG",
 		Examples: []string{
 			"kiln uv crate.glb -o crate-uv.png                         # audit: coverage, overlaps, stretch",
-			"kiln uv crate.glb -project smart -o crate.uv.glb",
+			"kiln uv beast.glb -project slim -o beast.uv.glb            # few charts, little stretch: organic shapes, painting",
+			"kiln uv crate.glb -project smart -o crate.uv.glb           # many flat charts",
 			"kiln uv crate.glb -pack -texel-density 512 -uv-size 1024 -o crate.packed.glb",
 			"kiln uv crate.glb -generate-uv2 -o crate.lm.glb            # lightmap UVs",
 		},
 		Common: []string{
 			"o: the .glb with new UVs, or the .png of the layout",
-			"project: make new UVs: smart, box, cylinder, sphere, unfold, lscm or abf",
+			"project: make new UVs: slim (the best unwrap), smart, box, cylinder, sphere, unfold, lscm or abf",
 			"angle-limit: sharpest angle in degrees a chart may hold",
 			"pack: repack the islands into 0..1 at one density",
 			"texel-density: pixels per metre to pack at", "uv-size: atlas size in pixels to pack for", "margin: pixels between islands",
@@ -54,7 +55,7 @@ var modelGuides = map[string]*clikit.Guide{
 			"stretch: draw the stretch heatmap", "json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Seams and unwrapping", Flags: "seams axis edge-length-mode minimize-stretch iterations blend pin-boundary rectify stitch"},
+			{Title: "Seams and unwrapping", Flags: "seams max-stretch axis edge-length-mode minimize-stretch iterations blend pin-boundary rectify stitch"},
 			{Title: "Packing", Flags: "keep-scale merge-overlapping no-rotate pin-material pin-object normalize-uv align-islands"},
 			{Title: "UDIM tiles", Flags: "udim udim-by-material udim-tile"},
 			{Title: "Moving UVs", Flags: "uv-offset uv-rotate uv-scale flip-u flip-v uv-select align-uv snap-pixels pixel-round weld-uv"},
