@@ -589,3 +589,17 @@ func TestKitsReadUnmirrored(t *testing.T) {
 		})
 	}
 }
+
+// TestKitScenesCheck holds the companion scenes of kits that surround their camera, or scatter copies of a small prop far and wide, to a kiln check without warnings.
+func TestKitScenesCheck(t *testing.T) {
+	for _, args := range [][]string{{"arena", "-type", "lava-pit"}, {"island", "-type", "nordic"}, {"island", "-type", "volcanic"}, {"dungeon"}} {
+		dir := t.TempDir()
+		scene := filepath.Join(dir, "kit.scene.yaml")
+		if code, stdout, stderr := clitest1.RunCapture(t, append([]string{"gen", "kit", args[0], "-o", filepath.Join(dir, "kit.glb"), "-scene", scene}, args[1:]...)...); code != clicore.ExitOK {
+			t.Fatalf("%v: %s%s", args, stdout, stderr)
+		}
+		if code, stdout, stderr := clitest1.RunCapture(t, "check", scene); code != clicore.ExitOK || !strings.Contains(stdout, "ok; checked: ") || strings.Contains(stdout, "warning") {
+			t.Errorf("check of the scene of %v:\n%s%s", args, stdout, stderr)
+		}
+	}
+}
