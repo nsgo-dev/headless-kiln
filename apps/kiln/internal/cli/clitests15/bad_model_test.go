@@ -24,6 +24,7 @@ var badModelFlags = map[string][]string{
 	"gridfill":    {"-spacing", "1"},
 	"meshextrude": {"-distance", "0.1"},
 	"meshflatten": {"-axis", "y"},
+	"meshformula": {"y=y+1"},
 	"meshinflate": {"-amount", "0.1"},
 	"vcolor":      {"-bake", "ao"},
 }

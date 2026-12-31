@@ -46,6 +46,12 @@ kiln render camp.scene.yaml -size 1280x720 -shadow-res 2048 -bloom 0.5 -bloom-ra
 
 `forest.yaml` keeps trees and rocks out of the polygon in `keepOut`, whose `distance` is the reach of the branches. Put the props in that clearing.
 
+Stones or grass on one ground, only where it is flat enough:
+
+```sh
+kiln scatter hill.glb -instance rock.glb -density 2 -density-attr 'formula:slope < 25' -o stones.glb
+```
+
 By day: `zenith: '#4f7fc0', horizon: '#e8d3b0', ground: '#4a4a3a'`, no fog, and instead of the moon a directional sun (`rotX: -0.6, rotY: -0.7`, `#ffd9a0`, intensity 4, shadows).
 
 ## A whole landscape

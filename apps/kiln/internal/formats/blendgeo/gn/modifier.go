@@ -218,6 +218,25 @@ func ModifierInputs(t *Tree, md blend.Modifier, g *Geometry) map[string]Value {
 	return in
 }
 
+// ModifierInput returns what the modifier's settings give input is, apart from animation: its value, with the numbers it is saved as, or the name of the attribute it is set to read; ok is false for an input the settings do not hold.
+func ModifierInput(md blend.Modifier, is *IfaceSocket) (v Value, nums []float64, attribute string, ok bool) {
+	props := readIDProps(md.Value.Sub("settings").Get("properties"))
+	if use := props[is.Identifier+"_use_attribute"].nums; is.Type.Data() && is.Type != TString && is.Type != TMenu && len(use) > 0 && use[0] != 0 {
+		return Value{}, nil, props[is.Identifier+"_attribute_name"].str, true
+	}
+	p, ok := props[is.Identifier]
+	if !ok {
+		return Value{}, nil, "", false
+	}
+	v, ok = propValue(p, is)
+	return v, p.nums, "", ok
+}
+
+// OutputAttribute returns the name of the attribute the modifier stores output is as, "" for none.
+func OutputAttribute(md blend.Modifier, is *IfaceSocket) string {
+	return readIDProps(md.Value.Sub("settings").Get("properties"))[is.Identifier+"_attribute_name"].str
+}
+
 // ErrNoGeometry is returned for a modifier whose group has no Group Output node or no geometry output, which Blender evaluates to an empty mesh with a warning.
 var ErrNoGeometry = errors.New("the node group has no geometry output, which Blender evaluates to an empty mesh")
 

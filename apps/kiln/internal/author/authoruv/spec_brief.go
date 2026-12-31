@@ -50,7 +50,7 @@ var specGroups = []struct {
 }{
 	{"", []string{"sculpt", "cad", "assembly", "texture", "scene", "material", "animation", "cutscene", "reference", "tween", "pipeline"}},
 	{"Rigs and animation", []string{"pose", "ragdoll", "rigidbody", "joints", "ikchain", "drivers", "rbf", "hooks", "matanim", "soundmap", "rigremap", "landmarks"}},
-	{"Modelling", []string{"curve", "skin", "kitbash", "lattice", "trim", "hairguides", "pattern", "texlayer"}},
+	{"Modelling", []string{"geonodes", "curve", "skin", "kitbash", "lattice", "trim", "hairguides", "pattern", "texlayer"}},
 	{"Levels", []string{"scatter", "roadnet", "tilemap3d", "foliagerules", "soundscape", "link"}},
 	{"Rules and budgets", []string{"surfacetype", "namelint", "budgetfit"}},
 	{"2D and UI", []string{"strokes", "localize", "skeleton2d", "spriteshape", "statesmap", "portrait", "cardface", "cardset", "palette", "abilityicons", "achievements"}},

@@ -56,12 +56,18 @@ func eval(src string, vars map[string]float64, funcs Func, check bool, prog *[]a
 		check: check,
 		prog:  prog,
 	}
-	v, err := p.parseAddSub(0)
+	return p.parse(src)
+}
+
+// parse evaluates the whole of p's source; src is the expression as written, for its errors.
+func (p *exprParser) parse(src string) (float64, error) {
+	v, err := p.parseExpr(0)
 	if err != nil {
 		return 0, err
 	}
 	p.skipWS()
 	if p.pos < len(p.src) {
+		p.at = p.pos
 		rest := p.src[p.pos:]
 		if slices.Contains(units, strings.ToLower(strings.TrimSpace(rest))) {
 			return 0, fmt.Errorf("%q has a unit and numbers take none: lengths are metres, or what a CAD file's units: says, and angles are radians", src)
@@ -110,6 +116,11 @@ type exprParser struct {
 	check bool
 	// prog, when set, collects the postfix program Compile returns.
 	prog *[]any
+	// logic adds comparisons, &&, ||, ! and the conditional c ? a : b to the grammar (see NewProgram).
+	logic bool
+	// at is where in src the last token read starts, which is where an error is; bad the name an unknown name or function error is about.
+	at  int
+	bad string
 }
 
 func (p *exprParser) emit(tok any) {
@@ -122,6 +133,14 @@ func (p *exprParser) skipWS() {
 	for p.pos < len(p.src) && unicode.IsSpace(rune(p.src[p.pos])) {
 		p.pos++
 	}
+}
+
+// parseExpr parses an expression at the lowest precedence of the grammar.
+func (p *exprParser) parseExpr(depth int) (float64, error) {
+	if p.logic {
+		return p.parseConditional(depth)
+	}
+	return p.parseAddSub(depth)
 }
 
 func (p *exprParser) parseAddSub(depth int) (float64, error) {
@@ -215,10 +234,18 @@ func (p *exprParser) parseUnary(depth int) (float64, error) {
 		return 0, fmt.Errorf("expression nesting too deep")
 	}
 	p.skipWS()
+	p.at = p.pos
 	if p.pos >= len(p.src) {
 		return 0, fmt.Errorf("unexpected end of expression")
 	}
 	switch p.src[p.pos] {
+	case '!':
+		if p.logic {
+			p.pos++
+			v, err := p.parseUnary(depth + 1)
+			p.emit("!")
+			return truth(v == 0), err
+		}
 	case '+':
 		p.pos++
 		return p.parseUnary(depth + 1)
@@ -233,17 +260,19 @@ func (p *exprParser) parseUnary(depth int) (float64, error) {
 
 func (p *exprParser) parsePrimary(depth int) (float64, error) {
 	p.skipWS()
+	p.at = p.pos
 	if p.pos >= len(p.src) {
 		return 0, fmt.Errorf("unexpected end of expression")
 	}
 	ch := p.src[p.pos]
 	if ch == '(' {
 		p.pos++
-		v, err := p.parseAddSub(depth + 1)
+		v, err := p.parseExpr(depth + 1)
 		if err != nil {
 			return 0, err
 		}
 		p.skipWS()
+		p.at = p.pos
 		if p.pos >= len(p.src) || p.src[p.pos] != ')' {
 			return 0, fmt.Errorf("missing closing ')'")
 		}
@@ -276,6 +305,7 @@ func (p *exprParser) parsePrimary(depth int) (float64, error) {
 			p.emit(math.E)
 			return math.E, nil
 		}
+		p.bad = ident
 		return 0, fmt.Errorf("unknown parameter %q", ident)
 	}
 	return 0, fmt.Errorf("unexpected character %q", ch)
@@ -331,6 +361,7 @@ func (p *exprParser) parseIdent() string {
 }
 
 func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
+	start := p.at
 	p.pos++ // consume '('
 	var args []float64
 	p.skipWS()
@@ -338,12 +369,13 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 		p.pos++
 	} else {
 		for {
-			v, err := p.parseAddSub(depth + 1)
+			v, err := p.parseExpr(depth + 1)
 			if err != nil {
 				return 0, err
 			}
 			args = append(args, v)
 			p.skipWS()
+			p.at = p.pos
 			if p.pos >= len(p.src) {
 				return 0, fmt.Errorf("missing ')' in call to %s", name)
 			}
@@ -357,6 +389,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 			p.pos++
 		}
 	}
+	p.at = start
 	p.emit(name + "/" + strconv.Itoa(len(args)))
 
 	need := func(n int) error {
@@ -490,6 +523,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 				return v, err
 			}
 		}
+		p.bad = name
 		return 0, fmt.Errorf("unknown function %q", name)
 	}
 }

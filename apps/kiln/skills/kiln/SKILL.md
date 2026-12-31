@@ -5,7 +5,7 @@ description: Make, check, review, rig, animate and export 3D models and scenes w
 
 # Kiln
 
-You write a YAML file, `kiln` builds a model from it and renders a PNG, you look at the picture and change the file. Each kind of task has a recipe with the exact commands, finished example files and the mistakes that really happen; with it an asset takes about 10 calls.
+You write a YAML file, `kiln` builds a model from it and renders a PNG, you look at the picture and change the file. Each kind of task has a recipe with the exact commands, finished example files and the mistakes that really happen.
 
 ## The loop
 
@@ -16,10 +16,10 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 | person, hero, knight, dwarf | `character` | hero, dwarf, coat, knight |
 | animal, monster, insect, statue, organic shape | `creature` | fox, drake, crab, octopus |
 | gadget, weapon, furniture, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket |
-| room, landscape, level, light | `scene` | study, camp |
+| room, landscape, level, light | `scene` | study, camp, living |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above | |
 | rig a given mesh, clips, weapon in the hand | `rig-animate` | |
-| repair, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` | |
+| repair, bend or recolour by formula, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` | |
 | tileable material, sprite sheet | `texture-2d` | wood, wall, plate, lava |
 | product shot, turntable, icon | `present` | |
 

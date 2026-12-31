@@ -171,6 +171,42 @@ kiln meshflip [flags] <input.glb|.gltf|.obj|.stl>
 | `-recalc-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
 
+## kiln meshformula
+
+Edit any mesh with formulas: positions, normals, UVs, vertex colours, skin weights and attributes computed per vertex, corner or face from position, normal, height, slope, noise or the distance to another model.
+
+```sh
+kiln meshformula [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> '<name> = <formula>' ...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-f file` |  | read formulas from this file, one per line, before the ones of the command line; # starts a comment, - is stdin |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (required) |
+| `-on element` | `vertex` | compute the formulas per element: vertex, corner (of each triangle, so neighbours can differ) or face (one value per triangle, which moves as a whole) |
+| `-part name` |  | edit only the parts whose node, object or material has this name or matches this glob pattern |
+| `-to model` |  | model that dist, tx, ty and tz measure to |
+| `-where condition` |  | edit only where this condition holds, such as 'y > 1 && slope \< 30'; a value between 0 and 1 blends the edit in |
+
+## kiln meshnodes
+
+Make or edit a mesh with a node graph written in YAML: Blender's Geometry Nodes without Blender, on any model, keeping its materials, skeleton and morph targets.
+
+```sh
+kiln meshnodes [flags] <graph.geonodes.yaml> [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame frame` | `1` | frame at 24 a second that Scene Time reads and a Simulation zone, which starts at 1, is stepped to |
+| `-from file` |  | write the Geometry Nodes graph of this .blend file as a graph file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-nodes word` |  | print the node types whose name holds this word, or everything about the one it names; all lists them |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz; with -from the graph file ending in .yaml, else stdout |
+| `-part name` |  | run the graph only on the parts whose node, object or material has this name or matches this glob pattern; with -from the object whose graph is written |
+| `-set name=value` |  | give an input of the graph a value, as name=value; repeat for more |
+
 ## kiln meshbounds
 
 Analyze tight AABB, bounding sphere, PCA OBB, capsule footprint, surface area, and signed volume of a GLB mesh.

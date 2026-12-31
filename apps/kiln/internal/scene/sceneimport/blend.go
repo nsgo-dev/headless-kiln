@@ -56,6 +56,8 @@ type BlendOptions struct {
 	Extras bool
 	// Evaluate is which of its settings the file is evaluated with: EvaluateViewport (or empty), the viewport's, as Blender's glTF exporter evaluates it; or EvaluateRender, those Blender renders with: each modifier on or off as in renders, the Subdivision Surface, Multiresolution, Screw and Ocean modifiers' render levels, steps and resolutions, the curves', surfaces', texts' and metaballs' render resolutions and the Geometry Nodes Is Viewport node off, and the objects and collections disabled in renders drawing nothing (blend.Options.Render).
 	Evaluate string
+	// Prepare, when set, changes the scene read before anything is made of it, as package meshnodes gives the objects of a graph their meshes.
+	Prepare func(*blend.Scene) error
 	// scene names the scene read, empty for the active one; anyScene lets it draw nothing, as ConvertBlend reads every scene and requires only one of them to draw.
 	scene    string
 	anyScene bool
@@ -118,6 +120,11 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName, Scene: opts.scene, Render: opts.Evaluate == EvaluateRender})
 	if err != nil {
 		return nil, nil, rep, nil, fmt.Errorf("scene: %w", err)
+	}
+	if opts.Prepare != nil {
+		if err := opts.Prepare(sc); err != nil {
+			return nil, nil, rep, nil, err
+		}
 	}
 	rep.Version = fmt.Sprintf("%d.%d", sc.Version/100, sc.Version%100)
 	rep.Creator = "Blender " + rep.Version
@@ -1296,8 +1303,8 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 		if d, ok = bi.curves(o); !ok {
 			return ixDraw{}, false
 		}
-	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):
-		// An empty mesh draws what its modifiers make, as a Volume to Mesh modifier does.
+	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0 || len(o.Mesh.Instances) > 0 || o.Mesh.Points != nil):
+		// An empty mesh draws what its modifiers make, as a Volume to Mesh modifier does, and BlendOptions.Prepare gives an object the instances and points a graph made.
 		m := bi.modifiedMeshes[o]
 		if m == nil {
 			m = bi.modified(o)

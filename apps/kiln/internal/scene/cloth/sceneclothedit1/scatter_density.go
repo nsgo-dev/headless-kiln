@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshformula"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -21,6 +22,11 @@ func ScatterSurfaceWithDensity(sc *Scene, attr scenescatter.ScatterDensityAttr) 
 		return nil, nil, nil, errors.New("scene: texture density needs an image")
 	}
 	field := &scenescatter.ScatterDensityField{Threshold: attr.Threshold}
+	if attr.Kind == scenescatter.ScatterDensityFormula {
+		verts, tris, values, err := meshformula.Field(sc.Built, attr.Formula)
+		field.Values = values
+		return verts, tris, field, err
+	}
 	var verts [][3]float64
 	var tris [][3]int32
 	found := false

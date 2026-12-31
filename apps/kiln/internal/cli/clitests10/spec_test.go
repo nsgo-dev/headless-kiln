@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/geonodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec/formspectest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/cuekit"
@@ -299,6 +300,10 @@ var kilnFormats = []struct {
 		_, err := scenelod.ParseSkeletonRemap(d)
 		return errDiag(f, err)
 	}},
+	{"geonodes", ".geonodes.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := geonodes.Compile(d, geonodes.Options{})
+		return errDiag(f, err)
+	}},
 	{"link", ".link.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := assetlink.Parse(f, d)
 		return errDiag(f, err)
@@ -550,6 +555,8 @@ func TestSpecExamplesBuild(t *testing.T) {
 			out = "example.moves.yaml"
 		case "skin":
 			args[0] = "skinmesh"
+		case "geonodes":
+			args[0] = "meshnodes"
 		case "trim":
 			args = []string{"trim", "guide", file, "-size", "64"} // a sheet alone renders only its guide
 			out = "trim.png"

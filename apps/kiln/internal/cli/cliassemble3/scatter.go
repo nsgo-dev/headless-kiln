@@ -1,6 +1,7 @@
 package cliassemble3
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshformula"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scatterplacement"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
@@ -67,7 +69,7 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&count, "count", 0, "target number `N` of placed instances (defaults to 100 when neither -count nor -density is set)")
 	fs.Float64Var(&density, "density", 0, "target instance density in `pts/m^2` of eligible surface area (excludes -count)")
 	fs.Float64Var(&minDist, "min-dist", 0, "Poisson-disk minimum spacing in `metres` between the centres of placed instances; at 0 they may overlap, so give at least the width of the widest one")
-	fs.StringVar(&densityAttr, "density-attr", "", "scale density per point by a surface `attribute` in [0, 1]: color:<r|g|b|a> (COLOR_0), weight:<joint> (skin weight) or texture:<r|g|b|a> (-density-texture through TEXCOORD_0)")
+	fs.StringVar(&densityAttr, "density-attr", "", "scale density per point by a surface `attribute` in [0, 1]: color:<r|g|b|a> (COLOR_0), weight:<joint> (skin weight), texture:<r|g|b|a> (-density-texture through TEXCOORD_0) or formula:<expression> of kiln meshformula, such as 'formula:slope < 25 && noise(x,y,z) > 0'")
 	fs.StringVar(&densityTexture, "density-texture", "", "density mask image `file` sampled by -density-attr texture:<channel>")
 	fs.Float64Var(&densityThresh, "density-threshold", 0, "drop points whose -density-attr factor is below `t` in [0, 1]")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed`")
@@ -310,6 +312,9 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 
 		pts, stats, err := sceneclothedit3.ScatterPointsFromScene(surfScene, opts)
+		if formula := (*meshformula.Error)(nil); errors.As(err, &formula) {
+			return clicore.Usagef("-density-attr: %v", err)
+		}
 		if err != nil {
 			return err
 		}
