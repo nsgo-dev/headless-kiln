@@ -315,6 +315,25 @@ func buildCoarse(t *testing.T, p string) string {
 	return out
 }
 
+// checkMisplaced holds that kiln check finds the furniture of the example room that floats, is sunk or stands through a wall, by how much and with the line that repairs it.
+func checkMisplaced(t *testing.T) {
+	stdout, _ := runSkill(t, "check", writeSkillFile(t, "recipes/scene/study.scene.yaml",
+		"x: -0.55, y: 0.78,", "x: -0.55, y: 1,",
+		"model: a/chair.glb,", "model: a/chair.glb, y: -0.2,",
+		"x: -1.65, posZ: -1.8}", "x: -1.65, posZ: -2.2}"))
+	for _, want := range []string{
+		`"books" floats 0.22 m above "desk": nothing holds it`,
+		`"chair" is sunk 0.2 m into "shell"`,
+		`"shelf" stands 0.`,
+		"y: 0.78", "y: 0,", "posZ: -1.",
+		"ok, 3 warnings; checked:",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("check of the misplaced room does not say %q:\n%s", want, stdout)
+		}
+	}
+}
+
 // TestSkillExamplesBuild builds every example file of the skill, the costly ones coarser than they ship, so a change of a format or a command cannot break what agents start from.
 func TestSkillExamplesBuild(t *testing.T) {
 	files, err := fs.Glob(skills.Kiln(), "recipes/*/*")
@@ -369,9 +388,12 @@ func TestSkillExamplesBuild(t *testing.T) {
 	runSkill(t, "scatter", "a/ground.glb", "-rules", writeSkillFile(t, "recipes/scene/forest.yaml"), "-seed", "4", "-o", "a/forest.glb")
 	built["recipes/scene/forest.yaml"] = true
 	for _, p := range []string{"recipes/scene/study.scene.yaml", "recipes/scene/camp.scene.yaml", "recipes/present/shot.scene.yaml"} {
-		runSkill(t, "check", writeSkillFile(t, p))
+		if stdout, _ := runSkill(t, "check", writeSkillFile(t, p)); !strings.HasPrefix(stdout, "ok; checked: ") || strings.Count(stdout, "\n") != 1 {
+			t.Errorf("check of %s says more than that it is ok:\n%s", p, stdout)
+		}
 		built[p] = true
 	}
+	checkMisplaced(t)
 	runSkill(t, "gen", "kit", "dungeon", "-map", writeSkillFile(t, "recipes/scene/level.txt"), "-ceiling", "-scene", "level.scene.yaml", "-o", "level.glb")
 	built["recipes/scene/level.txt"] = true
 

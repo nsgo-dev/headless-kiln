@@ -307,5 +307,6 @@ func checkGraph(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 	}
 	_, _, ds := animclipedit.CheckGraph(path, data, "")
 	doc := CheckResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
-	return a.FinishReport(c.Json, &doc, &doc.JSONResult, nil)
+	doc.looked = []string{"the graph", "its clips"}
+	return doc.finish(a, c.Json, "")
 }

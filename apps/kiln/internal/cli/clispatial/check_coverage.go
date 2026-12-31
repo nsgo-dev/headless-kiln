@@ -17,7 +17,7 @@ type Unchecked struct {
 	Flag string `json:"flag"`
 }
 
-// CheckCoverage is what kiln check looked at on a model and what a game asset needs that it did not, so a pass is not taken for more than it is. It is empty for a scene.
+// CheckCoverage is what kiln check looked at on a model and what a game asset needs that it did not, so a pass is not taken for more than it is. It is empty for a scene, whose checks SceneChecks lists.
 type CheckCoverage struct {
 	Checked    []string    `json:"checked,omitempty"`
 	NotChecked []Unchecked `json:"notChecked,omitempty"`
@@ -55,7 +55,22 @@ func ModelCoverage(path string, budget sceneprop.BudgetOptions) CheckCoverage {
 	return c
 }
 
-// WriteCoverage writes the last line of a kiln check that passed with the findings ds: that it is ok, what each distinct coverage checked and what it did not. It writes nothing when no coverage says anything, as for scenes.
+// SceneChecks lists what kiln check looks at on a 3D scene held to budget, over a cutscene when animated is set.
+func SceneChecks(animated, coplanar bool, budget sceneprop.BudgetOptions) []string {
+	c := []string{"loading", "view", "light", "whether anything floats, is sunk or stands in a wall"}
+	if animated {
+		c = append(c, "the animation")
+	}
+	if coplanar {
+		c = append(c, "z-fighting")
+	}
+	if budget.Active() {
+		c = append(c, "the budget")
+	}
+	return c
+}
+
+// WriteCoverage writes the last line of a kiln check that passed with the findings ds: that it is ok, what each distinct coverage checked and what it did not. It writes nothing when no coverage says anything.
 func WriteCoverage(w io.Writer, ds []diag.Diagnostic, coverages ...CheckCoverage) {
 	warnings := 0
 	for _, d := range ds {

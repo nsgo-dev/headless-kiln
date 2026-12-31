@@ -191,6 +191,8 @@ type CheckResult struct {
 	Fix *CheckFixResult `json:"fix,omitempty"`
 	// CheckCoverage is what was checked and what was not; present on a model that loaded.
 	clispatial.CheckCoverage
+	// looked is what the last line of a passed check says was checked when CheckCoverage says nothing: a scene's or a graph's checks.
+	looked []string
 }
 
 func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -601,6 +603,8 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			if res.ModelBuilt {
 				doc.CheckCoverage = clispatial.ModelCoverage(path, bOpts)
+			} else if !clispatial.IsModelFile(path) {
+				doc.looked = clispatial.SceneChecks(c.Anim != "", coplanar, bOpts)
 			}
 			penRun.Add(&doc)
 			return doc.finish(a, c.Json, bOpts.Profile)
@@ -633,7 +637,9 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				// The framing checks look at the first frame, through the camera it renders through.
 				in.Clip.Pose(0)
 				opts.Camera, opts.CameraTrack = CutsceneCamera(in.Clip, 0)
+				opts.AnimatedBy = in.Clip.AnimatedBy
 			}
+			doc.looked = clispatial.SceneChecks(in.Clip != nil, coplanar, bOpts)
 			_, ids := sceneinspect.Inspect(in.Sc, opts)
 			doc.Diagnostics = append(doc.Diagnostics, in.PoseFindings(ids)...)
 			if bOpts.Active() {

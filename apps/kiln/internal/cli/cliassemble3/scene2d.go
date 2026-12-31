@@ -290,5 +290,6 @@ func check2D(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, scenePath
 		return err
 	}
 	doc := CheckResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "check", Diagnostics: in.Ds}, Scene: scenePath, Anim: c.Anim}
-	return a.FinishReport(c.Json, &doc, &doc.JSONResult, nil)
+	doc.looked = []string{"loading", "drawing"}
+	return doc.finish(a, c.Json, "")
 }

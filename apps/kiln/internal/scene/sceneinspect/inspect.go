@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// Inspect measures the built scene at its current pose, as kiln inspect reports it, and checks what the build cannot: whether there is a camera and light, whether the objects are in view and big enough to see, whether a part floats, and whether the shadow map is fine enough. Every object, light and island is listed in document order; the diagnostics are sorted. It returns nil, nil when nothing was built.
+// Inspect measures the built scene at its current pose, as kiln inspect reports it, and checks what the build cannot: whether there is a camera and light, whether the objects are in view and big enough to see, whether a thing floats, is sunk into the floor or stands in a wall, and whether the shadow map is fine enough. Every object, light and island is listed in document order; the diagnostics are sorted. It returns nil, nil when nothing was built.
 func Inspect(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) (*scenescatter.Report, []diag.Diagnostic) {
 	if s == nil || s.Built == nil {
 		return nil, nil
@@ -41,7 +41,7 @@ func Inspect(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) (*scenesca
 		in.Ds = append(in.Ds, d)
 	}
 	in.framing()
-	in.floating()
+	in.contacts()
 	in.coarseShadow(rep.Lights)
 	in.SkinChecks()
 	if o.Nodes {
@@ -553,8 +553,9 @@ func (in *Inspector) members(set []int) []string {
 	return ids
 }
 
-// floating reports every island that touches neither the ground nor anything resting on it, when the scene has a grounded island to compare with. The suggested move is the smallest per-axis shift that makes one of the island's drawables touch a grounded drawable; it is given for the topmost object whose subtree holds only the island's drawables, in that object's parent space.
-func (in *Inspector) floating() {
+// floating reports every island that touches neither the ground nor anything resting on it, when the scene has a grounded island to compare with. The suggested move is the smallest per-axis shift that makes one of the island's drawables touch a grounded drawable; it is given for the topmost object whose subtree holds only the island's drawables, in that object's parent space. Islands of judged drawables alone, which contacts looks at closer, are left out. It returns the drawables of the islands it reported.
+func (in *Inspector) floating(judged []bool) (reported []bool) {
+	reported = make([]bool, len(in.draws))
 	sets, grounded := in.islandSets()
 	var ground []int
 	for k, set := range sets {
@@ -563,11 +564,14 @@ func (in *Inspector) floating() {
 		}
 	}
 	if len(ground) == 0 {
-		return
+		return reported
 	}
 	for k, set := range sets {
-		if grounded[k] {
+		if grounded[k] || !slices.ContainsFunc(set, func(i int) bool { return !judged[i] }) {
 			continue
+		}
+		for _, i := range set {
+			reported[i] = true
 		}
 		var best math3d.Vec3
 		bestLen, toward := float32(math.Inf(1)), ""
@@ -596,6 +600,7 @@ func (in *Inspector) floating() {
 			d.Suggest = &diag.Suggest{Object: root.Id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
 		}
 	}
+	return reported
 }
 
 // islandRoots returns, in document order, the topmost objects whose subtree drawables all belong to the island, reached by climbing from each owner of the island's drawables.
