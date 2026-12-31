@@ -442,6 +442,9 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				for _, r := range v.Regions[:min(len(v.Regions), referenceWorst)] {
 					fmt.Fprintln(a.Stdout, regionLine(r))
 				}
+				for _, l := range clibakemaps.ColorLines(v) {
+					fmt.Fprintln(a.Stdout, l)
+				}
 			}
 			if draftNote != "" {
 				fmt.Fprintln(a.Stdout, draftNote)

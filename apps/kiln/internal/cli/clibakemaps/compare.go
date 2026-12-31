@@ -65,6 +65,8 @@ type CompareResult struct {
 	GOARCH      string        `json:"goarch"`
 	PixelSHA256 string        `json:"pixelSha256,omitempty"`
 	Views       []CompareView `json:"views"`
+	// NoReference names the sides of the model the reference shows none of, which nothing here speaks for.
+	NoReference []string `json:"noReference,omitempty"`
 	// Suggest is the kiln fit -vary flags -suggest derived, when it was given.
 	Suggest *fitSuggestion `json:"suggest,omitempty"`
 }
@@ -87,6 +89,8 @@ type CompareView struct {
 	CentroidDelta  map[string]float64 `json:"centroidDelta"`
 	Regions        []CompareRegion    `json:"regions"`
 	RegionsOmitted int                `json:"regionsOmitted"`
+	// Colors compares the regions of colour; it is absent for a reference without colours, such as a silhouette.
+	Colors *ColorComparison `json:"colors,omitempty"`
 }
 
 // compareAxes names the world directions of the image's right and up, such as "+x" and "-z".
@@ -129,6 +133,9 @@ type comparePart struct {
 	// Ambiguous lists every object whose id colour is the pixel's, when more than one is.
 	Ambiguous  []string                    `json:"ambiguous,omitempty"`
 	Primitives []scenesculpt.SculptNearest `json:"primitives,omitempty"`
+	// Name and Material are, for a region of colour, those of the first primitive.
+	Name     string `json:"name,omitempty"`
+	Material string `json:"material,omitempty"`
 	// Point is the surface point the attribution was read at.
 	Point *scenecore2.Vec `json:"point,omitempty"`
 	// Side is the side of a mirrored sculpt's mirror plane the point is on, such as "+x" or "-x".
@@ -633,6 +640,25 @@ func (s *SculptModel) partAt(p [3]float64) *comparePart {
 		near[i].Distance = R4f(near[i].Distance)
 	}
 	return &comparePart{Primitives: near, Point: &scenecore2.Vec{R4f(p[0]), R4f(p[1]), R4f(p[2])}}
+}
+
+// colorPart is part with what gives its point its colour first: the paint that covers it, or else the nearest primitive, by its name and material.
+func (s *SculptModel) colorPart(part *comparePart) *comparePart {
+	if part == nil || part.Point == nil {
+		return part
+	}
+	p := *part.Point
+	if n, ok := s.field.PaintAt([3]float64{p[0], p[1], p[2]}); ok {
+		n.Line, _ = scenesculpt.SculptFieldLine(s.Data, n.Path)
+		n.Distance = R4f(n.Distance)
+		part.Primitives = append([]scenesculpt.SculptNearest{n}, part.Primitives...)
+	}
+	if len(part.Primitives) > 0 {
+		if i, ok := suggestPrimIndex(part.Primitives[0].Path); ok && i < len(s.Doc.Primitives) {
+			part.Name, part.Material = s.Doc.Primitives[i].Name, s.Doc.Primitives[i].Material
+		}
+	}
+	return part
 }
 
 func (s *SculptModel) Close() {}
