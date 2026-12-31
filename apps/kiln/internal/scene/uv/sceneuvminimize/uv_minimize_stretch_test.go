@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvstretch"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func TestMinimizeStretchMonotonic(t *testing.T) {
@@ -111,5 +112,39 @@ func TestMinimizeStretchRejectsBadOptions(t *testing.T) {
 	}
 	if _, err := MinimizeBuiltUVStretch(b, "nope", UVMinimizeStretchOptions{}); err == nil {
 		t.Error("unknown object: want an error")
+	}
+}
+
+// turned counts the triangles of m that wind the other way in UV space than most, or have no area there.
+func turned(m render3d.Mesh) int {
+	up, down := 0, 0
+	for tri := range len(m.Indices) / 3 {
+		a, b, c := m.UVs[m.Indices[3*tri]], m.UVs[m.Indices[3*tri+1]], m.UVs[m.Indices[3*tri+2]]
+		if s := (float64(b.X)-float64(a.X))*(float64(c.Y)-float64(a.Y)) - (float64(b.Y)-float64(a.Y))*(float64(c.X)-float64(a.X)); s > 0 {
+			up++
+		} else if s < 0 {
+			down++
+		}
+	}
+	return len(m.Indices)/3 - max(up, down)
+}
+
+func TestMinimizeStretchTurnsFoldsBack(t *testing.T) {
+	const cols, rows = 8, 4
+	m := makeCurvedQuadStripMesh(cols, rows)
+	at, over := m.UVs[2*(cols+1)+4], m.UVs[2*(cols+1)+5]
+	m.UVs[2*(cols+1)+4] = math3d.Vec2{X: at.X + 1.5*(over.X-at.X), Y: at.Y + 1.5*(over.Y-at.Y)}
+	if turned(m) == 0 {
+		t.Fatal("nothing is turned over to begin with")
+	}
+	b := makeBuiltSingle("strip", m)
+	if _, err := MinimizeBuiltUVStretch(b, "", UVMinimizeStretchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := turned(b.Drawables[0].Parts[0].Mesh); n != 0 {
+		t.Errorf("%d triangles are still turned over", n)
+	}
+	if d, ok := MeasureBuiltUVDistortion(b, ""); !ok || d.L2Stretch > 1.1 {
+		t.Errorf("distortion %+v", d)
 	}
 }

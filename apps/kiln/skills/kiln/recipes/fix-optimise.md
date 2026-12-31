@@ -53,6 +53,8 @@ kiln bakemaps d.glb -low low.glb -unwrap-uv -size 2048 -device auto -o game.glb
 
 A high and a low mesh both given: `kiln bakemaps high.glb -low low.glb -size 2048 -o baked.glb`, plus `-unwrap-uv` when the low one has no UVs. Rays that miss show as holes in the colour: `-cage-offset 0.02` (metres).
 
+New UVs to paint on, or to bake onto without `-unwrap-uv`: `kiln uv low.glb -project slim -o low.uv.glb`, few charts, hardly any stretch, no overlap.
+
 ## 3. Only fewer triangles
 
 A clean model with its own textures, a rigged character with clips, a prop:

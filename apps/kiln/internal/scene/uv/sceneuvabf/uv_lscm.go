@@ -3,12 +3,14 @@ package sceneuvabf
 import (
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvlscm"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvslim"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -39,13 +41,14 @@ func UnwrapProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg 
 
 	cornerUV := make([][2]float64, triCount*3)
 	triChart := make([]int, triCount)
-	fallbacks := 0
-	for ci, ch := range charts {
+	var fallbacks atomic.Int64
+	sceneuvslim.Parallel(len(charts), func(ci int) {
+		ch := charts[ci]
 		var uvs [][2]float64
 		if abf {
 			uvs = solveABFLayout(ch, normals, areas)
 			if uvs == nil {
-				fallbacks++
+				fallbacks.Add(1)
 			}
 		}
 		if uvs == nil {
@@ -58,8 +61,8 @@ func UnwrapProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg 
 				cornerUV[gt*3+k] = [2]float64{uv[0], -uv[1]} // glTF's V points down
 			}
 		}
-	}
-	return cornerUV, triChart, fallbacks
+	})
+	return cornerUV, triChart, int(fallbacks.Load())
 }
 
 // UnwrapDisk lays out one chart given as vertex positions and triangles indexing them, which should form a topological disk: from its ABF++ angles when abf is set, falling back to plain LSCM, reported by fellBack, when ABF does not converge or flips more triangles, and by LSCM otherwise. The UVs are per vertex, in metres; a vertex no triangle uses keeps (0, 0).
@@ -88,9 +91,7 @@ func UnwrapDisk(pos [][3]float64, tris [][3]int, abf bool) (uvs [][2]float64, fe
 	return solveLSCMChart(ch, normals, areas, nil), fellBack
 }
 
-// solveLSCMChart computes conformal UV coordinates (scaled to world metres) for
-// one disk chart by assembling the sparse SPD normal equations A^T A x = A^T b
-// from Levy et al. (2002) and solving with Jacobi-preconditioned Conjugate Gradient.
+// solveLSCMChart computes conformal UV coordinates (scaled to world metres) for one disk chart: the least squares solution of Lévy et al. (2002) with the two boundary vertices farthest apart held, from the normal equations. The shape of each triangle is the 3D one, or the one its angles describe when angles is not nil.
 func solveLSCMChart(ch sceneuvlscm.LscmChart, normals [][3]float64, areas []float64, angles [][3]float64) [][2]float64 {
 	n := len(ch.VertPos)
 	uvs := make([][2]float64, n)
@@ -127,132 +128,24 @@ func solveLSCMChart(ch sceneuvlscm.LscmChart, normals [][3]float64, areas []floa
 		return sceneuvlscm.FallbackPlanarChartUV(ch, normals, areas)
 	}
 
-	// Assign free variable indices: free vertex v -> (2*idx, 2*idx+1).
-	freeIdx := make([]int, n)
-	nFree := 0
-	for v := range n {
-		if v == pinA || v == pinB {
-			freeIdx[v] = -1
-		} else {
-			freeIdx[v] = nFree
-			nFree++
-		}
-	}
-	dim := 2 * nFree
-
-	// Sparse row accumulator for M = A^T A and rhs = A^T b.
-	rows := make([]map[int]float64, dim)
-	for i := range rows {
-		rows[i] = make(map[int]float64, 12)
-	}
-	rhs := make([]float64, dim)
-
-	type term struct {
-		idx int
-		val float64
-	}
-	addRow := func(terms []term, bVal float64) {
-		for _, t1 := range terms {
-			rhs[t1.idx] += t1.val * bVal
-			row := rows[t1.idx]
-			for _, t2 := range terms {
-				row[t2.idx] += t1.val * t2.val
-			}
-		}
-	}
-
-	var tBuf1 [6]term
-	var tBuf2 [6]term
-	for lt := range len(ch.LocalTri) {
-		v0, v1, v2 := ch.LocalTri[lt][0], ch.LocalTri[lt][1], ch.LocalTri[lt][2]
-		p0, p1, p2 := ch.VertPos[v0], ch.VertPos[v1], ch.VertPos[v2]
-		var l1, x2, y2, area2 float64
+	tris := make([][3]int32, len(ch.LocalTri))
+	rests := make([]sceneuvslim.Rest, len(ch.LocalTri))
+	for lt, tri := range ch.LocalTri {
+		tris[lt] = [3]int32{int32(tri[0]), int32(tri[1]), int32(tri[2])}
+		p0, p1, p2 := ch.VertPos[tri[0]], ch.VertPos[tri[1]], ch.VertPos[tri[2]]
 		if angles != nil {
-			var ok bool
-			if l1, x2, y2, area2, ok = abfTriangleShape(p0, p1, angles[lt]); !ok {
-				continue
+			if l1, x2, y2, _, ok := abfTriangleShape(p0, p1, angles[lt]); ok {
+				rests[lt] = sceneuvslim.Rest{L: l1, X: x2, Y: y2}
 			}
-		} else {
-			e1 := scenecore3.Sub3(p1, p0)
-			e2 := scenecore3.Sub3(p2, p0)
-			l1 = scenesculpt.Norm3(e1)
-			if l1 < 1e-15 {
-				continue
-			}
-			xAxis := sceneuvproject.UvScale3(e1, 1.0/l1)
-			nVec := scenecore3.Cross3(e1, e2)
-			area2 = scenesculpt.Norm3(nVec)
-			if area2 < 1e-18 {
-				continue
-			}
-			yAxis := scenecore3.Cross3(sceneuvproject.UvScale3(nVec, 1.0/area2), xAxis)
-			x2 = sceneuvproject.UvDot3(e2, xAxis)
-			y2 = sceneuvproject.UvDot3(e2, yAxis)
+			continue
 		}
-
-		// Local triangle coordinates: (0,0), (l1,0), (x2,y2).
-		dx := [3]float64{x2 - l1, -x2, l1}
-		dy := [3]float64{-y2, y2, 0}
-		s := 1.0 / math.Sqrt(2.0*area2)
-
-		verts := [3]int{v0, v1, v2}
-		n1, n2 := 0, 0
-		b1, b2 := 0.0, 0.0
-		for k := range 3 {
-			v := verts[k]
-			cdx := s * dx[k]
-			cdy := s * dy[k]
-			if v == pinA {
-				// pinA = (0, 0): contributes 0 to RHS.
-				continue
-			}
-			if v == pinB {
-				// pinB = (1, 0): u = 1, v = 0 -> move c*u to RHS as -c*1.
-				b1 -= cdy
-				b2 -= cdx
-				continue
-			}
-			uIdx := 2 * freeIdx[v]
-			vIdx := uIdx + 1
-			// r1 = sum(cdy * u - cdx * v) = b1
-			if cdy != 0 {
-				tBuf1[n1] = term{idx: uIdx, val: cdy}
-				n1++
-			}
-			if cdx != 0 {
-				tBuf1[n1] = term{idx: vIdx, val: -cdx}
-				n1++
-			}
-			// r2 = sum(cdx * u + cdy * v) = b2
-			if cdx != 0 {
-				tBuf2[n2] = term{idx: uIdx, val: cdx}
-				n2++
-			}
-			if cdy != 0 {
-				tBuf2[n2] = term{idx: vIdx, val: cdy}
-				n2++
-			}
-		}
-		if n1 > 0 {
-			addRow(tBuf1[:n1], b1)
-		}
-		if n2 > 0 {
-			addRow(tBuf2[:n2], b2)
+		e1, e2 := scenecore3.Sub3(p1, p0), scenecore3.Sub3(p2, p0)
+		l1, area2 := scenesculpt.Norm3(e1), scenesculpt.Norm3(scenecore3.Cross3(e1, e2))
+		if l1 >= 1e-15 && area2 >= 1e-18 {
+			rests[lt] = sceneuvslim.Rest{L: l1, X: sceneuvproject.UvDot3(e2, e1) / l1, Y: area2 / l1}
 		}
 	}
-
-	uvs[pinA] = [2]float64{0, 0}
-	uvs[pinB] = [2]float64{1, 0}
-	if dim > 0 {
-		csr := sceneuvlscm.BuildCSR(rows)
-		x := sceneuvlscm.SolvePCG(csr, rhs, 1e-7, max(2000, 4*dim))
-		for v := range n {
-			fi := freeIdx[v]
-			if fi >= 0 {
-				uvs[v] = [2]float64{x[2*fi], x[2*fi+1]}
-			}
-		}
-	}
+	uvs = sceneuvslim.Conformal(n, tris, rests, int32(pinA), int32(pinB))
 
 	// Ensure positive orientation and scale chart to world metres for uniform texel density packing.
 	var signedUVArea, absUVArea, worldArea float64

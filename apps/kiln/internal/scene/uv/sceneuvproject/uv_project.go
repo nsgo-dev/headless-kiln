@@ -29,6 +29,8 @@ const (
 	UVProjectLSCM     UVProjectMode = "lscm"
 	// UVProjectABF unwraps like UVProjectLSCM but lays each chart out from angles solved by ABF++, Blender's default Angle Based method.
 	UVProjectABF UVProjectMode = "abf"
+	// UVProjectSlim lays charts out with as little stretch as possible and no triangle turned over, cutting further where one would stretch or lie over itself.
+	UVProjectSlim UVProjectMode = "slim"
 	// UVProjectFollowQuads lays quad regions out on straight grids, Blender's Follow Active Quads.
 	UVProjectFollowQuads UVProjectMode = "follow-quads"
 )
@@ -38,6 +40,8 @@ const (
 	DefaultSmartAngleLimit = 66.0
 	// DefaultProjectAxis is the default symmetry axis for cylindrical and spherical UV projections.
 	DefaultProjectAxis = "y"
+	// DefaultMaxStretch is the default for the most L² stretch a chart of UVProjectSlim has: about that of a hemisphere opened flat.
+	DefaultMaxStretch = 1.1
 )
 
 // UVProjectOptions configures ProjectBuiltUVs.
@@ -50,6 +54,8 @@ type UVProjectOptions struct {
 	PackOpts   sceneuvpack.UVPackOptions // Size, Margin, TexelDensity, NoRotate
 	// EdgeLength spaces follow-quads grids (default UVEdgeLengthAverage).
 	EdgeLength sceneuvfollow.UVEdgeLengthMode
+	// MaxStretch is the most L² stretch, 1 being none, a chart of slim has before it is cut further (default DefaultMaxStretch, must be above 1). It counts with auto seams only.
+	MaxStretch float64
 	// PairQuads joins triangles into the quads follow-quads lays out; that mode requires it.
 	PairQuads sceneuvfollow.UVQuadPairer
 }
@@ -62,6 +68,8 @@ type UVProjectReport struct {
 	TexelDensity float64       `json:"texelDensity,omitempty"`
 	// ABFFallbacks counts the abf charts laid out with plain LSCM because ABF did not converge.
 	ABFFallbacks int `json:"abfFallbacks,omitempty"`
+	// SlimFallbacks counts the slim charts laid out with plain LSCM because the seams asked for leave no layout without a turned triangle.
+	SlimFallbacks int `json:"slimFallbacks,omitempty"`
 	// Quads counts the quads follow-quads laid out on grids.
 	Quads int `json:"quads,omitempty"`
 	// SeamEdges counts the mesh edges the explicit seam sources (material, vgroup, edges and keep) cut, before the cuts that open charts into disks.

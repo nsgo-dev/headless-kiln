@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvslim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvstretch"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -17,12 +19,15 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DefaultUVStretchIterations is how many relaxation sweeps MinimizeBuiltUVStretch runs by default.
+// DefaultUVStretchIterations is how many steps MinimizeBuiltUVStretch takes by default at most; an island settles after ten or twenty.
 const DefaultUVStretchIterations = 100
+
+// apartSteps bounds the steps, dearer ones, that keep an island from coming to lie over itself.
+const apartSteps = 60
 
 // UVMinimizeStretchOptions configures MinimizeBuiltUVStretch, after Blender's Minimize Stretch.
 type UVMinimizeStretchOptions struct {
-	// Iterations is the number of relaxation sweeps over every free UV vertex (DefaultUVStretchIterations when 0).
+	// Iterations bounds the steps each island takes, every one of which moves all its free vertices (DefaultUVStretchIterations when 0).
 	Iterations int
 	// Blend mixes the original UVs back in: 0 keeps the relaxed UVs, 1 the original ones.
 	Blend float64
@@ -220,7 +225,131 @@ func islandL2(s, u, a3 float64) float64 {
 	return math.Sqrt(s*u) / a3
 }
 
-// relax runs iterations Gauss-Seidel sweeps that move each free node to the best of eight compass steps when that lowers the island's S*U (scale-free L2 stretch), halving a node's step when none does, and never flipping a triangle. Every accepted move lowers the island's stretch, so it falls monotonically with iterations.
+// settle lays the island out with the least stretch the free nodes allow in at most iterations steps of sceneuvslim, keeping the least stretched UVs it passes. An island some of whose triangles are turned over against the rest, or have no UV area, is laid out afresh, all the way of its larger part; where that cannot be done, as with pinned nodes, its nodes are moved one by one instead. An island that would come to lie over itself is kept from it, and one that does already is laid out afresh where that leaves it less stretched as well.
+func (is *uvStretchIsland) settle(iterations int, pinned []bool) {
+	up, down, uvArea := 0.0, 0.0, 0.0
+	broken := false
+	for t, n := range is.tris {
+		a := uvSignedArea(is.uv[n[0]], is.uv[n[1]], is.uv[n[2]])
+		uvArea += math.Abs(a)
+		switch {
+		case a > 0:
+			up += is.area3[t]
+		case a < 0:
+			down += is.area3[t]
+		default:
+			broken = true
+		}
+	}
+	way := 1.0
+	if down > up {
+		way = -1
+	}
+	broken = broken || min(up, down) > 0
+	// The solver wants every triangle counter-clockwise.
+	uv := make([][2]float64, len(is.uv))
+	for i, p := range is.uv {
+		uv[i] = [2]float64{way * p[0], p[1]}
+	}
+	tris := make([][3]int32, len(is.tris))
+	rests := make([]sceneuvslim.Rest, len(is.tris))
+	pos := make([][3]float64, len(is.uv))
+	area := 0.0
+	for t, n := range is.tris {
+		q := is.q[t]
+		tris[t] = [3]int32{int32(n[0]), int32(n[1]), int32(n[2])}
+		if n[0] != n[1] && n[1] != n[2] && n[2] != n[0] {
+			rests[t] = sceneuvslim.RestOf(q[0], q[1], q[2])
+		}
+		area += rests[t].L * rests[t].Y / 2
+		for k := range 3 {
+			pos[n[k]] = q[k]
+		}
+	}
+	held := slices.Contains(pinned, true)
+	loops := sceneuvslim.Loops(len(uv), tris)
+	rim := 0
+	for _, l := range loops {
+		rim += len(l)
+	}
+	sides := 0
+	for _, n := range is.edge {
+		if n == 1 {
+			sides++
+		}
+	}
+	// Where the boundary meets itself at a node its loops cannot be told apart.
+	plain := rim == sides
+	disk := plain && len(loops) == 1 && len(uv)-len(is.edge)+len(tris) == 1
+	if broken {
+		ok := !held && plain && uvArea > 0
+		if ok {
+			round := loops
+			if !disk {
+				round = nil // there is no laying it out in a circle
+			}
+			uv, ok = sceneuvslim.Start(pos, tris, rests, round)
+		}
+		if !ok {
+			is.Relax(iterations, pinned)
+			return
+		}
+		for t := range is.sign {
+			if is.area3[t] > 1e-18 {
+				is.sign[t] = way
+			}
+		}
+	}
+	if !(area > 0) || !(uvArea > 0) {
+		return
+	}
+	f := math.Sqrt(uvArea / area)
+	if broken {
+		for i := range uv {
+			uv[i] = [2]float64{uv[i][0] * f, uv[i][1] * f}
+		}
+	}
+	for t := range rests {
+		rests[t].L, rests[t].X, rests[t].Y = rests[t].L*f, rests[t].X*f, rests[t].Y*f
+	}
+	problem := sceneuvslim.New(len(uv), tris, rests, pinned)
+	start := slices.Clone(uv)
+	stretch := problem.Stretch(start)
+	apart := plain && !sceneuvslim.Overlaps(start, loops)
+	// keepApart takes at, which lies nowhere over itself, towards the least stretch without its coming to, and reports whether it is less than what the island came with.
+	keepApart := func(at [][2]float64) bool {
+		return sceneuvslim.MinimizeApart(at, tris, rests, loops, pinned, min(iterations, apartSteps), -1, func(_ int, last, now float64) bool { return last-now > 1e-3*(now-1) }) < stretch
+	}
+	best := slices.Clone(uv)
+	least := stretch
+	problem.Minimize(uv, iterations, func(_ int, now [][2]float64) bool {
+		if s := problem.Stretch(now); s < least {
+			least = s
+			copy(best, now)
+		}
+		return true
+	})
+	if plain && sceneuvslim.Overlaps(best, loops) {
+		switch {
+		case apart:
+			if copy(uv, start); keepApart(uv) {
+				best = uv
+			} else {
+				best = start
+			}
+		case disk && !held:
+			// It lay over itself before as well. From a circle it need not.
+			if uv = sceneuvslim.InCircle(pos, tris, loops[0], uvArea); sceneuvslim.Whole(tris, uv) && keepApart(uv) {
+				best = uv
+			}
+		}
+	}
+	for i, p := range best {
+		is.uv[i] = [2]float64{way * p[0], p[1]}
+	}
+}
+
+// Relax runs iterations Gauss-Seidel sweeps that move each free node to the best of eight compass steps when that lowers the island's S*U (scale-free L2 stretch), halving a node's step when none does, and never flipping a triangle. Every accepted move lowers the island's stretch, so it falls monotonically with iterations.
 func (is *uvStretchIsland) Relax(iterations int, pinned []bool) {
 	nn := len(is.uv)
 	step := make([]float64, nn)
@@ -295,7 +424,7 @@ func (is *uvStretchIsland) Relax(iterations int, pinned []bool) {
 	}
 }
 
-// MinimizeBuiltUVStretch relaxes the UV0 islands of visible drawables in b (or objectID and its descendants when non-empty) to lower their L2 texture stretch, as Blender's Minimize Stretch does, then restores each unpinned island's UV area and centre so packing and texel density hold, blends the original UVs back in by opts.Blend, updates UV2 where it matched UV0 and regenerates tangents.
+// MinimizeBuiltUVStretch moves the vertices of the UV0 islands of visible drawables in b (or objectID and its descendants when non-empty) to where their L2 texture stretch is least, as Blender's Minimize Stretch is for, then restores each unpinned island's UV area and centre so texel density holds, blends the original UVs back in by opts.Blend, updates UV2 where it matched UV0 and regenerates tangents.
 func MinimizeBuiltUVStretch(b *scenemodel.Built, objectID string, opts UVMinimizeStretchOptions) (UVMinimizeStretchReport, error) {
 	if b == nil {
 		return UVMinimizeStretchReport{}, errors.New("uv minimize stretch: nil built scene")
@@ -340,9 +469,10 @@ func MinimizeBuiltUVStretch(b *scenemodel.Built, objectID string, opts UVMinimiz
 			}
 			rep.Parts++
 			syncUV2 := len(m.UV2s) == len(m.UVs)
-			for ii := range islands {
+			type stretch struct{ before, after, area float64 }
+			done := make([]stretch, len(islands))
+			sceneuvslim.Parallel(len(islands), func(ii int) {
 				is := &islands[ii]
-				rep.Islands++
 				orig := append([][2]float64(nil), is.uv...)
 				cur := func(i int) [2]float64 { return is.uv[i] }
 				s0, u0, a3 := is.totals(cur)
@@ -354,9 +484,10 @@ func MinimizeBuiltUVStretch(b *scenemodel.Built, objectID string, opts UVMinimiz
 						}
 					}
 				}
-				is.Relax(iters, pinned)
+				before := islandL2(s0, u0, a3)
+				is.settle(iters, pinned)
 				s1, u1, _ := is.totals(cur)
-				before, after := islandL2(s0, u0, a3), islandL2(s1, u1, a3)
+				after := islandL2(s1, u1, a3)
 				if !opts.PinBoundary && u1 > 1e-18 && u0 > 1e-18 {
 					c0, c1 := uvCentroid(orig), uvCentroid(is.uv)
 					k := math.Sqrt(u0 / u1)
@@ -383,9 +514,13 @@ func MinimizeBuiltUVStretch(b *scenemodel.Built, objectID string, opts UVMinimiz
 						m.UVs[v] = uv
 					}
 				}
-				wBefore += before * a3
-				wAfter += after * a3
-				wArea += a3
+				done[ii] = stretch{before, after, a3}
+			})
+			for _, d := range done {
+				rep.Islands++
+				wBefore += d.before * d.area
+				wAfter += d.after * d.area
+				wArea += d.area
 			}
 			if err := sceneuvpack.RegeneratePartTangents(m); err != nil {
 				return UVMinimizeStretchReport{}, fmt.Errorf("%s part %d tangents: %w", d.Object, pi, err)
