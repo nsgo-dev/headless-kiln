@@ -196,6 +196,19 @@ func TestContactsMeant(t *testing.T) {
 	}
 }
 
+// TestContactsOnUnevenGround holds that a tree that stands at the foot of a slope, at the edge of the ground, is neither sunk into the slope nor in the wall that the side of the ground is, though its crown reaches into both.
+func TestContactsOnUnevenGround(t *testing.T) {
+	land := thing{boxes: [][6]float32{{0, -.5, 0, 6, 1, 6}, {2.5, .5, 0, 1, 1, 6}, {2.75, 1, 0, .5, 2, 6}}}
+	acacia := thing{at: [3]float32{1.6, -.05, 0}, boxes: [][6]float32{{0, 2, 0, .2, 4, .2}, {.3, 1.9, 0, 3, 2.2, 1}, {.3, 3.5, 0, 2, .5, 1}}}
+	if ds := inspectRoom(t, map[string]thing{"land": land, "acacia": acacia}); len(ds) > 0 {
+		t.Errorf("a tree on uneven ground: %v", ds)
+	}
+	acacia.at[1] = -.5
+	if ds := inspectRoom(t, map[string]thing{"land": land, "acacia": acacia}); len(ds) != 1 || ds[0].Code != diag.CodeSunkPart || math.Abs(float64(ds[0].Suggest.PosDelta[1]-.5)) > .003 {
+		t.Errorf("the same tree half a metre in the ground: %v", ds)
+	}
+}
+
 // TestCameraInRoom holds that a camera in the air of a room, with walls on all sides, is not told to leave it, and that one in or against a wall is.
 func TestCameraInRoom(t *testing.T) {
 	for at, want := range map[string]string{
