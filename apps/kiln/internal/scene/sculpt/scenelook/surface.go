@@ -78,7 +78,7 @@ const Plain = "plain"
 var kinds = []Kind{
 	{Name: "stone", Doc: "mottled, chipped rock", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone},
 	{Name: "cracked-stone", Doc: "rock with dark cracks and pale lichen", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.42}}},
-	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#827f77", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.30}, {Name: "moss", Amount: 0.5}}},
+	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#7a7871", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.27}, {Name: "moss", Amount: 0.56}}},
 	{Name: "hide", Doc: "thick creased animal skin", Color: "#74664f", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},

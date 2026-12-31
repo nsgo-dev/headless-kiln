@@ -32,7 +32,7 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	crack := 0.0
 	if cracked {
 		open := step(-0.40, 0.20, noise(scaled(q, 0.9), l.Seed+4))
-		crack = l.line(in, c.edge, 0.026+0.030*open) * lerp(0.45, 1, open)
+		crack = l.line(in, c.edge, 0.022+0.026*open) * lerp(0.45, 1, open)
 		if l.see(in, 0.07) > 0 {
 			if some := step(-0.10, 0.22, noise(scaled(q, 1.1), l.Seed+7)); some > 0 {
 				f := cells(l.bend(scaled(q, 2.5), 1.7, 0.26, 5), l.Seed+6)
@@ -51,18 +51,18 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	tone := 1 + 0.75*big + 0.22*cellTone(c.id) + 0.42*grit
+	tone := 1 + 0.55*big + 0.20*cellTone(c.id) + 0.38*grit
 	col := s.Color.times(max(0.28, tone))
 	// Iron stains one side of the tone, damp the other.
 	hue := noise(scaled(q, 0.55), l.Seed+10)
-	col = col.toward(col.mul(RGB{1.22, 1.0, 0.74}), 0.75*step(0.0, 0.5, hue))
+	col = col.toward(col.mul(RGB{1.20, 1.0, 0.78}), 0.6*step(0.0, 0.5, hue))
 	col = col.toward(col.mul(RGB{0.78, 0.92, 1.05}), 0.7*step(0.0, 0.5, -hue))
 	col = col.toward(col.dark(0.45), 0.7*pit)
 	// Water has run down and left dark streaks.
 	wet := step(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12))
-	col = col.toward(col.dark(0.5), 0.6*wet)
+	col = col.toward(col.dark(0.5), 0.5*wet)
 	// Broken edges are fresh and pale, creases hold dirt.
-	col = col.toward(s.Color.times(1.9), 0.55*clamp01(1.6*in.Curv+0.4*grit))
+	col = col.toward(s.Color.times(1.75), 0.45*clamp01(1.6*in.Curv+0.4*grit))
 	if cracked {
 		halo := step(0.20, 0.02, c.edge)
 		col = col.toward(col.dark(0.45), 0.6*halo*step(-0.4, 0.2, noise(scaled(q, 2.3), l.Seed+11)))
@@ -163,8 +163,9 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	deep := 0.45 + 0.55*unit01(hash3(int64(n), 0, 0, l.Seed+52))
 	fresh := step(1.0, 0.35, along)
 	see := l.see(in, 0.5)
-	// A ring rises slowly and drops off at its edge.
-	groove := see * deep * (step(0.18, 0, t) + step(0.90, 1, t)) * lerp(0.35, 1, fresh)
+	// A ring rises slowly and drops off at its edge, into a groove no narrower than the texels can draw but shallower instead.
+	wide := min(0.4, max(0.18, 2.2*in.Texel/l.Scale))
+	groove := see * deep * (step(wide, 0, t) + step(1-0.55*wide, 1, t)) * lerp(0.35, 1, fresh) * math.Sqrt(0.18/wide)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.09}, 3.2, 3, 53)
 	h := 0.14*see*deep*t*lerp(0.3, 1, fresh) - 0.12*groove + 0.045*fibre
 	s.Height += h * l.Scale
