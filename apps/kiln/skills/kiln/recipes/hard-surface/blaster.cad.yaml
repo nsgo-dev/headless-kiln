@@ -63,18 +63,18 @@ parts:
       - {name: cell_feet, material: gunmetal, primitive: box, size: [9, 10, 14], move: [-19.5, 39, 0], pattern: {kind: points, points: [[0, 0, 0], [47, 0, 0]]}, ops: [{op: bevel, width: 1.2, segments: 2}]}
       - {name: hose, material: black_rubber, primitive: sweep, radius: 2.4, segments: 20, path: {smooth: [[34, 50, 0], [44, 51, 0], [55, 45, 0], [59, 30, 0]]}}
       # 3. grip, guard, trigger
-      - name: grip
+      - name: grip               # rounded all over, four grooves for the fingers down the front
         material: black_rubber
         primitive: extrude2d
-        profile: [[-18, 4], [-26, -20], [-29, -33], [-42, -78], [-74, -72], [-62, -30], [-58, -14], [-56, 4]]
-        height: 25
+        profile: [[-16, 14], [-20.8, -5.6], {fillet: 10}, [-26.7, -13.3], {fillet: 10}, [-25.9, -22.9], {fillet: 10}, [-31.8, -30.5], {fillet: 10}, [-30.9, -40.2], {fillet: 10}, [-36.8, -47.8], {fillet: 10}, [-36, -57.4], {fillet: 10}, [-41.9, -65.1], {fillet: 10}, [-43, -80], {fillet: 9}, [-80, -72], {fillet: 9}, [-66, -34], {fillet: 30}, [-55, -12], {fillet: 20}, [-57, 14]]
+        height: 28
         rotDeg: [90, 0, 0]
         ops:
-          - {op: bevel, width: 6, segments: 5}
+          - {op: bevel, width: 8, segments: 6}
           - op: subtract         # ribs down both sides
             frame: world
-            part: {primitive: box, size: [24, 1.6, 2.4], rotDeg: [0, 0, 15], move: [-44, -18, 12.5], pattern: {kind: grid, count: [1, 8, 2], step: [0, -6, -25]}}
-      - {name: grip_base, material: brass, primitive: box, size: [38, 6, 27], rotDeg: [0, 0, -10], move: [-58, -77, 0], ops: [{op: bevel, width: 2, segments: 3}]}
+            part: {primitive: box, size: [17, 1.4, 2], rotDeg: [0, 0, 15], move: [-46, -21, 14], pattern: {kind: grid, count: [1, 7, 2], step: [-1.8, -6, -28]}}
+      - {name: grip_base, material: brass, primitive: extrude2d, profile: {rect: [40, 30], radius: 9}, height: 6, rotDeg: [0, 0, -11.3], move: [-61, -76, 0], ops: [{op: bevel, width: 2, segments: 3}]}
       - {name: lanyard, material: gunmetal, primitive: torus, majorRadius: 6, minorRadius: 1.3, majorSegments: 32, minorSegments: 10, rotDeg: [90, 0, 0], move: [-66, -84, 0]}
       - {name: guard, material: gunmetal, primitive: sweep, profile: {rect: [8, 2.6], radius: 0.8, segments: 8}, path: {smooth: [[-30, -21, 0], [-18, -28, 0], [2, -30, 0], [16, -24, 0], [20, -10, 0], [20, 1, 0]], segments: 6}}
       - {name: trigger, material: orange_paint, primitive: extrude2d, profile: [[-12, 2], [-2, 2], [-4, -8], [-3.5, -13], [0, -19], [-4, -20], [-9, -14], [-11, -8]], height: 6, rotDeg: [90, 0, 0], ops: [{op: bevel, width: 1, segments: 2}]}

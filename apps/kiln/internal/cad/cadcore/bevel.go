@@ -277,7 +277,10 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 	// never meet. A corner between two bevelled edges travels along each by
 	// width*cot(angle/2), and not at all at a reflex corner; a corner sliding
 	// down an unbevelled edge travels along it by about the width, and along the
-	// bevelled edge by width*cot(angle). The chains of outlines are clamped each on their own, and the edges of a mesh of faces all together.
+	// bevelled edge by width*cot(angle). An edge bevelled on both sides of both
+	// its ends may be crossed by one end as far as the other leaves room, so a
+	// short edge between a convex and a concave arc, whose ends move the same way,
+	// holds nothing back. The chains of outlines are clamped each on their own, and the edges of a mesh of faces all together.
 	chain, widths := make([]int, len(m.Verts)), []float64{opts.Width}
 	if outlines != nil {
 		chain, widths = outlines.chain, slices.Repeat(widths, len(outlines.limit))
@@ -297,6 +300,46 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		maxW := slices.Repeat([]float64{math.Inf(1)}, len(widths))
 		if outlines != nil {
 			copy(maxW, outlines.limit)
+		}
+		// travel holds how far, for a width of 1, the corner between two bevelled edges moves along the directed edge that starts there and the one that ends there; it is below 0 at a reflex corner.
+		type ends struct {
+			start, end       float64
+			hasStart, hasEnd bool
+		}
+		travel := map[halfEdge]ends{}
+		shares := opts.room == 0
+		for v := range m.Verts {
+			if !shares || vertSelCount[v] == 0 {
+				continue
+			}
+			fan, _ := bevelSectors(vertFans[v], flat)
+			for _, it := range fan {
+				if !isSel[it.edgeNext] || !isSel[it.edgePrev] {
+					continue
+				}
+				dIn, dOut := m.Verts[it.prevVert].Sub(m.Verts[v]).Norm(), m.Verts[it.nextVert].Sub(m.Verts[v]).Norm()
+				cr := dOut.Cross(dIn)
+				sinT := cr.Len()
+				if sinT < 1e-9 {
+					continue
+				}
+				t := (1 + dIn.Dot(dOut)) / sinT
+				if cr.Dot(faceNorm[it.face]) < 0 {
+					t = -t
+				}
+				out, in := halfEdge{v, it.nextVert}, halfEdge{it.prevVert, v}
+				o, i := travel[out], travel[in]
+				o.start, o.hasStart = t, true
+				i.end, i.hasEnd = t, true
+				travel[out], travel[in] = o, i
+			}
+		}
+		// share is how far an end that moves by t of the directed edge e counts against half of it.
+		share := func(e halfEdge, t float64) float64 {
+			if at := travel[e]; at.hasStart && at.hasEnd {
+				return max(0, (at.start+at.end)/2)
+			}
+			return t
 		}
 		for v := range m.Verts {
 			if vertSelCount[v] == 0 {
@@ -343,8 +386,8 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 				switch {
 				case sNext && sPrev:
 					if cr.Dot(faceNorm[it.face]) >= 0 {
-						limit(it.prevVert, lIn, (1+cosT)/sinT)
-						limit(it.nextVert, lOut, (1+cosT)/sinT)
+						limit(it.prevVert, lIn, share(halfEdge{it.prevVert, v}, (1+cosT)/sinT))
+						limit(it.nextVert, lOut, share(halfEdge{v, it.nextVert}, (1+cosT)/sinT))
 					}
 				case sNext:
 					limit(it.nextVert, lOut, cosT/sinT)
@@ -438,8 +481,11 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 			if cr.Dot(fn) < 0 {
 				sign = -1.0
 			}
-			// The corner where the two offset edges meet, pulled straight back toward v when it would travel more than 0.45 of either edge.
+			// The corner where the two offset edges meet, pulled straight back toward v when it would travel more than 0.45 of either edge and no clamp has seen to it that its ends do not meet.
 			d := dIn.Add(dOut).Scale(sign * effWidth / sinT)
+			if opts.Clamp && opts.room == 0 {
+				return m.Verts[v].Add(d)
+			}
 			scale := 1.0
 			if t, most := d.Dot(dIn), bevelReach(straight[prevV])*lIn; t > most {
 				scale = math.Min(scale, most/t)

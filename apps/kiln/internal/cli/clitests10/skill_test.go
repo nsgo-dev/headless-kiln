@@ -64,6 +64,7 @@ func TestSkillPrintsRecipes(t *testing.T) {
 		"recipes/character.md":                "recipes/character.md",
 		"character/hero.sculpt.yaml":          "recipes/character/hero.sculpt.yaml",
 		"recipes/hard-surface/radio.cad.yaml": "recipes/hard-surface/radio.cad.yaml",
+		"character/hero":                      "recipes/character/hero.sculpt.yaml",
 		"SKILL.md":                            "SKILL.md",
 	} {
 		want, err := fs.ReadFile(skills.Kiln(), file)
@@ -79,9 +80,36 @@ func TestSkillPrintsRecipes(t *testing.T) {
 			t.Errorf("kiln skill %s: exit %d, stdout %q, stderr %q; want exit %d and a list with %s", arg, code, stdout, stderr, clicore.ExitUsage, want)
 		}
 	}
-	for _, args := range [][]string{{"skill", "character", "creature"}, {"skill", "character", "-install", t.TempDir()}} {
-		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
-			t.Errorf("kiln %s: exit %d, want %d", strings.Join(args, " "), code, clicore.ExitUsage)
+	if code, _, _ := clitest1.RunCapture(t, "skill", "character", "-install", t.TempDir()); code != clicore.ExitUsage {
+		t.Errorf("kiln skill character -install: exit %d, want %d", code, clicore.ExitUsage)
+	}
+	// A recipe and its example come in one call, each under the file it is, and nothing comes when one of them does not exist.
+	code, stdout, stderr := clitest1.RunCapture(t, "skill", "character", "character/hero")
+	recipe, _ := fs.ReadFile(skills.Kiln(), "recipes/character.md")
+	hero, _ := fs.ReadFile(skills.Kiln(), "recipes/character/hero.sculpt.yaml")
+	if want := "==> recipes/character.md <==\n" + string(recipe) + "\n==> recipes/character/hero.sculpt.yaml <==\n" + string(hero); code != clicore.ExitOK || stdout != want {
+		t.Errorf("kiln skill character character/hero: exit %d, %d bytes, want %d\nstderr: %s", code, len(stdout), len(want), stderr)
+	}
+	if code, stdout, _ := clitest1.RunCapture(t, "skill", "character", "character/nobody"); code != clicore.ExitUsage || stdout != "" {
+		t.Errorf("kiln skill character character/nobody: exit %d, %d bytes", code, len(stdout))
+	}
+}
+
+// TestSkillNamesExamples holds the examples in the skill's table to those there are.
+func TestSkillNamesExamples(t *testing.T) {
+	text, err := clirestored.SkillText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := regexp.MustCompile("(?m)^\\| [^|]+ \\| `([a-z0-9-]+)`[^|]* \\| ([^|]+) \\|$").FindAllStringSubmatch(string(text), -1)
+	if len(rows) == 0 {
+		t.Fatal("the skill's table names no examples")
+	}
+	for _, row := range rows {
+		for _, name := range strings.Split(row[2], ", ") {
+			if _, err := clirestored.SkillFile(row[1] + "/" + name); err != nil {
+				t.Errorf("the skill offers %s of the recipe %s: %v", name, row[1], err)
+			}
 		}
 	}
 }
