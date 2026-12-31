@@ -2,8 +2,10 @@ package sceneinspect
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -78,12 +80,13 @@ func newSolid(ds []*scenemodel.Drawable) *solid {
 	return s
 }
 
+func wide(v math3d.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{X: float64(v.X), Y: float64(v.Y), Z: float64(v.Z)}
+}
+
 func (s *solid) tree() *cadcore.TriBVH {
 	if s.bvh != nil {
 		return s.bvh
-	}
-	wide := func(v math3d.Vec3) cadcore.Vec3 {
-		return cadcore.Vec3{X: float64(v.X), Y: float64(v.Y), Z: float64(v.Z)}
 	}
 	tris := make([]cadcore.BVHTri, len(s.tris))
 	for i := range s.tris {
@@ -98,6 +101,16 @@ func (s *solid) tree() *cadcore.TriBVH {
 func (s *solid) distance(o *solid) (float32, math3d.Vec3) {
 	d, a, b := s.tree().ClosestPoints(o.tree())
 	return float32(d), math3d.Vec3{X: float32(b.X - a.X), Y: float32(b.Y - a.Y), Z: float32(b.Z - a.Z)}
+}
+
+// within reports whether the surface of s comes within d of p.
+func (s *solid) within(p math3d.Vec3, d float32) bool {
+	at := func(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
+	return slices.ContainsFunc(s.tree().QueryPoint(wide(p), float64(d), nil), func(i int) bool {
+		t := &s.tris[i]
+		q, _, _ := scenecore4.ClosestPointOnTri(at(p), at(t.p[0]), at(t.p[1]), at(t.p[2]))
+		return math3d.Vec3{X: float32(q[0]), Y: float32(q[1]), Z: float32(q[2])}.Dist(p) <= d
+	})
 }
 
 // boxGap is how far a and b are apart, zero when they overlap.

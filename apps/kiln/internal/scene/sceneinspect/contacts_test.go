@@ -58,8 +58,14 @@ func study() map[string]thing {
 
 func inspectRoom(t *testing.T, room map[string]thing) []diag.Diagnostic {
 	t.Helper()
+	return inspectFrom(t, room, `"y": 1.5, posZ: 7`, diag.CodeFloatingPart, diag.CodeSunkPart, diag.CodeInWall)
+}
+
+// inspectFrom returns the diagnostics of codes kiln check gives for room seen by a camera at the place at gives.
+func inspectFrom(t *testing.T, room map[string]thing, at string, codes ...string) []diag.Diagnostic {
+	t.Helper()
 	var b strings.Builder
-	b.WriteString("version: 4\nname: room\nlayers:\n  - name: main\n    objects:\n      - {id: cam, \"y\": 1.5, posZ: 7, camera: {fov: 45, current: true}}\n      - {id: sun, rotX: -1, light: {kind: directional}}\n")
+	b.WriteString("version: 4\nname: room\nlayers:\n  - name: main\n    objects:\n      - {id: cam, " + at + ", camera: {fov: 45, current: true}}\n      - {id: sun, rotX: -1, light: {kind: directional}}\n")
 	for _, id := range slices.Sorted(maps.Keys(room)) {
 		b.WriteString(room[id].yaml(id))
 	}
@@ -73,7 +79,7 @@ func inspectRoom(t *testing.T, room map[string]thing) []diag.Diagnostic {
 	}
 	_, ds = sceneinspect.Inspect(sc, scenescatter.InspectOptions{Width: 64, Height: 36})
 	return slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
-		return !slices.Contains([]string{diag.CodeFloatingPart, diag.CodeSunkPart, diag.CodeInWall}, d.Code)
+		return !slices.Contains(codes, d.Code)
 	})
 }
 
@@ -98,6 +104,7 @@ func TestContacts(t *testing.T) {
 		{"chair over the floor", "chair", [3]float32{0, .05, -.7}, diag.CodeFloatingPart, `0.05 m above "shell"`, [3]float32{0, -.05, 0}, nil},
 		{"bookcase through the wall", "bookcase", [3]float32{-2.6, 0, .4}, diag.CodeInWall, `0.275 m in a wall of "shell"`, [3]float32{.275, 0, 0}, nil},
 		{"bookcase half in the wall", "bookcase", [3]float32{-2.45, 0, .4}, diag.CodeInWall, `0.125 m in a wall of "shell"`, [3]float32{.125, 0, 0}, nil},
+		{"bookcase mostly behind the wall", "bookcase", [3]float32{-2.65, 0, .4}, diag.CodeInWall, `0.325 m in a wall of "shell"`, [3]float32{.325, 0, 0}, nil},
 		{"picture off the wall", "picture", [3]float32{.6, 1.6, -1.8}, diag.CodeFloatingPart, `0.185 m from "shell"`, [3]float32{0, 0, -.185}, nil},
 		{"pendant under the ceiling", "pendant", [3]float32{1, 2.65, .5}, diag.CodeFloatingPart, `0.15 m from "shell"`, [3]float32{0, .15, 0}, nil},
 		{"desk with its books", "desk", [3]float32{0, .1, -1.5}, diag.CodeFloatingPart, `0.1 m above "shell" together with "books"`, [3]float32{0, -.1, 0}, []string{"books"}},
@@ -172,5 +179,20 @@ func TestContactsMeant(t *testing.T) {
 	}
 	if ds := inspectRoom(t, map[string]thing{"cup": hung}); len(ds) > 0 {
 		t.Errorf("one thing in the void: %v", ds)
+	}
+}
+
+// TestCameraInRoom holds that a camera in the air of a room, with walls on all sides, is not told to leave it, and that one in or against a wall is.
+func TestCameraInRoom(t *testing.T) {
+	for at, want := range map[string]string{
+		`"y": 1.5, posZ: 1.5`:                 "",
+		`"y": 1.5, posZ: 0.5, rotY: 1`:        "",
+		`x: 2.4, "y": 1.5, posZ: .5, rotY: 1`: diag.CodeBehindCamera,
+		`x: 2.6, "y": 1.5, posZ: .5, rotY: 1`: diag.CodeCameraInside,
+	} {
+		ds := inspectFrom(t, study(), at, diag.CodeBehindCamera, diag.CodeCameraInside)
+		if want == "" && len(ds) > 0 || want != "" && !slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == want }) {
+			t.Errorf("camera at %s: %v, want %q", at, ds, want)
+		}
 	}
 }

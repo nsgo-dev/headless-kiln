@@ -19,7 +19,7 @@ layers:
       - {id: tent2, model: a/tent.glb, x: 2.9, posZ: -1.6, rotY: -0.5, scaleX: 0.9, scaleY: 0.9, scaleZ: 0.9}
       - {id: bedroll, model: a/bedroll.glb, x: -1.5, posZ: 2.0, rotY: 1.1}
       - {id: crate, model: a/crate.glb, x: -3.6, posZ: 1.5, rotY: 0.3, scaleX: 0.7, scaleY: 0.7, scaleZ: 0.7}
-      - {id: lantern, model: a/lantern.glb, x: -3.6, y: 0.7, posZ: 1.5}
+      - {id: lantern, model: a/lantern.glb, x: -3.6, y: 0.67, posZ: 1.5}
       - {id: moon, x: -6, y: 9, posZ: -4, rotX: -0.8, rotY: -2.2, light: {kind: directional, color: '#8fb0ff', intensity: 1.1, shadows: true}}
       - {id: flame, x: 0.4, y: 0.75, posZ: 1.2, light: {kind: point, color: '#ff8b3d', intensity: 30, range: 12, shadows: true}}
       - {id: lampglow, x: -3.6, y: 1.0, posZ: 1.5, light: {kind: point, color: '#ffc27a', intensity: 4, range: 4}}
