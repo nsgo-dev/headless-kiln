@@ -387,7 +387,7 @@ func TestSkillExamplesBuild(t *testing.T) {
 	runSkill(t, "scatter", "a/ground.glb", "-rules", writeSkillFile(t, "recipes/scene/forest.yaml"), "-seed", "4", "-o", "a/forest.glb")
 	built["recipes/scene/forest.yaml"] = true
 	for _, p := range []string{"recipes/scene/study.scene.yaml", "recipes/scene/camp.scene.yaml", "recipes/present/shot.scene.yaml"} {
-		if stdout, _ := runSkill(t, "check", writeSkillFile(t, p)); !strings.HasPrefix(stdout, "ok; checked: ") || strings.Count(stdout, "\n") != 1 {
+		if stdout, _ := runSkill(t, "check", writeSkillFile(t, p), "-shadow-res", "2048"); !strings.HasPrefix(stdout, "ok; checked: ") || strings.Count(stdout, "\n") != 1 {
 			t.Errorf("check of %s says more than that it is ok:\n%s", p, stdout)
 		}
 		built[p] = true

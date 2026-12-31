@@ -14,7 +14,7 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 for f in pieces.sh shell.cad.yaml study.scene.yaml; do kiln skill scene/$f > $f; done
 sh pieces.sh
 kiln cad shell.cad.yaml -o a/shell.glb && kiln texture -auto a/shell.glb -o a/shell.glb
-kiln check study.scene.yaml && kiln inspect -contacts study.scene.yaml | sed -n '/^contacts/,$p'
+kiln check study.scene.yaml
 kiln render study.scene.yaml -size 1280x720 -shadow-res 2048 -o study.png
 kiln render study.scene.yaml -view top -hide shell -size 800x640 -o plan.png
 ```
@@ -31,7 +31,7 @@ kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -co
 
 - **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. A material named plaster, stone or concrete becomes cracked stone; `wall_paint` stays smooth.
 - **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
-- **Contacts**: `check` finds broken files, not pieces that float or stand in a wall; the contact list does. Every standing piece must meet the shell at y = 0 and every small thing its table, and no two pieces of furniture may be in it together.
+- **Contacts**: `check` names each piece that floats, is sunk or stands in a wall, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`. It does not tell of two pieces of furniture that cut into each other: no two may be together in the list of `kiln inspect -contacts study.scene.yaml | sed -n '/^contacts/,$p'`.
 - **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
 
 ## A clearing in a forest
@@ -39,10 +39,11 @@ kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -co
 ```sh
 for f in forest.sh forest.yaml camp.scene.yaml; do kiln skill scene/$f > $f; done
 sh forest.sh
+kiln check camp.scene.yaml -shadow-res 2048
 kiln render camp.scene.yaml -size 1280x720 -shadow-res 2048 -bloom 0.5 -bloom-radius 14 -o camp.png
 ```
 
-`forest.yaml` keeps trees and rocks out of the polygon in `keepOut`, whose `distance` is the reach of the branches. Put the props in that clearing. `kiln check` warns that the camera is inside `forest`: ignore it.
+`forest.yaml` keeps trees and rocks out of the polygon in `keepOut`, whose `distance` is the reach of the branches. Put the props in that clearing.
 
 By day: `zenith: '#4f7fc0', horizon: '#e8d3b0', ground: '#4a4a3a'`, no fog, and instead of the moon a directional sun (`rotX: -0.6, rotY: -0.7`, `#ffd9a0`, intensity 4, shadows).
 
