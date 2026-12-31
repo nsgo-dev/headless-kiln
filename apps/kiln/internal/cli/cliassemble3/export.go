@@ -54,6 +54,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		out        string
 		animList   clibakemaps.AnimListFlag
 		onlyStr    string
+		hideStr    string
 		fps        int
 		tSec       float64
 		frameNum   int
@@ -90,6 +91,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&plyASCII, "ply-ascii", false, "write a .ply output's body as ASCII text rather than binary little endian")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda, .usdc or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` (and descendants) to leave out of a model file, such as the ceiling of a room to look into")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim, except for an .abc, which samples a model clip at it too)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
@@ -220,6 +222,10 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-frame must be at least 1, got %d", frameNum)
 		}
 		onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
+		if err != nil {
+			return err
+		}
+		hideIDs, err := climesh.ParseListFlag("-hide", hideStr)
 		if err != nil {
 			return err
 		}
@@ -360,9 +366,9 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if diag.HasErrors(ds) || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
-		restoreVis, err := scenecore6.ApplyVisibility(sc.Built, onlyIDs, nil)
+		restoreVis, err := scenecore6.ApplyVisibility(sc.Built, onlyIDs, hideIDs)
 		if err != nil {
-			return clicore.Usagef("-only: %v", strings.TrimPrefix(err.Error(), "-isolate: "))
+			return clicore.Usagef("%s", strings.Replace(err.Error(), "-isolate", "-only", 1))
 		}
 		defer restoreVis()
 		defer scenecore5.IsolateCameras(sc.Built, onlyIDs)()

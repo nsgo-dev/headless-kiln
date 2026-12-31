@@ -1,6 +1,7 @@
 package clitests10
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -381,6 +382,33 @@ func TestSkillExamplesBuild(t *testing.T) {
 		built[p] = true
 	}
 	checkMisplaced(t)
+
+	// The living room, whose pieces take the names of the study's: whole for the picture, and without its lid to look into.
+	for _, args := range shellCommands(t, skillFile(t, "recipes/scene/living.sh")) {
+		if slices.Contains(args, "-hd") {
+			runSkill(t, slices.DeleteFunc(slices.Clone(args), func(w string) bool { return w == "-hd" || w == "-textured" })...)
+		}
+	}
+	built["recipes/scene/living.sh"] = true
+	for _, part := range []string{"shell", "lid", "picture"} {
+		copyFile("living-"+part+".glb", "a/"+part+".glb")
+	}
+	living := writeSkillFile(t, "recipes/scene/living.scene.yaml")
+	if stdout, _ := runSkill(t, "check", living, "-shadow-res", "2048"); !strings.HasPrefix(stdout, "ok; checked: ") || strings.Count(stdout, "\n") != 1 {
+		t.Errorf("check of the living room says more than that it is ok:\n%s", stdout)
+	}
+	built["recipes/scene/living.scene.yaml"] = true
+	for file, args := range map[string][]string{"whole.glb": nil, "open.glb": {"-hide", "lid"}} {
+		runSkill(t, append([]string{"export", living, "-o", file}, args...)...)
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Contains(data, []byte("ceiling_paint")); got != (args == nil) {
+			t.Errorf("export %v: has a ceiling: %v", args, got)
+		}
+	}
+
 	runSkill(t, "gen", "kit", "dungeon", "-map", writeSkillFile(t, "recipes/scene/level.txt"), "-ceiling", "-scene", "level.scene.yaml", "-o", "level.glb")
 	built["recipes/scene/level.txt"] = true
 

@@ -1,0 +1,17 @@
+version: 1
+name: living-picture
+params: {w: 1.2, h: 0.8}
+materials:
+  oak_frame: {color: '#a8743f', roughness: 0.5}
+  paper: {color: '#efe8da', roughness: 0.9}
+  sun: {color: '#d9822b', roughness: 0.9}
+  sea: {color: '#7fa3a1', roughness: 0.9}
+  hill: {color: '#24506a', roughness: 0.9}
+  land: {color: '#b8472f', roughness: 0.9}
+parts:
+  - {name: frame, material: oak_frame, primitive: box, size: [w, h, 0.03], move: [0, 0, 0.015], ops: [{op: subtract, part: {primitive: box, size: [w - 0.05, h - 0.05, 1]}}, {op: bevel, width: 0.003}]}
+  - {name: paper, material: paper, primitive: box, size: [w - 0.05, h - 0.05, 0.01], move: [0, 0, 0.006]}
+  - {name: sun, material: sun, primitive: cylinder, axis: z, radius: 0.15, height: 0.002, segments: 64, move: [0.12, 0.11, 0.0115]}
+  - {name: sea, material: sea, primitive: extrude2d, height: 0.002, rotDeg: [90, 0, 0], move: [0, 0, 0.0125], profile: [[-0.575, -0.06], [-0.3, 0], {fillet: 0.5}, [0.1, -0.12], {fillet: 0.5}, [0.4, -0.02], {fillet: 0.5}, [0.575, -0.05], [0.575, -0.375], [-0.575, -0.375]]}
+  - {name: hill, material: hill, primitive: extrude2d, height: 0.002, rotDeg: [90, 0, 0], move: [0, 0, 0.0135], profile: [[-0.575, -0.16], [-0.2, -0.08], {fillet: 0.5}, [0.2, -0.2], {fillet: 0.5}, [0.575, -0.12], [0.575, -0.375], [-0.575, -0.375]]}
+  - {name: land, material: land, primitive: extrude2d, height: 0.002, rotDeg: [90, 0, 0], move: [0, 0, 0.0145], profile: [[-0.575, -0.27], [-0.1, -0.3], {fillet: 0.5}, [0.25, -0.22], {fillet: 0.5}, [0.575, -0.28], [0.575, -0.375], [-0.575, -0.375]]}

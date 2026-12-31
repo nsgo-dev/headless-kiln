@@ -4,24 +4,25 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 
 ## Files
 
-- Room: `scene/pieces.sh` (furniture from generators), `scene/shell.cad.yaml` (floor, walls, window hole, skirting), `scene/study.scene.yaml` (placing, light, camera).
+- Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml` (floor, two walls, window hole, skirting), `scene/living-lid.cad.yaml` (ceiling and the other walls, for pictures from inside), `scene/living-picture.cad.yaml` (print on the wall), `scene/living.scene.yaml` (placing, light, camera).
+- Study, closed on three sides, with a fire: `scene/pieces.sh`, `scene/shell.cad.yaml`, `scene/study.scene.yaml`.
 - Outdoors: `scene/forest.sh` (props, trees, ground), `scene/forest.yaml` (what grows where), `scene/camp.scene.yaml` (night camp in a clearing).
 - Level: `scene/level.txt` (map drawn in characters).
 
 ## A room
 
 ```sh
-for f in pieces.sh shell.cad.yaml study.scene.yaml; do kiln skill scene/$f > $f; done
-sh pieces.sh
-kiln cad shell.cad.yaml -o a/shell.glb && kiln texture -auto a/shell.glb -o a/shell.glb
-kiln check study.scene.yaml
-kiln render study.scene.yaml -size 1280x720 -shadow-res 2048 -o study.png
-kiln render study.scene.yaml -view top -hide shell -size 800x640 -o plan.png
+for f in living.sh living-shell.cad.yaml living-lid.cad.yaml living-picture.cad.yaml living.scene.yaml; do kiln skill scene/$f > $f; done
+sh living.sh
+kiln check living.scene.yaml
+kiln render living.scene.yaml -size 1600x900 -shadow-res 4096 -o living.png
+kiln render living.scene.yaml -view top -hide lid -size 800x640 -o plan.png
+kiln export living.scene.yaml -hide lid -o living.glb
 ```
 
-For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest.
+For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest. Without its lid the model is a room to look into from outside; with a ceiling on it, all anyone sees is a dark box.
 
-- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or floor lamp: a few lines of CAD each (`kiln skill hard-surface`).
+- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or picture: a few lines of CAD each (`kiln skill hard-surface`).
 - **Rug**, placed 5 mm above the floor (`-pattern kilim` too):
 
 ```sh
@@ -29,9 +30,9 @@ kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln
 kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -color '#ffffff' -roughness 0.95 -o a/rug.glb >/dev/null
 ```
 
-- **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. A material named plaster, stone or concrete becomes cracked stone; `wall_paint` stays smooth.
+- **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands, and floor and ceiling reach the outer faces of the walls. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. `-skip wall_paint` keeps walls plain, as painted ones are; `-strength 0.4` calms the floor's grain.
 - **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
-- **Contacts**: `check` names each piece that floats, is sunk or stands in a wall, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`. It does not tell of two pieces of furniture that cut into each other: no two may be together in the list of `kiln inspect -contacts study.scene.yaml | sed -n '/^contacts/,$p'`.
+- **Contacts**: `check` names each piece that floats, is sunk or stands in a wall, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`. It does not tell of two pieces of furniture that cut into each other: no two may be together in the list of `kiln inspect -contacts living.scene.yaml | sed -n '/^contacts/,$p'`.
 - **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
 
 ## A clearing in a forest
@@ -86,11 +87,11 @@ It is a bare base: add props, brighter lights and a camera at eye height to the 
 
 ## Good numbers
 
-One main light and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and wall; chairs turned the way people leave them; camera 1.4 to 1.7 m high, fov 40 to 50.
+The sun through the window, with a patch of it on the floor, or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.4 to 1.7 m high, fov 40 to 50.
 
 ## What goes wrong
 
 - `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp and take it from the others.
-- Lamps and flames glow but light nothing: put a `point` light at each.
+- Lamps and flames glow but light nothing: put a `point` light at each. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
 
 Stop when nothing floats or cuts another piece and the picture reads at thumbnail size.

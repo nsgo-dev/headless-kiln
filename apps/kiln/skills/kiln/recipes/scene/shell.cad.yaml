@@ -8,8 +8,8 @@ materials:
   floor_planks: {color: '#7a5233', roughness: 0.55}
   red_wool: {color: '#6b2a26', roughness: 0.95}
 parts:
-  - {name: floor, material: floor_planks, primitive: box, size: [w, 0.1, d], move: [0, -0.05, 0]}
-  - {name: ceiling, material: ceiling_paint, primitive: box, size: [w, 0.1, d], move: [0, h + 0.05, 0]}
+  - {name: floor, material: floor_planks, primitive: box, size: [w + 2 * t, 0.1, d + t], move: [0, -0.05, -t / 2]}
+  - {name: ceiling, material: ceiling_paint, primitive: box, size: [w + 2 * t, 0.1, d + t], move: [0, h + 0.05, -t / 2]}
   - name: walls             # a block with the room and the window cut out
     material: wall_paint
     primitive: box

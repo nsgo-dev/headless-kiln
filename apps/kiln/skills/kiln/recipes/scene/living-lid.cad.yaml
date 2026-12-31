@@ -1,0 +1,8 @@
+version: 1
+name: living-lid
+params: {w: 5, d: 4, h: 2.6, t: 0.12, back: 2}   # as living-shell.cad.yaml; back is how far the room goes on behind the camera
+materials: {ceiling_paint: {color: '#f2efe8', roughness: 0.95}, wall_paint: {color: '#ddd8cd', roughness: 0.9}}
+parts:
+  - {name: ceiling, material: ceiling_paint, primitive: box, size: [w + 2 * t, 0.1, d + back + 2 * t], move: [0, h + 0.05, back / 2]}
+  - {name: wall_right, material: wall_paint, primitive: box, size: [t, h, d + back + t], move: [w / 2 + t / 2, h / 2, back / 2 - t / 2]}
+  - {name: wall_front, material: wall_paint, primitive: box, size: [w + 2 * t, h, t], move: [0, h / 2, d / 2 + back + t / 2]}
