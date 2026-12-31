@@ -46,6 +46,18 @@ kiln render camp.scene.yaml -size 1280x720 -shadow-res 2048 -bloom 0.5 -bloom-ra
 
 By day: `zenith: '#4f7fc0', horizon: '#e8d3b0', ground: '#4a4a3a'`, no fog, and instead of the moon a directional sun (`rotX: -0.6, rotY: -0.7`, `#ffd9a0`, intensity 4, shadows).
 
+## Props on a piece of ground
+
+A camp, a well, a statue: build the props first, each standing on y = 0, then one command makes the ground, levels it under each prop, textures the plain ones and joins everything into one .glb:
+
+```sh
+kiln gen mesh tent -style aframe -fabric-color '#c8611e' -o tent.glb
+kiln gen kit ground -biome meadow -size 9 -prop tent.glb@-0.7,-1.9,12 -o site.glb
+kiln render site.glb -size 1280x720 -orbit 30,14 -o site.png
+```
+
+`-prop file@x,z,yaw,scale` may be repeated; `-at x,z` prints the height of the ground there. The tent is complete, with floor, flaps and pegs: add none by hand. A material that must stay as it is: `kiln texture -auto x.glb -skip brass -o x.glb`, one read wrongly: `-as body=brushed`, all of it weaker: `-strength 0.5`.
+
 ## A level from a map
 
 `#` wall, `.` floor, `D` door, `P` pillar, `L` light, `C` chest, `S` stairs, `@` start; a cell is 2 m.
