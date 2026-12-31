@@ -47,8 +47,8 @@ func TestExportUSD(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer zr.Close()
-	if len(zr.File) == 0 || zr.File[0].Name != "lift.usda" || zr.File[0].Method != zip.Store {
-		t.Fatalf("lift.usdz entries %v, want the stored layer lift.usda first", zr.File)
+	if len(zr.File) == 0 || zr.File[0].Name != "lift.usdc" || zr.File[0].Method != zip.Store {
+		t.Fatalf("lift.usdz entries %v, want the stored layer lift.usdc first", zr.File)
 	}
 
 	for _, tc := range []struct {
@@ -56,9 +56,9 @@ func TestExportUSD(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"unknown extension", []string{"-o", filepath.Join(dir, "lift.blend")}, "must end with .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz, .abc, .map or .geo.json"},
+		{"unknown extension", []string{"-o", filepath.Join(dir, "lift.blend")}, "must end with .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc, .usdz, .abc, .map or .geo.json"},
 		{"unit", []string{"-o", usda, "-unit", "mm"}, "-unit does not apply to .usda"},
-		{"clip on obj", []string{"-o", filepath.Join(dir, "lift.obj"), "-clip", "rise"}, "-clip applies only to .usda, .usdz and .abc"},
+		{"clip on obj", []string{"-o", filepath.Join(dir, "lift.obj"), "-clip", "rise"}, "-clip applies only to .usda, .usdc, .usdz and .abc"},
 		{"missing clip", []string{"-o", usda, "-anim", cutPath, "-clip", "nope"}, `-clip "nope" names no clip; the clips are lift`},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"export", scenePath}, tc.args...)...)
@@ -120,8 +120,8 @@ func TestExportUSDMaterialX(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"glb", []string{"-o", filepath.Join(dir, "lift.glb"), "-usd-material", "materialx"}, "-usd-material and -mtlx-shader apply only to .usda and .usdz"},
-		{"fbx shader", []string{"-o", filepath.Join(dir, "lift.fbx"), "-mtlx-shader", "openpbr"}, "-usd-material and -mtlx-shader apply only to .usda and .usdz"},
+		{"glb", []string{"-o", filepath.Join(dir, "lift.glb"), "-usd-material", "materialx"}, "-usd-material and -mtlx-shader apply only to .usda, .usdc and .usdz"},
+		{"fbx shader", []string{"-o", filepath.Join(dir, "lift.fbx"), "-mtlx-shader", "openpbr"}, "-usd-material and -mtlx-shader apply only to .usda, .usdc and .usdz"},
 		{"unknown mode", []string{"-o", filepath.Join(dir, "x.usda"), "-usd-material", "mdl"}, "-usd-material must be preview, materialx, both"},
 		{"unknown shader", []string{"-o", filepath.Join(dir, "x.usda"), "-usd-material", "both", "-mtlx-shader", "gltf_pbr"}, "-mtlx-shader must be openpbr or standard_surface"},
 		{"shader without network", []string{"-o", filepath.Join(dir, "x.usda"), "-mtlx-shader", "standard_surface"}, "-mtlx-shader needs -usd-material materialx or both"},

@@ -9,12 +9,12 @@ import (
 )
 
 // MeshFormatExts lists the extensions of the mesh files kiln writes, for the text of an -o flag; MeshFormat names their formats.
-const MeshFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz"
+const MeshFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz"
 
-// MeshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda or usdz.
+// MeshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda, usdc or usdz.
 func MeshFormat(path string) (string, bool) {
 	switch ext := strings.ToLower(filepath.Ext(path)); ext {
-	case ".glb", ".obj", ".stl", ".ply", ".3mf", ".step", ".fbx", ".dae", ".usda", ".usdz":
+	case ".glb", ".obj", ".stl", ".ply", ".3mf", ".step", ".fbx", ".dae", ".usda", ".usdc", ".usdz":
 		return ext[1:], true
 	case ".stp":
 		return "step", true

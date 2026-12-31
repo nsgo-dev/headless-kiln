@@ -47,7 +47,7 @@ kiln facescore [flags] <character.glb>
 Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG, with -passes also its depth, normal and other AOV passes.
 
 ```sh
-kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -353,7 +353,7 @@ kiln storyboard [flags] <scene.yaml>
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
 
 ```sh
-kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [more models, each a row]
+kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [more models, each a row]
 ```
 
 | Flag | Default | Description |
@@ -400,7 +400,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 Look a finished model over before handing it in: one sheet with a large picture, the standard views and close-ups, and the faults that kiln can measure, worst first, each with the command or key that fixes it.
 
 ```sh
-kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -430,7 +430,7 @@ kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4.
 
 ```sh
-kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -477,7 +477,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 Render a multi-panel game asset presentation and technical spec sheet.
 
 ```sh
-kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -551,7 +551,7 @@ kiln camtrack [flags] [scene.yaml | model]
 Bake 3D scenes and models, static or playing a cutscene (-anim) or a model's own clips (-clip), into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games.
 
 ```sh
-kiln sprite [flags] [<scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>]
+kiln sprite [flags] [<scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>]
 ```
 
 | Flag | Default | Description |
@@ -610,7 +610,7 @@ kiln sprite [flags] [<scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae
 Bake a skinned model's glTF clips into animated impostor flipbook atlases (albedo, normal, depth) over yaw or octahedral views, with a card mesh, an NSGo Game scene and the JSON a game shader picks views and frames by.
 
 ```sh
-kiln animimpostor [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln animimpostor [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -650,7 +650,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, one per item of an NSGo Game inventory catalog, or a game's achievement and trophy icons.
 
 ```sh
-kiln icon [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -catalog <items.yaml> | -achievement <manifest>
+kiln icon [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -catalog <items.yaml> | -achievement <manifest>
 ```
 
 | Flag | Default | Description |
@@ -717,7 +717,7 @@ kiln abilityicons [flags] <spec.yaml>
 Render an app icon set from a model: the shared 1024 PNG, a macOS tile and .icns, watchOS, Windows, Linux, Android adaptive layers with monochrome and legacy bitmaps, Apple TV brand assets, and the nsgo.yaml icon section naming them.
 
 ```sh
-kiln appicon [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+kiln appicon [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
 ```
 
 | Flag | Default | Description |
@@ -753,7 +753,7 @@ kiln appicon [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Render store capsule art: Steam's header, small, main and vertical capsules, page background, library capsule, hero and logo, Steam Community trading cards, profile backgrounds, emoticons, badges and icons, itch.io's cover and Google Play's feature graphic, at their exact sizes with the logo inside each safe area, a manifest and store rule warnings.
 
 ```sh
-kiln storeart [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+kiln storeart [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
 ```
 
 | Flag | Default | Description |
@@ -790,7 +790,7 @@ kiln storeart [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Lay game frames, or a scene's cameras rendered by Kiln, out as App Store and Google Play screenshot sets: each frame under an auto-fitted caption, optionally in a plain device bezel, at the exact sizes of every iPhone, iPad, phone and tablet class, per locale, with a manifest and store count and size diagnostics.
 
 ```sh
-kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -887,7 +887,7 @@ kiln ibl [flags] [env.hdr|.exr]
 Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data; kiln bake makes lightmaps and a light-probe grid together.
 
 ```sh
-kiln probes [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln probes [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -962,7 +962,7 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 Merge duplicate GLB material slots, or assign parts another material; to join parts that share a material into fewer draw calls use kiln glbopt, and to bake different materials into one use kiln swatch for flat colors or kiln atlas for textures.
 
 ```sh
-kiln matops [flags] merge|assign <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln matops [flags] merge|assign <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -979,7 +979,7 @@ kiln matops [flags] merge|assign <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.da
 List the parts of a model and keep or drop them by part name, material, index or triangle count; kiln split separates a model into its parts, kiln merge joins models.
 
 ```sh
-kiln parts [flags] list|filter <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln parts [flags] list|filter <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -988,7 +988,7 @@ kiln parts [flags] list|filter <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep globs` |  | filter: comma-separated globs of part names or material names, or part numbers as kiln parts list prints them, to keep (such as "Head\*,Torso\*" or "0,2") |
 | `-min-tris N` |  | filter: drop the parts with fewer than N triangles |
-| `-o file` |  | filter: output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-filtered.glb) |
+| `-o file` |  | filter: output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-filtered.glb) |
 | `-one-mesh` |  | filter: write the kept parts as the primitives of one static mesh, their transforms baked in; without -keep, -drop and -min-tris it takes every part |
 | `-sort order` | `none` | filter: order of the primitives of -one-mesh: none, draw-order (opaque, then masked, then blended, each by triangle count from most to least), tris-desc or material (by name) |
 
@@ -997,7 +997,7 @@ kiln parts [flags] list|filter <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|
 Combine multiple GLB materials into a single packed PBR texture atlas and merge static parts into one draw call; a model whose textures repeat across it needs -mode rebake; for materials that are flat colors alone, kiln swatch writes a much smaller palette.
 
 ```sh
-kiln atlas [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln atlas [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1103,7 +1103,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-bevel-samples N` | `64` | fixed-pattern bevel rays per texel N (8..256; needs -bevel-radius) |
 | `-bevel-sharp-angle degrees` |  | bevel only edges whose faces meet at more than this many degrees (0 rounds every edge; needs -bevel-radius) |
 | `-bit-depth N` | `8` | standalone map PNG bit depth N (8 or 16; 16 writes 16-bit PNGs to -maps-dir) |
-| `-cage file` |  | optional custom cage mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) with matching -low topology for skew-free ray projection |
+| `-cage file` |  | optional custom cage mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) with matching -low topology for skew-free ray projection |
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
@@ -1114,7 +1114,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lod-layout layout` | `auto` | layout of a .glb -lods chain: msft lists each node's coarser levels as MSFT\_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a \<node>\_LOD\<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft |
 | `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as \<node>\_LOD\<n> nodes (see -lod-layout) that share the baked atlas, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds |
-| `-low file` |  | explicit low-poly target mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
+| `-low file` |  | explicit low-poly target mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
 | `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
 | `-margin pixels` | `4` | UV island dilation bleed radius in pixels (0..64) |
@@ -1149,10 +1149,10 @@ kiln cage [flags] <low-poly-file>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-high file` |  | optional high-poly mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
+| `-high file` |  | optional high-poly mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-offset metres` |  | cap every vertex's extrusion distance at metres after auto-fitting and smoothing (0 leaves it unlimited) |
-| `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cage.glb) |
+| `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-cage.glb) |
 | `-offset metres` |  | base outward extrusion distance along averaged smooth normals in metres (0 defaults to 2% of diagonal without -high, or local auto-fit with -high) |
 | `-padding metres` | `0.005` | extra outward safety margin in metres added when auto-fitting to -high |
 | `-relative` |  | read -offset as a fraction of the low-poly bounding-box diagonal instead of metres |
@@ -1163,7 +1163,7 @@ kiln cage [flags] <low-poly-file>
 Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex, per-piece or per-bone PNG/EXR textures, a static rest-pose GLB with lookup UVs or skin weights, and shader metadata JSON with the decoding math).
 
 ```sh
-kiln vat [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln vat [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1338,10 +1338,10 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache, 3MF .3mf, Blender .blend, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC\_springBone setup that kiln vrm writes back.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdc/.usdz, Collada .dae, Alembic .abc cache, 3MF .3mf, Blender .blend, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC\_springBone setup that kiln vrm writes back.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -1384,10 +1384,10 @@ kiln osm [flags] <map.osm|map.json>
 
 ## kiln convert
 
-Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins, morph targets and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a 3MF .3mf package with its build items, components and base materials, a Blender .blend file with its objects, meshes, Principled BSDF materials and packed images, armatures and shape keys, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC\_springBone, reporting what each leaves out, or any other model kiln import reads.
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda, .usdc or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins, morph targets and node animations, an Ogawa Alembic .abc cache with its Xforms and PolyMeshes, moving points becoming one morph target per sample keyed by a clip, a 3MF .3mf package with its build items, components and base materials, a Blender .blend file with its objects, meshes, Principled BSDF materials and packed images, armatures and shape keys, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, a VRM 0.x or 1.0 .vrm avatar turned to face +Z with its bones named for their roles, its expressions baked into morph targets named for them and its springs as VRMC\_springBone, reporting what each leaves out, or any other model kiln import reads.
 
 ```sh
-kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>
+kiln convert [flags] <model.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|.gltf|.obj|.stl|.glb>
 ```
 
 | Flag | Default | Description |
@@ -1409,7 +1409,7 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing, or as Blender's octree remesh does.
 
 ```sh
-kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1419,12 +1419,12 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-tris cap` | `50000` | -mode isotropic: triangle cap while splitting edges (100-250000) |
 | `-mode mode` | `voxel` | remesh mode: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges; blocks, smooth and sharp rebuild it of quads on an octree as Blender's Remesh modifier does in those modes, with Z up, blocks as cubes, smooth at the mean of where the surface crosses each cell and sharp keeping edges and corners |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-remeshed.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-remeshed.glb) |
 | `-octree-depth depth` | `4` | -mode blocks, smooth or sharp: octree depth, 2^depth cells along each axis (1-24) |
 | `-octree-scale fraction` | `0.9` | -mode blocks, smooth or sharp: the input's largest extent over the octree's fraction (above 0, at most 0.99) |
 | `-pin-boundaries` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
-| `-quads` |  | write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv |
+| `-quads` |  | write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda, .usdc or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv |
 | `-recalc-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
 | `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
 | `-remove-disconnected fraction` |  | -mode blocks, smooth or sharp: drop each piece whose face count plus one is below this fraction of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default) |
@@ -1441,7 +1441,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Bake a mesh into a 3D signed distance field volume texture for VFX collision, distance-field AO and raymarching.
 
 ```sh
-kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1458,7 +1458,7 @@ kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
 
 ```sh
-kiln optimize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln optimize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1469,7 +1469,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fetch` | `true` | reorder vertices by first use for sequential vertex-fetch reads |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-optimized.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-optimized.glb) |
 | `-overdraw factor` |  | after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to factor (1-3, typically 1.05; 0 disables) |
 | `-tune-cache` |  | order triangles for a cache of -cache-size entries (8-64) rather than Forsyth's standard 32 |
 
@@ -1478,7 +1478,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds; to ship the levels with a collider, an icon and a manifest, use kiln lodpack, and to decimate one .glb of every level across UV seams or with protected regions, kiln mesh -lods.
 
 ```sh
-kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1523,7 +1523,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Partition a level into 2D (XZ) or 3D (XYZ) spatial grid chunks with Forsyth vertex-cache optimization and a chunks.json streaming manifest, or with -engine nsgo into an NSGo Game level streamed by World Partition cells.
 
 ```sh
-kiln partition [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln partition [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1542,7 +1542,7 @@ kiln partition [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model and write them into a copy of it; kiln hull writes colliders without the model, and kiln navcollide makes one collision mesh of a whole level.
 
 ```sh
-kiln collision [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln collision [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1563,7 +1563,7 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation.
 
 ```sh
-kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1596,7 +1596,7 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Merge a level's static geometry into one simplified collision trimesh for physics and navmesh baking; for one model's colliders use kiln collision, and for the walkable mesh itself kiln navmesh.
 
 ```sh
-kiln navcollide [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln navcollide [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -1618,7 +1618,7 @@ kiln navcollide [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.
 Seal a level's playable area with invisible blocking volumes where a player walks or jumps off it, place a kill-Z plane under the lowest floor and report walkable regions a player falls into but cannot leave.
 
 ```sh
-kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1648,7 +1648,7 @@ kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Place NSGo Game virtual cameras over a level as Cinemachine's per-room virtual cameras, confiners and trigger zones and Unreal's camera volumes do: split it into zones (zone objects, walkable regions or a grid), give each a vcam whose view fits the zone's walkable bounds, a confiner box keeping it there and a vcam\_trigger volume activating it with a blend, warn of zones the camera cannot fit, tied triggers and zones no trigger reaches, and walk a target through NSGo Game's vcam system.
 
 ```sh
-kiln vcams [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|.tmx|.tmj|.ldtk>
+kiln vcams [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|.tmx|.tmj|.ldtk>
 ```
 
 | Flag | Default | Description |
@@ -1782,7 +1782,7 @@ kiln rtsmap [flags] <level.glb|.gltf|.obj|.stl|scene.yaml>
 Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config.
 
 ```sh
-kiln vehiclerig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln vehiclerig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -1801,22 +1801,22 @@ kiln vehiclerig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Run a Blender-style ordered YAML modifier stack, with boolean, bevel, remesh, wireframe, Catmull-Clark, scatter and UV warp steps and vertex-group or captured-attribute masks, and export to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD.
 
 ```sh
-kiln stack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln stack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-stacked.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-stacked.glb) |
 | `-stack file` |  | modifier stack YAML file (\*.modifiers.yaml) defining vertexGroups and ordered modifiers |
 
 ## kiln pivot
 
-Move, rotate, scale or mirror a model and set its origin, size in metres, units and axes, baking it into the vertices, node transforms included unless -keep-nodes is set, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips.
+Move, rotate, scale or mirror a model and set its origin, size in metres, units and axes, baking it into the vertices, node transforms included unless -keep-nodes is set, except in a skinned or animated model written as .glb, .fbx, .dae, .usda, .usdc or .usdz, which keeps its nodes, bones and clips.
 
 ```sh
-kiln pivot [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln pivot [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1831,7 +1831,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-fit-size metres` |  | scale uniformly so the -fit-axis extent equals target metres (> 0); cannot be combined with -fit-height |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-nodes` |  | keep each node's own position, rotation and scale and change only the vertices, instead of baking the node transforms into them |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-pivot.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-pivot.glb) |
 | `-offset x,y,z` |  | explicit translation x,y,z applied after -origin |
 | `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor |
 | `-origin-y level` |  | replace the height of the -origin point with the level bottom, center or top of the bounds, or keep to leave Y where it is |
@@ -1839,7 +1839,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
 | `-scale factor` | `1` | uniform factor or sx,sy,sz for each axis, applied before the rotation, a negative factor mirroring; cannot be combined with a -fit flag, which sets the scale |
 | `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals; kiln meshquantize -grid also picks the axes and rounding, sets texel steps and keeps rigs |
-| `-stretch` |  | scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz |
+| `-stretch` |  | scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda, .usdc or .usdz |
 | `-units preset` | `none` | unit conversion preset, one of none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
 
 ## kiln transfer
@@ -1847,19 +1847,19 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh onto a target mesh.
 
 ```sh
-kiln transfer [flags] <target.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln transfer [flags] <target.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-from file` |  | source mesh or scene file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source |
+| `-from file` |  | source mesh or scene file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mapping mapping` | `nearest-face-interpolated` | vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal); with -attrs normals alone only nearest and nearest-face-interpolated |
 | `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices' |
 | `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-transferred.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-transferred.glb) |
 | `-smooth passes` |  | skin weight smoothing passes over the target's topology |
 
 ## kiln garment
@@ -1888,7 +1888,7 @@ kiln garment [flags] <file.pattern.yaml>
 Bake geometric fields (AO, curvature, dirt in the crevices, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending.
 
 ```sh
-kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1916,7 +1916,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-levels min,max` |  | remap contrast range as min,max (for example 0.2,0.8) |
 | `-mix factor` | `1` | blend factor in \[0, 1\] from the existing COLOR\_0 (white where there is none) at 0 to the -blend result at 1 |
 | `-normalize` | `true` | dirty: stretch the mask to the model's own darkest and lightest vertex instead of the dirt and clean angles |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-vcolor.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-vcolor.glb) |
 | `-png png` |  | dirty: also bake the mask through UV0 into this grayscale png |
 | `-r field` |  | field to pack into the red channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-ramp #rrggbb,#rrggbb` |  | two #rrggbb,#rrggbb colours to tint a grey -bake field with, the first at 0 and the second at 1, after -invert |
@@ -1931,7 +1931,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Cut chipped and worn edges into a game prop's geometry: seeded stone chunks, wood splinters or metal nicks and dents along its convex edges, watertight, with UVs, a damage mask attribute and a triangle budget.
 
 ```sh
-kiln chip [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln chip [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -1947,7 +1947,7 @@ kiln chip [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.ble
 | `-mask-attr name` | `_DAMAGE` | FLOAT vertex attribute name written 1 on chip faces and 0 elsewhere, for dirt in the chips |
 | `-max-tris budget` |  | triangle budget of the result, met by dropping the lowest-priority chips (0 for none) |
 | `-noise-freq frequency` |  | spatial frequency in cycles per metre of the noise that clusters chips along the edges (default 3 over the bounds' diagonal) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-chip.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-chip.glb) |
 | `-preset preset` | `stone` | damage preset: stone (angular chunks), wood (splinters along the grain) or metal (bevelled nicks and dents) |
 | `-protect faces` | `bottom` | comma-separated faces chips stay off so props still sit flat: bottom, top, +x, -x, +y, -y, +z, -z (faces within 30 degrees of the axis), material:name, or none |
 | `-roughness share` | `0.5` | how irregular each chip's outline is, a share in \[0, 1\] |
@@ -1977,7 +1977,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map size` | `auto` | bake the surface detail the mesh does not hold, the 'layer: normal' detail layers and any finer than the grid, into a tangent-space normal map of size texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb, .fbx, .dae or USD sculpt with a normal detail layer or a material with a surface or coats), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>.glb) |
 | `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb or USD sculpt that sets curvatureRoughness or has a material with a surface or coats), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
@@ -1997,7 +1997,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape, bake a pose library into the ARKit or viseme set and store morph deltas as sparse, optionally quantized, accessors.
 
 ```sh
-kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -2032,7 +2032,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-quantize type` | `float` | compress: smallest type deltas may take: float, int16 or int8 (KHR\_mesh\_quantization normalized integers, used where their rounding stays within the tolerance) |
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
 | `-scale factor` | `1` | normalize: multiply morph target deltas by factor; join: multiply the joined shapes' deltas |
-| `-sculpt file` |  | corrective: sculpted target mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) in posed world space |
+| `-sculpt file` |  | corrective: sculpted target mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) in posed world space |
 | `-set set` | `arkit` | check, from-poses: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes), which kiln mesh -add-shapes generates; check also takes none, to audit only the deltas |
 | `-shapes names` |  | transfer: comma-separated source morph target names (default all) |
 | `-source file` |  | transfer: source mesh file whose morph targets are carried onto the model across topologies |
@@ -2043,7 +2043,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-t seconds` |  | corrective, from-pose: pose time in seconds on -clip or -anim (corrective: excludes -frame) |
 | `-target name` |  | split, mirror: source morph target name; blend: morph target to change; normalize: optional comma-separated target names (empty affects all) |
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
-| `-to models` |  | propagate: comma-separated outfit models (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
+| `-to models` |  | propagate: comma-separated outfit models (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
 | `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
 
@@ -2052,7 +2052,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 Generate a small set of facial expression or prop and vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin; for the full ARKit or viseme set, use kiln mesh -add-shapes, and to edit existing targets, kiln shape.
 
 ```sh
-kiln morph [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln morph [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -2095,12 +2095,12 @@ kiln cad [flags] <file.cad.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>.glb) |
 | `-palette-atlas` |  | pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size N\|WxH` | `480x480` | preview PNG size N\|WxH (used with -preview) |
-| `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda and .usdz output always has them |
+| `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda, .usdc and .usdz output always has them |
 | `-uv-size texels` | `1024` | scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv |
 | `-vertex-ao strength` |  | bake ambient occlusion into linear COLOR\_0 on a palette atlas, with strength from 0 (off) to 1 |
 
@@ -2118,7 +2118,7 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>.glb) |
+| `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>.glb) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio PBR preview PNG file |
 | `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
@@ -2161,7 +2161,7 @@ kiln scatter [flags] <surface>
 | `-engine engine` |  | write the layers for an engine instead of baking them: nsgo writes -o \<name>.placement.yaml, an NSGo Game procedural placement the game re-runs per streamed cell, beside a prototype .glb per instance and the surface baked to a terrain |
 | `-heightmap-res samples` | `257` | with -engine nsgo, heightmap samples along the longer side of the surface |
 | `-include-surface` |  | include the base surface mesh in the exported .glb |
-| `-instance file` |  | instance mesh files (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
+| `-instance file` |  | instance mesh files (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-height metres` |  | maximum surface Y elevation in metres |
 | `-max-slope degrees` | `90` | maximum surface slope from +Y in degrees (0-180) |
@@ -2192,12 +2192,12 @@ kiln settle [flags]
 | `-count N` | `16` | number N of rigid-body prop instances to drop |
 | `-drop-height metres` | `2` | initial drop clearance in metres above the ground surface |
 | `-friction coefficient` | `0.6` | Coulomb friction coefficient (>= 0) |
-| `-ground file` |  | optional ground/terrain file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml); defaults to a flat Y=0 floor |
+| `-ground file` |  | optional ground/terrain file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml); defaults to a flat Y=0 floor |
 | `-include-ground` |  | include the ground mesh in the exported .glb |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required unless -points-only) |
 | `-points-only` |  | simulate and report settled transforms without exporting a .glb |
-| `-prop file` |  | prop mesh files (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
+| `-prop file` |  | prop mesh files (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
 | `-random-rot` | `true` | randomize initial 3D orientation of each spawned prop |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.7,1.3) |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -2227,7 +2227,7 @@ kiln curve [flags] [curve.yaml]
 | `-deform-offset offset` |  | starting arc-length offset in metres along the curve (with -deform) |
 | `-double-sided` |  | mark the material double-sided (defaults to true for -profile ribbon) |
 | `-endpoint` |  | clamp an open NURBS curve to reach its first and last control points (with -spline nurbs) |
-| `-from-mesh model` |  | sweep the profile along chains of edges of a model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given |
+| `-from-mesh model` |  | sweep the profile along chains of edges of a model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given |
 | `-from-mesh-angle degrees` | `30` | crease angle in degrees for -from-mesh-edges sharp |
 | `-from-mesh-edges mode` | `boundary` | edges to chain with -from-mesh, by mode: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle) |
 | `-height metres` | `0.1` | cross-section height in metres for -profile rect, or instead of the size of -profile curb and the like |
@@ -2581,7 +2581,7 @@ kiln vectorfield [flags]
 | `-format outputs` | `fga,vf,slices-png` | comma-separated outputs: fga, vf, slices-png, raw-half, raw-float, nsgo |
 | `-from-smokesim directory` |  | bake the velocity of a kiln smokesim -volume directory (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mesh file` |  | obstacle file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside |
+| `-mesh file` |  | obstacle file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside |
 | `-normalize` |  | scale the field so its largest speed is -strength |
 | `-o directory` |  | output directory (default out/vectorfield, or out/\<mesh>-vectorfield) |
 | `-octaves octaves` | `3` | curl noise octaves (1-8), each half the size and speed of the last |
@@ -2697,7 +2697,7 @@ kiln cardfit [flags] <sheet.png|cards.glb|.gltf>
 Write a dimensioned SVG or PNG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall, step and hole pitch dimensions, callouts of bores, counterbores, countersinks, bosses and radii, and a title block.
 
 ```sh
-kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -2713,7 +2713,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 
 ## kiln export
 
-Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
+Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
 
 ```sh
 kiln export [flags] <scene.yaml|model>
@@ -2721,16 +2721,16 @@ kiln export [flags] <scene.yaml|model>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
+| `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda, .usdc or .usdz writes the one -clip names), or single clip posed via -t/-frame |
 | `-bbmodel` |  | with a .geo.json output, also write \<stem>.bbmodel, a Blockbench project in its Bedrock entity format with the texture and animations embedded |
 | `-box-uv` |  | with a .geo.json output, lay cubes out in Bedrock's box UV, the skin layout, instead of per-face UVs, which leave out faces other cubes cover |
-| `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
+| `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda, .usdc or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
 | `-cell-budget size` |  | -partition: warn of a cell whose models need more than this estimated GPU size, such as 48MiB |
-| `-clip name` |  | name or 0-based index of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several) |
+| `-clip name` |  | name or 0-based index of the clip, from -anim or the models, that a .usda, .usdc or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several) |
 | `-cube-size units` | `1` | with a .geo.json output, the edge in Bedrock units (1/16 block) of the cubes a surface that is not an axis-aligned box is approximated with, voxelized in its bone and merged greedily into larger boxes (0.0625-64) |
 | `-data-layers rules` |  | -level nsgo: comma-separated rules layer=matcher:value\[:state\] putting level objects, with their children, into NSGo Game data layers that a game unloads, loads or activates at run time: the matcher group:\<group>, id:\<object ID glob> or layer:\<scene layer>, the state unloaded, loaded, active (the default) or editor (editor-only), as in night=group:night,destroyed=id:ruin\_\*:unloaded |
 | `-decompose` |  | with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error |
-| `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
+| `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda, .usdc or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
 | `-events-curves files` |  | -events-sidecar: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
 | `-events-sidecar unity` |  | also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -engine does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
@@ -2749,9 +2749,9 @@ kiln export [flags] <scene.yaml|model>
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (1-16384), renormalising normal maps (0 keeps sizes) |
 | `-meshopt` |  | compress a .glb's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, except a buffer it would not shrink: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter; the file lists the extension as required unless it has no compressed buffer |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
-| `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's \<stem>.animation.json, drop leaves them out |
+| `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda, .usdc or .usdz, or each into a .geo.json's \<stem>.animation.json, drop leaves them out |
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -usd-material materialx or both: openpbr or standard\_surface |
-| `-o file` |  | output file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz, .abc, .map or .geo.json (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities; a .geo.json is a Minecraft Bedrock entity geometry of a scene or a model file (.glb, .gltf, .fbx, .obj, ...): a bone per node, axis-aligned boxes as cubes and other surfaces as voxel cubes or poly meshes, X mirrored, with \<stem>.png and the model's clips as \<stem>.animation.json beside it |
+| `-o file` |  | output file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc, .usdz, .abc, .map or .geo.json (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities; a .geo.json is a Minecraft Bedrock entity geometry of a scene or a model file (.glb, .gltf, .fbx, .obj, ...): a bone per node, axis-aligned boxes as cubes and other surfaces as voxel cubes or poly meshes, X mirrored, with \<stem>.png and the model's clips as \<stem>.animation.json beside it |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-out-dir directory` |  | -level: output directory (default out/\<scene name>-level) |
 | `-partition spec` |  | -level nsgo: stream the level as NSGo Game World Partition cells: spec \<cellSize>\[,load=N\]\[,unload=N\]\[,far=\<size>\|0\]\[,farload=N\]\[,farunload=N\]\[,max=N\]\[,always=group:\<g>\|id:\<glob>\|layer:\<layer>\]\[,source=\<x>:\<z>\] writes the scene's partition block on the XZ plane with a coarse far grid (four cells by default, 0 for none) for kiln hlod proxies and objects larger than a cell, pins each top-level object to a grid or alwaysLoaded (always= matches, directional lights, objects placed nowhere and objects larger than every cell), reports each cell's objects and estimated GPU memory, and draws \<name>.partition.png around source= or the level's middle |
@@ -2769,16 +2769,16 @@ kiln export [flags] <scene.yaml|model>
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<scene name>) |
 | `-unitypackage file` |  | -level unity: also pack the prototypes, their import settings and the Unity level into this .unitypackage file, each asset with a .meta, for Assets > Import Package |
 | `-up axis` |  | up axis of an .stl, .obj or .ply output: y or z (default z for .stl, as slicers expect, and y for .obj and .ply) |
-| `-usd-layers parts` |  | comma-separated parts of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way |
-| `-usd-material mode` | `preview` | mode of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX |
-| `-usd-variants` |  | write the KHR\_materials\_variants of the scene's .glb and .gltf models into a .usda or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, \<node>\_LOD\<n> nodes or MSFT\_lod alternates, as the lod variant set |
+| `-usd-layers parts` |  | comma-separated parts of a .usda, .usdc or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way |
+| `-usd-material mode` | `preview` | mode of a .usda, .usdc or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX |
+| `-usd-variants` |  | write the KHR\_materials\_variants of the scene's .glb and .gltf models into a .usda, .usdc or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, \<node>\_LOD\<n> nodes or MSFT\_lod alternates, as the lod variant set |
 
 ## kiln retarget
 
 Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map.
 
 ```sh
-kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <rig.glb> -o <out.glb>
+kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdc|.usdz|.dae|.bvh> -to <rig.glb> -o <out.glb>
 ```
 
 | Flag | Default | Description |
@@ -2786,7 +2786,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 | `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -pair-map file |
 | `-clip names` |  | comma-separated source clip names or 0-based indices (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
-| `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
+| `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdc, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file of the profile -map names; auto guesses it for that profile, else the humanoid |
 | `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
 | `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |
@@ -2941,7 +2941,7 @@ kiln clothsim [flags] [input]
 | `-animate` |  | bake frames as morph-target keyframe animation with a glTF weights channel |
 | `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps |
 | `-clip name` |  | -body: embedded clip name or 0-based index to play (the only clip when omitted; required when the body has several) |
-| `-collide file` |  | optional collision obstacle mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) |
+| `-collide file` |  | optional collision obstacle mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
 | `-device device` |  | device the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 0.25% of the sheet's size on average; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback) |
@@ -2990,7 +2990,7 @@ kiln clothsim [flags] [input]
 Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it; for a skinned humanoid to start from use kiln init -template skinned.
 
 ```sh
-kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -3034,7 +3034,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.ble
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
 | `-smooth-weights iterations` |  | run iterations passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0 |
 | `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis |
-| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
+| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf, .fbx, .usda, .usdc, .usdz, .dae or .blend) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom, isometric, dimetric (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
@@ -3104,7 +3104,7 @@ kiln grip [flags] <rig.glb>
 Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose; a VRM avatar carries no animation clips, so keep those in the .glb. kiln render and kiln views draw the .vrm.
 
 ```sh
-kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -3127,7 +3127,7 @@ kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Check a model against Roblox's avatar, accessory and layered clothing specifications or VRChat's avatar rules and Performance Ranks, and with -fix write an export with what can be fixed safely fixed: R15 joints and attachments, studs, viseme names, T-pose, merged materials and smaller textures.
 
 ```sh
-kiln ugc [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln ugc [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3170,7 +3170,7 @@ kiln viewmodel [flags] [<model.glb>]
 Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap); to only transform, copy or swap existing UVs, use kiln uvfix.
 
 ```sh
-kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -3237,7 +3237,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, hotspot face islands onto the trim-sheet rects that best fit their aspect and texel density, and render labeled trim-sheet layout guides.
 
 ```sh
-kiln trim [flags] map|hotspot <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>
+kiln trim [flags] map|hotspot <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3296,7 +3296,7 @@ kiln reference [flags] <image.png | image.jpg | file.reference.yaml>
 Compare a model's silhouettes with reference images, orthographic at the reference's own scale or through its solved perspective camera: IoU, extents and over/under regions attributed to parts.
 
 ```sh
-kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [file.reference.yaml]
+kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [file.reference.yaml]
 ```
 
 | Flag | Default | Description |
@@ -3346,7 +3346,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 Check a cast's silhouette readability, as Team Fortress 2 and Overwatch art reviews do: render each character's silhouette from a gameplay view at the same on-screen height on the CPU, align them by the feet, and fail pairs whose silhouette IoU or radial outline distance makes them too alike, and with -backdrop figures whose value contrast against the background is too low, with a contact sheet of the silhouettes and their similarity matrix and JUnit or SARIF reports for CI.
 
 ```sh
-kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|.sculpt.yaml|.cad.yaml|.assembly.yaml|.scene.yaml>...
+kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|.sculpt.yaml|.cad.yaml|.assembly.yaml|.scene.yaml>...
 ```
 
 | Flag | Default | Description |
@@ -3367,7 +3367,7 @@ kiln lineup [flags] <character.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
 
 ```sh
-kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -3426,7 +3426,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | file.animgraph.yaml | directory>...
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | file.animgraph.yaml | directory>...
 ```
 
 | Flag | Default | Description |
@@ -3642,7 +3642,7 @@ No flags.
 Bake octahedral impostor atlases (albedo, normal, depth and JSON) or cross-card far-LOD billboard GLB meshes.
 
 ```sh
-kiln billboard [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+kiln billboard [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3716,7 +3716,7 @@ kiln interact [flags] <prop.glb>
 Batch repeated scene prototypes or points scattered on a flat area into GPU instanced draw batches, binary instance buffers, and EXT\_mesh\_gpu\_instancing GLB; to scatter over a surface use kiln scatter.
 
 ```sh
-kiln instancer [flags] [scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm]
+kiln instancer [flags] [scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm]
 ```
 
 | Flag | Default | Description |
@@ -3733,7 +3733,7 @@ kiln instancer [flags] [scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.d
 | `-min-dist metres` |  | Poisson-disk minimum spacing in metres between procedural instances |
 | `-o .json` |  | output manifest .json file (excludes -out-dir) |
 | `-out-dir directory` |  | output directory for instances.json and optional instances.bin (default out/\<name>-instances) |
-| `-prototype file` |  | prototype mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml, \*.sculpt.yaml) for procedural scatter instancing |
+| `-prototype file` |  | prototype mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml, \*.sculpt.yaml) for procedural scatter instancing |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.8,1.3) |
 | `-seed seed` | `1` | deterministic PRNG seed for procedural scatter instancing |
 | `-yaw-random` |  | apply random yaw rotation (0-360 deg) around +Y to procedural instances |
@@ -3743,7 +3743,7 @@ kiln instancer [flags] [scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.d
 Bake foliage wind vertex colors (COLOR\_0), leaf island pivots (TEXCOORD\_1) and spherical canopy normals.
 
 ```sh
-kiln foliage [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln foliage [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3753,7 +3753,7 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-blend factor` | `0.75` | blend weight factor (0-1) for -spherical-normals |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-foliage.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-foliage.glb) |
 | `-pivot-mode mode` | `xz` | TEXCOORD\_1 pivot encoding mode: xz (normalized local XZ) or height-radius |
 | `-pivot-painter` |  | write Pivot Painter 2 textures (\<out>-pivot-pos.exr, \<out>-xvector.exr) for the trunk/branch/leaf hierarchy and each vertex's element texel in TEXCOORD\_1; .glb only |
 | `-seed seed` |  | deterministic seed for per-island phase offsets in COLOR\_0.B |
@@ -3765,7 +3765,7 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Generate combat hurtbox/hitbox capsule, sphere and OBB volumes for characters, weapons and props.
 
 ```sh
-kiln hitbox [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln hitbox [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3781,7 +3781,7 @@ kiln hitbox [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Bake an orthographic top-down game minimap, elevation contour map, walkable mask and world-to-pixel HUD metadata.
 
 ```sh
-kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3804,7 +3804,7 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Draw playtest heatmaps of death, idle or pickup events from a CSV or JSON Lines log over a level's minimap, with per-type layers, session paths and a JSON list of the hotspots.
 
 ```sh
-kiln heatmap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|minimap.png>
+kiln heatmap [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|minimap.png>
 ```
 
 | Flag | Default | Description |
@@ -3871,7 +3871,7 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 | `-engine engines` |  | write import files for the engines unreal, unity, godot, nsgo (comma-separated) |
 | `-explode-preview metres` |  | optional outward exploded-view spacing in metres (>= 0) for inspection |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-format format` | `glb` | mesh format of the intact and fractured files, which the manifest names: glb, obj, stl, ply, 3mf, step, fbx, dae, usda or usdz; the -engine files stay .glb |
+| `-format format` | `glb` | mesh format of the intact and fractured files, which the manifest names: glb, obj, stl, ply, 3mf, step, fbx, dae, usda, usdc or usdz; the -engine files stay .glb |
 | `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster finer shards and orient explosion directions |
 | `-inner-color #rrggbb` |  | optional sRGB hex #rrggbb color for interior cut faces (defaults to material preset) |
 | `-inner-roughness float` |  | optional PBR roughness in \[0, 1\] for interior cut faces (defaults to material preset) |
@@ -3891,7 +3891,7 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars.
 
 ```sh
-kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -3949,7 +3949,7 @@ kiln crowd [flags] <model.glb>
 Bake direct directional sun shadows and hemisphere sky/ground AO lightmap textures onto UV2.
 
 ```sh
-kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -3985,7 +3985,7 @@ kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Split an indoor level into rooms and doorway portals with a visibility (PVS) matrix, and optionally one occlusion proxy mesh of the level; for an occluder per large object use kiln occluder.
 
 ```sh
-kiln portal [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln portal [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4005,7 +4005,7 @@ kiln portal [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Fit a conservative occluder inside each large object: an inscribed box, a clipped inner hull or a voxel mesh; for visibility between indoor rooms use kiln portal.
 
 ```sh
-kiln occluder [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln occluder [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4024,7 +4024,7 @@ kiln occluder [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Derive engine cloth masks (MaxDistance from anchor joints, backstop against a body) as vertex attributes, with a Unity and Unreal sidecar, for runtime cloth simulated on the garment's own mesh; for a dense garment use kiln clothproxy, which adds a low-poly simulation mesh with these masks.
 
 ```sh
-kiln clothmask [flags] <garment.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln clothmask [flags] <garment.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4113,7 +4113,7 @@ kiln emitter [flags]
 Detect humanoid skeleton naming conventions, rename rigs across engines (Mixamo, Unreal, Unity, Rigify, VRM) and build source-to-target retarget maps.
 
 ```sh
-kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -4124,7 +4124,7 @@ kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | `-map-out file` |  | write the model's humanoid roles as an NSGo Game bone map file (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's |
 | `-o file` |  | output file (.glb) for -to rename (default \<stem>.\<convention>.glb) |
 | `-pair-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
-| `-target file` |  | target rigged model file (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
+| `-target file` |  | target rigged model file (.glb, .gltf, .fbx, .usda, .usdc, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
 | `-to convention` |  | rename mapped skeleton joints to target engine convention: mixamo, unreal, unity, rigify or vrm |
 
 ## kiln lighting
@@ -4132,7 +4132,7 @@ kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Build a calibrated studio light rig and exposure report for a GLB asset or scene YAML.
 
 ```sh
-kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml]
+kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -4205,7 +4205,7 @@ kiln modular [flags]
 Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb; for a character start with kiln rig, whose joints kiln retarget and gltfClip know.
 
 ```sh
-kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>
+kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdc|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -4216,7 +4216,7 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>
 | `-max-influences N` | `4` | maximum bone influences per vertex N (1-4) |
 | `-method method` | `heat` | skin-weight solver method: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone) |
 | `-o file` |  | output skinned .glb file (default out/\<name>-skinned.glb) |
-| `-rig file` |  | copy the skeleton hierarchy from an existing rigged .glb, .gltf, .usda, .usdz or .dae file and bind the input mesh to it |
+| `-rig file` |  | copy the skeleton hierarchy from an existing rigged .glb, .gltf, .usda, .usdc, .usdz or .dae file and bind the input mesh to it |
 | `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
 | `-smooth-iters N` | `6` | Laplacian mesh-graph heat-diffusion passes N (>= 0) |
 
@@ -4258,7 +4258,7 @@ kiln terraintile [flags]
 Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine as Kiln JSON or an NSGo Game animgraph, with an optional Mermaid state diagram.
 
 ```sh
-kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> ...]
+kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> ...]
 ```
 
 | Flag | Default | Description |
@@ -4278,7 +4278,7 @@ kiln animgraph [flags] [<clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.da
 Project 3D world-space decals directly onto a mesh's UV texture maps.
 
 ```sh
-kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4311,7 +4311,7 @@ kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON, a debug .glb or an NSGo Game scene.
 
 ```sh
-kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4333,7 +4333,7 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report, Godot, Unity and Unreal sidecars and an NSGo Game scene of grouped marker objects and trigger3d pickup and objective volumes.
 
 ```sh
-kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4368,7 +4368,7 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Package a game-engine asset shipping bundle with repaired LODs, physics collider, 2D icon and asset.json manifest; for the LOD chain alone, with far cards, skeleton and material LODs, use kiln lodgen, and for one .glb holding every level, kiln mesh -lods.
 
 ```sh
-kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4393,7 +4393,7 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML.
 
 ```sh
-kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml]
+kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -4462,7 +4462,7 @@ kiln physprop [flags] <model.glb>
 Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal, and NSGo Game sound zones in the level scene.
 
 ```sh
-kiln acoustics [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln acoustics [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -4496,7 +4496,7 @@ kiln acoustics [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.u
 Place a level's ambient sound emitters: a looping bed per acoustic room sized to the room, and point emitters on water, fire, lamps, machinery and foliage found by object name, material and surface type, held apart by a minimum spacing; it reports the placement, and -write-scene adds it to a scene file (a model is only reported on).
 
 ```sh
-kiln soundscape [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln soundscape [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -4515,7 +4515,7 @@ kiln soundscape [flags] <level.scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.
 Bake procedural lip-sync viseme morph-target and jaw animation from dialogue text, timed cues or a voice-over recording into a GLB.
 
 ```sh
-kiln lip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4550,7 +4550,7 @@ kiln lip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.ble
 Extract Recast/Unity/Unreal off-mesh AI traversal links (jump-gap, drop-down, vault, climb-up) with an optional debug arc .glb, and write them as NSGo Game nav\_link objects, Godot NavigationLink3D nodes, Unity NavMeshLinks or Unreal NavLinkProxies.
 
 ```sh
-kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4580,7 +4580,7 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
 
 ```sh
-kiln mirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln mirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4593,7 +4593,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-flip-v` |  | flip mirrored UV.v coordinate as 1 - v |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-mirrored.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-mirrored.glb) |
 | `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
 | `-recalc-normals` |  | recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam |
 | `-recalc-tangents` |  | recompute glTF tangents after mirroring |
@@ -4609,7 +4609,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Duplicate a mesh in linear, radial, grid or spiral arrays, or at the positions of a CSV or JSON file, with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes that share one mesh.
 
 ```sh
-kiln array [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln array [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4628,7 +4628,7 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge eps` |  | weld touching seam vertices between adjacent copies within eps metres (> 0, ignored with -separate-nodes) |
 | `-mode mode` | `linear` | array mode: linear, radial, grid or spiral |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-array.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-array.glb) |
 | `-offset dx,dy,dz` |  | constant translation step dx,dy,dz in metres for linear and grid modes |
 | `-offset-mode mode` | `independent` | linear mode: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset) |
 | `-radius metres` |  | radial distance in metres from -axis for radial and spiral modes |
@@ -4686,7 +4686,7 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals.
 
 ```sh
-kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4698,7 +4698,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flat-normals` |  | shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-beveled.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-beveled.glb) |
 | `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
 | `-profile shape` | `circle` | edge bevel cross-section shape: circle, superellipse\[:shape\] (Blender's Superellipse: shape 0-1, 0.25 a straight chamfer, 0.5 the default quarter ellipse, 1 a square corner, below 0.25 a concave cove) or custom:\<file> (u v points from (1, 0) on one face to (0, 1) on the other, the edge at (1, 1), as JSON or text lines) |
 | `-rim` | `true` | with -thickness, stitch open boundary loops with UV-mapped rim quads |
@@ -4714,7 +4714,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 Subdivide meshes with Loop, Catmull-Clark or Simple subdivision or poke every face around its centre, with crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
 
 ```sh
-kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4725,7 +4725,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-6) |
 | `-limit` | `true` | place the vertices of -scheme catmull on the limit surface, the one endless subdivision reaches, so the shape and size are the same at every level; false leaves them where the last level puts them, a little outside it |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-subdiv.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-subdiv.glb) |
 | `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
 | `-poke-offset metres` |  | move each centre -scheme poke adds along its face normal by metres (negative pushes it in) |
 | `-recalc-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
@@ -4737,7 +4737,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Capture sculpted detail from a high-poly target as multiresolution displacement layers over a Loop subdivision cage, rebuild any level from the cage and its layer, and bake or apply vector displacement maps.
 
 ```sh
-kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|.cad.yaml|.sculpt.yaml>
+kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml|.cad.yaml|.sculpt.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4750,9 +4750,9 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-level level` |  | the level to write to -o and -vdm, 0 being the cage (default the layer's finest; needed with -from-vdm) |
 | `-levels levels` | `3` | with -target, how many subdivision levels (1-6) to capture, each a round of Loop subdivision of the displaced level below, quadrupling the triangles |
 | `-max-ray-dist metres` |  | with -target, how far past each vertex its ray searches inward, in metres (0 picks it as -cage-offset does) |
-| `-o file` |  | output mesh file of -level ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-multires.glb) |
+| `-o file` |  | output mesh file of -level ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-multires.glb) |
 | `-save file` |  | with -target, write the layer to this file (default out/\<name>.multires.json) |
-| `-target file` |  | capture the layer from this high-poly file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm |
+| `-target file` |  | capture the layer from this high-poly file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm |
 | `-vdm file` |  | also bake -level as a vector displacement map file (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs, which must lie within 0 to 1 without overlapping: the offset from the cage subdivided -level times to the level's surface |
 | `-vdm-size size` | `1024` | with -vdm, the map's size in texels, a power of two from 64 |
 | `-vdm-space space` | `tangent` | with -vdm or -from-vdm, the space of the map's vectors: tangent (MikkTSpace tangent, bitangent and normal of the subdivided cage in R, G and B) or object (the part's own axes) |
@@ -4762,7 +4762,7 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Compress the animation clips of a .glb: drop keys within an error tolerance and collapse static tracks, after resampling with -fps; for a key on every frame use kiln animresample.
 
 ```sh
-kiln animcompress [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animcompress [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -4789,7 +4789,7 @@ kiln animcompress [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|
 Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals.
 
 ```sh
-kiln boolean [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <cutter>
+kiln boolean [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <cutter>
 ```
 
 | Flag | Default | Description |
@@ -4800,7 +4800,7 @@ kiln boolean [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<base>-\<op>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<base>-\<op>.glb) |
 | `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
 | `-op operation` | `difference` | boolean operation: difference (or subtract), union or intersect |
 | `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
@@ -4857,7 +4857,7 @@ kiln rigik [flags] <model.glb>
 Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures; to bake different materials into one draw call use kiln swatch for flat colors or kiln atlas for textures.
 
 ```sh
-kiln glbopt [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln glbopt [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4891,7 +4891,7 @@ kiln glbopt [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Convert a mesh into stylized flat-shaded low-poly game art with QEM decimation, facet jitter and baked per-face COLOR\_0 vertex colors.
 
 ```sh
-kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4903,7 +4903,7 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-gradient-top #RRGGBB` |  | optional #RRGGBB vertical gradient color at the top of the model |
 | `-jitter factor` |  | organic vertex perturbation factor scaled by local edge length (boundary and y=0 vertices stay pinned) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-lowpoly.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-lowpoly.glb) |
 | `-palette-tint #RRGGBB` |  | optional #RRGGBB palette tint multiplied into baked face colors |
 | `-ratio ratio` | `0.25` | triangle retention ratio in (0, 1\] when -target-tris is not set |
 | `-roughness roughness` | `0.85` | matte stylized PBR roughness in \[0, 1\] |
@@ -4915,7 +4915,7 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Convert a 3D mesh into greedy-meshed voxel art, a MagicaVoxel .vox or an NSGo Game voxel world with sampled colors, palette quantization and optional corner AO.
 
 ```sh
-kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4940,7 +4940,7 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Pack multi-tile UDIM UV layouts (1001..100N) by material or island area, audit UDIM integer boundary crossings, collapse a single tile or split multi-UDIM geometry into per-tile meshes.
 
 ```sh
-kiln udim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln udim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4961,7 +4961,7 @@ kiln udim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Scatter a multi-layer procedural ecosystem onto a terrain mesh (.scene.yaml + GPU manifest); to scatter your own meshes use kiln scatter.
 
 ```sh
-kiln ecosystem [flags] <terrain.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln ecosystem [flags] <terrain.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -4980,7 +4980,7 @@ kiln ecosystem [flags] <terrain.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer, or drape it onto a terrain heightmap.
 
 ```sh
-kiln shrinkwrap [flags] <source.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <target|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>
+kiln shrinkwrap [flags] <source.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <target|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>
 ```
 
 | Flag | Default | Description |
@@ -4994,7 +4994,7 @@ kiln shrinkwrap [flags] <source.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum snap or projection distance in metres (0 = unlimited) |
 | `-mode mode` | `nearest` | wrap mode: nearest, project, outside or inside |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<source>-shrinkwrap.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<source>-shrinkwrap.glb) |
 | `-offset metres` | `0.002` | surface standoff distance in metres along the target normal (positive = outward) |
 | `-preserve-height` |  | keep each vertex's height above the source's lowest point so 3D objects drape without flattening (-mode project along a fixed -axis, or a heightmap target) |
 | `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
@@ -5007,7 +5007,7 @@ kiln shrinkwrap [flags] <source.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Wrap a rigged template onto a scan, sculpt or generated mesh, as R3DS Wrap does: align it by landmark pairs or principal axes, fit it with non-rigid ICP from stiff to loose and project it onto the target, keeping the template's topology, UVs, skin weights, morph targets and skeleton, whose joints and inverse bind matrices are re-fitted to the new shape.
 
 ```sh
-kiln wrap [flags] <template.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <target>
+kiln wrap [flags] <template.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> <target>
 ```
 
 | Flag | Default | Description |
@@ -5031,7 +5031,7 @@ kiln wrap [flags] <template.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Convert mesh edges into 3D wireframe struts, trusses and cages.
 
 ```sh
-kiln wire [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln wire [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5045,7 +5045,7 @@ kiln wire [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` | `0.6` | wireframe material PBR metallic factor f in \[0, 1\] |
 | `-min-angle degrees` |  | optional crease angle filter in degrees (0-180): only turn edges sharper than this angle into struts |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wire.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-wire.glb) |
 | `-replace` | `true` | replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot |
 | `-roughness f` | `0.35` | wireframe material PBR roughness factor f in \[0, 1\] |
 | `-sides N` | `6` | cross-section side count N (3-32: 4 square beams, 6 hexagonal struts, 8 smooth pipes) |
@@ -5190,7 +5190,7 @@ kiln perf [flags] <scene.yaml|asset.glb|chunks.json>
 Audit game-engine rig/skinning integrity; kiln meshskinfix repairs the skin weights it finds broken.
 
 ```sh
-kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5208,7 +5208,7 @@ kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Thicken open or thin surface meshes into watertight 3D shells (Blender Solidify modifier).
 
 ```sh
-kiln solidify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln solidify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5218,7 +5218,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `simple` | Blender Solidify mode: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-solidify.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-solidify.glb) |
 | `-offset f` | `-1` | shell placement bias f in \[-1, 1\] (-1 extrudes inward, 0 centers equally, +1 extrudes outward) |
 | `-only-rim` |  | emit only the boundary rim strip (omits outer and inner shells) |
 | `-rim` | `true` | stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads |
@@ -5229,7 +5229,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams.
 
 ```sh
-kiln smooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln smooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5243,7 +5243,7 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-iterations iterations` | `5` | smoothing iterations (1-200) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted unless -weight uniform), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-smooth.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-smooth.glb) |
 | `-pin-boundaries` | `true` | lock open mesh boundary vertices so tile borders and hems stay exact |
 | `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after smoothing |
@@ -5254,7 +5254,7 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Displace mesh vertices with procedural 3D noise (fbm, ridged, voronoi, wave, cellular) or a PNG heightmap texture while keeping UV seams watertight.
 
 ```sh
-kiln displace [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln displace [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5269,7 +5269,7 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to displace; the others stay put |
 | `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
 | `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave, cellular or turbulence |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-displace.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-displace.glb) |
 | `-octaves count` | `4` | octave count for procedural 3D noise (1-16) |
 | `-pin-bottom` |  | keep the base on the ground: ramp displacement in over the lowest -pin-margin of the height and move no vertex below the lowest Y |
 | `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
@@ -5287,7 +5287,7 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Dissolve coplanar interior edges and collinear boundary vertices (Blender Planar Decimate).
 
 ```sh
-kiln planar [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln planar [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5297,7 +5297,7 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-delimit-uv` | `true` | preserve UV seams and non-linear UV boundaries across planar regions |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-planar.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-planar.glb) |
 | `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
 
 ## kiln dissolve
@@ -5305,7 +5305,7 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Dissolve listed edges, edge loops, vertex groups or vertices, merging the faces around them (Blender Dissolve Edges and Dissolve Vertices).
 
 ```sh
-kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5315,7 +5315,7 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-verts` |  | keep the vertices dissolving edges leaves between only two edges (Blender's Dissolve Vertices off) |
 | `-loops file` |  | dissolve the edge loop through each edge this file lists (same format as -edges), running straight on through every vertex where four quads meet |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-dissolved.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-dissolved.glb) |
 | `-verts file` |  | dissolve the vertices this file lists: per line a vertex index of a part ("i") or a position ("x y z"), or JSON \[i, \[x, y, z\]\] |
 | `-vgroup names` |  | comma-separated vertex group names whose inside edges (both ends weighted 0.5 or more) to dissolve: a joint, joint:\<name>, color:r\|g\|b\|a or a \_CUSTOM attribute |
 
@@ -5324,7 +5324,7 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt, and to put a weapon in an animated character's hand kiln socket -attach, which keeps its clips.
 
 ```sh
-kiln merge [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> [more...]
+kiln merge [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> [more...]
 ```
 
 | Flag | Default | Description |
@@ -5349,7 +5349,7 @@ kiln merge [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 List a model's PBR material slots, or change them with presets, calibrated library materials, parameters and textures.
 
 ```sh
-kiln matswap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln matswap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5385,7 +5385,7 @@ kiln matswap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Separate a model into GLB parts by loose shell, part, material, primitive or face set, or filter small shells out of it, keeping skins and clips.
 
 ```sh
-kiln split [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln split [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5397,7 +5397,7 @@ kiln split [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-largest-only` |  | keep only the part with the most triangles |
 | `-min-size metres` |  | leave out parts whose bounding-box diagonal is less than metres |
 | `-min-tris count` | `1` | leave out parts of fewer than count triangles |
-| `-o file` |  | write every kept part, where it is in the model, to this one mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, such as the model without its debris; without -out-dir, no other model is written |
+| `-o file` |  | write every kept part, where it is in the model, to this one mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz, such as the model without its debris; without -out-dir, no other model is written |
 | `-out-dir directory` |  | write each part to its own .glb in this directory, with a manifest.json (default out/\<name>-split without -o) |
 | `-prefix prefix` |  | filename prefix for emitted GLB parts (default input basename) |
 | `-recenter point` | `none` | point of its bounds each part in -out-dir has at the origin: none (it stays where it is in the model), bottom (bottom centre) or center; originalOffset records the move |
@@ -5408,7 +5408,7 @@ kiln split [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD\_1 (UV2) lightmap coordinates while keeping TEXCOORD\_0 untouched.
 
 ```sh
-kiln lightmapuv [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lightmapuv [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5426,7 +5426,7 @@ kiln lightmapuv [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Compute vertex normals: Blender-style face-weighted ones for hard-surface mid-poly shading, flat or smooth.
 
 ```sh
-kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5436,7 +5436,7 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-sharp` | `true` | split smooth normal fans across sharp edges exceeding -sharp-angle |
 | `-mode mode` | `face-area` | weighting mode: face-area, corner-angle or area-angle, or flat, which gives every face its own normal, or smooth, which averages the triangles around a point over every edge |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wnormals.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-wnormals.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after updating vertex normals |
 | `-sharp-angle degrees` | `60` | dihedral angle threshold in degrees (0-180) preserved as sharp when -keep-sharp is set |
 | `-threshold threshold` | `0.01` | relative weight threshold in \[0, 1\] below which two face weights are treated as equal |
@@ -5447,7 +5447,7 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Project or morph meshes toward a sphere, cylinder, or cuboid with Blender-style factor, radius, limit-radius, and axis controls.
 
 ```sh
-kiln cast [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln cast [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5463,7 +5463,7 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 | `-limit-axis axis` | `y` | axis of -limits: x, y or z |
 | `-limit-radius metres` |  | maximum distance from center in metres for vertices to be affected (0 = unlimited) |
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to cast; the others stay put |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cast.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-cast.glb) |
 | `-radius radius` |  | target shape radius or cuboid half-extent in metres (0 = auto mean vertex distance from center) |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
 | `-shape shape` | `sphere` | target cast shape: sphere, cylinder, or cuboid |
@@ -5473,7 +5473,7 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, steepened Gerstner ocean waves, or crossed waves) while keeping UV seams watertight.
 
 ```sh
-kiln wave [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln wave [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5491,7 +5491,7 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 | `-limit-axis axis` | `y` | axis of -limits: x, y or z |
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to move; the others stay put |
 | `-mode mode` | `radial` | wave propagation mode: radial, linear, gerstner or crossed (two linear waves at right angles) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wave.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-wave.glb) |
 | `-origin x,y,z` |  | optional wave source x,y,z in metres (default mesh bounding-box center) |
 | `-phase radians` |  | phase offset in radians for stepping wave frames |
 | `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
@@ -5504,7 +5504,7 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Project distortion-free world-scale triplanar (Blender Cube/Box) UVs onto a mesh.
 
 ```sh
-kiln triplanar [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln triplanar [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5515,7 +5515,7 @@ kiln triplanar [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-keep-aspect` | `true` | preserve the aspect ratio with -normalize (false fills \[0, 1\] on each axis) |
 | `-local` |  | project each mesh in its own space instead of world space, ignoring its node's transform |
 | `-normalize` |  | remap projected UVs into \[0, 1\] while preserving aspect ratio |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-triplanar.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-triplanar.glb) |
 | `-offset u,v` | `0,0` | UV offset as u,v |
 | `-outward` |  | lay out each face's UVs as seen from outside it, so the X and Y faces do not mirror their texture as Blender's Cube Projection does |
 | `-recalc-tangents` | `true` | regenerate glTF tangents so normal maps align with projected UVs |
@@ -5527,7 +5527,7 @@ kiln triplanar [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Combine animation clips from multiple .glb files onto a single base rigged .glb.
 
 ```sh
-kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> <anim1> [anim2...]
+kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> <anim1> [anim2...]
 ```
 
 | Flag | Default | Description |
@@ -5576,7 +5576,7 @@ kiln extrude [flags]
 Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents.
 
 ```sh
-kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5585,7 +5585,7 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-edgesplit.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-edgesplit.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
 | `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
 | `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
@@ -5597,7 +5597,7 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Mark edges picked by edge list, material or vertex group boundary, UV seam or angle range with crease, bevel weight and sharp marks in an \<output>.edgemarks.json sidecar that subdiv, bevel and edgesplit read.
 
 ```sh
-kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5607,7 +5607,7 @@ kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, written with its edge marks sidecar (default out/\<name>-marked.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz, written with its edge marks sidecar (default out/\<name>-marked.glb) |
 | `-select sources` |  | comma-separated edge sources: edges:\<file> (vertex index or position pairs, as kiln uv -seams reads), material (where materials meet), vgroup:\<name> (round a vertex group), seam (where UVs are already cut) and angle:\<min>\[-\<max>\] (dihedral degrees, 0 flat) |
 | `-sharp` |  | mark the selected edges sharp, so kiln edgesplit splits their normals (-sharp=false clears it) |
 
@@ -5616,7 +5616,7 @@ kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) or a shear, with axis limits, axis locks, progression curves, and normal recomputation.
 
 ```sh
-kiln bend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln bend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5635,7 +5635,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 | `-lock-y` |  | lock Y-axis scaling during taper and stretch |
 | `-lock-z` |  | lock Z-axis scaling during taper and stretch |
 | `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper, stretch or shear |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-bend.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-bend.glb) |
 | `-pivot centre` | `center` | transverse centre to bend, twist and scale around: center (bounding box) or origin (world); in -mode shear the plane along -axis that stays put: center (middle of -limits), origin or min (lower limit) |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
 | `-shear-axis axis` |  | axis the mesh slides along in -mode shear: x, y or z, other than -axis (default x, or y for -axis x) |
@@ -5645,7 +5645,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Mirror a rig's animation clips left to right, swapping left and right bones, morph weights and the sides the clip events name: a walk that leads with the other foot, a right-handed attack from a left-handed one.
 
 ```sh
-kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5668,7 +5668,7 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Transform, flip-V, tile, rotate or unit-square normalize a mesh's UV layout, or scale it as a whole to a texel density where kiln texel scales each island, or copy, swap or move its TEXCOORD\_0..3 channels; to unwrap or pack, use kiln uv.
 
 ```sh
-kiln uvfix [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln uvfix [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5685,7 +5685,7 @@ kiln uvfix [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-material index` | `-1` | transform only the primitives with this material index (-1 transforms all) |
 | `-move-uv src:dst` |  | move UV channel src:dst, channels 0..3, removing src, without a transform |
 | `-normalize` |  | uniformly remap UV bounds into \[margin, 1-margin\] preserving aspect ratio |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or .glb alone for a channel op without a transform (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz, or .glb alone for a channel op without a transform (required) |
 | `-offset du,dv` | `0,0` | UV translation as du,dv, after the scale and rotation: UDIM tile N is (N-1001)%10,(N-1001)/10, so 1,0 for 1002 and 0,1 for 1011 |
 | `-only-missing` |  | with -copy-uv, only fill the primitives that lack the destination channel |
 | `-pivot u,v` |  | u,v pivot for -scale, -texel-density and -rotate (default 0.5,0.5, the UV centre, as kiln uv scales and rotates) |
@@ -5701,7 +5701,7 @@ kiln uvfix [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs, each material reduced to one flat color; to keep textures use kiln atlas.
 
 ```sh
-kiln swatch [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln swatch [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -5739,7 +5739,7 @@ kiln morphanim [flags] <input.glb>
 Attach a looping procedural glTF node animation preset onto a static .glb prop.
 
 ```sh
-kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5761,7 +5761,7 @@ kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Join two or more animation clips end to end into one, crossfading each into the next, carrying their events over and a rig's root travel or planted foot across each seam.
 
 ```sh
-kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5783,7 +5783,7 @@ kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Trim static lead-in/tail dead air or crop animation clips to an exact time range.
 
 ```sh
-kiln animtrim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animtrim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5807,7 +5807,7 @@ kiln animtrim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB; to add a constant offset or rotation use kiln animshift.
 
 ```sh
-kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5828,7 +5828,7 @@ kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Batch-rename glTF animation clips and skeleton bone/node names (Mixamo/Blender prefix stripper and clip mapper).
 
 ```sh
-kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5849,7 +5849,7 @@ kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Reverse animation clips in time or build seamless 2x ping-pong loops in a GLB.
 
 ```sh
-kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5867,7 +5867,7 @@ kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around; to delay bones one after another use kiln animstagger, and to move values in space kiln animshift.
 
 ```sh
-kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5887,7 +5887,7 @@ kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Extract a single animation pose as a static pose clip or baked rest pose; to rebind a skinned mesh in the pose, save it as a file, or mask, blend or mirror it, use kiln pose.
 
 ```sh
-kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5908,7 +5908,7 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Filter animation tracks by node mask, hierarchy subtree and property path, strip scale or translation tracks and collapse constant tracks to two keys.
 
 ```sh
-kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5935,7 +5935,7 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Report a model's animation clips: length, keys, constant tracks, motion range, loop closure and bone coverage, and what is wrong with them, with gates for CI.
 
 ```sh
-kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5962,7 +5962,7 @@ kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library, all within one file; to bring in clips from other files use kiln animmerge, or kiln retarget from another skeleton, and to rename by prefix or rename bones kiln animrename.
 
 ```sh
-kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -5981,7 +5981,7 @@ kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering; to stack it with other curve modifiers or keep it to a frame range use kiln fcurve.
 
 ```sh
-kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6003,7 +6003,7 @@ kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold; to stack a stepped hold with other curve modifiers or keep it to a frame range use kiln fcurve.
 
 ```sh
-kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6050,7 +6050,7 @@ kiln snow [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift.
 
 ```sh
-kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6070,7 +6070,7 @@ kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes; to shift a clip in time use kiln animoffset.
 
 ```sh
-kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6096,7 +6096,7 @@ kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits; to stack limits with other curve modifiers or keep them to a frame range use kiln fcurve.
 
 ```sh
-kiln animclamp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animclamp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6147,7 +6147,7 @@ kiln warpwin [flags] <anim.glb>
 Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations.
 
 ```sh
-kiln animquatfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animquatfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6164,7 +6164,7 @@ kiln animquatfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 Resample glTF animation clips to a key on every frame of a uniform rate; for fewer keys, kiln animcompress -fps resamples and then drops the ones it can.
 
 ```sh
-kiln animresample [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animresample [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6181,7 +6181,7 @@ kiln animresample [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|
 Insert evenly spaced edge loops across a quad edge ring picked by a point or a plane (Blender Loop Cut and Slide).
 
 ```sh
-kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6192,7 +6192,7 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-loopcut.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-loopcut.glb) |
 | `-offset-sharp distance` |  | instead of picking a ring, insert holding loops this distance in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops) |
 | `-seams` |  | with -offset-sharp, also hold UV seams and open boundaries, where materials meet |
 | `-sharp-angle degrees` | `30` | with -offset-sharp, dihedral angle in degrees (above 0, up to 180) past which an edge is sharp |
@@ -6204,7 +6204,7 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Deform a model with a fitted u,v,w control-point lattice (Blender Lattice modifier).
 
 ```sh
-kiln lattice [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln lattice [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6219,7 +6219,7 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-interp interpolation` | `bspline` | interpolation between control points: linear, smooth (smoothstep), cardinal, catmull-rom or bspline |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lattice file` |  | \*.lattice.yaml file (see kiln spec lattice) whose grid, bernstein or linear, bends the whole model over its world bounds as kiln mesh -lattice does, in place of the grid the other flags build |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-lattice.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-lattice.glb) |
 | `-points i,j,k:dx,dy,dz;...` |  | control point offsets in metres as i,j,k:dx,dy,dz;..., added to the preset |
 | `-points-file file` |  | JSON file with an array of {"i","j","k","delta":\[dx,dy,dz\]} control point offsets, delta named as in a \*.lattice.yaml (offset is read too) |
 | `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective |
@@ -6235,7 +6235,7 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Reverse grid-like subdivision by dissolving checkerboard quad-grid vertices (Blender Un-Subdivide Decimate).
 
 ```sh
-kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6243,14 +6243,14 @@ kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-iterations n` | `1` | subdivision levels n to reverse (1-10); one equals two of Blender's Un-Subdivide iterations |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-unsubdiv.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-unsubdiv.glb) |
 
 ## kiln quadify
 
 Join adjacent triangles into quads, best-shaped first (Blender Tris to Quads).
 
 ```sh
-kiln quadify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln quadify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6259,7 +6259,7 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-materials` |  | do not join triangles with different materials |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
 | `-seams` |  | do not join across seams: edges whose vertices are split, or that cross parts |
 | `-shape-angle degrees` | `40` | maximum deviation in degrees (0-180) of each quad corner from a right angle; 180 disables the check |
 | `-sharp` |  | do not join across sharp edges, where the vertex normals differ |
@@ -6358,7 +6358,7 @@ kiln ocean [flags]
 Bake a Blender-style soft body (jelly, slimes, bouncy props, flesh jiggle) that follows the model's clip into a morph-target GLB or VAT bundle.
 
 ```sh
-kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6396,7 +6396,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Simulate a Blender-style rigid body world and bake every active body's motion into an animation clip.
 
 ```sh
-kiln rigidbody [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln rigidbody [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -6445,7 +6445,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.d
 Run Blender's Vertex Weight Edit, Mix or Proximity modifier on a joint's skin weights or a COLOR\_0 channel, renormalizing skins to at most 4 influences.
 
 ```sh
-kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6508,7 +6508,7 @@ kiln boids [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-agent file` |  | boid model file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml, \*.sculpt.yaml), facing -forward with +Y up; required |
+| `-agent file` |  | boid model file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml, \*.sculpt.yaml), facing -forward with +Y up; required |
 | `-agent-clip name` |  | agent animation name or 0-based index each boid loops from a random phase, such as a flap cycle (default: the agent's first clip) |
 | `-air-min-speed fraction` |  | minimum flight speed as a fraction of -max-speed |
 | `-avg-speed fraction` | `0.5` | average\_speed rule speed as a fraction of -max-speed |
@@ -6553,7 +6553,7 @@ kiln boids [flags]
 Retopologize a mesh into quad-dominant faces along a smooth cross field (Blender QuadriFlow remesh).
 
 ```sh
-kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6562,7 +6562,7 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-faces count` | `5000` | target count of output faces over all parts (6-1000000) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
 | `-preserve-boundary` | `true` | align the quads to open boundaries and keep vertices on them |
 | `-preserve-sharp` |  | align the quads to sharp edges and keep vertices on them |
 | `-seed seed` |  | random seed of the initial fields; the same seed gives the same mesh |
@@ -6574,7 +6574,7 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Bake brushes moving over a canvas into paint, wetness, displacement or simulated water-wave maps or vertex data (Blender Dynamic Paint).
 
 ```sh
-kiln dynpaint [flags] -canvas <ground.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> (-brush <brush> | -brush-node <glob> | -path <x,y,z;...>)
+kiln dynpaint [flags] -canvas <ground.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml> (-brush <brush> | -brush-node <glob> | -path <x,y,z;...>)
 ```
 
 | Flag | Default | Description |
@@ -6621,7 +6621,7 @@ kiln dynpaint [flags] -canvas <ground.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|
 Blender-style Surface Deform: bind a mesh to a target surface at rest and follow the target's deformation, as moved geometry, same-named morph targets for each of the target's, or per-frame morph targets for a target clip.
 
 ```sh
-kiln surfacedeform [flags] <mesh.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln surfacedeform [flags] <mesh.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -6634,7 +6634,7 @@ kiln surfacedeform [flags] <mesh.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|
 | `-morphs` |  | write a same-named morph target onto the mesh for every morph target of the target |
 | `-o file` |  | output GLB file (default out/\<name>-surfacedeform.glb) |
 | `-strength factor` | `1` | displacement factor: 0 keeps the mesh, 1 follows the target |
-| `-target file` |  | target mesh file in its rest state (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml), required |
+| `-target file` |  | target mesh file in its rest state (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm or \*.scene.yaml), required |
 | `-target-deformed file` |  | deformed target file with the rest target's parts and vertex counts; the mesh's geometry follows it |
 
 ## kiln ikchain
@@ -7002,7 +7002,7 @@ kiln rumble [flags] <file.wav|dir|sfx.json|sprite.json>...
 Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.
 
 ```sh
-kiln buildmod [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln buildmod [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7031,7 +7031,7 @@ kiln buildmod [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Blender-style Laplacian Deform: pin anchor regions, move handle regions, and let the rest follow while keeping its surface detail (cotangent Laplacian with as-rigid-as-possible rotation iterations).
 
 ```sh
-kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7041,7 +7041,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-groups file` |  | YAML file whose vertexGroups (the \*.modifiers.yaml format of kiln stack) name regions for -anchor and -handle |
 | `-handle region` |  | moved region, in the same forms as -anchor (repeatable; required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-laplacian.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-laplacian.glb) |
 | `-repeat iterations` | `1` | rotation-estimation iterations after the first solve (0-50); more keeps detail better under rotation |
 | `-rotate axis,deg` |  | rotate the handle about its centroid by axis,deg: x, y or z, or ax,ay,az, then degrees |
 | `-scale s` |  | scale the handle about its centroid by s or sx,sy,sz |
@@ -7052,7 +7052,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools.
 
 ```sh
-kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -7074,7 +7074,7 @@ kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.ble
 Run Blender's Corrective Smooth (delta mush) on a skinned model to undo candy-wrapper and elbow collapse: freeze one pose into a static mesh, or bake a whole clip into per-frame morph targets that keep the skin.
 
 ```sh
-kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
+kiln corrective [flags] <rig.glb|.gltf|.usda|.usdc|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -7134,7 +7134,7 @@ kiln splineik [flags] <input.glb>
 Run Blender's Normal Edit modifier: radial (ellipsoid around a center), directional (toward a target) or hemisphere (dome-like foliage) custom normals, mixed with the existing ones by factor, angle limit and vertex group.
 
 ```sh
-kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7148,7 +7148,7 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-mix-limit degrees` | `180` | largest angle in degrees (0-180) a normal may turn; 180 does not limit |
 | `-mode mode` | `radial` | mode: radial (away from a center), directional (toward -target or -center) or hemisphere (away from a center and up by -up-bias in world space, for stylized foliage; the center defaults to the bottom centre of the bounding box) |
 | `-no-polynors` |  | lock polygon normals: keep the triangles' winding and flip normals that face away from their faces, instead of flipping triangles |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-normaledit.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-normaledit.glb) |
 | `-offset x,y,z` |  | x,y,z in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0) |
 | `-parallel` |  | directional: make every normal the direction from -offset to the target |
 | `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box, or a sphere with -target or -center) |
@@ -7161,7 +7161,7 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Blender-style Hook modifier: vertices of a group, or within a radius, follow a controller node or joint from its rest transform with falloff, as a deformed mesh or per-frame morph targets for a clip.
 
 ```sh
-kiln hook [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln hook [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7214,7 +7214,7 @@ kiln ragdoll [flags] <rigged.glb>
 Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB.
 
 ```sh
-kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -7287,7 +7287,7 @@ kiln vbake [flags] <scene.yaml|model>
 Skin a model by dual quaternions, Blender's Armature modifier with Preserve Volume, so twisted and bent joints keep their volume: freeze one pose into a static mesh, or bake a whole clip's difference from linear blend skinning into per-frame morph targets that keep the skin.
 
 ```sh
-kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
+kiln dqs [flags] <rig.glb|.gltf|.usda|.usdc|.usdz|.dae>
 ```
 
 | Flag | Default | Description |
@@ -7310,7 +7310,7 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 Insert a breakdown key between two poses, or push, relax, blend to neighbour or ease keys against the poses around them (Blender's pose sliding tools).
 
 ```sh
-kiln animbreakdown [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animbreakdown [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -7338,7 +7338,7 @@ kiln gridfill [flags] <input.glb|.gltf|.obj|.stl>
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop index` | `-1` | fill only open boundary loop index in detection order (-1 = every loop) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (required) |
 | `-offset N` |  | rotate the first grid corner by N loop vertices |
 | `-span N` |  | grid columns N; rows are loop vertices/2 - N (0 = fit the loop's corners) |
 
@@ -7347,7 +7347,7 @@ kiln gridfill [flags] <input.glb|.gltf|.obj|.stl>
 Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group, as a deformed mesh or per-frame morph targets for a clip.
 
 ```sh
-kiln warp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln warp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7437,7 +7437,7 @@ kiln smokesim [flags]
 Flip the diagonals of nearly flat triangle pairs to raise their minimum angle, keeping vertices, seams and triangle count (Blender Beautify Faces).
 
 ```sh
-kiln beautify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln beautify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7445,7 +7445,7 @@ kiln beautify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-angle degrees` | `5` | largest angle in degrees (0-180) between the two triangles of a pair, before and after the flip, that may flip |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-beautify.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-beautify.glb) |
 | `-shortest-diagonal` |  | prefer the shorter diagonal instead of the larger minimum angle (Blender Rotate Edge, Shortest Diagonal) |
 
 ## kiln realize
@@ -7466,7 +7466,7 @@ kiln realize [flags] <input.glb>
 Copy the pose of selected joints at one time onto later keys of a clip (Blender's Propagate Pose), or clear keys to the rest pose (Clear Transforms).
 
 ```sh
-kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -7487,7 +7487,7 @@ kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 Extract a masked region of a sculpt as a new mesh, smoothing its border and solidifying it into a closed shell (Blender Mask Extract).
 
 ```sh
-kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7496,7 +7496,7 @@ kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | `-invert` |  | extract the unmasked region instead (1 - w) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask channel` |  | mask channel: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel, such as one kiln vcolor baked from curvature or AO), box:x0,y0,z0,x1,y1,z1 or sphere:x,y,z,r in world units (required) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-maskextract.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-maskextract.glb) |
 | `-offset f` | `1` | shell placement f in \[-1, 1\]: +1 over the source surface, -1 under it, 0 centred |
 | `-smooth passes` | `4` | relaxation passes (0-100) along the extracted border, removing the staircase the mesh edges leave |
 | `-thickness metres` | `0.03` | shell thickness in metres; 0 keeps the region as an open surface |
@@ -7541,7 +7541,7 @@ kiln namelint [flags] <model.glb | directory>...
 Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children), a vertex color channel or a bit of a bitmask attribute such as kiln hidemask's \_HIDE, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes.
 
 ```sh
-kiln mask [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln mask [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7561,7 +7561,7 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.bl
 Cut a skinned character into severable limb pieces at chosen joints: split the skin where each limb's weights take over, cap both sides with a domed stump in its own material, keep each piece on its own node skinned to the same skeleton with hidden caps, and write a manifest of the nodes to toggle, the limb's bones and suggested physics, plus optional standalone pieces re-rooted at the cut.
 
 ```sh
-kiln dismember [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln dismember [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7587,7 +7587,7 @@ kiln dismember [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 Compute which body faces each outfit covers in every sampled pose and write them as a per-outfit bitmask vertex attribute (and optionally a COLOR\_0 channel and a sidecar) that kiln mask -attr removes, so skin never pokes through clothes.
 
 ```sh
-kiln hidemask [flags] <body.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln hidemask [flags] <body.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7609,7 +7609,7 @@ kiln hidemask [flags] <body.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Project closed outlines along an axis and cut them into the faces as edges, optionally punching holes or keeping only the cut piece (Blender Knife Project).
 
 ```sh
-kiln knife [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln knife [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7619,7 +7619,7 @@ kiln knife [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep string` | `all` | faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-knife.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-knife.glb) |
 | `-outline u,v;u,v;...` |  | closed outline u,v;u,v;... in the plane across -axis, in the other two axes in x, y, z order (y,z for x; x,z for y; x,y for z); repeat for more loops, a loop inside another cuts an island |
 | `-through` |  | cut every face under the outlines, not only the faces turned toward -axis (Blender Cut Through) |
 
@@ -7647,7 +7647,7 @@ kiln helperbone [flags] <input.glb>
 Convert vertex animation, such as a clothsim, softbody or meshcache morph-target bake, into a skinned mesh driven by N fitted rigid bones (skinning decomposition, as Houdini's Skinning Converter and Dem Bones) for engines that play skeletons but not vertex animation.
 
 ```sh
-kiln simbones [flags] <animated.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln simbones [flags] <animated.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7723,7 +7723,7 @@ kiln tileset [flags] <kit dir>
 Build a low-resolution, evenly triangulated cloth simulation mesh for a garment, skinned and masked, with a sidecar binding every garment vertex to it, for Chaos Cloth, Unity Cloth and XPBD solvers; to mask the garment's own mesh use kiln clothmask.
 
 ```sh
-kiln clothproxy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln clothproxy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7773,7 +7773,7 @@ kiln tintmask [flags] <model>
 Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity, Unreal and NSGo Game setups and a scrolling preview.
 
 ```sh
-kiln parallax [flags] [<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]
+kiln parallax [flags] [<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]
 ```
 
 | Flag | Default | Description |
@@ -7944,7 +7944,7 @@ kiln raceline [flags] [waypoints.json]
 Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite.
 
 ```sh
-kiln smear [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln smear [flags] <rig.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -7993,7 +7993,7 @@ kiln spriteslice [flags] <sheet.png>
 Slice a model into the top-down layers of a stacked sprite (pseudo-3D drawn layer by layer, bottom to top) with a sidecar, a Godot 4 scene and a GameMaker draw snippet.
 
 ```sh
-kiln spritestack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln spritestack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8463,7 +8463,7 @@ kiln touchkit [flags] [layout.touch.yaml]
 Make a PC game's mouse cursor set at several scales with hotspots, from built-in arrow, hand, grab, crosshair, attack, text, busy and resize shapes in one style, a PNG or a rendered model: PNGs with a JSON sidecar, Windows .cur and animated .ani files and an NSGo Go file of core.CustomCursor values.
 
 ```sh
-kiln cursor [flags] [image.png | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml]
+kiln cursor [flags] [image.png | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml]
 ```
 
 | Flag | Default | Description |
@@ -8546,7 +8546,7 @@ kiln cardtable [flags] [zones.cardtable.yaml]
 Draw a rigged character's expression portraits, neutral, smile, angry, sad, surprised and blink or your own morph weights and head and eye turns, all through one camera framed on the head, bust or whole model, into a packed atlas with its JSON sidecar, an NSGo Game visual novel cast file and a contact sheet; a \*.portrait.yaml puts several characters in one atlas and cast.
 
 ```sh
-kiln portrait [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.sculpt.yaml | file.assembly.yaml | cast.portrait.yaml>
+kiln portrait [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm | scene.yaml | file.sculpt.yaml | file.assembly.yaml | cast.portrait.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8665,7 +8665,7 @@ kiln version [flags]
 Extract the additive delta of an animation clip from a reference pose, for an engine's additive layer or kiln clip layer -mode add -add-ref delta, which puts it onto another clip.
 
 ```sh
-kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8684,7 +8684,7 @@ kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 Make animation clips loop: ease each one's end into its start, keep a travelling walk's root motion and planted foot with -mode stride, and optionally repeat the cycle.
 
 ```sh
-kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8709,7 +8709,7 @@ kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Retime, speed-scale, zero-start, and lock root translation on animation clips in a .glb; for a varying speed or a hitstop hold use kiln clip speedcurve.
 
 ```sh
-kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8732,7 +8732,7 @@ kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Split a monolithic glTF animation timeline into multiple named clips with exact boundary interpolation.
 
 ```sh
-kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8753,7 +8753,7 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb.
 
 ```sh
-kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8772,7 +8772,7 @@ kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
 
 ```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln bisect [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8783,7 +8783,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
 | `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-bisected.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-bisected.glb) |
 | `-offset offset` |  | cut at this offset from the origin along the plane normal, in metres, instead of -ratio |
 | `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
 | `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
@@ -8796,7 +8796,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes); the borders between materials and the seams of UVs and hard edges are no holes.
 
 ```sh
-kiln cap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln cap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8806,7 +8806,7 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.ble
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
 | `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-capped.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
 ## kiln dilate
@@ -8852,7 +8852,7 @@ kiln glbtex [flags] <input.glb>
 Write physics colliders for a model to a GLB of their own, without the model (convex, a convex decomposition, voxel or oriented boxes, capsules, or one box, capsule, cylinder or sphere), with game-engine names and a manifest; kiln collision writes them into the model.
 
 ```sh
-kiln hull [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln hull [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8938,7 +8938,7 @@ kiln mataudit [flags] <input.glb>
 Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
 
 ```sh
-kiln unwrap [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln unwrap [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -8948,7 +8948,7 @@ kiln unwrap [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (required) |
 | `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
 | `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
@@ -8969,7 +8969,7 @@ kiln weld [flags] <input.glb|.gltf|.obj|.stl>
 | `-keep-degenerates` |  | keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were |
 | `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart |
 | `-normal-angle degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (required) |
 | `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
 | `-recalc-tangents` | `true` | recompute glTF tangents after welding |
 | `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |

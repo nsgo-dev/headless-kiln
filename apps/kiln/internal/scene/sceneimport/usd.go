@@ -16,16 +16,16 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// IsUSD reports whether name is a USD file the import reads: .usda, .usdz or .usd (a text layer; a binary one is refused).
+// IsUSD reports whether name is a USD file the import reads: .usda, .usdc, .usdz or .usd, text or binary.
 func IsUSD(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
-	case ".usda", ".usdz", ".usd":
+	case ".usda", ".usdc", ".usdz", ".usd":
 		return true
 	}
 	return false
 }
 
-// ReadUSD composes the stage of the USD file name in fsys (a .usda or .usd text layer with the layers it reaches in fsys, or a .usdz package with what it holds) and reads it into a built scene in glTF's frame: metersPerUnit and upAxis turned to metres with Y up, every imageable prim a node with its transform, meshes triangulated with one part per bound material, UsdPreviewSurface materials as glTF's (see usdMaterial), UsdSkel skeletons as glTF skins (see usdSkins) with blend shapes as morph targets, and SkelAnimations and time-sampled transform ops as one clip at the stage's time codes per second. What usdread leaves out is listed in the report.
+// ReadUSD composes the stage of the USD file name in fsys (a .usda, .usdc or .usd layer with the layers it reaches in fsys, or a .usdz package with what it holds) and reads it into a built scene in glTF's frame: metersPerUnit and upAxis turned to metres with Y up, every imageable prim a node with its transform, meshes triangulated with one part per bound material, UsdPreviewSurface materials as glTF's (see usdMaterial), UsdSkel skeletons as glTF skins (see usdSkins) with blend shapes as morph targets, and SkelAnimations and time-sampled transform ops as one clip at the stage's time codes per second. What usdread leaves out is listed in the report.
 func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	rep := Report{Format: "usd"}
 	var st *usdread.Stage
@@ -42,7 +42,8 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 		st, texFS = s, zfs
 		texDir = path.Dir(s.Layers[0])
 	} else {
-		s, err := usdread.Open(fsys, name)
+		texFS = usdread.NewPackages(fsys)
+		s, err := usdread.Open(texFS, name)
 		if err != nil {
 			return nil, nil, rep, fmt.Errorf("scene: %w", err)
 		}
@@ -155,7 +156,7 @@ func usdSampler(t *usdread.Texture) render3d.SamplerOptions {
 // The second result is where the file reads each map: the primvar its reader names, moved by a UsdTransform2d.
 func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, detail string)) (scenemodel.Material, []sceneuvsets.Placed) {
 	out := scenemodel.Material{Name: m.Name, NormalScale: 1, OcclusionStrength: 1}
-	out.BaseColor = math3d.Vec4{X: float32(m.Diffuse[0]), Y: float32(m.Diffuse[1]), Z: float32(m.Diffuse[2]), W: float32(clamp01(m.Opacity))}
+	out.BaseColor = math3d.Vec4{X: unit32(m.Diffuse[0]), Y: unit32(m.Diffuse[1]), Z: unit32(m.Diffuse[2]), W: float32(clamp01(m.Opacity))}
 	out.Metallic, out.Roughness = float32(clamp01(m.Metallic)), float32(clamp01(m.Roughness))
 	out.Emissive = math3d.Vec3{X: float32(m.Emissive[0]), Y: float32(m.Emissive[1]), Z: float32(m.Emissive[2])}
 	if m.IOR > 0 {
@@ -191,7 +192,7 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	if t := load(m.DiffuseMap, sceneuvsets.BaseColor, "base colour", "rgb"); t != nil {
 		out.BaseColorTexture = t
 		s := m.DiffuseMap.Scale
-		out.BaseColor.X, out.BaseColor.Y, out.BaseColor.Z = float32(s[0]), float32(s[1]), float32(s[2])
+		out.BaseColor.X, out.BaseColor.Y, out.BaseColor.Z = unit32(s[0]), unit32(s[1]), unit32(s[2])
 	}
 	switch {
 	case m.OpacityMap != nil && m.DiffuseMap != nil && m.OpacityMap.File == m.DiffuseMap.File && m.OpacityMap.Channel == "a":
@@ -248,6 +249,9 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	}
 	return out, at
 }
+
+// unit32 is clamp01 as glTF's factors hold it: files write colours a rounding error over 1, which glTF refuses.
+func unit32(v float64) float32 { return float32(clamp01(v)) }
 
 func clamp01(v float64) float64 {
 	if math.IsNaN(v) {

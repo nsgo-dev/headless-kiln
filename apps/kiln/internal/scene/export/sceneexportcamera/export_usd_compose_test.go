@@ -341,19 +341,29 @@ func TestUSDToolsComposeVariantsAndSublayers(t *testing.T) {
 	b.Drawables[0].Parts = append(b.Drawables[0].Parts, *p)
 	b.Drawables[0].Parts[1].Material = scenemodel.Material{Name: "trim"}
 	b.Drawables[0].Parts[1].MaterialID = 2
-	data, files, _, err := EncodeUSDA(b, sceneexportsolid.SolidOptions{Sidecar: "cube", USDLODs: true, USDLayers: []string{sceneexportusd.USDLayerGeometry, sceneexportusd.USDLayerMaterials}, USDVariants: []scenecore.USDVariant{
+	opts := sceneexportsolid.SolidOptions{Sidecar: "cube", USDLODs: true, USDLayers: []string{sceneexportusd.USDLayerGeometry, sceneexportusd.USDLayerMaterials}, USDVariants: []scenecore.USDVariant{
 		{Name: "gold", Built: usdVariantScene(b, map[int]string{0: "gold"})},
-	}})
-	if err != nil {
-		t.Fatal(err)
+	}}
+	for ext, encode := range map[string]func(*scenemodel.Built, sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error){".usda": EncodeUSDA, ".usdc": EncodeUSDC} {
+		t.Run(ext, func(t *testing.T) {
+			data, files, _, err := encode(b, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkComposed(t, usdcat, "cube"+ext, append(files, sceneexportmesh.MeshFile{Name: "cube" + ext, Data: data}))
+		})
 	}
+}
+
+// checkComposed holds usdcat's flattening of the layer root, one of files, and of a layer that references it with other variants selected to the scene TestUSDToolsComposeVariantsAndSublayers writes.
+func checkComposed(t *testing.T, usdcat, root string, files []sceneexportmesh.MeshFile) {
 	dir := t.TempDir()
-	for _, f := range append(files, sceneexportmesh.MeshFile{Name: "cube.usda", Data: data}) {
+	for _, f := range files {
 		if err := os.WriteFile(filepath.Join(dir, f.Name), f.Data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	out, err := exec.Command(usdcat, "--flatten", filepath.Join(dir, "cube.usda")).CombinedOutput()
+	out, err := exec.Command(usdcat, "--flatten", filepath.Join(dir, root)).CombinedOutput()
 	if err != nil {
 		t.Fatalf("usdcat --flatten: %v\n%s", err, out)
 	}
@@ -369,7 +379,7 @@ func TestUSDToolsComposeVariantsAndSublayers(t *testing.T) {
 		t.Fatalf("the flattened stage lost the gold material:\n%s", out)
 	}
 	// A prim referencing the layer selects the other variants, as a set dresser would.
-	pick := "#usda 1.0\n(\n    defaultPrim = \"Pick\"\n)\n\ndef \"Pick\" (\n    variants = {\n        string lod = \"LOD1\"\n        string materialVariant = \"gold\"\n    }\n    prepend references = @./cube.usda@\n)\n{\n}\n"
+	pick := "#usda 1.0\n(\n    defaultPrim = \"Pick\"\n)\n\ndef \"Pick\" (\n    variants = {\n        string lod = \"LOD1\"\n        string materialVariant = \"gold\"\n    }\n    prepend references = @./" + root + "@\n)\n{\n}\n"
 	if err := os.WriteFile(filepath.Join(dir, "pick.usda"), []byte(pick), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +398,7 @@ func TestUSDToolsComposeVariantsAndSublayers(t *testing.T) {
 		t.Fatalf("the gold variant binds trim to %s:\n%s", got, out)
 	}
 	if checker, err := exec.LookPath("usdchecker"); err == nil {
-		if out, err := exec.Command(checker, filepath.Join(dir, "cube.usda")).CombinedOutput(); err != nil {
+		if out, err := exec.Command(checker, filepath.Join(dir, root)).CombinedOutput(); err != nil {
 			t.Fatalf("usdchecker: %v\n%s", err, out)
 		}
 	}

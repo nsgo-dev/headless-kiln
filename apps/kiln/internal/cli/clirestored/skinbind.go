@@ -21,7 +21,7 @@ import (
 
 var SkinbindCommand = &cliassemble2.Command{
 	Name:    "skinbind",
-	Args:    "<model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>",
+	Args:    "<model.glb|.gltf|.obj|.stl|.usda|.usdc|.usdz|.dae>",
 	Summary: "Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb; for a character start with kiln rig, whose joints kiln retarget and gltfClip know",
 	Define:  defineSkinbind,
 }
@@ -49,7 +49,7 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	)
 	fs.StringVar(&skeletonStr, "skeleton", string(authormeshislands.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
 	fs.IntVar(&bones, "bones", authormeshislands.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", authormeshislands.MaxSkinBindBones))
-	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged .glb, .gltf, .usda, .usdz or .dae `file` and bind the input mesh to it")
+	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged .glb, .gltf, .usda, .usdc, .usdz or .dae `file` and bind the input mesh to it")
 	fs.StringVar(&methodStr, "method", string(authormeshislands.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone)")
 	fs.IntVar(&smoothIters, "smooth-iters", authormeshislands.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
 	fs.Float64Var(&falloff, "falloff", authormeshislands.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
@@ -79,9 +79,9 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if rigPath != "" {
 			switch strings.ToLower(filepath.Ext(rigPath)) {
-			case ".glb", ".gltf", ".usda", ".usdz", ".usd", ".dae":
+			case ".glb", ".gltf", ".usda", ".usdc", ".usdz", ".usd", ".dae":
 			default:
-				return clicore.Usagef("-rig expects a .glb, .gltf, .usda, .usdz or .dae file, got %q", rigPath)
+				return clicore.Usagef("-rig expects a .glb, .gltf, .usda, .usdc, .usdz or .dae file, got %q", rigPath)
 			}
 		}
 		skeleton, err := authormeshislands.ParseSkinBindSkeleton(skeletonStr)
@@ -113,9 +113,9 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 		inPath := args[0]
 		switch strings.ToLower(filepath.Ext(inPath)) {
-		case ".glb", ".gltf", ".obj", ".stl", ".usda", ".usdz", ".usd", ".dae":
+		case ".glb", ".gltf", ".obj", ".stl", ".usda", ".usdc", ".usdz", ".usd", ".dae":
 		default:
-			return clicore.Usagef("skinbind takes a .glb, .gltf, .obj, .stl, .usda, .usdz or .dae model, got %q", inPath)
+			return clicore.Usagef("skinbind takes a .glb, .gltf, .obj, .stl, .usda, .usdc, .usdz or .dae model, got %q", inPath)
 		}
 
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))

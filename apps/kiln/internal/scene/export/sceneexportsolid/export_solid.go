@@ -42,11 +42,11 @@ type SolidOptions struct {
 	MaterialNames map[uint32]string
 	// Surfaces gives the exact curved surfaces under the triangles of some drawables, which EncodeSTEP writes as analytic faces where it can.
 	Surfaces map[*scenemodel.Drawable]scenecore.DrawableSurfaces
-	// Quads gives, per part, how many leading triangle pairs EncodeOBJ, EncodeUSDA and EncodeUSDZ write as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
+	// Quads gives, per part, how many leading triangle pairs EncodeOBJ, EncodeUSDA, EncodeUSDC and EncodeUSDZ write as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
 	Quads map[*scenemodel.Part]int
-	// Sidecar names the files EncodeUSDA writes beside its layer, Sidecar+"_"+material+"_"+map+".png", and the layer inside EncodeUSDZ's archive, Sidecar+".usda".
+	// Sidecar names the files EncodeUSDA and EncodeUSDC write beside their layer, Sidecar+"_"+material+"_"+map+".png", and the layer inside EncodeUSDZ's archive, Sidecar+".usdc".
 	Sidecar string
-	// Animation is the clip EncodeUSDA and EncodeUSDZ write as time samples at FPS time codes per second (30 when FPS is 0); nil writes the scene as it stands.
+	// Animation is the clip EncodeUSDA, EncodeUSDC and EncodeUSDZ write as time samples at FPS time codes per second (30 when FPS is 0); nil writes the scene as it stands.
 	Animation *scenemodel.GLBAnimation
 	FPS       int
 	// Cameras are the cutscene cameras EncodeFBX writes as camera Models keyed in their clip's AnimationStack, and EncodeUSDA and EncodeUSDZ as Camera prims sampled with Animation when it is their clip.
@@ -59,7 +59,7 @@ type SolidOptions struct {
 	USDVariants []scenecore.USDVariant
 	// USDLODs writes the LOD chains of rigid parts without morph targets (Part.LODs) as the root prim's lod variant set, LOD0 the finest, each level defining the same Mesh prims; without it the finest level alone is written.
 	USDLODs bool
-	// USDLayers names the parts of the stage EncodeUSDA and EncodeUSDZ write to sublayers of their own, Sidecar+"."+part+".usda" (scene when Sidecar is empty), which the root layer lists in subLayers: USDLayerGeometry (the Xform, Mesh, skeleton and camera prims and the variant sets) and USDLayerMaterials (the Materials scope). What it does not name stays in the root layer.
+	// USDLayers names the parts of the stage EncodeUSDA, EncodeUSDC and EncodeUSDZ write to sublayers of their own, Sidecar+"."+part+".usda", or ".usdc" for binary ones (scene when Sidecar is empty), which the root layer lists in subLayers: USDLayerGeometry (the Xform, Mesh, skeleton and camera prims and the variant sets) and USDLayerMaterials (the Materials scope). What it does not name stays in the root layer.
 	USDLayers []string
 }
 

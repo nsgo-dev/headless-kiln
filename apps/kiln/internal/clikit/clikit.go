@@ -863,7 +863,7 @@ var RemovedFlags = map[string]map[string]string{
 		"center-pivot": "parts split is now kiln split, where it is -recenter",
 	},
 	"pivot": {
-		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
+		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated model written as .glb, .fbx, .dae, .usda, .usdc or .usdz, which keeps its nodes, bones and clips",
 	},
 	"rigcheck": {
 		"fix": "rigcheck only checks; run kiln meshskinfix <model> -o <out.glb>, adding -prune 0 -sort=false to repair no more than rigcheck did",

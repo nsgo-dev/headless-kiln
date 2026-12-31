@@ -31,7 +31,7 @@ import (
 var PivotCommand = &cliassemble2.Command{
 	Name:    "pivot",
 	Args:    "<model" + clicore.ModelArgExts + "|scene.yaml>",
-	Summary: "Move, rotate, scale or mirror a model and set its origin, size in metres, units and axes, baking it into the vertices, node transforms included unless -keep-nodes is set, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
+	Summary: "Move, rotate, scale or mirror a model and set its origin, size in metres, units and axes, baking it into the vertices, node transforms included unless -keep-nodes is set, except in a skinned or animated model written as .glb, .fbx, .dae, .usda, .usdc or .usdz, which keeps its nodes, bones and clips",
 	Define:  definePivot,
 }
 
@@ -80,7 +80,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&fitSize, "fit-size", 0, "scale uniformly so the -fit-axis extent equals target `metres` (> 0); cannot be combined with -fit-height")
 	fs.StringVar(&fitAxisStr, "fit-axis", string(authorsolidify.PivotFitAxisMax), "extent `axis` -fit-size matches: max (the longest), x, y or z")
 	fs.StringVar(&fitBoxStr, "fit-box", "", "scale uniformly to the largest size that fits inside a box of `x,y,z` metres (> 0); cannot be combined with -fit-height or -fit-size")
-	fs.BoolVar(&stretch, "stretch", false, "scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz")
+	fs.BoolVar(&stretch, "stretch", false, "scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda, .usdc or .usdz")
 	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsNone), "unit conversion `preset`, one of "+authorcore.UnitPresetNames())
 	fs.StringVar(&rotateStr, "rotate", "", "rotate by `rx,ry,rz` degrees about X, then Y, then Z; cannot be combined with -rotate-y")
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")

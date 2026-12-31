@@ -14,7 +14,7 @@ type LevelFlags struct {
 	Engines   string `json:"-" yaml:"-" xml:"-"`
 	OutDir    string `json:"-" yaml:"-" xml:"-"`
 	Threshold int
-	// usdLayers is -usd-layers, which export defines for its .usda and .usdz outputs too.
+	// usdLayers is -usd-layers, which export defines for its .usda, .usdc and .usdz outputs too.
 	UsdLayers *string `json:"-" yaml:"-" xml:"-"`
 	// Unity is -unitypackage and -unity-root.
 	Unity clikit.UnityPackage `json:"-" yaml:"-" xml:"-"`

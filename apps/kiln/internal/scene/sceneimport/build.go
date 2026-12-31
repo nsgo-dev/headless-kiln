@@ -1,4 +1,4 @@
-// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents, Alembic (.abc) caches, 3MF (.3mf) packages and Blender (.blend) files, as usdread, collada, alembic, threemf and blend read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
+// Package sceneimport converts USD (.usda, .usdc, .usdz) stages, Collada (.dae) documents, Alembic (.abc) caches, 3MF (.3mf) packages and Blender (.blend) files, as usdread, collada, alembic, threemf and blend read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
 package sceneimport
 
 import (

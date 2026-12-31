@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/usdatest"
 )
 
@@ -63,7 +64,8 @@ func TestExportUSDGLTFMaterialNames(t *testing.T) {
 	if code, stdout, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", usda); code != clicore.ExitOK {
 		t.Fatalf("export .usda: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	check("helmet.usda", parseUSDAFile(t, usda), "helmet")
+	text := parseUSDAFile(t, usda)
+	check("helmet.usda", text, "helmet")
 
 	usdz := filepath.Join(dir, "helmet.usdz")
 	if code, stdout, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", usdz); code != clicore.ExitOK {
@@ -83,11 +85,37 @@ func TestExportUSDGLTFMaterialNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l, err := usdatest.Parse(data)
+	l, err := usdread.Parse(data, zr.File[0].Name)
 	if err != nil {
 		t.Fatalf("%s in helmet.usdz: %v", zr.File[0].Name, err)
 	}
-	check("helmet.usdz", l, "helmet")
+	var paths []string
+	var walk func(path string, p *usdread.Prim)
+	walk = func(path string, p *usdread.Prim) {
+		path += "/" + p.Name
+		bound := ""
+		if a := p.Attr("material:binding"); a != nil {
+			bound = " <" + a.Targets[0] + ">"
+		}
+		paths = append(paths, p.Type+" "+path+bound)
+		for _, c := range p.Children {
+			walk(path, c)
+		}
+	}
+	for _, p := range l.Prims {
+		walk("", p)
+	}
+	var wantPaths []string
+	text.Walk(func(path string, p *usdatest.Prim) {
+		bound := p.Props["material:binding"]
+		if bound != "" {
+			bound = " " + bound
+		}
+		wantPaths = append(wantPaths, p.Type+" "+path+bound)
+	})
+	if !slices.Equal(paths, wantPaths) {
+		t.Fatalf("helmet.usdz holds the prims %q, want %q", paths, wantPaths)
+	}
 
 	out := filepath.Join(dir, "lvl")
 	code, stdout, stderr := clitest1.RunApp(t, nil, "export", "-level", "usd", "-usd-layers", "materials", "-out-dir", out, "-json", scenePath)

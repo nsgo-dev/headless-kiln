@@ -36,7 +36,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.BoolVar(&inspect, "inspect", false, "detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given)")
 	fs.StringVar(&toConv, "to", "", "rename mapped skeleton joints to target engine `convention`: mixamo, unreal, unity, rigify or vrm")
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for -to rename (default <stem>.<convention>.glb)")
-	fs.StringVar(&target, "target", "", "target rigged model `file` (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
+	fs.StringVar(&target, "target", "", "target rigged model `file` (.glb, .gltf, .fbx, .usda, .usdc, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
 	fs.BoolVar(&ikBones, "add-ik-bones", false, "with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik_foot_root > ik_foot_l, ik_foot_r; ik_hand_root > ik_hand_gun > ik_hand_l, ik_hand_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik_hand_gun the right hand, in every clip")
 	fs.StringVar(&mapFile, "pair-map", "", "write the canonical bone map or source-to-target pair map JSON to `file`")
 	fs.StringVar(&boneMap, "map-out", "", "write the model's humanoid roles as an NSGo Game bone map `file` (.bonemap.yaml), which a cutscene's sourceBoneMap and boneMap name to retarget a gltfClip between skeletons: the renamed model's with -to, else the input's")

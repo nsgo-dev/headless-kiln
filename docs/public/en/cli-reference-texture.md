@@ -23,7 +23,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
 | `-as material=surface` |  | with -auto, comma-separated material=surface pairs that say what a material is when its name does not: wood, metal, polished, brushed, cast, worn, stone, soil, moss, cloth, leather, rope, foliage, paint, painted-wood, plain |
 | `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json |
-| `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
+| `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` |  | optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on) |
 | `-color #rrggbb` |  | optional hex base color override #rrggbb for a -preset |
@@ -194,7 +194,7 @@ kiln texarray [flags] [layer.png...]
 Audit, equalize, or scale UV island texel density (px/m) to a target resolution, each island on its own where kiln uvfix -texel-density scales the whole layout by one factor.
 
 ```sh
-kiln texel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln texel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |

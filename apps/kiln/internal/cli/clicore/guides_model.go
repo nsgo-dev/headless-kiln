@@ -121,7 +121,7 @@ var modelGuides = map[string]*clikit.Guide{
 			"kiln export level.scene.yaml -level unity -out-dir out/unity",
 		},
 		Common: []string{
-			"o: output file: .glb, .fbx, .obj, .stl, .ply, .3mf, .step, .dae, .usda, .usdz, .abc and more",
+			"o: output file: .glb, .fbx, .obj, .stl, .ply, .3mf, .step, .dae, .usda, .usdc, .usdz, .abc and more",
 			"anim: write this *.cutscene.yaml as a clip (repeatable)",
 			"only: just these object ids", "level: write an engine level instead: unity, unreal, godot, nsgo or usd", "out-dir: where -level writes",
 			"unit: length unit of an .stl, .obj, .ply, .3mf, .step or .fbx: m, cm, mm or in", "up: up axis of an .stl, .obj or .ply",

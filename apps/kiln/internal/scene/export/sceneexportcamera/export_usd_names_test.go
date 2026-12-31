@@ -78,7 +78,7 @@ func TestEncodeUSDZNamedMaterialMaps(t *testing.T) {
 	for _, f := range zr.File {
 		entries = append(entries, f.Name)
 	}
-	if want := []string{"crate.usda", "textures/oak_planks_baseColor.png"}; !slices.Equal(entries, want) {
+	if want := []string{"crate.usdc", "textures/oak_planks_baseColor.png"}; !slices.Equal(entries, want) {
 		t.Fatalf("entries %v, want %v", entries, want)
 	}
 	rc, err := zr.File[0].Open()
@@ -90,13 +90,14 @@ func TestEncodeUSDZNamedMaterialMaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	rc.Close()
+	text := usdzText(t, b, sceneexportsolid.SolidOptions{Name: "crate", Sidecar: "crate"}, layer.Bytes())
 	for _, want := range []string{
 		"rel material:binding = </crate/Materials/oak_planks>",
 		`def Material "oak_planks"`,
 		"asset inputs:file = @textures/oak_planks_baseColor.png@",
 	} {
-		if !strings.Contains(layer.String(), want) {
-			t.Fatalf("layer lacks %q:\n%s", want, layer.String())
+		if !strings.Contains(text, want) {
+			t.Fatalf("layer lacks %q:\n%s", want, text)
 		}
 	}
 }

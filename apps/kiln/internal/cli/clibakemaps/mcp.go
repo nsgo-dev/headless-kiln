@@ -91,7 +91,7 @@ var McpTools = []McpTool{
 	},
 	{
 		Name:  "build",
-		Desc:  "Build a *.cad|sculpt|assembly.yaml into a mesh.",
+		Desc:  "Build a *.cad|sculpt|assembly.yaml mesh.",
 		Props: map[string]any{"out": mcpOut(mcpMeshExts + " (default: under out/)"), "preview": mcpOut("PNG preview, also returned")},
 		Image: "preview",
 		Argv: func(in *McpInput, file string) ([]string, string, error) {

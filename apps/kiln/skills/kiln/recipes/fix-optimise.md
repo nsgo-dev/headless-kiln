@@ -1,6 +1,6 @@
 # Fix and optimise: repair, shrink, convert or report on a model you were given
 
-Scan or AI mesh, wrong units, too many triangles, holes, LODs, baking, budgets, other formats. 5 to 10 calls. Every tool reads .glb .gltf .obj .stl .fbx .usdz .dae .blend .ply .3mf and writes what the `-o` name says. Work in .glb and convert last: only .glb keeps every map, skin and clip.
+Scan or AI mesh, wrong units, too many triangles, holes, LODs, baking, budgets, other formats. 5 to 10 calls. Every tool reads .glb .gltf .obj .stl .fbx .usda .usdc .usdz .dae .blend .ply .3mf and writes what the `-o` name says. Work in .glb and convert last: only .glb keeps every map, skin and clip.
 
 ## 1. Measure before touching anything
 
@@ -96,7 +96,7 @@ Slivers, ACMR, a few zero-area UV triangles and fewer than ten non-manifold edge
 
 ```sh
 kiln convert in.fbx -o out.glb          # anything to .glb; PNGs lying beside it go inside
-kiln export out.glb -o out.fbx          # .fbx .usdz .obj .stl .3mf .step; -clip name for .usdz
+kiln export out.glb -o out.fbx          # .fbx .usdz .usdc .obj .stl .3mf .step; -clip name for .usdz and .usdc
 kiln gltfcheck out.glb && kiln inspect out.fbx | head -2
 ```
 

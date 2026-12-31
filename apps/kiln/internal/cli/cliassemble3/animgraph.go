@@ -131,7 +131,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 					}
 					// A directory gives the files that carry clips: glTF, FBX, USD, Collada and Blender.
 					switch strings.ToLower(filepath.Ext(ent.Name())) {
-					case ".glb", ".gltf", ".fbx", ".usda", ".usdz", ".usd", ".dae", ".blend":
+					case ".glb", ".gltf", ".fbx", ".usda", ".usdc", ".usdz", ".usd", ".dae", ".blend":
 						dirFiles = append(dirFiles, filepath.Join(arg, ent.Name()))
 					}
 				}

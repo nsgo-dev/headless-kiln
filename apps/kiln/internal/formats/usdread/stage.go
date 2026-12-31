@@ -1,8 +1,6 @@
 package usdread
 
 import (
-	"archive/zip"
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,9 +9,6 @@ import (
 	"slices"
 	"strings"
 )
-
-// ErrCrate is returned, wrapped, for a binary USD (usdc crate) layer.
-var ErrCrate = errors.New("binary USD (.usdc crate) layers are not supported yet; save the stage as .usda text, as usdcat -o <file>.usda or Blender's USD export with ASCII on does")
 
 // Warning is one feature of a stage the reader left out or approximated.
 type Warning struct {
@@ -43,7 +38,7 @@ const (
 )
 
 type composer struct {
-	fsys     fs.FS
+	fsys     *Packages
 	parsed   map[string]*Layer
 	composed map[string]*Prim
 	loading  map[string]bool
@@ -53,9 +48,9 @@ type composer struct {
 	warned   map[string]bool
 }
 
-// Open reads the layer name from fsys and composes the stage it roots: its sublayers, and the references and payloads of its prims to prims in other text layers of fsys (or in itself), each layer's asset paths resolved against its own directory, and the variant each variant set selects. Inherits and specializes arcs, and variant sets without a selection, are reported as warnings and left out.
+// Open reads the layer name from fsys and composes the stage it roots: its sublayers, and the references and payloads of its prims to prims in other layers of fsys (or in itself), each layer's asset paths resolved against its own directory, and the variant each variant set selects. A .usdz package, name or one a layer refers to, stands for its root layer. Inherits and specializes arcs, and variant sets without a selection, are reported as warnings and left out.
 func Open(fsys fs.FS, name string) (*Stage, error) {
-	c := &composer{fsys: fsys, parsed: map[string]*Layer{}, composed: map[string]*Prim{}, loading: map[string]bool{}, warned: map[string]bool{}}
+	c := &composer{fsys: NewPackages(fsys), parsed: map[string]*Layer{}, composed: map[string]*Prim{}, loading: map[string]bool{}, warned: map[string]bool{}}
 	c.st = &Stage{}
 	root, l, err := c.compose(path.Clean(name), 0)
 	if err != nil {
@@ -66,28 +61,22 @@ func Open(fsys fs.FS, name string) (*Stage, error) {
 	return c.st, nil
 }
 
-// OpenUSDZ composes the stage of a .usdz package: the zip's first file is its root layer, which must be a text layer, and the package is the file system its asset paths resolve in, returned for reading the textures.
+// OpenUSDZ composes the stage of a .usdz package: the zip's first file is its root layer, and the package is the file system its asset paths resolve in, returned for reading the textures.
 func OpenUSDZ(data []byte) (*Stage, fs.FS, error) {
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	left := int64(maxPacked)
+	p, err := newPackage(data, &left)
+	if err != nil {
+		return nil, nil, err
+	}
+	first, err := p.root("")
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := Open(p, first)
 	if err != nil {
 		return nil, nil, fmt.Errorf("usdz: %w", err)
 	}
-	if len(zr.File) == 0 {
-		return nil, nil, errors.New("usdz: the package holds no files")
-	}
-	first := zr.File[0].Name
-	switch strings.ToLower(path.Ext(first)) {
-	case ".usdc":
-		return nil, nil, fmt.Errorf("usdz: its root layer %s: %w", first, ErrCrate)
-	case ".usda", ".usd":
-	default:
-		return nil, nil, fmt.Errorf("usdz: its first file %s is not a USD layer", first)
-	}
-	st, err := Open(zr, first)
-	if err != nil {
-		return nil, nil, fmt.Errorf("usdz: %w", err)
-	}
-	return st, zr, nil
+	return st, p, nil
 }
 
 func (c *composer) warn(kind, target, detail string) {
@@ -106,11 +95,7 @@ func (c *composer) parse(name string) (*Layer, error) {
 	if !fs.ValidPath(name) {
 		return nil, fmt.Errorf("layer %s lies outside the directory the stage is read from", name)
 	}
-	data, err := fs.ReadFile(c.fsys, name)
-	if err != nil {
-		return nil, err
-	}
-	l, err := Parse(data, name)
+	l, err := readLayer(c.fsys, name)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +106,13 @@ func (c *composer) parse(name string) (*Layer, error) {
 
 // compose returns the pseudo-root of layer name composed with its sublayers and arcs, and the layer.
 func (c *composer) compose(name string, depth int) (*Prim, *Layer, error) {
+	if isPackage(name) && fs.ValidPath(name) {
+		root, err := c.fsys.root(name)
+		if err != nil {
+			return nil, nil, err
+		}
+		name = root
+	}
 	if c.loading[name] {
 		return nil, nil, fmt.Errorf("layer %s reaches itself through its sublayers, references or payloads", name)
 	}
@@ -146,7 +138,7 @@ func (c *composer) compose(name string, depth int) (*Prim, *Layer, error) {
 		}
 		sub, _, err := c.compose(s, depth+1)
 		if err != nil {
-			if errors.Is(err, ErrCrate) || !errors.Is(err, fs.ErrNotExist) {
+			if !errors.Is(err, fs.ErrNotExist) {
 				return nil, nil, fmt.Errorf("sublayer of %s: %w", name, err)
 			}
 			c.warn("sublayer", name, fmt.Sprintf("sublayer %s is missing and left out", s))
@@ -254,7 +246,7 @@ func (c *composer) reference(p *Prim, primPath string, r Ref, depth int) error {
 	} else {
 		root, l, err := c.compose(r.Asset, depth+1)
 		if err != nil {
-			if errors.Is(err, ErrCrate) || !errors.Is(err, fs.ErrNotExist) && !strings.Contains(err.Error(), "outside the directory") {
+			if !errors.Is(err, fs.ErrNotExist) && !strings.Contains(err.Error(), "outside the directory") {
 				return fmt.Errorf("%s %s of %s: %w", kind, r.Raw, primPath, err)
 			}
 			c.warn(kind, primPath, fmt.Sprintf("%s %s cannot be read (%v) and is left out", kind, r.Raw, err))

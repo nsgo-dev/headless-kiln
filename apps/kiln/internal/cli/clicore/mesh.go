@@ -38,7 +38,7 @@ type LodLevelResult struct {
 // isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF, .blend or VRM file is converted as it loads (climesh.LoadMeshInput).
 func IsMeshModel(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox", ".ply", ".map", ".usda", ".usdz", ".usd", ".dae", ".abc", ".3mf", ".blend", ".vrm":
+	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox", ".ply", ".map", ".usda", ".usdc", ".usdz", ".usd", ".dae", ".abc", ".3mf", ".blend", ".vrm":
 		return true
 	}
 	return false

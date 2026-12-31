@@ -9,13 +9,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// WrittenMaps returns the function that gives the fields of a material whose images a file of format, fbx, dae, usda or usdz, holds, with the USD material mode usdMaterial (SolidOptions.USDMaterial) for the last two. The encoders write no map that is not among them, and MeshFormatDrops names the others.
+// WrittenMaps returns the function that gives the fields of a material whose images a file of format, fbx, dae, usda, usdc or usdz, holds, with the USD material mode usdMaterial (SolidOptions.USDMaterial) for the last three. The encoders write no map that is not among them, and MeshFormatDrops names the others.
 func WrittenMaps(format, usdMaterial string) func(m *scenemodel.Material) []**scenemodel.Texture {
 	decoded := func(t *scenemodel.Texture) bool { return t != nil && t.Image != nil }
 	return func(m *scenemodel.Material) []**scenemodel.Texture {
 		fields := []**scenemodel.Texture{&m.BaseColorTexture, &m.NormalTexture, &m.EmissiveTexture}
 		switch format {
-		case "fbx", "usda", "usdz":
+		case "fbx", "usda", "usdc", "usdz":
 			if decoded(m.MetallicRoughnessTexture) {
 				fields = append(fields, &m.MetallicRoughnessTexture)
 			} else {

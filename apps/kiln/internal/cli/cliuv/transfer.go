@@ -138,7 +138,7 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
 		if wantSkin && !sceneexportmesh.FormatKeepsSkins(format) {
-			return clicore.Usagef("-attrs skin writes a skin and its clips, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda or .usdz", format, out)
+			return clicore.Usagef("-attrs skin writes a skin and its clips, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda, .usdc or .usdz", format, out)
 		}
 
 		doc := TransferResult{

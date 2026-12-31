@@ -15,12 +15,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 )
 
-// TestConvertUSDRoundTrip exports the textured box to .glb, .usda and .usdz, converts both USD files back with kiln convert, and holds each within 0.1 mm of the .glb export by meshdiff, which also reads the .usda itself through the shared model loader.
+// TestConvertUSDRoundTrip exports the textured box to .glb, .usda, .usdc and .usdz, converts the USD files back with kiln convert, and holds each within 0.1 mm of the .glb export by meshdiff, which also reads the .usda itself through the shared model loader.
 func TestConvertUSDRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	scenePath := clitest4.WriteTexturedBoxScene(t, dir)
 	ref := filepath.Join(dir, "box.glb")
-	for _, ext := range []string{".glb", ".usda", ".usdz"} {
+	for _, ext := range []string{".glb", ".usda", ".usdc", ".usdz"} {
 		out := filepath.Join(dir, "box"+ext)
 		if code, st, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", out, "-json"); code != clicore.ExitOK {
 			t.Fatalf("export %s: exit %d\n%s\n%s", out, code, st, stderr)
@@ -38,7 +38,7 @@ func TestConvertUSDRoundTrip(t *testing.T) {
 			t.Errorf("%s moved the surface by %g m (passed %v)", b, diff.HausdorffMax, diff.Passed)
 		}
 	}
-	for _, ext := range []string{".usda", ".usdz"} {
+	for _, ext := range []string{".usda", ".usdc", ".usdz"} {
 		in := filepath.Join(dir, "box"+ext)
 		back := filepath.Join(dir, "back-"+ext[1:]+".glb")
 		code, st, stderr := clitest1.RunCapture(t, "convert", in, "-o", back, "-json")
@@ -56,6 +56,7 @@ func TestConvertUSDRoundTrip(t *testing.T) {
 		meshdiff(ref, back)
 	}
 	meshdiff(ref, filepath.Join(dir, "box.usda"))
+	meshdiff(ref, filepath.Join(dir, "box.usdc"))
 
 	// The text report names the format and its frame.
 	code, st, stderr := clitest1.RunCapture(t, "convert", filepath.Join(dir, "box.usda"))
@@ -119,14 +120,14 @@ func TestImportCollada(t *testing.T) {
 	}
 }
 
-// TestConvertUSDRefuses reports a binary crate layer as not supported yet rather than misreading it.
+// TestConvertUSDRefuses says that a binary layer is cut short rather than misreading it.
 func TestConvertUSDRefuses(t *testing.T) {
 	dir := t.TempDir()
 	crate := clitest1.WriteTestFile(t, filepath.Join(dir, "scene.usd"), "PXR-USDC\x00\x00\x00\x00")
 	code, st, _ := clitest1.RunCapture(t, "convert", crate, "-json")
 	var res cliassemble3.ConvertResult
 	clitest1.DecodeOne(t, st, &res)
-	if code == clicore.ExitOK || !strings.Contains(res.Error, "not supported yet") {
+	if code == clicore.ExitOK || !strings.Contains(res.Error, "truncated") {
 		t.Errorf("crate: exit %d, error %q", code, res.Error)
 	}
 }
