@@ -47,6 +47,18 @@ kiln render camp.scene.yaml -size 1280x720 -shadow-res 2048 -bloom 0.5 -bloom-ra
 
 By day: `zenith: '#4f7fc0', horizon: '#e8d3b0', ground: '#4a4a3a'`, no fog, and instead of the moon a directional sun (`rotX: -0.6, rotY: -0.7`, `#ffd9a0`, intensity 4, shadows).
 
+## A whole landscape
+
+Ground, trees, rocks, water, distance and sky in one call; do not build these by hand:
+
+```sh
+kiln gen kit biome -biome alpine -size 60 -seed 3 -out-dir land
+kiln render land/biome.scene.yaml -size 1280x720 -o land.png
+kiln render land/biome.scene.yaml -camera person_cam -size 1280x720 -o person.png
+```
+
+`-biome` is alpine, desert, swamp, volcanic, coastal or ruins; another `-seed` is another place. An island: `kiln gen kit island -type tropical -scene isle.scene.yaml -o isle.glb` (`shore_cam`). Trees and rocks on a terrain of your own: `kiln ecosystem terrain.glb -out-dir eco`. Put your own props into the scene file it wrote.
+
 ## Props on a piece of ground
 
 A camp, a well, a statue: build the props first, each standing on y = 0, then one command makes the ground, levels it under each prop, textures the plain ones and joins everything into one .glb:
@@ -80,7 +92,5 @@ One main light and one or two small ones of another colour; dark corners but no 
 
 - `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp and take it from the others.
 - Lamps and flames glow but light nothing: put a `point` light at each.
-- A halo made of dots: leave `glow` out of the scene and pass `-bloom` to `render`, as above.
-- Trees with rectangular leaves: they need the cut-out twig of `forest.sh`.
 
 Stop when nothing floats or cuts another piece and the picture reads at thumbnail size.

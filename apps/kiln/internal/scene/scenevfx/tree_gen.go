@@ -431,7 +431,7 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	bounds := computeTreeBounds(barkPos, leafPos)
 	var barkColors, leafColors []math3d.Vec4
 	if spec.WindColors {
-		barkColors, leafColors = treeWindColors(bounds, barkPos, leafPos, barkDist, leafDist, leafPhase)
+		barkColors, leafColors = TreeWindColors(bounds, barkPos, leafPos, barkDist, leafDist, leafPhase)
 	} else if norm.textured {
 		leafColors = crownShade(leafPos, leafPhase)
 	}
@@ -577,8 +577,8 @@ func crownShade(leafPos []math3d.Vec3, phase []float64) []math3d.Vec4 {
 	return colors
 }
 
-// treeWindColors returns COLOR_0 wind-sway weights for the bark and leaf vertices: R the height, G the distance from the trunk and B the leaf cluster's flutter phase.
-func treeWindColors(bounds scenecore4.Box, barkPos, leafPos []math3d.Vec3, barkDist, leafDist, leafPhase []float64) (barkColors, leafColors []math3d.Vec4) {
+// TreeWindColors returns COLOR_0 wind-sway weights for the bark and leaf vertices: R the height, G the distance from the trunk and B the leaf cluster's flutter phase.
+func TreeWindColors(bounds scenecore4.Box, barkPos, leafPos []math3d.Vec3, barkDist, leafDist, leafPhase []float64) (barkColors, leafColors []math3d.Vec4) {
 	minY := bounds.Min[1]
 	heightSpan := max(bounds.Max[1]-minY, 1e-6)
 
