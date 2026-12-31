@@ -1,0 +1,262 @@
+package sceneclothedit2
+
+import (
+	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+)
+
+// HasLooks reports whether a painting primitive's material has a surface or coats, whose colour, roughness and relief only baked maps carry.
+func (f *SculptField) HasLooks() bool {
+	for _, m := range f.UsedMaterials() {
+		if f.Materials[m].Look != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// surfaceTexelsPerScale is how many texels a map needs across a surface's length scale to draw its lines and cells.
+const surfaceTexelsPerScale = 14
+
+// LookDensity is the most texels per metre any used surface needs, or 0 without one: the density the automatic map sizes ask of the UV atlas.
+func (f *SculptField) LookDensity() float64 {
+	need := 0.0
+	for _, m := range f.UsedMaterials() {
+		if l := f.Materials[m].Look; l != nil {
+			need = max(need, surfaceTexelsPerScale/l.Scale)
+		}
+	}
+	return need
+}
+
+// SurfaceShader draws the surfaces of the sculpt's materials into the texels of its maps. It only reads the field, so the rows of a bake share one.
+type SurfaceShader struct {
+	f     *SculptField
+	texel float64
+	relit []bool
+}
+
+// NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
+func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, size int) *SurfaceShader {
+	if !f.HasLooks() {
+		return nil
+	}
+	sh := &SurfaceShader{f: f, texel: mapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials))}
+	for m := range f.Materials {
+		if l := f.Materials[m].Look; l != nil {
+			sh.relit[m] = l.ReadsRelief()
+		}
+	}
+	return sh
+}
+
+// ShadedTexel is a texel with its surface drawn: the linear base colour, roughness and metalness, the light its own creases let through, from 0 to 1, and the unit normal of its relief.
+type ShadedTexel struct {
+	Color        [3]float64
+	Rough, Metal float64
+	Open         float64
+	Normal       [3]float64
+}
+
+// lookShare is one surface's share of a texel: its material, its weight and the base colour and member number of the primitives that brought it.
+type lookShare struct {
+	mat    int
+	prim   int
+	w      float64
+	base   [3]float64
+	member float64
+}
+
+// maxLooks is the most surfaces mixed at one texel; blends of more are too narrow to see.
+const maxLooks = 4
+
+// Shade draws the point p, whose colour weights are w, on the surface with unit normal n, open to the sky by ao and curved by curv. It reports false where no primitive with a surface paints.
+//
+// A pattern in sculpt space is drawn once for all the primitives of its material, so it runs on across their blends, and one that follows the grain once per primitive. A paint that names only a colour tints what lies under it instead of covering its pattern.
+func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (ShadedTexel, bool) {
+	f := sh.f
+	var looks [maxLooks]lookShare
+	count := 0
+	var plain, tint [3]float64
+	var plainW, tintW, plainR, plainM float64
+	for i, wi := range w {
+		if wi == 0 {
+			continue
+		}
+		cp := &f.Prims[i]
+		c := f.primColorAt(i, p[0], p[1], p[2])
+		surf := &f.Materials[cp.Mat]
+		switch {
+		case cp.Tints:
+			tintW += wi
+			for a := range 3 {
+				tint[a] += wi * c[a]
+			}
+		case surf.Look == nil:
+			plainW += wi
+			plainR += wi * float64(surf.Mat.Roughness)
+			plainM += wi * float64(surf.Mat.Metallic)
+			for a := range 3 {
+				plain[a] += wi * c[a]
+			}
+		default:
+			k := 0
+			for k < count && (looks[k].mat != cp.Mat || (surf.Look.Kind.Grain && looks[k].prim != i)) {
+				k++
+			}
+			if k == count {
+				if count == maxLooks {
+					// Too many meet here: the last one takes the rest.
+					k--
+				} else {
+					looks[k] = lookShare{mat: cp.Mat, prim: i}
+					count++
+				}
+			}
+			l := &looks[k]
+			l.w += wi
+			l.member += wi * memberOf(i)
+			for a := range 3 {
+				l.base[a] += wi * c[a]
+			}
+		}
+	}
+	if count == 0 {
+		return ShadedTexel{}, false
+	}
+	solid := plainW
+	for k := range count {
+		solid += looks[k].w
+	}
+	share := tintW / (tintW + solid)
+	var out ShadedTexel
+	var slope [3]float64
+	var shade float64
+	if plainW > 0 {
+		t := plainW / solid
+		for a := range 3 {
+			out.Color[a] = t * tinted(plain[a]/plainW, tint[a], tintW, share)
+		}
+		out.Rough, out.Metal = t*plainR/plainW, t*plainM/plainW
+	}
+	for k := range count {
+		l := &looks[k]
+		surf := &f.Materials[l.mat]
+		in := scenesurface.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel}
+		for a := range 3 {
+			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
+		}
+		if sh.relit[l.mat] {
+			in.Low = f.reliefAt(w, p)
+		}
+		var g scenesculpt.GrainFrame
+		flip := -1
+		if surf.Look.Kind.Grain {
+			q, m := p, n
+			if flip = f.reflected(l.prim, p); flip >= 0 {
+				q[flip], m[flip] = -q[flip], -m[flip]
+			}
+			g = f.Prims[l.prim].Grain(q[0], q[1], q[2])
+			in.P, in.Along = g.Q, g.Along
+			in.Side = [3]float64{scenecore3.Dot3(m, g.Axes[0]), scenecore3.Dot3(m, g.Axes[1]), scenecore3.Dot3(m, g.Axes[2])}
+			if t := f.Prims[l.prim].Tube; t != nil && t.Colors != nil {
+				// The tube's own gradient says how its colour runs from root to tip.
+				in.Along = -1
+			}
+		}
+		s, d := surf.Look.At(&in)
+		if surf.Look.Kind.Grain {
+			var v [3]float64
+			for a := range 3 {
+				v[a] = d[0]*g.Axes[0][a] + d[1]*g.Axes[1][a] + d[2]*g.Axes[2][a]
+			}
+			if flip >= 0 {
+				v[flip] = -v[flip]
+			}
+			d = v
+		}
+		t := l.w / solid
+		for a := range 3 {
+			out.Color[a] += t * s.Color[a]
+			slope[a] += t * d[a]
+		}
+		out.Rough += t * s.Rough
+		out.Metal += t * s.Metal
+		shade += t * s.Shade
+	}
+	for a := range 3 {
+		out.Normal[a] = n[a] - slope[a]
+	}
+	l := math.Sqrt(out.Normal[0]*out.Normal[0] + float64(out.Normal[1]*out.Normal[1]) + out.Normal[2]*out.Normal[2])
+	out.Normal = scenesculpt.Scale3(out.Normal, 1/l)
+	out.Open = 1 - 0.65*shade
+	return out, true
+}
+
+// tinted is the colour v under a share of the paints that only colour, whose weighted colour is tint over the weight w.
+func tinted(v, tint, w, share float64) float64 {
+	if w == 0 {
+		return v
+	}
+	return v + (tint/w-v)*share
+}
+
+// memberOf is primitive i's own number in [-1, 1).
+func memberOf(i int) float64 {
+	return float64(scenesculpt.Splitmix64(uint64(i)*0x9e3779b97f4a7c15+0x51)>>11)*(2.0/(1<<53)) - 1
+}
+
+// reflected is the axis primitive i's reflection is taken across when p lies nearer to that than to the primitive itself, or -1.
+func (f *SculptField) reflected(i int, p [3]float64) int {
+	cp := &f.Prims[i]
+	if cp.MirrorAxis == "" {
+		return -1
+	}
+	a := scenesculpt.AxisIdx(cp.MirrorAxis)
+	q := p
+	q[a] = -q[a]
+	if scenesculpt.EvalPrimSegs(cp, nil, math.Inf(1), q[0], q[1], q[2]) < scenesculpt.EvalPrimSegs(cp, nil, math.Inf(1), p[0], p[1], p[2]) {
+		return a
+	}
+	return -1
+}
+
+// reliefAt is how deep p lies in the detail of the primitives that paint it, their groups and the document, from 0 to 1, or -1 where none has any.
+func (f *SculptField) reliefAt(w []float64, p [3]float64) float64 {
+	var sum, n float64
+	add := func(c *scenesculpt.CompiledDetail, p [3]float64, w float64) {
+		if c == nil {
+			return
+		}
+		if r := c.Relief(p[0], p[1], p[2]); r >= 0 {
+			sum += w * r
+			n += w
+		}
+	}
+	add(f.Detail, p, 1)
+	for i, wi := range w {
+		if wi == 0 || f.Prims[i].Op == "paint" {
+			continue
+		}
+		cp := &f.Prims[i]
+		if cp.Detail != nil {
+			q := p
+			if a := f.reflected(i, p); a >= 0 {
+				q[a] = -q[a]
+			}
+			add(cp.Detail, q, wi)
+		}
+		if cp.Group >= 0 {
+			add(f.Groups[cp.Group].Detail, p, wi)
+		}
+	}
+	if n == 0 {
+		return -1
+	}
+	return sum / n
+}

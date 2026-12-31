@@ -401,6 +401,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		// Inside a subtract or intersect group even a union member is part of a cut, so like a cut it paints and weighs only when it sets them; a repeat's colour fade sets a colour.
 		union := op == "union" && groupOp == "union"
+		cp.Tints = paint && strings.TrimSpace(p.Material) == ""
 		cp.Paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != "" || fades
 		cp.Weighs = union || cp.Bone >= 0 || cp.MirrorBone >= 0
 		if cp.Group >= 0 {
@@ -667,6 +668,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		minB, maxB = docDeform.Bounds(minB, maxB)
 	}
 	dims := scenesculpt.SizeSculptGrid(minB, maxB, maxK, res, mirAx)
+	scenesculpt.FitLooks(surfaces, prims, dims.Span)
 	skinBlend := math.Max(defaultK, 2*dims.Voxel)
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend

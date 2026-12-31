@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -40,13 +41,18 @@ type SculptDoc struct {
 	Seed int64 `yaml:"seed"`
 	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check, kiln sculpt and pkg/kiln builds enforce it (LintPalette).
 	Palette            string           `yaml:"palette"`
-	Resolution         int              `yaml:"resolution"`         // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
-	Triangles          int              `yaml:"triangles"`          // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
-	Smoothness         float64          `yaml:"smoothness"`         // default polynomial smooth-blend radius k (metres)
-	Mirror             string           `yaml:"mirror"`             // optional "", "x", "y", or "z"
-	Color              string           `yaml:"color"`              // optional hex #rrggbb base color
-	Roughness          *float64         `yaml:"roughness"`          // optional 0..1
-	Metallic           *float64         `yaml:"metallic"`           // optional 0..1
+	Resolution         int              `yaml:"resolution"` // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
+	Triangles          int              `yaml:"triangles"`  // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
+	Smoothness         float64          `yaml:"smoothness"` // default polynomial smooth-blend radius k (metres)
+	Mirror             string           `yaml:"mirror"`     // optional "", "x", "y", or "z"
+	Color              string           `yaml:"color"`      // optional hex #rrggbb base color
+	Roughness          *float64         `yaml:"roughness"`  // optional 0..1
+	Metallic           *float64         `yaml:"metallic"`   // optional 0..1
+	Surface            string           `yaml:"surface"`    // optional named surface (scenesurface.Names) of the document's own material, with the keys a material has for it
+	SurfaceScale       *float64         `yaml:"surfaceScale"`
+	SurfaceRelief      *float64         `yaml:"surfaceRelief"`
+	Variation          *float64         `yaml:"variation"`
+	Coats              []SculptCoat     `yaml:"coats"`
 	AORadius           *float64         `yaml:"aoRadius"`           // optional > 0 (metres); nil uses auto radius from sculpt span and voxel
 	AOStrength         *float64         `yaml:"aoStrength"`         // optional 0..1 (glTF occlusionTexture strength); nil uses 1
 	AODarken           *float64         `yaml:"aoDarken"`           // optional 0..1; darkens BaseColor in occluded crevices when baking AO
@@ -118,6 +124,12 @@ type SculptMaterial struct {
 	Metallic           *float64 `yaml:"metallic"`           // optional 0..1
 	AODarken           *float64 `yaml:"aoDarken"`           // optional 0..1
 	CurvatureRoughness *float64 `yaml:"curvatureRoughness"` // optional -1..1
+	// Surface names what the material is made of, such as cracked-stone or bark (scenesurface.Names): colour, roughness and relief drawn from one pattern into the baked maps, with the values of the keys above that the material leaves out. SurfaceScale and SurfaceRelief multiply the size kiln picks for the pattern and its depth, Variation is how far the tint strays from one primitive to the next, 0 to 1, and Coats lie over it in order (sculpt_surface.go).
+	Surface       string       `yaml:"surface"`
+	SurfaceScale  *float64     `yaml:"surfaceScale"`
+	SurfaceRelief *float64     `yaml:"surfaceRelief"`
+	Variation     *float64     `yaml:"variation"`
+	Coats         []SculptCoat `yaml:"coats"`
 	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). Clearcoat, Sheen and Subsurface are a material file's keys of the same names. The pinned NSGo Game writes each of these to the .glb. Toon, outline, rim and anisotropy settings remain on the scene.
 	Alpha              *float64          `yaml:"alpha"`
 	DoubleSided        bool              `yaml:"doubleSided"`
@@ -247,6 +259,8 @@ type CompiledPrim struct {
 	Mat    int `json:"-" yaml:"-" xml:"-"`
 	Color  math3d.Vec4
 	Paints bool
+	// Tints is whether it is a paint that names no material, so it colours the surface under it without covering its pattern.
+	Tints bool
 	// bone and mirrorBone index SculptField.bones, -1 for none: the bone the primitive's own surface follows, and the one its mirrored reflection follows.
 	Bone, MirrorBone int `json:"-" yaml:"-" xml:"-"`
 	// weighs is whether the primitive takes bone weight in the skin's weight fold, independent of paints: every union does, and a subtract or intersect only when it binds a bone or mirrorBone, so the surface it cuts follows that bone, while an unbound cut keeps the weights of what it cuts whatever its colour.
@@ -425,6 +439,8 @@ type SculptSurface struct {
 	Mat       scenemodel.Material `json:"-" yaml:"-" xml:"-"`
 	AoDarken  float64
 	CurvRough float64
+	// Look is the surface and coats its maps carry, nil for a plain material.
+	Look *scenesurface.Look `json:"-" yaml:"-" xml:"-"`
 }
 
 // sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
@@ -493,6 +509,10 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 		return nil, nil, err
 	}
 	surfaces := []SculptSurface{{Name: SculptDefaultMaterialName, Mat: base, AoDarken: float64(baseAODarken32), CurvRough: baseCurvRough}}
+	own := surfaceKeys{doc.Surface, doc.SurfaceScale, doc.SurfaceRelief, doc.Variation, doc.Coats}
+	if err := surfaces[0].wear(func(key string) string { return key }, own, doc.Seed, strings.TrimSpace(doc.Color) != "", doc.Roughness != nil, doc.Metallic != nil, doc.AODarken != nil); err != nil {
+		return nil, nil, err
+	}
 	// The document's material is reachable by its reported name too, so `material: default` on a primitive means the same as leaving the key out, and no declared material can share that name in -json or the .glb.
 	byName := map[string]int{SculptDefaultMaterialName: 0}
 	for i, m := range doc.Materials {
@@ -531,7 +551,12 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 			return nil, nil, err
 		}
 		byName[name] = len(surfaces)
-		surfaces = append(surfaces, SculptSurface{Name: name, Mat: mat, AoDarken: float64(matAODarken32), CurvRough: matCurvRough})
+		surface := SculptSurface{Name: name, Mat: mat, AoDarken: float64(matAODarken32), CurvRough: matCurvRough}
+		keys := surfaceKeys{m.Surface, m.SurfaceScale, m.SurfaceRelief, m.Variation, m.Coats}
+		if err := surface.wear(field, keys, doc.Seed, strings.TrimSpace(m.Color) != "", m.Roughness != nil, m.Metallic != nil, m.AODarken != nil); err != nil {
+			return nil, nil, err
+		}
+		surfaces = append(surfaces, surface)
 	}
 	return surfaces, byName, nil
 }

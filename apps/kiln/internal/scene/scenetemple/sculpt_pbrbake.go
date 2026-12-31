@@ -76,6 +76,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 
 	needAO := opts.BakeAO || (opts.ModulateBaseColor && f.HasAODarken())
 	needBlend := opts.BakeORM || opts.ModulateBaseColor
+	shader := f.NewSurfaceShader(meshes, inv, size)
+	if shader != nil {
+		// A surface reads the sky it is open to and its curvature whichever maps bake.
+		needAO, needBlend = true, true
+	}
 
 	at, err := scenepagoda.NewAtlasBake(ctx, f, meshes, sc.SculptShellTags, toWorld, inv, size)
 	if err != nil {
@@ -140,14 +145,16 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			tag, sp, hit := t.Tag, t.Point, t.Hit
 
 			ao := 1.0
+			var normal [3]float64
 			if needAO || normals != nil {
 				sn := scenepagoda.BakeUnit(s.Grad(hit))
 				if needAO {
 					ao = evalSculptAO(&s, hit, sn, aoRadius)
 				}
-				if normals != nil {
+				if normals != nil && shader == nil {
 					normals.Put(x, y, &t, sn)
 				}
+				normal = sn
 			}
 
 			var rough, metal, aoDark, curvRough float64
@@ -167,6 +174,32 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				rough, metal, aoDark, curvRough = f.BlendPBR(w)
 			}
 
+			if shader != nil {
+				curv := evalSculptCurvature(&s, hit, finest)
+				if st, ok := shader.Shade(w, hit, normal, ao, curv); ok {
+					if normals != nil {
+						normals.Put(x, y, &t, st.Normal)
+					}
+					ao *= st.Open
+					if opts.BakeORM {
+						curvBuf[o] = float32(curv)
+						ormBuf[3*o], ormBuf[3*o+1], ormBuf[3*o+2] = 1, float32(scenesculpt.ClampF64(st.Rough-curvRough*curv, 0, 1)), float32(scenesculpt.ClampF64(st.Metal, 0, 1))
+						if opts.BakeAO {
+							ormBuf[3*o] = float32(ao)
+						}
+					} else if opts.BakeAO {
+						aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = float32(ao), float32(ao), float32(ao)
+					}
+					if opts.ModulateBaseColor {
+						factor := scenesculpt.ClampF64(1-aoDark*(1-ao), 0, 1)
+						baseBuf[3*o], baseBuf[3*o+1], baseBuf[3*o+2] = float32(st.Color[0]*factor), float32(st.Color[1]*factor), float32(st.Color[2]*factor)
+					}
+					continue
+				}
+				if normals != nil {
+					normals.Put(x, y, &t, normal)
+				}
+			}
 			if opts.BakeORM {
 				curv := evalSculptCurvature(&s, hit, finest)
 				curvBuf[o] = float32(curv)

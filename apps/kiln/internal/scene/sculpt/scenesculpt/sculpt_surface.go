@@ -1,0 +1,303 @@
+package scenesculpt
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"go.yaml.in/yaml/v3"
+)
+
+// SculptCoat is one coat of a material: a named one (moss, lichen, dust, dirt, snow, rust or wear), written as its name alone or with keys that change it, or one made of a color.
+type SculptCoat struct {
+	Name      string   `yaml:"name"`
+	Color     string   `yaml:"color"`     // sRGB #rrggbb; a coat without a name needs it
+	Roughness *float64 `yaml:"roughness"` // 0..1
+	Metallic  *float64 `yaml:"metallic"`  // 0..1
+	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high or noise
+	Amount    *float64 `yaml:"amount"`    // 0..1, how much of the surface it covers (0.5 when nil)
+}
+
+// UnmarshalYAML reads a coat's name or its mapping, whose unknown keys the strict decode reports from yamlKeys.
+func (c *SculptCoat) UnmarshalYAML(n *yaml.Node) error {
+	n = yamlDeref(n)
+	switch n.Kind {
+	case yaml.ScalarNode:
+		*c = SculptCoat{Name: n.Value}
+		return nil
+	case yaml.MappingNode:
+		type plain SculptCoat
+		return n.Decode((*plain)(c))
+	}
+	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where and amount", n.Line)}}
+}
+
+func (*SculptCoat) yamlKeys() []string {
+	return []string{"name", "color", "roughness", "metallic", "where", "amount"}
+}
+
+// surfaceKeys are the keys that give a material or the document a surface.
+type surfaceKeys struct {
+	name                     string
+	scale, relief, variation *float64
+	coats                    []SculptCoat
+}
+
+// compileSurface reads the surface keys of a material, whose keys are at field, or returns nil without any. A material with coats alone wears them over its plain colour.
+func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*scenesurface.Look, error) {
+	name := strings.TrimSpace(k.name)
+	if name == "" && len(k.coats) == 0 {
+		for _, kv := range []struct {
+			key string
+			v   *float64
+		}{{"surfaceScale", k.scale}, {"surfaceRelief", k.relief}, {"variation", k.variation}} {
+			if kv.v != nil {
+				return nil, SculptFieldErrFix(field(kv.key), "add surface: one of "+strings.Join(scenesurface.Names(), ", "), "%s changes a surface, and the material has none", kv.key)
+			}
+		}
+		return nil, nil
+	}
+	kind := scenesurface.Named(name)
+	if name == "" {
+		kind = scenesurface.Named(scenesurface.Plain)
+	}
+	if kind == nil {
+		return nil, SculptFieldErrFix(field("surface"), "use one of "+strings.Join(scenesurface.Names(), ", "), "unknown surface %q", k.name)
+	}
+	vals := []float64{1, 1, kind.Vary}
+	for i, kv := range []struct {
+		key string
+		v   *float64
+		max float64
+	}{{"surfaceScale", k.scale, 20}, {"surfaceRelief", k.relief, 4}, {"variation", k.variation, 1}} {
+		if kv.v == nil {
+			continue
+		}
+		if err := CheckFinite(field(kv.key), *kv.v); err != nil {
+			return nil, err
+		}
+		if *kv.v < 0 || *kv.v > kv.max || (i == 0 && *kv.v < 0.05) {
+			lo := "0"
+			if i == 0 {
+				lo = "0.05"
+			}
+			return nil, SculptFieldErr(field(kv.key), "must be between %s and %v, got %v", lo, kv.max, *kv.v)
+		}
+		vals[i] = *kv.v
+	}
+	coats := make([]scenesurface.Coat, 0, len(k.coats))
+	for i := range k.coats {
+		c := &k.coats[i]
+		at := func(key string) string { return loaderr.Join(loaderr.Join(field("coats"), i), key) }
+		out := scenesurface.Coat{Name: strings.ToLower(strings.TrimSpace(c.Name)), On: strings.ToLower(strings.TrimSpace(c.Where)), Amount: 0.5}
+		if out.Name != "" && !scenesurface.KnownCoat(out.Name) {
+			return nil, SculptFieldErrFix(at("name"), "use one of "+strings.Join(scenesurface.CoatNames(), ", ")+", or drop name and give the coat a color", "unknown coat %q", c.Name)
+		}
+		if strings.TrimSpace(c.Color) != "" {
+			v, err := ParseSculptColor(at("color"), c.Color)
+			if err != nil {
+				return nil, err
+			}
+			out.Color, out.HasColor = scenesurface.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
+		} else if out.Name == "" {
+			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenesurface.CoatNames(), ", ")+") or a color", "a coat needs a name or a color")
+		}
+		if out.On != "" && !slices.Contains(scenesurface.Masks, out.On) {
+			return nil, SculptFieldErrFix(at("where"), "use one of "+strings.Join(scenesurface.Masks, ", "), "unknown place %q", c.Where)
+		}
+		for _, kv := range []struct {
+			key string
+			v   *float64
+			dst *float64
+			has *bool
+		}{{"roughness", c.Roughness, &out.Roughness, &out.HasRough}, {"metallic", c.Metallic, &out.Metallic, &out.HasMetallic}, {"amount", c.Amount, &out.Amount, new(bool)}} {
+			if kv.v == nil {
+				continue
+			}
+			v, err := SculptUnit(at(kv.key), kv.v, 0)
+			if err != nil {
+				return nil, err
+			}
+			*kv.dst, *kv.has = float64(v), true
+		}
+		coats = append(coats, out)
+	}
+	look := scenesurface.NewLook(kind, vals[1], vals[2], coats, seed)
+	look.Times = vals[0]
+	return look, nil
+}
+
+// wear gives the material the surface its keys name and, for the values it leaves out, the surface's own; hasColor to hasDarken say which it sets itself.
+func (s *SculptSurface) wear(field func(key string) string, k surfaceKeys, seed int64, hasColor, hasRough, hasMetal, hasDarken bool) error {
+	var err error
+	if s.Look, err = compileSurface(field, k, seed); err != nil || s.Look == nil || s.Look.Kind.Name == scenesurface.Plain {
+		return err
+	}
+	kind := s.Look.Kind
+	if !hasColor {
+		c, err := ParseSculptColor(field("surface"), kind.Color)
+		if err != nil {
+			return err
+		}
+		s.Mat.BaseColor = WithAlpha(c, s.Mat.BaseColor)
+	}
+	if !hasRough {
+		s.Mat.Roughness = float32(kind.Roughness)
+	}
+	if !hasMetal {
+		s.Mat.Metallic = float32(kind.Metallic)
+	}
+	if !hasDarken {
+		s.AoDarken = kind.AODarken
+	}
+	return nil
+}
+
+// FitLooks sizes the surfaces' patterns for a sculpt whose longest side is span: each to the sculpt and to the typical part made of its material, the one half of the material's area lies on parts thinner than.
+func FitLooks(surfaces []SculptSurface, prims []CompiledPrim, span float64) {
+	for m := range surfaces {
+		look := surfaces[m].Look
+		if look == nil {
+			continue
+		}
+		type part struct{ size, area float64 }
+		var parts []part
+		total := 0.0
+		for i := range prims {
+			cp := &prims[i]
+			if cp.Mat != m || !cp.Paints {
+				continue
+			}
+			s := partSize(cp)
+			parts = append(parts, part{s, s * s})
+			total += s * s
+		}
+		size := span
+		slices.SortFunc(parts, func(a, b part) int {
+			switch {
+			case a.size < b.size:
+				return -1
+			case a.size > b.size:
+				return 1
+			}
+			return 0
+		})
+		sum := 0.0
+		for _, p := range parts {
+			size = p.size
+			if sum += p.area; sum >= total/2 {
+				break
+			}
+		}
+		look.Fit(span, size)
+	}
+}
+
+// partSize is how thick a primitive looks: across a capsule, tube or torus, and the middle side of anything else, since a plate's thickness does not show on its face.
+func partSize(cp *CompiledPrim) float64 {
+	switch cp.Shape {
+	case "capsule", "torus":
+		return PrimThickness(cp)
+	case "tube":
+		w := 0.0
+		for i := range cp.Tube.Segs {
+			w = max(w, cp.Tube.Segs[i].Wa+cp.Tube.Segs[i].Ra)
+		}
+		return 2 * w
+	}
+	lo, hi := primShapeBounds(cp)
+	s := []float64{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}
+	slices.Sort(s)
+	return s[1]
+}
+
+// GrainFrame is a point in the frame a primitive's grain runs in: Q has its third coordinate along the primitive's length and the first two across it from its centre line, in metres, Axes are those three directions in sculpt space, and Along is the fraction of the length, -1 for a shape without ends.
+type GrainFrame struct {
+	Q     [3]float64
+	Axes  [3][3]float64
+	Along float64
+}
+
+// Grain is the grain frame of (x, y, z) on the primitive itself, not its reflection. A tube's grain follows its centre line and twist and a capsule's its segment; an ellipsoid's or box's runs along its longest side and any other shape's along its own +Y.
+func (cp *CompiledPrim) Grain(x, y, z float64) GrainFrame {
+	p := [3]float64{x, y, z}
+	switch {
+	case cp.Tube != nil:
+		best, _ := cp.Tube.Nearest(x, y, z)
+		if best < 0 {
+			best = 0
+		}
+		s := &cp.Tube.Segs[best]
+		length := math.Sqrt(s.B2)
+		if length < 1e-9 {
+			return straightGrain(p, s.A, [3]float64{0, 1, 0}, [3]float64{1, 0, 0})
+		}
+		tan := Scale3(s.Ba, 1/length)
+		pa := scenecore3.Sub3(p, s.A)
+		h := ClampF64(scenecore3.Dot3(pa, tan)/length, 0, 1)
+		side := scenecore3.Vec3Add(s.Sa, Scale3(s.ds, h))
+		g := straightGrain(p, s.A, tan, side)
+		t := s.ta + (s.tb-s.ta)*h
+		if d := s.tb - s.ta; d > 1e-12 {
+			g.Q[2] += s.ta * length / d
+		}
+		g.Along = t
+		return g
+	case cp.Shape == "capsule":
+		ax := scenecore3.Sub3(cp.B, cp.A)
+		l := Norm3(ax)
+		if l < 1e-9 {
+			break
+		}
+		g := straightGrain(p, cp.A, Scale3(ax, 1/l), [3]float64{1, 0, 0})
+		g.Along = ClampF64(g.Q[2]/l, 0, 1)
+		return g
+	}
+	ax := 1
+	var ext [3]float64
+	switch cp.Shape {
+	case "ellipsoid":
+		ext = cp.Radii
+	case "box":
+		ext = cp.HalfSize
+	}
+	for a, v := range ext {
+		if v > ext[ax]*1.001 {
+			ax = a
+		}
+	}
+	var axis, side [3]float64
+	axis[ax], side[(ax+1)%3] = 1, 1
+	if cp.Rotated {
+		r := &cp.Rot
+		axis = [3]float64{r[0][ax], r[1][ax], r[2][ax]}
+		side = [3]float64{r[0][(ax+1)%3], r[1][(ax+1)%3], r[2][(ax+1)%3]}
+	}
+	return straightGrain(p, cp.Pos, axis, side)
+}
+
+// straightGrain is p in the frame at origin whose length runs along the unit vector axis, side turned square to it.
+func straightGrain(p, origin, axis, side [3]float64) GrainFrame {
+	side = scenecore3.Sub3(side, Scale3(axis, scenecore3.Dot3(side, axis)))
+	if n := Norm3(side); n > 1e-9 {
+		side = Scale3(side, 1/n)
+	} else {
+		side = defaultTubeUp(axis)
+	}
+	bin := scenecore3.Cross3(axis, side)
+	d := scenecore3.Sub3(p, origin)
+	return GrainFrame{Q: [3]float64{scenecore3.Dot3(d, side), scenecore3.Dot3(d, bin), scenecore3.Dot3(d, axis)}, Axes: [3][3]float64{side, bin, axis}, Along: -1}
+}
+
+// Relief is how deep (x, y, z) lies in the detail's layers, from 0 on their crests to 1 at the bottom, or -1 when it has none there.
+func (c *CompiledDetail) Relief(x, y, z float64) float64 {
+	a := c.Reach(x, y, z, 0, true)
+	if a <= 0 {
+		return -1
+	}
+	return ClampF64(0.5+0.5*c.Displace(0, x, y, z, true)/a, 0, 1)
+}

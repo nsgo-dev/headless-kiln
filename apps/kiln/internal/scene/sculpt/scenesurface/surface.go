@@ -10,11 +10,6 @@ import (
 // RGB is a linear colour.
 type RGB [3]float64
 
-// Defaults are the material values a surface brings, for the keys its material leaves out.
-type Defaults struct {
-	Color, Roughness, Metallic, AODarken, CurvatureRoughness float64
-}
-
 // Kind is one named surface.
 type Kind struct {
 	Name string
@@ -70,9 +65,14 @@ type Look struct {
 	Kind *Kind
 	// Scale is the pattern's length scale in metres (Kind.size), Relief and Vary the material's multiplier of the relief and its tint variation.
 	Scale, Relief, Vary float64
-	Coats               []Coat
-	Seed                uint64
+	// Times is the material's own multiplier of the scale.
+	Times float64
+	Coats []Coat
+	Seed  uint64
 }
+
+// Plain is the surface of a material that has only coats: its own flat colour.
+const Plain = "plain"
 
 // kinds lists the surfaces in the order messages name them.
 var kinds = []Kind{
@@ -92,6 +92,7 @@ var kinds = []Kind{
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
+	{Name: Plain, Doc: "the material's flat colour, for coats alone", size: blocky, draw: func(*Sample, *Point, [3]float64, *Look) {}},
 }
 
 // Names are the surfaces' names.
@@ -116,7 +117,7 @@ func Named(name string) *Kind {
 
 // NewLook is kind with its own coats, then the given ones, one of which replaces the kind's own coat of the same name.
 func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
-	l := &Look{Kind: k, Relief: relief, Vary: vary, Seed: uint64(seed) * 0x9e3779b97f4a7c15}
+	l := &Look{Kind: k, Relief: relief, Vary: vary, Times: 1, Seed: uint64(seed) * 0x9e3779b97f4a7c15}
 	for _, c := range k.coats {
 		if !slices.ContainsFunc(coats, func(o Coat) bool { return o.Name == c.Name }) {
 			l.Coats = append(l.Coats, c.filled())
@@ -131,7 +132,12 @@ func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
 }
 
 // Fit sets the pattern's length scale for a sculpt whose longest side is span, whose parts of this material are about part thick, times the material's own multiplier.
-func (l *Look) Fit(span, part, times float64) { l.Scale = l.Kind.size(span, part) * times }
+func (l *Look) Fit(span, part float64) { l.Scale = max(l.Kind.size(span, part)*l.Times, span*1e-4) }
+
+// ReadsRelief reports whether a coat settles by the relief of the sculpt's detail layers (Point.Low).
+func (l *Look) ReadsRelief() bool {
+	return slices.ContainsFunc(l.Coats, func(c Coat) bool { return c.kind.on == "low" || c.kind.on == "high" })
+}
 
 // The surfaces' length scales. A viewer sees the whole sculpt, so a pattern is a share of its span, but no coarser than a share of the part it lies on.
 func blocky(span, part float64) float64 { return min(span/3, max(span/14, part*0.42)) }
