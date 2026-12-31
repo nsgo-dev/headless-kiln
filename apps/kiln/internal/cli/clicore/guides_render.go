@@ -84,6 +84,7 @@ var renderGuides = map[string]*clikit.Guide{
 			"size: size of each tile in pixels",
 			"views: the sides to show: front, back, right, left, top, bottom, iso",
 			"cols: tiles in a row",
+			"clip: show moments of these clips of the model, a row for each view of a clip",
 			"shading: lit, clay, matcap, normal, uv, id and more",
 			"wireframe: draw the triangle edges",
 			"studio: light it with a studio rig",
@@ -92,8 +93,8 @@ var renderGuides = map[string]*clikit.Guide{
 			"json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Animation", Flags: "anim t frame fps loop"},
-			{Title: "Look", Flags: "matcap wireframe-color camera hide isolate"},
+			{Title: "Animation", Flags: "moments anim t frame fps loop"},
+			{Title: "Look", Flags: "cavity matcap wireframe-color camera hide isolate"},
 			{Title: "Quality and speed", Flags: "ss msaa fxaa fast device shadow-res fog-shadow-samples probes"},
 			{Title: "Input", Flags: "param asset-root no-cache"},
 		},
