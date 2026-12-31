@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestEdgeIndexMatchesMap numbers the edges of random triangles and of a fan far wider than edgeChain and holds them to a map.
+// TestEdgeIndexMatchesMap numbers the edges of random triangles and of a fan far wider than edgeListLen and holds them to a map.
 func TestEdgeIndexMatchesMap(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 7))
 	const verts = 500
