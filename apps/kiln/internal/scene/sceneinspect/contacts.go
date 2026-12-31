@@ -503,7 +503,7 @@ func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed
 			if depth <= max(least, move.Y) || depth > .6*p.height() || f.min.X > p.box.Max.X || f.max.X < p.box.Min.X || f.min.Z > p.box.Max.Z || f.max.Z < p.box.Min.Z {
 				continue
 			}
-			if share, _, _ := p.crossing(o.solid, f, math3d.Vec3{}); share >= throughShare {
+			if share, _, _ := p.crossing(o.solid, f, math3d.Vec3{}); share >= throughShare && !p.besideStep(o, f, least) {
 				move.Y, on = depth, o
 			}
 		}
@@ -521,12 +521,31 @@ func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed
 	return move, on, true
 }
 
-// inWall returns the way out of the wall for a thing that stands in or through one, and the thing whose wall it is. Of the two sides of a wall it takes the one with a floor to stand on, and then the nearer.
+// besideStep reports whether the feet of p are where o's surface lies under its middle, at most deep under it, and the floor f is only beside that, as the higher ground beside a tree on a hillside.
+func (p *placed) besideStep(o *placed, f *flatFace, deep float32) bool {
+	c, stands := p.box.Center(), false
+	for i := range o.tris {
+		t := &o.tris[i]
+		if t.n.Y <= .1 || t.max.Y < p.box.Min.Y-attachedGap || t.min.Y > f.d+attachedGap {
+			continue
+		}
+		if y, over := t.heightAt(c.X, c.Z); over && y >= p.box.Min.Y-attachedGap && y <= f.d+attachedGap {
+			if y > p.box.Min.Y+deep {
+				return false
+			}
+			stands = true
+		}
+	}
+	return stands
+}
+
+// inWall returns the way out of the wall for a thing that stands in or through one, and the thing whose wall it is. Of the two sides of a wall it takes the one with a floor to stand on, and then the nearer. A thing that has a floor under it where it is does not leave it for a side without one: a tree at the edge of a terrain stands on it, though its crown reaches out through the terrain's side.
 func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *placed, ok bool) {
 	p := things[i]
 	if p.is(builtInWords) || p.is(airborneWords) || p.height() < .05 {
 		return move, nil, false
 	}
+	floored := standsOver(things, i, math3d.Vec3{})
 	for j, o := range things {
 		if i == j || boxGap(p.box, o.box) > 0 || o.footprint()*o.height() < p.footprint()*p.height() {
 			continue
@@ -572,7 +591,7 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 					}
 				}
 			}
-			if math.IsInf(float64(bestLen), 1) {
+			if math.IsInf(float64(bestLen), 1) || floored && !bestFloor {
 				break
 			}
 			out = out.Add(best)
