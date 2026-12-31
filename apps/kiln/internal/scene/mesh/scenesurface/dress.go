@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -34,9 +35,11 @@ const broadWood = 0.42
 type Options struct {
 	// Size is the maps' side in texels, 0 for each surface's own.
 	Size int
-	// Repeat is the metres one repeat covers, 0 for one that suits the model's size.
+	// Repeat is the metres one repeat covers, 0 for one that suits each surface and the model's size.
 	Repeat float64
-	Seed   int64
+	// Wear is how much use shows, from 0 for none to 1: bare metal or wood along the edges of what is painted, rubbed edges on the rest, dirt in the crevices. It bakes the colours, the detail and the wear to one atlas of UVs, whose side Size then is.
+	Wear float64
+	Seed int64
 	// Only textures no material but these, and Skip leaves these as they are: material names, or globs of them, whatever their case.
 	Only, Skip []string
 	// As gives materials another surface than the one their name and look call for.
@@ -55,14 +58,48 @@ type As struct {
 type Slot struct {
 	Material string  `json:"material"`
 	Surface  Surface `json:"surface"`
+	// Repeat is the metres one repeat of the surface's detail covers, 0 where it has none.
+	Repeat float64 `json:"tileSize,omitempty"`
 }
 
 // Result is what Dress did.
 type Result struct {
 	Slots []Slot
-	// Repeat is the metres one repeat covers, and Size the widest maps' side in texels.
-	Repeat float64
-	Size   int
+	// Size is the widest maps' side in texels.
+	Size int
+	// Texel is the side in metres of what one texel of a worn model's atlas covers, and 0 without Options.Wear.
+	Texel float64
+}
+
+// note records that pieces of the material name are drawn with the surface s at the given repeat.
+func (r *Result) note(name string, s Surface, repeat float64) {
+	i := slices.IndexFunc(r.Slots, func(o Slot) bool { return o.Material == name && (o.Surface == s || o.Repeat == 0) })
+	if i < 0 {
+		// A material some of whose pieces are planks has a slot for those too, behind its own.
+		if i = slices.IndexFunc(r.Slots, func(o Slot) bool { return o.Material == name }) + 1; i == 0 {
+			i = len(r.Slots)
+		}
+		r.Slots = slices.Insert(r.Slots, i, Slot{Material: name})
+	}
+	r.Slots[i].Surface, r.Slots[i].Repeat = s, repeat
+}
+
+// natural is the metres one repeat of a surface covers on a thing of everyday size, which makes its grain, threads and boards as large as real ones.
+var natural = map[Surface]float64{
+	Wood: 0.5, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Cloth: 0.12, Leather: 0.2, Rope: 0.15, Paint: 0.3,
+	Polished: 0.4, Brushed: 0.25, Cast: 0.3, Worn: 0.4,
+}
+
+// repeat is the metres one repeat of s covers on a model whose longest side is e metres. A small thing is looked at from close by, so its detail stays within half of it; on a building the detail grows until it can be seen.
+func (o *Options) repeat(s Surface, e float64) float64 {
+	if o.Repeat > 0 {
+		return o.Repeat
+	}
+	r := natural[s]
+	if s != planks {
+		r = min(r, max(e, 0.05)/2)
+	}
+	return max(r, min(e/12, 2.5))
 }
 
 // tile is a surface's maps, with the mean of the colour and roughness they multiply a material by.
@@ -98,29 +135,22 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			}
 		}
 	}
-	repeat := o.Repeat
-	if repeat <= 0 {
-		// A building shows one tile many times over, so past six metres the tile grows with it.
-		e := extent(b)
-		repeat = min(max(e, 0.25), max(1, min(e/6, 2.5)))
+	if o.Wear > 0 {
+		return res, bakeWear(ctx, b, o, surface, name, res)
 	}
-	res.Repeat = repeat
+	surface = splitPlanks(b, surface, name)
+	e := extent(b)
 	var part uint64
 	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{UnwrapUV: true, UVProject: func(p *scenemodel.Part, m render3d.Mesh, world math3d.Mat4) (lightbake.UnwrapResult, bool) {
 		part++
-		if surface[p] == Plain || surface[p] == Kept {
+		s := surface[p]
+		if s == Plain || s == Kept {
 			return lightbake.UnwrapResult{}, false
 		}
 		pos, tri, n := corners(m, world)
-		shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
-		if surface[p] == Wood {
-			for _, s := range shells {
-				if max(s.size[0], s.size[1]) > broadWood {
-					surface[p] = planks
-				}
-			}
-		}
-		return project(pos, tri, shells, repeat), true
+		repeat := o.repeat(s, e)
+		res.note(name(p), s, repeat)
+		return project(pos, tri, layOut(pos, tri, n, uint64(o.Seed)+part<<20), repeat), true
 	}}); err != nil {
 		return nil, err
 	}

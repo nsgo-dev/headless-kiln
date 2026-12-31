@@ -8,5 +8,5 @@ bump: 0.35
 occlusion: 0.1
 layers:
   - {name: dust, pattern: fbm, period: 4, octaves: 5, levels: [0.3, 0.75], color: ['#dcd8d2', '#ffffff'], blend: multiply, opacity: 0.2, roughness: [1, 0.72]}
-  - {name: peel, pattern: noise, period: 90, height: 0.3}
+  - {name: peel, pattern: noise, period: 128, height: 0.08}
   - {name: scuffs, pattern: scratches, period: 4, count: 3, length: 0.5, width: 0.006, jitter: 1, height: -0.2, roughness: 0.98, color: '#b8b4ae', blend: multiply, opacity: 0.4}

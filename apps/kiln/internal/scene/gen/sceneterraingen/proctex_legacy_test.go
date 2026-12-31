@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// legacyPresetTexel is evalPresetTexel as it was before presets became layer stacks, kept verbatim so TestPresetStacksMatchLegacy holds the six original presets to it texel for texel.
+// legacyPresetTexel is evalPresetTexel as it was before presets became layer stacks, kept verbatim so TestPresetStacksMatchLegacy holds the original presets that still look as they did to it texel for texel.
 func legacyPresetTexel(preset sceneproctex.ProcTexPreset, u, v, scale float64, seed uint64, baseLin, secLin [3]float64, spec sceneproctex.PresetSpec) sceneproctex.TexelSurface {
 	switch preset {
 	case sceneproctex.PresetBrushedMetal:
@@ -43,24 +43,6 @@ func legacyPresetTexel(preset sceneproctex.ProcTexPreset, u, v, scale float64, s
 			DetailTone: (macro - 0.5) * 1.4,
 		}
 
-	case sceneproctex.PresetLeather:
-		cellP := sceneproctex.MaxInt(6, int(math.Round(18*scale)))
-		f1, edge, cellH := sceneproctex.PeriodicVoronoi(u, v, cellP, seed^0x6666)
-		// Rounded pebble dome: high in cell interior, sharp crease along Voronoi edges.
-		pebble := sceneproctex.Smoothstep(0.0, 0.22, edge) * (1.0 - 0.35*f1)
-		micro := sceneproctex.PeriodicFBM(u, v, sceneproctex.MaxInt(12, int(math.Round(36*scale))), 3, seed^0x7777)
-		macro := sceneproctex.PeriodicFBM(u, v, sceneproctex.MaxInt(2, int(math.Round(4*scale))), 2, seed^0x8888)
-		tone := scenesculpt.ClampF64(0.55*pebble+0.25*cellH+0.20*macro, 0, 1)
-		col := sceneproctex.LerpRGB(sceneproctex.ScaleRGB(baseLin, 0.72), sceneproctex.LerpRGB(baseLin, secLin, 0.55), tone)
-		rough := sceneproctex.LerpF64(spec.RoughMin, spec.RoughMax, 1.0-0.6*pebble+0.25*(micro-0.5))
-		return sceneproctex.TexelSurface{
-			ColorLin:   sceneproctex.ClampRGB(col),
-			Roughness:  rough,
-			Metallic:   spec.Metallic,
-			Height:     0.72*pebble + 0.18*micro + 0.10*macro,
-			DetailTone: (tone - 0.5) * 2.0,
-		}
-
 	case sceneproctex.PresetWood:
 		// Warped periodic wood rings + fine longitudinal grain fibers.
 		warp := sceneproctex.PeriodicFBM(u, v, sceneproctex.MaxInt(2, int(math.Round(4*scale))), 3, seed^0x9999)
@@ -79,42 +61,6 @@ func legacyPresetTexel(preset sceneproctex.ProcTexPreset, u, v, scale float64, s
 			Metallic:   spec.Metallic,
 			Height:     0.55*ring + 0.45*fibers,
 			DetailTone: (mixVal - 0.5) * 2.0,
-		}
-
-	case sceneproctex.PresetFabric:
-		// Plain basket/twill weave: warp along U, weft along V.
-		threads := float64(sceneproctex.MaxInt(8, int(math.Round(32*scale))))
-		gu := u * threads
-		gv := v * threads
-		iu := int(math.Floor(gu))
-		iv := int(math.Floor(gv))
-		fu := gu - float64(iu)
-		fv := gv - float64(iv)
-
-		warpOver := ((iu + iv) & 1) == 0
-		var threadH, threadMix float64
-		if warpOver {
-			// Warp thread passes over: arched across fu, gentle dip across fv.
-			arch := math.Sin(fu * math.Pi)
-			cross := 0.35 + 0.65*math.Sin(fv*math.Pi)
-			threadH = arch * cross
-			threadMix = 0.0
-		} else {
-			// Weft thread passes over.
-			arch := math.Sin(fv * math.Pi)
-			cross := 0.35 + 0.65*math.Sin(fu*math.Pi)
-			threadH = arch * cross
-			threadMix = 1.0
-		}
-		fuzz := sceneproctex.PeriodicFBM(u, v, sceneproctex.MaxInt(16, int(math.Round(48*scale))), 3, seed^0xbbbb)
-		col := sceneproctex.LerpRGB(baseLin, secLin, 0.35*threadMix+0.45*threadH+0.20*fuzz)
-		rough := sceneproctex.LerpF64(spec.RoughMin, spec.RoughMax, 0.55*(1.0-threadH)+0.45*fuzz)
-		return sceneproctex.TexelSurface{
-			ColorLin:   sceneproctex.ClampRGB(col),
-			Roughness:  rough,
-			Metallic:   spec.Metallic,
-			Height:     0.80*threadH + 0.20*fuzz,
-			DetailTone: (threadH - 0.5) * 1.6,
 		}
 
 	default: // PresetStone
@@ -138,7 +84,7 @@ func legacyPresetTexel(preset sceneproctex.ProcTexPreset, u, v, scale float64, s
 	}
 }
 
-// TestPresetStacksMatchLegacy checks that the six presets which predate the layer stack evaluate to the colour, roughness, metallic, height and detail tone of their original formulas, at scales that reach their period floors and at several seeds: exactly where Go never fuses a multiply and an add, and to 1e-9 where it may, since which products the original formulas fused depended on how the compiler shared them between expressions.
+// TestPresetStacksMatchLegacy checks that the presets which predate the layer stack and have not been redrawn since evaluate to the colour, roughness, metallic, height and detail tone of their original formulas, at scales that reach their period floors and at several seeds: exactly where Go never fuses a multiply and an add, and to 1e-9 where it may, since which products the original formulas fused depended on how the compiler shared them between expressions.
 func TestPresetStacksMatchLegacy(t *testing.T) {
 	const size = 64
 	tol := 1e-9
@@ -146,7 +92,7 @@ func TestPresetStacksMatchLegacy(t *testing.T) {
 		tol = 0
 	}
 	near := func(a, b float64) bool { return math.Abs(a-b) <= tol }
-	for _, p := range sceneproctex.InternalProcTexPresets[:6] {
+	for _, p := range []sceneproctex.ProcTexPreset{sceneproctex.PresetBrushedMetal, sceneproctex.PresetPaintedMetal, sceneproctex.PresetWood, sceneproctex.PresetStone} {
 		spec, err := sceneproctex.DefaultPresetSpec(p)
 		if err != nil {
 			t.Fatal(err)

@@ -342,3 +342,30 @@ func TestTextureOwnRelief(t *testing.T) {
 		t.Error("the wear amounts changed a tile without maps")
 	}
 }
+
+// TestTextureSolid checks a solid layer fills its mask with its one value, where fbm covers about half of it and ThinLayers says so.
+func TestTextureSolid(t *testing.T) {
+	stack := func(pattern string) *sceneassembly.TextureStack {
+		return mustTexture(t, "version: 1\ncolor: '#000000'\nroughness: 0\nlayers:\n  - {name: brick, pattern: bricks, output: mask}\n  - {name: paint, pattern: "+pattern+", mask: brick, color: '#ffffff', roughness: 1}\n")
+	}
+	bright := func(st *sceneassembly.TextureStack) float64 {
+		res, err := SynthesizeProcTex(sceneassembly.ProcTexOptions{Stack: st, Size: 128})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return float64(res.ORM.Pix[4*(128*8+16)+1]) / 255
+	}
+	solid, thin := stack("solid"), stack("fbm")
+	if got := bright(solid); got < 0.99 {
+		t.Errorf("a solid layer covers %.2f of its mask", got)
+	}
+	if got := bright(thin); got > 0.9 {
+		t.Errorf("an fbm layer covers %.2f of its mask", got)
+	}
+	if got := ThinLayers(solid, 1, 0); len(got) > 0 {
+		t.Errorf("a solid layer is thin: %+v", got)
+	}
+	if got := ThinLayers(thin, 1, 0); len(got) != 1 || got[0].Index != 1 || got[0].Name != "paint" || got[0].Cover < 0.3 || got[0].Cover > 0.7 {
+		t.Errorf("thin layers %+v, want layer 1 at about a half", got)
+	}
+}

@@ -26,8 +26,28 @@ type HDReport struct {
 	Bytes    int `json:"bytes"`
 }
 
-// withHD gives the mesh generator c the flag -hd, which refines the .glb it wrote.
-func withHD(c *cliassemble2.Command) {
+// finish is a flag of every mesh generator that works on the .glb the generator wrote.
+type finish struct {
+	flag, usage string
+	// run finishes the file and returns the object for the -json document, whose member the flag names, and the line for people.
+	run func(file string) (any, string, error)
+}
+
+// hd refines the model for close views.
+var hd = finish{
+	flag:  "hd",
+	usage: "finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are",
+	run: func(file string) (any, string, error) {
+		rep, err := refineFile(file)
+		if err != nil {
+			return nil, "", err
+		}
+		return rep, fmt.Sprintf("%d triangles, from %d, %d bytes", rep.After, rep.Before, rep.Bytes), nil
+	},
+}
+
+// withFinish gives the mesh generator c the flag of f, which finishes the .glb it wrote.
+func withFinish(c *cliassemble2.Command, f finish) {
 	define := c.Define
 	c.Define = func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		out := &heldWriter{w: a.Stdout}
@@ -35,20 +55,20 @@ func withHD(c *cliassemble2.Command) {
 		inner.Stdout = out
 		run := define(&inner, fs)
 		file := fs.Lookup("o")
-		if file == nil || fs.Lookup("hd") != nil {
+		if file == nil || fs.Lookup(f.flag) != nil {
 			return run
 		}
-		hd := fs.Bool("hd", false, "finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are")
+		on := fs.Bool(f.flag, false, f.usage)
 		return func(args []string) error {
-			if !*hd {
+			if !*on {
 				return run(args)
 			}
 			notGLB := func() bool { return strings.ToLower(filepath.Ext(strings.TrimSpace(file.Value.String()))) != ".glb" }
 			if file.Value.String() != "" && notGLB() {
-				return clicore.Usagef("-hd needs an -o file ending in .glb, got %q", file.Value.String())
+				return clicore.Usagef("-%s needs an -o file ending in .glb, got %q", f.flag, file.Value.String())
 			}
-			f := fs.Lookup("json")
-			asJSON := f != nil && f.Value.String() == "true"
+			j := fs.Lookup("json")
+			asJSON := j != nil && j.Value.String() == "true"
 			out.hold = asJSON
 			err := run(args)
 			out.hold = false
@@ -58,17 +78,17 @@ func withHD(c *cliassemble2.Command) {
 			}
 			// A generator without a required -o has put its default there.
 			if notGLB() {
-				return clicore.Usagef("-hd needs an -o file ending in .glb")
+				return clicore.Usagef("-%s needs an -o file ending in .glb", f.flag)
 			}
-			rep, err := refineFile(strings.TrimSpace(file.Value.String()))
+			rep, line, err := f.run(strings.TrimSpace(file.Value.String()))
 			if err != nil {
-				return fmt.Errorf("-hd: %w", err)
+				return fmt.Errorf("-%s: %w", f.flag, err)
 			}
 			if !asJSON {
-				fmt.Fprintf(a.Stdout, "  -hd: %d triangles, from %d, %d bytes\n", rep.After, rep.Before, rep.Bytes)
+				fmt.Fprintf(a.Stdout, "  -%s: %s\n", f.flag, line)
 				return nil
 			}
-			return writeWithHD(a.Stdout, out.held.Bytes(), rep)
+			return writeWith(a.Stdout, out.held.Bytes(), f.flag, rep)
 		}
 	}
 }
@@ -87,18 +107,18 @@ func (h *heldWriter) Write(p []byte) (int, error) {
 	return h.w.Write(p)
 }
 
-// writeWithHD writes the JSON object doc with rep as its last member, hd.
-func writeWithHD(w io.Writer, doc []byte, rep *HDReport) error {
+// writeWith writes the JSON object doc with rep as its last member, name.
+func writeWith(w io.Writer, doc []byte, name string, rep any) error {
 	body, ok := bytes.CutSuffix(bytes.TrimSpace(doc), []byte("}"))
 	if !ok {
 		_, err := w.Write(doc)
 		return err
 	}
-	hd, err := json.MarshalIndent(rep, "  ", "  ")
+	member, err := json.MarshalIndent(rep, "  ", "  ")
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(w, "%s,\n  \"hd\": %s\n}\n", bytes.TrimRight(body, " \n"), hd)
+	_, err = fmt.Fprintf(w, "%s,\n  %q: %s\n}\n", bytes.TrimRight(body, " \n"), name, member)
 	return err
 }
 

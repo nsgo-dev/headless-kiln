@@ -1,6 +1,6 @@
 # sh forest.sh: the pieces, ground and forest of camp.scene.yaml, about 10 s
 mkdir -p a
-piece() { n=$1; shift; kiln gen mesh "$@" -hd -o a/$n.glb 2>&1 | grep 'must be'; kiln texture -auto a/$n.glb -o a/$n.glb >/dev/null && echo "$n $(kiln inspect a/$n.glb | head -1)"; }
+piece() { n=$1; shift; kiln gen mesh "$@" -hd -textured -o a/$n.glb 2>&1 | grep 'must be'; test -s a/$n.glb && echo "$n $(kiln inspect a/$n.glb | head -1)"; }
 piece rock rock -type boulder
 piece fire bonfire -style camp
 piece tent tent -style aframe

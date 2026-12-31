@@ -26,7 +26,8 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 			if !slices.Contains(names, n) {
 				names = append(names, n)
 			}
-			bare[n] = bare[n] || !textured(&d.Parts[i].Material)
+			m := &d.Parts[i].Material
+			bare[n] = bare[n] || !textured(m) || o.Wear > 0 && carried(*m)
 		}
 	}
 	check := func(flag string, patterns []string, change bool) error {
@@ -85,7 +86,10 @@ func (p *picker) surface(m *scenemodel.Material) Surface {
 		return Kept
 	}
 	if textured(m) {
-		return Plain
+		if p.o.Wear <= 0 || !carried(*m) {
+			return Plain
+		}
+		m = averaged(m)
 	}
 	s := Classify(m)
 	// The last -as that names a material counts, as with any flag given twice.

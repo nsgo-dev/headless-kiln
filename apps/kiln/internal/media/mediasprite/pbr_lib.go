@@ -56,19 +56,19 @@ var pbrMaterialCatalog = []PBRMaterialInfo{
 	{Name: PBRMaterialBrick, Category: "masonry", Description: "Running-bond clay bricks with recessed sandy mortar and micro-pitting"},
 	{Name: PBRMaterialCobblestone, Category: "stone", Description: "Voronoi rounded cobblestones with dark soil crevices and height variation"},
 	{Name: PBRMaterialWoodPlanks, Category: "wood", Description: "Staggered hardwood planks with anisotropic wood grain, nail heads and seam grooves"},
-	{Name: PBRMaterialBark, Category: "organic", Description: "Deep vertical furrowed tree bark ridges with moss flecks"},
+	{Name: PBRMaterialBark, Category: "organic", Description: "Old trunk with long cork plates, deep fissures, cushions of moss and pale lichen"},
 	{Name: PBRMaterialConcrete, Category: "masonry", Description: "Poured architectural concrete with subtle form seams and aggregate speckles"},
 	{Name: PBRMaterialAsphalt, Category: "stone", Description: "Coarse dark bitumen aggregate with subtle cracks and tire-wear sheen"},
 	{Name: PBRMaterialMetalPlate, Category: "metal", Description: "Brushed industrial steel panels with beveled seams and corner rivets"},
 	{Name: PBRMaterialRust, Category: "metal", Description: "Oxidized flaking iron rust patches over bare steel with metallic mask separation"},
-	{Name: PBRMaterialFabric, Category: "cloth", Description: "Crisscross woven linen and canvas warp-and-weft threads"},
+	{Name: PBRMaterialFabric, Category: "cloth", Description: "Plain-woven flax cloth of uneven threads with slubs and small gaps"},
 	{Name: PBRMaterialSand, Category: "terrain", Description: "Wind-blown desert sand ripples with fine granular sparkle"},
 	{Name: PBRMaterialSnow, Category: "terrain", Description: "Drifted crisp snow mounds with subtle icy specular crust"},
-	{Name: PBRMaterialMud, Category: "terrain", Description: "Wet dark soil with low-roughness puddle sheen and pebble inclusions"},
+	{Name: PBRMaterialMud, Category: "terrain", Description: "Trodden wet ground with kneaded clods, puddles, stones and straw"},
 	{Name: PBRMaterialMarble, Category: "stone", Description: "Veined polished stone with low roughness and swirling mineral veins"},
 	{Name: PBRMaterialCeramicTile, Category: "ceramic", Description: "Glossy square tiles with recessed matte grout lines"},
-	{Name: PBRMaterialSciFiHull, Category: "metal", Description: "Modular sci-fi hull paneling with micro-circuit grooves and metallic/matte contrast"},
-	{Name: PBRMaterialGrassGround, Category: "terrain", Description: "Layered soil with dense clover and grass-blade micro-texture"},
+	{Name: PBRMaterialSciFiHull, Category: "metal", Description: "Painted alloy plates of mixed sizes with hatches, vents, ducts, bolts, chipped edges and streaks"},
+	{Name: PBRMaterialGrassGround, Category: "terrain", Description: "Lawn of single bent blades with clover, dry stalks and soil between them"},
 }
 
 // PBRMaterials returns all 16 supported procedural PBR material preset names in stable order.
@@ -204,80 +204,46 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 	orm := image.NewNRGBA(image.Rect(0, 0, w, h))
 	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 	heights := make([]float64, w*h)
+	values := make([][3]float64, w*h) // occlusion, roughness and metalness
 
 	baseSeed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
 	invW := 1.0 / float64(w)
 	invH := 1.0 / float64(h)
 
-	aoMin, aoMax, aoSum := 1.0, 0.0, 0.0
-	rMin, rMax, rSum := 1.0, 0.0, 0.0
-	mMin, mMax, mSum := 1.0, 0.0, 0.0
-
-	for y := range h {
-		v := (float64(y) + 0.5) * invH
-		aRow := y * albedo.Stride
-		oRow := y * orm.Stride
-		hRow := y * heightImg.Stride
-		fRow := y * w
-		for x := range w {
-			u := (float64(x) + 0.5) * invW
-			s := evalPBRMaterial(mat, u, v, scale, baseSeed)
-			if wear > 0 {
-				s = applyPBRWear(s, u, v, scale, wear, baseSeed)
+	mediatrimsheet.ParallelRows(h, func(y0, y1 int) {
+		for y := y0; y < y1; y++ {
+			v := (float64(y) + 0.5) * invH
+			for x := range w {
+				u := (float64(x) + 0.5) * invW
+				s := evalPBRMaterial(mat, u, v, scale, baseSeed)
+				if wear > 0 {
+					s = applyPBRWear(s, u, v, scale, wear, baseSeed)
+				}
+				i := y*w + x
+				a, o := albedo.Pix[4*i:4*i+4], orm.Pix[4*i:4*i+4]
+				a[0], a[1], a[2], a[3] = mediatexpack.QuantizeU8(s.r), mediatexpack.QuantizeU8(s.g), mediatexpack.QuantizeU8(s.b), 255
+				at := [4]float64{mediatexpack.Clamp01(s.ao), mediatexpack.Clamp01(s.rough), mediatexpack.Clamp01(s.metal), mediatexpack.Clamp01(s.h)}
+				o[0], o[1], o[2], o[3] = mediatexpack.QuantizeU8(at[0]), mediatexpack.QuantizeU8(at[1]), mediatexpack.QuantizeU8(at[2]), 255
+				heightImg.Pix[i] = mediatexpack.QuantizeU8(at[3])
+				heights[i], values[i] = at[3], [3]float64{at[0], at[1], at[2]}
 			}
-
-			s.r = mediatexpack.Clamp01(s.r)
-			s.g = mediatexpack.Clamp01(s.g)
-			s.b = mediatexpack.Clamp01(s.b)
-			s.h = mediatexpack.Clamp01(s.h)
-			s.ao = mediatexpack.Clamp01(s.ao)
-			s.rough = mediatexpack.Clamp01(s.rough)
-			s.metal = mediatexpack.Clamp01(s.metal)
-
-			off := x * 4
-			albedo.Pix[aRow+off+0] = mediatexpack.QuantizeU8(s.r)
-			albedo.Pix[aRow+off+1] = mediatexpack.QuantizeU8(s.g)
-			albedo.Pix[aRow+off+2] = mediatexpack.QuantizeU8(s.b)
-			albedo.Pix[aRow+off+3] = 255
-
-			orm.Pix[oRow+off+0] = mediatexpack.QuantizeU8(s.ao)
-			orm.Pix[oRow+off+1] = mediatexpack.QuantizeU8(s.rough)
-			orm.Pix[oRow+off+2] = mediatexpack.QuantizeU8(s.metal)
-			orm.Pix[oRow+off+3] = 255
-
-			heightImg.Pix[hRow+x] = mediatexpack.QuantizeU8(s.h)
-			heights[fRow+x] = s.h
-
-			if s.ao < aoMin {
-				aoMin = s.ao
-			}
-			if s.ao > aoMax {
-				aoMax = s.ao
-			}
-			aoSum += s.ao
-
-			if s.rough < rMin {
-				rMin = s.rough
-			}
-			if s.rough > rMax {
-				rMax = s.rough
-			}
-			rSum += s.rough
-
-			if s.metal < mMin {
-				mMin = s.metal
-			}
-			if s.metal > mMax {
-				mMax = s.metal
-			}
-			mSum += s.metal
 		}
+	})
+	stats := [3]PBRChannelStats{{Min: 1}, {Min: 1}, {Min: 1}}
+	for _, c := range values {
+		for k, x := range c {
+			s := &stats[k]
+			s.Min, s.Max, s.Mean = min(s.Min, x), max(s.Max, x), s.Mean+x
+		}
+	}
+	for k := range stats {
+		s := &stats[k]
+		s.Min, s.Max, s.Mean = round4(s.Min), round4(s.Max), round4(s.Mean/float64(w*h))
 	}
 
 	writePeriodicNormals(normal, w, h, heights, normalStrength)
 	tileErr := computeTileabilityError(albedo, orm, heights, w, h)
 
-	invN := 1.0 / float64(w*h)
 	return &PBRBakeResult{
 		Material:         mat,
 		Description:      pbrMaterialDescription(mat),
@@ -291,21 +257,9 @@ func BakePBRMaterial(opts PBRBakeOptions) (*PBRBakeResult, error) {
 		ORM:              orm,
 		Height:           heightImg,
 		TileabilityError: round4(tileErr),
-		AO: PBRChannelStats{
-			Mean: round4(aoSum * invN),
-			Min:  round4(aoMin),
-			Max:  round4(aoMax),
-		},
-		Roughness: PBRChannelStats{
-			Mean: round4(rSum * invN),
-			Min:  round4(rMin),
-			Max:  round4(rMax),
-		},
-		Metallic: PBRChannelStats{
-			Mean: round4(mSum * invN),
-			Min:  round4(mMin),
-			Max:  round4(mMax),
-		},
+		AO:               stats[0],
+		Roughness:        stats[1],
+		Metallic:         stats[2],
 	}, nil
 }
 
@@ -524,7 +478,7 @@ func evalPBRMaterial(mat PBRMaterial, u, v float64, scale int, seed uint64) pbrS
 }
 
 // ============================================================================
-// 1. BRICK: running-bond clay bricks + recessed sandy mortar + micro-pitting
+// BRICK: running-bond clay bricks + recessed sandy mortar + micro-pitting
 // ============================================================================
 func evalPBRBrick(u, v float64, scale int, seed uint64) pbrSample {
 	rows := 8 * scale // even row count ensures exact Y wrap of running-bond stagger
@@ -591,7 +545,7 @@ func evalPBRBrick(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 2. COBBLESTONE: Voronoi rounded cobblestones + dark soil crevices
+// COBBLESTONE: Voronoi rounded cobblestones + dark soil crevices
 // ============================================================================
 func evalPBRCobblestone(u, v float64, scale int, seed uint64) pbrSample {
 	period := 6 * scale
@@ -639,7 +593,7 @@ func evalPBRCobblestone(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 3. WOOD-PLANKS: staggered hardwood planks + anisotropic grain + nails + seams
+// WOOD-PLANKS: staggered hardwood planks + anisotropic grain + nails + seams
 // ============================================================================
 func evalPBRWoodPlanks(u, v float64, scale int, seed uint64) pbrSample {
 	rows := 6 * scale // even row count for exact Y periodicity
@@ -715,49 +669,7 @@ func evalPBRWoodPlanks(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 4. BARK: deep vertical furrowed tree bark ridges + moss flecks
-// ============================================================================
-func evalPBRBark(u, v float64, scale int, seed uint64) pbrSample {
-	warpU := (mediatrimsheet.EvalFBMAniso(u, v, 4*scale, 2*scale, 3, seed^0x4401) - 0.5) * 0.06
-	warpV := (mediatrimsheet.EvalFBMAniso(u, v, 4*scale, 2*scale, 3, seed^0x4402) - 0.5) * 0.03
-
-	furrows := mediatrimsheet.EvalRidgedAniso(u+warpU, v+warpV, 10*scale, 3*scale, 4, seed^0x4403)
-	scales := mediatrimsheet.EvalFBMAniso(u+warpU*0.5, v+warpV, 16*scale, 6*scale, 4, seed^0x4404)
-	micro := mediatrimsheet.EvalFBM2D(u, v, 24*scale, 3, seed^0x4405)
-
-	ridgeH := mediatexpack.Clamp01(furrows*0.68 + scales*0.24 + micro*0.08)
-	creviceMask := 1.0 - mediatrimsheet.Smoothstep(0.22, 0.58, ridgeH)
-
-	// Deep brown-gray bark crevices to warmer weathered bark ridges.
-	crevR, crevG, crevB := 0.11, 0.08, 0.06
-	barkR := (0.28 + 0.14*scales) * (0.85 + 0.25*micro)
-	barkG := (0.21 + 0.11*scales) * (0.85 + 0.25*micro)
-	barkB := (0.15 + 0.08*scales) * (0.85 + 0.25*micro)
-
-	r := mediatrimsheet.Lerp(barkR, crevR, creviceMask)
-	g := mediatrimsheet.Lerp(barkG, crevG, creviceMask)
-	b := mediatrimsheet.Lerp(barkB, crevB, creviceMask)
-
-	// Moss flecks clinging to sheltered mid-crevices.
-	mossNoise := mediatrimsheet.EvalFBM2D(u, v, 6*scale, 4, seed^0x4406)
-	mossMask := mediatrimsheet.Smoothstep(0.62, 0.78, mossNoise) * mediatrimsheet.Smoothstep(0.12, 0.42, ridgeH) * (1.0 - mediatrimsheet.Smoothstep(0.55, 0.78, ridgeH))
-	mossR := 0.16 + 0.08*micro
-	mossG := 0.30 + 0.14*micro
-	mossB := 0.10 + 0.05*micro
-
-	r = mediatrimsheet.Lerp(r, mossR, mossMask*0.85)
-	g = mediatrimsheet.Lerp(g, mossG, mossMask*0.85)
-	b = mediatrimsheet.Lerp(b, mossB, mossMask*0.85)
-
-	h := mediatexpack.Clamp01(0.12 + 0.80*ridgeH + 0.04*mossMask)
-	ao := mediatexpack.Clamp01(0.32 + 0.66*mediatrimsheet.Smoothstep(0.18, 0.72, ridgeH))
-	rough := mediatexpack.Clamp01(0.84 + 0.12*(1.0-micro) + 0.04*mossMask)
-
-	return pbrSample{r: r, g: g, b: b, h: h, ao: ao, rough: rough, metal: 0.0}
-}
-
-// ============================================================================
-// 5. CONCRETE: poured architectural concrete + form seams + aggregate speckles
+// CONCRETE: poured architectural concrete + form seams + aggregate speckles
 // ============================================================================
 func evalPBRConcrete(u, v float64, scale int, seed uint64) pbrSample {
 	panels := 2 * scale
@@ -807,7 +719,7 @@ func evalPBRConcrete(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 6. ASPHALT: coarse dark bitumen aggregate + subtle cracks + wear sheen
+// ASPHALT: coarse dark bitumen aggregate + subtle cracks + wear sheen
 // ============================================================================
 func evalPBRAsphalt(u, v float64, scale int, seed uint64) pbrSample {
 	coarse := mediatrimsheet.EvalVoronoi2D(u, v, 24*scale, seed^0x6601)
@@ -844,7 +756,7 @@ func evalPBRAsphalt(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 7. METAL-PLATE: brushed industrial steel panels + beveled seams + corner rivets
+// METAL-PLATE: brushed industrial steel panels + beveled seams + corner rivets
 // ============================================================================
 func evalPBRMetalPlate(u, v float64, scale int, seed uint64) pbrSample {
 	panels := 2 * scale
@@ -905,7 +817,7 @@ func evalPBRMetalPlate(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 8. RUST: oxidized flaking iron rust patches over bare steel (metallic separation)
+// RUST: oxidized flaking iron rust patches over bare steel (metallic separation)
 // ============================================================================
 func evalPBRRust(u, v float64, scale int, seed uint64) pbrSample {
 	warpU := (mediatrimsheet.EvalFBM2D(u, v, 4*scale, 3, seed^0x8801) - 0.5) * 0.10
@@ -949,71 +861,7 @@ func evalPBRRust(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 9. FABRIC: crisscross woven linen/canvas warp-and-weft threads
-// ============================================================================
-func evalPBRFabric(u, v float64, scale int, seed uint64) pbrSample {
-	threads := 16 * scale // even count for exact plain-weave periodicity
-
-	tu := u * float64(threads)
-	tv := v * float64(threads)
-	ix := mediatrimsheet.ModPos(int(math.Floor(tu)), threads)
-	iy := mediatrimsheet.ModPos(int(math.Floor(tv)), threads)
-	fu := tu - math.Floor(tu)
-	fv := tv - math.Floor(tv)
-
-	// Smooth cylindrical thread cross-sections.
-	warpCross := math.Sin(math.Pi * fu) // vertical thread along V
-	weftCross := math.Sin(math.Pi * fv) // horizontal thread along U
-
-	// Plain-weave over/under alternation.
-	warpOver := (ix+iy)&1 == 0
-	var warpArch, weftArch float64
-	if warpOver {
-		warpArch = 0.55 + 0.45*math.Sin(math.Pi*fv)
-		weftArch = 0.25 + 0.30*math.Cos(math.Pi*(fu-0.5))
-	} else {
-		weftArch = 0.55 + 0.45*math.Sin(math.Pi*fu)
-		warpArch = 0.25 + 0.30*math.Cos(math.Pi*(fv-0.5))
-	}
-
-	warpH := warpCross * warpArch
-	weftH := weftCross * weftArch
-
-	isWarp := warpH >= weftH
-	threadH := math.Max(warpH, weftH)
-
-	// Fine fiber variation along thread axis + subtle slubbing.
-	fiber := mediatrimsheet.EvalFBM2D(u, v, 32*scale, 3, seed^0x9901)
-	macro := mediatrimsheet.EvalFBM2D(u, v, 4*scale, 3, seed^0x9902)
-
-	// Natural woven linen/canvas tones (slight warp vs weft tonal shift).
-	var tr, tg, tb float64
-	if isWarp {
-		tVar := 0.94 + 0.12*mediatrimsheet.HashFloat(uint64(ix), 1, seed)
-		tr, tg, tb = 0.68*tVar, 0.62*tVar, 0.52*tVar
-	} else {
-		tVar := 0.94 + 0.12*mediatrimsheet.HashFloat(uint64(iy), 2, seed)
-		tr, tg, tb = 0.63*tVar, 0.57*tVar, 0.48*tVar
-	}
-	shade := (0.88 + 0.18*fiber) * (0.92 + 0.14*macro) * (0.55 + 0.45*threadH)
-
-	h := mediatexpack.Clamp01(0.14 + 0.76*threadH + (fiber-0.5)*0.05)
-	ao := mediatexpack.Clamp01(0.42 + 0.58*mediatrimsheet.Smoothstep(0.15, 0.80, threadH))
-	rough := mediatexpack.Clamp01(0.84 + 0.12*(1.0-fiber))
-
-	return pbrSample{
-		r:     tr * shade,
-		g:     tg * shade,
-		b:     tb * shade,
-		h:     h,
-		ao:    ao,
-		rough: rough,
-		metal: 0.0,
-	}
-}
-
-// ============================================================================
-// 10. SAND: wind-blown desert sand ripples + fine granular sparkle
+// SAND: wind-blown desert sand ripples + fine granular sparkle
 // ============================================================================
 func evalPBRSand(u, v float64, scale int, seed uint64) pbrSample {
 	warp := mediatrimsheet.EvalFBM2D(u, v, 3*scale, 4, seed^0xaa01)
@@ -1041,7 +889,7 @@ func evalPBRSand(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 11. SNOW: drifted crisp snow mounds + subtle icy specular crust
+// SNOW: drifted crisp snow mounds + subtle icy specular crust
 // ============================================================================
 func evalPBRSnow(u, v float64, scale int, seed uint64) pbrSample {
 	drifts := mediatrimsheet.EvalFBMAniso(u, v, 3*scale, 6*scale, 4, seed^0xbb01)
@@ -1066,56 +914,7 @@ func evalPBRSnow(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 12. MUD: wet dark soil + puddle low-roughness sheen + pebble inclusions
-// ============================================================================
-func evalPBRMud(u, v float64, scale int, seed uint64) pbrSample {
-	soil := mediatrimsheet.EvalFBM2D(u, v, 4*scale, 5, seed^0xcc01)
-	lumps := mediatrimsheet.EvalFBM2D(u, v, 14*scale, 4, seed^0xcc02)
-
-	// Scattered small rounded pebbles via periodic Voronoi.
-	edgeDist, centerDist, px, py := evalVoronoiCell2D(u, v, 10*scale, seed^0xcc03)
-	hasPebble := mediatrimsheet.HashFloat(uint64(px), uint64(py)*29+1, seed) > 0.74
-	pebbleMask := 0.0
-	pebbleDome := 0.0
-	if hasPebble {
-		pebbleMask = mediatrimsheet.Smoothstep(0.22, 0.38, edgeDist) * mediatrimsheet.Smoothstep(0.45, 0.18, centerDist)
-		pebbleDome = math.Sqrt(mediatexpack.Clamp01(1.0 - (centerDist/0.45)*(centerDist/0.45)))
-	}
-
-	rawH := mediatexpack.Clamp01(0.16 + 0.62*soil + 0.16*(lumps-0.5))
-	const waterLevel = 0.38
-	puddleMask := 1.0 - mediatrimsheet.Smoothstep(waterLevel-0.03, waterLevel+0.03, rawH)
-
-	// Dark wet loam soil.
-	soilR := (0.19 + 0.10*lumps) * (0.72 + 0.34*soil)
-	soilG := (0.14 + 0.07*lumps) * (0.72 + 0.34*soil)
-	soilB := (0.09 + 0.05*lumps) * (0.72 + 0.34*soil)
-
-	// Darker reflective water puddles.
-	pudR, pudG, pudB := 0.08, 0.07, 0.05
-
-	r := mediatrimsheet.Lerp(soilR, pudR, puddleMask)
-	g := mediatrimsheet.Lerp(soilG, pudG, puddleMask)
-	b := mediatrimsheet.Lerp(soilB, pudB, puddleMask)
-	h := math.Max(rawH, waterLevel*puddleMask+rawH*(1.0-puddleMask))
-	ao := mediatrimsheet.Lerp(0.68+0.30*soil, 0.85, puddleMask)
-	rough := mediatrimsheet.Lerp(0.46+0.20*mediatrimsheet.Smoothstep(waterLevel, 0.85, rawH), 0.10, puddleMask)
-
-	if pebbleMask > 0.01 && puddleMask < 0.7 {
-		pm := pebbleMask * (1.0 - puddleMask)
-		pt := 0.30 + 0.18*mediatrimsheet.HashFloat(uint64(px), uint64(py)*29+2, seed)
-		r = mediatrimsheet.Lerp(r, pt*1.02, pm)
-		g = mediatrimsheet.Lerp(g, pt*0.98, pm)
-		b = mediatrimsheet.Lerp(b, pt*0.90, pm)
-		h = mediatrimsheet.Lerp(h, mediatexpack.Clamp01(h+0.18*pebbleDome), pm)
-		rough = mediatrimsheet.Lerp(rough, 0.60, pm)
-	}
-
-	return pbrSample{r: r, g: g, b: b, h: h, ao: ao, rough: rough, metal: 0.0}
-}
-
-// ============================================================================
-// 13. MARBLE: veined polished stone with low roughness & swirling mineral veins
+// MARBLE: veined polished stone with low roughness & swirling mineral veins
 // ============================================================================
 func evalPBRMarble(u, v float64, scale int, seed uint64) pbrSample {
 	warp1 := mediatrimsheet.EvalFBM2D(u, v, 3*scale, 5, seed^0xdd01)
@@ -1154,7 +953,7 @@ func evalPBRMarble(u, v float64, scale int, seed uint64) pbrSample {
 }
 
 // ============================================================================
-// 14. CERAMIC-TILE: glossy square tiles + recessed matte grout lines
+// CERAMIC-TILE: glossy square tiles + recessed matte grout lines
 // ============================================================================
 func evalPBRCeramicTile(u, v float64, scale int, seed uint64) pbrSample {
 	tiles := 4 * scale
@@ -1196,114 +995,4 @@ func evalPBRCeramicTile(u, v float64, scale int, seed uint64) pbrSample {
 		rough: rough,
 		metal: 0.0,
 	}
-}
-
-// ============================================================================
-// 15. SCIFI-HULL: modular paneling + micro-circuit grooves + metallic/matte contrast
-// ============================================================================
-func evalPBRSciFiHull(u, v float64, scale int, seed uint64) pbrSample {
-	panels := 2 * scale
-	pu := u * float64(panels)
-	pv := v * float64(panels)
-	px := mediatrimsheet.ModPos(int(math.Floor(pu)), panels)
-	py := mediatrimsheet.ModPos(int(math.Floor(pv)), panels)
-	fu := pu - math.Floor(pu)
-	fv := pv - math.Floor(pv)
-
-	brush := mediatrimsheet.EvalFBMAniso(u, v, 4*scale, 28*scale, 3, seed^0xff01)
-	panelTone := 0.92 + 0.14*mediatrimsheet.HashFloat(uint64(px), uint64(py)*31+1, seed)
-
-	// Primary beveled hull panel border.
-	bevelU := mediatrimsheet.Smoothstep(0.018, 0.052, fu) * mediatrimsheet.Smoothstep(0.982, 0.948, fu)
-	bevelV := mediatrimsheet.Smoothstep(0.018, 0.052, fv) * mediatrimsheet.Smoothstep(0.982, 0.948, fv)
-	panelMask := bevelU * bevelV
-
-	// Octagonal/chamfered inner tech inset groove.
-	du := math.Abs(fu - 0.5)
-	dv := math.Abs(fv - 0.5)
-	octDist := math.Max(math.Max(du, dv), (du+dv)*0.72) - 0.30
-	insetGroove := math.Exp(-math.Pow(octDist/0.014, 2.0))
-
-	// Micro-circuit trace grooves on a fine 8*scale grid.
-	cu := u * float64(8*scale)
-	cv := v * float64(8*scale)
-	cix := mediatrimsheet.ModPos(int(math.Floor(cu)), 8*scale)
-	ciy := mediatrimsheet.ModPos(int(math.Floor(cv)), 8*scale)
-	cfu := cu - math.Floor(cu)
-	cfv := cv - math.Floor(cv)
-	circuitMask := 0.0
-	if mediatrimsheet.HashFloat(uint64(cix), uint64(ciy)*13+7, seed) > 0.58 {
-		dLine := math.Min(math.Abs(cfu-0.5), math.Abs(cfv-0.5))
-		circuitMask = mediatrimsheet.Smoothstep(0.06, 0.02, dLine) * mediatrimsheet.Smoothstep(0.5, 0.9, panelMask)
-	}
-
-	// Matte polymer seam vs metallic titanium hull plate.
-	hullR := 0.36 * panelTone * (0.88 + 0.20*brush)
-	hullG := 0.41 * panelTone * (0.88 + 0.20*brush)
-	hullB := 0.48 * panelTone * (0.88 + 0.20*brush)
-
-	matteR, matteG, matteB := 0.13, 0.14, 0.16
-
-	r := mediatrimsheet.Lerp(matteR, hullR, panelMask)
-	g := mediatrimsheet.Lerp(matteG, hullG, panelMask)
-	b := mediatrimsheet.Lerp(matteB, hullB, panelMask)
-
-	// Darken inset groove and tint micro-circuit traces with subtle cyan-steel contrast.
-	r = mediatrimsheet.Lerp(r, matteR*0.9, insetGroove*0.85)
-	g = mediatrimsheet.Lerp(g, matteG*0.9, insetGroove*0.85)
-	b = mediatrimsheet.Lerp(b, matteB*0.9, insetGroove*0.85)
-
-	r = mediatrimsheet.Lerp(r, 0.14, circuitMask*0.7)
-	g = mediatrimsheet.Lerp(g, 0.46, circuitMask*0.7)
-	b = mediatrimsheet.Lerp(b, 0.56, circuitMask*0.7)
-
-	h := 0.20 + 0.58*panelMask - 0.22*insetGroove - 0.10*circuitMask + (brush-0.5)*0.015
-	ao := (0.36 + 0.64*panelMask) * (1.0 - 0.48*insetGroove) * (1.0 - 0.25*circuitMask)
-	rough := mediatrimsheet.Lerp(0.78, 0.30+0.12*(1.0-brush), panelMask)
-	rough = mediatrimsheet.Lerp(rough, 0.72, insetGroove)
-	rough = mediatrimsheet.Lerp(rough, 0.25, circuitMask)
-	metal := mediatrimsheet.Lerp(0.18, 0.88, panelMask) * (1.0 - 0.55*insetGroove)
-
-	return pbrSample{r: r, g: g, b: b, h: h, ao: ao, rough: rough, metal: metal}
-}
-
-// ============================================================================
-// 16. GRASS-GROUND: layered soil + clover/blade micro-texture for terrain base
-// ============================================================================
-func evalPBRGrassGround(u, v float64, scale int, seed uint64) pbrSample {
-	patch := mediatrimsheet.EvalFBM2D(u, v, 3*scale, 4, seed^0x1601)
-	soilNoise := mediatrimsheet.EvalFBM2D(u, v, 14*scale, 4, seed^0x1602)
-
-	// Overlapping anisotropic grass blade layers at two complementary frequencies.
-	bladesA := mediatrimsheet.EvalRidgedAniso(u, v, 24*scale, 8*scale, 3, seed^0x1603)
-	bladesB := mediatrimsheet.EvalRidgedAniso(u+0.31, v+0.17, 10*scale, 28*scale, 3, seed^0x1604)
-	bladeDensity := mediatexpack.Clamp01(bladesA*0.55 + bladesB*0.45)
-
-	// Clover/leaf micro-clusters via periodic Voronoi.
-	cloverEdge := mediatrimsheet.EvalVoronoiEdge2D(u, v, 16*scale, seed^0x1605)
-	clover := mediatrimsheet.Smoothstep(0.18, 0.52, cloverEdge)
-
-	// Coverage mask: rich meadow grass with occasional dark soil peeking through.
-	grassMask := mediatrimsheet.Smoothstep(0.24, 0.52, patch*0.65+bladeDensity*0.45)
-
-	// Soil layer.
-	soilR := 0.22 + 0.08*soilNoise
-	soilG := 0.16 + 0.06*soilNoise
-	soilB := 0.10 + 0.04*soilNoise
-
-	// Layered healthy meadow greens (yellow-green tips to deeper clover greens).
-	lush := mediatexpack.Clamp01(bladeDensity*0.65 + clover*0.35)
-	grassR := mediatrimsheet.Lerp(0.14, 0.32, lush) * (0.85 + 0.25*patch)
-	grassG := mediatrimsheet.Lerp(0.26, 0.48, lush) * (0.85 + 0.25*patch)
-	grassB := mediatrimsheet.Lerp(0.08, 0.17, lush) * (0.85 + 0.25*patch)
-
-	r := mediatrimsheet.Lerp(soilR, grassR, grassMask)
-	g := mediatrimsheet.Lerp(soilG, grassG, grassMask)
-	b := mediatrimsheet.Lerp(soilB, grassB, grassMask)
-
-	h := mediatrimsheet.Lerp(0.22+0.14*soilNoise, 0.46+0.38*bladeDensity+0.08*clover, grassMask)
-	ao := mediatrimsheet.Lerp(0.56+0.18*soilNoise, 0.64+0.34*bladeDensity, grassMask)
-	rough := mediatrimsheet.Lerp(0.90-0.06*soilNoise, 0.78+0.12*(1.0-lush), grassMask)
-
-	return pbrSample{r: r, g: g, b: b, h: h, ao: ao, rough: rough, metal: 0.0}
 }

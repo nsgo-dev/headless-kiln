@@ -224,6 +224,7 @@ const (
 	PatSphericalGradient
 	PatDiagonalGradient
 	PatHexes
+	PatSolid
 
 	// The graph-only kinds follow: PatField is a paint step's or the height's read of a node, the rest are the node kinds texGraphKinds names.
 	PatField
@@ -247,7 +248,7 @@ const (
 var (
 	texPatternNames = []string{
 		"noise", "fbm", "voronoi", "bricks", "tiles", "planks", "stripes", "gradient", "scratches", "weave", "sum", "product",
-		"perlin", "musgrave", "ridged", "hetero_terrain", "wave", "checker", "linear_gradient", "spherical_gradient", "diagonal_gradient", "hexes",
+		"perlin", "musgrave", "ridged", "hetero_terrain", "wave", "checker", "linear_gradient", "spherical_gradient", "diagonal_gradient", "hexes", "solid",
 	}
 	texPatternAliases = map[string]texPattern{"cells": PatVoronoi}
 )
@@ -320,7 +321,7 @@ var texDerivedNames = map[string]int{"height": RefHeight, "slope": RefSlope, "cu
 var texWaves = []string{"sine", "triangle", "saw", "square"}
 
 const (
-	blendMix = iota
+	BlendMix = iota
 	BlendMultiply
 	BlendAdd
 	BlendScreen
@@ -842,6 +843,9 @@ func compileLayer(i int, d *TextureLayer, names map[string]int, sc layerScope) (
 	minP := 1
 	if l.Kind == PatStripes {
 		minP = 0
+	}
+	if l.Kind == PatSolid && (d.Period != nil || d.Scale != nil || d.ScaleY != nil) {
+		fail("period", "solid is the same everywhere and takes no period", "remove it")
 	}
 	if l.Kind >= PatField && (d.Period != nil || d.Scale != nil || d.ScaleY != nil) {
 		fail("period", fmt.Sprintf("period applies to the 2D patterns, not to node %s", pat), "remove it; scale a 3D sampler's point with frequency")

@@ -552,6 +552,7 @@ func ProcTexOptionsFromAssembly(m AssemblyMaterial) (ProcTexOptions, error) {
 		BumpStrength: m.Bump,
 		EdgeWear:     m.EdgeWear,
 		CreviceGrime: m.CreviceGrime,
+		OwnRelief:    m.EdgeWear != nil || m.CreviceGrime != nil,
 	}
 	if m.Texture == "" {
 		preset, err := sceneproctex.ParseProcTexPreset(m.Preset)

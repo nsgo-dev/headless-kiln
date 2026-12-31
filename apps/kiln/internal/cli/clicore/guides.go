@@ -105,6 +105,7 @@ var authorGuides = map[string]*clikit.Guide{
 		About: "Give a model textures, or make a tileable PBR material (base colour, normal, packed ORM, height and a *.material.yaml) from a preset, a photo or a *.texture.yaml",
 		Examples: []string{
 			"kiln texture -auto prop.glb -o prop.textured.glb          # wood, metal, cloth and other maps for its flat materials",
+			"kiln texture -auto -wear 0.4 prop.glb -o used.glb         # and bare edges, dirt in the crevices",
 			"kiln texture -preset rust -size 1024 -o out/rust          # kiln texture -list lists the presets",
 			"kiln texture bricks.texture.yaml -o out/bricks -preview bricks.png",
 			"kiln texture -from photo.jpg -o out/cobble                # tileable maps from an image",
@@ -118,7 +119,7 @@ var authorGuides = map[string]*clikit.Guide{
 			"size",
 			"scale: how many times finer the pattern is",
 			"color: base colour instead of the preset's",
-			"wear: amount of weathering and grime, 0 to 1",
+			"wear: how used a model looks with -auto, or how weathered a -preset, 0 to 1",
 			"tile-size: metres one repeat covers",
 			"preview: also render the material to this PNG file",
 			"seed",

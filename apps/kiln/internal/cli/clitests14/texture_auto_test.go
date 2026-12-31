@@ -207,3 +207,61 @@ func TestUnsplitWords(t *testing.T) {
 		t.Errorf(`kiln "no such" exits %d: %s`, c, errOut)
 	}
 }
+
+// TestTextureAutoWear checks -wear writes one shared atlas and says what a texel of it covers, writes the same file each time, and takes no amount outside 0 to 1.
+func TestTextureAutoWear(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "m.cad.yaml")
+	if err := os.WriteFile(src, []byte(autoCAD), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(name string) ([]byte, climesh.TextureResult) {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		c, stdout, errOut := clitest3.RunCLIForTest(t, "texture", "-auto", src, "-wear", "0.4", "-size", "512", "-o", out, "-json")
+		if c != 0 {
+			t.Fatal(stdout, errOut)
+		}
+		var res climesh.TextureResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw, res
+	}
+	first, res := run("a.glb")
+	if res.Size != 512 || res.TexelSize <= 0 || res.TexelSize > 0.01 {
+		t.Errorf("an atlas of %d at %g m a texel, want 512 and under a centimetre", res.Size, res.TexelSize)
+	}
+	if again, _ := run("b.glb"); !bytes.Equal(first, again) {
+		t.Error("two runs of -wear wrote different files")
+	}
+	if c, _, _ := clitest3.RunCLIForTest(t, "texture", "-auto", src, "-wear", "1.5"); c != 2 {
+		t.Errorf("-wear 1.5 exits %d, want 2", c)
+	}
+}
+
+// TestTextureLayerThin checks a masked layer that paints one value through a pattern which never gets near 1 is warned about, and a solid one is not.
+func TestTextureLayerThin(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		pattern string
+		warns   bool
+	}{{"fbm", true}, {"solid", false}, {"fbm, levels: [0.3, 0.5]", false}} {
+		file := filepath.Join(dir, "t.texture.yaml")
+		doc := "version: 1\nsize: 64\nlayers:\n  - {name: brick, pattern: bricks, output: mask}\n  - {name: moss, pattern: " + c.pattern + ", mask: brick, color: '#30502a'}\n"
+		if err := os.WriteFile(file, []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, stdout, errOut := clitest3.RunCLIForTest(t, "texture", file, "-o", filepath.Join(dir, "out"), "-json")
+		if code != 0 {
+			t.Fatal(stdout, errOut)
+		}
+		if got := strings.Contains(stdout, "texture-layer-thin"); got != c.warns {
+			t.Errorf("pattern %s: warned %v, want %v: %s", c.pattern, got, c.warns, stdout)
+		}
+	}
+}

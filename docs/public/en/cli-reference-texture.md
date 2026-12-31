@@ -21,8 +21,8 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | --- | --- | --- |
 | `-ao file` |  | optional input baked AO PNG file |
 | `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
-| `-as material=surface` |  | with -auto, comma-separated material=surface pairs that say what a material is when its name does not: wood, metal, polished, brushed, cast, worn, stone, soil, moss, cloth, leather, rope, foliage, paint, plain |
-| `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint) in one step, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; takes -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json |
+| `-as material=surface` |  | with -auto, comma-separated material=surface pairs that say what a material is when its name does not: wood, metal, polished, brushed, cast, worn, stone, soil, moss, cloth, leather, rope, foliage, paint, painted-wood, plain |
+| `-auto` |  | give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json |
 | `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` |  | optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on) |
@@ -50,15 +50,15 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0), a whole number 1..16 for the presets from clay-brick on |
 | `-seam-blend fraction` | `0.5` | with -from, the fraction of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges) |
 | `-seed seed` |  | deterministic random seed |
-| `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a \*.texture.yaml's size when not given) |
+| `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a \*.texture.yaml's size when not given; with -auto -wear, the whole model's atlas, 1024 to 4096 by its surface when not given) |
 | `-skip materials` |  | with -auto, leave these comma-separated materials exactly as they are, by name or glob |
 | `-smart-material preset` |  | built-in 3D smart material preset for -bake-3d: worn-metal, mossy-stone, snowy-rock, muddy-prop |
 | `-strength factor` | `1` | with -auto, how strongly the detail shows, by factor: 0 (not at all) to 2 |
 | `-strip strip` |  | map the model's faces onto this strip of a \*.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size |
 | `-tile-preview file` |  | also write the base colour tiled 3x3 to this PNG file, at most 1536 px a side, to show any seam |
-| `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |
+| `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; with -auto, one that suits each surface and the model unless given; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |
 | `-triplanar` |  | write uv: {triplanar: true, scale} into the \*.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs |
-| `-wear amount` |  | weathering, grime and roughness amount in \[0, 1\] of the presets from clay-brick on; the others take -edge-wear and -crevice-grime |
+| `-wear amount` |  | wear amount in \[0, 1\]: with -auto, how used the model looks, with bare metal or wood along the edges of what is painted, rubbed edges on the rest, dirt in the crevices and each material's own colour between them, baked with the detail to one set of UVs; of the presets from clay-brick on, weathering, grime and roughness, the others taking -edge-wear and -crevice-grime |
 | `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
 ## kiln texpack
