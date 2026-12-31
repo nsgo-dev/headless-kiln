@@ -209,6 +209,14 @@ func TestContactsOnUnevenGround(t *testing.T) {
 	}
 }
 
+// TestContactsOfLandscape holds that the tiles of a landscape may cut into one another.
+func TestContactsOfLandscape(t *testing.T) {
+	tile := [][6]float32{{0, -5, 0, 100, 10, 100}, {0, 2, 0, 20, 4, 20}, {30, 1, 0, 5, 2, 5}}
+	if ds := inspectRoom(t, map[string]thing{"px": {boxes: tile}, "pz": {at: [3]float32{95, 1, 3}, boxes: tile}}); len(ds) > 0 {
+		t.Errorf("%v", ds)
+	}
+}
+
 // TestCameraInRoom holds that a camera in the air of a room, with walls on all sides, is not told to leave it, and that one in or against a wall is.
 func TestCameraInRoom(t *testing.T) {
 	for at, want := range map[string]string{

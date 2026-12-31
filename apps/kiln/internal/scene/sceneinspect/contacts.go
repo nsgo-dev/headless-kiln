@@ -28,6 +28,8 @@ const (
 	throughShare = 0.5
 	// wallHeight and wallArea are the least height and area of an upright face that counts as a wall, and wallDepth is the most its two sides may be apart.
 	wallHeight, wallArea, wallDepth = 1.2, 1.0, 0.6
+	// landscapeSize is how large, in metres from corner to corner, a thing is a piece of the landscape, such as a tile of a planet, that others may cut into.
+	landscapeSize = 100
 )
 
 // Words in an object's id or its model's file name that say why it may lack contact, or overlap what it stands on or in.
@@ -489,7 +491,7 @@ func (in *Inspector) reportAdrift(g *adriftGroup) {
 // sunk returns the way up out of the floor for a thing that stands in it, and the thing whose floor it is. A thing whose feet stand on something is not sunk into what else it passes through.
 func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed, ok bool) {
 	p := things[i]
-	if p.height() < .05 || p.is(plantedWords) || p.is(airborneWords) {
+	if p.height() < .05 || p.box.Size().Len() > landscapeSize || p.is(plantedWords) || p.is(airborneWords) {
 		return move, nil, false
 	}
 	least := min(max(.04*p.height(), .012), .3)
@@ -542,7 +544,7 @@ func (p *placed) besideStep(o *placed, f *flatFace) bool {
 // inWall returns the way out of the wall for a thing that stands in or through one, and the thing whose wall it is. Of the two sides of a wall it takes the one with a floor to stand on, and then the nearer. A thing that has a floor under it where it is does not leave it for a side without one: a tree at the edge of a terrain stands on it, though its crown reaches out through the terrain's side.
 func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *placed, ok bool) {
 	p := things[i]
-	if p.is(builtInWords) || p.is(airborneWords) || p.height() < .05 {
+	if p.height() < .05 || p.box.Size().Len() > landscapeSize || p.is(builtInWords) || p.is(airborneWords) {
 		return move, nil, false
 	}
 	floored := standsOver(things, i, math3d.Vec3{}, .6*p.height())
