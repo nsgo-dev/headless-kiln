@@ -553,8 +553,8 @@ func (in *Inspector) members(set []int) []string {
 	return ids
 }
 
-// floating reports every island that touches neither the ground nor anything resting on it, when the scene has a grounded island to compare with. The suggested move is the smallest per-axis shift that makes one of the island's drawables touch a grounded drawable; it is given for the topmost object whose subtree holds only the island's drawables, in that object's parent space. Islands of judged drawables alone, which contacts looks at closer, are left out. It returns the drawables of the islands it reported.
-func (in *Inspector) floating(judged []bool) (reported []bool) {
+// floating reports every island that touches neither the ground nor anything resting on it, when the scene has a grounded island to compare with. The suggested move is the smallest per-axis shift that makes one of the island's drawables touch a grounded drawable; it is given for the topmost object whose subtree holds only the island's drawables, in that object's parent space. The islands judged says yes to are left out. It returns the drawables of the islands it reported.
+func (in *Inspector) floating(judged func(island []int) bool) (reported []bool) {
 	reported = make([]bool, len(in.draws))
 	sets, grounded := in.islandSets()
 	var ground []int
@@ -567,7 +567,7 @@ func (in *Inspector) floating(judged []bool) (reported []bool) {
 		return reported
 	}
 	for k, set := range sets {
-		if grounded[k] || !slices.ContainsFunc(set, func(i int) bool { return !judged[i] }) {
+		if grounded[k] || judged(set) {
 			continue
 		}
 		for _, i := range set {

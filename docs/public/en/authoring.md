@@ -5779,6 +5779,7 @@ mistakes.scene.yaml:25:9: warning radians-expected: rotY: 45 is more than a full
 mistakes.scene.yaml:33:9: warning scaled-parent: non-uniform scale (2, 0.4, 1) on an object with children shears their rotations, so their world transforms are inexact; fix: keep parents and joints unscaled: move the scale to a leaf child that holds the geometry
 mistakes.scene.yaml:46:63: warning csg-first-op-ignored: op: subtract on the first part of combiner "nut" is ignored: the first part is the solid the others combine with; fix: put the solid to cut from first and give this part's op to a later part, or remove the op
 mistakes.scene.yaml:53:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
+ok, 5 warnings; checked: loading, view, light, whether anything floats, is sunk or stands in a wall
 ```
 
 Warnings do not fail `check`; errors do. In this cutscene the crank turns a little short of two turns, and the pole sits at the crank axle, inside the circle the foot draws:
@@ -5822,6 +5823,7 @@ slips.cutscene.yaml:11:5: warning loop-seam: "hip" does not end the loop where f
     11:5 "knee", turned 12.1°
 slips.cutscene.yaml:17:57: warning ik-flip: ik "leg": the knee flips to the other side of the leg 4 times [frames 5,11,17,23]; fix: move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal
 1 note not shown: coarse-shadow (-full shows them)
+ok, 4 warnings; checked: loading, view, light, whether anything floats, is sunk or stands in a wall, the animation
 ```
 
 A misspelt id is an error, and an animation with errors is not swept:

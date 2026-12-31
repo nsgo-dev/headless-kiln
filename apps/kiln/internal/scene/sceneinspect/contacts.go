@@ -33,7 +33,7 @@ const (
 // Words in an object's id or its model's file name that say why it may lack contact, or overlap what it stands on or in.
 var (
 	airborneWords = wordSet("air balloon bat bee bird blimp bubble bullet butterfly cloud coin comet crow dove dragon drone dust eagle effect ember explosion fire firefly fish flame float floating fly flying fog fx gem ghost glow god gull halo hawk hologram hover hovering icon insect kite label leaf leaves light lightning logo meteor mist moon moth orb owl parrot particle petal pickup planet plane plasma portal projectile rain raven ray satellite seagull ship shuttle sky smoke snow snowflake spaceship spark sparkle spirit splash star steam sun text title ufo vfx wasp water waypoint")
-	plantedWords  = wordSet("anchor arch archway bamboo barrier beam boat boulder bridge buoy bush cable cactus castle ceiling cliff column coral crop crystal debris dock door drain fence fern flag floor flower forest foundation gate gazebo grass grave gravestone ground hedge hill house hut iceberg island ivy jetty kelp lake lamppost ledge lighthouse log mound mountain mushroom palm path peg picket pier pile pillar pine pipe plant pole pond pool post rail railing reed rib river road rock root rubble ruin sail sand sapling ship shrub sign signpost snow spike stair stake stalagmite stalk stone street streetlight stump surface sword terrain thorn tombstone tower tree trunk twig vine wall water weed well wreck")
+	plantedWords  = wordSet("anchor arch archway bamboo barrier beam boat boulder bridge buoy bush cable cactus castle cave ceiling cliff crater column coral crop crystal debris dock door drain fence fern flag floor flower forest foundation gate gazebo grass grave gravestone ground hedge hill house hut iceberg island ivy jetty kelp lake lamppost ledge lighthouse log mound mountain mushroom palm path peg picket pier pile pillar pine pipe plant pit pole pond pool post rail railing reed rib river road rock root rubble ruin sail sand sapling ship shrub sign signpost snow spike stair stake stalagmite stalk stone street streetlight stump surface sword terrain thorn tombstone tower tree trench trunk tunnel twig vine wall water weed well wreck")
 	builtInWords  = wordSet("alcove arch archway awning balcony banner baseboard beam bracket cable ceiling chimney column conduit cornice curtain door doorframe doorway drain duct fence fireplace flag floor frame gate girder grate grille ground hatch hearth house joist lintel moulding niche opening outlet pillar pipe plug pole porthole post rafter rail railing road roof room scaffold sconce shell shutter sign skylight socket spout stair support switch tap terrain torch tree truss vent vine wall window wire")
 	liquidWords   = wordSet("acid cloud fog foliage grass lake lava liquid magma mist mud ocean pond pool puddle quicksand river sand sea slime smoke snow swamp water")
 )
@@ -186,18 +186,23 @@ func (p *placed) room() bool {
 	})
 }
 
-// contacts finds the things that float, that are sunk into the floor and that stand in a wall, by the distance between their surfaces, so that the walls of a room around them hide nothing. Which of the scene's islands it judged, drawable by drawable, floating leaves out.
+// contacts finds the things that float, that are sunk into the floor and that stand in a wall, by the distance between their surfaces, so that the walls of a room around them hide nothing. Islands of whole things, and of parts of models, it judges itself; floating looks at the rest: the parts of a group of shapes.
 func (in *Inspector) contacts() {
 	things := in.placedThings()
-	judged := make([]bool, len(in.draws))
+	of := make([]*placed, len(in.draws))
 	for _, p := range things {
-		if p.model {
-			for _, d := range p.draws {
-				judged[d] = true
-			}
+		for _, d := range p.draws {
+			of[d] = p
 		}
 	}
-	reported := in.floating(judged)
+	reported := in.floating(func(island []int) bool {
+		for _, i := range island {
+			if p := of[i]; p == nil || !p.model && slices.ContainsFunc(p.draws, func(d int) bool { return !slices.Contains(island, d) }) {
+				return false
+			}
+		}
+		return true
+	})
 	for _, group := range in.adrift(things) {
 		if !slices.ContainsFunc(group.things, func(p *placed) bool {
 			return slices.ContainsFunc(p.draws, func(d int) bool { return reported[d] })
@@ -209,34 +214,67 @@ func (in *Inspector) contacts() {
 		if p.onPurpose || !p.model && len(p.draws) < 3 {
 			continue
 		}
-		if move, on, ok := in.sunk(things, i); ok {
+		if move, on, ok := in.sunk(things, i); ok && !assembled(things, i, on) {
 			in.addMove(p, move, diag.CodeSunkPart,
 				fmt.Sprintf("%q is sunk %s m into %q", p.oi.Id, metres(move.Y), on.oi.Id), "raise")
 		}
-		if move, wall, ok := in.inWall(things, i); ok {
+		if move, wall, ok := in.inWall(things, i); ok && !assembled(things, i, wall) {
 			in.addMove(p, move, diag.CodeInWall,
 				fmt.Sprintf("%q stands %s m in a wall of %q", p.oi.Id, metres(move.Len()), wall.oi.Id), "move")
 		}
 	}
 }
 
+// assembled reports whether things[i] is a part of a body put together of several models, such as a shin on a knee: whether it passes into another thing of its group, other than what it is found in, without either standing on the other.
+func assembled(things []*placed, i int, in *placed) bool {
+	p := things[i]
+	above := map[*scenescatter.ObjInfo]bool{}
+	for o := p.oi.Parent; o != nil; o = o.Parent {
+		above[o] = true
+	}
+	for j, o := range things {
+		if j == i || o == in || o.height() < .05 || boxGap(p.box, o.box) > 0 {
+			continue
+		}
+		kin := false
+		for a := o.oi.Parent; a != nil && !kin; a = a.Parent {
+			kin = above[a]
+		}
+		if !kin {
+			continue
+		}
+		if d, _ := p.distance(o.solid); d > 0 {
+			continue
+		}
+		_, on := p.drop(o.solid, math3d.Vec3{}, p.tolerance())
+		_, under := o.drop(p.solid, math3d.Vec3{}, o.tolerance())
+		if !on && !under {
+			return true
+		}
+	}
+	return false
+}
+
 func metres(v float32) string { return scenescatter.Num(math.Round(float64(v)*1000) / 1000) }
 
-// addMove reports p with the world-space move that repairs it, as the position to write in the scene file.
+// addMove reports p with the world-space move that repairs it, as the position to write in the scene file, to the millimetre.
 func (in *Inspector) addMove(p *placed, move math3d.Vec3, code, msg, verb string) {
 	if parent := p.oi.Node.Parent(); parent != nil {
 		move = scenescatter.ToParentSpace(parent.WorldTransform(), move)
 	}
-	r := func(v float32) float32 { return float32(scenecore2.R4(v)) }
-	move = math3d.Vec3{X: r(move.X), Y: r(move.Y), Z: r(move.Z)}
 	var set []string
 	for _, a := range []struct {
-		key      string
-		at, move float32
-	}{{"x", p.oi.Doc.X, move.X}, {"y", p.oi.Doc.Y, move.Y}, {"posZ", p.oi.Doc.PosZ, move.Z}} {
-		if a.move != 0 {
-			set = append(set, fmt.Sprintf("%s: %s", a.key, scenescatter.Num(scenecore2.R4(a.at+a.move))))
+		key  string
+		at   float32
+		move *float32
+	}{{"x", p.oi.Doc.X, &move.X}, {"y", p.oi.Doc.Y, &move.Y}, {"posZ", p.oi.Doc.PosZ, &move.Z}} {
+		if max(*a.move, -*a.move) < 5e-4 {
+			*a.move = 0
+			continue
 		}
+		to := math.Round(float64(a.at+*a.move)*1000) / 1000
+		*a.move = float32(scenecore2.R4(float32(to) - a.at))
+		set = append(set, fmt.Sprintf("%s: %s", a.key, scenescatter.Num(to)))
 	}
 	d := in.Add(p.oi.Id, "", diag.Warning, code, msg,
 		fmt.Sprintf("%s %q by %s in its parent's space, to %s, or add groups: [%s] if it is meant", verb, p.oi.Id, scenescatter.FmtVec(scenescatter.InternalVec(move)), strings.Join(set, ", "), PlacedOnPurpose))

@@ -190,8 +190,8 @@ func TestFloatingPart(t *testing.T) {
 	if d.Severity != diag.Warning || d.Stage != diag.StageScene || d.Object != "lamp" || d.Line != lineOf(t, "inspect/floating", "lamp", "lamp") || d.Column == 0 {
 		t.Errorf("finding = %+v", d)
 	}
-	// The bulb (x 0..0.2, bottom y 2.2) is the island's closest point to the ground island: it is right above the edge of the peg (x 0.2..0.4, top y 1.1).
-	if d.Suggest == nil || d.Suggest.Object != "lamp" || d.Suggest.PosDelta != [3]float32{0, -1.1, 0} {
+	// The shade (x -0.15..0.35, bottom y 2.25) lands on the peg (x 0.2..0.4, top y 1.1) before the round bulb beside it (bottom y 2.2) meets the table (top y 1).
+	if d.Suggest == nil || d.Suggest.Object != "lamp" || d.Suggest.PosDelta != [3]float32{0, -1.15, 0} {
 		t.Errorf("suggest = %+v", d.Suggest)
 	}
 	want := []scenescatter.Island{{Members: []string{"ground", "table", "peg"}, Grounded: true}, {Members: []string{"shade", "bulb"}, Grounded: false}}
@@ -204,12 +204,12 @@ func TestFloatingPart(t *testing.T) {
 		}
 	}
 
-	// Applying the suggested move makes the lamp rest on the table.
+	// Applying the suggested move makes the lamp rest on the peg.
 	data, err := os.ReadFile(filepath.Join("testdata", "inspect", "floating.scene.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved := strings.Replace(string(data), "      - id: lamp\n        x: 0.1\n", "      - id: lamp\n        x: 0.1\n        \"y\": -1.1\n", 1)
+	moved := strings.Replace(string(data), "      - id: lamp\n        x: 0.1\n", "      - id: lamp\n        x: 0.1\n        \"y\": -1.15\n", 1)
 	if moved == string(data) {
 		t.Fatal("fixture layout changed")
 	}
@@ -227,7 +227,7 @@ func TestFloatingPart(t *testing.T) {
 	}
 }
 
-// TestFloatingByHull checks that islands are measured by the drawables' convex hulls, not their bounds: a leaning rod whose bounds overlap the table's but which passes 0.54 m from it floats, and the suggested move is the shortest one, along the corner's normal to the rod, after which it touches.
+// TestFloatingByHull checks that islands are measured by the drawables' convex hulls, not their bounds: a leaning rod whose bounds overlap the table's but which passes 0.54 m from it floats, and the suggested move takes it straight down onto the table's edge.
 func TestFloatingByHull(t *testing.T) {
 	_, rep, ds := inspectFixture(t, "leaning", scenescatter.InspectOptions{})
 	want := []scenescatter.Island{{Members: []string{"ground", "table"}, Grounded: true}, {Members: []string{"rod"}, Grounded: false}}
@@ -243,11 +243,10 @@ func TestFloatingByHull(t *testing.T) {
 	if len(fl) != 1 || fl[0].Object != "rod" || fl[0].Suggest == nil {
 		t.Fatalf("floating-part findings:\n%s", dump(ds))
 	}
-	// The table's corner (0.5, 1) lies on the rod's perpendicular through its centre, 0.4*sqrt(2) from its axis, so the gap is that less half the rod's 0.05 width, straight down and to the left at 45 degrees.
+	// The table's corner (0.5, 1) lies on the rod's perpendicular through its centre, 0.4*sqrt(2) from its axis, so the gap is that less half the rod's 0.05 width, and sqrt(2) of it straight down. The drop is measured on a grid over the rod.
 	d := fl[0].Suggest.PosDelta
-	gap := 0.4*math.Sqrt2 - 0.025
-	if math.Abs(float64(d[0])+gap/math.Sqrt2) > 1e-3 || math.Abs(float64(d[1])+gap/math.Sqrt2) > 1e-3 || math.Abs(float64(d[2])) > 1e-3 {
-		t.Errorf("suggested move %v, want about (%.4f, %.4f, 0)", d, -gap/math.Sqrt2, -gap/math.Sqrt2)
+	if down := 0.8 - 0.025*math.Sqrt2; math.Abs(float64(d[1])+down) > 0.03 || d[0] != 0 || d[2] != 0 {
+		t.Errorf("suggested move %v, want about (0, %.4f, 0)", d, -down)
 	}
 }
 
