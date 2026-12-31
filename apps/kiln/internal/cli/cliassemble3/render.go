@@ -336,6 +336,7 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				restoreCam()
 
 				camOut := filepath.Join(out, clicore.SanitizeFilePart(camName)+renderpasses.FormatExt(o.Format))
+				doc.SPP = max(doc.SPP, sf.Stats.SPP)
 				doc.SamplesTraced += sf.Stats.SamplesTraced
 				doc.GPUReadbacks += sf.Stats.GPUReadbacks
 				doc.GPULightSamples += sf.Stats.GPULightSamples
@@ -439,6 +440,7 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			sf.Cam, sf.Track, ok = climesh.ResolveCamera(in.Sc, in.Clip, sess, t, float32(c.Size.W)/float32(c.Size.H), o)
 			sf.NoCam = !ok
 		}
+		doc.SPP = max(doc.SPP, sf.Stats.SPP)
 		doc.SamplesTraced = sf.Stats.SamplesTraced
 		doc.GPUReadbacks, doc.GPULightSamples = sf.Stats.GPUReadbacks, sf.Stats.GPULightSamples
 		doc.TexelDensity, doc.Overdraw = sf.Stats.TexelDensity, sf.Stats.Overdraw

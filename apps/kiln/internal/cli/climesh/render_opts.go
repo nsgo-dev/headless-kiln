@@ -167,6 +167,7 @@ type OutputFlags struct {
 	tdTexSize            int
 	denoise              bool
 	denoiseSet           bool
+	SppSet               bool `json:"-" yaml:"-" xml:"-"`
 	denoiseAlbedo        bool
 	denoiseFilter        string
 	ClampRadiance        float64 `json:"-" yaml:"-" xml:"-"`
@@ -228,7 +229,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.BoolVar(&o.Fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names)")
 	fs.Float64Var(&o.Adaptive, "adaptive", 0, AdaptiveHelp)
-	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
+	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace; %d by default for a model file under kiln's studio lights on a GPU)", lightbake.MaxCameraSamples, rendercore.StudioGPUSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
@@ -428,7 +429,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
 			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
 		}
-		o.denoiseSet = set["denoise"]
+		o.denoiseSet, o.SppSet = set["denoise"], set["spp"]
 		if set["denoise-albedo"] && !o.denoise {
 			return clicore.Usagef("-denoise-albedo needs -denoise")
 		}
@@ -2516,6 +2517,18 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			var err error
 			traces := 1
 			if room := scenecore7.StudioRoom(sc.Built); room != nil {
+				if ptOpts.Hardware != nil {
+					gap, err := rendercore.StudioDeviceGap(sc.Built, ptCam, ptOpts)
+					if err != nil {
+						return nil, nil, nil, renderlookdev.Stats{}, err
+					}
+					if gap != "" {
+						c.PathFallback(gap)
+						ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
+					} else if !o.SppSet {
+						ptOpts.Samples = rendercore.StudioGPUSamples
+					}
+				}
 				var paper *math3d.Vec3
 				if o.stage.floor != nil {
 					p := renderlookdev.LinearColor(o.stage.floor.Paper)
@@ -2559,26 +2572,26 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					img = renderpasses.FalseColorImage(renderpasses.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
 				}
 				draw.DrawMask(img, img.Bounds(), img, image.Point{}, mask, image.Point{}, draw.Src)
-				return img, nil, img, renderlookdev.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples, Elapsed: time.Since(t0)}, nil
+				return img, nil, img, renderlookdev.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, SPP: ptOpts.Samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples, Elapsed: time.Since(t0)}, nil
 			}
 			if isLinear || o.Tonemap == rendercore.ToneMapFalseColor {
 				lin := renderpasses.LinearFromCameraImage(ci)
 				if o.Tonemap == rendercore.ToneMapFalseColor {
 					fc := renderpasses.FalseColorImage(lin, sc.Built.Environment.ToneMap.Exposure)
 					return fc, nil, fc, renderlookdev.Stats{
-						Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
+						Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, SPP: ptOpts.Samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 						Elapsed: time.Since(t0),
 					}, nil
 				}
 				prev := ci.ToneMap(sc.Built.Environment.ToneMap)
 				return nil, lin, prev, renderlookdev.Stats{
-					Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
+					Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, SPP: ptOpts.Samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 					Elapsed: time.Since(t0),
 				}, nil
 			}
 			ptImg := ci.ToneMap(sc.Built.Environment.ToneMap)
 			return ptImg, nil, ptImg, renderlookdev.Stats{
-				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
+				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, SPP: ptOpts.Samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 				Elapsed: time.Since(t0),
 			}, nil
 		}

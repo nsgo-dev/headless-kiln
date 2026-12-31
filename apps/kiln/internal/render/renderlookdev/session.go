@@ -12,6 +12,8 @@ type Stats struct {
 	GPULightSamples uint64
 	// SamplesTraced counts primary samples across adaptive passes.
 	SamplesTraced uint64
+	// SPP is how many samples a path-traced pixel got at most.
+	SPP int
 	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with; FXAA reports whether the FXAA pass ran.
 	Width, Height, SS, MSAA int
 	FXAA                    bool

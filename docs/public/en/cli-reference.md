@@ -155,7 +155,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
 | `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
-| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
@@ -296,7 +296,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
 | `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
-| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
