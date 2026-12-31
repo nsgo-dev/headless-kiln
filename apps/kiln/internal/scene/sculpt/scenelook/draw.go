@@ -177,7 +177,7 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{1.08, 0.94, 0.76}), step(0, 0.4, noise(scaled(q, 0.6), l.Seed+54)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(in.Curv))
 	s.Color = col.toward(s.Color.dark(0.12), 0.85*clamp01(groove))
-	s.Rough += 0.25*groove - 0.10*step(0.5, 1, along) + 0.12*fibre
+	s.Rough += 0.30*groove - 0.10*step(0.5, 1, along) - 0.12*fibre
 }
 
 func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {

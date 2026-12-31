@@ -3372,12 +3372,13 @@ A vertex's weights follow the same blend as its colour: each primitive's share o
 
 A joint's rest axes are the sculpt's, so `rotX` on a bone lying along X twists the arm about its length. With `orient: bone` the joint's +Y runs along the bone and its +Z faces the front (+Z, or +Y for a bone along Z), so a positive `rotX` swings any limb forward and `rotZ` swings it sideways, whichever way it points; the mesh, the weights and the rest pose stay the same, and `kiln retarget` takes either.
 
-A creature needs only one side written. `mirror: true` on a bone adds its reflection, named with the side swapped (`Left` and `Right`, `left` and `right`, `.L` and `.R`, `_l` and `_r`), whose parent is the reflection of its parent, or the parent itself when that has none. A primitive mirrored with `mirror: x` then gives each side its own bones, a tube with `bones` along its whole length included:
+A creature needs only one side written. `mirror: true` on a bone adds its reflection, named with the side swapped (`Left` and `Right`, `left` and `right`, `.L` and `.R`, `_l` and `_r`), whose parent is the reflection of its parent, or the parent itself when that has none. In a document with `mirror: x` a primitive then gives each side its own bones, a tube with `bones` along its whole length included:
 
 <!-- kiln: walker.sculpt.yaml -->
 ```yaml
 version: 1
 name: walker
+mirror: x
 resolution: 96
 triangles: 5000
 smoothness: 0.05
@@ -3390,7 +3391,6 @@ bones:
 primitives:
   - {shape: capsule, a: [0, 0.8, -0.4], b: [0, 0.8, 0.4], radius: 0.24, bone: spine}
   - shape: tube
-    mirror: x
     points: [{pos: [0.16, 0.76, 0.25], radius: 0.13}, {pos: [0.32, 0.4, 0.3], radius: 0.08}, {pos: [0.3, 0.05, 0.27], radius: 0.07}]
     bones: [[0, LeftUpperLeg], [0.45, LeftUpperLeg], [0.6, LeftLowerLeg]]
 ```

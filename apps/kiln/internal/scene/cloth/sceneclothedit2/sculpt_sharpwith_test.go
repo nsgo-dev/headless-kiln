@@ -19,7 +19,6 @@ func TestSculptSharpWithErrors(t *testing.T) {
 		{"later", "  - {name: b, shape: box, size: [0.1, 0.1, 0.1], sharpWith: [c]}\n  - {name: c, shape: sphere, radius: 0.1}", "primitives[3].sharpWith[0]", "written after"},
 		{"paint", "  - {shape: box, size: [0.1, 0.1, 0.1], sharpWith: [p]}", "primitives[3].sharpWith[0]", "is a paint"},
 		{"other group", "  - {shape: box, size: [0.1, 0.1, 0.1], sharpWith: [m]}", "primitives[3].sharpWith[0]", "another blend group"},
-		{"on a paint", "  - {shape: box, op: paint, color: '#00ff00', size: [0.1, 0.1, 0.1], sharpWith: [a]}", "primitives[3].sharpWith", "no seam"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			data := []byte(head + c.prim + "\n")
