@@ -9,12 +9,15 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// skinQuality reports skin-weight-bleed for a skin with vertices weighted to joints far apart in its hierarchy, and skin-joint-outside for weighted joints that sit outside the mesh they deform at bind pose.
+// skinQuality reports skin-weight-bleed for a skin with vertices weighted to joints far apart in its hierarchy, and skin-joint-outside for weighted joints that sit outside the mesh they deform at bind pose, unless it is worn over a body they are inside.
 func (in *Inspector) skinQuality(r *scenecore3.SkinRec, info scenecore6.SkinInfo, field string) {
 	s := scenelod.GatherSkinSurface(r)
 	if len(s.Pos) == 0 {
@@ -75,14 +78,7 @@ func (in *Inspector) jointsOutside(r *scenecore3.SkinRec, info scenecore6.SkinIn
 	if len(s.Tris) == 0 {
 		return
 	}
-	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, p := range s.Pos {
-		for a := range 3 {
-			lo[a], hi[a] = math.Min(lo[a], p[a]), math.Max(hi[a], p[a])
-		}
-	}
-	tol := scenelod.JointOutsideShare * math.Max(hi[0]-lo[0], math.Max(hi[1]-lo[1], hi[2]-lo[2]))
+	tol := outsideTolerance(s)
 	sk := r.Skin
 	type outside struct {
 		joint int
@@ -92,24 +88,15 @@ func (in *Inspector) jointsOutside(r *scenecore3.SkinRec, info scenecore6.SkinIn
 	var wg sync.WaitGroup
 	for i := range sk.Joints {
 		found[i].joint = -1
-		if i >= len(info.Joints) || info.Joints[i].Vertices == 0 || i >= len(sk.InverseBind) {
+		if i >= len(info.Joints) || info.Joints[i].Vertices == 0 {
 			continue
 		}
-		m, ok := sk.InverseBind[i].Inverse()
+		p, ok := bindPosition(sk, i)
 		if !ok {
 			continue
 		}
-		jp := m.TransformPoint(scenesculpt.Vec3f([3]float64{}))
-		p := [3]float64{float64(jp.X), float64(jp.Y), float64(jp.Z)}
 		wg.Go(func() {
-			if math.Abs(scenelod.WindingNumber(p, s)) >= 0.5 {
-				return
-			}
-			d := math.Inf(1)
-			for _, t := range s.Tris {
-				d = math.Min(d, scenelod.PointTriangleDist(p, s.Pos[t[0]], s.Pos[t[1]], s.Pos[t[2]]))
-			}
-			if d > tol {
+			if d := outsideBy(p, s); d > tol {
 				found[i] = outside{i, d}
 			}
 		})
@@ -118,7 +105,7 @@ func (in *Inspector) jointsOutside(r *scenecore3.SkinRec, info scenecore6.SkinIn
 	var names []string
 	worst := 0.0
 	for _, o := range found {
-		if o.joint >= 0 {
+		if o.joint >= 0 && !in.worn(r, info, o.joint) {
 			names = append(names, info.Joints[o.joint].ID)
 			worst = math.Max(worst, o.dist)
 		}
@@ -134,4 +121,72 @@ func (in *Inspector) jointsOutside(r *scenecore3.SkinRec, info scenecore6.SkinIn
 	in.Add(r.Object, field, diag.Warning, diag.CodeSkinJointOutside,
 		fmt.Sprintf("%d weighted joints of skin %q of %q sit outside the mesh they deform at bind pose, up to %.3g m from its surface: %s; a limb turns about its joint, so the mesh around it shears instead of bending", len(names), info.Name, r.Object, worst, list),
 		"move each joint inside the part it bends, at the centre of the crease; with kiln rig, set it with -landmark")
+}
+
+// outsideTolerance is how far outside s a joint may lie.
+func outsideTolerance(s scenelod.InternalSkinSurface) float64 {
+	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range s.Pos {
+		for a := range 3 {
+			lo[a], hi[a] = math.Min(lo[a], p[a]), math.Max(hi[a], p[a])
+		}
+	}
+	return scenelod.JointOutsideShare * math.Max(hi[0]-lo[0], math.Max(hi[1]-lo[1], hi[2]-lo[2]))
+}
+
+// outsideBy returns how far p is from the surface of s, zero inside it.
+func outsideBy(p [3]float64, s scenelod.InternalSkinSurface) float64 {
+	if math.Abs(scenelod.WindingNumber(p, s)) >= 0.5 {
+		return 0
+	}
+	d := math.Inf(1)
+	for _, t := range s.Tris {
+		d = math.Min(d, scenelod.PointTriangleDist(p, s.Pos[t[0]], s.Pos[t[1]], s.Pos[t[2]]))
+	}
+	return d
+}
+
+// bindPosition returns where joint i of sk lies in the bind pose, in the space of the mesh it deforms.
+func bindPosition(sk *scenemodel.Skin, i int) (p [3]float64, ok bool) {
+	if i >= len(sk.InverseBind) {
+		return p, false
+	}
+	m, ok := sk.InverseBind[i].Inverse()
+	if !ok {
+		return p, false
+	}
+	at := m.TransformPoint(math3d.Vec3{})
+	return [3]float64{float64(at.X), float64(at.Y), float64(at.Z)}, true
+}
+
+// worn reports whether joint i of r is inside the mesh of another skin whose joint of the same name lies in the same place: r is then worn over that body, as armour or a glow is, and bends with it.
+func (in *Inspector) worn(r *scenecore3.SkinRec, info scenecore6.SkinInfo, i int) bool {
+	leaf := func(id string) string { return id[strings.LastIndexByte(id, '/')+1:] }
+	inScene := func(r *scenecore3.SkinRec, p [3]float64) math3d.Vec3 {
+		at := scenesculpt.Vec3f(p)
+		if n := in.S.Built.Objects[r.Object]; n != nil && !r.Skin.WorldSpace {
+			at = n.WorldTransform().TransformPoint(at)
+		}
+		return at
+	}
+	p, _ := bindPosition(r.Skin, i)
+	at := inScene(r, p)
+	for _, o := range scenecore5.SceneSkins(in.S.Built) {
+		if o.Skin == r.Skin {
+			continue
+		}
+		body := in.S.SkinInfo(o)
+		for j := range min(len(o.Skin.Joints), len(body.Joints)) {
+			if body.Joints[j].Vertices == 0 || leaf(body.Joints[j].ID) != leaf(info.Joints[i].ID) {
+				continue
+			}
+			if q, ok := bindPosition(o.Skin, j); ok && inScene(o, q).Dist(at) <= attachedGap {
+				if s := scenelod.GatherSkinSurface(o); outsideBy(q, s) <= outsideTolerance(s) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

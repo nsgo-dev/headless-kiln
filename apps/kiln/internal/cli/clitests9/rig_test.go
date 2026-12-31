@@ -1245,3 +1245,22 @@ joints:
 		t.Errorf("rigcheck remapped = %+v, want status=ok, joints=13, maxActiveInfluences<=4", rc)
 	}
 }
+
+// TestWornSkin holds that kiln check takes the joints a glow in front of a body bends with for right when the scene has that body around them, and for outside its mesh when it has not.
+func TestWornSkin(t *testing.T) {
+	dir := t.TempDir()
+	const bones = "bones:\n- {name: root, head: [0, 0.1, 0], tail: [0, 1, 0]}\n- {name: head, parent: root, head: [0, 1, 0], tail: [0, 1.9, 0]}\n"
+	for name, shape := range map[string]string{"body": "a: [0, 0.2, 0], b: [0, 1.8, 0], radius: 0.25", "glow": "a: [0, 0.4, 0.3], b: [0, 1.6, 0.3], radius: 0.05"} {
+		in := clitest1.WriteTestFile(t, filepath.Join(dir, name+".sculpt.yaml"), "version: 1\nname: "+name+"\nresolution: 32\n"+bones+"primitives:\n- {shape: capsule, "+shape+"}\n")
+		if code, stdout, stderr := clitest1.RunCapture(t, "sculpt", in, "-o", filepath.Join(dir, name+".glb")); code != clicore.ExitOK {
+			t.Fatalf("sculpt %s: %s%s", name, stdout, stderr)
+		}
+	}
+	const scene = "version: 4\nname: worn\nlayers:\n  - name: main\n    objects:\n      - {id: sun, rotX: -1, light: {kind: directional}}\n      - {id: cam, y: 1, posZ: 5, camera: {fov: 45, current: true}}\n      - {id: glow, model: glow.glb}\n"
+	for body, want := range map[string]bool{"": true, "      - {id: body, model: body.glb}\n": false, "      - {id: body, model: body.glb, x: 1}\n": true, "      - {id: twin, model: glow.glb}\n": true} {
+		_, stdout, stderr := clitest1.RunCapture(t, "check", clitest1.WriteTestFile(t, filepath.Join(dir, "worn.scene.yaml"), scene+body))
+		if got := strings.Contains(stdout, string(diag.CodeSkinJointOutside)); got != want {
+			t.Errorf("with %q skin-joint-outside is %v, want %v:\n%s%s", body, got, want, stdout, stderr)
+		}
+	}
+}
