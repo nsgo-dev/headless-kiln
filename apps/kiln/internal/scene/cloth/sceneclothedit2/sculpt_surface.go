@@ -39,6 +39,8 @@ type SurfaceShader struct {
 	f     *SculptField
 	texel float64
 	relit []bool
+	// tints are the paints that name only a colour.
+	tints []int32
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -50,6 +52,11 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 	for m := range f.Materials {
 		if l := f.Materials[m].Look; l != nil {
 			sh.relit[m] = l.ReadsRelief()
+		}
+	}
+	for i := range f.Prims {
+		if f.Prims[i].Tints {
+			sh.tints = append(sh.tints, int32(i))
 		}
 	}
 	return sh
@@ -75,28 +82,42 @@ type lookShare struct {
 // maxLooks is the most surfaces mixed at one texel; blends of more are too narrow to see.
 const maxLooks = 4
 
-// Shade draws the point p, whose colour weights are w, on the surface with unit normal n, open to the sky by ao and curved by curv. It reports false where no primitive with a surface paints.
+// Tinted reports whether a paint that names only a colour holds a share of the colour weights w, so that Shade also needs the weights of the materials under it (scenesculpt.BlendGround).
+func (sh *SurfaceShader) Tinted(w []float64) bool {
+	for _, i := range sh.tints {
+		if w[i] > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv. It reports false where no primitive with a surface paints.
 //
 // A pattern in sculpt space is drawn once for all the primitives of its material, so it runs on across their blends, and one that follows the grain once per primitive. A paint that names only a colour tints what lies under it instead of covering its pattern.
-func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (ShadedTexel, bool) {
+func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64) (ShadedTexel, bool) {
 	f := sh.f
 	var looks [maxLooks]lookShare
 	count := 0
 	var plain, tint [3]float64
 	var plainW, tintW, plainR, plainM float64
-	for i, wi := range w {
-		if wi == 0 {
+	for _, i := range sh.tints {
+		if wi := w[i]; wi > 0 {
+			c := f.primColorAt(int(i), p[0], p[1], p[2])
+			tintW += wi
+			for a := range 3 {
+				tint[a] += wi * c[a]
+			}
+		}
+	}
+	for i, wi := range ground {
+		if wi == 0 || f.Prims[i].Tints {
 			continue
 		}
 		cp := &f.Prims[i]
 		c := f.primColorAt(i, p[0], p[1], p[2])
 		surf := &f.Materials[cp.Mat]
 		switch {
-		case cp.Tints:
-			tintW += wi
-			for a := range 3 {
-				tint[a] += wi * c[a]
-			}
 		case surf.Look == nil:
 			plainW += wi
 			plainR += wi * float64(surf.Mat.Roughness)
@@ -133,7 +154,8 @@ func (sh *SurfaceShader) Shade(w []float64, p, n [3]float64, ao, curv float64) (
 	for k := range count {
 		solid += looks[k].w
 	}
-	share := tintW / (tintW + solid)
+	// The ground is the whole surface, and the tints lie over their share of it.
+	share := min(1, tintW)
 	var out ShadedTexel
 	var slope [3]float64
 	var shade float64

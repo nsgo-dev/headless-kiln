@@ -53,8 +53,13 @@ func shadeAt(t *testing.T, f *sceneclothedit2.SculptField, sh *sceneclothedit2.S
 	}
 	n = scenesculpt.Scale3(n, 1/scenesculpt.Norm3(n))
 	w := make([]float64, len(f.Prims))
+	ground := make([]float64, len(f.Prims))
 	f.Blend(q[0], q[1], q[2], 0, w, nil, false)
-	return sh.Shade(w, q, n, 1, 0)
+	f.BlendOf(nil, q[0], q[1], q[2], 0, ground, nil, scenesculpt.BlendGround)
+	if ground[3] != 0 {
+		t.Fatal("the paint is part of its own ground")
+	}
+	return sh.Shade(w, ground, q, n, 1, 0)
 }
 
 // TestSurfaceShader checks that a horn's rings mirror with it, that a paint naming only a colour tints the rock under it without covering its cracks, and that a material without a surface keeps the plain bake.
