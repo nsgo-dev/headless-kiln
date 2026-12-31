@@ -25,7 +25,7 @@ materials:
   - {name: eye, color: '#ffffff', roughness: 0.1}
 primitives:
   - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.5, 0.35, 0.4], material: rock}
-  - {shape: tube, points: [{pos: [0.3, 0.2, 0]}, {pos: [0.5, 0.5, 0]}, {pos: [0.45, 0.8, 0.1]}], radius: 0.07, material: horn}
+  - {shape: tube, points: [{pos: [0.3, 0.2, 0], radius: 0.07}, {pos: [0.5, 0.5, 0], radius: 0.07}, {pos: [0.45, 0.8, 0.1], radius: 0.07}], material: horn}
   - {shape: sphere, pos: [0.15, 0.1, 0.37], radius: 0.06, material: eye, k: 0, colorBlend: 0}
   - {shape: sphere, op: paint, pos: [0, -0.35, 0], radius: 0.2, color: '#ff0000', colorBlend: 0}
 `

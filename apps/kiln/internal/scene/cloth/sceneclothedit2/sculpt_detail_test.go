@@ -58,11 +58,15 @@ func TestSculptDetailErrors(t *testing.T) {
 			}
 		})
 	}
-	// A paint has no detail, and a region takes no primitive-only key.
+	// A paint leaves its detail out with a warning, and a region takes no primitive-only key.
 	data := []byte("version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.3\n  - shape: sphere\n    op: paint\n    color: '#ff0000'\n    radius: 0.1\n    detail:\n      - {type: fbm, amplitude: 0.01, scale: 0.1}\n")
 	doc, _ := sceneparams.ParseSculpt("t.sculpt.yaml", data)
-	if _, err := CompileSculpt(doc, 0); err == nil || scenesculpt.SculptDiagnostic("t", data, err).Line != 9 {
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
 		t.Fatalf("a paint with detail: %v", err)
+	}
+	if ds := SculptNoteDiagnostics("t", data, f); len(ds) != 1 || ds[0].Line != 9 || ds[0].Code != diag.CodeSculptKeyIgnored {
+		t.Fatalf("a paint with detail warns %v", ds)
 	}
 	if _, ds := sceneparams.ParseSculpt("t.sculpt.yaml", []byte(head+"      - {type: fbm, amplitude: 0.01, scale: 0.1, region: {shape: sphere, radius: 0.1, op: union}}\n")); len(ds) != 1 || ds[0].Line != 6 || ds[0].Code != diag.CodeSchema {
 		t.Fatalf("a region with op: %v", ds)

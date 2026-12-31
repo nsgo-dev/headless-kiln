@@ -23,7 +23,7 @@ bones:
   - {name: shin.L, parent: thigh.L, head: [0.4, 0.5, 0], tail: [0.5, 0.05, 0], mirror: true}
 primitives:
   - {shape: ellipsoid, pos: [0, 0.45, 0], radii: [0.2, 0.12, 0.2], bone: body}
-  - {name: leg, shape: tube, radius: 0.04, points: [{pos: [0.12, 0.45, 0]}, {pos: [0.4, 0.5, 0]}, {pos: [0.5, 0.05, 0]}], bones: [{t: 0, bone: body}, [0.35, thigh.L], [0.8, shin.L]]}
+  - {name: leg, shape: tube, points: [{pos: [0.12, 0.45, 0], radius: 0.04}, {pos: [0.4, 0.5, 0], radius: 0.04}, {pos: [0.5, 0.05, 0], radius: 0.04}], bones: [{t: 0, bone: body}, [0.35, thigh.L], [0.8, shin.L]]}
   - {name: foot, shape: sphere, pos: [0.5, 0.05, 0.03], radius: 0.05, bone: shin.L}
 `
 
@@ -137,7 +137,7 @@ groups:
   - {name: g, op: merge}
 primitives:
   - {shape: sphere, radius: 0.3, material: ston}
-  - {name: horn, shape: tube, radius: 0.02, points: [{pos: [0, 0, 0]}]}
+  - {name: horn, shape: tube, points: [{pos: [0, 0, 0], radius: 0.02}]}
   - {shape: sphere, radius: -1, group: g}
   - {shape: sphere, radius: 0.05, pos: [0, 2, 0], snap: {dir: [0, 0, 1]}}
   - {shape: sphere, radius: 0.1, bone: bdy}
