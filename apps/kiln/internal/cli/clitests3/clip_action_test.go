@@ -68,8 +68,8 @@ func poseGolden(sc *sceneclothedit1.Scene, c *animimport.Clip, frames ...int) []
 func TestClipWalkFootRoll(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	g := clitest3.ClipRun(t, dir, "walk", "-cadence", "120").Gait
-	if g.FootRoll != 30 || g.HeelStrike != 15 || g.PlantError > 1e-5 || g.Heel <= 0 || g.Toe <= g.Heel {
-		t.Fatalf("walk report = %+v, want a 30 degree toe-off and 15 degree heel strike about a heel behind and a toe ahead of the ankle, the contact planted", g)
+	if g.FootRoll != 45 || g.HeelStrike != 16 || g.PlantError > 1e-5 || g.Heel <= 0 || g.Toe <= g.Heel {
+		t.Fatalf("walk report = %+v, want a 45 degree toe-off and 16 degree heel strike about a heel behind and a toe ahead of the ankle, the contact planted", g)
 	}
 	cut, sc, c := clitest3.PlayClip(t, dir, "walk", time.Second)
 
@@ -79,7 +79,7 @@ func TestClipWalkFootRoll(t *testing.T) {
 	for _, s := range []struct {
 		frame  int
 		lo, hi float64
-	}{{0, 10, 20}, {5, -0.1, 0.1}, {9, -0.1, 0.1}, {16, -30, -10}} {
+	}{{0, 10, 20}, {5, -0.1, 0.1}, {9, -0.1, 0.1}, {16, -40, -15}} {
 		c.Pose(time.Duration(s.frame) * time.Second / 30)
 		fwd := heroDir(t, sc, "foot_l", flat, math3d.Vec3{Z: 1})
 		if pitch := math.Asin(float64(fwd.Y)) * 180 / math.Pi; pitch < s.lo || pitch > s.hi {
@@ -97,42 +97,52 @@ func TestClipWalkFootRoll(t *testing.T) {
 	clitest4.AssertPoseGolden(t, filepath.Join("testdata", "golden", "clip-walk-roll.pose.json"), poseGolden(sc, c, 0, 3, 6, 9, 12, 15, 18, 21, 24, 27))
 }
 
-// TestClipAttack generates an attack with either arm on the skinned template's rig: the feet hold still, the swinging arm is out to its side at the wind-up and level ahead at the hit, the hit event NSGo Game reads lands on that frame naming the side, check -anim-contacts finds nothing, and the right-handed attack's joints match testdata/golden/clip-attack.pose.json at 1e-4.
+// TestClipAttack generates an attack with either arm on the skinned template's rig, a thrust of the empty hand: the front foot lunges and steps back, the back one stays on its ball, the striking arm is drawn back at the wind-up and level ahead at the hit, the hit event NSGo Game reads lands on that frame naming the side, check -anim-contacts finds nothing, and the right-handed attack's joints match testdata/golden/clip-attack.pose.json at 1e-4.
 func TestClipAttack(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	for _, side := range []string{"right", "left"} {
 		name := "attack_" + side
 		r := clitest3.ClipRun(t, dir, "attack", "-side", side, "-name", name)
 		g := r.Gait
-		if g.Frames != 29 || g.Side != side || g.PlantError > 1e-5 || len(g.Events) != 1 || g.Events[0] != (animcore.GaitEvent{Time: 0.5, Name: "hit", Payload: side}) {
-			t.Fatalf("attack report = %+v, want 29 frames with a %s hit at 0.5 s", g, side)
+		if g.Frames != 31 || g.Side != side || g.PlantError > 1e-5 || len(g.Events) != 1 || g.Events[0] != (animcore.GaitEvent{Time: 0.566667, Name: "hit", Payload: side}) {
+			t.Fatalf("attack report = %+v, want 31 frames with a %s hit at 0.5667 s", g, side)
 		}
-		if ev := clitest1.ClipEvents(t, dir, name); len(ev) != 1 || ev[0].Name != "hit" || ev[0].Payload != side || math.Abs(float64(ev[0].Time)-0.5) > 1e-6 {
-			t.Errorf("clip events = %+v, want the hit at 0.5 s", ev)
+		if ev := clitest1.ClipEvents(t, dir, name); len(ev) != 1 || ev[0].Name != "hit" || ev[0].Payload != side || math.Abs(float64(ev[0].Time)-0.566667) > 1e-6 {
+			t.Errorf("clip events = %+v, want the hit at 0.5667 s", ev)
 		}
-		cut, sc, c := clitest3.PlayClip(t, dir, name, 933*time.Millisecond)
-		arm, out := "upperarm_r", float32(-1)
+		cut, sc, c := clitest3.PlayClip(t, dir, name, time.Second)
+		arm, front, back := "upperarm_r", "foot_l", "foot_r"
 		if side == "left" {
-			arm, out = "upperarm_l", 1
+			arm, front, back = "upperarm_l", back, front
 		}
+		c.Reset()
+		rest := heroWorld(t, sc, arm)
 		c.Pose(0)
 		feet := clitest3.HeroJoints(sc)
-		rest := heroWorld(t, sc, arm)
+		lunge := float32(0)
 		for n := 1; n <= c.Frames; n++ {
 			c.Pose(c.Time(n))
 			j := clitest3.HeroJoints(sc)
-			for _, foot := range []string{"foot_l", "foot_r"} {
-				if !j[foot].ApproxEqual(feet[foot], 1e-4) {
-					t.Errorf("%s frame %d: %s at %v, want it held at %v", side, n, foot, j[foot], feet[foot])
-				}
+			lunge = max(lunge, j[front].Z-feet[front].Z)
+			if d := j[back].Sub(feet[back]); d.Len() > 0.15 {
+				t.Errorf("%s frame %d: %s at %v, want it on its ball by %v", side, n, back, j[back], feet[back])
 			}
 		}
-		// The arm hangs along -Y at rest.
-		c.Pose(12 * time.Second / 30)
-		if d := heroDir(t, sc, arm, rest, math3d.Vec3{Y: -1}); d.X*out < 0.5 || d.Z > 0 {
-			t.Errorf("%s wind-up: arm points %v, want it out to its side and back", side, d)
+		c.Pose(time.Second)
+		for name, p := range clitest3.HeroJoints(sc) {
+			if !p.ApproxEqual(feet[name], 1e-4) {
+				t.Errorf("%s: %s ends at %v, want it back in the guard at %v", side, name, p, feet[name])
+			}
 		}
-		c.Pose(15 * time.Second / 30)
+		if lunge < 0.2 || math.Abs(float64(lunge)-g.Strike.Lunge) > 0.01 {
+			t.Errorf("%s: %s steps %.3g m ahead, reported %.3g; want over 0.2 m", side, front, lunge, g.Strike.Lunge)
+		}
+		// The arm hangs along -Y at rest.
+		c.Pose(time.Duration(g.Strike.Moments[1].Time * float64(time.Second)))
+		if d := heroDir(t, sc, arm, rest, math3d.Vec3{Y: -1}); d.Z > -0.2 {
+			t.Errorf("%s wind-up: arm points %v, want it drawn back", side, d)
+		}
+		c.Pose(17 * time.Second / 30)
 		if d := heroDir(t, sc, arm, rest, math3d.Vec3{Y: -1}); d.Z < 0.6 || math.Abs(float64(d.Y)) > 0.6 {
 			t.Errorf("%s hit: arm points %v, want it ahead and near level", side, d)
 		}
@@ -140,7 +150,7 @@ func TestClipAttack(t *testing.T) {
 			t.Errorf("%s: check -anim-contacts:\n%s", side, strings.Join(codes, "\n"))
 		}
 		if side == "right" {
-			clitest4.AssertPoseGolden(t, filepath.Join("testdata", "golden", "clip-attack.pose.json"), poseGolden(sc, c, 0, 5, 10, 13, 15, 18, 22, 28))
+			clitest4.AssertPoseGolden(t, filepath.Join("testdata", "golden", "clip-attack.pose.json"), poseGolden(sc, c, 0, 5, 10, 13, 17, 20, 24, 30))
 		}
 	}
 }
@@ -273,11 +283,11 @@ func TestClipEditEvents(t *testing.T) {
 		speed, start, end float64
 		want              []anim3d.ClipEvent
 	}{
-		{[]string{"mirror", "attack_m"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
+		{[]string{"mirror", "attack_m"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.566667, Name: "hit", Payload: "left"}}},
 		{[]string{"reverse", "jump_r"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.466667, Name: "land"}, {Time: 0.933333, Name: "takeoff"}}},
-		{[]string{"retime", "attack_t"}, 2, 0.2, 0.8, []anim3d.ClipEvent{{Time: 0.15, Name: "hit", Payload: "right"}}},
+		{[]string{"retime", "attack_t"}, 2, 0.2, 0.8, []anim3d.ClipEvent{{Time: 0.183334, Name: "hit", Payload: "right"}}},
 		{[]string{"retime", "attack_tail"}, 1, 0.6, 0.9, nil},
-		{[]string{"loop", "attack_loop"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
+		{[]string{"loop", "attack_loop"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.566667, Name: "hit", Payload: "right"}}},
 	} {
 		clip := c.args[len(c.args)-1]
 		switch c.args[0] {
@@ -303,13 +313,13 @@ func TestClipEditEvents(t *testing.T) {
 	}
 }
 
-// TestClipM6Actions generates idle_alt, attack1, attack2, hit and cast on the skinned template's rig: each reports its length and events and passes check -anim-contacts; the feet hold where they stand but for the attacks' front foot, which steps well ahead, stands still there and steps back to where it started, so a foot on the ground never slides; and its timing shows a key pose whose neighbouring spans' speed peaks differ by more than twice, an anticipation or a follow-through.
+// TestClipM6Actions generates idle_alt, attack1, attack2, hit and cast on the skinned template's rig: each reports its length and events and passes check -anim-contacts; the feet hold where they stand but for the attacks', whose front foot steps well ahead, stands still there and steps back to where it started and whose back foot stays by its ball as its heel comes up, so a foot on the ground never slides; and its timing shows a key pose whose neighbouring spans' speed peaks differ by more than twice, an anticipation or a follow-through.
 func TestClipM6Actions(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	for _, c := range []struct {
 		op, event, step string
 		frames          int
-	}{{"idle_alt", "", "", 181}, {"attack1", "hit", "foot_l", 38}, {"attack2", "hit", "foot_r", 41}, {"hit", "", "", 27}, {"cast", "cast", "", 44}} {
+	}{{"idle_alt", "", "", 181}, {"attack1", "hit", "foot_l", 33}, {"attack2", "hit", "foot_r", 35}, {"hit", "", "", 27}, {"cast", "cast", "", 44}} {
 		g := clitest3.ClipRun(t, dir, c.op).Gait
 		if g.Frames != c.frames || g.PlantError > 1e-5 {
 			t.Errorf("%s report = %+v, want %d frames with the feet planted", c.op, g, c.frames)
@@ -326,7 +336,11 @@ func TestClipM6Actions(t *testing.T) {
 			j := clitest3.HeroJoints(sc)
 			for _, foot := range []string{"foot_l", "foot_r"} {
 				if foot != c.step {
-					if !j[foot].ApproxEqual(feet[foot], 1e-4) {
+					hold := float32(1e-4)
+					if c.step != "" {
+						hold = 0.15
+					}
+					if !j[foot].ApproxEqual(feet[foot], hold) {
 						t.Errorf("%s frame %d: %s at %v, want it held at %v", c.op, n, foot, j[foot], feet[foot])
 					}
 					continue
@@ -336,11 +350,14 @@ func TestClipM6Actions(t *testing.T) {
 				if grounded(j[foot]) && grounded(prev[foot]) && !j[foot].ApproxEqual(prev[foot], 1e-4) {
 					t.Errorf("%s frame %d: %s slides on the ground from %v to %v", c.op, n, foot, prev[foot], j[foot])
 				}
-				if n == cl.Frames && !j[foot].ApproxEqual(feet[foot], 1e-4) {
-					t.Errorf("%s: %s ends at %v, want it back at %v", c.op, foot, j[foot], feet[foot])
-				}
 			}
 			prev = j
+		}
+		cl.Pose(time.Duration(g.Duration * float64(time.Second)))
+		for name, p := range clitest3.HeroJoints(sc) {
+			if c.step != "" && !p.ApproxEqual(feet[name], 1e-4) {
+				t.Errorf("%s: %s ends at %v, want it back at %v", c.op, name, p, feet[name])
+			}
 		}
 		if c.step != "" && reach < 0.15 {
 			t.Errorf("%s: %s steps %.3g m ahead, want over 0.15 m", c.op, c.step, reach)

@@ -419,7 +419,32 @@ func (st *clipState) shiftBalance(local []math3d.Transform, d vec) []math3d.Tran
 	return out
 }
 
-// balance moves the centre of mass over the ground in the stances so the zero moment point stays balanceMargin inside the support polygon wherever it strays out of it, and applies the shift by strength. The shift is solved over the whole clip at once by least squares on the cart-table model, p = com - c * acc, since a shift that changes from frame to frame accelerates the body and so moves the point itself: frames outside are pulled to the nearest point inside, the shift is kept small and, by smooth, slow, and it is nothing at every flight, takeoff and landing. Each frame's shift is then made by moving the hips, with the spine counter-rotating and the planted limbs held, within maxHipShift.
+// lower returns local, whose hips balance has shifted, with the hips let down as far as the planted legs need to reach where the source had their feet at frame k: legs that walk nearly straight have nothing left to follow a shift with, and would drag their feet along.
+func (st *clipState) lower(local []math3d.Transform, k int) []math3d.Transform {
+	g := st.m.rp.Globals(local)
+	drop := 0.0
+	for li := range st.m.limbs {
+		l := &st.m.limbs[li]
+		w := st.contactWeight(li, k) * st.o.Strengths.Contacts
+		if l.hand || w == 0 {
+			continue
+		}
+		foot, upper := vecOf(st.srcG[k][l.chain.Foot].Pos), vecOf(g[l.chain.Upper].Pos)
+		d := upper.sub(foot)
+		// The leg is as long as the pose has it, which a scaled bone may change.
+		knee := vecOf(g[l.chain.Lower].Pos)
+		reach := knee.sub(upper).len() + vecOf(g[l.chain.Foot].Pos).sub(knee).len()
+		if up := reach*reach - d[0]*d[0] - d[2]*d[2]; up > 0 {
+			drop = max(drop, w*(d[1]-math.Sqrt(up)))
+		}
+	}
+	if drop <= 0 {
+		return local
+	}
+	return st.moveHips(local, vec{0, -drop, 0}, vec{}, vec{})
+}
+
+// balance moves the centre of mass over the ground in the stances so the zero moment point stays balanceMargin inside the support polygon wherever it strays out of it, and applies the shift by strength. The shift is solved over the whole clip at once by least squares on the cart-table model, p = com - c * acc, since a shift that changes from frame to frame accelerates the body and so moves the point itself: frames outside are pulled to the nearest point inside, the shift is kept small and, by smooth, slow, and it is nothing at every flight, takeoff and landing. Each frame's shift is then made by moving the hips, with the spine counter-rotating and the planted limbs held, within maxHipShift, and the hips come down where the planted legs would not reach otherwise.
 func (st *clipState) balance(strength, smooth float64) bool {
 	m := st.m
 	n := len(st.cur)
@@ -561,7 +586,7 @@ func (st *clipState) balance(strength, smooth float64) bool {
 		goal := poses[k].com.add(want)
 		var d vec
 		for range solveIterations {
-			c := m.measure(st.contacts(st.shiftBalance(st.cur[k], d), k, st.o.Strengths.Contacts)).com
+			c := m.measure(st.contacts(st.lower(st.shiftBalance(st.cur[k], d), k), k, st.o.Strengths.Contacts)).com
 			e := goal.sub(c)
 			e[1] = 0
 			if e.len() < 1e-6 {
@@ -572,7 +597,7 @@ func (st *clipState) balance(strength, smooth float64) bool {
 				d = d.scale(limit / l)
 			}
 		}
-		st.cur[k] = st.shiftBalance(st.cur[k], d)
+		st.cur[k] = st.lower(st.shiftBalance(st.cur[k], d), k)
 	}
 	return true
 }

@@ -46,10 +46,11 @@ var animGuides = map[string]*clikit.Guide{
 			"in-place: keep the hips over one spot, for a game that moves the character",
 			"fps", "travel-speed: speed over the ground in m/s", "gait: quadruped: walk, trot, canter, gallop",
 			"side: left or right, for one-sided motions", "intensity: how large the motion is, 1 as made",
+			"style: attack: slash, horizontal, backhand, overhead, thrust or combo", "sheet: also render the clip as tiles from three sides to this PNG file",
 			"map: a boneMap file, when the bones are not found by name", "spec: tween: the *.tween.yaml with the poses", "json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Motion", Flags: "cadence stride cycles step-height arm-swing bounce sway flat-feet foot-roll steps angle duration distance dir from to land height load stroke water-height"},
+			{Title: "Motion", Flags: "weapon cadence stride cycles step-height arm-swing bounce sway flat-feet foot-roll steps angle duration distance dir from to land height load stroke water-height"},
 			{Title: "Ground and obstacles", Flags: "ground ground-scene stairs platform-anim obstacle-height obstacle-depth from-navlink height-bucket"},
 			{Title: "Layering", Flags: "overlay weight mask mask-children mode add-ref influence offset repeat hold ease-in ease-out overlay-events"},
 			{Title: "Events", Flags: "add auto-footsteps feet remove clear shift list engine sync-markers sync-group curves"},

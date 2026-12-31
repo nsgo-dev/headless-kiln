@@ -487,6 +487,49 @@ func TestDeterministic(t *testing.T) {
 	}
 }
 
+// TestCycleShape holds a walk and a run to the 2D gait's own stride, contact, pace, arm swing and lean, whatever the 3D gait's defaults are.
+func TestCycleShape(t *testing.T) {
+	r := hero(t)
+	roles := Infer(r.Bones, nil)
+	g := newGen(r.Bones, roles, DefaultOptions())
+	for _, want := range []struct {
+		kind string
+		// stride is in leg lengths, duty the share of the cycle a foot is down, and arm and lean are in degrees.
+		stride, duty, cadence, arm, lean float64
+	}{{Walk, 1.105, 0.6, 110, 27, 3.9}, {Run, 1.615, 0.38, 165, 48, 13}} {
+		_, rep, err := Generate(r.Bones, roles, want.kind, DefaultOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := g.cycle(want.kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const n = 2000
+		down, arm, lean := 0, 0.0, 0.0
+		for i := range n {
+			p := c.at(c.duration * float64(i) / n)
+			if p.feet[0].down {
+				down++
+			}
+			arm = max(arm, p.arms[0].swing)
+			lean += p.lean / n
+		}
+		if got := rep.Stride / rep.LegLength; math.Abs(got-want.stride) > 0.002 {
+			t.Errorf("%s: a stride of %.4f leg lengths, want %.4f", want.kind, got, want.stride)
+		}
+		if got := float64(down) / n; math.Abs(got-want.duty) > 0.002 {
+			t.Errorf("%s: a foot is down for %.3f of the cycle, want %.3f", want.kind, got, want.duty)
+		}
+		if math.Abs(rep.Cadence-want.cadence) > 6 {
+			t.Errorf("%s: %.1f steps a minute, want about %g", want.kind, rep.Cadence, want.cadence)
+		}
+		if a, l := arm*180/math.Pi, lean*180/math.Pi; math.Abs(a-want.arm) > 0.1 || math.Abs(l-want.lean) > 0.1 {
+			t.Errorf("%s: the arms swing %.2f degrees and the body leans %.2f, want %g and %g", want.kind, a, l, want.arm, want.lean)
+		}
+	}
+}
+
 // TestOptions scales a walk's stride and speed and refuses bad options and rigs without legs.
 func TestOptions(t *testing.T) {
 	r := hero(t)

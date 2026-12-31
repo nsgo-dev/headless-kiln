@@ -533,7 +533,7 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 		// The fitted tiers share their chains down to the hem. Lift them together to clear the leading thigh.
 		follow = .75
 	}
-	followLegs(rp, frames, springChainsOf(sb), m, follow)
+	followLegs(rp, frames, springChainsOf(sb), m, follow, colliderRadii(sb))
 	if o.Live {
 		rep.Loop = false
 		return finishSprings(rp, an, frames, rep)
@@ -662,13 +662,13 @@ const legFollow = 0.5
 const legSide = 0.5
 
 // legStep is the most, in radians, a skirt chain's thigh-following turn may differ from either neighbour's: cloth skinned across two chains folds and its layers fan apart once the chains turn much further apart than this.
-const legStep = 0.2
+const legStep = 0.35
 
 // skirtHelper names the helper joint kiln rig puts between Hips and a skirt chain's root.
 func skirtHelper(chain string) string { return chain + "_root" }
 
-// followLegs turns every skirt chain in frames about the hips' left-right axis by a share of the thighs' forward or backward swing relative to the hips, so a raised knee lifts the skirt in front of it instead of passing through it, and the springs swing the skirt about that. It turns the chain's helper joint, <chain>_root, which no spring simulates, so every engine plays it; on a rig without helpers it turns the chain's root. The share varies smoothly all round the skirt: a chain takes each thigh's swing more the farther it hangs to that thigh's side, by legSide, and a forward swing most in front of the hips, half as much at the sides and none behind, a backward one the other way round, and no chain turns more than legStep from its neighbours, so the layers of cloth between them do not shear; a thigh's twist and sideways swing, which push the skirt along itself, are left to the springs and colliders.
-func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []springChain, m *anim3d.BoneMap, followShare float64) {
+// followLegs turns every skirt chain in frames about the hips' left-right axis by a share of the thighs' forward or backward swing relative to the hips, so a raised knee lifts the skirt in front of it instead of passing through it, and the springs swing the skirt about that. It turns the chain's helper joint, <chain>_root, which no spring simulates, so every engine plays it; on a rig without helpers it turns the chain's root. The share varies smoothly all round the skirt: a chain takes each thigh's swing more the farther it hangs to that thigh's side, by legSide, and a forward swing most in front of the hips, half as much at the sides and none behind, a backward one the other way round, and no chain turns more than legStep from its neighbours, so the layers of cloth between them do not shear; a thigh's twist and sideways swing, which push the skirt along itself, are left to the springs and colliders. Where that share is not enough to keep a knee or a shin, thick as the collider radius holds for its joint says, inside a long robe, the chain turns as far as it takes to clear it (see legClear).
+func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []springChain, m *anim3d.BoneMap, followShare float64, radius map[int]float64) {
 	bone := func(role string) int {
 		if j, ok := rp.Rig.BoneIndex(m.Bones[role]); ok && m.Bones[role] != "" {
 			return j
@@ -693,6 +693,35 @@ func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []
 		// share is the chain's share of each thigh's swing; front the cosine of its angle from the front of the hips, 1 in front and -1 behind.
 		share [2]float64
 		front float64
+		cloth legClear
+		tip   math3d.Vec3
+		// rest is cloth's turn for each of legPoints at rest.
+		rest [2][]float64
+	}
+	// knees and feet are the joints whose places say where each leg pushes into the cloth, and thick how thick the leg is there.
+	var knees, feet [2]int
+	var thick [2]float64
+	for i, l := range legs {
+		knees[i], feet[i] = rp.Children(l)[0], -1
+		thick[i] = radius[l]
+		if kids := rp.Children(knees[i]); len(kids) > 0 {
+			feet[i] = kids[0]
+		}
+	}
+	// legPoints are places down the middle of leg i from the hips in pose g, close enough together for one to lie by the hem of the shortest skirt: down the thigh to the knee and down the shin to the ankle.
+	legPoints := func(g []math3d.Transform, i int) []math3d.Vec3 {
+		hip, knee := g[legs[i]].Pos.Sub(g[hips].Pos), g[knees[i]].Pos.Sub(g[hips].Pos)
+		var out []math3d.Vec3
+		for t := float32(0.1); t < 1.05; t += 0.1 {
+			out = append(out, hip.Lerp(knee, t))
+		}
+		if feet[i] >= 0 {
+			foot := g[feet[i]].Pos.Sub(g[hips].Pos)
+			for _, t := range []float32{0.25, 0.5, 0.75, 1} {
+				out = append(out, knee.Lerp(foot, t))
+			}
+		}
+		return out
 	}
 	var fs []follow
 	centre := rp.RestG[hips].Pos
@@ -715,6 +744,18 @@ func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []
 			}
 			f.share[i] = (1 + legSide*side*math.Sin(a)) / 2
 		}
+		f.cloth = newLegClear(rp, ch, centre, a)
+		beside := math.Pi / 2
+		for _, n := range chainNeighbours(chains, ci) {
+			q := rp.RestG[chains[n].Joints[len(chains[n].Joints)-1]].Pos.Sub(centre)
+			beside = min(beside, math.Abs(math.Remainder(math.Atan2(float64(q.X), float64(q.Z))-a, 2*math.Pi)))
+		}
+		f.cloth.room = clearRoom * beside
+		for i := range legs {
+			for _, p := range legPoints(rp.RestG, i) {
+				f.rest[i] = append(f.rest[i], f.cloth.turn(p, thick[i]))
+			}
+		}
 		at[ci] = len(fs)
 		fs = append(fs, f)
 	}
@@ -736,12 +777,33 @@ func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []
 			}
 		}
 	}
-	// nbs[i] indexes the follows of the chains beside fs[i]'s.
-	nbs := make([][]int, len(fs))
+	// far[i][j] is how far the turns of fs[i] and fs[j] may differ: the steps between the chains from one to the other, the shorter way round.
+	far := make([][]float64, len(fs))
+	for i := range far {
+		far[i] = make([]float64, len(fs))
+		for j := range far[i] {
+			if i != j {
+				far[i][j] = math.Inf(1)
+			}
+		}
+	}
+	for ci, i := range at {
+		fs[i].tip = rp.RestG[chains[ci].Joints[len(chains[ci].Joints)-1]].Pos
+	}
 	for ci, i := range at {
 		for _, n := range chainNeighbours(chains, ci) {
 			if j, ok := at[n]; ok {
-				nbs[i] = append(nbs[i], j)
+				long := max(fs[i].tip.Sub(rp.RestG[fs[i].joint].Pos).Len(), fs[j].tip.Sub(rp.RestG[fs[j].joint].Pos).Len(), 1e-9)
+				// Moved apart by the gap between their hems, the cloth between the two would stretch to twice its width, and the springs add to what this allows.
+				step := min(legStep, float64(0.45*float64(fs[i].tip.Sub(fs[j].tip).Len()/long)))
+				far[i][j], far[j][i] = min(far[i][j], step), min(far[j][i], step)
+			}
+		}
+	}
+	for k := range fs {
+		for i := range fs {
+			for j := range fs {
+				far[i][j] = min(far[i][j], far[i][k]+far[k][j])
 			}
 		}
 	}
@@ -770,8 +832,21 @@ func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []
 				}
 				turns[n] += followShare * fl.share[i] * (1 + push) / 2 * pitch[i]
 			}
+			for i := range legs {
+				for k, p := range legPoints(g, i) {
+					p = hipTurn.Inverse().RotateVec3(p)
+					// A leg as thick as the tight skirt round it at rest needs no turn there.
+					if need := fl.cloth.turn(p, thick[i]) - fl.rest[i][k]; need*fl.front < 0 {
+						if fl.front > 0 {
+							turns[n] = min(turns[n], need)
+						} else {
+							turns[n] = max(turns[n], need)
+						}
+					}
+				}
+			}
 		}
-		boundTurns(turns, nbs)
+		boundTurns(turns, far)
 		for n, fl := range fs {
 			q := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, float32(turns[n]))
 			parent := g[rp.Parents[fl.joint]].Rot
@@ -781,25 +856,141 @@ func followLegs(rp *animclipedit.RigPose, frames [][]math3d.Transform, chains []
 	}
 }
 
-// boundTurns brings every turn within legStep of its neighbours', nb[i] listing turn i's, by drawing the smaller of two turns too far apart toward the larger, so a chain the thighs push far keeps its turn and draws the chains beside it after it, as cloth would.
-func boundTurns(turns []float64, nb [][]int) {
-	for range len(turns) {
-		moved := false
-		for i := range turns {
-			for _, j := range nb[i] {
-				d := turns[j] - turns[i]
-				if math.Abs(d) <= legStep+1e-9 || math.Abs(turns[i]) >= math.Abs(turns[j]) {
-					continue
-				}
-				turns[i] = turns[j] - math.Copysign(legStep, d)
-				moved = true
+// legClear is where a skirt chain's cloth hangs at rest, for turn to tell how far the chain must turn for a leg not to push through it.
+type legClear struct {
+	// angle is the chain's angle round the hips, 0 in front and positive to the left; pivot the distance of its helper out from the hips' axis and its height over the hips, and cloth the same of its joints below.
+	angle float64
+	pivot [2]float64
+	cloth [][2]float64
+	// room is how much farther the chain turns, in radians, see clearRoom.
+	room float64
+}
+
+// clearStep is how many radians round the skirt from a leg a chain still turns as far as the leg needs; from there to twice that it turns less and less.
+const clearStep = math.Pi / 4
+
+// clearRoom is how much more than its own cloth needs a chain in front or behind turns, as a share of the angle round the hips to the chain beside it: the cloth drawn between two chains lies nearer the leg than either, and the springs swing it back a little.
+const clearRoom = 0.3
+
+// clearMost is the most, in radians, a chain turns to clear a leg.
+const clearMost = 1.2
+
+func newLegClear(rp *animclipedit.RigPose, ch springChain, centre math3d.Vec3, angle float64) legClear {
+	at := func(j int) [2]float64 {
+		p := rp.RestG[j].Pos.Sub(centre)
+		return [2]float64{math.Hypot(float64(p.X), float64(p.Z)), float64(p.Y)}
+	}
+	c := legClear{angle: angle, pivot: at(ch.Joints[0])}
+	for _, j := range ch.Joints[1:] {
+		c.cloth = append(c.cloth, at(j))
+	}
+	return c
+}
+
+// turn is how far about the hips' left-right axis, negative forward, the chain must turn for a part of a leg at p from the hips, as thick as radius, to stay under the cloth: 0 when the leg is under it already, on the far side of the skirt or clear of the hem.
+func (c legClear) turn(p math3d.Vec3, radius float64) float64 {
+	dir := 1.0
+	if math.Cos(c.angle) < 0 {
+		dir = -1
+	}
+	// Seen from the side, in front or behind: out is how far the cloth and the leg stand from the hips' axis on the chain's side, at the leg's distance to the left or right.
+	aside := math.Abs(float64(p.X))
+	flat := func(q [2]float64) [2]float64 {
+		return [2]float64{math.Sqrt(max(float64(q[0]*q[0])-float64(aside*aside), float64(0.25*q[0]*q[0]))), q[1]}
+	}
+	pivot := flat(c.pivot)
+	leg := [2]float64{dir*float64(p.Z) - pivot[0], pivot[1] - float64(p.Y)}
+	mid := math.Hypot(leg[0], leg[1])
+	if mid < 1.2*radius {
+		// The leg starts here, where the skirt hangs from the hips.
+		return 0
+	}
+	// The cloth touches the leg where the line from the pivot just grazes it.
+	far, tilt := math.Sqrt(float64(mid*mid)-float64(radius*radius)), math.Atan2(leg[0], leg[1])+math.Asin(radius/mid)
+	// clear is the turn that brings cloth hanging at angle a clear, falling off round the skirt from the leg.
+	clear := func(a float64) float64 {
+		side := math.Atan2(float64(p.X), dir*max(float64(p.Z)*dir, float64(0.5*c.pivot[0])))
+		off := math.Abs(math.Remainder(c.angle-side, 2*math.Pi))
+		w := max(0, min(1, 2-off/clearStep))
+		return -dir * w * max(0, min(clearMost, tilt-a+math.Abs(float64(c.room*math.Cos(c.angle)))))
+	}
+	near, was := 0.0, math.NaN()
+	for _, q := range c.cloth {
+		f := flat(q)
+		x, y := f[0]-pivot[0], pivot[1]-f[1]
+		d, a := math.Hypot(x, y), math.Atan2(x, y)
+		if far <= d {
+			if math.IsNaN(was) {
+				was = a
 			}
+			return clear(was + float64((a-was)*(far-near)/max(d-near, 1e-9)))
 		}
-		if !moved {
-			return
+		near, was = d, a
+	}
+	if near == 0 || mid-radius >= near {
+		return 0
+	}
+	// The leg touches the cloth past the hem, whose edge still lies in it: the hem turns until it is out.
+	tilt = math.Atan2(leg[0], leg[1]) + math.Acos(min(1, (float64(mid*mid)+float64(near*near)-float64(radius*radius))/float64(2*mid*near)))
+	return clear(was)
+}
+
+// colliderRadii is the thickness of the colliders on each joint of sb, the thickest where a joint has several.
+func colliderRadii(sb *gltf.VRMCSpringBone) map[int]float64 {
+	out := map[int]float64{}
+	for _, c := range sb.Colliders {
+		out[c.Node] = max(out[c.Node], float64(c.Shape.Radius))
+	}
+	return out
+}
+
+// boundTurns brings every turn within reach of every other's, far[i][j] saying how far turns i and j may differ, by drawing the smaller of two turns too far apart toward the larger, so a chain the thighs push far keeps its turn and draws the chains around it after it, as cloth would.
+func boundTurns(turns []float64, far [][]float64) {
+	order := make([]int, len(turns))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(math.Abs(turns[b]), math.Abs(turns[a])) })
+	for n, i := range order {
+		least, most := math.Inf(-1), math.Inf(1)
+		for _, j := range order[:n] {
+			least, most = max(least, turns[j]-far[i][j]), min(most, turns[j]+far[i][j])
 		}
+		turns[i] = max(least, min(most, turns[i]))
 	}
 }
+
+// robeStride is the longest stride a figure takes in the skirt of rp, as a person in a robe takes shorter steps than one in trousers, or +Inf where no skirt goes all the way round below the knees: with a longer one the cloth between the leg in front and the one behind would stretch to twice its width or the legs come out through it.
+func robeStride(rp *animclipedit.RigPose, centre math3d.Vec3, knee float64) float64 {
+	var angles []float64
+	var reach, hem float64
+	for _, ch := range RigChains(rp.Rig) {
+		if ch.kind != "Skirt" {
+			continue
+		}
+		tip := rp.RestG[ch.Joints[len(ch.Joints)-1]].Pos
+		x, z := float64(tip.X-centre.X), float64(tip.Z-centre.Z)
+		angles = append(angles, math.Atan2(x, z))
+		reach, hem = reach+math.Hypot(x, z), hem+float64(tip.Y)
+	}
+	n := float64(len(angles))
+	if n < 4 || hem/n > knee {
+		return math.Inf(1)
+	}
+	slices.Sort(angles)
+	gap := angles[0] + 2*math.Pi - angles[len(angles)-1]
+	for i := 1; i < len(angles); i++ {
+		gap = max(gap, angles[i]-angles[i-1])
+	}
+	if gap > 1.8 {
+		// Open on a side, as a coat is in front.
+		return math.Inf(1)
+	}
+	return robeSteps * reach / n
+}
+
+// robeSteps is robeStride's stride as a multiple of the hem's distance from the middle.
+const robeSteps = 3.2
 
 // springChainsOf returns the setup's springs as chains, their kind Hair or Skirt from their names as AutoSpringSetup gives them, else none.
 func springChainsOf(sb *gltf.VRMCSpringBone) []springChain {

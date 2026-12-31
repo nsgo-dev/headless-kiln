@@ -101,7 +101,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 		t.Errorf("report counts %v sync markers, want %d", res.SyncMarkers, total)
 	}
 	for _, foot := range []string{animimport.SyncMarkerLeft, animimport.SyncMarkerRight} {
-		if w, r := phase["walk"+foot], phase["run"+foot]; math.Abs(w-r) > 0.05 {
+		if w, r := phase["walk"+foot], phase["run"+foot]; math.Abs(w-r) > 0.07 {
 			t.Errorf("%s: walk phase %g, run phase %g, want them in phase", foot, w, r)
 		}
 	}

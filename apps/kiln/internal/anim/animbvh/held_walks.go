@@ -33,11 +33,14 @@ func heldParams(kind string, S, load float64) *animcore.GaitParams {
 	case GaitCarry:
 		p.Stride *= 1 - 0.3*load
 		p.Cadence *= 1 - 0.15*load
-		p.Bounce *= 1 - 0.5*load
-		p.StepH *= 1 - 0.3*load
+		// The shorter steps flatten the hips' arc and the swing on their own, but the heel would still peel up as far as in a full stride and lift the foot higher the heavier the load.
+		p.Foot.Toe *= 1 - 0.3*load
+		p.Foot.MaxLift *= 1 - 0.3*load
 		p.Yaw *= 0.5
 		p.Lean = -(2 + 6*load) * deg
 	case GaitPush, GaitPull:
+		// Bent into the load the whole way, the legs drive low, so they keep one hip height.
+		p.Shape = nil
 		p.Duty, p.Reach = 0.72, 0.97
 		p.Stride = (0.65 - 0.1*b2f(kind == GaitPull)) * S * (1 - 0.35*load)
 		p.Cadence = 80 * froude * (1 - 0.25*load)

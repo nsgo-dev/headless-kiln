@@ -285,7 +285,7 @@ func (g *GlbSocketDoc) attachModel(doc *gltf.Document, target int, m SocketAttac
 
 // attachPlace returns the node a model hangs from and the model-space matrix of the model's origin at rest. The model keeps the size it has in its file whatever scale the skeleton has, except for a scale the socket itself gives.
 func (g *GlbSocketDoc) attachPlace(doc *gltf.Document, target int, tris [][3][3]float64, grip *math3d.Mat4, rep *SocketAttachReport) (parent int, world [16]float64, err error) {
-	socket := math3d.Mat4Identity()
+	socket := animbvh.HeldSocket(tris)
 	if grip != nil {
 		socket = *grip
 	}
@@ -305,6 +305,9 @@ func (g *GlbSocketDoc) attachPlace(doc *gltf.Document, target int, tris [][3][3]
 			}
 		}
 		rep.Place = AttachNode
+		if grip == nil {
+			socket = math3d.Mat4Identity()
+		}
 		return target, authormeshislands.Mat4Mul(rigidMat4(g.worldMatrix(target)), gripFrame(socket)), nil
 	}
 

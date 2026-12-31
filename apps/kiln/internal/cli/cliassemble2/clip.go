@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -34,7 +35,7 @@ import (
 var ClipCommand = &Command{
 	Name:    "clip",
 	OutExts: []string{".glb", ".json", ".yaml", ".tres"},
-	Args:    "quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|layer|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>",
+	Args:    "quadruped|creature|walk|run|idle|idle_alt|guard|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|layer|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>",
 	Summary: "Make walk, run, idle, attack and other clips for a humanoid, quadruped or creature rig, or layer, retime and otherwise edit clips: bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its vault, mantle, ledge_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, layer clips or mix two with NLA replace/additive blending and bone masks, build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds (for one constant speed or a set length use kiln animspeed), build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	Define:  defineClip,
 }
@@ -70,6 +71,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		importEngines                     string
 		ikTarget                          string
 		penMargin                         float64
+		sheet                             string
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or with clip face alone or over -clip")
@@ -114,17 +116,20 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: rest terrain scene `file` in rig coordinates, with -ground")
 	fs.StringVar(&ground, "ground", "", "walk, run: visible support mesh `id` in -ground-scene, incompatible with -in-place; physics: the ground's height in metres, which no foot or hand passes below (default where the feet stand at rest)")
 	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run, carry, push, pull, start, stop, pivot: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence; swim, crawl, prone: the speed, setting the cycle's length for the default stride; quadruped: the speed, which -gait auto picks the gait for; creature: the speed (default from the body length, leg reach or wingspan)")
-	fs.Float64Var(&g.Stride, "stride", 0, "walk, run, carry, push, pull, start, stop, pivot: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running; carry, push and pull shorter, and shorter again under -load); swim, crawl, prone: metres the body travels per cycle (default 1.8 leg lengths swimming freestyle, 1.2 breaststroke, 0.42 crawling, 0.3 prone); quadruped: metres the body travels per cycle (default 2.3 leg lengths times the gait's Froude number to the power 0.3); creature: metres per cycle, a serpent's wavelength (default 0.6 body lengths)")
+	fs.Float64Var(&g.Stride, "stride", 0, "walk, run, carry, push, pull, start, stop, pivot: `metres` one foot travels per cycle (default 1.4 leg lengths walking, 2.9 running, shorter where a robe closed below the knees would not let the legs so far apart; carry, push and pull shorter, and shorter again under -load); swim, crawl, prone: metres the body travels per cycle (default 1.8 leg lengths swimming freestyle, 1.2 breaststroke, 0.42 crawling, 0.3 prone); quadruped: metres the body travels per cycle (default 2.3 leg lengths times the gait's Froude number to the power 0.3); creature: metres per cycle, a serpent's wavelength (default 0.6 body lengths)")
 	fs.Float64Var(&g.Cadence, "cadence", 0, "walk, run, carry, push, pull, start, stop, pivot: `steps` per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length)")
-	fs.Float64Var(&g.StepHeight, "step-height", 0, "walk, run, carry, push, pull, start, stop, pivot: `metres` a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running); quadruped: metres a paw lifts (default 0.1 leg lengths walking to 0.2 galloping); creature: metres a hexapod's or spider's foot lifts (default 0.25 leg reaches) or a bird's hop rises (default 0.3 leg lengths)")
-	fs.Float64Var(&g.Bounce, "bounce", 0, "walk, run, start, stop, pivot: `metres` the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running); quadruped: the body's (default 0.012 leg lengths walking to 0.055 galloping); creature: the body's, a hop's crouch")
-	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run, start, stop, pivot: `degrees` the arms swing either side of hanging (default 18 walking, 32 running)")
-	fs.Float64Var(&g.FootRoll, "foot-roll", 0, "walk, run, start, stop, pivot: `degrees` the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running)")
+	fs.Float64Var(&g.StepHeight, "step-height", 0, "walk, run, carry, push, pull, start, stop, pivot: `metres` a swinging foot lifts (default what the leg's own swing gives: a low toe walking, the heel up behind the body running); quadruped: metres a paw lifts (default 0.1 leg lengths walking to 0.2 galloping); creature: metres a hexapod's or spider's foot lifts (default 0.25 leg reaches) or a bird's hop rises (default 0.3 leg lengths)")
+	fs.Float64Var(&g.Bounce, "bounce", 0, "walk, run, start, stop, pivot: `metres` the hips rise and fall either side of their mean (default what the stride asks for, the leg nearly straight over a walking foot and pushing off straight into the flight of a run); quadruped: the body's (default 0.012 leg lengths walking to 0.055 galloping); creature: the body's, a hop's crouch")
+	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run, start, stop, pivot: `degrees` the arms swing either side of hanging (default 20 walking, 42 running)")
+	fs.Float64Var(&g.FootRoll, "foot-roll", 0, "walk, run, start, stop, pivot: `degrees` the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 45 walking, running as far as the leg needs to push off straight, at most 60; the heel strike is a third of it walking, and slight running)")
 	fs.BoolVar(&g.FlatFeet, "flat-feet", false, "walk, run, start, stop, pivot: keep each foot flat for its whole contact instead of rolling it heel to toe")
 	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run, strafe_l, strafe_r, swim, crawl, prone, carry, push, pull, quadruped, creature: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump, dodge, stagger, knockdown: stay at the origin")
-	fs.Float64Var(&g.Duration, "duration", 4, "idle, quadruped and creature -gait idle: `seconds`, holding two breaths and one weight shift; creature -gait glide: seconds; idle_alt, stun, crouch, sit, talk, sleep, patrol_look, tread: loop seconds; attack, attack1, attack2, hit, stagger, knockdown, getup, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph, blend2d: seconds it plays; pair: seconds the pair lasts (default the move's own); speedcurve: seconds the clip lasts afterwards (default its own length)")
-	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, attack1, attack2, jump, hit, stagger, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground: `factor` scaling how far the body moves from standing")
-	fs.StringVar(&g.Side, "side", "", "attack, attack1, attack2, dodge, block, interact, wave, guard_salute, pickup_ground: `left` or right (default right, left for attack2's overhead chop); shimmy: the way it moves along the ledge (default right); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right)")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle, quadruped and creature -gait idle: `seconds`, holding two breaths and one weight shift; creature -gait glide: seconds; idle_alt, stun, crouch, sit, talk, sleep, patrol_look, tread: loop seconds; guard: seconds of one breath and a sway; attack, attack1, attack2, hit, stagger, knockdown, getup, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph, blend2d: seconds it plays; pair: seconds the pair lasts (default the move's own); speedcurve: seconds the clip lasts afterwards (default its own length)")
+	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, attack1, attack2, guard, jump, hit, stagger, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground: `factor` scaling how far the body moves from standing")
+	fs.StringVar(&g.Side, "side", "", "guard, attack, attack1, attack2: the hand that strikes, `left` or right (default the one that holds a weapon, else right, and left for attack2); dodge, block, interact, wave, guard_salute, pickup_ground: left or right (default right); shimmy: the way it moves along the ledge (default right); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right)")
+	fs.StringVar(&g.Weapon, "weapon", "auto", "guard, attack, attack1, attack2: the `kind` of weapon the hand strikes with, "+strings.Join(animbvh.StrikeWeapons, ", ")+": auto measures the model hung from or skinned to the hand, and an empty hand swings as if it held a one-handed sword, for a weapon the game attaches; two-hand and spear put the other hand on the grip")
+	fs.StringVar(&g.Style, "style", "", "attack, attack1, attack2: how it `strikes`, "+strings.Join(animbvh.StrikeStyles, ", ")+": a diagonal cut down from the weapon's shoulder, a level cut, one back from the other side, a chop from overhead, a lunge with the point (a straight punch unarmed) or three strikes in a row (default slash for attack, thrust with a spear or unarmed, horizontal for attack1 and overhead for attack2)")
+	fs.StringVar(&sheet, "sheet", "", "a generated clip: also write its moments to this .png `file`, each a labelled tile seen from the side, the front and three quarters: an attack's guard, wind-up, cut, hit, follow-through and recovery, else eight spread over the clip")
 	fs.StringVar(&g.Dir, "dir", "front", "hit, stagger, knockdown: the side the blow comes from, `front`, back, left or right, which the body recoils, stumbles or falls away from; getup: the -dir of the knockdown it rises from, back getting up from lying on the face and the others from lying on the back")
 	fs.StringVar(&g.Land, "land", "both", "jump: `both` feet land together, or one, the -side foot first and the other a few frames later")
 	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
@@ -140,7 +145,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&blend, "blend", 0, "depenetrate: whole `frames` to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6)")
 	fs.Float64Var(&penMargin, "margin", animconstraints.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
 	fs.StringVar(&springs, "springs", animbvh.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them; for bones without that setup use kiln spring")
-	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, stun, crouch, strafe_l, strafe_r, climb, sit, talk, sleep, patrol_look, swim, tread, crawl, prone, carry, push and pull as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
+	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, guard, stun, crouch, strafe_l, strafe_r, climb, sit, talk, sleep, patrol_look, swim, tread, crawl, prone, carry, push and pull as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		ops := slices.Sorted(func(yield func(string) bool) {
@@ -245,6 +250,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if fps < 1 || fps > 240 {
 			return clicore.Usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		if sheet != "" && !strings.EqualFold(filepath.Ext(sheet), ".png") {
+			return clicore.Usagef("-sheet %q must end with .png", sheet)
 		}
 		if platformAnim != "" && ground == "" {
 			return clicore.Usagef("-platform-anim requires -ground-scene and -ground")
@@ -390,6 +398,12 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if g.Side != "" && g.Side != "left" && g.Side != "right" {
 			return clicore.Usagef("-side must be left or right, got %q", g.Side)
+		}
+		if !slices.Contains(animbvh.StrikeWeapons, g.Weapon) {
+			return clicore.Usagef("-weapon must be %s, got %q", strings.Join(animbvh.StrikeWeapons, ", "), g.Weapon)
+		}
+		if g.Style != "" && !slices.Contains(animbvh.StrikeStyles, g.Style) {
+			return clicore.Usagef("-style must be %s, got %q", strings.Join(animbvh.StrikeStyles, ", "), g.Style)
 		}
 		if !slices.Contains(animbvh.HitDirs, g.Dir) {
 			return clicore.Usagef("-dir must be front, back, left or right, got %q", g.Dir)
@@ -641,6 +655,19 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 				if !rep.InPlace {
 					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
 				}
+				summary += fmt.Sprintf(", hips %.3g m low", rep.HipDrop)
+			}
+			if op == animcore.GaitRun {
+				summary += fmt.Sprintf(", knee %.0f deg at push-off", rep.PushKnee)
+				if rep.PushKnee < clispatial.RunPushKnee {
+					doc.Diagnostics = append(doc.Diagnostics, clispatial.BentRunDiag(in, rep.PushKnee))
+				}
+			}
+			if rep.Strike != nil {
+				summary += clispatial.StrikeSummary(rep.Strike)
+				if d, ok := clispatial.WeaponClipsDiag(in, rep.Strike); ok {
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
 			}
 		case isLayer:
 			nla.Base, nla.Mask, nla.MaskChildren, nla.Map, nla.FPS = src, mask, maskChildren, bm, fps
@@ -690,7 +717,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
 				switch op {
-				case clispatial.ClipQuadruped, clispatial.ClipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitStun, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animbvh.GaitSwim, animbvh.GaitTread, animbvh.GaitCrawl, animbvh.GaitProne, animbvh.GaitCarry, animbvh.GaitPush, animbvh.GaitPull:
+				case clispatial.ClipQuadruped, clispatial.ClipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitGuard, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitStun, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animbvh.GaitSwim, animbvh.GaitTread, animbvh.GaitCrawl, animbvh.GaitProne, animbvh.GaitCarry, animbvh.GaitPush, animbvh.GaitPull:
 					loop = g.Ground == nil
 				case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animcore.GaitCast, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitGuardSalute, animbvh.GaitPickupGround, animbvh.GaitVault, animbvh.GaitMantle, animbvh.GaitLedgeHang:
 				default:
@@ -743,12 +770,43 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err := mediaexr.WriteFile(out, outBytes); err != nil {
 			return fail(err)
 		}
+		if sheet != "" {
+			seconds := float64(an.Times[len(an.Times)-1])
+			if err := clipSheet(out, name, sheet, clispatial.ClipSheetMoments(doc.Gait, seconds, animbvh.ClipLoops(model, an)), doc.Gait); err != nil {
+				return fail(err)
+			}
+			doc.Sheet = sheet
+			summary += ", sheet " + sheet
+		}
 		doc.Output, doc.Clip, doc.Replaced = out, name, replaced
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%s: %s)\n", out, name, summary)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// clipSheet writes the sheet of the clip name of the model at path to file, a right-handed strike seen from the right.
+func clipSheet(path, name, file string, moments []animcore.StrikeMoment, rep *animcore.GaitReport) error {
+	sc, _, _, err := LoadModelScene(path, "", 1, clicore.ModelVars{})
+	if err != nil {
+		return err
+	}
+	if sc == nil {
+		return fmt.Errorf("clip: -sheet: %s cannot be rendered", path)
+	}
+	_, clip, _, err := LoadModelClip(path, sc, name, animimport.Options{FPS: animcore.DefaultFPS, Aspect: 1})
+	if err != nil {
+		return err
+	}
+	if clip == nil {
+		return fmt.Errorf("clip: -sheet: clip %q of %s cannot be played", name, path)
+	}
+	img, err := clispatial.ClipSheet(sc, clip, moments, rep != nil && rep.Side == "left")
+	if err != nil {
+		return err
+	}
+	return climesh.WritePNGFile(file, img)
 }
 
 // clipLabel is what a clip made from the one selector picks in doc is named after: its name, or anim_<index> for an unnamed one.
