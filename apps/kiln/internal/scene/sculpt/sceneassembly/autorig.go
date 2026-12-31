@@ -3,6 +3,9 @@ package sceneassembly
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
@@ -164,7 +167,27 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	if !anySkin {
 		bareSkin = nil
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin})
+	var bind []autorig.Binding
+	for _, name := range slices.Sorted(maps.Keys(o.Bind)) {
+		if n, err := strconv.Atoi(name); err == nil {
+			if n < 1 {
+				return rep, fmt.Errorf("auto-rig: no piece %d to bind to %s: pieces are numbered from 1", n, o.Bind[name])
+			}
+			bind = append(bind, autorig.Binding{Piece: n - 1, Bone: o.Bind[name]})
+			continue
+		}
+		found := false
+		for _, sp := range spans {
+			if name == sp.d.Node.Name || name == sp.d.Parts[sp.pi].SourceMaterialName() {
+				bind = append(bind, autorig.Binding{Piece: -1, From: sp.at, To: sp.at + len(sp.d.Parts[sp.pi].Mesh.Positions), Bone: o.Bind[name]})
+				found = true
+			}
+		}
+		if !found {
+			return rep, fmt.Errorf("auto-rig: no piece, node or material %q to bind to %s", name, o.Bind[name])
+		}
+	}
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind})
 	if err != nil {
 		return rep, err
 	}
@@ -231,6 +254,19 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	}
 	for _, pr := range fit.Props {
 		rep.Props = append(rep.Props, sceneautorig.AutoRigProp{Bone: fit.Bones[pr.Bone].Name, Vertices: pr.Vertices, Min: scenescatter.InternalVec(scenesculpt.Vec3f(pr.Min)), Max: scenescatter.InternalVec(scenesculpt.Vec3f(pr.Max))})
+	}
+	rep.Jointed = fit.Jointed
+	for i, pc := range fit.Pieces {
+		rp := sceneautorig.AutoRigPiece{Piece: i + 1, Vertices: len(pc.Vertices), Min: scenescatter.InternalVec(scenesculpt.Vec3f(pc.Min)), Max: scenescatter.InternalVec(scenesculpt.Vec3f(pc.Max))}
+		for _, sp := range spans {
+			if int(pc.Vertices[0]) >= sp.at {
+				rp.Node = sp.d.Node.Name
+			}
+		}
+		for _, bn := range pc.Bones {
+			rp.Bones = append(rp.Bones, fit.Bones[bn].Name)
+		}
+		rep.Pieces = append(rep.Pieces, rp)
 	}
 	for _, sp := range spans {
 		p := &sp.d.Parts[sp.pi]

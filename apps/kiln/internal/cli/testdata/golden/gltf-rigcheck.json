@@ -42,5 +42,335 @@
       "toe_r"
     ],
     "confidence": 0.6818
-  }
+  },
+  "jointed": true,
+  "pieceCount": 25,
+  "maxStretch": 0,
+  "pieces": [
+    {
+      "piece": 1,
+      "vertices": 24,
+      "center": [
+        0,
+        1.36,
+        0
+      ],
+      "bones": {
+        "Chest": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 2,
+      "vertices": 24,
+      "center": [
+        0.24,
+        1.48,
+        0
+      ],
+      "bones": {
+        "LeftUpperArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 3,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1.48,
+        0
+      ],
+      "bones": {
+        "RightUpperArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 4,
+      "vertices": 24,
+      "center": [
+        0,
+        1.66,
+        0
+      ],
+      "bones": {
+        "Head": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 5,
+      "vertices": 24,
+      "center": [
+        0.24,
+        1.14,
+        0
+      ],
+      "bones": {
+        "LeftLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 6,
+      "vertices": 24,
+      "center": [
+        0.32,
+        1.13,
+        0.06
+      ],
+      "bones": {
+        "LeftLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 7,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1.14,
+        0
+      ],
+      "bones": {
+        "RightLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 8,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1,
+        0.42
+      ],
+      "bones": {
+        "RightLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 9,
+      "vertices": 24,
+      "center": [
+        0.11,
+        0.24,
+        0
+      ],
+      "bones": {
+        "LeftLowerLeg": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 10,
+      "vertices": 24,
+      "center": [
+        -0.11,
+        0.24,
+        0
+      ],
+      "bones": {
+        "RightLowerLeg": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 11,
+      "vertices": 24,
+      "center": [
+        0,
+        1.09,
+        0
+      ],
+      "bones": {
+        "Spine": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 12,
+      "vertices": 24,
+      "center": [
+        0,
+        1.835,
+        -0.02
+      ],
+      "bones": {
+        "Head": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 13,
+      "vertices": 24,
+      "center": [
+        0.24,
+        1.36,
+        0
+      ],
+      "bones": {
+        "LeftUpperArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 14,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1.36,
+        0
+      ],
+      "bones": {
+        "RightUpperArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 15,
+      "vertices": 24,
+      "center": [
+        0.11,
+        0.64,
+        0
+      ],
+      "bones": {
+        "LeftUpperLeg": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 16,
+      "vertices": 24,
+      "center": [
+        -0.11,
+        0.64,
+        0
+      ],
+      "bones": {
+        "RightUpperLeg": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 17,
+      "vertices": 24,
+      "center": [
+        0,
+        0.91,
+        0.105
+      ],
+      "bones": {
+        "Hips": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 18,
+      "vertices": 24,
+      "center": [
+        0,
+        1.37,
+        0.125
+      ],
+      "bones": {
+        "Chest": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 19,
+      "vertices": 24,
+      "center": [
+        0,
+        1.67,
+        0.125
+      ],
+      "bones": {
+        "Head": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 20,
+      "vertices": 24,
+      "center": [
+        0.345,
+        1.14,
+        0.06
+      ],
+      "bones": {
+        "LeftLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 21,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1,
+        0.14
+      ],
+      "bones": {
+        "RightLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 22,
+      "vertices": 24,
+      "center": [
+        0,
+        0.9,
+        0
+      ],
+      "bones": {
+        "Hips": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 23,
+      "vertices": 24,
+      "center": [
+        -0.24,
+        1,
+        0.06
+      ],
+      "bones": {
+        "RightLowerArm": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 24,
+      "vertices": 24,
+      "center": [
+        0.11,
+        0.05,
+        0.03
+      ],
+      "bones": {
+        "LeftLowerLeg": 1
+      },
+      "stretch": 0
+    },
+    {
+      "piece": 25,
+      "vertices": 24,
+      "center": [
+        -0.11,
+        0.05,
+        0.03
+      ],
+      "bones": {
+        "RightLowerLeg": 1
+      },
+      "stretch": 0
+    }
+  ]
 }

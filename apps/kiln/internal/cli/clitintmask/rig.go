@@ -125,6 +125,36 @@ func (l *landmarkFlag) Set(s string) error {
 	return nil
 }
 
+// bindFlag is the repeatable -bind piece=Bone flag.
+type bindFlag map[string]string
+
+func (b *bindFlag) String() string {
+	if b == nil {
+		return ""
+	}
+	parts := make([]string, 0, len(*b))
+	for _, k := range clicore.SortedKeys(*b) {
+		parts = append(parts, k+"="+(*b)[k])
+	}
+	return strings.Join(parts, " ")
+}
+
+func (b *bindFlag) Set(s string) error {
+	piece, bone, ok := strings.Cut(s, "=")
+	piece, bone = strings.TrimSpace(piece), strings.TrimSpace(bone)
+	if !ok || piece == "" || bone == "" {
+		return fmt.Errorf("want piece=Bone, got %q", s)
+	}
+	if *b == nil {
+		*b = bindFlag{}
+	}
+	if _, dup := (*b)[piece]; dup {
+		return fmt.Errorf("%s is bound twice", piece)
+	}
+	(*b)[piece] = bone
+	return nil
+}
+
 func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, template, up, front, orient          string
@@ -138,6 +168,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		mapOut                                    string
 		cleanWeights, smoothFactor, mirrorTol     float64
 		landmarks                                 landmarkFlag
+		rigid                                     string
+		bind                                      bindFlag
 		asJSON, body, bodyKeep, normalizeWeights  bool
 		bodyTemplate, bodyHands, remapFile        string
 		compactHair, compactFingers, compactSkirt bool
@@ -151,6 +183,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&up, "up", "+y", "`axis` the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y")
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
+	fs.StringVar(&rigid, "rigid", autorig.RigidAuto, "`rule` for a figure built of separate solid pieces, such as a mannequin or a robot: auto takes it for one where most shoulders, elbows, hips and knees are cut, and then binds each piece wholly to one bone, blends only a piece that runs across several joints, and moves the joints to the joint balls' centres; on treats any model so; off blends every piece")
+	fs.Var(&bind, "bind", "give a piece wholly to one bone, `piece=Bone`: the piece by its number, as the output lists them, or every piece of a node or material by its name; repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
 	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
 	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin), lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes), brows (LeftInnerBrow, LeftOuterBrow, RightInnerBrow and RightOuterBrow over the eyes), cheeks (LeftCheek and RightCheek below and outside the eyes, toward the mouth line) and lips (UpperLip and LowerLip either side of the mouth line, the lower under Jaw when there is one, and LeftLipCorner and RightLipCorner at its ends); each brow, cheek and lip joint takes a soft region of the face's front on its own side, and the brows and cheeks are placed from the eyeballs or by a head's usual proportions. What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
@@ -215,6 +249,22 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		for _, name := range clicore.SortedKeys(landmarks) {
 			if !slices.Contains(names, name) {
 				return clicore.Usagef("-landmark %s is not a %s landmark (want one of %s)", name, template, strings.Join(names, ", "))
+			}
+		}
+		if !slices.Contains(autorig.RigidModes, rigid) {
+			return clicore.Usagef("-rigid must be %s, got %q", strings.Join(autorig.RigidModes, ", "), rigid)
+		}
+		if (clicore.FlagSet(fs, "rigid") || len(bind) > 0) && transferWeights != "" {
+			return clicore.Usagef("-rigid and -bind steer the weights kiln rig makes, so they do not go with -transfer-weights")
+		}
+		boneNames := autorig.TemplateBonesN(template, segments)
+		for _, piece := range clicore.SortedKeys(bind) {
+			if !slices.ContainsFunc(boneNames, func(b autorig.BoneSpec) bool { return b.Name == bind[piece] }) {
+				var known []string
+				for _, b := range boneNames {
+					known = append(known, b.Name)
+				}
+				return clicore.Usagef("-bind %s=%s: no such %s bone (want one of %s)", piece, bind[piece], template, strings.Join(known, ", "))
 			}
 		}
 		var chainKinds []string
@@ -515,10 +565,13 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				chainKinds = slices.DeleteFunc(chainKinds, func(k string) bool { return k == autorig.ChainSkirt })
 			}
 			var err error
-			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair})
+			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
+				if len(bind) > 0 && strings.Contains(err.Error(), "bind") {
+					fix = "name a piece by its number in the pieces kiln rig -rigid on -json lists, or by its node or material"
+				}
 				if errors.Is(err, sceneautorig.ErrAlreadySkinned) {
 					fix = "kiln rig binds an unskinned mesh; retarget the model's own skeleton with kiln retarget, edit its weights with -levels-weights/-smooth-weights/-clean-weights/-limit-weights/-mirror-weights/-normalize-weights, or write its rest pose with kiln mesh -o <file>.obj and rig that"
 				}
@@ -787,6 +840,9 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 					}
 				}
 				fmt.Fprintf(a.Stdout, "%s (%d bones, %d vertices, %d landmarks estimated)\n", out, len(doc.Bones), doc.Vertices, estimated)
+				if len(rep.Pieces) > 0 {
+					fmt.Fprintf(a.Stdout, "  %s\n", piecesLine(rep))
+				}
 				for _, pr := range rep.Props {
 					fmt.Fprintf(a.Stdout, "  %s holds a rigid part of %d vertices, from %v to %v, bound wholly to it\n", pr.Bone, pr.Vertices, pr.Min, pr.Max)
 				}
@@ -834,6 +890,42 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// piecesLine says in one line which pieces of a jointed figure follow which bones, by the numbers -bind takes.
+func piecesLine(rep sceneautorig.AutoRigReport) string {
+	bent, blended := []string{}, 0
+	by := map[string][]string{}
+	for _, p := range rep.Pieces {
+		switch len(p.Bones) {
+		case 0:
+			blended++
+		case 1:
+			by[p.Bones[0]] = append(by[p.Bones[0]], strconv.Itoa(p.Piece))
+		default:
+			bent = append(bent, fmt.Sprintf("%d (%s)", p.Piece, strings.Join(p.Bones, " ")))
+		}
+	}
+	const most = 8
+	var parts []string
+	for _, b := range rep.Bones {
+		ps := by[b.Name]
+		if len(ps) == 0 {
+			continue
+		}
+		if len(ps) > most {
+			ps = append(ps[:most:most], fmt.Sprintf("and %d more", len(ps)-most))
+		}
+		parts = append(parts, b.Name+" "+strings.Join(ps, " "))
+	}
+	s := fmt.Sprintf("%d separate pieces, rigid on one bone: %s", len(rep.Pieces), strings.Join(parts, ", "))
+	if len(bent) > 0 {
+		s += "; blended over the joints they cross: " + strings.Join(bent, ", ")
+	}
+	if blended > 0 {
+		s += fmt.Sprintf("; %d blended", blended)
+	}
+	return s + "; -bind <piece>=<Bone> moves one, -rigid off blends them all"
 }
 
 // rigShapeSets are the preset morph target sets kiln rig -face-shapes adds.

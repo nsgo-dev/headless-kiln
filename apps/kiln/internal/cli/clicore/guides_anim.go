@@ -24,7 +24,7 @@ var animGuides = map[string]*clikit.Guide{
 			"transfer-weights: take skeleton and weights from this rigged model", "json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Weights", Flags: "clean-weights normalize-weights smooth-factor lock-weights levels-weights levels-bones mirror-dir mirror-tolerance"},
+			{Title: "Weights", Flags: "rigid bind clean-weights normalize-weights smooth-factor lock-weights levels-weights levels-bones mirror-dir mirror-tolerance"},
 			{Title: "Skeleton", Flags: "orient segments compact-fingers compact-hair compact-skirt remap map-out voxels"},
 			{Title: "Face", Flags: "face-bones face-shapes mouth-line"},
 			{Title: "Template body", Flags: "body body-template body-front body-back body-hands body-keep-surface body-overlay cloth-from outfit outfit-fit"},

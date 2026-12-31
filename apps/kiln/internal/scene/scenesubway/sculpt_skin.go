@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -129,6 +130,11 @@ func SkinSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecloth
 		}); err != nil {
 			return out, err
 		}
+		p.Skin = ps
+	}
+	partSculptLimbs(d, f)
+	for pi := range d.Parts {
+		ps := d.Parts[pi].Skin
 		for v, js := range ps.Joints {
 			w := ps.Weights[v]
 			infl := 0
@@ -140,9 +146,47 @@ func SkinSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecloth
 			}
 			out.MaxInfluences = max(out.MaxInfluences, infl)
 		}
-		p.Skin = ps
 	}
 	return out, nil
+}
+
+// partSculptLimbs takes away what a limb's bones hold of another limb that only lies close to it: a skin blend wider than the gap between two thighs reaches across it, and one leg would drag the other along. Where limbs grow together, as at the crotch, their blend stays (see autorig.PartLimbs).
+func partSculptLimbs(d *scenemodel.Drawable, f *sceneclothedit2.SculptField) {
+	bones := make([]autorig.Bone, len(f.Bones))
+	for i, bn := range f.Bones {
+		bones[i] = autorig.Bone{Name: bn.Name, Parent: bn.Parent, Head: bn.Head, Tail: bn.Tail}
+	}
+	var m autorig.Mesh
+	var infl []autorig.Influence
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		at, n := int32(len(m.Positions)), len(p.Mesh.Positions)
+		for v, q := range p.Mesh.Positions {
+			w := p.Skin.Weights[v]
+			m.Positions = append(m.Positions, [3]float64{float64(q.X), float64(q.Y), float64(q.Z)})
+			infl = append(infl, autorig.Influence{Joints: p.Skin.Joints[v], Weights: [4]float32{w.X, w.Y, w.Z, w.W}})
+		}
+		for t := 0; t+2 < len(p.Mesh.Indices); t += 3 {
+			m.Triangles = append(m.Triangles, [3]int32{at + int32(p.Mesh.Indices[t]), at + int32(p.Mesh.Indices[t+1]), at + int32(p.Mesh.Indices[t+2])})
+		}
+		if len(p.Mesh.Indices) == 0 {
+			for t := 0; t+2 < n; t += 3 {
+				m.Triangles = append(m.Triangles, [3]int32{at + int32(t), at + int32(t) + 1, at + int32(t) + 2})
+			}
+		}
+	}
+	if autorig.PartLimbs(m, bones, infl) == 0 {
+		return
+	}
+	at := 0
+	for pi := range d.Parts {
+		ps := d.Parts[pi].Skin
+		for v := range ps.Joints {
+			in := infl[at+v]
+			ps.Joints[v], ps.Weights[v] = in.Joints, math3d.Vec4{X: in.Weights[0], Y: in.Weights[1], Z: in.Weights[2], W: in.Weights[3]}
+		}
+		at += len(ps.Joints)
+	}
 }
 
 func NewSculptWeightScratch(f *sceneclothedit2.SculptField) *scenesculpt.SculptWeightScratch {
