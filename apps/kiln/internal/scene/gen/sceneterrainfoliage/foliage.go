@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -18,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -276,16 +278,58 @@ func layerSeed(l Layer, terrainSeed int64) uint64 {
 	return h.Sum64() ^ uint64(terrainSeed)
 }
 
+// plants are the colours of the grass presets.
+var plants = map[string]landscape.PlantStyle{
+	scenevfx.GrassPresetTuft:   {Kind: "tuft", Color: "#5f8436"},
+	scenevfx.GrassPresetWheat:  {Kind: "wheat", Color: "#8c8a48", Bloom: "#cdb873"},
+	scenevfx.GrassPresetFern:   {Kind: "fern", Color: "#4c7a30"},
+	scenevfx.GrassPresetFlower: {Kind: "flower", Color: "#5a8436", Bloom: "#e8c23a"},
+	scenevfx.GrassPresetMoss:   {Kind: "moss", Color: "#5b7f30"},
+}
+
+// rocks are the rock presets that lie on the ground as stone does; the others are built as they are.
+var rocks = map[string]landscape.RockStyle{
+	sceneperf.RockPresetBoulder: {Kind: "boulder", Size: 1.1, Color: "#7f7a6e"},
+	sceneperf.RockPresetCliff:   {Kind: "cliff", Size: 1.6, Color: "#777267"},
+	sceneperf.RockPresetSlab:    {Kind: "slab", Size: 1.2, Color: "#8a8476"},
+	sceneperf.RockPresetPebble:  {Kind: "pebble", Size: 0.35, Color: "#8b867a"},
+}
+
 // generateMesh builds a generator preset with its default seed and encodes it as a .glb.
 func generateMesh(kind, preset string) ([]byte, error) {
 	var sc *sceneclothedit1.Scene
 	var err error
 	switch kind {
 	case GenTree:
-		sc, _, err = scenevfx.BuildTree(scenevfx.TreeSpec{Preset: preset, Seed: scenevfx.DefaultTreeSeed})
+		sc, _, err = landscape.Tree(scenevfx.TreeSpec{Preset: preset, Seed: scenevfx.DefaultTreeSeed})
 	case GenGrass:
+		if style, ok := plants[preset]; ok {
+			var o landscape.Object
+			o, err = landscape.Clump(preset, style, scenevfx.DefaultGrassSeed)
+			sc = o.Scene
+			break
+		}
 		sc, _, err = scenevfx.BuildGrass(scenevfx.GrassSpec{Preset: preset, Seed: scenevfx.DefaultGrassSeed})
 	case GenRock:
+		if style, ok := rocks[preset]; ok {
+			style.Name, style.Seed = preset, sceneperf.DefaultRockSeed
+			style.Coats = []scenelook.Coat{{Name: "lichen", Amount: 0.35}, {Name: "moss", Amount: 0.4}}
+			var o landscape.Object
+			if o, err = landscape.Rock(style); err != nil {
+				return nil, err
+			}
+			sc = o.Scene
+			// Its foot lies under the ground, on a slope too.
+			down := float32(0.22 * landscape.RockHeight(style.Kind) * style.Size)
+			for _, d := range sc.Built.Drawables {
+				for _, part := range d.Parts {
+					for i := range part.Mesh.Positions {
+						part.Mesh.Positions[i].Y -= down
+					}
+				}
+			}
+			break
+		}
 		sc, _, err = sceneperf.BuildRock(sceneperf.RockSpec{Preset: preset, Seed: sceneperf.DefaultRockSeed, Subdiv: sceneperf.DefaultRockSubdiv})
 	default:
 		return nil, fmt.Errorf("unknown generator %q", kind)

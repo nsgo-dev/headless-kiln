@@ -5,9 +5,11 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape/landtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestBuildIslandAllPresets(t *testing.T) {
@@ -112,10 +114,24 @@ func TestBuildIslandAllPresets(t *testing.T) {
 			if res.Stats.PropCount == 0 || len(res.Placements) != res.Stats.PropCount {
 				t.Fatalf("%s expected dry-land props, got count=%d placements=%d", name, res.Stats.PropCount, len(res.Placements))
 			}
+			models := map[string]*scenemodel.Built{}
+			for _, a := range res.PropAssets {
+				models[a.Name] = a.Scene.Built
+			}
+			ground := func(x, z float64) float64 {
+				y, _, _ := res.SampleHeight(x, z)
+				return y
+			}
 			for _, p := range res.Placements {
-				if p.Position[1] <= 0 {
-					t.Fatalf("%s prop %s placed at y=%.3f <= 0", name, p.ID, p.Position[1])
+				if p.Category != "rock" && ground(p.Position[0], p.Position[2]) <= 0 {
+					t.Errorf("%s prop %s stands in the sea", name, p.ID)
 				}
+				if p.Category != "grass" {
+					landtest.Standing(t, p.ID, models[p.Model], p.Position, p.Rotation, p.Scale, 25, ground)
+				}
+			}
+			if len(res.Sky) == 0 || res.SkyFile != "island_sky.hdr" {
+				t.Errorf("%s has no sky", name)
 			}
 		})
 	}

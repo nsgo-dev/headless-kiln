@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape/landtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -172,9 +174,35 @@ func TestBuildEcosystemAllPresets(t *testing.T) {
 				t.Fatalf("validate ecosystem.scene.yaml: %v", err)
 			}
 
+			sampler, err := newEcosystemTerrainSampler(terrain, true, waterLevel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ground := func(x, z float64) float64 {
+				if y, _, _, ok := sampler.Sample(x, z); ok {
+					return y
+				}
+				return math.Inf(1) // the land goes on beyond the terrain
+			}
+			models := map[string]*scenemodel.Built{}
+			for _, a := range append(slices.Clone(res.Assets), res.Extras...) {
+				models[a.Name] = a.Scene.Built
+			}
+			for _, o := range res.SceneDoc.Layers[0].Objects {
+				if o.Model != "" && o.Model != "terrain.glb" && models[o.Model] == nil {
+					t.Errorf("%s uses %s, which was not made", o.ID, o.Model)
+				}
+			}
+			if res.Terrain == nil {
+				t.Error("a terrain without an image was not painted")
+			}
+
 			// Collect per-layer instances to verify ecological competition rules.
 			var canopies, shrubs, rocks, grasses []EcosystemInstance
 			for _, inst := range res.Instances {
+				if inst.Layer == EcosystemLayerCanopy || inst.Layer == EcosystemLayerRock {
+					landtest.Standing(t, inst.ID, models[inst.Prototype], inst.Position, inst.turn, inst.Scale[0], 25, ground)
+				}
 				// Every single instance must be strictly above water level.
 				if inst.Position[1] <= waterLevel {
 					t.Errorf("%s (%s) placed at or below waterline: y=%.3f <= %.3f", inst.ID, inst.Layer, inst.Position[1], waterLevel)

@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -25,6 +26,7 @@ type surfaceTri struct {
 	p        [3]math3d.Vec3
 	n        math3d.Vec3
 	min, max math3d.Vec3
+	holes    bool // whether its image has holes, as leaves drawn on a card have
 }
 
 // flatFace is the part of an object's surface that lies in one plane, such as a floor, a table top or the inside of a wall.
@@ -65,7 +67,7 @@ func newSolid(ds []*scenemodel.Drawable) *solid {
 				if a >= len(world) || b >= len(world) || c >= len(world) {
 					continue
 				}
-				t := surfaceTri{p: [3]math3d.Vec3{world[a], world[b], world[c]}}
+				t := surfaceTri{p: [3]math3d.Vec3{world[a], world[b], world[c]}, holes: d.Parts[pi].Material.AlphaMode == render3d.AlphaMask}
 				cross := t.p[1].Sub(t.p[0]).Cross(t.p[2].Sub(t.p[0]))
 				l := cross.Len()
 				if !(l > 0) || math.IsInf(float64(l), 0) {
@@ -253,7 +255,7 @@ func (s *solid) drop(o *solid, shift math3d.Vec3, tol float32) (gap float32, foo
 	return gap, foot
 }
 
-// faces sorts the level and upright triangles of s by the plane they lie in.
+// faces sorts the level and upright triangles of s by the plane they lie in. Cards of leaves are no walls, though they stand upright.
 func (s *solid) faces() (level, upright []*flatFace) {
 	if s.sorted {
 		return s.level, s.upright
@@ -265,7 +267,7 @@ func (s *solid) faces() (level, upright []*flatFace) {
 	for i := range s.tris {
 		t := &s.tris[i]
 		up := t.n.Y >= levelCos
-		if !up && max(t.n.Y, -t.n.Y) > uprightSin {
+		if !up && (t.holes || max(t.n.Y, -t.n.Y) > uprightSin) {
 			continue
 		}
 		d := t.n.Dot(t.p[0])

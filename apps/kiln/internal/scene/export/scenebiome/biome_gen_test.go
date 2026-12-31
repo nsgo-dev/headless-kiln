@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"math"
 	"testing"
+	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape/landtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestBuildBiomeAllPresets(t *testing.T) {
@@ -120,7 +123,18 @@ func TestBuildBiomeAllPresets(t *testing.T) {
 				t.Fatalf("summary total %d != placements len %d", c.Total, len(res.Placements))
 			}
 
-			// Verify every placement sits on the terrain surface, above water, and inside bounds.
+			// Verify every placement stands in the terrain, inside bounds, and that nothing grows under water.
+			models := map[string]*scenemodel.Built{}
+			for _, a := range res.Assets {
+				models[a.Name] = a.Scene.Built
+			}
+			ground := func(x, z float64) float64 {
+				if h := res.Summary.Size / 2; math.Abs(x) > h || math.Abs(z) > h {
+					return math.Inf(1) // the land goes on beyond the level
+				}
+				y, _, _ := SampleTerrainHeight(res.Terrain, x, z)
+				return y
+			}
 			half := res.Summary.Size * 0.5
 			for _, p := range res.Placements {
 				x, y, z := p.Position[0], p.Position[1], p.Position[2]
@@ -128,11 +142,16 @@ func TestBuildBiomeAllPresets(t *testing.T) {
 					t.Fatalf("placement %s at (%.2f, %.2f) outside terrain bounds [-%.1f, %.1f]", p.ID, x, z, half, half)
 				}
 				surfY, _, _ := SampleTerrainHeight(res.Terrain, x, z)
-				if math.Abs(y-surfY) > 1e-3 {
-					t.Fatalf("placement %s Y=%.4f does not match terrain surface %.4f", p.ID, y, surfY)
+				switch p.Category {
+				case "grass":
+					if math.Abs(y-surfY) > 1e-3 {
+						t.Errorf("placement %s Y=%.4f does not match terrain surface %.4f", p.ID, y, surfY)
+					}
+				default:
+					landtest.Standing(t, p.ID, models[p.Model], p.Position, p.Rotation, p.Scale, 25, ground)
 				}
-				if res.Summary.HasWater && y <= *res.Summary.WaterLevel {
-					t.Fatalf("placement %s Y=%.4f is not strictly above waterLevel %.4f", p.ID, y, *res.Summary.WaterLevel)
+				if res.Summary.HasWater && p.Category != "rock" && surfY <= *res.Summary.WaterLevel {
+					t.Errorf("placement %s stands under water: ground %.4f, waterLevel %.4f", p.ID, surfY, *res.Summary.WaterLevel)
 				}
 			}
 		})
@@ -155,6 +174,9 @@ func TestBuildBiomeDeterminism(t *testing.T) {
 		t.Fatalf("second BuildBiome: %v", err)
 	}
 
+	if !bytes.Equal(a.Sky, b.Sky) {
+		t.Fatalf("the sky is not byte-identical across runs")
+	}
 	if !bytes.Equal(a.SceneYAML, b.SceneYAML) {
 		t.Fatalf("biome.scene.yaml is not byte-identical across runs")
 	}
@@ -202,5 +224,19 @@ func TestBuildBiomeValidationErrors(t *testing.T) {
 		if _, err := BuildBiome(tc); err == nil {
 			t.Fatalf("expected error for %+v, got nil", tc)
 		}
+	}
+}
+
+// TestBuildLandscapesInTime keeps the landscapes quick enough to wait for. The bound is loose, since a busy runner is many times slower than an idle one.
+func TestBuildLandscapesInTime(t *testing.T) {
+	start := time.Now()
+	if _, err := BuildBiome(BiomeOptions{Preset: BiomePresetAlpine, Seed: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildIsland(IslandOptions{Seed: 1, WantScene: true}); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 2*time.Minute {
+		t.Errorf("a biome and an island took %s", took)
 	}
 }

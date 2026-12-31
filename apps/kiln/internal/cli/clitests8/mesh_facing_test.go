@@ -1,6 +1,7 @@
 package clitests8
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -49,13 +50,15 @@ type facingTriangle struct {
 	p        [3]math3d.Vec3
 	normal   math3d.Vec3 // mean of the vertex normals, zero when the mesh has none
 	material int
-	part     int // node and primitive the triangle is of
+	part     int  // node and primitive the triangle is of
+	mirrored bool // whether it shows its texture mirrored
 }
 
 // facingMaterial is what of a material decides which faces are seen.
 type facingMaterial struct {
 	name                 string
 	doubleSided, blended bool
+	masked               bool // its image has holes
 	color                [3]float32
 }
 
@@ -83,7 +86,7 @@ func loadFacingModel(path string) (*facingModel, error) {
 	m.max = m.min.Scale(-1)
 	for _, mat := range doc.Materials {
 		c := mat.BaseColorFactor
-		m.materials = append(m.materials, facingMaterial{name: mat.Name, doubleSided: mat.DoubleSided, blended: mat.AlphaMode == gltf.AlphaBlend || mat.Transmission != nil, color: [3]float32{c.X, c.Y, c.Z}})
+		m.materials = append(m.materials, facingMaterial{name: mat.Name, doubleSided: mat.DoubleSided, blended: mat.AlphaMode == gltf.AlphaBlend || mat.Transmission != nil, masked: mat.AlphaMode == gltf.AlphaMask, color: [3]float32{c.X, c.Y, c.Z}})
 	}
 	m.materials = append(m.materials, facingMaterial{name: "no material", color: [3]float32{0.8, 0.8, 0.8}})
 	for _, ni := range doc.DrawableNodes() {
@@ -134,6 +137,7 @@ func loadFacingModel(path string) (*facingModel, error) {
 					}
 					if area > 1e-6 {
 						m.mirrored++
+						t.mirrored = true
 					}
 				}
 				m.tris = append(m.tris, t)
@@ -145,6 +149,40 @@ func loadFacingModel(path string) (*facingModel, error) {
 		return nil, fmt.Errorf("no triangles")
 	}
 	return m, nil
+}
+
+// dropCards leaves out the triangles of leaves, grass and the like that have another for their back. Both show the same side of the image and share the normals of the volume they stand for, as ownBacks and mirroredOnPurpose say of trees.
+func (m *facingModel) dropCards() {
+	type corners [3]math3d.Vec3
+	// key starts at the corner that comes first, so that it does not depend on where the triangle starts.
+	key := func(p corners, back bool) corners {
+		if back {
+			p[1], p[2] = p[2], p[1]
+		}
+		first := 0
+		for i := 1; i < 3; i++ {
+			a, b := p[i], p[first]
+			if cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y), cmp.Compare(a.Z, b.Z)) < 0 {
+				first = i
+			}
+		}
+		return corners{p[first], p[(first+1)%3], p[(first+2)%3]}
+	}
+	fronts := map[corners]bool{}
+	for _, t := range m.tris {
+		if m.materials[t.material].masked {
+			fronts[key(t.p, false)] = true
+		}
+	}
+	m.tris = slices.DeleteFunc(m.tris, func(t facingTriangle) bool {
+		if !m.materials[t.material].masked || !fronts[key(t.p, true)] {
+			return false
+		}
+		if t.mirrored {
+			m.mirrored--
+		}
+		return true
+	})
 }
 
 // facingImage is what one view of a model shows: for each sample the front face and the back face nearest to the viewer, -1 for none.
@@ -567,6 +605,9 @@ func TestKitsReadUnmirrored(t *testing.T) {
 					}
 					for _, w := range warnings {
 						t.Errorf("%s: %s: kiln check warns of it: %s", s, filepath.Base(path), w)
+					}
+					if openGround[kind] {
+						m.dropCards()
 					}
 					if m.mirrored > 0 {
 						t.Errorf("%s: %s: %d triangles show a texture mirrored", s, filepath.Base(path), m.mirrored)

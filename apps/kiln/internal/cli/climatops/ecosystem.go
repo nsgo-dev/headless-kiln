@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -132,15 +133,19 @@ func defineEcosystem(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		entries := make([]ecosystemAssetEntry, 0, len(built.Assets)+1)
 		totalBytes := 0
 
-		// Copy or export the input terrain mesh as terrain.glb so ecosystem.scene.yaml is self-contained.
+		// Copy or export the terrain mesh as terrain.glb, with its painted ground when it came without an image, so ecosystem.scene.yaml is self-contained.
 		var terrainBytes []byte
-		if strings.EqualFold(filepath.Ext(terrainPath), ".glb") {
+		if built.Terrain == nil && strings.EqualFold(filepath.Ext(terrainPath), ".glb") {
 			terrainBytes, err = os.ReadFile(terrainPath)
 			if err != nil {
 				return fmt.Errorf("read terrain %s: %w", terrainPath, err)
 			}
 		} else {
-			terrainBytes, _, err = sceneexportglb.ExportGLB(terrainScene.Built, nil)
+			ground := terrainScene
+			if built.Terrain != nil {
+				ground = built.Terrain
+			}
+			terrainBytes, _, err = sceneexportglb.ExportGLB(ground.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export terrain.glb: %w", err)
 			}
@@ -156,8 +161,8 @@ func defineEcosystem(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Bytes: len(terrainBytes),
 		})
 
-		// Export the four prototype GLBs (canopy.glb, shrub.glb, rock.glb, grass.glb).
-		for _, asset := range built.Assets {
+		// The four models that are placed many times, then what surrounds them.
+		for _, asset := range append(slices.Clone(built.Assets), built.Extras...) {
 			glbBytes, _, err := sceneexportglb.ExportGLB(asset.Scene.Built, nil)
 			if err != nil {
 				return fmt.Errorf("export %s: %w", asset.Name, err)
@@ -175,6 +180,13 @@ func defineEcosystem(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 				Triangles: asset.Triangles,
 			})
 		}
+
+		skyPath := filepath.Join(outDir, scenespline.EcosystemSkyFile)
+		if err := mediaexr.WriteFile(skyPath, built.Sky); err != nil {
+			return err
+		}
+		totalBytes += len(built.Sky)
+		entries = append(entries, ecosystemAssetEntry{File: skyPath, Layer: "sky", Bytes: len(built.Sky)})
 
 		scenePath := filepath.Join(outDir, "ecosystem.scene.yaml")
 		if err := mediaexr.WriteFile(scenePath, built.SceneYAML); err != nil {

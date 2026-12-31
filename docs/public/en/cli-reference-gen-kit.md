@@ -336,6 +336,7 @@ kiln gen kit biome [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o dir` | `./biome` | short for -out-dir: the output dir |
 | `-out-dir directory` | `./biome` | output directory for biome.scene.yaml, biome.json and GLB assets |
+| `-preset string` | `alpine` | another name for -biome |
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-size metres` | `64` | terrain extent in metres (16-512) |
 
@@ -1422,8 +1423,8 @@ kiln gen kit island [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-radius metres` | `45` | main island radius in metres (8-500) |
-| `-resolution N` | `64` | grid cells per axis N (clamped 16-160) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with scattered foliage, rocks and coastal lighting; their models are written beside it as \<scene>\_tree\_0.glb, \<scene>\_rock\_0.glb and so on |
+| `-resolution N` | `160` | grid cells per axis N (clamped 16-160) |
+| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with trees, rocks, plants, the open sea and a sky; their files are written beside it as \<scene>\_tree\_0.glb, \<scene>\_rock\_0.glb and so on |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-type preset` | `tropical` | island preset: tropical, volcanic, nordic, atoll, rocky-crag |
 

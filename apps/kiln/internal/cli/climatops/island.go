@@ -69,7 +69,7 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("satellite islet `count` around the main island (0-%d)", scenebiome.MaxIslandIslets))
 	fs.Float64Var(&foliage, "foliage", scenebiome.DefaultIslandFoliage,
 		"with -scene, dry-land foliage and rock scatter `density` in [0, 1]")
-	fs.StringVar(&sceneOut, "scene", "", "optional companion NSGo Game v4 `.scene.yaml` path with scattered foliage, rocks and coastal lighting; their models are written beside it as <scene>_tree_0.glb, <scene>_rock_0.glb and so on")
+	fs.StringVar(&sceneOut, "scene", "", "optional companion NSGo Game v4 `.scene.yaml` path with trees, rocks, plants, the open sea and a sky; their files are written beside it as <scene>_tree_0.glb, <scene>_rock_0.glb and so on")
 	fs.Int64Var(&seed, "seed", scenebiome.DefaultIslandSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -176,6 +176,9 @@ func defineIsland(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 					return err
 				}
 				propFiles = append(propFiles, pPath)
+			}
+			if err := mediaexr.WriteFile(filepath.Join(sceneDir, res.SkyFile), res.Sky); err != nil {
+				return err
 			}
 			if err := mediaexr.WriteFile(sceneOut, res.SceneYAML); err != nil {
 				return err
