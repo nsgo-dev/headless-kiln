@@ -14,3 +14,5 @@
 - Lift the parts of `kiln gen mesh` and `kiln gen kit` models that shared a plane and z-fought by a hair, so stock models pass `kiln check` (#3607 by @houko)
 - Warn of a camera behind or inside an object (`behind-camera`, `camera-inside`) only when it is in the solid or next to its surface, not in the air of a room (#3607 by @houko)
 - Find no `skin-joint-outside` in a skin worn over a body of the scene that its joints are inside (#3607 by @houko)
+- Check and import model files whose names are numbers or `true` without a `schema` warning (#3607 by @houko)
+- Stand the props of the scene `kiln gen kit island` writes on the island's surface instead of over or under it (#3607 by @houko)

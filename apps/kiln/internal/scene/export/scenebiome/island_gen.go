@@ -142,8 +142,7 @@ type IslandResult struct {
 	SceneYAML  []byte
 }
 
-// SampleHeight bilinearly samples the island heightfield at world coordinates (x, z),
-// returning elevation Y in metres, unit surface normal, and slope angle in degrees.
+// SampleHeight returns the elevation in metres, the unit normal and the slope in degrees of the island's surface at world coordinates (x, z), on the triangle of islandBuildTerrainMesh that lies there, so that what is placed at it stands on the mesh.
 func (r *IslandResult) SampleHeight(x, z float64) (float64, [3]float64, float64) {
 	if r == nil || r.Resolution < 1 || len(r.Heights) != (r.Resolution+1)*(r.Resolution+1) || r.Extent <= 0 {
 		return 0, [3]float64{0, 1, 0}, 0
@@ -174,13 +173,15 @@ func (r *IslandResult) SampleHeight(x, z float64) (float64, [3]float64, float64)
 	h01 := r.Heights[z1*stride+x0]
 	h11 := r.Heights[z1*stride+x1]
 
-	h0 := h00 + (h10-h00)*fx
-	h1 := h01 + (h11-h01)*fx
-	y := h0 + (h1-h0)*fz
+	// The two triangles of a cell meet along its diagonal from h00 to h11.
+	alongX, alongZ := h10-h00, h11-h10
+	if fz > fx {
+		alongX, alongZ = h11-h01, h01-h00
+	}
+	y := h00 + alongX*fx + alongZ*fz
 
 	step := r.Extent / float64(res)
-	dhdx := ((h10-h00)*(1-fz) + (h11-h01)*fz) / step
-	dhdz := ((h01-h00)*(1-fx) + (h11-h10)*fx) / step
+	dhdx, dhdz := alongX/step, alongZ/step
 	nx, ny, nz := islandNormalize3(-dhdx, 1.0, -dhdz)
 	slopeDeg := math.Acos(scenesculpt.ClampF64(ny, -1, 1)) * 180.0 / math.Pi
 	return y, [3]float64{nx, ny, nz}, slopeDeg

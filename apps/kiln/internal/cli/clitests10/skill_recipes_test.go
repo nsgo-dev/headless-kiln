@@ -322,7 +322,7 @@ func checkMisplaced(t *testing.T) {
 		"model: a/chair.glb,", "model: a/chair.glb, y: -0.2,",
 		"x: -1.65, posZ: -1.8}", "x: -1.65, posZ: -2.2}"))
 	for _, want := range []string{
-		`"books" floats 0.2`, ` m above "desk": nothing holds it`, "to y: 0.",
+		`"books" floats 0.`, ` m above "desk": nothing holds it`, "to y: 0.8",
 		`"chair" is sunk 0.2`, ` m into "shell"`, "to y: 0,",
 		`"shelf" stands 0.`, ` m in a wall of "shell"`, "to posZ: -1.8",
 		"ok, 3 warnings; checked:",

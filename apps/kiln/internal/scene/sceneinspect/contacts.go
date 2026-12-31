@@ -26,8 +26,8 @@ const (
 	hoverReach = 0.5
 	// throughShare is the least share of an object's outline in the plane of a floor or wall that must lie on it for the object to pass through it. A window in its opening is mostly over the hole.
 	throughShare = 0.5
-	// wallHeight and wallArea are the least height and area of an upright face that counts as a wall.
-	wallHeight, wallArea = 1.2, 1.0
+	// wallHeight and wallArea are the least height and area of an upright face that counts as a wall, and wallDepth is the most its two sides may be apart.
+	wallHeight, wallArea, wallDepth = 1.2, 1.0, 0.6
 )
 
 // Words in an object's id or its model's file name that say why it may lack contact, or overlap what it stands on or in.
@@ -287,6 +287,7 @@ type adriftGroup struct {
 	move   math3d.Vec3 // the shift that brings the group into contact, in world space
 	toward *placed     // what it then touches
 	below  bool        // whether that lies under it
+	under  bool        // whether the group is one thing out of sight under the surface of toward, and move the way up onto it
 }
 
 // adrift returns the groups of things that nothing holds up. It returns none when nothing of the scene stands on the ground or on something else, as when a scene shows a few objects in the void.
@@ -383,6 +384,12 @@ func (in *Inspector) adrift(things []*placed) (out []*adriftGroup) {
 		if meant {
 			continue
 		}
+		if len(g.things) == 1 {
+			if g.move.Y, g.toward, g.under = buried(things, members[0]); g.under {
+				out = append(out, g)
+				continue
+			}
+		}
 		drop := inf
 		for _, m := range members {
 			for j := range things {
@@ -422,12 +429,35 @@ func (in *Inspector) adrift(things []*placed) (out []*adriftGroup) {
 	return out
 }
 
+// buried returns how far things[i] has to rise to stand on the surface it is wholly under, such as a hillside: the first thing over its middle is then the back of a face that looks up, and not the underside of a table.
+func buried(things []*placed, i int) (up float32, in *placed, ok bool) {
+	p := things[i]
+	c := p.box.Center()
+	least := float32(math.Inf(1))
+	for j, o := range things {
+		if i == j || o.is(liquidWords) || o.box.Min.X > c.X || o.box.Max.X < c.X || o.box.Min.Z > c.Z || o.box.Max.Z < c.Z || o.box.Max.Y < p.box.Max.Y {
+			continue
+		}
+		for k := range o.tris {
+			t := &o.tris[k]
+			if y, over := t.heightAt(c.X, c.Z); over && y >= p.box.Max.Y && y < least {
+				least, in, ok = y, o, t.n.Y > .1
+			}
+		}
+	}
+	return least - p.box.Min.Y, in, ok
+}
+
 // reportAdrift reports each thing of g with the move that brings g into contact.
 func (in *Inspector) reportAdrift(g *adriftGroup) {
 	for _, p := range g.things {
 		where := "from"
 		if g.below {
 			where = "above"
+		}
+		if g.under {
+			in.addMove(p, g.move, diag.CodeSunkPart, fmt.Sprintf("%q is out of sight under the surface of %q, sunk %s m", p.oi.Id, g.toward.oi.Id, metres(g.move.Y)), "raise")
+			continue
 		}
 		msg := fmt.Sprintf("%q floats %s m %s %q: nothing holds it", p.oi.Id, metres(g.move.Len()), where, g.toward.oi.Id)
 		if len(g.things) > 1 {
@@ -491,7 +521,7 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 		var walls []*flatFace
 		_, upright := o.faces()
 		for _, f := range upright {
-			if f.max.Y-f.min.Y >= wallHeight && f.area >= wallArea && boxGap(p.box, math3d.AABB{Min: f.min, Max: f.max}) == 0 {
+			if f.max.Y-f.min.Y >= wallHeight && f.area >= wallArea && boxGap(p.box, math3d.AABB{Min: f.min, Max: f.max}) <= wallDepth {
 				walls = append(walls, f)
 			}
 		}
@@ -500,6 +530,13 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 		for range 2 {
 			var best math3d.Vec3
 			bestFloor, bestLen := false, float32(math.Inf(1))
+			take := func(f *flatFace, behind float32) {
+				m := f.n.Scale(behind)
+				floor := standsOver(things, i, out.Add(m))
+				if floor && !bestFloor || floor == bestFloor && behind < bestLen {
+					best, bestFloor, bestLen = m, floor, behind
+				}
+			}
 			for _, f := range walls {
 				share, behind, front := p.crossing(o.solid, f, out)
 				if share < throughShare || behind <= .01 || front <= .01 {
@@ -509,10 +546,17 @@ func (in *Inspector) inWall(things []*placed, i int) (move math3d.Vec3, wall *pl
 				if behind < max(.05, .2*(behind+front)) && !p.comesOut(o, walls, f, out) {
 					continue
 				}
-				m := f.n.Scale(behind)
-				floor := standsOver(things, i, out.Add(m))
-				if floor && !bestFloor || floor == bestFloor && behind < bestLen {
-					best, bestFloor, bestLen = m, floor, behind
+				take(f, behind)
+				// It may be in the wall so deep that it does not reach the other side, where it belongs.
+				for _, g := range walls {
+					if thick := f.d + g.d; g.n.Dot(f.n) > -levelCos || thick <= 0 || thick > wallDepth {
+						continue
+					}
+					_, behind, front := p.crossing(o.solid, g, out)
+					at := out.Add(g.n.Scale(behind))
+					if front <= .01 && boxGap(math3d.AABB{Min: p.box.Min.Add(at), Max: p.box.Max.Add(at)}, math3d.AABB{Min: g.min, Max: g.max}) <= attachedGap {
+						take(g, behind)
+					}
 				}
 			}
 			if math.IsInf(float64(bestLen), 1) {
