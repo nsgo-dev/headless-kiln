@@ -1621,6 +1621,35 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 	// Where a bevel runs on from one edge to the next, rounding can end the two strips a hair apart, with the hair's width of slivers between them. rounding is as far apart as they are joined.
 	rounding := min(needleHeight*spanOf(posP), opts.Width/100)
 	near := func(a, b [3]float64) bool { return vec3Len64(vec3Sub64(a, b)) <= rounding }
+	// Where one unbevelled edge parts the faces beside two bevelled ones that come in at different angles, the two strips would end at different points of it and pass through each other on the way there. shareEnd ends both at the nearer one, and met holds the positions where it moved an end.
+	met := make(map[uint32]bool)
+	shareEnd := func(pid uint32, first faceEdgeRef) bool {
+		f := &faces[first.face]
+		other := f.pids[(first.corner+len(f.pids)-1)%len(f.pids)]
+		second, ok := dirEdgeFace[[2]uint32{pid, other}]
+		if _, sharp := sharpSet[authormeshchair.U32EdgeKey(pid, other)]; sharp || !ok || second.face == first.face {
+			return false
+		}
+		g := &faces[second.face]
+		if _, sharp := sharpSet[authormeshchair.U32EdgeKey(pid, g.pids[(second.corner+len(g.pids)-1)%len(g.pids)])]; !sharp {
+			return false
+		}
+		dir, _ := vec3Norm64(vec3Sub64(posP[other], posP[pid]))
+		p, q := f.attrs[first.corner].pos, g.attrs[second.corner].pos
+		s, t := authormeshchair.Dot64(vec3Sub64(p, posP[pid]), dir), authormeshchair.Dot64(vec3Sub64(q, posP[pid]), dir)
+		on := func(at [3]float64, along float64) bool {
+			return along > 0 && near(at, vec3Add64(posP[pid], vec3Scale64(dir, along)))
+		}
+		if near(p, q) || !on(p, s) || !on(q, t) {
+			return false
+		}
+		if s > t {
+			f.attrs[first.corner], f.insets[first.corner] = faceAttribsAt(f, q), q
+		} else {
+			g.attrs[second.corner], g.insets[second.corner] = faceAttribsAt(g, p), p
+		}
+		return true
+	}
 	for pid, n := range pidSharpCount {
 		if n != 2 {
 			continue
@@ -1630,6 +1659,9 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			f := &faces[first.face]
 			if _, sharp := sharpSet[authormeshchair.U32EdgeKey(uint32(pid), f.pids[(first.corner+1)%len(f.pids)])]; !sharp {
 				continue
+			}
+			if !opts.Weights && shareEnd(uint32(pid), first) {
+				met[uint32(pid)] = true
 			}
 			for at, step := first, 0; step < len(pidFaces[pid]); step++ {
 				g := &faces[at.face]
@@ -1770,7 +1802,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			ptsB: ptsB, attrsB: attrsB, apexB: apexB,
 		}
 	}
-	// joined holds the positions where two strips ended a hair apart and now end alike, so nothing is left to fill between them.
+	// joined holds the positions where two strips ended a hair apart, or share an end, and now end alike, so nothing is left to fill between them.
 	joined := make(map[uint32]bool)
 	ends := make(map[uint32][]bevelVertexAttribs, 2*len(sharpEdges))
 	for ei, se := range sharpEdges {
@@ -1787,21 +1819,29 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 				ends[pid] = arc
 				continue
 			}
-			other = slices.Clone(other)
-			if !sameVertex(arc[0].pos, other[0].pos) {
-				slices.Reverse(other)
+			// across returns the point of the other arc that point s of this one meets.
+			back := !sameVertex(arc[0].pos, other[0].pos)
+			across := func(s int) *bevelVertexAttribs {
+				if back {
+					s = segs - s
+				}
+				return &other[s]
 			}
 			apart := false
-			fits := sameVertex(arc[0].pos, other[0].pos) && sameVertex(arc[segs].pos, other[segs].pos)
+			fits := sameVertex(arc[0].pos, across(0).pos) && sameVertex(arc[segs].pos, across(segs).pos)
 			for s := range arc {
-				apart = apart || !sameVertex(arc[s].pos, other[s].pos)
-				fits = fits && near(arc[s].pos, other[s].pos)
+				apart = apart || !sameVertex(arc[s].pos, across(s).pos)
+				fits = fits && (met[pid] || near(arc[s].pos, across(s).pos))
 			}
 			if !apart || !fits {
 				continue
 			}
 			for s := range arc {
-				arc[s].pos = other[s].pos
+				// Strips that come in at different angles curve a little differently, so they share the curve halfway between.
+				if met[pid] && s > 0 && s < segs {
+					across(s).pos = vec3Scale64(vec3Add64(arc[s].pos, across(s).pos), 0.5)
+				}
+				arc[s].pos = across(s).pos
 			}
 			joined[pid] = true
 		}
