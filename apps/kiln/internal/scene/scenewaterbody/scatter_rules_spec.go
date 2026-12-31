@@ -37,7 +37,7 @@ func ScatterRulesFormat() (*formspec.Format, error) {
 			"ScatterLayerSpec.tiltMax":          {Unit: "deg"},
 			"ScatterLayerSpec.normalAlign":      {Doc: "up axis from +Y (0) to the surface normal (1)"},
 			"ScatterLayerSpec.sink":             {Unit: "m"},
-			"ScatterLayerSpec.densityAttr":      {Doc: "color:<r|g|b|a>, weight:<joint> or texture:<r|g|b|a>"},
+			"ScatterLayerSpec.densityAttr":      {Doc: "color:<r|g|b|a>, weight:<joint>, texture:<r|g|b|a> or formula:<expression> of kiln meshformula, such as formula:slope < 25"},
 			"ScatterLayerSpec.densityTexture":   {Doc: "image for densityAttr texture:<channel>"},
 			"ScatterLayerSpec.densityThreshold": {Doc: "drop points whose densityAttr factor is below it, 0..1"},
 			"ScatterLayerSpec.keepOut":          {Doc: "zones this layer keeps out of"},

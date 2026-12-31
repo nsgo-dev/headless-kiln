@@ -10,11 +10,11 @@ kiln check -budget desktop -require-whole-watertight in.obj | cut -c1-300
 kiln views in.obj -size 380x300 -o before.png
 ```
 
-Read off: `bounds` (metres? a person 1.8, not 180), triangles, materials, draw calls, textures; then boundary edges (holes), non-manifold, inconsistent (flipped faces), degenerate, duplicate, shells (loose bits). In `before.png` the model must stand upright and FRONT must show its face. If the task only asks for a report, these three outputs are the report; add `-json` to parse them and stop here.
+Read off: `bounds` (metres? a person 1.8), triangles, materials, draw calls, textures; then boundary edges (holes), non-manifold, inconsistent (flipped faces), degenerate, duplicate, shells (loose bits). In `before.png` the model must stand upright and FRONT must show its face. If only a report is asked for, these three outputs are it; add `-json` to parse them and stop here.
 
 ## 2. The whole job: scan in, game asset out
 
-Tried on a 144,000 triangle scan in centimetres, Z up, with holes, flipped and doubled faces, floating crumbs and noise. Result: 8,000 triangles, watertight, one material, looks the same. About a minute.
+Tried on a 144,000 triangle scan in centimetres, Z up, with holes, flipped and doubled faces, crumbs and noise. Result: 8,000 triangles, watertight, one material, same look, in a minute.
 
 ```sh
 kiln pivot in.obj -axis-convert z-up-to-y-up -units cm-to-m -o a.glb
@@ -32,7 +32,7 @@ kiln render d.glb -orbit 40,15 -size 700x550 -o high.png && kiln render game.glb
 4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or for hard edges.
 5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). With sharp detail to keep take `-size 4096`. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
 
-Look at `high.png` and `low.png` together: same outline, same colours, no dark blotches, and turn to where the holes were.
+Compare `high.png` and `low.png`: same outline and colours, no dark blotches, also where the holes were.
 
 **Only a repair asked for**: steps 2 and 3 on the file, which keep its triangles, with `-hard-angle 180` on a rounded thing for smooth shading everywhere; no `remesh`, which moves every vertex.
 
@@ -44,7 +44,7 @@ kiln remesh d.glb -resolution 300 -smooth 4 -target-tris 8000 -o low.glb
 kiln bakemaps open.glb -low low.glb -unwrap-uv -size 2048 -device auto -lods 1,0.5,0.25 -o game.glb
 ```
 
-Still not watertight, or shells that pass through each other and should be one (3D print, AI mesh)? Build a new skin and bake the old look onto it:
+Still not watertight, or shells that pass through each other and should be one (3D print, AI mesh)? Build a new skin and bake onto it:
 
 ```sh
 kiln remesh c.glb -resolution 300 -smooth 4 -target-tris 8000 -o low.glb
@@ -92,7 +92,7 @@ kiln check -budget mobile fit/in.mobile.glb | cut -c1-300
 
 It decimates, then bakes the materials into one atlas by the surface each covers. `atlas` alone needs `-mode rebake` for that: without it every material gets an equal tile, which turns faces and prints to mush. Only the file too big: `kiln glbopt small.glb -max-texture 1024 -texture-format auto -o light.glb`.
 
-Slivers, ACMR, a few zero-area UV triangles and fewer than ten non-manifold edges left by decimation: ignore, and say so.
+Ignore, and say so: slivers, ACMR, a few zero-area UV triangles, fewer than ten non-manifold edges after decimation.
 
 ## 5. Convert
 
@@ -102,7 +102,15 @@ kiln export out.glb -o out.fbx          # .fbx .usdz .usdc .obj .stl .3mf .step;
 kiln gltfcheck out.glb && kiln inspect out.fbx | head -2
 ```
 
-Always read the result back: triangles and bounds must match the source. .fbx and .obj lose roughness and metal maps, .stl and .3mf all colour; the command says what it dropped, pass that on to the user. For Unity and Unreal send the .fbx plus `-maps-dir` PNGs, or the .glb.
+Read the result back: triangles and bounds must match. .fbx and .obj lose roughness and metal maps, .stl and .3mf all colour; the command says what it dropped, pass that on to the user. For Unity and Unreal send the .fbx plus `-maps-dir` PNGs, or the .glb.
+
+## 6. Shape, colour or weights by formula
+
+```sh
+kiln meshformula in.glb 'x = cx + (x-cx)*(1-0.6*h)' -o out.glb # h: 0 foot, 1 top
+```
+
+Its help has twist, wave, moss, weights; node graphs: `kiln spec geonodes`.
 
 ## What goes wrong
 

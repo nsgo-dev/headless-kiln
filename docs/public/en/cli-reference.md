@@ -2159,7 +2159,7 @@ kiln scatter [flags] <surface>
 | `-apply` |  | with -engine nsgo, also write \<name>.scene.yaml: the baked terrain with the placement applied by NSGo Game, to compare with kiln's own scatter |
 | `-count N` |  | target number N of placed instances (defaults to 100 when neither -count nor -density is set) |
 | `-density pts/m^2` |  | target instance density in pts/m^2 of eligible surface area (excludes -count) |
-| `-density-attr attribute` |  | scale density per point by a surface attribute in \[0, 1\]: color:\<r\|g\|b\|a> (COLOR\_0), weight:\<joint> (skin weight) or texture:\<r\|g\|b\|a> (-density-texture through TEXCOORD\_0) |
+| `-density-attr attribute` |  | scale density per point by a surface attribute in \[0, 1\]: color:\<r\|g\|b\|a> (COLOR\_0), weight:\<joint> (skin weight), texture:\<r\|g\|b\|a> (-density-texture through TEXCOORD\_0) or formula:\<expression> of kiln meshformula, such as 'formula:slope \< 25 && noise(x,y,z) > 0' |
 | `-density-texture file` |  | density mask image file sampled by -density-attr texture:\<channel> |
 | `-density-threshold t` |  | drop points whose -density-attr factor is below t in \[0, 1\] |
 | `-engine engine` |  | write the layers for an engine instead of baking them: nsgo writes -o \<name>.placement.yaml, an NSGo Game procedural placement the game re-runs per streamed cell, beside a prototype .glb per instance and the surface baked to a terrain |
@@ -3634,7 +3634,7 @@ No flags.
 Write the JSON Schema of any YAML format kiln reads to stdout, such as NSGo Game's scene (the default), material or animation files or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml or \*.texture.yaml; kiln spec lists them.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|cardset|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|geonodes|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|cardset|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.

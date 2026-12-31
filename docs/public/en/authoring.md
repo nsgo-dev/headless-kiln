@@ -862,6 +862,56 @@ kiln meshextrude slab.glb -region -faces "normal:0,1,0&box:-0.75,-0.1,-0.75,0.75
 kiln inset boss.glb -region -faces "normal:0,1,0&box:-0.75,0.5,-0.75,0.75,0.7,0.75" -width 0.15 -depth -0.15 -o pocket.glb
 ```
 
+### Editing a mesh with formulas
+
+`kiln meshformula` computes positions, normals, UVs, vertex colours, skin weights and attributes of any model from formulas, one `'<name> = <formula>'` argument each, and keeps its materials, skeleton, morph targets, detail levels and everything a formula does not name. `kiln meshformula -h` lists every name a formula can set or read and every function it can call.
+
+```sh
+kiln meshformula post.glb 'let t = deg(120)*h' 'x = cx + (x-cx)*cos(t) + (z-cz)*sin(t)' 'z = cz + (z-cz)*cos(t) - (x-cx)*sin(t)' -o twisted.glb
+kiln meshformula post.glb 'x = cx + (x-cx)*(1-0.6*h)' 'z = cz + (z-cz)*(1-0.6*h)' -o tapered.glb
+kiln meshformula flag.glb 'z = z + 0.1*bx*sin(8*x)' -o wave.glb
+kiln meshformula rock.glb 'r = 0.15' 'g = 0.3' 'b = 0.08' -where 'smoothstep(50, 20, slope + 15*noise(3*x,3*y,3*z))' -o mossy.glb
+kiln meshformula worm.glb 'weight:Head = smoothstep(0.4, 0.7, h)' -o weighted.glb
+kiln scatter hill.glb -instance rock.glb -density-attr 'formula:slope < 25' -o stones.glb
+```
+
+- Every formula reads the model as it was, so the order of formulas does not matter; `let` names a value for the formulas after it. Places are in metres in the world, Y up, in the rest pose, and `h`, `bx`, `by` and `bz` run from 0 to 1 over the box of the whole model.
+- `-where` is a condition or a blend from 0 to 1, `-part` limits the edit to a node, object or material, and `-to other.glb` gives `dist` and the nearest point `tx ty tz` on another model.
+- `-on corner` computes a value per triangle corner, so neighbouring triangles can differ, and `-on face` one per triangle, which moves as a whole. `delete = <condition>` removes triangles, or vertices with the triangles on them.
+- Without a formula for a normal, normals and tangents follow the new shape and hard edges stay hard. What a weight formula leaves of a vertex goes to its other joints, or to the parent joint when it has none, so the weights still add up to 1.
+- An error names its column and lists the names known there.
+
+### Editing a mesh with a node graph
+
+`kiln meshnodes <graph.geonodes.yaml> [model] -o out.glb` runs a node graph written in YAML in the node evaluator that reads [Blender files](#blender-files), on any model or on none. The nodes are Blender's Geometry Nodes under their own names; `kiln spec geonodes` describes the file, and `kiln meshnodes -nodes <word>` finds a node and lists its settings and sockets.
+
+<!-- kiln: spikes.geonodes.yaml -->
+```yaml
+inputs:
+  model: geometry
+  density: {type: float, default: 40}
+materials:
+  horn: {color: '#d9cba3', roughness: 0.4}
+nodes:
+  spots: {type: Distribute Points on Faces, distribute_method: POISSON, in: {Mesh: input.model, Distance Min: 0.08, Density Max: input.density}}
+  spike: {type: Cone, in: {Vertices: 8, Radius Bottom: 0.03, Depth: 0.2}}
+  painted: {type: Set Material, in: {Geometry: spike, Material: horn}}
+  size: {type: Random Value, in: {Min: 0.5, Max: 1.3}}
+  placed: {type: Instance on Points, in: {Points: spots, Instance: painted, Rotation: spots.Rotation, Scale: size}}
+  real: {type: Realize Instances, in: placed}
+  both: {type: Join Geometry, in: {Geometry: [input.model, real]}}
+output: both
+```
+
+```sh
+kiln meshnodes spikes.geonodes.yaml ball.glb -set density=80 -o spiky.glb
+kiln meshnodes -from scene.blend -part Cube -o cube.geonodes.yaml
+```
+
+- The parts of the model go in as one mesh and come out as the nodes they were, with their materials, UVs, colours, weights and morph targets; what the graph joins to a skinned mesh takes the weights of the skin beside it. New geometry of its own becomes a node named after the graph, and instances become child nodes. A part the graph leaves as it was is not touched.
+- Graphs keep Blender's axes, metres with Z up, and the model is turned on its way in and out.
+- `-from` writes the graph of a Geometry Nodes modifier in a `.blend` file as YAML, node groups included, which gives the same mesh when it is run.
+
 ### Gameplay markers
 
 `kiln spawns level.glb -teams 2 -spawns 4 -pickups 6 -engine godot,unity,unreal -o out/level.glb` places team spawns, respawns, pickups and objectives on any level, a scene file or a model, and writes them into the `.glb` as socket empty nodes (`socket_spawn_t0_00`, `socket_respawn_t1_00`, `socket_pickup_00`, `socket_objective_00`) beside a JSON report and, per engine, Godot `Marker3D` nodes, Unity GameObjects or Unreal Player Start and Target Point actors.

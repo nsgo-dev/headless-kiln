@@ -18,6 +18,8 @@ const (
 	ScatterDensityWeight ScatterDensityKind = "weight"
 	// ScatterDensityTexture reads one channel of an image sampled through the surface's TEXCOORD_0.
 	ScatterDensityTexture ScatterDensityKind = "texture"
+	// ScatterDensityFormula computes the factor from the surface with a formula of kiln meshformula.
+	ScatterDensityFormula ScatterDensityKind = "formula"
 )
 
 // ScatterDensityAttr selects the attribute ScatterPointsFromScene scales density by.
@@ -27,6 +29,8 @@ type ScatterDensityAttr struct {
 	Channel int
 	// Joint is the skin joint name a weight attribute reads.
 	Joint string
+	// Formula is what a formula attribute computes at each corner of the surface's triangles.
+	Formula string
 	// Texture is the image a texture attribute samples, as non-colour data.
 	Texture image.Image
 	// Threshold drops every point whose density factor is below it.
@@ -45,13 +49,15 @@ type ScatterDensityField struct {
 	Threshold float64
 }
 
-// ParseScatterDensityAttr parses color:<r|g|b|a>, weight:<joint> or texture:<r|g|b|a>.
+// ParseScatterDensityAttr parses color:<r|g|b|a>, weight:<joint>, texture:<r|g|b|a> or formula:<expression>.
 func ParseScatterDensityAttr(s string) (ScatterDensityAttr, error) {
 	kind, key, ok := strings.Cut(strings.TrimSpace(s), ":")
 	if !ok || key == "" {
-		return ScatterDensityAttr{}, fmt.Errorf("want color:<r|g|b|a>, weight:<joint> or texture:<r|g|b|a>, got %q", s)
+		return ScatterDensityAttr{}, fmt.Errorf("want color:<r|g|b|a>, weight:<joint>, texture:<r|g|b|a> or formula:<expression>, got %q", s)
 	}
 	switch ScatterDensityKind(kind) {
+	case ScatterDensityFormula:
+		return ScatterDensityAttr{Kind: ScatterDensityFormula, Formula: key}, nil
 	case ScatterDensityWeight:
 		return ScatterDensityAttr{Kind: ScatterDensityWeight, Joint: key}, nil
 	case ScatterDensityColor, ScatterDensityTexture:
@@ -61,7 +67,7 @@ func ParseScatterDensityAttr(s string) (ScatterDensityAttr, error) {
 		}
 		return ScatterDensityAttr{Kind: ScatterDensityKind(kind), Channel: ch}, nil
 	}
-	return ScatterDensityAttr{}, fmt.Errorf("density attribute must be color, weight or texture, got %q", kind)
+	return ScatterDensityAttr{}, fmt.Errorf("density attribute must be color, weight, texture or formula, got %q", kind)
 }
 
 // scatterTextureSampler samples channel ch of img bilinearly with repeat wrapping, glTF's default sampler, reading values as non-colour data in [0, 1]. A NaN coordinate, a vertex without UVs, reads 0.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -100,7 +101,12 @@ func skillPath(name string) (string, error) {
 			return p, nil
 		}
 	}
-	if hits, _ := fs.Glob(skill, "recipes/"+clean+".*"); len(hits) == 1 {
+	hits, _ := fs.Glob(skill, "recipes/"+clean+".*")
+	if len(hits) > 1 {
+		// Beside the script that makes its parts, the file of the thing itself is meant.
+		hits = slices.DeleteFunc(hits, func(p string) bool { return path.Ext(p) != ".yaml" })
+	}
+	if len(hits) == 1 {
 		return hits[0], nil
 	}
 	recipes, err := fs.Glob(skill, "recipes/*.md")

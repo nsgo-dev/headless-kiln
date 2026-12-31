@@ -98,6 +98,16 @@ func TestScatterCLIDensityAttr(t *testing.T) {
 		t.Fatalf("zero green channel placed %d", none.Stats.PlacedCount)
 	}
 
+	// A formula of place gives the ramp red gives, and a condition of slope takes all of a flat floor or none of it.
+	formula := runScatterDensity(t, floor, "-density", "2", "-seed", "5", "-density-attr", "formula:bx")
+	if formula.Stats.PlacedCount != 100 || formula.Points[7] != ramp.Points[7] {
+		t.Fatalf("formula:bx placed %d, %+v; want the points of color:r, %+v", formula.Stats.PlacedCount, formula.Points[7], ramp.Points[7])
+	}
+	flat, steep := runScatterDensity(t, floor, "-count", "30", "-density-attr", "formula:slope < 25"), runScatterDensity(t, floor, "-count", "30", "-density-attr", "formula:slope > 25")
+	if flat.Stats.PlacedCount != 30 || steep.Stats.PlacedCount != 0 {
+		t.Fatalf("placed %d of 30 where the floor is flat and %d where it is steep", flat.Stats.PlacedCount, steep.Stats.PlacedCount)
+	}
+
 	// A mask that is white only on its right half keeps points off the left half, away from the wrapped edge texel.
 	img := image.NewGray(image.Rect(0, 0, 16, 4))
 	for y := range 4 {
@@ -131,6 +141,7 @@ func TestScatterCLIDensityAttrUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{"scatter", floor, "-points-only", "-density-attr", "color"},
 		{"scatter", floor, "-points-only", "-density-attr", "color:q"},
+		{"scatter", floor, "-points-only", "-density-attr", "formula:slop < 25"},
 		{"scatter", floor, "-points-only", "-density-attr", "vgroup:a"},
 		{"scatter", floor, "-points-only", "-density-threshold", "0.5"},
 		{"scatter", floor, "-points-only", "-density-texture", "m.png"},

@@ -7,10 +7,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/d/meshdo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/e/meshe"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/f/meshfl"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/f/meshfo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/g/meshgr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/j/meshj"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshle"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshlo"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/n/meshn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/o/mesho"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/q/meshq"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsc"
@@ -29,10 +31,12 @@ var (
 	MeshextrudeCommand   = cliassemble2.FromKit(meshe.MeshextrudeCommand)
 	MeshflattenCommand   = cliassemble2.FromKit(meshfl.MeshflattenCommand)
 	MeshflipCommand      = cliassemble2.FromKit(meshfl.MeshflipCommand)
+	MeshformulaCommand   = cliassemble2.FromKit(meshfo.MeshformulaCommand)
 	MeshgroundCommand    = cliassemble2.FromKit(meshgr.MeshgroundCommand)
 	MeshjitterCommand    = cliassemble2.FromKit(meshj.MeshjitterCommand)
 	MeshletsCommand      = cliassemble2.FromKit(meshle.MeshletsCommand)
 	MeshlodcheckCommand  = cliassemble2.FromKit(meshlo.MeshlodcheckCommand)
+	MeshnodesCommand     = cliassemble2.FromKit(meshn.MeshnodesCommand)
 	MeshoutlineCommand   = cliassemble2.FromKit(mesho.MeshoutlineCommand)
 	MeshquantizeCommand  = cliassemble2.FromKit(meshq.MeshquantizeCommand)
 	MeshsculptCommand    = cliassemble2.FromKit(meshsc.MeshsculptCommand)

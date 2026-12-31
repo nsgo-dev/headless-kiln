@@ -157,9 +157,11 @@ var nodeRuns = map[string][]nodeRun{
 	"meshextrude":   {{args: "CRATE"}, {args: "HERO"}},
 	"meshflatten":   {{args: "CRATE"}},
 	"meshflip":      {{args: "CRATE"}},
+	"meshformula":   {{args: "CRATE y=y+0.1*x"}, {args: "HERO y=y+0.1*x"}},
 	"meshground":    {{args: "CRATE"}},
 	"meshinflate":   {{args: "CRATE"}},
 	"meshjitter":    {{args: "CRATE"}},
+	"meshnodes":     {{args: "DIR/lift.geonodes.yaml CRATE"}, {args: "DIR/lift.geonodes.yaml HERO"}},
 	"meshoutline":   {{args: "CRATE"}, {args: "HERO"}},
 	"meshquantize":  {{args: "CRATE"}},
 	"meshsculpt":    {{args: "CRATE -stroke 0,1,0.5;0.2,1,0.5 -radius 0.3"}},
@@ -304,6 +306,7 @@ func editFixtures(t *testing.T) string {
 		t.Fatal(err)
 	}
 	write("front.png", front.Bytes())
+	write("lift.geonodes.yaml", []byte("inputs: {model: geometry}\nnodes:\n  lift: {type: Set Position, in: {Geometry: input.model, Offset: [0, 0, 0.1]}}\noutput: lift\n"))
 	write("solid.modifiers.yaml", []byte("modifiers:\n  - type: solidify\n    thickness: 0.02\n"))
 	for _, camera := range []bool{false, true} {
 		sub := ""

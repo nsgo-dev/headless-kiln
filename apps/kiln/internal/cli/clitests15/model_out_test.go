@@ -29,6 +29,7 @@ var modelTools = map[string][]string{
 	"meshextrude":   nil,
 	"meshflatten":   nil,
 	"meshflip":      nil,
+	"meshformula":   {"y = y + 0.1*h"},
 	"meshground":    nil,
 	"meshjitter":    nil,
 	"meshoutline":   nil,
