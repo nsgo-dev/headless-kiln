@@ -145,6 +145,7 @@ type SculptReport struct {
 	NormalMap        *scenesculpt.SculptNormalMap
 	AOMap            *scenesculpt.SculptAOMap
 	ORMMap           *scenesculpt.SculptORMMap
+	BakedTexels      *scenesculpt.SculptBakeTexels
 	Bones            []scenesculpt.SculptBoneInfo
 	MaxInfluences    int
 	Shapes           []scenesculpt.SculptShapeInfo
@@ -516,6 +517,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 		doc.AOMap = pbrRes.AO
 		doc.ORMMap = pbrRes.ORM
+		doc.BakedTexels = pbrRes.Texels
 		if pbrRes.ColorTexture != nil {
 			doc.ColorTexture = pbrRes.ColorTexture
 			doc.VertexColors = false

@@ -36,7 +36,7 @@ func (doc *SculptResult) setReport(r *authorbuild.SculptReport) {
 	doc.Shells, doc.MainSurface = r.Shells, r.MainSurface
 	doc.FeatureVertices, doc.Resolution, doc.Voxel = r.FeatureVertices, r.Resolution, r.Voxel
 	doc.Materials, doc.Paints, doc.VertexColors = r.Materials, r.Paints, r.VertexColors
-	doc.ColorTexture, doc.NormalMap, doc.AOMap, doc.ORMMap = r.ColorTexture, r.NormalMap, r.AOMap, r.ORMMap
+	doc.ColorTexture, doc.NormalMap, doc.AOMap, doc.ORMMap, doc.BakedTexels = r.ColorTexture, r.NormalMap, r.AOMap, r.ORMMap, r.BakedTexels
 	doc.Bones, doc.MaxInfluences = r.Bones, r.MaxInfluences
 	doc.Shapes, doc.Owners = r.Shapes, r.Owners
 	doc.SampledTriangles, doc.Triangles, doc.Vertices, doc.UVCharts = r.SampledTriangles, r.Triangles, r.Vertices, r.UVCharts

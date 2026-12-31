@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -125,7 +126,19 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		curvBuf = make([]float32, size*size)
 	}
 
+	// A surface is laid by the weights of the primitives, which the GPU does not give.
+	var blended *sceneclothedit2.SculptField
+	if needBlend && shader == nil {
+		blended = f
+	}
+	onGPU, err := at.BakeGPU(ctx, sceneclothedit2.SculptGPUSearch{Radius: aoRadius, AO: needAO, Curvature: opts.BakeORM || shader != nil}, blended)
+	if err != nil {
+		return res, err
+	}
+	var gpuTexels atomic.Int64
 	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
+		row := 0
+		defer func() { gpuTexels.Add(int64(row)) }()
 		var s scenepagoda.Sampler
 		var w []float64
 		if needBlend {
@@ -143,7 +156,17 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				return
 			}
 			o := y*size + x
-			t, ok := at.Texel(&s, x, y)
+			// What the field's GPU baked, all or part of the texel; the rest is baked here.
+			gs, gb := onGPU.At(o)
+			var t scenepagoda.BakeTexel
+			var ok bool
+			if gs != nil {
+				t, ok = at.Place(x, y)
+				t.Found, t.Hit = gs.Found, [3]float64{float64(gs.Hit[0]), float64(gs.Hit[1]), float64(gs.Hit[2])}
+				row++
+			} else {
+				t, ok = at.Texel(&s, x, y)
+			}
 			if !ok {
 				continue
 			}
@@ -151,7 +174,17 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 
 			ao := 1.0
 			var normal [3]float64
-			if needAO || normals != nil {
+			var curv float64
+			if gs != nil {
+				ao, curv = float64(gs.Occlusion), float64(gs.Curvature)
+				if normal = [3]float64{float64(gs.Normal[0]), float64(gs.Normal[1]), float64(gs.Normal[2])}; onGPU.Coarse(o) {
+					at.On(&s, tag)
+					normal = scenepagoda.BakeUnit(s.Shading(hit))
+				}
+				if normals != nil && shader == nil {
+					normals.Put(x, y, &t, normal)
+				}
+			} else if needAO || normals != nil {
 				sn := scenepagoda.BakeUnit(s.Shading(hit))
 				if needAO {
 					ao = evalSculptAO(&s, hit, sn, aoRadius)
@@ -161,9 +194,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				}
 				normal = sn
 			}
+			if gs == nil && (shader != nil || opts.BakeORM) {
+				curv = evalSculptCurvature(&s, hit, finest)
+			}
 
 			var rough, metal, aoDark, curvRough float64
-			if needBlend {
+			if gb != nil {
+				rough, metal, aoDark, curvRough = float64(gb.Rough), float64(gb.Metal), float64(gb.AODarken), float64(gb.CurvatureRough)
+			} else if needBlend {
 				sf := f.SurfaceField(tag)
 				brickSide := scenesculpt.SculptBrick * sf.InternalVoxel
 				cKey := [4]int64{
@@ -180,7 +218,6 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			}
 
 			if shader != nil {
-				curv := evalSculptCurvature(&s, hit, finest)
 				ground := w
 				if shader.Tinted(w) {
 					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
@@ -213,7 +250,6 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				}
 			}
 			if opts.BakeORM {
-				curv := evalSculptCurvature(&s, hit, finest)
 				curvBuf[o] = float32(curv)
 				rOut := scenesculpt.ClampF64(rough-curvRough*curv, 0, 1)
 				mOut := scenesculpt.ClampF64(metal, 0, 1)
@@ -228,7 +264,12 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			}
 
 			if opts.ModulateBaseColor {
-				c := f.BlendColorAt(w, sp[0], sp[1], sp[2])
+				var c [3]float64
+				if gb != nil {
+					c = [3]float64{float64(gb.Color[0]), float64(gb.Color[1]), float64(gb.Color[2])}
+				} else {
+					c = f.BlendColorAt(w, sp[0], sp[1], sp[2])
+				}
 				factor := scenesculpt.ClampF64(1.0-aoDark*(1.0-ao), 0, 1)
 				baseBuf[3*o] = float32(c[0] * factor)
 				baseBuf[3*o+1] = float32(c[1] * factor)
@@ -266,6 +307,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				minAO = v
 			}
 		}
+	}
+	if onGPU != nil {
+		n := int(gpuTexels.Load())
+		res.Texels = &scenesculpt.SculptBakeTexels{GPU: n, CPU: covered - n}
 	}
 	coverage := math.Round(float64(covered)/float64(size*size)*1e4) / 1e4
 	if covered == 0 {

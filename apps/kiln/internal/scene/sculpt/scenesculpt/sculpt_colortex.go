@@ -113,6 +113,23 @@ func AtlasTexelBary(size int, meshes []render3d.Mesh, tris []AtlasTri, own int32
 	return bw, t, true
 }
 
+// AtlasTiles lists the texels owner marks covered in tiles of 8 x 8, row by row in each, so that neighbours in the list are neighbours on the atlas: the order a GPU bakes them in, 64 at a time.
+func AtlasTiles(size int, owner []int32) []int32 {
+	var out []int32
+	for y0 := 0; y0 < size; y0 += 8 {
+		for x0 := 0; x0 < size; x0 += 8 {
+			for y := y0; y < min(y0+8, size); y++ {
+				for o := y*size + x0; o < y*size+min(x0+8, size); o++ {
+					if owner[o] != AtlasUncovered {
+						out = append(out, int32(o))
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // finishAtlas turns the linear colours lin of the texels owner marks covered into an opaque 8-bit sRGB image: the covered texels are grown by dilateAtlas, and the texels left take the mean colour of the covered ones. It also returns how many texels were covered. Every loop runs in a fixed order, so the image depends only on its inputs.
 func FinishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
 	return FinishAtlasDilated(size, lin, owner, ColorTextureDilation)
@@ -141,19 +158,21 @@ func FinishAtlasDilated(size int, lin []float32, owner []int32, passes int) (*im
 	cov := DilateAtlasN(size, lin, owner, passes)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	mr, mg, mb := LinearToSRGBByte(mean[0]), LinearToSRGBByte(mean[1]), LinearToSRGBByte(mean[2])
-	for o := range cov {
-		p := img.Pix[4*o : 4*o+4 : 4*o+4]
-		if cov[o] {
-			p[0], p[1], p[2] = LinearToSRGBByte(float64(lin[3*o])), LinearToSRGBByte(float64(lin[3*o+1])), LinearToSRGBByte(float64(lin[3*o+2]))
-		} else {
-			p[0], p[1], p[2] = mr, mg, mb
+	ParallelChunks(len(cov), func(lo, hi int) {
+		for o := lo; o < hi; o++ {
+			p := img.Pix[4*o : 4*o+4 : 4*o+4]
+			if cov[o] {
+				p[0], p[1], p[2] = LinearToSRGBByte(float64(lin[3*o])), LinearToSRGBByte(float64(lin[3*o+1])), LinearToSRGBByte(float64(lin[3*o+2]))
+			} else {
+				p[0], p[1], p[2] = mr, mg, mb
+			}
+			p[3] = 255
 		}
-		p[3] = 255
-	}
+	})
 	return img, covered
 }
 
-// dilateAtlas grows the texels owner marks covered by colorTextureDilation texels in lin, three values per texel, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and returns which texels hold a value after it. Each pass reads only the texels covered before it began, and every loop runs in a fixed order, so the result depends only on its inputs.
+// dilateAtlas grows the texels owner marks covered by colorTextureDilation texels in lin, three values per texel, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and returns which texels hold a value after it. Each pass reads only the texels covered before it began, its rows in parallel, and writes its own after them, so the result depends only on its inputs.
 func DilateAtlas(size int, lin []float32, owner []int32) []bool {
 	return DilateAtlasN(size, lin, owner, ColorTextureDilation)
 }
@@ -168,10 +187,10 @@ func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 		o       int
 		r, g, b float32
 	}
-	var fills []fill
+	rows := make([][]fill, size)
 	for range passes {
-		fills = fills[:0]
-		for y := range size {
+		Parallel(size, func(y int) {
+			fills := rows[y][:0]
 			for x := range size {
 				o := y*size + x
 				if cov[o] {
@@ -200,13 +219,17 @@ func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 					fills = append(fills, fill{o, float32(r / float64(n)), float32(g / float64(n)), float32(b / float64(n))})
 				}
 			}
+			rows[y] = fills
+		})
+		grown := false
+		for _, fills := range rows {
+			for _, f := range fills {
+				lin[3*f.o], lin[3*f.o+1], lin[3*f.o+2] = f.r, f.g, f.b
+				cov[f.o], grown = true, true
+			}
 		}
-		if len(fills) == 0 {
+		if !grown {
 			break
-		}
-		for _, f := range fills {
-			lin[3*f.o], lin[3*f.o+1], lin[3*f.o+2] = f.r, f.g, f.b
-			cov[f.o] = true
 		}
 	}
 	return cov

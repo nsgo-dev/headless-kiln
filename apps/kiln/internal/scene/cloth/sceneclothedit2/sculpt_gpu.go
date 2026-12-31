@@ -388,6 +388,8 @@ type SculptGPU struct {
 	sample sculptGPUEntry
 	place  sculptGPUEntry
 	points sculptGPUEntry
+	// surface and blend bake textures (sculpt_gpu_bake.go), compiled when a bake first needs them.
+	surface, blend sculptGPUEntry
 	// evals is how many field evaluations the next dispatch may take.
 	evals int
 }
@@ -433,21 +435,29 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 		name  string
 		entry *sculptGPUEntry
 	}{{"sample", &s.sample}, {"place", &s.place}, {"points", &s.points}} {
-		mod, err := gpu.CompileWGSL(sculptGPUWGSL)
-		if err != nil {
+		if e.entry.pipe, err = s.compile(sculptGPUWGSL, e.name); err != nil {
 			s.Close()
-			return nil, fmt.Errorf("sculpt %s: %w", e.name, err)
-		}
-		if e.entry.pipe, err = dev.CreateComputePipeline(nil, gpu.ComputePipelineDesc{
-			Label:   "kiln.sculpt." + e.name,
-			Compute: gpu.ShaderStage{Module: mod, EntryPoint: e.name},
-			Layouts: []*gpu.BindGroupLayout{s.layout},
-		}); err != nil {
-			s.Close()
-			return nil, fmt.Errorf("sculpt %s: %w", e.name, err)
+			return nil, err
 		}
 	}
 	return s, nil
+}
+
+// compile makes the pipeline of entry point name of the shader src.
+func (s *SculptGPU) compile(src, name string) (*gpu.ComputePipeline, error) {
+	mod, err := gpu.CompileWGSL(src)
+	if err != nil {
+		return nil, fmt.Errorf("sculpt %s: %w", name, err)
+	}
+	pipe, err := s.dev.CreateComputePipeline(nil, gpu.ComputePipelineDesc{
+		Label:   "kiln.sculpt." + name,
+		Compute: gpu.ShaderStage{Module: mod, EntryPoint: name},
+		Layouts: []*gpu.BindGroupLayout{s.layout},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sculpt %s: %w", name, err)
+	}
+	return pipe, nil
 }
 
 // Close releases the sampler; the hardware renderer stays open.
@@ -455,7 +465,7 @@ func (s *SculptGPU) Close() {
 	if s == nil {
 		return
 	}
-	for _, e := range []*sculptGPUEntry{&s.sample, &s.place, &s.points} {
+	for _, e := range []*sculptGPUEntry{&s.sample, &s.place, &s.points, &s.surface, &s.blend} {
 		if e.pipe != nil {
 			e.pipe.Close()
 		}
@@ -473,12 +483,12 @@ func (f *SculptField) SetGPU(s *SculptGPU) {
 	}
 }
 
-// sculptGPUField is a field packed for the GPU: its primitives' records, followed by those of its detail layers' regions; its tubes' sub-segments; and in recs its groups' records, then its details' and panels'. detail is the document's detail record, 0 for none, ok which primitives the GPU evaluates, and segBase and segCount each tube's first sub-segment and count.
+// sculptGPUField is a field packed for the GPU: its primitives' records, followed by those of its detail layers' regions; its tubes' sub-segments; and in recs its groups' records, then its details' and panels'. detail is the document's detail record, 0 for none, ok which primitives the GPU evaluates and shape which it would but for their op, a paint's, and segBase and segCount each tube's first sub-segment and count.
 type sculptGPUField struct {
 	prims, segs       []float32
 	recs              []uint32
 	detail            uint32
-	ok                []bool
+	ok, shape         []bool
 	segBase, segCount []uint32
 }
 
@@ -512,12 +522,8 @@ func sculptGPUPrim(cp *scenesculpt.CompiledPrim, kind, op float32, detail, panel
 	}
 }
 
-// packGPUField packs f, or reports false when no brick of it can go to the GPU.
+// packGPUField packs f for its grid, or reports false when no brick of it can go to the GPU.
 func packGPUField(f *SculptField) (*sculptGPUField, bool) {
-	if f.deform != nil {
-		return nil, false
-	}
-	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims)), recs: make([]uint32, 4*max(len(f.Groups), 1))}
 	var lo, hi [3]float64
 	for c, n := range [3]int{f.Nx, f.Ny, f.Nz} {
 		lo[c], hi[c] = f.GridCoord(c, 0), f.GridCoord(c, n)
@@ -525,6 +531,15 @@ func packGPUField(f *SculptField) (*sculptGPUField, bool) {
 			return nil, false
 		}
 	}
+	return packGPUFieldIn(f, lo, hi)
+}
+
+// packGPUFieldIn packs f to be read in the box from lo to hi, or reports false when the GPU evaluates none of it there.
+func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
+	if f.deform != nil {
+		return nil, false
+	}
+	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), shape: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims)), recs: make([]uint32, 4*max(len(f.Groups), 1))}
 	var regions []float32
 	region := func(cp *scenesculpt.CompiledPrim) uint32 {
 		regions = append(regions, sculptGPUPrim(cp, sculptGPUKinds[cp.Shape], 0, 0, 0, 1)...)
@@ -542,7 +557,12 @@ func packGPUField(f *SculptField) (*sculptGPUField, bool) {
 		g := &f.Groups[gi]
 		at, ok := detail(g.Detail, 0, 0)
 		groupOK[gi] = ok && g.Deform == nil
-		copy(p.recs[4*gi:], []uint32{math.Float32bits(sculptGPUOps[g.Op]), math.Float32bits(float32(g.K)), at})
+		// The band the group's colours join over, -1 for a group that takes no share of the colour.
+		band := float32(-1)
+		if g.Paints {
+			band = float32(g.Cb)
+		}
+		copy(p.recs[4*gi:], []uint32{math.Float32bits(sculptGPUOps[g.Op]), math.Float32bits(float32(g.K)), at, math.Float32bits(band)})
 	}
 	anyOK := false
 	for i := range f.Prims {
@@ -561,7 +581,8 @@ func packGPUField(f *SculptField) (*sculptGPUField, bool) {
 		}
 		op, opOK := sculptGPUOps[cp.Op]
 		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
-		p.ok[i] = ok && opOK && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.shape[i] = ok && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.ok[i] = p.shape[i] && opOK
 		p.prims = append(p.prims, sculptGPUPrim(cp, kind, op, at, panel, scale)...)
 		anyOK = anyOK || p.ok[i]
 	}
@@ -586,21 +607,28 @@ func (p *sculptGPUField) gpuKeep(f *SculptField, keep *scenesculpt.SculptKeep) b
 	return true
 }
 
-// sculptGPUKeeps packs keep lists into the shader's keep entries and the sub-segments they list.
+// sculptGPUKeeps packs keep lists into the shader's keep entries and the sub-segments they list, with the paints and which primitives take a share of the colour when color is set.
 type sculptGPUKeeps struct {
 	entries, ksegs []uint32
+	color          bool
 }
 
-// add packs keep, leaving out its paints, and returns its entries' offset and count.
+// add packs keep, leaving out its paints unless kp.color is set, and returns its entries' offset and count.
 func (kp *sculptGPUKeeps) add(f *SculptField, pf *sculptGPUField, keep *scenesculpt.SculptKeep) (uint32, uint32) {
 	off := len(kp.entries) / 4
 	for kn := range keep.Prims {
 		i := int(keep.Prims[kn])
 		cp := &f.Prims[i]
-		if cp.Op == "paint" {
-			continue
-		}
 		var flags uint32
+		if cp.Op == "paint" {
+			if !kp.color {
+				continue
+			}
+			flags |= sculptKeepPaint
+		}
+		if kp.color && cp.Paints {
+			flags |= sculptKeepPaints
+		}
 		if cp.Group >= 0 {
 			grp := &f.Groups[cp.Group]
 			if int32(i) == grp.Members[0] {
@@ -855,6 +883,25 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	if len(ksegs) == 0 {
 		ksegs = make([]uint32, 1)
 	}
+	in, err := s.inputs([][]byte{f32Bytes(pf.prims), f32Bytes(pf.segs), u32Bytes(pf.recs), u32Bytes(entries), u32Bytes(ksegs)})
+	defer closeBuffers(in)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.dispatch(e, sculptGPUParams(f, pf, n), in, u32Bytes(jobs), n)
+	if err != nil {
+		return nil, err
+	}
+	if took := time.Since(start); took > sculptGPULong {
+		s.evals = max(s.evals/2, 1)
+	} else if took < sculptGPUShort && 2*n*e.evals > s.evals {
+		s.evals = min(2*s.evals, sculptGPUMaxEvals)
+	}
+	return data, nil
+}
+
+// sculptGPUParams is the shader's Params for n jobs of f, packed in pf.
+func sculptGPUParams(f *SculptField, pf *sculptGPUField, n int) []byte {
 	params := make([]byte, sculptGPUParamsSize)
 	put := func(o int, v uint32) { binary.LittleEndian.PutUint32(params[o:], v) }
 	putF := func(o int, v float64) { put(o, math.Float32bits(float32(v))) }
@@ -880,49 +927,56 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	}
 	put(60, sculptGPUStride)
 	put(76, pf.detail)
+	return params
+}
 
+// inputs uploads the buffers that stay the same from one dispatch to the next: a packed field's three, the keep entries and the sub-segments. The caller closes what it returns, which on an error is what it made before it.
+func (s *SculptGPU) inputs(data [][]byte) ([]*gpu.Buffer, error) {
+	var bufs []*gpu.Buffer
+	for _, d := range data {
+		b, err := s.dev.CreateBuffer(nil, gpu.BufferDesc{Label: "kiln.sculpt.in", Data: d, Usage: gpu.UsageStorage})
+		if err != nil {
+			return bufs, fmt.Errorf("sculpt GPU: input: %w", err)
+		}
+		bufs = append(bufs, b)
+	}
+	return bufs, nil
+}
+
+func closeBuffers(bufs []*gpu.Buffer) {
+	for _, b := range bufs {
+		b.Close()
+	}
+}
+
+// dispatch runs e over the n jobs in jobs with the inputs in, and reads the results back.
+func (s *SculptGPU) dispatch(e *sculptGPUEntry, params []byte, in []*gpu.Buffer, jobs []byte, n int) ([]byte, error) {
 	var bufs []*gpu.Buffer
 	var group *gpu.BindGroup
 	defer func() {
 		if group != nil {
 			group.Close()
 		}
-		for _, b := range bufs {
-			b.Close()
-		}
+		closeBuffers(bufs)
 	}()
-	buffer := func(label string, data []byte, size uint64, usage gpu.BufferUsage) (*gpu.Buffer, error) {
-		desc := gpu.BufferDesc{Label: label, Usage: usage}
-		if data != nil {
-			desc.Data = data
-		} else {
-			desc.Size = size
-		}
+	outSize := uint64(4 * e.floats * n)
+	for _, desc := range []gpu.BufferDesc{
+		{Label: "kiln.sculpt.params", Data: params, Usage: gpu.UsageUniform},
+		{Label: "kiln.sculpt.jobs", Data: jobs, Usage: gpu.UsageStorage},
+		{Label: "kiln.sculpt.out", Size: outSize, Usage: gpu.UsageStorage | gpu.UsageCopySrc},
+	} {
 		b, err := s.dev.CreateBuffer(nil, desc)
 		if err != nil {
-			return nil, fmt.Errorf("sculpt GPU: %s: %w", label, err)
+			return nil, fmt.Errorf("sculpt GPU: %s: %w", desc.Label, err)
 		}
 		bufs = append(bufs, b)
-		return b, nil
 	}
+	out := bufs[2]
 	var gentries []gpu.BindGroupEntry
-	for k, in := range [][]byte{params, f32Bytes(pf.prims), f32Bytes(pf.segs), u32Bytes(pf.recs), u32Bytes(jobs), u32Bytes(entries), u32Bytes(ksegs)} {
-		usage := gpu.UsageStorage
-		if k == 0 {
-			usage = gpu.UsageUniform
-		}
-		b, err := buffer("kiln.sculpt.in", in, 0, usage)
-		if err != nil {
-			return nil, err
-		}
+	for k, b := range []*gpu.Buffer{bufs[0], in[0], in[1], in[2], bufs[1], in[3], in[4], out} {
 		gentries = append(gentries, gpu.BindGroupEntry{Binding: uint32(k), Buffer: b})
 	}
-	outSize := uint64(4 * e.floats * n)
-	out, err := buffer("kiln.sculpt.out", nil, outSize, gpu.UsageStorage|gpu.UsageCopySrc)
-	if err != nil {
-		return nil, err
-	}
-	gentries = append(gentries, gpu.BindGroupEntry{Binding: 7, Buffer: out})
+	var err error
 	if group, err = s.dev.CreateBindGroup(nil, s.layout, gentries); err != nil {
 		return nil, fmt.Errorf("sculpt GPU: bind group: %w", err)
 	}
@@ -951,11 +1005,6 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	}
 	if uint64(len(data)) != outSize {
 		return nil, fmt.Errorf("sculpt GPU: read back %d bytes, want %d", len(data), outSize)
-	}
-	if took := time.Since(start); took > sculptGPULong {
-		s.evals = max(s.evals/2, 1)
-	} else if took < sculptGPUShort && 2*n*e.evals > s.evals {
-		s.evals = min(2*s.evals, sculptGPUMaxEvals)
 	}
 	return data, nil
 }
