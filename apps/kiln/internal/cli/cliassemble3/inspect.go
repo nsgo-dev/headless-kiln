@@ -486,7 +486,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&limits.MaxVRAMMB, "max-vram-mb", 0, "fail if a model's geometry and mipmapped RGBA8 textures take more than `MiB` of GPU memory (overrides -budget)")
 	fs.IntVar(&limits.MaxInfluences, "max-influences", 0, "fail if a vertex of a model's skin has more than `N` bone influences (overrides -budget)")
 	var fix checkFix
-	fs.BoolVar(&fix.on, "fix", false, "with -budget, repair what a model's game-readiness checks can (bake unapplied transforms, merge duplicate materials and, over the draw-call budget, compatible rigid parts, limit and normalize skin weights, project missing UV0), write the model to -o and check it")
+	fs.BoolVar(&fix.on, "fix", false, "with -budget, repair what a model's game-readiness checks can (bake unapplied transforms, merge duplicate materials and, over the draw-call budget, compatible rigid parts, limit and normalize skin weights, project missing UV0, lift surfaces off those of another material they share a plane with), write the model to -o and check it")
 	fs.StringVar(&fix.out, "o", "", "with -fix, the `file` (.glb) the repaired model is written to")
 	fs.BoolVar(&limits.PBRRanges, "pbr-ranges", false, "warn on materials whose mean base colour is outside the PBR albedo range (sRGB 30 to 240) or whose metalness is mostly neither 0 nor 1")
 	var animContacts bool

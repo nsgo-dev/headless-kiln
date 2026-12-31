@@ -267,7 +267,17 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 		doc.Diagnostics = append(doc.Diagnostics, lm.Findings(path, m.Sc, false)...)
 		cds, cr := clicore.ColliderFindings(path, m.Sc, colliderTol)
 		doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
-		doc.Diagnostics = append(doc.Diagnostics, authorglb.CoplanarFindings(path, m.Sc, authorglb.SpatialLocator(m.Loc))...)
+		drawn := m.Sc
+		if doc.Fix != nil && doc.Fix.separated {
+			fixed, _, err := clispatial.LoadModelBuild(doc.Fix.File, clicore.ModelVars{})
+			if err != nil {
+				return err
+			}
+			if fixed != nil {
+				drawn = fixed.Sc
+			}
+		}
+		doc.Diagnostics = append(doc.Diagnostics, authorglb.CoplanarFindings(path, drawn, authorglb.SpatialLocator(m.Loc))...)
 	}
 	pen.Add(&doc)
 	diag.Sort(doc.Diagnostics)

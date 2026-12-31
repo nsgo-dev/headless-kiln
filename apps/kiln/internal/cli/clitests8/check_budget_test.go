@@ -19,8 +19,13 @@ import (
 )
 
 // writeUnreadyGLB writes two boxes with no UVs and two identical materials, one box mirrored and scaled: a model the game-readiness checks of kiln check -budget fail and -fix repairs.
-
 func writeUnreadyGLB(t *testing.T, path string) {
+	t.Helper()
+	writeTwoBoxes(t, path, func(*scene3d.Node, *scenemodel.Material) {})
+}
+
+// writeTwoBoxes writes the boxes of writeUnreadyGLB after change has moved the second one or painted it.
+func writeTwoBoxes(t *testing.T, path string, change func(node *scene3d.Node, mat *scenemodel.Material)) {
 	t.Helper()
 	positions := []math3d.Vec3{
 		{X: -0.5, Y: 0, Z: 0.5},
@@ -66,6 +71,7 @@ func writeUnreadyGLB(t *testing.T, path string) {
 	}
 	mat2 := mat1
 	mat2.Name = "Paint_B"
+	change(n2, &mat2)
 
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -135,6 +141,40 @@ func TestCheckBudgetGameReadyAndFix(t *testing.T) {
 	// The repaired .glb holds through a round trip.
 	if code, stdout, stderr := clitest1.RunCapture(t, "check", out, "-budget", "mobile"); code != clicore.ExitOK || !strings.Contains(stdout, "budget mobile: score ") {
 		t.Fatalf("check of the repaired model: exit %d; stdout=%s stderr=%s", code, stdout, stderr)
+	}
+}
+
+// TestCheckFixSeparates holds that -fix lifts a surface off the one of another material it shares a plane with, and that the repaired model no longer z-fights.
+func TestCheckFixSeparates(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+	writeTwoBoxes(t, in, func(node *scene3d.Node, mat *scenemodel.Material) {
+		node.SetPosition(math3d.Vec3{X: .5, Y: 1.5})
+		node.SetScale(math3d.Vec3{X: .5, Y: .5, Z: .5})
+		mat.BaseColor.X = 1
+	})
+	overlaps := func(args ...string) (n int, res cliassemble3.CheckResult) {
+		_, stdout, stderr := clitest1.RunCapture(t, append([]string{"check", "-budget", "mobile", "-json"}, args...)...)
+		if stdout == "" {
+			t.Fatal(stderr)
+		}
+		clitest1.DecodeOne(t, stdout, &res)
+		for _, c := range checkCodes(res.Diagnostics) {
+			if c == diag.CodeCoplanarOverlap {
+				n++
+			}
+		}
+		return n, res
+	}
+	if n, _ := overlaps(in); n != 1 {
+		t.Fatalf("%d overlaps before the repair, want 1", n)
+	}
+	n, res := overlaps(in, "-fix", "-o", out)
+	if n != 0 || res.Fix == nil || !slices.ContainsFunc(res.Fix.AppliedFixes, func(f string) bool { return strings.HasPrefix(f, "lifted ") }) {
+		t.Errorf("%d overlaps after the repair, fix %+v", n, res.Fix)
+	}
+	if n, _ := overlaps(out); n != 0 {
+		t.Errorf("%d overlaps in the repaired file", n)
 	}
 }
 

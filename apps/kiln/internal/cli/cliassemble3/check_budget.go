@@ -35,6 +35,8 @@ type CheckFixResult struct {
 	// FixedChecks are the game-readiness and budget checks the repairs improved, by scenepreflight check id.
 	FixedChecks  []string `json:"fixedChecks,omitempty"`
 	AppliedFixes []string `json:"appliedFixes,omitempty"`
+	// separated is whether surfaces moved in the file that the scene it was written from still has in one plane.
+	separated bool
 }
 
 // Validate rejects -o without -fix and -fix without a -budget preset, a model and a .glb -o.
@@ -85,13 +87,21 @@ func (f checkFix) apply(sc *sceneclothedit1.Scene, profile string) (*CheckFixRes
 	if err != nil {
 		return nil, nil, scenefbx.Rig{}, fmt.Errorf("check -fix: export: %w", err)
 	}
+	glb, lifted, err := authorglb.SeparateCoplanar(glb)
+	if err != nil {
+		return nil, nil, scenefbx.Rig{}, fmt.Errorf("check -fix: %w", err)
+	}
+	applied := rep.AppliedFixes
+	if lifted > 0 {
+		applied = append(applied, fmt.Sprintf("lifted %d surfaces off those they shared a plane with", lifted))
+	}
 	if err := os.MkdirAll(filepath.Dir(f.out), 0o755); err != nil {
 		return nil, nil, scenefbx.Rig{}, err
 	}
 	if err := mediaexr.WriteFile(f.out, glb); err != nil {
 		return nil, nil, scenefbx.Rig{}, err
 	}
-	return &CheckFixResult{File: f.out, Bytes: len(glb), ScoreBefore: rep.Before.Score, FixedChecks: rep.FixedChecks, AppliedFixes: rep.AppliedFixes}, glb, lost, nil
+	return &CheckFixResult{File: f.out, Bytes: len(glb), ScoreBefore: rep.Before.Score, FixedChecks: rep.FixedChecks, AppliedFixes: applied, separated: lifted > 0}, glb, lost, nil
 }
 
 // modelBudget holds the model at path, measured on sc, to budget: its budget and game-readiness findings, the limits of its .glb (glb, or the file or sc exported when nil) and the score of budget's preset.
