@@ -64,6 +64,8 @@ kiln lodgen small.glb -ratios 1,0.5,0.25 -o lods.glb       # -out-dir lods for o
 
 Do this instead of `meshdecimate`, which misses the target on models with many UV seams. A face is kept finer with `-protect character` (stands along Y) or `-protect 0,1.5,0.1,0.2` (x,y,z,radius). Triangles that keep a good silhouette: prop 1,000 to 5,000, character 10,000 to 30,000, hero 60,000 and up.
 
+Levels of a model of many parts, such as a hydrant or a machine, lose whole sides and rings, never single bolts. Check them: `kiln lodgen small.glb -ratios 1,0.5,0.25 -out-dir lods && kiln meshlodcheck lods/*.glb` fails a level that lost a part, folded or tore, and says which.
+
 A static prop ready for an engine, with LODs, colliders and icon: `kiln lodpack prop.glb -o pack`.
 
 ## 4. Budgets, draw calls, file size

@@ -38,6 +38,8 @@ type MeshLODCheckOptions struct {
 	RequireSameMaterials bool
 	// Samples is the deterministic surface sample count per LOD in [16, 8192].
 	Samples int
+	// Look fails a LOD that does not look like LOD0 from the distance its triangles are for: small parts gone, folded faces, corners pulled out of the surface, holes, or an outline or shading too far off.
+	Look bool
 }
 
 // DefaultMeshLODCheckOptions returns the default LOD chain validation options.
@@ -45,6 +47,7 @@ func DefaultMeshLODCheckOptions() MeshLODCheckOptions {
 	return MeshLODCheckOptions{
 		RequireMonotonic: true,
 		Samples:          mlckDefaultSamples,
+		Look:             true,
 	}
 }
 
@@ -62,6 +65,8 @@ type MeshLODCheckLevel struct {
 	BoundsDrift        float64 `json:"boundsDrift"`
 	MaxErrorPct        float64 `json:"maxErrorPct"`
 	RMSErrorPct        float64 `json:"rmsErrorPct"`
+	// Look is how the level differs from LOD0 to the eye, nil for LOD0, for a level of cards whose texture holds the picture, and where the look is not checked.
+	Look *MeshLODLook `json:"look,omitempty"`
 }
 
 // MeshLODCheckReport summarizes the validation results across an ordered LOD chain.
@@ -89,6 +94,7 @@ type mlckMeshData struct {
 	bmin      [3]float64
 	bmax      [3]float64
 	tris      []mlckTri
+	built     *scenemodel.Built
 }
 
 type mlckGLTFDoc struct {
@@ -141,7 +147,18 @@ func CheckMeshLODs(lodPaths []string, opts MeshLODCheckOptions) (MeshLODCheckRep
 	}
 
 	lod0Grid := mlckNewTriGrid(lod0.tris, lod0.bmin, lod0.bmax)
-	lod0Samples := mlckSampleMesh(lod0.tris, opts.Samples)
+
+	var look *lookReference
+	if opts.Look && lod0Diag > 0 && len(lod0.tris) > 0 {
+		look = newLookReference(newLookMesh(lod0.built))
+		look.painted = lookPainted(lod0.built)
+	}
+	// What no picture shows, such as the washers under bolt heads, is no loss where a level leaves it out.
+	seen := lod0.tris
+	if look != nil {
+		seen = look.shown()
+	}
+	lod0Samples := mlckSampleMesh(seen, opts.Samples)
 
 	levels := make([]MeshLODCheckLevel, len(meshes))
 	var violations []string
@@ -228,6 +245,13 @@ func CheckMeshLODs(lodPaths []string, opts MeshLODCheckOptions) (MeshLODCheckRep
 				i, lv.Path, lv.Materials, lod0.materials,
 			))
 		}
+		if look != nil && len(m.tris) > 0 && lv.Triangles <= lod0.triangles && (look.painted || !lookPainted(m.built)) {
+			l := look.compare(newLookMesh(m.built), lv.TriangleRatio)
+			levels[i].Look = &l
+			for _, v := range l.violations(lv.TriangleRatio) {
+				violations = append(violations, fmt.Sprintf("LOD%d (%s) %s", i, lv.Path, v))
+			}
+		}
 	}
 
 	return MeshLODCheckReport{
@@ -263,6 +287,7 @@ func mlckLoadGLB(inPath string) (mlckMeshData, error) {
 	}
 
 	md := mlckExtractMeshData(inPath, int64(len(raw)), sc.Built)
+	md.built = sc.Built
 	if matCount, ok := mlckParseGLBMaterialCount(raw); ok {
 		md.materials = matCount
 	}

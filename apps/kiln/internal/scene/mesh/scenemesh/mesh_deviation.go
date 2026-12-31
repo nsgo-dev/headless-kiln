@@ -27,6 +27,8 @@ const deviationSamples = 2_000_000
 // RestSurface is a capture of b's visible triangles at rest in world space, to measure how a later change of b moved them.
 type RestSurface struct {
 	Tris [][3][3]float64 `json:"-" yaml:"-" xml:"-"`
+	// Seen are the triangles a change is measured from; empty means all of Tris. Those left out lie hidden inside the model, where leaving them out moves nothing anyone sees.
+	Seen [][3][3]float64 `json:"-" yaml:"-" xml:"-"`
 	bvh  *scenecore7.SurfaceBVH
 	diag float64
 }
@@ -54,16 +56,20 @@ func (s *RestSurface) Triangles() int { return len(s.Tris) }
 
 // Deviation measures b against the capture, after mapping the capture through to, the similarity the modifiers applied since (MeshProcessReport.Transform), so a centred or rescaled model is measured in its new place. It is zero when either surface is empty.
 func (s *RestSurface) Deviation(b *scenemodel.Built, to math3d.Mat4) Deviation {
-	src := s.Tris
+	src, seen := s.Tris, s.Seen
 	scale := 1.0
 	if to != math3d.Mat4Identity() {
-		src = make([][3][3]float64, len(s.Tris))
-		for i, t := range s.Tris {
-			for k, p := range t {
-				q := to.TransformPoint(math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
-				src[i][k] = [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+		move := func(tris [][3][3]float64) [][3][3]float64 {
+			out := make([][3][3]float64, len(tris))
+			for i, t := range tris {
+				for k, p := range t {
+					q := to.TransformPoint(math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
+					out[i][k] = [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+				}
 			}
+			return out
 		}
+		src, seen = move(src), move(seen)
 		scale = float64(to.Mat3().MulVec3(math3d.Vec3{X: 1}).Len())
 	}
 	dst := RestWorldTriangles(b)
@@ -92,7 +98,10 @@ func (s *RestSurface) Deviation(b *scenemodel.Built, to math3d.Mat4) Deviation {
 		}
 	}
 	measure(dst, srcBVH, true)
-	measure(src, dstBVH, false)
+	if len(seen) == 0 {
+		seen = src
+	}
+	measure(seen, dstBVH, false)
 	dev := Deviation{Max: worst, Mean: sum / float64(n)}
 	if diag := s.diag * scale; diag > 0 {
 		dev.MaxPercent = 100 * worst / diag

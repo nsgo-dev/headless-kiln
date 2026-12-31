@@ -19,10 +19,19 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+// PartMesh is new geometry for a part, with its vertex colours and joint influences.
+type PartMesh struct {
+	Mesh         render3d.Mesh
+	VertexColors []math3d.Vec4
+	Skin         *scenemodel.PartSkin
+}
+
 // TriangleShare shares the triangles a decimation keeps among the parts of a model (scenemeshops.ShareByError).
 type TriangleShare struct {
 	// Targets returns the triangles each part of b, decimated as opts has it, keeps when they keep budget together, or nil for one ratio of every part.
 	Targets func(ctx context.Context, b *scenemodel.Built, opts MeshProcessOptions, budget int) (map[*scenemodel.Part]int, error)
+	// Redraw, when not nil, returns the new geometry of the parts of b that keep budget triangles together, decimated shell by shell, or nil for a model that is decimated part by part.
+	Redraw func(ctx context.Context, b *scenemodel.Built, opts MeshProcessOptions, budget int) (map[*scenemodel.Part]PartMesh, *scenelod.ShellReport, error)
 	// Whole are the drawables that keep every triangle, on top of the budget.
 	Whole map[*scenemodel.Drawable]bool
 }
@@ -40,6 +49,11 @@ type MeshProcessOptions struct {
 	WholeModel bool
 	// PartTargets, when not nil, gives each part the triangles it keeps, in place of DecimateRatio and TargetTriangles; a part it leaves out, or gives as many triangles as it has, stays as it is.
 	PartTargets map[*scenemodel.Part]int
+	// PartMeshes, when not nil, is the geometry a decimation to PartMeshTarget triangles already made of the parts it changes.
+	PartMeshes     map[*scenemodel.Part]PartMesh
+	PartMeshTarget int
+	// KeepHidden keeps the shells nothing outside the model sees, which a decimation that shares by error leaves out.
+	KeepHidden bool
 	// Share, when not nil, shares the triangles DecimateRatio or, with WholeModel, TargetTriangles keeps of the model among its parts, in place of one ratio for every part, unless one ratio turns out clearly closer to the source. Only ApplyMeshModifiersProtected reads it, and JoinParts goes before it.
 	Share    *TriangleShare
 	MaxError float32 // optional QEM error bound
@@ -122,6 +136,8 @@ type DecimationReport struct {
 	Triangles       int `json:"triangles"`
 	// RatioReached is Triangles over SourceTriangles.
 	RatioReached float64 `json:"ratioReached"`
+	// Shells counts the shells left out, when any were.
+	Shells *scenelod.ShellReport `json:"shells,omitempty"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences and morph targets, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).

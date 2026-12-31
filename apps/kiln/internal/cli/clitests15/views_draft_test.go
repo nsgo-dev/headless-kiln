@@ -156,8 +156,10 @@ func TestViewsReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	if cfg, err := png.DecodeConfig(f); err != nil || cfg.Width != 3*120+2*2 || cfg.Height != 3*120+2*2 {
+	cfg, err := png.DecodeConfig(f)
+	// Windows cannot replace a file that is still open, and the next call writes v.png again.
+	f.Close()
+	if err != nil || cfg.Width != 3*120+2*2 || cfg.Height != 3*120+2*2 {
 		t.Errorf("sheet is %dx%d (%v), want three rows of three", cfg.Width, cfg.Height, err)
 	}
 	_, stdout, _ := clitest1.RunCapture(t, "views", "pair.sculpt.yaml", "-draft", "-ref", "pair.reference.yaml", "-size", "120", "-o", "v.png")

@@ -103,6 +103,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		prefix     string
 		minTris    int
 		borders    bool
+		keepHidden bool
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -112,6 +113,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
 	fs.IntVar(&minTris, "min-tris", 0, "fewest `triangles` a decimated level keeps (0 sets no floor)")
 	fs.BoolVar(&borders, "pin-boundaries", false, "lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels")
+	fs.BoolVar(&keepHidden, "keep-hidden", false, "keep the separate shells nothing outside the model sees, such as washers under bolt heads, which the coarser levels leave out; a scene whose camera goes inside may need them")
 	fs.StringVar(&prefix, "prefix", "", "file name `prefix` of the -out-dir level files, <prefix>_LOD<n>.glb (default the input's stem)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
@@ -326,6 +328,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			CacheSize:           cacheSize,
 			PixelErrorTolerance: pixelError,
 			MinTriangles:        minTris,
+			KeepHidden:          keepHidden,
 		}
 		if borders {
 			lodOpts.Simplify = func(m render3d.Mesh, o render3d.SimplifyOptions) (render3d.Mesh, error) {
@@ -515,8 +518,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if climesh.MissedTarget(lv.Triangles, lv.TargetTriangles) {
 					reached = fmt.Sprintf(", reached %.2f", lv.RatioReached)
 				}
-				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f%s): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s\n",
-					lv.Level, lv.Ratio, reached, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv))
+				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f%s): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s%s\n",
+					lv.Level, lv.Ratio, reached, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv), climesh.ShellText(lv.Shells))
 			}
 			if r := doc.VertexAO; r != nil {
 				how := "written as a VEC4 attribute, COLOR_0 kept"

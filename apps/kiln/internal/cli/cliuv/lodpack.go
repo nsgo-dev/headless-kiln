@@ -168,6 +168,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		fillHoles   bool
 		iconSize    int
 		skipIcon    bool
+		keepHidden  bool
 		budgetStr   string
 		asJSON      bool
 	)
@@ -181,6 +182,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&repair, "repair", true, "run mesh hygiene (vertex welding, degenerate/duplicate removal, outward normals and face-weighted normals) before LOD generation")
 	fs.BoolVar(&fillHoles, "fill-holes", false, "let -repair also cap open boundary edge loops, which adds triangles to every level; the borders between materials are no holes")
 	fs.IntVar(&iconSize, "icon-size", clicore.IconDefaultSize, fmt.Sprintf("square icon width and height in `pixels` for icon.png (%d-%d)", clicore.IconMinSize, clicore.IconMaxSize))
+	fs.BoolVar(&keepHidden, "keep-hidden", false, "keep the separate shells nothing outside the model sees, such as washers under bolt heads, which the coarser levels leave out; a scene whose camera goes inside may need them")
 	fs.BoolVar(&skipIcon, "skip-icon", false, "omit rendering icon.png")
 	fs.StringVar(&budgetStr, "budget", string(lodpackDefaultBudget), "platform budget `preset` LOD0 is held to, the triangles, vertices and materials of kiln check -budget: "+scenepreflight.PlatformProfileNames())
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -327,6 +329,7 @@ func defineLODPack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		// Stage 2: Build and export calibrated multi-LOD chain.
 		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
 			Ratios:              ratios,
+			KeepHidden:          keepHidden,
 			CacheSize:           scenemesh.DefaultOptimizeCacheSize,
 			PixelErrorTolerance: scenelod.DefaultLODPixelError,
 		})

@@ -1496,6 +1496,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize; when not given and that level switches in at 0.02 or less, half of its screenSize |
 | `-far-size pixels` | `512` | -far-lod card atlas width in pixels (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-hidden` |  | keep the separate shells nothing outside the model sees, such as washers under bolt heads, which the coarser levels leave out; a scene whose camera goes inside may need them |
 | `-material-lod spec` |  | material LOD spec level\[:size\],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-4096), else half the previous level's, 1024 for the first |
 | `-max-error bound` |  | optional QEM simplification error bound (0 disables) |
 | `-min-tris triangles` |  | fewest triangles a decimated level keeps (0 sets no floor) |
@@ -4377,6 +4378,7 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-fill-holes` |  | let -repair also cap open boundary edge loops, which adds triangles to every level; the borders between materials are no holes |
 | `-icon-size pixels` | `256` | square icon width and height in pixels for icon.png (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-hidden` |  | keep the separate shells nothing outside the model sees, such as washers under bolt heads, which the coarser levels leave out; a scene whose camera goes inside may need them |
 | `-lods N` | `3` | number of LOD levels N to generate (1-8); ignored when -ratios is set |
 | `-max-hulls N` | `4` | maximum number of compound physics colliders N (1-64) |
 | `-name name` |  | logical asset name recorded in asset.json and collider node prefixes (default input file stem) |

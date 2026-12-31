@@ -98,6 +98,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		minIsland          float64
 		reportPath         string
 		freeSeams          bool
+		keepHidden         bool
 		keepSeams          bool
 		lodLayout          string
 		textures           climesh.TextureFlags
@@ -165,6 +166,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&protectStr, "protect", "", climesh.ProtectUsage)
 	fs.StringVar(&lodLayout, "lod-layout", climesh.LodLayoutAuto, climesh.LodLayoutUsage)
 	fs.BoolVar(&keepSeams, "keep-seams", false, "with a .glb -lods chain, keep every level's UV seams even when they hold a level well past its target; without it, such a level is decimated across them as -free-seams does, and the level's freeSeams in the JSON says so")
+	fs.BoolVar(&keepHidden, "keep-hidden", false, "keep the separate shells nothing outside the model sees, such as washers under bolt heads, which -decimate, -target-tris and the coarser -lods leave out; a scene whose camera goes inside may need them")
 	fs.BoolVar(&freeSeams, "free-seams", false, "decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface")
 	fs.StringVar(&cleanupStr, "cleanup", "", climesh.CleanupUsage)
 	visibleFrom := climesh.DefineVisibleFrom(fs, "the triangles")
@@ -381,6 +383,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if keepSeams && (len(lodTargets) == 0 || format != "glb" || freeSeams) {
 			return clicore.Usagef("-keep-seams needs -lods and a .glb output, and excludes -free-seams")
+		}
+		if keepHidden && !decimating {
+			return clicore.Usagef("-keep-hidden needs -decimate, -target-tris or -lods")
 		}
 		if freeSeams && toon {
 			// -toon decimates the parts it splits as one surface (scene.MeshProcessOptions.JoinParts), a path -free-seams does not reach.
@@ -883,7 +888,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !sceneexportglb.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, keepHidden, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !sceneexportglb.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scenemesh.SnapshotDrawableMeshes(sc.Built)
 			// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
@@ -893,12 +898,14 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			for i, ratio := range lodRatios {
 				restoreBase()
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
+				var shells *scenelod.ShellReport
 				if ratio < 1.0 {
 					lrep, lerr := scenemeshops.ApplyMeshModifiersProtected(context.Background(), sc.Built, scenemesh.MeshProcessOptions{
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
 						FreeSeams:     freeSeams,
 						JoinParts:     toon,
+						KeepHidden:    keepHidden,
 						Share:         share,
 					}, protect)
 					if lerr != nil {
@@ -906,6 +913,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 							return ferr
 						}
 						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, lerr)
+					}
+					if lrep.Decimation != nil {
+						shells = lrep.Decimation.Shells
 					}
 					dt, dv := climesh.RestoreFaceDecals(sc.Built, decals)
 					tris, verts = lrep.AfterTriangles+dt, lrep.AfterVertices+dv
@@ -934,6 +944,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 					Sidecars:      sidecars,
 					Triangles:     tris,
 					KeptTriangles: decalTris,
+					Shells:        shells,
 					Vertices:      verts,
 					Bytes:         len(outBytes),
 				}
@@ -968,6 +979,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			WholeModel:      true,
 			MaxError:        float32(maxError),
 			FreeSeams:       freeSeams,
+			KeepHidden:      keepHidden,
 			JoinParts:       toon,
 			Share:           scenemeshops.ShareByError(nil),
 			Organic:         orgOpts,

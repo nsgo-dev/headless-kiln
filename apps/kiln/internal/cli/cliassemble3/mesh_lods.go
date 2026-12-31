@@ -15,8 +15,8 @@ import (
 )
 
 // writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc, with the levels its parts carry, for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and layout is -lod-layout (see layoutLODChain).
-func writeMeshLODChain(a *cliassemble2.App, doc *climesh.MeshResult, sc *sceneclothedit1.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams bool, layout string, protect []scenemesh.ProtectRegion, joinParts bool, base scenemesh.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *climesh.LodMeasure, asJSON bool) error {
-	coarse, stats, restoreBase, err := climesh.DecimateLODLevels(sc.Built, ratios, shapeLevels, maxError, freeSeams, !keepSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
+func writeMeshLODChain(a *cliassemble2.App, doc *climesh.MeshResult, sc *sceneclothedit1.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams, keepHidden bool, layout string, protect []scenemesh.ProtectRegion, joinParts bool, base scenemesh.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *climesh.LodMeasure, asJSON bool) error {
+	coarse, stats, restoreBase, err := climesh.DecimateLODLevels(sc.Built, ratios, shapeLevels, maxError, freeSeams, !keepSeams, protect, joinParts, keepHidden, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
 	if err != nil {
 		if done, ferr := refuse(err); done {

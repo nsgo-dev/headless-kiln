@@ -122,7 +122,7 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 	}
 	finest := decals.Parts[0]
 	baseTris, baseVerts := climesh.CountLODParts(scenelod.CaptureLODParts(b))
-	coarse, stats, restore, err := climesh.DecimateLODLevels(b, []float64{1, 0.3, 0.15}, 1, 0, false, true, nil, false, baseTris, baseVerts, nil)
+	coarse, stats, restore, err := climesh.DecimateLODLevels(b, []float64{1, 0.3, 0.15}, 1, 0, false, true, nil, false, false, baseTris, baseVerts, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
