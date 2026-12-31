@@ -264,7 +264,10 @@ func topicFlags(c *Command, fs *flag.FlagSet, topics []string) []*flag.Flag {
 		}
 		if f := fs.Lookup(topic); f != nil {
 			add(f)
-			continue
+			// kiln clip graph has the flag -graph too, and more flags for that operation.
+			if !takesOperation(fs, topic) {
+				continue
+			}
 		}
 		before := len(out)
 		if c.Guide != nil {
@@ -299,10 +302,14 @@ type operationUse struct {
 	text  string
 }
 
-// operations returns the parts of a flag's usage that start with the operations they are for, as those of kiln clip's -cycles do: "walk, run: N cycles of two steps; quadruped: N gait cycles". It is nil for a flag of every operation, and for those of a command without operations.
+// operations returns the parts of a flag's usage that start with the operations they are for, as those of kiln clip's -cycles do: "walk, run: N cycles of two steps; quadruped: N gait cycles". It is nil for a flag of every operation, whose first part names none, and for those of a command without operations.
 func operations(usage string) []operationUse {
 	var out []operationUse
+	clauses := 0
 	for clause := range strings.SplitSeq(usage, "; ") {
+		if clauses++; clauses == 2 && out == nil {
+			return nil
+		}
 		before, text, ok := strings.Cut(clause, ": ")
 		if !ok {
 			continue

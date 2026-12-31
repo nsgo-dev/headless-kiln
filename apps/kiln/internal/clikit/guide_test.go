@@ -106,6 +106,7 @@ func TestOperations(t *testing.T) {
 		{"walk, run: `N` cycles of two steps (default 1); quadruped: N gait cycles", "run", "`N` cycles of two steps (default 1)"},
 		{"join -match position: farthest a vertex may lie; compress: most it may move", "join", "farthest a vertex may lie"},
 		{"bone map: auto, or a file", "map", ""},
+		{"bone map: auto, or a `file` (quadruped: its roles; creature: the profile written)", "creature", ""},
 		{"renderer `backend`: raster or pathtrace", "renderer", ""},
 		{"output file", "output", ""},
 	} {

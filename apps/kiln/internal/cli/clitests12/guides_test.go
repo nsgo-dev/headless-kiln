@@ -190,9 +190,9 @@ func TestSpecBrief(t *testing.T) {
 		{[]string{"sculpt", "detail"}, "Detail: "},
 		{[]string{"cad", "bevel"}, " bevel: edges:"},
 		{[]string{"cad", "rotDeg"}, "rotDeg:v3"},
-		// A key of an object is told from a section of its name: an object's camera is no 2D Camera and its material no AcousticMaterial.
+		// A key of an object is told from a section of its name: an object's camera is no 2D Camera, and a material is no AcousticMaterial.
 		{[]string{"scene", "camera"}, "Object has camera:Camera3D\nCamera3D: "},
-		{[]string{"scene", "material"}, "Object has material:s\n"},
+		{[]string{"scene", "material"}, "Object, ObjectOverride have material:s\n"},
 		{[]string{"scene", "tint"}, ", Object, ObjectOverride have tint:s\n"},
 	} {
 		if code, text, stderr := clitest1.RunCapture(t, append([]string{"spec"}, tc.args...)...); code != clicore.ExitOK || !strings.Contains(text, tc.want) || len(text) > 5000 {

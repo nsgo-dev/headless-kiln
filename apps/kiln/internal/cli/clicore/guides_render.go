@@ -74,10 +74,13 @@ var renderGuides = map[string]*clikit.Guide{
 		About: "Render one labelled sheet of a scene or model from several sides: front, right, back, left, top and iso",
 		Examples: []string{
 			"kiln views goblin.glb -o goblin-views.png",
+			"kiln views goblin.sculpt.yaml -draft -o draft.png                    # after each edit",
 			"kiln views goblin.sculpt.yaml -size 320 -views front,right,iso -shading clay -o clay.png",
 		},
 		Common: []string{
 			"o",
+			"draft: build the file coarsely and draw it in seconds, for the edit loop",
+			"ref: set it beside the pictures of this *.reference.yaml and print where it differs",
 			"size: size of each tile in pixels",
 			"views: the sides to show: front, back, right, left, top, bottom, iso",
 			"cols: tiles in a row",
