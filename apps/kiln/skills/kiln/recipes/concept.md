@@ -16,6 +16,8 @@ Read the sizes off the sheet in pixels: y = (lowest row - row) x metres per pixe
 kiln compare model.glb ref.reference.yaml -o cmp.png
 ```
 
+While you still shape, `kiln views part.sculpt.yaml -draft -ref ref.reference.yaml -o draft.png` shows the drawing, the model and this comparison beside each other in seconds.
+
 Red sticks out of the drawing, blue is missing; it prints the overlap of each view (IoU, 1 is perfect) and the regions, largest first. Fix the largest first. Compare the built .glb, for a sculpt's .yaml leaves out groups with `surface: separate`, such as hair and clothes. Red and blue in pairs along an arm mean another pose, not another size.
 
 **Let kiln find the numbers.** For a CAD file name params and how far each may move, in the file's units; four numbers take ten seconds:

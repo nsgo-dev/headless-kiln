@@ -8,10 +8,16 @@ One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 10 calls. 
 - `character/dwarf.sculpt.yaml`: stocky smith, 1.3 m with helmet: beard, moustache, horned helmet, apron with straps, rolled sleeves.
 - `character/coat.sculpt.yaml`: the hero in a closed knee-length coat with sleeves, cuffs, hem and buttons.
 
-Take the one that is closer, read it, make every edit you already know of, then build:
+Take the one that is closer, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
 ```sh
 kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml
+kiln views hero.sculpt.yaml -draft -o draft.png
+```
+
+A draft blurs small paint: leave eyes and mouth for the built file. When proportions, hair and clothes are right, build it with its colours:
+
+```sh
 kiln sculpt hero.sculpt.yaml -o hero.glb -color-texture 2048 -device auto && kiln views hero.glb -o views.png -size 400x520 && kiln render hero.glb -orbit 30,6,0.85 -look-at 0,1.4,0 -o face.png -size 640x640
 ```
 

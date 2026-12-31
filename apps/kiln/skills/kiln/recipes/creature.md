@@ -9,10 +9,16 @@ One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bo
 - `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
 - `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs and writes a swaying clip.
 
-Take the closest, read it, make every edit you already know of, then build:
+Take the closest, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
 ```sh
 kiln skill creature/drake.sculpt.yaml > drake.sculpt.yaml
+kiln views drake.sculpt.yaml -draft -o draft.png
+```
+
+When the silhouette is right from all six sides, build it with its maps:
+
+```sh
 kiln sculpt drake.sculpt.yaml -o drake.glb -color-texture 2048 -normal-map 2048 -device auto && kiln views drake.glb -o views.png -size 480x420 && kiln render drake.glb -orbit 35,8,1.1 -look-at 0,1.12,0.85 -o head.png -size 640x640
 ```
 
