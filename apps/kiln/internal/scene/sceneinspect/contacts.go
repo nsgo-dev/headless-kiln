@@ -203,7 +203,24 @@ func (in *Inspector) contacts() {
 		}
 		return true
 	})
+	raised := map[*placed]float32{} // the way up for those sunk into a floor
+	for i, p := range things {
+		if p.onPurpose || !p.model && len(p.draws) < 3 {
+			continue
+		}
+		if move, on, ok := in.sunk(things, i); ok && !assembled(things, i, on) {
+			raised[p] = move.Y
+			in.addMove(p, move, diag.CodeSunkPart,
+				fmt.Sprintf("%q is sunk %s m into %q", p.oi.Id, metres(move.Y), on.oi.Id), "raise")
+		}
+	}
 	for _, group := range in.adrift(things) {
+		// What stood on a table before it sank is right again once the table is.
+		if up := raised[group.toward]; group.below && up > 0 {
+			if group.move.Y += up; group.move.Y > -attachedGap {
+				continue
+			}
+		}
 		if !slices.ContainsFunc(group.things, func(p *placed) bool {
 			return slices.ContainsFunc(p.draws, func(d int) bool { return reported[d] })
 		}) {
@@ -213,10 +230,6 @@ func (in *Inspector) contacts() {
 	for i, p := range things {
 		if p.onPurpose || !p.model && len(p.draws) < 3 {
 			continue
-		}
-		if move, on, ok := in.sunk(things, i); ok && !assembled(things, i, on) {
-			in.addMove(p, move, diag.CodeSunkPart,
-				fmt.Sprintf("%q is sunk %s m into %q", p.oi.Id, metres(move.Y), on.oi.Id), "raise")
 		}
 		if move, wall, ok := in.inWall(things, i); ok && !assembled(things, i, wall) {
 			in.addMove(p, move, diag.CodeInWall,

@@ -179,6 +179,13 @@ func TestContactsMeant(t *testing.T) {
 	if ds := inspectRoom(t, hill); len(ds) != 1 || ds[0].Code != diag.CodeSunkPart || ds[0].Object != "cup" || math.Abs(float64(ds[0].Suggest.PosDelta[1]-.5)) > .003 {
 		t.Errorf("a cup out of sight in a hill: %v", ds)
 	}
+	sunk := study()
+	desk := sunk["desk"]
+	desk.at[1] = -.1
+	sunk["desk"] = desk
+	if ds := inspectRoom(t, sunk); len(ds) != 1 || ds[0].Object != "desk" {
+		t.Errorf("a desk sunk away from its books: %v", ds)
+	}
 	all := study()
 	all["cup"] = with("        components: {body3d: {kind: static}}\n")
 	if ds := inspectRoom(t, all); len(ds) != 1 {
