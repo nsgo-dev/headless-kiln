@@ -95,6 +95,14 @@ func (c Coat) filled() Coat {
 	return c
 }
 
+// held is freq, or the highest frequency below it whose grain the texels hold: a coat in a coarse map has larger tufts rather than none.
+func (l *Look) held(in *Point, freq float64) float64 {
+	if in.Texel <= 0 {
+		return freq
+	}
+	return min(freq, 0.55*l.Scale/in.Texel)
+}
+
 // filmReach is how far below the coat's threshold its film still tints the surface.
 const filmReach = 0.55
 
@@ -135,7 +143,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	body := step(th-0.05, th+0.55, m)
 	fine := 0.0
 	if k.fray > 0 {
-		fine = l.fbm(in, q, k.freq*8.5, 3, seed+3)
+		fine = l.fbm(in, q, l.held(in, k.freq*8.5), 3, seed+3)
 	}
 	w := l.soft(in, k.soft)
 	cover := step(th, th+w, m+k.fray*fine*(1.2-body))
@@ -149,7 +157,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if freq == 0 {
 		freq = k.freq * 9
 	}
-	tuft := l.fbm(in, q, freq, 3, seed+7)
+	tuft := l.fbm(in, q, l.held(in, freq), 3, seed+7)
 	s.Height += l.Scale * cover * (k.thick*(0.4+body) + k.bump*tuft)
 	s.Shade *= 1 - 0.7*cover
 	if s.heightOnly {

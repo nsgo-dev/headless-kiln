@@ -80,7 +80,8 @@ func drawHide(s *Sample, in *Point, q [3]float64, l *Look) {
 	// Creases run deep where the skin folds and fade out between.
 	depth := step(-0.35, 0.40, l.fbm(in, q, 0.5, 2, 28)-0.8*in.Curv)
 	crease := lerp(0.15, 1, depth) * (1 - step(0, 0.15, c.edge))
-	small := (1 - 0.5*depth) * (1 - step(0, 0.20, f.edge)) * l.see(in, 0.16)
+	// Texels too coarse for the small creases keep their mean shade.
+	small := (1 - 0.5*depth) * lerp(0.36, 1-step(0, 0.20, f.edge), l.see(in, 0.16))
 	h := 0.15*lerp(0.4, 1, depth)*math.Sqrt(clamp01(c.edge*2.6)) - 0.08*crease + 0.06*math.Sqrt(clamp01(f.edge*2.6))*l.see(in, 0.3) + 0.18*fold
 	deep := clamp01(0.95*crease + 0.5*small)
 	s.Height += h * l.Scale
