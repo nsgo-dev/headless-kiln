@@ -211,7 +211,7 @@ func selectEdgesWithAdj(m *PolyMesh, adj *meshAdjacency, sel EdgeSelector) []Edg
 	axis := strings.ToLower(strings.TrimSpace(sel.Axis))
 	sharpThresh := sel.MinAngleDeg
 	if sharpThresh <= 0 {
-		sharpThresh = 30.0
+		sharpThresh = sharpDeg
 	}
 
 	hasInner := false

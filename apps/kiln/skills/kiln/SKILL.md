@@ -9,21 +9,21 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 
 ## The loop
 
-1. **Read the one recipe that fits**, `kiln skill <recipe>`, and follow it instead of help pages.
+1. **Read the recipe that fits and its closest example in one call**, `kiln skill hard-surface hard-surface/lamp`, and follow them instead of help pages.
 
-| Task | Recipe |
-|---|---|
-| person, hero, villager, dwarf | `character` |
-| animal, monster, insect, statue, organic shape | `creature` |
-| gadget, weapon, furniture, machine part, exact sizes | `hard-surface` |
-| room, landscape, level, light | `scene` |
-| match a drawing, turnaround sheet or photo | `concept`, with one of the above |
-| rig a given mesh, clips, weapon in the hand | `rig-animate` |
-| repair, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` |
-| tileable material, sprite sheet | `texture-2d` |
-| product shot, turntable, icon | `present` |
+| Task | Recipe | Examples |
+|---|---|---|
+| person, hero, knight, dwarf | `character` | hero, dwarf, coat, knight |
+| animal, monster, insect, statue, organic shape | `creature` | fox, drake, crab, octopus |
+| gadget, weapon, furniture, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket |
+| room, landscape, level, light | `scene` | study, camp |
+| match a drawing, turnaround sheet or photo | `concept`, with one of the above | |
+| rig a given mesh, clips, weapon in the hand | `rig-animate` | |
+| repair, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` | |
+| tileable material, sprite sheet | `texture-2d` | wood, wall, plate, lava |
+| product shot, turntable, icon | `present` | |
 
-2. **Copy an example, never start from nothing**: `kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml`. The one closest to the task is enough; read it and make every edit you already know of in one go.
+2. **Copy the example, never start from nothing**: `kiln skill character/hero > hero.sculpt.yaml`, with every edit you already know of in one go.
 3. **Shape it on drafts**: `kiln views thing.sculpt.yaml -draft -o draft.png`, also for a `.cad.yaml` or `.assembly.yaml`, shows six sides and the findings within seconds, without maps or a .glb; `-ref sheet.reference.yaml` puts the drawing beside it. Build the real file once the shape is right.
 4. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there, and you would judge the previous version. What did not change comes from a cache.
 5. **Look at every picture you make**, several at a time: `kiln texsheet a.png b.png -cols 2 -o sheet.png` puts them on one sheet, also for a before and after picture. Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
@@ -49,7 +49,7 @@ For characters and creatures alike:
 
 - Radians. `mirror: x` at the top makes the right side; a single part off the middle needs `mirror: false`.
 - The file you deliver is built with `kiln sculpt`, which bakes fine paint into a colour texture by itself; `-color-texture 4096` is for extreme close-ups. A draft has no texture, so its face is a smear.
-- **No material stays one flat colour**, which looks like plastic: `surface:` on it names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth stone cracked-stone mossy-stone metal painted-metal rusty-metal`) and kiln draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. It shows in the built file, not in a draft.
+- **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth stone cracked-stone mossy-stone metal painted-metal rusty-metal`) and kiln draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. It shows in the built file, not in a draft. Polished metal: only `metallic: 1, roughness: .3`.
 - Painted lines (`op: paint` tubes for mouth, brow, lash) are laid on the surface when written within about 1 cm of it on a person-sized figure. `sculpt-paint-unused` and `sculpt-paint-gap` name what does not show: move its points nearer. `snap: false` keeps a line where it is written, for a seam that runs under a belt.
 - `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts into the body: hair, cloth, wings, horns, eyes.
 - `colorBlend: .004` keeps colour borders clean.

@@ -7,6 +7,7 @@ One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 10 calls. 
 - `character/hero.sculpt.yaml`: adventurer, 1.61 m, 5 heads tall: anime face, layered hair, tunic, belt, boots, bare hands.
 - `character/dwarf.sculpt.yaml`: stocky smith, 1.3 m with helmet: beard, moustache, horned helmet, apron with straps, rolled sleeves.
 - `character/coat.sculpt.yaml`: the hero in a closed knee-length coat with sleeves, cuffs, hem and buttons.
+- `character/knight.sculpt.yaml`: plate armour, 1.7 m: visored helmet with plume, layered arm and leg plates, tabard with a cross. Rig it with `-fingers`.
 
 Take the one that is closer, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
@@ -36,13 +37,14 @@ In `weights.png` upper arm, forearm and hand have a colour each, and none of a l
 ## Another character
 
 - **Proportions**: the head frame's `pos` and `scale` carry head, face and hair (.85 realistic, 1 heroic, 1.5 chibi). For a child lower head frame, chest, waist, hips and legs and thicken the limbs. Resize the clothes' `wrap` with the body.
-- **Arms** are drawn along +x in the frame `arm`; its `rot` z is -.85 for the A-pose, which rigs best, -1.34 hanging.
+- **Arms** are drawn along +x in the frame `arm`; its `rot` z is -.85 for the A-pose, which rigs best, -1.34 hanging. A sleeve or bare arm of one material is one `tube` through shoulder, elbow and wrist with a radius at each, `points: [{pos: [0,0,0], radius: .05}, ...]`: capsules blended into each other swell at the joints.
 - **Hair**: its colour is the material plus the locks' `gradient` (root, tip). `around` is where locks start (0 front, 3.14 back), `length` how far they fall (.5 long; short is .28 with flare 0 and flick 0, .22 leaves the nape shaved), `count` and `width` how fine, `flick` turns tips out. Bald: drop the hair lines.
 - **Hat or helmet**: drop the locks, which would grow over it, and shape the cap as in the dwarf, with its rim.
+- **Armour**: start from the knight, also for a robot. Plates are parts of their own in a `surface: separate, shells: member` group, so their edges stay crisp, each a bit wider than the one it covers; blended into one body they look like soft clay. Polished steel is `metallic: 1, roughness: .3` without a `surface`, which would add blotches. Sight and breaths are cut with `op: subtract, k: 0, sharp: true` boxes in the visor's group, over a dark head. A plume is `strands`, not one fat tube.
 - **Clothes**: a panel wraps the body at `wrap: [[radius, y], ...]`; its `outline` is in metres round and down. Closed all round: half the outline's width above 3.2 x the largest radius. Trousers: drop the skirt.
 - **Coat, closed, to the knee**: start from `character/coat.sculpt.yaml`. The coat is one hollow solid in its own group, buttons snapped onto it; arms and legs need .03 of room inside.
 - **Robe**: skirt `wrap: [[.115,.92],[.17,.8],[.2,.5],[.25,.12]]`, half width .85, v to .8. It swings with the legs in every clip; for a run drop `thigh` and `bootTop`, which it hides, and thin `shin` to .03 and `bootLeg` to .04.
-- **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
+- **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. A smooth one that ends in a point is a `tube` from the chin down with the radii .085, .06, .028, .004; ellipsoids leave it blunt. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
 
 A picture of the finished character, posed: `kiln skill present`.
 

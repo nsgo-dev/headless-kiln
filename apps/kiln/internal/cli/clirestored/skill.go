@@ -21,8 +21,8 @@ import (
 // SkillCommand prints the agent skill Kiln ships, so an agent that has only the kiln command can learn its workflow, or installs it where agents load skills from.
 var SkillCommand = &cliassemble2.Command{
 	Name:    "skill",
-	Args:    "[recipe | recipe/file]",
-	Summary: "Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change; -install writes the whole skill where Claude Code, Codex and other agents load skills from",
+	Args:    "[recipe | recipe/file]...",
+	Summary: "Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change, or several of them in one go, each under its name; -install writes the whole skill where Claude Code, Codex and other agents load skills from",
 	Define:  defineSkill,
 }
 
@@ -32,22 +32,29 @@ const skillName = "kiln"
 func defineSkill(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	install := fs.String("install", "", "install the skill as a directory named kiln in each of the comma-separated skills `dirs`, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln")
 	return func(args []string) error {
-		if len(args) > 1 {
-			return clicore.Usagef("skill takes one recipe or recipe file, got %d", len(args))
-		}
 		if *install != "" && len(args) != 0 {
 			return clicore.Usagef("-install installs the whole skill; leave out %s", args[0])
 		}
 		if *install == "" {
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
+			if len(args) == 0 {
+				args = []string{""}
 			}
-			data, err := SkillFile(name)
-			if err != nil {
-				return err
+			var out bytes.Buffer
+			for i, name := range args {
+				data, err := SkillFile(name)
+				if err != nil {
+					return err
+				}
+				if len(args) > 1 {
+					name, _ = skillPath(name)
+					if i > 0 {
+						out.WriteByte('\n')
+					}
+					fmt.Fprintf(&out, "==> %s <==\n", name)
+				}
+				out.Write(data)
 			}
-			_, err = a.Stdout.Write(data)
+			_, err := a.Stdout.Write(out.Bytes())
 			return err
 		}
 		dirs, err := SkillDirs(*install)
@@ -72,8 +79,17 @@ func SkillText() ([]byte, error) {
 	return SkillFile("")
 }
 
-// SkillFile is the file of the kiln skill that kiln skill prints for name: SKILL.md for none, the recipe recipes/<name>.md, or an example file by its path under recipes/. The path in the skill directory works as well.
+// SkillFile is the file of the kiln skill that kiln skill prints for name: SKILL.md for none, the recipe recipes/<name>.md, or an example file by its path under recipes/, with or without its extensions. The path in the skill directory works as well.
 func SkillFile(name string) ([]byte, error) {
+	p, err := skillPath(name)
+	if err != nil {
+		return nil, err
+	}
+	return fs.ReadFile(skills.Kiln(), p)
+}
+
+// skillPath is the path in the skill directory of the file SkillFile returns.
+func skillPath(name string) (string, error) {
 	if name == "" {
 		name = "SKILL.md"
 	}
@@ -81,22 +97,25 @@ func SkillFile(name string) ([]byte, error) {
 	clean := path.Clean(filepath.ToSlash(name))
 	for _, p := range []string{path.Join("recipes", clean+".md"), path.Join("recipes", clean), clean} {
 		if info, err := fs.Stat(skill, p); err == nil && !info.IsDir() {
-			return fs.ReadFile(skill, p)
+			return p, nil
 		}
+	}
+	if hits, _ := fs.Glob(skill, "recipes/"+clean+".*"); len(hits) == 1 {
+		return hits[0], nil
 	}
 	recipes, err := fs.Glob(skill, "recipes/*.md")
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	// A name in a known recipe is most likely a mistyped example file, so list that recipe's files.
 	dir, _, _ := strings.Cut(strings.TrimPrefix(clean, "recipes/"), "/")
 	if files, _ := fs.Glob(skill, "recipes/"+dir+"/*"); len(files) > 0 {
-		return nil, clicore.Usagef("skill %s: no such file; the recipe %s has %s", name, dir, strings.ReplaceAll(strings.Join(files, ", "), "recipes/", ""))
+		return "", clicore.Usagef("skill %s: no such file; the recipe %s has %s", name, dir, strings.ReplaceAll(strings.Join(files, ", "), "recipes/", ""))
 	}
 	for i, r := range recipes {
 		recipes[i] = strings.TrimSuffix(path.Base(r), ".md")
 	}
-	return nil, clicore.Usagef("skill %s: no such recipe; want one of %s", name, strings.Join(recipes, ", "))
+	return "", clicore.Usagef("skill %s: no such recipe; want one of %s", name, strings.Join(recipes, ", "))
 }
 
 // SkillDirs resolves the -install list to skills directories, without duplicates: a well-known target to the directory its agent loads personal skills from, anything else to itself as a path.

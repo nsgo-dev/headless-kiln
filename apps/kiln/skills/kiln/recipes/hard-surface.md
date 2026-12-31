@@ -28,7 +28,7 @@ The picture is framed and lit without more flags: light grey paper, softboxes, o
 
 Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane and stands up with `rotDeg: [90, 0, 0]`; `revolve` takes [radius, height] from the bottom up.
 
-- **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front.
+- **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front. A grip or handle is never a slab: arcs for the fingers in its outline and a bevel of a quarter of its thickness, as in the blaster.
 - **Hose, handle, spring**: a `sweep` whose `path` is `{smooth: [[x, y, z], ...]}` bends without corners; `{helix: 5, turns: 7, height: 44, plane: xz}` is a coil standing up.
 - **Furniture**: one box per board so the grain follows each, a tiny bevel on all. One leg in its final place as a template, then `mirror: x`, `mirror: z`, `mirror: [x, z]`. A wood piece broader than 0.42 m is drawn as planks.
 - **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read the sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints `dimensions`: the overall sizes, each bore as `4X Ø3.4 THRU` and its position.
@@ -39,7 +39,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
 - **Used, not new**: `-wear 0.4` on the `texture` line bares metal or wood along the edges of the paint and puts dirt in the crevices; colours stay. 0.2 is handled, 0.7 neglected.
 
-**Materials**: `-auto` reads the last known word of the name: wood (`walnut_wood`, `oak`), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `concrete`, `cloth`, `canvas`, `leather`, `rope`, `paint`, `plastic`, `rubber`. `glass`, `glow`, `lamp`, `lens` and anything emissive stay plain. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose their shape.
+**Materials**: `-auto` reads the last known word of the name: wood (`walnut_wood`, `oak`), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `concrete`, `cloth`, `canvas`, `leather`, `rope`, `paint`, `plastic`, `rubber`. `glass`, `glow`, `lamp`, `lens` and anything emissive stay plain. Brushed brass or steel, finer than the polished default: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose their shape.
 
 ## Good numbers
 
@@ -50,7 +50,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 
 ## What goes wrong
 
-- `cad-bevel-clamped` to a tiny width, edges look sharp: the profile already has `fillet` arcs, whose short edges limit the bevel. Draw the profile with sharp corners and round everything with one `{op: bevel, width: 3, segments: 4}`. Never `clamp: false`; it folds the faces.
+- `cad-bevel-clamped`: the outline has a `fillet` smaller than the bevel, or an edge shorter than twice its width. Make the fillet larger or leave it out, since `{op: bevel, width: 3, segments: 4}` rounds a sharp corner too. Never `clamp: false`; it folds the faces.
 - `cad-non-manifold` on a bevel after booleans: use `segments: 1` there, or bevel first and cut after.
 - Flicker where faces meet: overlap parts by 0.5 to 2 mm instead of making them flush.
 - A `revolve` whose profile starts and ends off the axis closes onto itself, hollow like a lampshade or a tube; for a solid one begin and end at radius 0.

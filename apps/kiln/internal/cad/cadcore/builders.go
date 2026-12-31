@@ -6,6 +6,16 @@ import (
 	"slices"
 )
 
+// sharpDeg is the angle between two faces from which their edge is sharp.
+const sharpDeg = 30.0
+
+// turnsSharply reports whether an outline has a corner at point i rather than a step of an arc.
+func turnsSharply(outline []Vec2, i int) bool {
+	n := len(outline)
+	in, out := outline[i].Sub(outline[(i+n-1)%n]), outline[(i+1)%n].Sub(outline[i])
+	return math.Abs(math.Atan2(in.Cross(out), in.Dot(out))) >= sharpDeg*math.Pi/180-1e-6
+}
+
 // Extrude2D extrudes a closed 2D polygon (with optional inner holes) along Y,
 // centered at Y=0 with total height h. The 2D (x, y) plane maps to 3D (x, ±h/2, -y)
 // so 2D CCW maps to +Y outward top normal.
@@ -67,7 +77,9 @@ func Extrude2D(outer []Vec2, holes [][]Vec2, height float64) (*PolyMesh, error) 
 		m.AddFace([]int{botIdx[i], botIdx[ni], topIdx[ni], topIdx[i]}, "sides", false)
 		m.SetEdgeSharp(botIdx[i], botIdx[ni], 1.0)
 		m.SetEdgeSharp(topIdx[i], topIdx[ni], 1.0)
-		m.SetEdgeSharp(botIdx[i], topIdx[i], 1.0)
+		if turnsSharply(outClean, i) {
+			m.SetEdgeSharp(botIdx[i], topIdx[i], 1.0)
+		}
 	}
 
 	// Hole side walls (holes are CW, so stepping i -> ni has outward normal pointing into the hole).
@@ -80,7 +92,9 @@ func Extrude2D(outer []Vec2, holes [][]Vec2, height float64) (*PolyMesh, error) 
 			m.AddFace([]int{botIdx[a], botIdx[b], topIdx[b], topIdx[a]}, "inner", false)
 			m.SetEdgeSharp(botIdx[a], botIdx[b], 1.0)
 			m.SetEdgeSharp(topIdx[a], topIdx[b], 1.0)
-			m.SetEdgeSharp(botIdx[a], topIdx[a], 1.0)
+			if turnsSharply(hc, i) {
+				m.SetEdgeSharp(botIdx[a], topIdx[a], 1.0)
+			}
 		}
 	}
 
