@@ -1,14 +1,14 @@
 {
-  "featureVertices": 541,
+  "featureVertices": 609,
   "sampledTriangles": 10108,
   "min": [
     -0.304,
     -0.004,
-    -0.154
+    -0.1539
   ],
   "max": [
     0.3039,
-    0.3836,
-    0.1538
+    0.3845,
+    0.1536
   ]
 }

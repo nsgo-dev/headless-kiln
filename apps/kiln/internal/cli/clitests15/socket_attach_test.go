@@ -146,7 +146,8 @@ func TestSocketAttachSwordFollowsAttack(t *testing.T) {
 		}
 		for _, f := range frames {
 			n, middle := bluePixels(t, f)
-			if c.blade != (n > 10) {
+			// A blade that swings through the line of sight shows only its edge, a few pixels at this size.
+			if c.blade != (n > 3) {
 				t.Errorf("%s of %s has %d pixels of the blade", filepath.Base(f), filepath.Base(c.model), n)
 			}
 			if c.blade {
