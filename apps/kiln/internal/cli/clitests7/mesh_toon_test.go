@@ -69,8 +69,8 @@ func toonFigureMesh() render3d.Mesh {
 				p := ps[k]
 				m.Positions = append(m.Positions, p)
 				m.Normals = append(m.Normals, ns[k])
-				// UVs that vary over the surface inside the cell, so triangles cover texels and shared vertices keep one UV.
-				m.UVs = append(m.UVs, math3d.Vec2{X: u0 + w*float32(math.Sin(float64(37*p.X+11*p.Z))), Y: 0.5 + 0.4*float32(math.Sin(float64(29*p.Y+7*p.Z)))})
+				// The figure seen from the front, inside the cell, so triangles cover texels and shared vertices keep one UV.
+				m.UVs = append(m.UVs, math3d.Vec2{X: u0 + w*p.X/0.12, Y: 0.9 - 0.8*p.Y/1.2})
 			}
 			m.Indices = append(m.Indices, id)
 		}

@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -35,6 +36,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -494,21 +496,46 @@ func (f *budgetFitter) merge(pass int) error {
 	return f.Apply(pass, BfStepMerge, why, fmt.Sprintf("materials %d -> %d, draw calls %d -> %d", mr.MaterialsBefore, mr.MaterialsAfter, mr.DrawCallsBefore, mr.DrawCallsAfter), out)
 }
 
-// atlas packs every material into one texture atlas and joins the parts, skinned ones sharing a skeleton included, into as few draw calls as their skins and nodes allow.
+// atlas draws every material into one texture atlas and joins the parts, skinned ones sharing a skeleton included, into as few draw calls as their skins and nodes allow. It unwraps the model afresh, so that every texel goes to the surface that shows it; a model that cannot be unwrapped keeps its UVs, each material's textures shrunk into a tile. Triangles over budget go first, for the atlas to be laid out on the surface that stays.
 func (f *budgetFitter) atlas(pass int) error {
 	why := f.over(bfDrawCalls, bfMaterials)
 	if len(why) == 0 {
 		return nil
 	}
+	if err := f.simplify(pass, bfTriangles); err != nil {
+		return err
+	}
 	size := scenelod.DefaultMaterialAtlasSize
 	if f.limits.MaxTexDim > 0 && f.limits.MaxTexDim < size {
 		size = max(f.limits.MaxTexDim, 16)
 	}
-	b, err := f.load()
-	if err != nil {
-		return fmt.Errorf("%s: %w", BfStepAtlas, err)
+	build := func(size int, mode scenelod.MaterialAtlasMode) (*scenemodel.Built, scenelod.MaterialAtlasResult, error) {
+		b, err := f.load()
+		if err != nil {
+			return nil, scenelod.MaterialAtlasResult{}, err
+		}
+		opts := scenelod.MaterialAtlasOptions{Size: size, Margin: min(scenelod.DefaultMaterialAtlasMargin, size/8), JoinParts: true, KeepSkins: true, Mode: mode}
+		for _, d := range b.Drawables {
+			if d == nil {
+				continue
+			}
+			for pi := range d.Parts {
+				m := &d.Parts[pi].Material
+				opts.Emissive = opts.Emissive || m.Emissive.X > 0 || m.Emissive.Y > 0 || m.Emissive.Z > 0
+				opts.Opacity = opts.Opacity || m.AlphaMode != render3d.AlphaOpaque
+			}
+		}
+		res, err := sceneperf.BuildMaterialAtlas(b, opts)
+		return b, res, err
 	}
-	res, err := sceneperf.BuildMaterialAtlas(b, scenelod.MaterialAtlasOptions{Size: size, Margin: min(scenelod.DefaultMaterialAtlasMargin, size/8), JoinParts: true, KeepSkins: true, Mode: scenelod.MaterialAtlasRemap})
+	// The unwrap needs a power of two.
+	if s := bfHalfPow2(size + 1); s >= 64 {
+		size = s
+	}
+	b, res, err := build(size, scenelod.MaterialAtlasRebake)
+	if err != nil {
+		b, res, err = build(size, scenelod.MaterialAtlasRemap)
+	}
 	if err != nil {
 		f.mark(BfStepAtlas, why)
 		for _, m := range why {
@@ -529,7 +556,7 @@ func (f *budgetFitter) atlas(pass int) error {
 	return f.Apply(pass, BfStepAtlas, why, fmt.Sprintf("%dpx atlas, materials %d -> %d, draw calls %d -> %d", size, r.MaterialsBefore, r.MaterialsAfter, r.DrawCallsBefore, r.DrawCallsAfter), out)
 }
 
-// textures downscales the embedded images to the largest size that brings texture size, VRAM and file size within budget.
+// textures downscales the embedded images to the largest size that brings texture size, VRAM and file size within budget, the normal, roughness and other data maps first, to a quarter of the colour maps' size, as a print or a painted face shows a missing texel sooner.
 func (f *budgetFitter) textures(pass int) error {
 	imgs, err := authorglb.GLBImages(f.data)
 	if err != nil || len(imgs) == 0 {
@@ -557,9 +584,25 @@ func (f *budgetFitter) textures(pass int) error {
 	if f.limits.MaxTexDim > 0 && size > f.limits.MaxTexDim {
 		size = f.limits.MaxTexDim
 	}
-	fits := func(s int) bool {
+	roles, err := bfImageRoles(f.data)
+	if err != nil {
+		return err
+	}
+	color, data := 0, 0 // the largest side of the images of each kind
+	for _, im := range imgs {
+		if d := max(im.Width, im.Height); im.Index < len(roles) && scenecore6.ColorImageRole(roles[im.Index]) {
+			color = max(color, d)
+		} else {
+			data = max(data, d)
+		}
+	}
+	fits := func(s, sd int) bool {
 		var vram, enc int64
 		for _, im := range imgs {
+			s := s
+			if im.Index >= len(roles) || !scenecore6.ColorImageRole(roles[im.Index]) {
+				s = min(s, sd)
+			}
 			w, h := bfScaled(im.Width, im.Height, s)
 			vram += bfTexVRAM(w, h)
 			enc += int64(math.Ceil(float64(im.Bytes) * float64(w*h) / float64(im.Width*im.Height)))
@@ -568,25 +611,67 @@ func (f *budgetFitter) textures(pass int) error {
 		fileOK := f.limits.MaxFileBytes <= 0 || f.rep.FileBytes-texBytes+enc <= f.limits.MaxFileBytes
 		return (vramOK || !slices.Contains(why, bfVRAM)) && (fileOK || !slices.Contains(why, BfFile))
 	}
-	for size > 16 && !fits(size) {
+	dataSize := min(size, max(data, 16))
+	for (size > 16 || dataSize > 16) && !fits(size, dataSize) {
+		if data > 0 && dataSize > 16 && (color == 0 || 4*dataSize > min(size, color)) {
+			dataSize = max(16, bfHalfPow2(dataSize))
+			continue
+		}
+		if size <= 16 {
+			break
+		}
 		size = max(16, bfHalfPow2(size))
+		dataSize = min(size, dataSize)
 	}
-	if !fits(size) {
+	if !fits(size, dataSize) {
 		for _, m := range why {
 			if m != bfTexDim {
 				f.note(m, "textures at 16px still leave it over")
 			}
 		}
 	}
-	if size >= f.rep.MaxTextureDim {
+	if size >= max(color, data) && dataSize >= data {
 		f.mark(BfStepTextures, why)
 		return nil
 	}
-	out, _, _, _, err := scenecore7.CompactGLBTextures(f.data, scenecore4.TextureCompactOptions{MaxSize: size, Format: scenecore2.TextureFormatKeep})
+	detail := fmt.Sprintf("longest side %dpx -> %dpx", f.rep.MaxTextureDim, size)
+	if color > 0 && data > 0 && dataSize != size {
+		detail = fmt.Sprintf("colour maps %dpx -> %dpx, normal, roughness and other maps %dpx -> %dpx", color, min(color, size), data, dataSize)
+	}
+	out, _, _, _, err := scenecore7.CompactGLBTextures(f.data, scenecore4.TextureCompactOptions{MaxSize: size, MaxSizeData: dataSize, Format: scenecore2.TextureFormatKeep})
 	if err != nil {
 		return fmt.Errorf("%s: %w", BfStepTextures, err)
 	}
-	return f.Apply(pass, BfStepTextures, why, fmt.Sprintf("longest side %dpx -> %dpx", f.rep.MaxTextureDim, size), out)
+	return f.Apply(pass, BfStepTextures, why, detail, out)
+}
+
+// bfImageRoles is how the materials of the binary glTF data use each of its images, as scenecore6.GlbImageRoles names it.
+func bfImageRoles(data []byte) ([]string, error) {
+	raw, err := bfGLBJSON(data)
+	if err != nil {
+		return nil, err
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	var images []json.RawMessage
+	if err := json.Unmarshal(doc["images"], &images); err != nil {
+		return nil, err
+	}
+	return scenecore6.GlbImageRoles(doc, len(images)), nil
+}
+
+// bfGLBJSON returns the JSON chunk of the binary glTF data.
+func bfGLBJSON(data []byte) ([]byte, error) {
+	if len(data) < 20 || binary.LittleEndian.Uint32(data[16:20]) != 0x4E4F534A {
+		return nil, errors.New("not a binary glTF with a JSON chunk")
+	}
+	n := int(binary.LittleEndian.Uint32(data[12:16]))
+	if 20+n > len(data) {
+		return nil, errors.New("truncated binary glTF JSON chunk")
+	}
+	return data[20 : 20+n], nil
 }
 
 // bfTexVRAM is the VRAM authorglb.MeasureGLBBudget counts for a w x h image: mipmapped RGBA8.
@@ -762,22 +847,28 @@ func (f *budgetFitter) morphs(pass int) error {
 
 // decimate simplifies every mesh by the fraction of triangles the remaining excess of triangles, geometry VRAM and file size calls for.
 func (f *budgetFitter) decimate(pass int) error {
+	return f.simplify(pass, bfTriangles, bfVRAM, BfFile)
+}
+
+// simplify is decimate for the excess of metrics alone.
+func (f *budgetFitter) simplify(pass int, metrics ...string) error {
 	tris := f.rep.Triangles
 	if tris == 0 {
 		return nil
 	}
 	ratio := 1.0
 	var why []string
-	if len(f.over(bfTriangles)) > 0 {
+	over := func(m string) bool { return slices.Contains(metrics, m) && len(f.over(m)) > 0 }
+	if over(bfTriangles) {
 		why = append(why, bfTriangles)
 		ratio = min(ratio, float64(f.limits.MaxTriangles)/float64(tris))
 	}
-	if len(f.over(bfVRAM)) > 0 && f.rep.GeometryVRAMBytes > 0 {
+	if over(bfVRAM) && f.rep.GeometryVRAMBytes > 0 {
 		why = append(why, bfVRAM)
 		keep := f.rep.GeometryVRAMBytes - (f.rep.TotalVRAMBytes - f.limits.MaxVRAMBytes)
 		ratio = min(ratio, float64(keep)/float64(f.rep.GeometryVRAMBytes))
 	}
-	if len(f.over(BfFile)) > 0 {
+	if over(BfFile) {
 		var texBytes int64
 		if imgs, err := authorglb.GLBImages(f.data); err == nil {
 			for _, im := range imgs {
@@ -804,7 +895,7 @@ func (f *budgetFitter) decimate(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", BfStepDecimate, err)
 	}
-	mr, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio), Share: scenemeshops.ShareByError(nil)}, nil)
+	mr, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio), JoinMeeting: true, Share: scenemeshops.ShareByError(nil)}, nil)
 	if err != nil {
 		f.mark(BfStepDecimate, why)
 		for _, m := range why {
@@ -862,14 +953,10 @@ func bfMetrics(r authorglb.GLBBudgetReport) budgetfitMetrics {
 
 // glbClips returns the animations of the binary glTF data with how many clip events each carries.
 func glbClips(data []byte) ([]budgetfitClip, error) {
-	if len(data) < 20 || binary.LittleEndian.Uint32(data[16:20]) != 0x4E4F534A {
-		return nil, errors.New("not a binary glTF with a JSON chunk")
+	ed, err := bfGLBJSON(data)
+	if err != nil {
+		return nil, err
 	}
-	n := int(binary.LittleEndian.Uint32(data[12:16]))
-	if 20+n > len(data) {
-		return nil, errors.New("truncated binary glTF JSON chunk")
-	}
-	ed := data[20 : 20+n]
 	var doc struct {
 		Animations []struct {
 			Name   string `json:"name"`

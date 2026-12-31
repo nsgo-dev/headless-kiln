@@ -84,9 +84,13 @@ type SeamRepairReport struct {
 	DuplicateFacesRemoved int         `json:"duplicateFacesRemoved"`
 	LooseVerticesRemoved  int         `json:"looseVerticesRemoved"`
 	HolesFilled           int         `json:"holesFilled"`
-	FillTriangles         int         `json:"fillTriangles"`
-	FlippedFaces          int         `json:"flippedFaces"`
-	HardEdgesSplit        int         `json:"hardEdgesSplit"`
+	HolesSkipped          int         `json:"holesSkipped,omitempty"`
+	// LargestSkipped is the number of edges of the largest hole left for being over MaxHoleEdges, and Sheets how many open sheets kept their outline, a loose triangle included.
+	LargestSkipped int `json:"largestSkipped,omitempty"`
+	Sheets         int `json:"sheets,omitempty"`
+	FillTriangles  int `json:"fillTriangles"`
+	FlippedFaces   int `json:"flippedFaces"`
+	HardEdgesSplit int `json:"hardEdgesSplit"`
 }
 
 func (o *SeamRepairOptions) Normalize() error {

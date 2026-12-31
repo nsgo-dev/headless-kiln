@@ -14,7 +14,7 @@ import (
 var MeshdecimateCommand = &clikit.Command{
 	Name:    "meshdecimate",
 	Args:    "<input.glb|.gltf|.obj|.stl>",
-	Summary: "Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model of many pieces, such as one with bolts and pipes, use kiln lodgen or kiln mesh -target-tris, which also take one cut into many UV charts (-free-seams) or a face to keep finer (-protect)",
+	Summary: "Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); a model with texture maps, vertex colours or parts that meet goes through the simplifier of kiln mesh -target-tris, which keeps its picture in place and its seams closed; for a model of many pieces, such as one with bolts and pipes, use kiln lodgen or kiln mesh -target-tris, which also keeps a face finer with -protect",
 	Define:  mdcmDefine,
 }
 
@@ -51,7 +51,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&vgroup, "vgroup", "", "per-vertex weight `channel` whose weighted vertices resist collapse: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
 	fs.Float64Var(&vgroupFactor, "vgroup-factor", defaults.VGroupFactor, "strength `f` in [0..1000] of -vgroup: a weighted edge's cost is scaled by 1 + f*(w0+w1)")
 	fs.BoolVar(&invertVGroup, "invert-vgroup", false, "use 1 - w for the -vgroup weights")
-	fs.Float64Var(&attrWeight, "attr-weight", defaults.AttrWeight, "weight `w` (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders")
+	fs.Float64Var(&attrWeight, "attr-weight", defaults.AttrWeight, "weight `w` (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders; a model with texture maps, vertex colours or parts that meet keeps those without it, so there it counts only beside -max-error, -symmetry, -vgroup or -allow-seams")
 	fs.BoolVar(&allowSeams, "allow-seams", false, "with -attr-weight, let collapses cross UV seams and part (material) borders")
 	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

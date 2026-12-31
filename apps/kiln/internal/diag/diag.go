@@ -240,6 +240,9 @@ const (
 	CodeTextureLayerThin = "texture-layer-thin"
 	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
 	CodeMeshoptUnused = "meshopt-unused"
+
+	// meshclean
+	CodeMeshcleanOpen = "meshclean-open" // a repair that fills holes left edges open
 	// kiln mirror, meshmirror, symmetrize and meshsymmetry on a skinned mesh
 	CodeMirrorBonesUnpaired = "mirror-bones-unpaired"
 	// kiln mesh and kiln bakemaps -lods

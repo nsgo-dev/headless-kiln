@@ -151,7 +151,7 @@ func (s *lodShares) at(ctx context.Context, step int) ([]int, error) {
 		if math.IsInf(float64(bound), 1) {
 			bound = 0 // no bound
 		}
-		m, _, _, err := decimatePart(p.d, p.pi, s.opts, render3d.SimplifyOptions{TargetTriangles: 1, MaxError: bound})
+		m, _, _, err := decimatePart(p.d, p.pi, s.opts, render3d.SimplifyOptions{TargetTriangles: 1, MaxError: bound, LockBorder: s.opts.LockBorder})
 		if err != nil {
 			return nil, fmt.Errorf("%s part %d decimate: %w", p.d.Object, p.pi, err)
 		}

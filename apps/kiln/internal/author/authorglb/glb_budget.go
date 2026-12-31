@@ -403,6 +403,8 @@ func CheckGLBBudget(rep *GLBBudgetReport, limits GLBBudgetLimits) {
 type GLBImage struct {
 	Width, Height int
 	Bytes         int
+	// Index is its place among the images of the file.
+	Index int
 }
 
 // GLBImages lists the decodable images the binary glTF glb embeds, in the order it holds them.
@@ -412,7 +414,7 @@ func GLBImages(glbBytes []byte) ([]GLBImage, error) {
 		return nil, fmt.Errorf("glb budget: %w", err)
 	}
 	var out []GLBImage
-	for _, img := range doc.Images {
+	for i, img := range doc.Images {
 		raw := glbbExtractImageBytes(img, doc.BufferViews, binData)
 		if len(raw) == 0 {
 			continue
@@ -421,7 +423,7 @@ func GLBImages(glbBytes []byte) ([]GLBImage, error) {
 		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 			continue
 		}
-		out = append(out, GLBImage{Width: cfg.Width, Height: cfg.Height, Bytes: len(raw)})
+		out = append(out, GLBImage{Width: cfg.Width, Height: cfg.Height, Bytes: len(raw), Index: i})
 	}
 	return out, nil
 }

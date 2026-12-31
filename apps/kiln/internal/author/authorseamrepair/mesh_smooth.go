@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -242,12 +243,14 @@ type msmoothPartWork struct {
 	worldMat math3d.Mat4
 	invWorld math3d.Mat4
 	hasWorld bool
-	// lod, when set, is the level of detail this work smooths instead of part; it is smoothed on its own and stays out of the report.
-	lod *scenemodel.PartLOD
+	// lod, when set, is the level of detail this work smooths instead of part, and level its number; it is smoothed on its own and stays out of the report.
+	lod   *scenemodel.PartLOD
+	level int
 }
 
 type msmoothPosKey struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
+	Home    int   `json:"-" yaml:"-" xml:"-"`
 }
 
 type msmoothEdgeKey struct {
@@ -336,6 +339,7 @@ func SmoothBuilt(b *scenemodel.Built, opts SmoothOptions) (SmoothReport, error) 
 				work = append(work, msmoothPartWork{
 					part:     p,
 					lod:      lod,
+					level:    li + 1,
 					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
 					worldMat: wm,
 					invWorld: invWM,
@@ -370,20 +374,46 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 		volAfter       float64
 	)
 
+	places := make([][]math3d.Vec3, len(work))
 	for wi := range work {
 		w := &work[wi]
-		n := len(w.sm.Positions)
-		origWorld := make([][3]float64, n)
-		for i, p := range w.sm.Positions {
-			wp := p
-			if w.hasWorld {
-				wp = w.worldMat.TransformPoint(p)
+		places[wi] = slices.Clone(w.sm.Positions)
+		if w.hasWorld {
+			for i, p := range places[wi] {
+				places[wi][i] = w.worldMat.TransformPoint(p)
 			}
-			origWorld[i] = [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+		}
+	}
+	surfaces := joinSurfaces(work, places)
+
+	for _, group := range surfaces.groups {
+		// The parts of one surface are smoothed as the one mesh they are pieces of.
+		var (
+			origWorld [][3]float64
+			tris      [][3]uint32
+			home      []int
+			held      []bool
+		)
+		for _, wi := range group {
+			w := &work[wi]
+			base := uint32(len(origWorld))
+			hold := opts.holdsTexture() && scenemesh.ReadsTexture(w.part)
+			for _, wp := range places[wi] {
+				h := wi + 1
+				if surfaces.borders[wi].Shared(wp) {
+					h = 0
+				}
+				origWorld = append(origWorld, [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)})
+				home = append(home, h)
+				held = append(held, hold)
+			}
+			for _, t := range w.sm.Tris {
+				tris = append(tris, [3]uint32{base + t[0], base + t[1], base + t[2]})
+			}
 		}
 
-		isLOD := w.lod != nil
-		g := msmoothBuildGraph(origWorld, w.sm.Tris)
+		isLOD := work[group[0]].lod != nil
+		g := msmoothBuildGraph(origWorld, home, tris)
 		partVolBefore := msmoothSignedVolume(g.groupPos, g.tris)
 		if !isLOD {
 			volBefore += math.Abs(partVolBefore)
@@ -392,14 +422,17 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 		pinned := make([]bool, len(g.groupPos))
 		if opts.PinBoundaries {
 			copy(pinned, g.isBoundary)
-			for i := range n {
-				if pinned[g.vertToGroup[i]] && !isLOD {
+			for _, gid := range g.vertToGroup {
+				if pinned[gid] && !isLOD {
 					boundaryPinned++
 				}
 			}
 		}
 
 		smoothed := msmoothIterate(g, pinned, opts, axisMask)
+		if slices.Contains(held, true) {
+			msmoothHoldTexture(g, smoothed, held)
+		}
 
 		partVolAfter := msmoothSignedVolume(smoothed, g.tris)
 		if opts.PreserveVolume && !g.hasBoundary && math.Abs(partVolBefore) > 1e-12 && math.Abs(partVolAfter) > 1e-12 {
@@ -411,66 +444,86 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 		}
 
 		// Map welded group positions back to original vertices so UV/hard-edge seams stay watertight.
-		for i := range n {
-			gid := g.vertToGroup[i]
-			op := origWorld[i]
-			var np [3]float64
-			if pinned[gid] {
-				np = op
-			} else {
-				gp := smoothed[gid]
-				np = op
-				for k := range 3 {
-					if axisMask[k] {
-						np[k] = gp[k]
+		first := 0
+		for _, wi := range group {
+			w := &work[wi]
+			for i := range w.sm.Positions {
+				gid := g.vertToGroup[first+i]
+				op := origWorld[first+i]
+				np := op
+				if !pinned[gid] {
+					gp := smoothed[gid]
+					for k := range 3 {
+						if axisMask[k] {
+							np[k] = gp[k]
+						}
+					}
+				}
+
+				if !isLOD {
+					dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
+					d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+					if d > msmoothMoveEps {
+						vertsMoved++
+					}
+					if d > maxDisp {
+						maxDisp = d
+					}
+					sumDisp += d
+					vertsTotal++
+
+					for k := range 3 {
+						if np[k] < afterMin[k] {
+							afterMin[k] = np[k]
+						}
+						if np[k] > afterMax[k] {
+							afterMax[k] = np[k]
+						}
+					}
+				}
+
+				lp := math3d.Vec3{X: float32(np[0]), Y: float32(np[1]), Z: float32(np[2])}
+				if w.hasWorld {
+					lp = w.invWorld.TransformPoint(lp)
+				}
+				w.sm.Positions[i] = lp
+			}
+			first += len(w.sm.Positions)
+		}
+
+		if opts.RecalcNormals {
+			sms := make([]borderMesh, 0, len(group))
+			for _, wi := range group {
+				w := &work[wi]
+				if len(w.sm.Tris) == 0 {
+					continue
+				}
+				ComputeWeightedNormals(&w.sm, opts.HardAngleDeg, authormeshchair.SeamWeightArea, 1.0)
+				bm := borderMesh{sm: &w.sm}
+				if w.hasWorld {
+					bm.world = &w.worldMat
+				}
+				sms = append(sms, bm)
+			}
+			joinBorderNormals(sms, opts.HardAngleDeg)
+			for _, bm := range sms {
+				if sm := bm.sm; len(sm.Uvs) == len(sm.Positions) && len(sm.Normals) == len(sm.Positions) {
+					tmp, _, _ := sm.ToMesh()
+					if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.Positions) {
+						sm.Tangents = tmp.Tangents
 					}
 				}
 			}
-
-			if !isLOD {
-				dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
-				d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-				if d > msmoothMoveEps {
-					vertsMoved++
-				}
-				if d > maxDisp {
-					maxDisp = d
-				}
-				sumDisp += d
-				vertsTotal++
-
-				for k := range 3 {
-					if np[k] < afterMin[k] {
-						afterMin[k] = np[k]
-					}
-					if np[k] > afterMax[k] {
-						afterMax[k] = np[k]
-					}
-				}
-			}
-
-			lp := math3d.Vec3{X: float32(np[0]), Y: float32(np[1]), Z: float32(np[2])}
-			if w.hasWorld {
-				lp = w.invWorld.TransformPoint(lp)
-			}
-			w.sm.Positions[i] = lp
 		}
 
-		if opts.RecalcNormals && len(w.sm.Tris) > 0 {
-			ComputeWeightedNormals(&w.sm, opts.HardAngleDeg, authormeshchair.SeamWeightArea, 1.0)
-			if len(w.sm.Uvs) == len(w.sm.Positions) && len(w.sm.Normals) == len(w.sm.Positions) {
-				tmp, _, _ := w.sm.ToMesh()
-				if err := authorcore.GenerateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(w.sm.Positions) {
-					w.sm.Tangents = tmp.Tangents
-				}
+		for _, wi := range group {
+			w := &work[wi]
+			if isLOD {
+				w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+				continue
 			}
+			w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 		}
-
-		if isLOD {
-			w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
-			continue
-		}
-		w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 	}
 
 	meanDisp := 0.0
@@ -506,8 +559,85 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 	}
 }
 
-// msmoothBuildGraph welds spatially coincident vertices into groups and constructs deterministic adjacency and boundary flags.
-func msmoothBuildGraph(positions [][3]float64, tris [][3]uint32) msmoothGraph {
+// msmoothSurfaces are the parts that are pieces of one surface, numbered as in the work they come from, with the borders between them by part.
+type msmoothSurfaces struct {
+	groups  [][]int
+	borders []scenemesh.PartBorders
+}
+
+// joinSurfaces finds which parts of work, their vertices at places, meet; the parts of each level of detail meet only each other.
+func joinSurfaces(work []msmoothPartWork, places [][]math3d.Vec3) msmoothSurfaces {
+	out := msmoothSurfaces{borders: make([]scenemesh.PartBorders, len(work))}
+	byLevel := map[int][]int{}
+	for wi, w := range work {
+		byLevel[w.level] = append(byLevel[w.level], wi)
+	}
+	// root is the first part of each part's surface, slot the surface's place in out.groups by its root.
+	root, slot := make([]int, len(work)), map[int]int{}
+	for wi, w := range work {
+		level := byLevel[w.level]
+		if level[0] == wi {
+			parts := make([]scenemesh.BorderPart, len(level))
+			for i, li := range level {
+				idx := make([]uint32, 0, 3*len(work[li].sm.Tris))
+				for _, t := range work[li].sm.Tris {
+					idx = append(idx, t[0], t[1], t[2])
+				}
+				parts[i] = scenemesh.BorderPart{Positions: places[li], Indices: idx}
+			}
+			borders := scenemesh.MeetingParts(parts)
+			for i, li := range level {
+				out.borders[li] = borders
+				root[li] = level[borders.Group[i]]
+			}
+		}
+		if root[wi] == wi {
+			slot[wi] = len(out.groups)
+			out.groups = append(out.groups, nil)
+		}
+		gi := slot[root[wi]]
+		out.groups[gi] = append(out.groups[gi], wi)
+	}
+	return out
+}
+
+// holdsTexture reports whether the filter keeps the vertices of a textured part at their places in its texture: every one but the uniform Laplacian, which is asked for to even out the triangles along the surface.
+func (o SmoothOptions) holdsTexture() bool {
+	return o.Mode != SmoothLaplacian || o.Weight != SmoothWeightUniform
+}
+
+// msmoothHoldTexture leaves the vertices held marks only their way across the smoothed surface, along its normal: the way along it slides the texture over the surface, which bends a painted eye that has no bump to smooth.
+func msmoothHoldTexture(g msmoothGraph, smoothed [][3]float64, held []bool) {
+	normals := make([][3]float64, len(smoothed))
+	for _, t := range g.tris {
+		c := hfillCross3(hfillSub3(smoothed[t[1]], smoothed[t[0]]), hfillSub3(smoothed[t[2]], smoothed[t[0]]))
+		for _, v := range t {
+			for k := range 3 {
+				normals[v][k] += c[k]
+			}
+		}
+	}
+	done := make([]bool, len(smoothed))
+	for i, h := range held {
+		gid := g.vertToGroup[i]
+		if !h || done[gid] {
+			continue
+		}
+		done[gid] = true
+		n := normals[gid]
+		l := hfillDot3(n, n)
+		if l < 1e-300 {
+			continue
+		}
+		along := hfillDot3(hfillSub3(smoothed[gid], g.groupPos[gid]), n) / l
+		for k := range 3 {
+			smoothed[gid][k] = g.groupPos[gid][k] + along*n[k]
+		}
+	}
+}
+
+// msmoothBuildGraph welds spatially coincident vertices of one home into groups and constructs deterministic adjacency and boundary flags.
+func msmoothBuildGraph(positions [][3]float64, home []int, tris [][3]uint32) msmoothGraph {
 	n := len(positions)
 	vertToGroup := make([]int, n)
 	keyToGroup := make(map[msmoothPosKey]int, n)
@@ -516,9 +646,10 @@ func msmoothBuildGraph(positions [][3]float64, tris [][3]uint32) msmoothGraph {
 
 	for i, p := range positions {
 		k := msmoothPosKey{
-			X: int64(math.Round(p[0] * msmoothPosInvTol)),
-			Y: int64(math.Round(p[1] * msmoothPosInvTol)),
-			Z: int64(math.Round(p[2] * msmoothPosInvTol)),
+			X:    int64(math.Round(p[0] * msmoothPosInvTol)),
+			Y:    int64(math.Round(p[1] * msmoothPosInvTol)),
+			Z:    int64(math.Round(p[2] * msmoothPosInvTol)),
+			Home: home[i],
 		}
 		gid, exists := keyToGroup[k]
 		if !exists {

@@ -388,7 +388,8 @@ func (sd *shellDrawable) shells(ctx context.Context, opts scenemesh.MeshProcessO
 			return nil, err
 		}
 		u := &shellUnit{in: sd, tris: tris, varied: sd.varies(tris, still), levels: map[int]*shellLevel{}}
-		if opts.Simplify == nil && !u.varied {
+		// Losing rings and sides moves the open borders that LockBorder keeps.
+		if opts.Simplify == nil && !u.varied && (!opts.LockBorder || sd.src.Closed(tris)) {
 			u.rings = scenelodshell.FindRings(sd.src, tris)
 			// A ring or a side that goes would close a seam that ends there, which only FreeSeams allows.
 			if u.cut = u.rings != nil && len(sd.uvs) > 0 && !opts.FreeSeams && u.rings.Cut(sd.uvs); u.cut {
@@ -862,7 +863,7 @@ func (p *shellPlan) at(ctx context.Context, g []*shellUnit, step int) error {
 						parts = u.redrawn(fit.Faces)
 					}
 				}
-				c, err := p.collapse(u, parts, render3d.SimplifyOptions{TargetTriangles: least, MaxError: float32((1 - share) * min(e, shape))})
+				c, err := p.collapse(u, parts, render3d.SimplifyOptions{TargetTriangles: least, MaxError: float32((1 - share) * min(e, shape)), LockBorder: p.opts.LockBorder})
 				if err != nil {
 					return err
 				}
@@ -934,6 +935,10 @@ func (p *shellPlan) collapse(u *shellUnit, parts []scenemodel.Part, sopts render
 		if err := scenemesh.DecimateJoined(d, sopts, &scenemesh.MeshMutator{}, "-decimate"); err != nil {
 			return nil, fmt.Errorf("%s decimate: %w", d.Object, err)
 		}
+	} else if groups := p.meeting(d); len(groups) == 1 && len(groups[0]) == len(d.Parts) {
+		if err := scenemesh.DecimateMeeting(d, groups[0], sopts, p.opts.FreeSeams, &scenemesh.MeshMutator{}, "-decimate"); err != nil {
+			return nil, fmt.Errorf("%s decimate: %w", d.Object, err)
+		}
 	} else {
 		total := 0
 		for pi := range d.Parts {
@@ -959,6 +964,14 @@ func (p *shellPlan) collapse(u *shellUnit, parts []scenemodel.Part, sopts render
 		return &shellLevel{tris: len(u.tris), whole: true}, nil
 	}
 	return l, nil
+}
+
+// meeting returns the groups of d's parts to decimate as one surface, which only JoinMeeting asks for.
+func (p *shellPlan) meeting(d *scenemodel.Drawable) [][]int {
+	if len(d.Parts) < 2 || p.opts.Simplify != nil || !p.opts.JoinMeeting {
+		return nil
+	}
+	return scenemesh.MeetingGroups(d)
 }
 
 // source returns u's own share of the parts it lies in.
@@ -1267,7 +1280,7 @@ func (p *shellPlan) spend(ctx context.Context, pick map[*shellUnit]*shellLevel, 
 		if len(set) > 1 || len(set[0]) > 1 || l.parts == nil || u.rings != nil || budget-sum < 2 {
 			continue
 		}
-		finer, err := p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: l.tris + budget - sum, MaxError: p.opts.MaxError})
+		finer, err := p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: l.tris + budget - sum, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder})
 		if err != nil {
 			return err
 		}
@@ -1329,7 +1342,7 @@ func (p *shellPlan) fill(ctx context.Context, pick map[*shellUnit]*shellLevel, s
 		u := units[i]
 		has := pick[u].tris
 		if more := int(share * float64(len(u.tris)-has)); more > 0 {
-			made[i], errs[i] = p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: has + more, MaxError: p.opts.MaxError})
+			made[i], errs[i] = p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: has + more, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder})
 		}
 	})
 	if err := cmp.Or(ctx.Err(), errors.Join(errs...)); err != nil {

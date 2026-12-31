@@ -252,7 +252,7 @@ func decimateByShare(ctx context.Context, b *scenemodel.Built, opts scenemesh.Me
 			}
 		}
 	}
-	each := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, FreeSeams: opts.FreeSeams, KeepHidden: opts.KeepHidden}
+	each := scenemesh.MeshProcessOptions{MaxError: opts.MaxError, Simplify: opts.Simplify, FreeSeams: opts.FreeSeams, JoinMeeting: opts.JoinMeeting, LockBorder: opts.LockBorder, KeepHidden: opts.KeepHidden}
 	if share.Redraw != nil {
 		meshes, left, err := share.Redraw(ctx, b, each, target)
 		if err != nil {

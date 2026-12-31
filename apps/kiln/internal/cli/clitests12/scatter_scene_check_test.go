@@ -13,6 +13,16 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 )
 
+// sceneSlots bounds the scenes built at once: each takes hundreds of megabytes.
+var sceneSlots = make(chan struct{}, 4)
+
+// buildScene runs the rest of a subtest beside the others, a few at a time.
+func buildScene(t *testing.T) {
+	t.Parallel()
+	sceneSlots <- struct{}{}
+	t.Cleanup(func() { <-sceneSlots })
+}
+
 // checkFramed holds both cameras of a generated scene to seeing everything in it.
 func checkFramed(t *testing.T, scene string) {
 	t.Helper()
@@ -38,6 +48,7 @@ func TestBiomeScenesPassCheck(t *testing.T) {
 	for _, preset := range scenebiome.BiomePresets() {
 		for _, size := range []int{16, 64, 100} {
 			t.Run(fmt.Sprintf("%s/%d", preset, size), func(t *testing.T) {
+				buildScene(t)
 				dir := t.TempDir()
 				if code, stdout, stderr := clitest1.RunCapture(t, "gen", "kit", "biome", "-biome", preset, "-size", fmt.Sprint(size), "-o", dir); code != clicore.ExitOK {
 					t.Fatalf("exit %d\n%s%s", code, stdout, stderr)
@@ -55,6 +66,7 @@ func TestEcosystemScenesPassCheck(t *testing.T) {
 	}
 	for _, preset := range scenespline.EcosystemPresets() {
 		t.Run(preset, func(t *testing.T) {
+			buildScene(t)
 			out := t.TempDir()
 			if code, stdout, stderr := clitest1.RunCapture(t, "ecosystem", "-preset", preset, "-o", out, filepath.Join(dir, "terrain.glb")); code != clicore.ExitOK {
 				t.Fatalf("exit %d\n%s%s", code, stdout, stderr)

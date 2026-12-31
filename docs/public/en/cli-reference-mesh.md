@@ -317,7 +317,7 @@ kiln meshdirtskirt [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln meshdecimate
 
-Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); for a model of many pieces, such as one with bolts and pipes, use kiln lodgen or kiln mesh -target-tris, which also take one cut into many UV charts (-free-seams) or a face to keep finer (-protect).
+Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier); a model with texture maps, vertex colours or parts that meet goes through the simplifier of kiln mesh -target-tris, which keeps its picture in place and its seams closed; for a model of many pieces, such as one with bolts and pipes, use kiln lodgen or kiln mesh -target-tris, which also keeps a face finer with -protect.
 
 ```sh
 kiln meshdecimate [flags] <input.glb|.gltf|.obj|.stl>
@@ -326,7 +326,7 @@ kiln meshdecimate [flags] <input.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-allow-seams` |  | with -attr-weight, let collapses cross UV seams and part (material) borders |
-| `-attr-weight w` |  | weight w (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders |
+| `-attr-weight w` |  | weight w (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders; a model with texture maps, vertex colours or parts that meet keeps those without it, so there it counts only beside -max-error, -symmetry, -vgroup or -allow-seams |
 | `-invert-vgroup` |  | use 1 - w for the -vgroup weights |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |

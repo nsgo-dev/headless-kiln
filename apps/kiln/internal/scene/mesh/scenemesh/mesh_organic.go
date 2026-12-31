@@ -90,18 +90,30 @@ func ApplyOrganicModifiersCtx(ctx context.Context, b *scenemodel.Built, opts Org
 	}
 
 	if opts.SmoothIterations > 0 {
+		var parts []SmoothPart
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 				continue
 			}
 			for pi := range d.Parts {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
 				p := &d.Parts[pi]
-				if err := mm.Set(d, pi, TaubinSmoothMesh(p.Mesh, opts.SmoothIterations, opts.KeepCreases), p.VertexColors, p.Skin, "-smooth"); err != nil {
+				parts = append(parts, SmoothPart{Mesh: p.Mesh, HoldTexture: ReadsTexture(p)})
+			}
+		}
+		if err := smoothParts(ctx, parts, opts.SmoothIterations, opts.KeepCreases); err != nil {
+			return err
+		}
+		i := 0
+		for _, d := range b.Drawables {
+			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+				continue
+			}
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				if err := mm.Set(d, pi, parts[i].Mesh, p.VertexColors, p.Skin, "-smooth"); err != nil {
 					return err
 				}
+				i++
 			}
 		}
 	}
@@ -388,6 +400,11 @@ func mirrorMesh(m render3d.Mesh, axis string, ex VertexExtras) (render3d.Mesh, V
 
 // taubinSmoothMesh runs iters Taubin steps over m welded by position and recomputes its normals. With keepCreases a welded position whose vertices carry two or more distinct normals (a crease or corner) stays put, and the normals are recomputed per group of vertices sharing a position and a normal (smoothGroups), so the split normals along a crease stay split.
 func TaubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mesh {
+	return taubinSmooth(m, nil, nil, iters, keepCreases)
+}
+
+// taubinSmooth is TaubinSmoothMesh for a mesh joined from several surfaces, home naming the one each vertex is of, so that vertices of two surfaces at one place stay apart. A vertex hold is set for moves only across the surface: its texture would slide with it along the surface, which bends a painted eye that has no bump to smooth.
+func taubinSmooth(m render3d.Mesh, home []int, hold []bool, iters int, keepCreases bool) render3d.Mesh {
 	if len(m.Positions) < 3 || iters <= 0 {
 		return m
 	}
@@ -400,11 +417,18 @@ func TaubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mes
 	}
 
 	// Weld vertices by quantized position so flat-shaded faces smooth continuously across shared corners.
-	keyToWeld := make(map[scenecore3.QuantVert]int, nV)
+	type weldKey struct {
+		at   scenecore3.QuantVert
+		home int
+	}
+	keyToWeld := make(map[weldKey]int, nV)
 	vertToWeld := make([]int, nV)
 	var weldPos []math3d.Vec3
 	for i, p := range out.Positions {
-		k := scenecore5.QuantizeWorld(p)
+		k := weldKey{at: scenecore5.QuantizeWorld(p)}
+		if home != nil {
+			k.home = home[i]
+		}
 		wi, ok := keyToWeld[k]
 		if !ok {
 			wi = len(weldPos)
@@ -496,9 +520,11 @@ func TaubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mes
 	var groupOf []int
 	var origPos []math3d.Vec3
 	nG := 0
-	if keepCreases {
+	if keepCreases || slices.Contains(hold, true) {
 		origPos = slices.Clone(weldPos)
-		groupOf, nG = SmoothGroups(out)
+	}
+	if keepCreases {
+		groupOf, nG = smoothGroupsIn(out, home)
 		// A welded position is pinned when its vertices fall in two or more normal groups.
 		first := make([]int, nW)
 		for i := range first {
@@ -528,6 +554,30 @@ func TaubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mes
 			}
 		}
 	}
+	if slices.Contains(hold, true) {
+		// Along the normals of the smooth surface each vertex comes to lie on it without leaving its place in the texture.
+		m := render3d.Mesh{Positions: weldPos, Indices: make([]uint32, 0, triCount*3)}
+		for c := range triCount * 3 {
+			if indexed {
+				c = int(out.Indices[c])
+			}
+			m.Indices = append(m.Indices, uint32(vertToWeld[c]))
+		}
+		self := make([]int, nW)
+		for i := range self {
+			self[i] = i
+		}
+		RecomputeSmoothNormals(&m, self, nW)
+		held := make([]bool, nW)
+		for i, h := range hold {
+			held[vertToWeld[i]] = held[vertToWeld[i]] || h
+		}
+		for i, h := range held {
+			if h && len(adj[i]) > 0 {
+				weldPos[i] = origPos[i].Add(m.Normals[i].Scale(weldPos[i].Sub(origPos[i]).Dot(m.Normals[i])))
+			}
+		}
+	}
 	for i := range nV {
 		out.Positions[i] = weldPos[vertToWeld[i]]
 	}
@@ -541,14 +591,25 @@ func TaubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mes
 
 // smoothGroups groups m's vertices by quantised position and quantised normal, as the deform modifiers do, so normals recomputed per group stay split along hard edges and stay shared where they were smooth. It returns each vertex's group and the number of groups, numbered in vertex order.
 func SmoothGroups(m render3d.Mesh) ([]int, int) {
+	return smoothGroupsIn(m, nil)
+}
+
+// smoothGroupsIn is SmoothGroups for a mesh of several surfaces, home naming the one each vertex is of: vertices of two surfaces share no group.
+func smoothGroupsIn(m render3d.Mesh, home []int) ([]int, int) {
 	nV := len(m.Positions)
 	hasN := len(m.Normals) == nV
-	type weldKey struct{ p, n scenecore3.QuantVert }
+	type weldKey struct {
+		p, n scenecore3.QuantVert
+		home int
+	}
 	keyToWeld := make(map[weldKey]int, nV)
 	vertToWeld := make([]int, nV)
 	nW := 0
 	for i, pos := range m.Positions {
 		k := weldKey{p: scenecore5.QuantizeWorld(pos)}
+		if home != nil {
+			k.home = home[i]
+		}
 		if hasN {
 			n := m.Normals[i]
 			k.n = scenecore3.QuantVert{X: int64(math.Round(float64(n.X) * 1e3)), Y: int64(math.Round(float64(n.Y) * 1e3)), Z: int64(math.Round(float64(n.Z) * 1e3))}

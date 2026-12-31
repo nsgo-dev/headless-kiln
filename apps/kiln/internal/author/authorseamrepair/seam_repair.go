@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair/holepaint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -70,7 +71,7 @@ func RepairMeshSeams(m render3d.Mesh, opts authormeshchair.SeamRepairOptions) (r
 		return render3d.Mesh{}, authormeshchair.SeamRepairReport{}, err
 	}
 	sm := NewSeamMesh(m, nil, nil)
-	rep := repairSeamParts([]*hfillPart{{sm: &sm}}, opts)
+	rep := repairSeamParts([]*hfillPart{{sm: &sm}}, opts, nil)
 	out, _, _ := sm.ToMesh()
 	return out, rep, nil
 }
@@ -84,7 +85,12 @@ func RepairBuiltSeams(b *scenemodel.Built, opts authormeshchair.SeamRepairOption
 		return authormeshchair.SeamRepairReport{}, err
 	}
 	parts := seamParts(b)
-	rep := repairSeamParts(parts, opts)
+	var paint *holepaint.Painter
+	if opts.FillHoles {
+		paint = holepaint.New(b)
+	}
+	rep := repairSeamParts(parts, opts, paint)
+	paint.Finish()
 	for _, hp := range parts {
 		p := &hp.d.Parts[hp.pi]
 		p.Mesh, p.VertexColors, p.Skin = hp.sm.ToMesh()
@@ -128,7 +134,7 @@ func addSeamMetrics(m *authormeshchair.SeamMetrics, sm *authormeshchair.SeamMesh
 	m.NonManifoldEdges += n.NonManifoldEdges
 }
 
-func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions) authormeshchair.SeamRepairReport {
+func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions, paint *holepaint.Painter) authormeshchair.SeamRepairReport {
 	rep := authormeshchair.SeamRepairReport{Parts: len(parts)}
 	// preWinding holds the triangles before the winding passes, so FlippedFaces counts the net flips of the faces that were there.
 	preWinding := make([][][3]uint32, len(parts))
@@ -159,9 +165,18 @@ func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions)
 	}
 
 	if opts.FillHoles {
-		fill := hfillParts(parts, HoleFillOptions{Mode: HoleFillModeEarClip, MaxEdges: opts.MaxHoleEdges, skipSheets: true})
+		fill := hfillParts(parts, HoleFillOptions{Mode: HoleFillModeEarClip, MaxEdges: opts.MaxHoleEdges, skipSheets: true, paint: paint})
 		rep.HolesFilled = fill.HolesFilled
 		rep.FillTriangles = fill.TrianglesAdded
+		rep.HolesSkipped, rep.LargestSkipped, rep.Sheets = fill.HolesSkipped, fill.LargestSkipped, fill.Sheets
+		for i, p := range parts {
+			for _, ti := range slices.Backward(p.pinched) {
+				preWinding[i] = slices.Delete(preWinding[i], ti, ti+1)
+			}
+			if len(p.pinched) > 0 && opts.Clean {
+				rep.LooseVerticesRemoved += dropLooseVertices(p.sm)
+			}
+		}
 	}
 
 	for i, p := range parts {
@@ -184,6 +199,23 @@ func repairSeamParts(parts []*hfillPart, opts authormeshchair.SeamRepairOptions)
 		if opts.WeightedNormals {
 			rep.HardEdgesSplit += ComputeWeightedNormals(sm, opts.HardAngleDeg, opts.WeightMode, opts.WeightPower)
 		}
+	}
+	if opts.RecalcNormals || opts.WeightedNormals {
+		// The parts of each level of detail meet only each other.
+		byLevel := map[int][]borderMesh{}
+		for _, p := range parts {
+			byLevel[p.level()] = append(byLevel[p.level()], borderMesh{sm: p.sm, world: p.world})
+		}
+		hardAngle := 180.0
+		if opts.WeightedNormals {
+			hardAngle = opts.HardAngleDeg
+		}
+		for _, level := range byLevel {
+			joinBorderNormals(level, hardAngle)
+		}
+	}
+	for _, p := range parts {
+		sm := p.sm
 
 		// Refresh or drop tangents if normals were rebuilt so tangent buffers stay consistent.
 		if (opts.RecalcNormals || opts.WeightedNormals) && len(sm.Tangents) > 0 {
@@ -363,7 +395,11 @@ func cleanSeamMesh(sm *authormeshchair.SeamMesh, areaEps float64) (degen, dup, l
 	}
 	sm.Tris = kept
 
-	// Compact unreferenced loose vertices.
+	return degen, dup, dropLooseVertices(sm)
+}
+
+// dropLooseVertices removes the vertices no triangle has and returns how many there were.
+func dropLooseVertices(sm *authormeshchair.SeamMesh) (loose int) {
 	used := make([]bool, len(sm.Positions))
 	for _, t := range sm.Tris {
 		used[t[0]] = true
@@ -386,7 +422,7 @@ func cleanSeamMesh(sm *authormeshchair.SeamMesh, areaEps float64) (degen, dup, l
 			sm.Tris[i] = [3]uint32{remap[t[0]], remap[t[1]], remap[t[2]]}
 		}
 	}
-	return degen, dup, loose
+	return loose
 }
 
 // propagateWinding makes every connected shell consistently oriented across manifold position-edges via BFS.
