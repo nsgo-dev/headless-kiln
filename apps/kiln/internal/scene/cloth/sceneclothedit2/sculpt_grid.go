@@ -70,6 +70,11 @@ func (f *SculptField) ColorBound(x, y, z, r float64, keep *scenesculpt.SculptKee
 	return f.boundBands(x, y, z, r, keep, keepBands{color: true, paints: true})
 }
 
+// ColorBoundIn is ColorBound for blendOf's colour weights with a minK of minK.
+func (f *SculptField) ColorBoundIn(x, y, z, r, minK float64, keep *scenesculpt.SculptKeep) (lo, hi float64) {
+	return f.boundBands(x, y, z, r, keep, keepBands{color: true, paints: true, wide: minK})
+}
+
 // keepBands is what boundBands keeps besides the primitives that can change the field: with color those within their colour band of it, with paints the paint primitives that colour or weigh the surface there, and with wide over 0 every operand and paint within that many metres.
 type keepBands struct {
 	color, paints bool

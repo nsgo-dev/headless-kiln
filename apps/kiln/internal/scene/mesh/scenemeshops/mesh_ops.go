@@ -345,9 +345,16 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				} else if opts.UnwrapAtlasSize > 0 {
 					var size int
 					// The density is asked of the mesh before the similarity of step 2, whose uniform scale is the transform's first entry.
-					res, size, err = scenemesh.UnwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold)
+					var fine []bool
+					if opts.UnwrapFine != nil {
+						fine = opts.UnwrapFine(&src, rep.Transform)
+					}
+					res, size, err = scenemesh.UnwrapForAtlasFine(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapFineTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold, fine)
 					if err != nil {
 						if ae, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
+							if opts.UnwrapOptional {
+								continue
+							}
 							ae.Object, ae.Part = d.Object, pi
 						}
 						return rep, err

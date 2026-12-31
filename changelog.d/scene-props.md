@@ -10,4 +10,4 @@
 
 ### Fixed
 
-- Accept `-type fractured` in `kiln gen mesh rock`, and point `kiln report` to `inspect` and `check` (#3636 by @houko)
+- Accept `-type fractured` in `kiln gen mesh rock`, and name `inspect` and `check` when a command called report is asked for (#3636 by @houko)

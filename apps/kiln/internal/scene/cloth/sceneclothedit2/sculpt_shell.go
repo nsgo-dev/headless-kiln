@@ -97,11 +97,13 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 	}
 	lo, hi := scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, false)
 	sub.MirAx = -1
+	var half scenesculpt.SculptGridDims
 	if anyMirror {
 		ax := scenesculpt.AxisIdx(docMirror)
 		if allMirror {
 			// A shell whose box lies wholly on one side of the mirror plane is sampled there alone, at the voxel its own size gives, and its reflection is the mirror image of that surface.
 			d := scenesculpt.SizeSculptGrid(lo, hi, maxK, sub.Res, -1)
+			half = d
 			top := d.MinB[ax] + float64([3]int{d.Nx, d.Ny, d.Nz}[ax])*d.Voxel
 			if d.MinB[ax] > 0 || top < 0 {
 				sub.setGrid(d)
@@ -113,7 +115,15 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		lo, hi = scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, true)
 		sub.MirAx = ax
 	}
-	sub.setGrid(scenesculpt.SizeSculptGrid(lo, hi, maxK, sub.Res, sub.MirAx))
+	d := scenesculpt.SizeSculptGrid(lo, hi, maxK, sub.Res, sub.MirAx)
+	if half.Voxel > 0 && !f.Draft {
+		// Two halves so close to the plane that they share a grid keep the voxel either would have alone: a brow or an ear just off the middle is sampled as finely as one farther out. The grid is at most about twice as long as a half's own, and the resolution an author reads and raises stays the half's.
+		for res := sub.Res + 1; d.Voxel > half.Voxel && res <= 2*scenesculpt.SculptMaxResolution; res++ {
+			d = scenesculpt.SizeSculptGrid(lo, hi, maxK, res, sub.MirAx)
+		}
+		d.Span, d.Inflation = half.Span, half.Inflation
+	}
+	sub.setGrid(d)
 	sh.Field = &sub
 	return sh
 }

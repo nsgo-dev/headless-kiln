@@ -33,7 +33,7 @@ func bakeTreeImpostor(t *testing.T, atlas int) treeImpostor {
 	t.Helper()
 	dir := t.TempDir()
 	model := filepath.Join(dir, "tree.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "tree", "-o", model); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "tree", "-plain", "-o", model); code != clicore.ExitOK {
 		t.Fatalf("tree failed (%d): %s", code, stderr)
 	}
 	out := filepath.Join(dir, "impostor")

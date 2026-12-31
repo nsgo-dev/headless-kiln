@@ -93,6 +93,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	}
 
 	var colorKeeps sync.Map
+	edges, widest := f.EdgeBands(meshes, inv, size)
 	colorKeepAt := func(key [4]int64) *scenesculpt.SculptKeep {
 		if k, ok := colorKeeps.Load(key); ok {
 			return k.(*scenesculpt.SculptKeep)
@@ -105,7 +106,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
 		}
 		k := &scenesculpt.SculptKeep{}
-		sf.ColorBound(c[0], c[1], c[2], reach, k)
+		sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k)
 		actual, _ := colorKeeps.LoadOrStore(key, k)
 		return actual.(*scenesculpt.SculptKeep)
 	}
@@ -151,7 +152,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			ao := 1.0
 			var normal [3]float64
 			if needAO || normals != nil {
-				sn := scenepagoda.BakeUnit(s.Grad(hit))
+				sn := scenepagoda.BakeUnit(s.Shading(hit))
 				if needAO {
 					ao = evalSculptAO(&s, hit, sn, aoRadius)
 				}
@@ -174,7 +175,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				if cKeep == nil || cKey != lastColorKey {
 					cKeep, lastColorKey = colorKeepAt(cKey), cKey
 				}
-				sf.BlendOf(cKeep, sp[0], sp[1], sp[2], 0, w, nil, scenesculpt.BlendColour)
+				sf.BlendOf(cKeep, sp[0], sp[1], sp[2], edges[t.Tri.Mesh][t.Tri.Tri], w, nil, scenesculpt.BlendTexel)
 				rough, metal, aoDark, curvRough = f.BlendPBR(w)
 			}
 

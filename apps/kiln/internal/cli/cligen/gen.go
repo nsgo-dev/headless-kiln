@@ -1,9 +1,12 @@
 package cligen
 
 import (
+	"encoding/binary"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -141,10 +144,42 @@ func Run(a *cliassemble2.App, args []string) int {
 	if code == 0 && g.Family == "mesh" && !slices.ContainsFunc(rest, func(arg string) bool {
 		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
 		return strings.HasPrefix(arg, "-") && slices.Contains([]string{"json", "h", "help"}, name)
-	}) {
+	}) && !hasImages(outputOf(rest)) {
 		fmt.Fprintln(a.Stderr, "Its materials are flat colours; kiln texture -auto <model.glb> -o <textured.glb> gives them wood grain, metal, stone, cloth and other detail to match.")
 	}
 	return code
+}
+
+// outputOf returns the file that a generator's arguments write their model to with -o, or "".
+func outputOf(args []string) string {
+	for i, arg := range args {
+		name, value, joined := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		switch {
+		case !strings.HasPrefix(arg, "-") || name != "o" && name != "out":
+		case joined:
+			return value
+		case i+1 < len(args):
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+// hasImages reports whether the .glb at path holds images of its own, so that its materials are not flat colours.
+func hasImages(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var head struct{ Magic, Version, Length, JSONLength, JSONType uint32 }
+	if binary.Read(f, binary.LittleEndian, &head) != nil || head.Magic != 0x46546c67 {
+		return false
+	}
+	var doc struct {
+		Images []json.RawMessage `json:"images"`
+	}
+	return json.NewDecoder(io.LimitReader(f, int64(head.JSONLength))).Decode(&doc) == nil && len(doc.Images) > 0
 }
 
 // Resolve finds the generator args name, a family then a kind, and returns it with the arguments after its kind; the error says what is wrong when args name none.

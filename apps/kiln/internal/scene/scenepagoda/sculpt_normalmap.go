@@ -67,7 +67,7 @@ func BakeSculptNormalsCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sce
 				return
 			}
 			if t, ok := at.Texel(&s, x, y); ok {
-				nt.Put(x, y, &t, BakeUnit(s.Grad(t.Hit)))
+				nt.Put(x, y, &t, BakeUnit(s.Shading(t.Hit)))
 			}
 		}
 	}); err != nil {
@@ -109,6 +109,8 @@ type bakeSurface struct {
 	reach float64
 	Eps   float64 `json:"-" yaml:"-" xml:"-"`
 	step  float64
+	// smooth is the surface with its tubes divided finer (SculptField.SmoothTubes), nil when they need not be.
+	smooth *bakeSurface
 }
 
 // bakeKeep is one brick's keep, with the bound of how fast the field changes in the brick (SculptField.SlopeIn) once a search asks for it, as float64 bits, 0 before.
@@ -120,9 +122,16 @@ type bakeKeep struct {
 func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *normalBaker {
 	b := &normalBaker{f: f}
 	finest := f.FinestDetail()
+	surface := func(sf *sceneclothedit2.SculptField) *bakeSurface {
+		return &bakeSurface{F: sf, side: bakeBrick * sf.InternalVoxel, reach: (bakeBrick/2*math.Sqrt(3) + 0.01) * sf.InternalVoxel, step: sf.InternalVoxel / 2, Eps: min(sf.InternalVoxel, finest) / 8}
+	}
+	smooth := f.SmoothTubes()
 	for tag := range 1 + len(f.Shells) {
-		sf := f.SurfaceField(int32(tag))
-		b.surf = append(b.surf, &bakeSurface{F: sf, side: bakeBrick * sf.InternalVoxel, reach: (bakeBrick/2*math.Sqrt(3) + 0.01) * sf.InternalVoxel, step: sf.InternalVoxel / 2, Eps: min(sf.InternalVoxel, finest) / 8})
+		bs := surface(f.SurfaceField(int32(tag)))
+		if smooth != nil {
+			bs.smooth = surface(smooth.SurfaceField(int32(tag)))
+		}
+		b.surf = append(b.surf, bs)
 	}
 	for i := range 16 {
 		b.m[i], b.w[i] = float64(inv[i]), float64(toWorld[i])
@@ -140,6 +149,8 @@ type Sampler struct {
 		key  [3]int64
 		keep *bakeKeep
 	}
+	// fine samples the surface's smooth field, once Shading needs it.
+	fine *Sampler
 }
 
 // samplerRecent is how many bricks a Sampler remembers, a block 8 x 8 x 4 of them.
@@ -237,6 +248,20 @@ func (s *Sampler) Grad(p [3]float64) [3]float64 {
 		g[c] = (s.Sdf(a) - s.Sdf(z)) / (2 * e)
 	}
 	return g
+}
+
+// Shading is Grad on the surface with its tubes divided finer, for the normal a map stores at a point of the surface: the straight pieces of a tube would show in it as ribs.
+func (s *Sampler) Shading(p [3]float64) [3]float64 {
+	if s.S.smooth == nil {
+		return s.Grad(p)
+	}
+	if s.fine == nil {
+		s.fine = &Sampler{}
+	}
+	if s.fine.S != s.S.smooth {
+		s.fine.S, s.fine.keep = s.S.smooth, nil
+	}
+	return s.fine.Grad(p)
 }
 
 // point maps the mesh-space point p into sculpt space.

@@ -20,6 +20,7 @@ type yamlKeyed interface {
 var (
 	YamlUnmarshalerType = reflect.TypeFor[yaml.Unmarshaler]()
 	yamlKeyedType       = reflect.TypeFor[yamlKeyed]()
+	sculptPrimitiveType = reflect.TypeFor[SculptPrimitive]()
 )
 
 // strictWalker checks a YAML tree against the Go type it decodes into, collecting what yaml.v3 would refuse or stop at.
@@ -58,12 +59,16 @@ func (w *StrictWalker) Walk(n *yaml.Node, t reflect.Type, field string) {
 			return
 		}
 		fields, keys, rest := StructKeys(t)
+		from := len(w.Ds)
 		w.Mapping(n, field, func(key string) (reflect.Type, bool) {
 			if ft, ok := fields[key]; ok {
 				return ft, true
 			}
 			return rest, rest != nil
 		}, keys)
+		if t == sculptPrimitiveType {
+			w.unknownPrimitiveKeys(n, field, from)
+		}
 	case reflect.Map:
 		if n.Kind == yaml.MappingNode {
 			w.Mapping(n, field, func(string) (reflect.Type, bool) { return t.Elem(), true }, nil)

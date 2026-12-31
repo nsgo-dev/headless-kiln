@@ -32,6 +32,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -367,7 +369,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	bakeAO := keepsORM && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
 	aoDarkenColors := (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
 
-	// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
+	// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them for aoDarken and surfaces, and below for a fine paint, since NSGo Game draws vertex colours on every part, skinned ones included.
 	bakeColors := false
 	switch {
 	case o.ColorTexture == "auto" && (aoDarkenColors || looks && sculptKeepsNormalMaps(format)):
@@ -390,6 +392,23 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		scenevetclinic.SculptDetailBaked(doc.Diagnostics)
 	}
 
+	// A paint finer than the triangles that ship would smear across them or fall between them, so auto bakes the colours when there is one.
+	fineWidth, paintDensity, bakePaint := 0.0, 0.0, false
+	if sculptKeepsNormalMaps(format) && o.ColorTexture != "off" {
+		if width := field.PaintWidth(); width > 0 {
+			fineWidth, paintDensity = paintEdges*shippedEdge(sc.Built, decimateAll, targetAll), paintTexels/width
+			if !bakeColors && o.ColorTexture == "auto" && width < fineWidth {
+				bakeColors = true
+				// Nobody asked for a texture then, so a mesh of too many charts to hold keeps its vertex colours.
+				bakePaint = explicitSize == 0 && !o.UnwrapUV && !bakeNormals && !bakeAO && !bakeORM
+			}
+			if bakeNormals || bakeAO || bakeORM {
+				// Those maps cost far more per texel, and their size is theirs to choose.
+				paintDensity = 0
+			}
+		}
+	}
+
 	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
 	bakeSize, bakeMax := 0, 0
 	// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
@@ -408,6 +427,18 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		bakeSize, bakeMax = 512, 2048
 	}
 
+	// The triangles those paints colour get more texels than the rest of the surface, so a face is sharp without a texture that is large for all of it.
+	var fine func(m *render3d.Mesh, transform math3d.Mat4) []bool
+	if bakeColors && fineWidth > 0 {
+		fine = func(m *render3d.Mesh, transform math3d.Mat4) []bool {
+			inv, ok := transform.Inverse()
+			if !ok {
+				return nil
+			}
+			return field.PaintedTriangles(m, inv, fineWidth)
+		}
+	}
+
 	rep, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{
 		DecimateRatio:   float32(decimateAll),
 		TargetTriangles: targetAll,
@@ -417,13 +448,16 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			KeepCreases: field.HasSharp(),
 		},
 		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. It runs after the triangles budget has decimated the mesh, so the charts are cut on the triangles that ship.
-		UnwrapUV:               o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
-		UnwrapAtlasSize:        bakeSize,
-		UnwrapAtlasMax:         bakeMax,
-		UnwrapMinTexelsPerUnit: minDensity,
-		Center:                 o.Center,
-		Ground:                 o.Ground,
-		NormalizeSize:          float32(o.NormalizeSize),
+		UnwrapUV:                o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
+		UnwrapAtlasSize:         bakeSize,
+		UnwrapAtlasMax:          bakeMax,
+		UnwrapMinTexelsPerUnit:  minDensity,
+		UnwrapOptional:          bakePaint,
+		UnwrapFine:              fine,
+		UnwrapFineTexelsPerUnit: paintDensity,
+		Center:                  o.Center,
+		Ground:                  o.Ground,
+		NormalizeSize:           float32(o.NormalizeSize),
 	})
 	if ae, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
@@ -440,12 +474,16 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if err != nil {
 		return nil, err
 	}
+	if bakePaint && rep.UVAtlasSize == 0 {
+		bakeColors = false
+	}
 	b.Process = rep
 	// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Formats that keep several materials split the mesh into one part per material, as .glb does; .obj, kept for printing and other tools that need a mesh watertight by index, stays one welded mesh like the formats that keep no materials.
 	paint, err := sceneclinic.PaintSculptCtx(ctx, sc, field, rep.Transform, sceneexportmesh.FormatKeepsMaterials(format) && format != "obj")
 	if err != nil {
 		return nil, err
 	}
+	paint.Textured = bakeColors
 	b.Paint = paint
 	doc.Materials = paint.Materials
 	doc.Paints = paint.Paints
@@ -606,6 +644,34 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Vertices = rep.AfterVertices
 	doc.UVCharts = rep.UVCharts
 	return b, nil
+}
+
+// paintTexels is how many texels -color-texture auto wants across the narrowest paint, and paintEdges how many of the shipped mesh's edges must fit across a paint for vertex colours to draw it.
+const (
+	paintTexels = 6
+	paintEdges  = 8
+)
+
+// shippedEdge is about how long an edge of b's mesh is once it is decimated to target triangles, or to ratio of its own (0 for neither): the edge of an equilateral triangle of the mean area.
+func shippedEdge(b *scenemodel.Built, ratio float64, target int) float64 {
+	area, tris := 0.0, 0
+	for _, d := range b.Drawables {
+		for _, p := range d.Parts {
+			m := &p.Mesh
+			tris += len(m.Indices) / 3
+			for t := 0; t+2 < len(m.Indices); t += 3 {
+				a := m.Positions[m.Indices[t]]
+				area += float64(m.Positions[m.Indices[t+1]].Sub(a).Cross(m.Positions[m.Indices[t+2]].Sub(a)).Len()) / 2
+			}
+		}
+	}
+	if ratio > 0 {
+		tris = int(float64(tris) * ratio)
+	}
+	if target > 0 {
+		tris = min(tris, target)
+	}
+	return math.Sqrt(area / float64(max(tris, 1)) * 4 / math.Sqrt(3))
 }
 
 // isCanceled reports whether err is a cancelled or expired context, which a build returns rather than reports as a diagnostic.

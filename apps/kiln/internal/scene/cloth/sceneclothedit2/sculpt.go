@@ -70,6 +70,8 @@ type SculptField struct {
 	noDetail bool
 	// normalLayers adds the `layer: normal` detail layers to the field and its bounds: the field BakeSculptNormals reads, on a copy of the meshed one.
 	NormalLayers bool `json:"-" yaml:"-" xml:"-"`
+	// lays is how each paint, by its index, was laid on the surface (layPaints).
+	lays map[int]paintLay
 	// aoRadius and aoStrength are the document's AO bake settings (0 and 1 when unset), and hasAOSettings / hasORMSettings record whether the file opted into automatic AO or ORM baking.
 	aoRadius       float64
 	aoStrength     float64
@@ -422,13 +424,17 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		// Surface snapping (sculpt_snap.go) reads the solid the primitives before this one built, so it runs here in file order, after rot has turned the shape and before its bounds are taken.
 		var primSnap *scenesculpt.ResolvedSnap
 		if p.Snap != nil {
+			if p.Snap.Off && !paint {
+				return nil, scenesculpt.SculptFieldErrFix(field("snap"), "drop snap from the primitive, or write it on the point you mean", "snap: false keeps a tube point where it is written when its tube snaps, and a paint where it is written; on a primitive that is no paint it means nothing")
+			}
 			if p.Snap.Off {
-				return nil, scenesculpt.SculptFieldErrFix(field("snap"), "drop snap from the primitive, or write it on the point you mean", "snap: false keeps a tube point where it is written when its tube snaps; on a primitive it means nothing")
+				cp.Kept = true
+			} else {
+				if primSnap, err = scenesculpt.CompileSnap(field("snap"), p.Snap, groupByName); err != nil {
+					return nil, err
+				}
+				e.FrameDir(primSnap)
 			}
-			if primSnap, err = scenesculpt.CompileSnap(field("snap"), p.Snap, groupByName); err != nil {
-				return nil, err
-			}
-			e.FrameDir(primSnap)
 		}
 		pointSnaps := make([]*scenesculpt.ResolvedSnap, len(p.Points))
 		anyPointSnap := false
@@ -531,7 +537,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		default:
-			return nil, scenesculpt.SculptFieldErrFix(field("shape"), formspec.ValueFix("shape", p.Shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel"}, ""), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube or panel)", p.Shape)
+			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
+			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if sh != "panel" {
 			for _, fv := range []struct {
@@ -701,8 +708,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	for k := range f.snaps {
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
+	f.Draft = draft
 	f.setGrid(dims)
 	f.compileShells(res, docMirror)
+	if err := f.layPaints(ctx); err != nil {
+		return nil, err
+	}
 	if draft {
 		f.prepareDraft(docMirror, minB, maxB, maxK)
 	}
@@ -1097,6 +1108,10 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 	// top is the highest index of a primitive the sculpt's fold holds weight for, so scaling the earlier weights visits w[:top+1]; the primitives it has not reached hold 0.
 	top := -1
 	contributes := mode.Contributes
+	paintK := minK
+	if mode == scenesculpt.BlendTexel {
+		minK = 0
+	}
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
 		cp := &f.Prims[i]
@@ -1108,7 +1123,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		}
 		// A primitive that loses by more than the widest band its weight or its distance blends over takes no share and leaves the solid as it is, however far it is; mirrored alone asks for the exact distances.
 		lose := math.Inf(1)
-		if band := max(cp.K, cp.Cb, minK); mirrored != nil {
+		if band := max(cp.K, cp.Cb, paintK); mirrored != nil {
 		} else if cp.Op == "paint" {
 			lose = band + scenesculpt.SculptMargin(band)
 		} else if cp.Group < 0 && i > 0 {
@@ -1123,7 +1138,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		if cp.Op == "paint" {
 			// A paint takes its share from its own operand alone, whatever the solid there, and leaves d as it is; without a bone it leaves the bone weights alone.
 			if contributes(cp) {
-				if own := scenesculpt.PaintShare(dp, math.Max(cp.Cb, minK)); own != 0 {
+				if own := scenesculpt.PaintShare(dp, math.Max(cp.Cb, paintK)); own != 0 {
 					for j := 0; j <= top; j++ {
 						w[j] *= 1 - own
 					}

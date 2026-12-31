@@ -132,7 +132,10 @@ fn segDist(j: u32, p0: vec3<f32>) -> f32 {
    s = s/n;
    let u = dot(dv, s);
    if (v1.w > 0.0) {
-    let c = v1.w*min(u*u, w*w)/w;
+    let r = v4.x + (v4.y - v4.x)*h;
+    let o = abs(u) - w;
+    var c = v1.w*(w + r);
+    if (o <= 0.0) { c = v1.w*u*u/w; } else if (o < r) { c = v1.w*(w + o*(2.0 - o/r)); }
     dv = dv - cross(ba, s)*(c/l);
    }
    let e = max(abs(u) - w, 0.0);
