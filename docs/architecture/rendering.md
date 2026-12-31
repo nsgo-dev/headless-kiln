@@ -78,6 +78,14 @@ Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scen
 - A glared `png` gets the lens chain, screen effects, cavity and then FXAA of the 8-bit path through `finishLDR`; `png16` keeps skipping them.
 - The blur and ray passes skip the terms that read only black pixels outside the bright rectangle, so their cost follows the highlights; the CLI refuses `-bg-color` and `-bg-image`, which composite after tone mapping and would clip the glare to coverage.
 
+## Studio floor
+
+A model file under the studio lights is drawn without a background, and `OutputFlags.ApplyPostOverlays` lays the paper and its shadow under it, so every renderer shows the same floor.
+
+- `renderlookdev.GroundShadow` traces the key light and the room from a grid of floor texels once per pose, on the CPU on every device; `ApplyStudioFloor` looks the shadow up for each pixel.
+- `GroundShadow.Occlude` darkens the rasterizer's creases by rays from each visible pixel. The path tracer skips it, as it traces the room itself: `rendercore.TraceStudio` hands it the softbox room, of which the environment holds only the baked light, with the paper as its lower half, and takes what the room adds behind the model out again.
+- `OutputFlags.SetStage` finds the floor's height and the outline a clip's camera frames over all the poses of the run before the first frame, so neither moves from frame to frame.
+
 ## Concurrency and performance model
 
 - NSGo's software device rasterizes each draw across all CPU cores and shades vertices in parallel, but small targets rasterize on one goroutine, so a small frame still keeps about one core busy.
