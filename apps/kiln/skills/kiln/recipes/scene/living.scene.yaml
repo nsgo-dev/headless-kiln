@@ -1,0 +1,27 @@
+version: 4
+name: living
+environment:
+  sky: {kind: gradient, zenith: '#7fa6d8', horizon: '#dfe8f2', ground: '#8a857c'}
+  ambientIntensity: 0.22
+  iblIntensity: 0.25
+  tonemapping: aces
+  exposure: 1.25
+  antialiasing: msaa4x
+  ssao: {intensity: 1, radius: 0.4}
+layers:
+  - name: main
+    objects:
+      - {id: shell, model: a/shell.glb}
+      - {id: lid, model: a/lid.glb}   # ceiling and the walls behind the camera
+      - {id: window, model: a/window.glb, x: -2.56, y: 0.9, posZ: 0.1, rotY: 1.571}
+      - {id: curtain, model: a/curtain.glb, x: -2.4, y: 0.02, posZ: 0.1, rotY: 1.571}
+      - {id: sofa, model: a/sofa.glb, x: 0.35, posZ: -1.5}
+      - {id: picture, model: a/picture.glb, x: 0.35, y: 1.6, posZ: -2}
+      - {id: rug, model: a/rug.glb, x: 0.35, y: 0.002, posZ: -0.2}
+      - {id: table, model: a/table.glb, x: 0.35, y: 0.015, posZ: -0.3}
+      - {id: shelf, model: a/shelf.glb, x: -1.75, posZ: -1.8}
+      - {id: lamp, model: a/lamp.glb, x: 1.9, posZ: -1.22, rotY: -0.5}
+      - {id: sun, rotX: -0.62, rotY: -1.75, light: {kind: directional, color: '#ffe2b8', intensity: 10, angle: 0.02, shadows: true}}
+      - {id: daylight, x: -2.4, y: 1.55, posZ: 0.1, rotY: -1.571, light: {kind: area, color: '#dbe8ff', intensity: 6, size: [1.4, 1.2]}}
+      - {id: lampglow, x: 1.9, y: 1.4, posZ: -1.22, light: {kind: point, color: '#ffc27a', intensity: 1.5, range: 5, radius: 0.1}}
+      - {id: cam, x: 0.9, y: 1.5, posZ: 3.4, rotX: -0.12, rotY: 0.2, camera: {fov: 46, current: true}}
