@@ -146,7 +146,7 @@ func (s *Session) frame16(cam *scene3d.Camera, fxaa bool) (*image.RGBA64, *image
 	if s.opts.Transparent {
 		s.r.RecordShadows(enc)
 		if s.r.HasTransmission() {
-			if err := s.r.RecordTransmissionBackground(enc, core.Color(0), func(*gpu.RenderPass) {}); err != nil {
+			if err := s.r.RecordTransmissionBackground(enc, rendercore.LinearCode(s.opts.GlassBackdrop), func(*gpu.RenderPass) {}); err != nil {
 				return nil, nil, renderlookdev.Stats{}, fmt.Errorf("render: %w", err)
 			}
 		}

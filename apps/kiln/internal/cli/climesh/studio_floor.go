@@ -1,0 +1,217 @@
+package climesh
+
+import (
+	"image"
+	"math"
+	"time"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// StudioFloorHelp is the help of -studio-floor.
+const StudioFloorHelp = "stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop"
+
+// StudioFloor is the paper floor under the model of a run.
+type StudioFloor struct {
+	// Y is the height the floor lies at: the lowest point of the model over all the poses the run shows.
+	Y float32
+	// Paper is the colour of its sheet.
+	Paper core.Color
+	// Occlude darkens the creases of the model and where its parts meet, which the path tracer does by itself and toon shading does without.
+	Occlude bool
+}
+
+// stage is what OutputFlags.SetStage measures once for all the frames of a run.
+type stage struct {
+	floor *StudioFloor
+	// points outline what a posed run frames in all its poses, and bounds is their box, so that its camera stands still. They are empty for a run without a clip and for one that travels.
+	points []math3d.Vec3
+	bounds math3d.AABB
+}
+
+// backdrop is what shows through glass, or 0 without a floor.
+func (s *stage) backdrop() core.Color {
+	if s.floor == nil {
+		return 0
+	}
+	return s.floor.Paper
+}
+
+// NewStudioFloor returns the floor under b's model as posed now, or nil when b is not under studio lights before their own backdrop, or has nothing to stand on it.
+func NewStudioFloor(b *scenemodel.Built, shading string) *StudioFloor {
+	if shading != rendercore.ShadingLit && shading != rendercore.ShadingClay {
+		return nil
+	}
+	if !scenecore7.StudioLit(b) || b.Environment.Doc.Sky != nil || len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || rendercore.AnyCameraHasDOF(b) {
+		return nil
+	}
+	bounds, ok, err := scenecore8.TargetBounds(b, "")
+	if err != nil || !ok {
+		return nil
+	}
+	return &StudioFloor{Y: bounds.Min.Y, Paper: scenecore7.StudioPaper(b), Occlude: !scenecore5.AllToonShaded(b)}
+}
+
+// Shadow measures the shadow b leaves on the floor in its present pose, for pictures of w x h pixels.
+func (f *StudioFloor) Shadow(b *scenemodel.Built, w, h int) *renderlookdev.GroundShadow {
+	return renderlookdev.NewGroundShadow(b, renderlookdev.StudioKeyDir(b), f.Y, max(w, h))
+}
+
+// Draw completes sf, a frame of b drawn without a background, with the floor and shadow; region is the part of the w x h frame it shows.
+func (f *StudioFloor) Draw(sf *SampledFrame, b *scenemodel.Built, shadow *renderlookdev.GroundShadow, w, h int, region image.Rectangle) {
+	opts := renderlookdev.StudioFloorOptions{Backdrop: f.Paper, FullW: w, FullH: h, Region: region}
+	draw := func(dst image.Image) {
+		if f.Occlude {
+			shadow.Occlude(dst, sf.Cam, opts)
+		}
+		renderlookdev.ApplyStudioFloor(dst, sf.Cam, shadow, opts)
+	}
+	draw(sf.Img)
+	if sf.Preview != nil && image.Image(sf.Preview) != sf.Img {
+		draw(sf.Preview)
+	}
+}
+
+// SetStage prepares o for the frames of a run that shows sc, or clip's poses of it at times, after the lighting and visibility overrides: whether a model file stands on the studio floor and is denoised and, for a clip, what the camera has to keep in view. model is whether sc was loaded from a model file rather than a scene. It leaves clip at the first of times.
+func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip, times []time.Duration, model bool) {
+	o.stage = stage{}
+	b := sc.Built
+	if model && o.studioFloor && !o.Transparent && !o.bgColorSet && o.bgImg == nil && len(o.holdoutIDs) == 0 && o.Panorama == "" && o.Stereo == "" && o.OnionSkin == 0 && o.Dof == nil && o.WantsBeauty() && !rendercore.IsLinearFormat(o.Format) && o.Tonemap != rendercore.ToneMapFalseColor {
+		if o.stage.floor = NewStudioFloor(b, o.Shading); o.stage.floor != nil && o.Renderer == RendererPathtrace {
+			o.stage.floor.Occlude = false
+		}
+	}
+	if model && !o.denoiseSet && o.Renderer == RendererPathtrace && !rendercore.IsLinearFormat(o.Format) && scenecore7.StudioRoom(b) != nil {
+		// A picture of a product shows no speckle.
+		o.denoise = true
+	}
+	if clip == nil || len(times) == 0 {
+		return
+	}
+	var l outline
+	var widest float32
+	for _, t := range times {
+		clip.Pose(t)
+		if f := o.stage.floor; f != nil {
+			if all, ok, err := scenecore8.TargetBounds(b, ""); err == nil && ok {
+				f.Y = min(f.Y, all.Min.Y)
+			}
+		}
+		if bounds, ok, err := scenecore8.TargetBounds(b, o.FrameObject); err == nil && ok {
+			widest = max(widest, bounds.Size().Len())
+			l.add(b, o.FrameObject, bounds)
+		}
+	}
+	clip.Pose(times[0])
+	// A model that walks off would be small in a frame that holds its whole way: its camera follows it.
+	if l.have && l.bounds.Size().Len() <= maxClipSpread*widest {
+		o.stage.points, o.stage.bounds = l.points, l.bounds
+	}
+}
+
+// maxClipSpread is how many times the size of its largest pose a clip may reach for the camera to stand still.
+const maxClipSpread = 2.2
+
+// outlineCells is how many columns across each side of a pose outline looks at.
+const outlineCells = 96
+
+// outline gathers the points of poses that a camera fitted to all of them needs: the ends of each of a grid of columns through a pose, which miss its silhouette by no more than a column's width.
+type outline struct {
+	points []math3d.Vec3
+	bounds math3d.AABB
+	have   bool
+	ends   map[[2]int][2]math3d.Vec3
+}
+
+func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB) {
+	if l.have {
+		l.bounds = l.bounds.Union(bounds)
+	} else {
+		l.bounds, l.have, l.ends = bounds, true, map[[2]int][2]math3d.Vec3{}
+	}
+	clear(l.ends)
+	size := bounds.Size()
+	cell := func(v, lo, side float32) int {
+		if !(side > 0) {
+			return 0
+		}
+		return min(int((v-lo)/side*outlineCells), outlineCells-1)
+	}
+	_ = scenecore7.VisitPositions(b, objectID, func(p math3d.Vec3) {
+		k := [2]int{cell(p.X, bounds.Min.X, size.X), cell(p.Z, bounds.Min.Z, size.Z)}
+		e, ok := l.ends[k]
+		if !ok {
+			e = [2]math3d.Vec3{p, p}
+		}
+		if p.Y < e[0].Y {
+			e[0] = p
+		}
+		if p.Y > e[1].Y {
+			e[1] = p
+		}
+		l.ends[k] = e
+	})
+	if len(l.ends) == 0 {
+		// Points and lines have no vertices to visit.
+		corners := scenecore4.BoxCorners(bounds)
+		l.points = append(l.points, corners[:]...)
+		return
+	}
+	for i := range outlineCells {
+		for j := range outlineCells {
+			if e, ok := l.ends[[2]int{i, j}]; ok {
+				l.points = append(l.points, e[0], e[1])
+			}
+		}
+	}
+}
+
+// targetBounds is the box of -frame-object or the whole model as posed now, or over the whole of a clip whose camera stands still.
+func (o *OutputFlags) targetBounds(b *scenemodel.Built, clip *animimport.Clip) (math3d.AABB, bool, error) {
+	if clip != nil && len(o.stage.points) > 0 {
+		return o.stage.bounds, true, nil
+	}
+	return scenecore8.TargetBounds(b, o.FrameObject)
+}
+
+// fitCamera is cam moved until -frame-object, or the whole model without it, fills the frame in its present pose, or in all of them for a clip.
+func (o *OutputFlags) fitCamera(b *scenemodel.Built, clip *animimport.Clip, bounds math3d.AABB, cam *scene3d.Camera, aspect float32) *scene3d.Camera {
+	if clip == nil {
+		return scenecore8.FitCameraOn(b, o.FrameObject, bounds, cam, aspect)
+	}
+	return scenecore6.FitCamera(cam, aspect, scenecore8.FitMargin, func(fn func(math3d.Vec3)) {
+		for _, p := range o.stage.points {
+			fn(p)
+		}
+	})
+}
+
+// drawsBare reports whether a frame is rendered without its background, which is then left transparent or drawn by ApplyPostOverlays.
+func (o *OutputFlags) drawsBare() bool {
+	return o.Transparent || o.bgColorSet || o.bgImg != nil || o.stage.floor != nil
+}
+
+// OverlaysNeedPose reports whether ApplyPostOverlays draws something of the scene itself, which must then stand in the frame's pose again.
+func (o *OutputFlags) OverlaysNeedPose() bool {
+	return o.stage.floor != nil || o.ShadowCatcher || o.Freestyle || o.Grid || o.Bounds || o.Wireframe || o.Skeleton || o.Gizmos || o.Colliders || o.LookdevBalls
+}
+
+// overBackdrop lays straight linear colour pix with coverage alpha over a backdrop of one colour.
+func overBackdrop(pix []math3d.Vec3, alpha []uint8, backdrop math3d.Vec3) {
+	for i := range pix {
+		a := float32(alpha[i]) / math.MaxUint8
+		pix[i] = pix[i].Scale(a).Add(backdrop.Scale(1 - a))
+	}
+}

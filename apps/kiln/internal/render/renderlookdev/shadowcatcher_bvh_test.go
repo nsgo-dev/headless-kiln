@@ -33,10 +33,14 @@ func TestShadowCatcherBVHRayOnAParallelFace(t *testing.T) {
 	tri := scTri{v0: v0, e1: v1.Sub(v0), e2: v2.Sub(v0), min: math3d.Vec3{X: 1, Z: -1}, max: math3d.Vec3{X: 1, Y: 1, Z: 1}, cx: 1, cy: 0.5}
 	b := buildSCBVH([]scTri{tri})
 	o, d := math3d.Vec3{Y: 1, Z: 0.5}, math3d.Vec3{X: 1}
-	if !b.hitAny(o, d, 10) {
-		t.Error("hitAny missed the triangle")
+	if got := b.through(o, d); got != 0 {
+		t.Errorf("an opaque triangle let %v of the light through", got)
 	}
-	if got, ok := b.hitClosest(o, d, 10); !ok || got != 1 {
-		t.Errorf("hitClosest = %v, %v, want 1, true", got, ok)
+	b.tris[0].pass = 0.75
+	if got := b.through(o, d); got != 0.75 {
+		t.Errorf("a clear triangle let %v of the light through, want 0.75", got)
+	}
+	if got := b.through(o, math3d.Vec3{X: -1}); got != 1 {
+		t.Errorf("a triangle behind the ray let %v of the light through, want all", got)
 	}
 }

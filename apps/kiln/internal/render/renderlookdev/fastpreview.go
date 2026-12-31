@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // ShadingSilhouette renders a high-contrast foreground/background silhouette in FastPreview.
@@ -37,6 +38,8 @@ type FastPreviewOptions struct {
 	Matcap string
 	// Transparent leaves background pixels at alpha 0, including scenes with a sky.
 	Transparent bool
+	// GlassBackdrop is as in rendercore.Options.
+	GlassBackdrop core.Color
 	// Cavity enables a lightweight screen-space cavity and depth-silhouette accent for clay/matcap/lit.
 	// Nil defaults to true.
 	Cavity *bool

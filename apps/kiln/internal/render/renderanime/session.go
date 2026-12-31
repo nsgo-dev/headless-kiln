@@ -350,7 +350,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		region := s.opts.Region
 		region.Min = region.Min.Mul(ss)
 		region.Max = region.Max.Mul(ss)
-		img, st, err := FastPreview(s.built, cam, renderlookdev.FastPreviewOptions{W: s.opts.W * ss, H: s.opts.H * ss, Region: region, Shading: rendercore.ShadingAnime, TerrainCache: &s.terrainCache, Transparent: s.opts.Transparent})
+		img, st, err := FastPreview(s.built, cam, renderlookdev.FastPreviewOptions{W: s.opts.W * ss, H: s.opts.H * ss, Region: region, Shading: rendercore.ShadingAnime, TerrainCache: &s.terrainCache, Transparent: s.opts.Transparent, GlassBackdrop: s.opts.GlassBackdrop})
 		if img != nil {
 			img = rendercore.Downsample(img, ss)
 		}
@@ -690,7 +690,7 @@ func (s *Session) recordTransparent(enc *gpu.Encoder) (closers []func() error, e
 	}
 	s.r.RecordShadows(enc)
 	if s.r.HasTransmission() {
-		if err := s.r.RecordTransmissionBackground(enc, core.Color(0), func(*gpu.RenderPass) {}); err != nil {
+		if err := s.r.RecordTransmissionBackground(enc, s.opts.GlassBackdrop, func(*gpu.RenderPass) {}); err != nil {
 			return nil, err
 		}
 	}
