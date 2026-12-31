@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesurface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -48,7 +48,7 @@ type SculptDoc struct {
 	Color              string           `yaml:"color"`      // optional hex #rrggbb base color
 	Roughness          *float64         `yaml:"roughness"`  // optional 0..1
 	Metallic           *float64         `yaml:"metallic"`   // optional 0..1
-	Surface            string           `yaml:"surface"`    // optional named surface (scenesurface.Names) of the document's own material, with the keys a material has for it
+	Surface            string           `yaml:"surface"`    // optional named surface (scenelook.Names) of the document's own material, with the keys a material has for it
 	SurfaceScale       *float64         `yaml:"surfaceScale"`
 	SurfaceRelief      *float64         `yaml:"surfaceRelief"`
 	Variation          *float64         `yaml:"variation"`
@@ -126,7 +126,7 @@ type SculptMaterial struct {
 	Metallic           *float64 `yaml:"metallic"`           // optional 0..1
 	AODarken           *float64 `yaml:"aoDarken"`           // optional 0..1
 	CurvatureRoughness *float64 `yaml:"curvatureRoughness"` // optional -1..1
-	// Surface names what the material is made of, such as cracked-stone or bark (scenesurface.Names): colour, roughness and relief drawn from one pattern into the baked maps, with the values of the keys above that the material leaves out. SurfaceScale and SurfaceRelief multiply the size kiln picks for the pattern and its depth, Variation is how far the tint strays from one primitive to the next, 0 to 1, and Coats lie over it in order (sculpt_surface.go).
+	// Surface names what the material is made of, such as cracked-stone or bark (scenelook.Names): colour, roughness and relief drawn from one pattern into the baked maps, with the values of the keys above that the material leaves out. SurfaceScale and SurfaceRelief multiply the size kiln picks for the pattern and its depth, Variation is how far the tint strays from one primitive to the next, 0 to 1, and Coats lie over it in order (sculpt_surface.go).
 	Surface       string       `yaml:"surface"`
 	SurfaceScale  *float64     `yaml:"surfaceScale"`
 	SurfaceRelief *float64     `yaml:"surfaceRelief"`
@@ -446,7 +446,7 @@ type SculptSurface struct {
 	AoDarken  float64
 	CurvRough float64
 	// Look is the surface and coats its maps carry, nil for a plain material.
-	Look *scenesurface.Look `json:"-" yaml:"-" xml:"-"`
+	Look *scenelook.Look `json:"-" yaml:"-" xml:"-"`
 }
 
 // sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
