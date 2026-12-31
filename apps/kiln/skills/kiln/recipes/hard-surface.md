@@ -17,12 +17,12 @@ Take the closest, read it, change it, then build and look from both sides:
 ```sh
 kiln skill hard-surface/radio.cad.yaml > radio.cad.yaml
 kiln cad radio.cad.yaml -ground -o radio.glb && kiln texture -auto radio.glb -o radio_t.glb
-kiln render radio_t.glb -studio-preset product -bg-color '#c8ccd2' -shadow-catcher -cavity -orbit 30,18 -size 800x700 -o a.png
-kiln render radio_t.glb -studio-preset product -bg-color '#c8ccd2' -shadow-catcher -cavity -orbit 210,18 -size 800x700 -o b.png
+kiln render radio_t.glb -orbit 30,18 -size 800x700 -o a.png
+kiln render radio_t.glb -orbit 210,18 -size 800x700 -o b.png
 kiln check -budget desktop radio_t.glb
 ```
 
-Fill the picture: a third number in `-orbit` is the distance in metres, about 2.5 times the longest side. Keep this light grey look: the default studio is dark and hides metal and black parts. `texture -auto` sizes its grain to the object, so leave `-tile-size` out.
+The picture is framed and lit without more flags: light grey paper, softboxes, one shadow. A third number in `-orbit` is the distance in metres, for a close look. `texture -auto` sizes its grain to the object, so leave `-tile-size` out.
 
 ## Another object
 
