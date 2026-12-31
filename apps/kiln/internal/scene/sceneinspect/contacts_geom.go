@@ -45,6 +45,7 @@ type solid struct {
 	// level are its level faces that look up and upright its vertical ones, once faces has sorted them.
 	level, upright []*flatFace
 	sorted         bool
+	found          []int // what column found last
 }
 
 // newSolid gathers the triangles of ds at the current pose.
@@ -181,6 +182,25 @@ func (s *solid) underside() *envelope {
 	return e
 }
 
+// columnTris is from how many triangles on column looks them up in the tree, such as those of a terrain.
+const columnTris = 2048
+
+// column returns the indices of the triangles of s that may lie in or under the box from lo to hi.
+func (s *solid) column(lo, hi math3d.Vec3) []int {
+	if len(s.tris) >= columnTris {
+		lo.Y = s.box.Min.Y
+		s.found = s.tree().QueryBox(cadcore.BBox{Min: wide(lo), Max: wide(hi)}, 1e-6, s.found[:0])
+		return s.found
+	}
+	if len(s.found) != len(s.tris) {
+		s.found = make([]int, len(s.tris))
+		for i := range s.found {
+			s.found[i] = i
+		}
+	}
+	return s.found
+}
+
 // drop returns how far s, moved by shift, can sink before it stands on o: zero when it does, within tol, and +Inf when nothing of o lies under it. Of the points of s, foot reports that one within tol of its lowest stands on a side of o that looks up.
 func (s *solid) drop(o *solid, shift math3d.Vec3, tol float32) (gap float32, foot bool) {
 	gap = float32(math.Inf(1))
@@ -196,7 +216,7 @@ func (s *solid) drop(o *solid, shift math3d.Vec3, tol float32) (gap float32, foo
 			foot = foot || up && g <= tol && own <= lo.Y+tol
 		}
 	}
-	for i := range o.tris {
+	for _, i := range o.column(lo, hi.Add(math3d.Vec3{Y: tol})) {
 		t := &o.tris[i]
 		if t.min.Y > hi.Y+tol || t.min.X > hi.X || t.max.X < lo.X || t.min.Z > hi.Z || t.max.Z < lo.Z {
 			continue
