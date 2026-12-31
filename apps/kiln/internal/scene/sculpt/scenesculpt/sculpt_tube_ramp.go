@@ -22,7 +22,7 @@ type SculptKeys []SculptKey
 // UnmarshalYAML reads a list of [t, value] pairs, or of mappings such as {t: 0.4, bone: shin}; any other shape is a type error on its line.
 func (k *SculptKeys) UnmarshalYAML(n *yaml.Node) error {
 	n = yamlDeref(n)
-	bad := &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: must be a list of [t, value] keys, such as [[0, thigh], [0.6, shin]]", n.Line)}}
+	bad := &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: must be a list of [t, value] keys, such as [0.6, shin] or [0.6, '#8a5a30']", n.Line)}}
 	if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
 		return bad
 	}

@@ -199,12 +199,12 @@ func (l *Look) eval(in *Point, heightOnly bool) Sample {
 	return s
 }
 
-// see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from three texels across, none at one.
+// see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from two texels across, none at two thirds of one, for a texel of noise still reads as grain.
 func (l *Look) see(in *Point, size float64) float64 {
 	if in.Texel <= 0 {
 		return 1
 	}
-	return clamp01((size*l.Scale/in.Texel - 1) * 0.5)
+	return clamp01((size*l.Scale/in.Texel - 0.7) * 0.8)
 }
 
 // fbm sums octaves of noise at q times freq, each twice as fine and half as strong as the one before, leaving out what the texels cannot hold.
