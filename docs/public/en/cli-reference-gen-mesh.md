@@ -17365,7 +17365,7 @@ kiln gen mesh tree [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-plain` |  | flat colours and full leaf cards for maps of your own, without the bark and leaf images; for -build cards |
 | `-seed seed` | `42` | deterministic RNG seed |
-| `-style style` | `oak` | tree style: oak, pine, birch, dead, bush, or with solid foliage pine, oak, palm, birch, deadwood; kiln gen mesh bush makes berry bushes, ferns and other shrubs |
+| `-style style` | `oak` | tree style: oak, pine, birch, dead, bush, or with solid foliage pine, oak, palm, birch, deadwood; pine is a spruce with boughs of needles down to the ground, or with -levels, -branches, -gnarl, -leaf-density or -leaf-size a pine of bare branches and tufts; kiln gen mesh bush makes berry bushes, ferns and other shrubs |
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height; 0.2 for -build solid) |
 | `-wind-colors` |  | write wind-sway weights into COLOR\_0 (R=height, G=branch bend, B=flutter phase; R=height, G=flutter for -build solid), which viewers multiply into the base color |

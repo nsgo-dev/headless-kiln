@@ -3,6 +3,8 @@ package landscape
 import (
 	"math"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+
 	. "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
@@ -50,9 +52,6 @@ func conifer(spec scenevfx.TreeSpec) (*sceneclothedit1.Scene, scenevfx.TreeStats
 			sin, cos := math.Sincos(2 * math.Pi * float64(i) / segs)
 			n := Vec{sin, 0.02, cos}
 			at := Add(c, Scale(n, rad))
-			if j == 0 {
-				at[1] -= 0.03 * height
-			}
 			trunk.add(at, n, 2*float64(i)/segs, -t*height/1.6)
 		}
 	}
@@ -66,13 +65,23 @@ func conifer(spec scenevfx.TreeSpec) (*sceneclothedit1.Scene, scenevfx.TreeStats
 	trunk.mat = m.Mat("bark", "#ffffff", 0.95, 0).Paint(bark.Base(), bark.Normal(0.6), nil, true).Material
 	trunk.mat.Roughness = 0.95
 
-	needles := &surface{mat: plantMaterial("needles", needleBough(RGB(leafColor), spec.Seed).Base())}
+	needles := &surface{mat: plantMaterial("foliage", needleBough(RGB(leafColor), spec.Seed).Base())}
 	needles.mat.DoubleSided = false
+	// phases are when each vertex of the needles flutters, one time to a bough.
+	var phases []float64
+	// rest lays what would hang into the ground on it.
+	rest := func(p Vec) Vec {
+		if low := 0.03 * height; p[1] < low {
+			p[1] = low * math.Exp((p[1]-low)/(4*low))
+		}
+		return p
+	}
 	// strip is one bough that starts at a point of the trunk: it sets out at an angle, sags and lifts its tip.
 	strip := func(from Vec, a, rise, sag, long, wide, roll, tone float64) {
 		sin, cos := math.Sincos(a)
 		side0 := Vec{-sin, 0, cos}
 		const steps = 4
+		_, phase := math.Modf(math.Abs(tone*61.8 + a))
 		x, y, ang := 0.0, 0.0, rise
 		var last [3]uint32
 		for j := range steps + 1 {
@@ -91,15 +100,16 @@ func conifer(spec scenevfx.TreeSpec) (*sceneclothedit1.Scene, scenevfx.TreeStats
 			edge := func(k float64) Vec { return Add(at, Add(Scale(side, k*w), Scale(up, -0.3*w))) }
 			v := 1 - t
 			shade := tone * Mix(0.34, 1.08, Smooth(0.05, 0.95, t))
-			l := needles.add(edge(-1), Unit(Sub(n, Scale(side, 0.35))), 0, v)
-			q := needles.add(at, n, 0.5, v)
-			o := needles.add(edge(1), Unit(Add(n, Scale(side, 0.35))), 1, v)
-			needles.tint(Scale(white, shade), 1)
+			l := needles.add(rest(edge(-1)), Unit(Sub(n, Scale(side, 0.35))), 0, v)
+			q := needles.add(rest(at), n, 0.5, v)
+			o := needles.add(rest(edge(1)), Unit(Add(n, Scale(side, 0.35))), 1, v)
+			needles.tint(Scale(white, min(shade, 1)), 1)
 			if j > 0 {
 				needles.card(last[0], last[1], q, l)
 				needles.card(last[1], last[2], o, q)
 			}
 			last = [3]uint32{l, q, o}
+			phases = append(phases, phase, phase, phase)
 			x, y = x+math.Cos(ang)*long/steps, y+math.Sin(ang)*long/steps
 			ang += (sag*(1.6*t-1) + 0.12) / steps
 		}
@@ -126,10 +136,6 @@ func conifer(spec scenevfx.TreeSpec) (*sceneclothedit1.Scene, scenevfx.TreeStats
 		strip(spine(0.93), float64(k)*2.1, 1.45, 0, height*0.1, height*0.05, float64(k), 1)
 	}
 
-	o, err := object("tree", trunk, needles)
-	if err != nil {
-		return nil, stats, err
-	}
 	stats.BarkVertices, stats.BarkTriangles = len(trunk.pos), len(trunk.idx)/3
 	stats.LeafVertices, stats.LeafTriangles = len(needles.pos), len(needles.idx)/3
 	stats.HasTangents = true
@@ -144,6 +150,21 @@ func conifer(spec scenevfx.TreeSpec) (*sceneclothedit1.Scene, scenevfx.TreeStats
 				stats.Bounds.Min[i], stats.Bounds.Max[i] = min(stats.Bounds.Min[i], q[i]), max(stats.Bounds.Max[i], q[i])
 			}
 		}
+	}
+	if spec.WindColors {
+		reach := func(pos []math3d.Vec3) []float64 {
+			out := make([]float64, len(pos))
+			for i, p := range pos {
+				out[i] = math.Hypot(float64(p.X), float64(p.Z))
+			}
+			return out
+		}
+		trunk.col, needles.col = scenevfx.TreeWindColors(stats.Bounds, trunk.pos, needles.pos, reach(trunk.pos), reach(needles.pos), phases)
+		stats.HasWindColors = true
+	}
+	o, err := object("tree", trunk, needles)
+	if err != nil {
+		return nil, stats, err
 	}
 	return o.Scene, stats, nil
 }

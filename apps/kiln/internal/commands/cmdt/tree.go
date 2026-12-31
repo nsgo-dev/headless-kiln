@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit/timber"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
@@ -36,7 +37,7 @@ var treeBuilds = []string{"cards", "solid"}
 var treeCardStyles = []string{scenevfx.TreePresetOak, scenevfx.TreePresetPine, scenevfx.TreePresetBirch, scenevfx.TreePresetDead, scenevfx.TreePresetBush}
 
 func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
-	style := fs.String("style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", ")+", or with solid foliage "+strings.Join(meshtr.MeshtreeStyles, ", ")+"; kiln gen mesh bush makes berry bushes, ferns and other shrubs")
+	style := fs.String("style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", ")+", or with solid foliage "+strings.Join(meshtr.MeshtreeStyles, ", ")+"; pine is a spruce with boughs of needles down to the ground, or with -levels, -branches, -gnarl, -leaf-density or -leaf-size a pine of bare branches and tufts; kiln gen mesh bush makes berry bushes, ferns and other shrubs")
 	build := fs.String("build", "", "foliage `build`: cards, leaf cards on branches, or solid, closed low-poly crowns (default cards where the style has them)")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: treeCards, For: "-build cards"}, clikit.Builder{Command: meshtr.MeshtreeCommand, For: "-build solid"})
 	fs.Lookup("height").Usage = "tree height in `metres` (0 uses the style's default; 5 for -build solid)"
@@ -156,11 +157,19 @@ func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			spec.LeafDensity = &v
 		}
 
+		// It checks the flags for the spruce too.
 		builtScene, stats, err := scenevfx.BuildTree(spec)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		if !plain {
+		branched := slices.ContainsFunc([]string{"levels", "branches", "gnarl", "leaf-density", "leaf-size"}, func(name string) bool { return set[name] })
+		switch {
+		case plain:
+		case stats.Preset == scenevfx.TreePresetPine && !branched:
+			if builtScene, stats, err = landscape.Tree(spec); err != nil {
+				return err
+			}
+		default:
 			if err := timber.DressTree(builtScene.Built, stats.Preset, barkColor, leafColor, seed); err != nil {
 				return err
 			}

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestTreeCLIDeterminismAndJSON(t *testing.T) {
@@ -118,6 +120,60 @@ func TestTreeCLIPresetsAndFlags(t *testing.T) {
 	}
 	if !pineDoc.OK || pineDoc.Preset != "pine" || pineDoc.LeafCards <= 0 || pineDoc.Materials != 2 {
 		t.Fatalf("unexpected pine tree result: %+v", pineDoc)
+	}
+}
+
+// TestPineIsASpruce holds the pine nobody asked to branch to a spruce that stands on the ground, taller than wide, with holes between its needles, in the size, colours and wind weights asked for.
+func TestPineIsASpruce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pine.glb")
+	var out, errBuf bytes.Buffer
+	if code := Run([]string{"tree", "-style", "pine", "-height", "6", "-leaf-color", "#214624", "-wind-colors", "-o", path, "-json"}, bytes.NewReader(nil), &out, &errBuf); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, errBuf.String())
+	}
+	var doc treeResult
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	b := doc.Bounds
+	if h := b.Max[1]; h < 5.7 || h > 6.6 {
+		t.Errorf("height %.2f, want about 6", h)
+	}
+	if b.Min[1] < -0.01 || b.Min[1] > 0.01 {
+		t.Errorf("its lowest point is at %.2f, want it on the ground", b.Min[1])
+	}
+	if wide := b.Max[0] - b.Min[0]; wide > 0.7*b.Max[1] {
+		t.Errorf("%.2f wide and %.2f tall, want a spruce", wide, b.Max[1])
+	}
+	if !doc.HasWindColors || doc.Preset != "pine" || doc.Materials != 2 {
+		t.Errorf("unexpected result: %+v", doc)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	masked, phases := false, map[float32]bool{}
+	for _, m := range g.Meshes {
+		for _, p := range m.Primitives {
+			if len(p.Colors0) != len(p.Positions) {
+				t.Errorf("%s: %d wind weights for %d vertices", m.Name, len(p.Colors0), len(p.Positions))
+			}
+			if g.Materials[p.Material].AlphaMode == gltf.AlphaMask {
+				masked = true
+				for _, c := range p.Colors0 {
+					phases[c.Z] = true
+				}
+			}
+		}
+	}
+	if !masked {
+		t.Error("the needles have no holes between them")
+	}
+	if len(phases) < 20 {
+		t.Errorf("%d flutter phases, want the boughs to flutter one by one", len(phases))
 	}
 }
 
