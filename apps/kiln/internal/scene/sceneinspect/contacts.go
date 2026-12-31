@@ -503,7 +503,7 @@ func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed
 			if depth <= max(least, move.Y) || depth > .6*p.height() || f.min.X > p.box.Max.X || f.max.X < p.box.Min.X || f.min.Z > p.box.Max.Z || f.max.Z < p.box.Min.Z {
 				continue
 			}
-			if share, _, _ := p.crossing(o.solid, f, math3d.Vec3{}); share >= throughShare && !p.besideStep(o, f, least) {
+			if share, _, _ := p.crossing(o.solid, f, math3d.Vec3{}); share >= throughShare && !p.besideStep(o, f) {
 				move.Y, on = depth, o
 			}
 		}
@@ -521,22 +521,22 @@ func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed
 	return move, on, true
 }
 
-// besideStep reports whether the feet of p are where o's surface lies under its middle, at most deep under it, and the floor f is only beside that, as the higher ground beside a tree on a hillside.
-func (p *placed) besideStep(o *placed, f *flatFace, deep float32) bool {
-	c, stands := p.box.Center(), false
+// besideStep reports whether the floor f is only beside where p stands: o's surface under its middle lies lower than f, as at the foot of a tree on a hillside with higher ground around it.
+func (p *placed) besideStep(o *placed, f *flatFace) bool {
+	c, lower := p.box.Center(), false
 	for i := range o.tris {
 		t := &o.tris[i]
 		if t.n.Y <= .1 || t.max.Y < p.box.Min.Y-attachedGap || t.min.Y > f.d+attachedGap {
 			continue
 		}
 		if y, over := t.heightAt(c.X, c.Z); over && y >= p.box.Min.Y-attachedGap && y <= f.d+attachedGap {
-			if y > p.box.Min.Y+deep {
+			if y >= f.d-attachedGap {
 				return false
 			}
-			stands = true
+			lower = true
 		}
 	}
-	return stands
+	return lower
 }
 
 // inWall returns the way out of the wall for a thing that stands in or through one, and the thing whose wall it is. Of the two sides of a wall it takes the one with a floor to stand on, and then the nearer. A thing that has a floor under it where it is does not leave it for a side without one: a tree at the edge of a terrain stands on it, though its crown reaches out through the terrain's side.
