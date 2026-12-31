@@ -280,6 +280,7 @@ func checkSceneWithEnv(env *authorbuild.SourceEnv, entryPath string, opts CheckO
 			ds = append(ds, sds...)
 			clip.Pose(0)
 			inspectOpts.Camera, inspectOpts.CameraTrack = CutsceneCamera(clip, 0)
+			inspectOpts.AnimatedBy = clip.AnimatedBy
 		}
 		_, ids := sceneinspect.Inspect(sc, inspectOpts)
 		ds = append(ds, PoseFindings(ids, animFailed)...)

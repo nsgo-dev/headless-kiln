@@ -113,7 +113,11 @@ func modelBudget(path string, sc *sceneclothedit1.Scene, glb []byte, budget scen
 func (doc *CheckResult) finish(a *cliassemble2.App, asJSON bool, profile string) error {
 	err := a.FinishReport(asJSON, doc, &doc.JSONResult, doc.writeSummary(profile))
 	if err == nil && !asJSON {
-		clispatial.WriteCoverage(a.Stdout, doc.Diagnostics, doc.CheckCoverage)
+		c := doc.CheckCoverage
+		if len(c.Checked) == 0 {
+			c.Checked = doc.looked
+		}
+		clispatial.WriteCoverage(a.Stdout, doc.Diagnostics, c)
 	}
 	return err
 }

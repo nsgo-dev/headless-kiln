@@ -82,6 +82,8 @@ const (
 	CodeTooSmall     = "too-small"
 	CodeCameraInside = "camera-inside"
 	CodeFloatingPart = "floating-part"
+	CodeSunkPart     = "sunk-part"
+	CodeInWall       = "in-wall"
 	CodeCoarseShadow = "coarse-shadow"
 	// skins, checked on the built scene
 	CodeSkinWeightsInvalid    = "skin-weights-invalid"
