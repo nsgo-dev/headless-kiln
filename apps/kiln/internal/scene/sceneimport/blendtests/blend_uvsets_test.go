@@ -21,7 +21,7 @@ import (
 // TestConvertBlendUVSetsMatchBlender converts the UV set fixture (testdata/gen/make_uvsets_fixtures.py) and holds each mesh's vertices, with every UV map they carry, to Blender's glTF export of it: the same vertices, split where any map splits them, and the same TEXCOORD sets. Blender writes the maps in their order and points textures at the render one; kiln writes the render map first, as TEXCOORD_0, and the others after it in their order, so Blender's sets are put in that order before they are compared.
 func TestConvertBlendUVSetsMatchBlender(t *testing.T) {
 	const dir = "../testdata/"
-	data, err := os.ReadFile(dir + "uvsets_b52.blend")
+	data, err := os.ReadFile(dir + "uv/uvsets_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestConvertBlendUVSetsMatchBlender(t *testing.T) {
 	for _, d := range rep.Dropped {
 		t.Errorf("reported %s %s: %s", d.Kind, d.Target, d.Detail)
 	}
-	wantData, err := os.ReadFile(dir + "uvsets_b52.glb")
+	wantData, err := os.ReadFile(dir + "uv/uvsets_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestConvertBlendTiledTexturesMatchBlender(t *testing.T) {
 // TestConvertBlendTexturesOnUVSetsMatchBlender converts the UV set texture fixture (testdata/gen/make_uvtextures_fixtures.py), whose materials sample their images on other UV maps than the render one. Each map that is an image as it is stays on the UV map, and through the transform, of Blender's glTF export, whichever index the UV map has on each mesh and wherever the material's other maps are. The others are baked over the render UV map: what is no image, an image on a third UV map, which NSGo Game's materials do not read, and a normal map the renderer would turn otherwise than Blender, as its tangents come from another UV map than its texture, a Mapping mirrors it, or anisotropic highlights follow the render UV map.
 func TestConvertBlendTexturesOnUVSetsMatchBlender(t *testing.T) {
 	const dir = "../testdata/"
-	data, err := os.ReadFile(dir + "uvtextures_b52.blend")
+	data, err := os.ReadFile(dir + "uv/uvtextures_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestConvertBlendTexturesOnUVSetsMatchBlender(t *testing.T) {
 	for _, d := range rep.Dropped {
 		t.Errorf("reported %s %s: %s", d.Kind, d.Target, d.Detail)
 	}
-	wantData, err := os.ReadFile(dir + "uvtextures_b52.glb")
+	wantData, err := os.ReadFile(dir + "uv/uvtextures_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}

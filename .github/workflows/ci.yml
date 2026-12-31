@@ -48,6 +48,16 @@ jobs:
       - name: Format
         working-directory: apps
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Directory size
+        # GitHub cuts long directory listings short, so nothing under apps/kiln lists more than 50 entries.
+        working-directory: .
+        run: |
+          full=$(git ls-tree -r -t --name-only HEAD apps/kiln | sed -n 's|/[^/]*$||p' | sort | uniq -c | awk '$1 > 50')
+          if [ -n "$full" ]; then
+            echo "::error::These directories hold more than 50 entries; move some into a subdirectory:"
+            echo "$full"
+            exit 1
+          fi
       - name: Workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 

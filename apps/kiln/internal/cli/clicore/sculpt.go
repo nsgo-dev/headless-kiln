@@ -1,6 +1,8 @@
 package clicore
 
 import (
+	"strings"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -64,4 +66,9 @@ type SculptResult struct {
 	// Shapes lists the file's shapes, in file order, each written as the morph target of its name: the vertices it moves and how far, and what kiln found wrong with it. PreviewShape is the shape the -preview shows at full weight.
 	Shapes       []scenesculpt.SculptShapeInfo `json:"shapes,omitempty"`
 	PreviewShape string                        `json:"previewShape,omitempty"`
+}
+
+func IsSculptPath(p string) bool {
+	l := strings.ToLower(p)
+	return strings.HasSuffix(l, ".sculpt.yaml") || strings.HasSuffix(l, ".sculpt.yml")
 }
