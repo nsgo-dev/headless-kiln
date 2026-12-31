@@ -29,7 +29,7 @@ func OpenDefaultBuildCache(fs *flag.FlagSet, path, kind, out string, vars ModelV
 
 // reportFlags are the flags of kiln check and inspect whose reports the cache keeps: they only choose what is measured. A flag that is not here writes a file, reads one the key does not cover or turns the cache off, and a run with it is never kept.
 var reportFlags = map[string]bool{
-	"json": true, "param": true, "seed": true, "budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-skin-joints": true, "max-file-mb": true, "max-vram-mb": true, "max-influences": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true,
+	"json": true, "full": true, "param": true, "seed": true, "budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-skin-joints": true, "max-file-mb": true, "max-vram-mb": true, "max-influences": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true,
 	"pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-whole-watertight": true, "no-nonmanifold": true, "no-degenerate": true, "require-unit-uv": true, "require-grounded": true, "lightmap-res": true, "min-gutter-px": true, "collider-tolerance": true,
 	"measure": true, "contacts": true, "near-gap": true, "section": true, "thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 }
