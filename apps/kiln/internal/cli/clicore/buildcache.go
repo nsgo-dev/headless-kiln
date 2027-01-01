@@ -45,16 +45,38 @@ type BuildCacheEntry struct {
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// buildCache is the cache slot of one model build: the files of the entry under dir named by key.
+// buildCache is the cache slot of one model build, or of a step after it (OpenContentCache): the files of the entry under dir named by key.
 type BuildCache struct {
 	dir, Key string `json:"-" yaml:"-" xml:"-"`
-	// path, kind and args are what the slot was opened for, so store can see whether the files changed since.
+	// path, kind and args are what the slot of a build was opened for, so store can see whether the files changed since.
 	path, kind string
 	args       []string
 }
 
 // openBuildCache returns the slot of building the model file at path, of kind, with the flags args, or nil when the cache is off or the key cannot be made. The key covers the kiln binary, GOARCH, the path, the flags, and the bytes of the file and of every file it references, followed through YAML, glTF, OBJ and MTL files, as well as which referenced files are missing.
 func OpenBuildCache(path, kind string, args []string) *BuildCache {
+	abs, err := filepath.Abs(path)
+	if err != nil || BuildCacheDir() == "" {
+		return nil
+	}
+	deps, ok := BuildDeps(abs)
+	if !ok {
+		return nil
+	}
+	words := append([]string{path, abs}, args...)
+	words = append(words, "deps")
+	for _, p := range SortedKeys(deps) {
+		words = append(words, p, deps[p])
+	}
+	c := OpenContentCache(kind, words...)
+	if c != nil {
+		c.path, c.kind, c.args = path, kind, args
+	}
+	return c
+}
+
+// OpenContentCache returns the slot of what a step, kind, makes of input that words hold in full: the hashes of all the content it reads and the settings it follows. It is nil when there is no cache.
+func OpenContentCache(kind string, words ...string) *BuildCache {
 	dir := BuildCacheDir()
 	if dir == "" {
 		return nil
@@ -65,14 +87,6 @@ func OpenBuildCache(path, kind string, args []string) *BuildCache {
 	}
 	exeInfo, err := os.Stat(exe)
 	if err != nil {
-		return nil
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil
-	}
-	deps, ok := BuildDeps(abs)
-	if !ok {
 		return nil
 	}
 	h := sha256.New()
@@ -88,17 +102,63 @@ func OpenBuildCache(path, kind string, args []string) *BuildCache {
 	write(strconv.FormatInt(exeInfo.Size(), 10))
 	write(runtime.GOARCH)
 	write(kind)
-	write(path)
-	write(abs)
-	for _, a := range args {
-		write(a)
+	for _, w := range words {
+		write(w)
 	}
-	write("deps")
-	for _, p := range SortedKeys(deps) {
-		write(p)
-		write(deps[p])
+	return &BuildCache{dir: dir, Key: hex.EncodeToString(h.Sum(nil))}
+}
+
+// keptMeta is the metadata of an entry that Keep wrote.
+type keptMeta struct {
+	Schema string          `json:"schema"`
+	Meta   json.RawMessage `json:"meta"`
+}
+
+// Keep stores data, which may be nil, and meta as JSON in the slot, over what it held.
+func (c *BuildCache) Keep(data []byte, meta any) {
+	if c == nil || int64(len(data)) > buildCacheMaxBytes/4 {
+		return
 	}
-	return &BuildCache{dir: dir, Key: hex.EncodeToString(h.Sum(nil)), path: path, kind: kind, args: args}
+	raw, err := json.Marshal(meta)
+	if err == nil {
+		raw, err = json.Marshal(keptMeta{Schema: buildCacheSchema, Meta: raw})
+	}
+	if err != nil || os.MkdirAll(c.dir, 0o755) != nil {
+		return
+	}
+	dataPath, metaPath := c.paths()
+	if data != nil && mediaexr.WriteFile(dataPath, data) != nil || mediaexr.WriteFile(metaPath, raw) != nil {
+		return
+	}
+	pruneBuildCache(c.dir, buildCacheMaxBytes)
+}
+
+// Kept reads what Keep stored into meta and returns the data, marking the entry used. ok is false when the slot holds none.
+func (c *BuildCache) Kept(meta any) (data []byte, ok bool) {
+	if c == nil {
+		return nil, false
+	}
+	dataPath, metaPath := c.paths()
+	raw, err := os.ReadFile(metaPath)
+	if err != nil {
+		return nil, false
+	}
+	var m keptMeta
+	if json.Unmarshal(raw, &m) != nil || m.Schema != buildCacheSchema || json.Unmarshal(m.Meta, meta) != nil {
+		return nil, false
+	}
+	now := time.Now()
+	_ = os.Chtimes(metaPath, now, now)
+	if data, err = os.ReadFile(dataPath); err == nil {
+		_ = os.Chtimes(dataPath, now, now)
+	}
+	return data, err == nil || os.IsNotExist(err)
+}
+
+// ContentHash names data by its content, as the words of OpenContentCache do.
+func ContentHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // lookup returns the cached .glb and its build's diagnostics, marking the entry used, or nil when the slot holds none.
@@ -151,6 +211,9 @@ func (c *BuildCache) Store(glbFile string, ds []diag.Diagnostic) {
 
 // current reports whether the files the slot was opened for are still what they were.
 func (c *BuildCache) current() bool {
+	if c.path == "" {
+		return true
+	}
 	now := OpenBuildCache(c.path, c.kind, c.args)
 	return now != nil && now.Key == c.Key
 }

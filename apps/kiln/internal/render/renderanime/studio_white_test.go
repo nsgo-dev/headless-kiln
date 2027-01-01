@@ -60,3 +60,32 @@ func TestStudioKeepsWhiteShaded(t *testing.T) {
 		}
 	}
 }
+
+// TestSessionsShareAWhiteModel draws a white ball from two sessions at a time, as kiln review does in two sizes: each gives the picture it gives alone, and the model keeps its backdrop.
+func TestSessionsShareAWhiteModel(t *testing.T) {
+	ball, err := mesh3d.SphereMesh(1, 24, 12, mesh3d.SphereOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 1.6, Y: 1, Z: 3.2}, math3d.DegToRad(40), 1, 0.1, 50)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Object: "ball", Node: scene3d.NewNode("ball"), Parts: []scenemodel.Part{{Mesh: ball, Material: scenemodel.Material{Name: "paint", BaseColor: math3d.Vec4{X: 0.88, Y: 0.88, Z: 0.88, W: 1}, Roughness: 0.5}}}}}}
+	scenecore7.ApplyStudioLightingWith(b, scenecore3.StudioOptions{Softbox: true})
+	sky := b.Environment.SkyColor
+	draw := func(s *Session) []uint8 {
+		img, _, err := s.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return bytes.Clone(img.Pix)
+	}
+	first := newSession(t, b, rendercore.Options{W: 32, H: 32, MSAA: 1})
+	alone := draw(first)
+	second := newSession(t, b, rendercore.Options{W: 32, H: 32, MSAA: 1})
+	if !bytes.Equal(draw(first), alone) || !bytes.Equal(draw(second), alone) {
+		t.Error("a white ball looks another way once a second session is open")
+	}
+	if b.Environment.SkyColor != sky {
+		t.Errorf("the backdrop went from %v to %v", sky, b.Environment.SkyColor)
+	}
+}

@@ -21,13 +21,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
@@ -54,6 +54,8 @@ const (
 	reviewFindings = 5
 	// reviewMaps is how many texels across the maps of a sculpt are in a model that is handed in.
 	reviewMaps = 2048
+	// reviewTopMaterials is how many materials it names with their triangles.
+	reviewTopMaterials = 4
 	// reviewErrors is how many errors of a check it prints.
 	reviewErrors = 3
 	// reviewCols lays the sheet out: the large picture takes two by two tiles, four views stand beside it, and the rows below hold the close-ups and then the clips.
@@ -71,14 +73,16 @@ type ReviewResult struct {
 	Scene  string `json:"scene"`
 	Source string `json:"source,omitempty"`
 	// Files are the files of a build of several, and Model the .glb that -glb wrote.
-	Files      []string `json:"files,omitempty"`
-	Model      string   `json:"model,omitempty"`
-	File       string   `json:"file,omitempty"`
-	Triangles  int      `json:"triangles"`
-	Vertices   int      `json:"vertices"`
-	Parts      int      `json:"parts"`
-	TileWidth  int      `json:"tileWidth"`
-	TileHeight int      `json:"tileHeight"`
+	Files     []string `json:"files,omitempty"`
+	Model     string   `json:"model,omitempty"`
+	File      string   `json:"file,omitempty"`
+	Triangles int      `json:"triangles"`
+	Vertices  int      `json:"vertices"`
+	Parts     int      `json:"parts"`
+	// Materials are the triangles of each material, the most first.
+	Materials  []review.MaterialTriangles `json:"materials,omitempty"`
+	TileWidth  int                        `json:"tileWidth"`
+	TileHeight int                        `json:"tileHeight"`
 	// StudioLit is set when the scene has no light of its own and the sheet shows it under a studio rig.
 	StudioLit bool `json:"studioLit,omitempty"`
 	// Clips are the clips the sheet has a row for.
@@ -200,7 +204,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		// What is built is looked at as the file it became, except that a scene keeps its own light.
 		shown, name := path, path
-		made := ""
+		made, id := "", ""
 		var inputs []reviewInput
 		var built []diag.Diagnostic
 		if build != nil {
@@ -223,7 +227,27 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					doc.BuildCache = in.use
 				}
 			}
+			if raw, err := os.ReadFile(made); err == nil && shown == made && !c.Vars.NoCache {
+				id = clicore.ContentHash(raw)
+			}
+		} else if id = modelID(path, c.Vars); id != "" {
+			if kind, _ := cliassemble2.ModelBuilder(path); kind != "" {
+				doc.BuildCache = climesh.BuildCacheHit
+			}
 		}
+		look := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
+		if sheet, report, ok := look.kept(a); ok {
+			if glb != "" {
+				if err := build.write(made); err != nil {
+					return err
+				}
+			}
+			if err := mediaexr.WriteFile(out, sheet); err != nil {
+				return err
+			}
+			return report()
+		}
+		a := look.record(a)
 		in, err := cliassemble2.LoadRenderInputs(shown, c)
 		if err != nil {
 			return failed(built, err)
@@ -231,6 +255,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		doc.Diagnostics = append(built, renamed(in.Ds, shown, name)...)
 		if build == nil {
 			doc.BuildCache = in.BuildCache
+			look.use = in.BuildCache
 		}
 		if diag.HasErrors(doc.Diagnostics) {
 			return failed(doc.Diagnostics, nil)
@@ -291,7 +316,12 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			doc.Model = glb
 		}
 		doc.Findings, doc.Plainest = append(doc.Findings, rep.Findings...), rep.Plain
-		doc.Triangles, doc.Vertices, doc.Parts = rep.Triangles, rep.Vertices, rep.Parts
+		doc.Triangles, doc.Vertices, doc.Parts, doc.Materials = rep.Triangles, rep.Vertices, rep.Parts, rep.Materials
+		var checked func() ([]diag.Diagnostic, error)
+		if build != nil {
+			checked = build.check(a, shown, name, id)
+			defer checked()
+		}
 
 		var clips []reviewClip
 		var unseen []string
@@ -301,7 +331,11 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				doc.Clips = append(doc.Clips, cl.name)
 			}
 		}
-		sheet, err := reviewSheet(a, c, b, opts.Source, rep, labels, clips, !clicore.FlagSet(fs, "size"))
+		view := id
+		if in.Clip != nil {
+			view = ""
+		}
+		sheet, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, clips, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
@@ -312,18 +346,22 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		doc.File, doc.PixelSHA256 = out, renderanime.PixelHash(sheet)
 		if build != nil {
-			ds, err := runQuiet(a, cliassemble3.CheckCommand, shown)
+			ds, err := checked()
 			if err != nil {
 				return err
 			}
-			for _, d := range renamed(ds, shown, name) {
+			for _, d := range ds {
 				if !slices.ContainsFunc(doc.Diagnostics, func(e diag.Diagnostic) bool { return e.Code == d.Code && e.Message == d.Message }) {
 					doc.Diagnostics = append(doc.Diagnostics, d)
 				}
 			}
 		}
 		if c.Json {
-			return a.Finish(true, &doc, &doc.JSONResult)
+			if err := a.Finish(true, &doc, &doc.JSONResult); err != nil {
+				return err
+			}
+			look.keep(out)
+			return nil
 		}
 		for _, line := range reviewText(&doc, rep, unseen, build != nil) {
 			fmt.Fprintln(a.Stdout, line)
@@ -337,6 +375,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if diag.HasErrors(doc.Diagnostics) {
 			return clicore.ErrReported
 		}
+		look.keep(out)
 		return nil
 	}
 }
@@ -478,6 +517,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	if doc.StudioLit {
 		lines[1] += ", without a light of its own, so shown in a studio"
 	}
+	if len(doc.Materials) > 1 {
+		lines = append(lines, reviewMaterials(doc.Materials))
+	}
 	if len(unseen) > 0 {
 		lines = append(lines, "clips not shown: "+strings.Join(unseen, ", ")+"; kiln frames -clip <name> "+clibakemaps.ShellQuote(cmp.Or(doc.Model, doc.Scene))+" shows one")
 	}
@@ -526,6 +568,23 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, "kiln check has warnings too: "+strings.Join(order, ", "))
 	}
 	return lines[:min(len(lines), reviewLines)]
+}
+
+// reviewMaterials says in a line which materials have the most triangles.
+func reviewMaterials(ms []review.MaterialTriangles) string {
+	top := ms[:min(len(ms), reviewTopMaterials)]
+	said := make([]string, len(top), len(top)+1)
+	for i, m := range top {
+		said[i] = fmt.Sprintf("%s %d", m.Material, m.Triangles)
+	}
+	if rest := ms[len(top):]; len(rest) > 0 {
+		n := 0
+		for _, m := range rest {
+			n += m.Triangles
+		}
+		said = append(said, fmt.Sprintf("%d more %d", len(rest), n))
+	}
+	return "triangles by material: " + strings.Join(said, ", ")
 }
 
 // reviewPlain says where the model is plainest, for the one round of improvements after the repairs.
@@ -640,8 +699,8 @@ func reviewTileSize(rows int) int {
 	return side
 }
 
-// reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and a row for each clip. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c.
-func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.Built, rep *review.Report, labels []string, clips []reviewClip, autoSize bool) (*image.RGBA, error) {
+// reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and a row for each clip. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model with an id, its content, come from the cache when they are there.
+func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, clips []reviewClip, autoSize bool) (*image.RGBA, error) {
 	closeRows := max(1, (len(rep.Spots)+reviewCols-1)/reviewCols)
 	rows := 2 + closeRows + len(clips)
 	if autoSize {
@@ -658,44 +717,62 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.B
 		}
 		return s, err
 	}
-	own, err := open(b, image.Pt(c.Size.W, c.Size.H))
-	if err != nil {
+	var own, large *renderanime.Session
+	defer func() {
+		for _, s := range []*renderanime.Session{own, large} {
+			if s != nil {
+				s.Close()
+			}
+		}
+	}()
+	// once opens the session of the model at s, of the given size, when the first view needs it.
+	once := func(s **renderanime.Session, size image.Point) func() (*renderanime.Session, error) {
+		return func() (_ *renderanime.Session, err error) {
+			if *s == nil {
+				*s, err = open(b, size)
+			}
+			return *s, err
+		}
+	}
+	if c.SessionDevice() == rendercore.DeviceCPU {
+		c.PinDevice(rendercore.CPUDeviceInfo(c.Device, ""))
+	} else if _, err := once(&own, image.Pt(c.Size.W, c.Size.H))(); err != nil {
+		// Only a session knows whether there is a GPU.
 		return nil, err
 	}
-	defer func() { own.Close() }()
 	if autoSize && c.Pinned.Device == rendercore.DeviceCPU && c.Size.W > reviewCPUTile {
 		c.Size = clicore.Size{W: reviewCPUTile, H: reviewCPUTile}
-		small, err := open(b, image.Pt(c.Size.W, c.Size.H))
-		if err != nil {
-			return nil, err
+		if own != nil {
+			own.Close()
+			own = nil
 		}
-		own.Close()
-		own = small
 	}
 	w, h := c.Size.W, c.Size.H
 	sheet := image.NewRGBA(image.Rect(0, 0, reviewCols*w+(reviewCols-1)*reviewGap, rows*h+(rows-1)*reviewGap))
 	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{R: 16, G: 18, B: 24, A: 255}), image.Point{}, draw.Src)
 	aspect := float32(w) / float32(h)
 	big := image.Pt(2*w+reviewGap, 2*h+reviewGap)
-	large, err := open(b, big)
-	if err != nil {
-		return nil, err
-	}
-	defer large.Close()
+	opts := c.RenderOptions()
+	opts.Cavity, opts.CavityStrength = true, viewsCavity
+	near := &reviewView{id: id, size: image.Pt(w, h), session: once(&own, image.Pt(w, h))}
+	far := &reviewView{id: id, size: big, session: once(&large, big)}
+	moving := &reviewView{session: near.session}
 	a.WarnDevice(*c.Pinned)
-	var other *renderanime.Session
+	var other *reviewView
 	if source != nil {
-		if other, err = open(source, image.Pt(w, h)); err != nil {
+		s, err := open(source, image.Pt(w, h))
+		if err != nil {
 			return nil, err
 		}
-		defer other.Close()
+		defer s.Close()
+		other = &reviewView{session: func() (*renderanime.Session, error) { return s, nil }}
 	}
 	label := func(at image.Point, text string, scale int) {
 		mediacore.DrawLabel(sheet, at.Add(image.Pt(4, 4)), text, scale, color.RGBA{R: 245, G: 247, B: 250, A: 255}, color.RGBA{R: 16, G: 18, B: 24, A: 220})
 	}
 	scale := max(1, min(w, h)/160)
-	put := func(s *renderanime.Session, cam *scene3d.Camera, col, row int, text string) error {
-		img, _, err := s.Frame(cam)
+	put := func(v *reviewView, cam *scene3d.Camera, col, row int, text string) error {
+		img, err := v.frame(cam, opts, *c.Pinned)
 		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("%s: %w", strings.ToLower(text), err)
 		}
@@ -705,7 +782,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.B
 		return nil
 	}
 	bounds := rep.Bounds
-	if err := put(large, scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y)), 0, 0, "REVIEW"); err != nil {
+	if err := put(far, scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y)), 0, 0, "REVIEW"); err != nil {
 		return nil, err
 	}
 	views := []string{"front", "right", "back", "top"}
@@ -713,7 +790,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.B
 		views = []string{"front", "front", "right", "right"}
 	}
 	for i, v := range views {
-		s, m, text := own, b, strings.ToUpper(v)
+		s, m, text := near, b, strings.ToUpper(v)
 		if other != nil && i%2 == 1 {
 			s, m, text = other, source, "SOURCE "+text
 		}
@@ -732,7 +809,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.B
 		} else if spot.Place > 0 {
 			text = labels[spot.Place-1]
 		}
-		if err := put(own, spotCamera(spot, aspect), i%reviewCols, 2+i/reviewCols, text); err != nil {
+		if err := put(near, spotCamera(spot, aspect), i%reviewCols, 2+i/reviewCols, text); err != nil {
 			return nil, err
 		}
 	}
@@ -743,7 +820,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b, source *scenemodel.B
 		}
 		for k := range reviewCols {
 			cl.pose(k)
-			if err := put(own, cam, k, 2+closeRows+i, fmt.Sprintf("%s %d%%", strings.ToUpper(cl.name), k*100/reviewCols)); err != nil {
+			if err := put(moving, cam, k, 2+closeRows+i, fmt.Sprintf("%s %d%%", strings.ToUpper(cl.name), k*100/reviewCols)); err != nil {
 				return nil, err
 			}
 		}
