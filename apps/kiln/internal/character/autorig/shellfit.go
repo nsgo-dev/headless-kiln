@@ -11,6 +11,10 @@ const (
 	shortShaft = 1.2
 	// moveLeast is how far, as a share of the height, what the solids show of a joint must lie from where the fit put it to move it.
 	moveLeast = 0.012
+	// handMost is the most a hand measures from corner to corner of its box, as a share of the height: a thick glove with its cuff and thumb gets near it, an arm in one solid with its hand goes past.
+	handMost = 0.36
+	// sleeveMost is the most of a glove that is mostly forearm to the fit that may lie in the sleeve for where the two meet to be the wrist.
+	sleeveMost = 0.3
 )
 
 // match finds which solid holds which bone.
@@ -22,7 +26,8 @@ func (d *dressed) match(bones []Bone) {
 	}
 	d.legRound = make([]bool, len(d.pieces))
 	for i := range d.pieces {
-		d.legRound[i] = d.roundBothLegs(i)
+		// The body findBody found has nothing between its shins, though its boots may touch.
+		d.legRound[i] = i != d.body && d.roundBothLegs(i)
 	}
 	// What has sleeves over the arms bends with them and is no mere cover of the body.
 	for i := range d.pieces {
@@ -185,8 +190,18 @@ func sidePrefix(s int) string { return [2]string{"Left", "Right"}[s] }
 
 func (d *dressed) refineArm(s int, lm map[string]Landmark, set func(string, [3]float64)) {
 	side, suffix := sidePrefix(s), sideName(s)
-	hand := d.sided(partHand, s, side+"Hand", lerp(lm["wrist"+suffix].Pos, lm["handTip"+suffix].Pos, 0.5), side+"LowerArm", side+"UpperArm")
-	if hand < 0 || d.across(hand) > 0.3*d.height {
+	about, end := lerp(lm["wrist"+suffix].Pos, lm["handTip"+suffix].Pos, 0.5), lm["handTip"+suffix].Pos
+	hand := d.sided(partHand, s, side+"Hand", about, side+"LowerArm", side+"UpperArm")
+	long := hand < 0
+	if long {
+		// A glove as long as the forearm is mostly forearm to a fit that puts the wrist too far out in it, and ends the arm all the same.
+		if i := d.sided(partHand, s, side+"Hand", about, side+"UpperArm"); i >= 0 && d.kind[i] == partHand {
+			if _, ok := d.surf.nearest(end, 0.02*d.height, func(q int) bool { return q == i }); ok || d.surf.inside(i, end) {
+				hand = i
+			}
+		}
+	}
+	if hand < 0 || d.across(hand) > handMost*d.height {
 		return
 	}
 	// The arm is what the hand sits on, of what goes up to the shoulder.
@@ -201,7 +216,8 @@ func (d *dressed) refineArm(s int, lm map[string]Landmark, set func(string, [3]f
 			arm, meet, most = i, at, n
 		}
 	}
-	if arm < 0 {
+	if arm < 0 || long && most > sleeveMost {
+		// What goes that far up a sleeve is the forearm too, and the fit's wrist is the better one.
 		return
 	}
 	if length(sub(meet, lm["wrist"+suffix].Pos)) > moveLeast*d.height || lm["wrist"+suffix].Source == Estimated {
@@ -221,8 +237,7 @@ func (d *dressed) refineArm(s int, lm map[string]Landmark, set func(string, [3]f
 		set("wrist"+suffix, sub(meet, scale(fore, 0.25*d.across(hand))))
 		tip = add(meet, scale(fore, far))
 	} else if length(e) > 1e-6 {
-		// Straight through the middle of the hand, so a thumb held out does not turn it.
-		tip = add(meet, scale(e, far/length(e)))
+		tip = add(meet, scale(d.reach(hand, meet, e, fore), far))
 	}
 	set("handTip"+suffix, tip)
 	d.bendArm(s, arm, elbow.Source != Detected, lm, set)
@@ -371,8 +386,8 @@ func (d *dressed) slice(i int, at, dir [3]float64, reach, thick float64) ([3]flo
 	return sub(mid, scale(dir, dot(sub(mid, at), dir))), true
 }
 
-// level is the box of what of piece i lies between the heights y0 and y1, in x and z.
-func (d *dressed) level(i int, y0, y1 float64) (lo, hi [3]float64, ok bool) {
+// level is the box of what of piece p lies between the heights y0 and y1, in x and z.
+func (d *dressed) level(p *Piece, y0, y1 float64) (lo, hi [3]float64, ok bool) {
 	lo, hi = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	// Cut the triangles, not the vertices: a decimated shaft has none between its ends.
 	take := func(p [3]float64) {
@@ -381,7 +396,7 @@ func (d *dressed) level(i int, y0, y1 float64) (lo, hi [3]float64, ok bool) {
 		}
 		ok = true
 	}
-	for _, t := range d.pieces[i].tris {
+	for _, t := range p.tris {
 		for e := range 3 {
 			a, b := d.pos[t[e]], d.pos[t[(e+1)%3]]
 			if a[1] >= y0 && a[1] <= y1 {
@@ -398,10 +413,9 @@ func (d *dressed) level(i int, y0, y1 float64) (lo, hi [3]float64, ok bool) {
 }
 
 // boot measures a shoe or boot: how wide its shaft is and the height at which the foot stops reaching out in front of it.
-func (d *dressed) boot(i int) (width, instep float64) {
-	p := &d.pieces[i]
+func (d *dressed) boot(p *Piece) (width, instep float64) {
 	h := p.Max[1] - p.Min[1]
-	lo, hi, ok := d.level(i, p.Max[1]-0.3*h, p.Max[1]-0.12*h)
+	lo, hi, ok := d.level(p, p.Max[1]-0.3*h, p.Max[1]-0.12*h)
 	if !ok {
 		return 0, p.Max[1]
 	}
@@ -413,7 +427,7 @@ func (d *dressed) boot(i int) (width, instep float64) {
 	const steps = 20
 	for k := range steps {
 		y := p.Max[1] - h*(float64(k)+0.5)/steps
-		if a, b, ok := d.level(i, y-h/steps/2, y+h/steps/2); ok && b[2]-a[2] > 1.35*deep && b[2] > front {
+		if a, b, ok := d.level(p, y-h/steps/2, y+h/steps/2); ok && b[2]-a[2] > 1.35*deep && b[2] > front {
 			instep = y
 			break
 		}
@@ -431,15 +445,15 @@ func (d *dressed) refineLeg(s int, lm map[string]Landmark, set func(string, [3]f
 	shoe, fused := d.sided(partFoot, s, side+"Foot", lm["ankle"+suffix].Pos, side+"UpperLeg"), false
 	if shoe < 0 {
 		// A boot with the short leg in it, one solid up to under the hem, shows its instep all the same.
-		if i := d.sided(partFoot, s, side+"Foot", lm["ankle"+suffix].Pos); i >= 0 && d.pieces[i].Max[1]-d.pieces[i].Min[1] < 0.35*d.height {
-			if _, instep := d.boot(i); instep > d.pieces[i].Min[1] {
+		if i := d.sided(partFoot, s, side+"Foot", lm["ankle"+suffix].Pos); i >= 0 && d.shoe(i).Max[1]-d.shoe(i).Min[1] < 0.35*d.height {
+			if _, instep := d.boot(d.shoe(i)); instep > d.shoe(i).Min[1] {
 				shoe, fused = i, true
 			}
 		}
 	}
-	if shoe >= 0 && d.pieces[shoe].Min[1] < floor+0.05*d.height {
-		p := &d.pieces[shoe]
-		width, instep := d.boot(shoe)
+	if shoe >= 0 && d.shoe(shoe).Min[1] < floor+0.05*d.height {
+		p := d.shoe(shoe)
+		width, instep := d.boot(p)
 		y := lm["ankle"+suffix].Pos[1]
 		if fused {
 			// Its knee is near the top of the shaft, so the ankle sits low in the foot and the shaft between them stays whole.
@@ -450,11 +464,11 @@ func (d *dressed) refineLeg(s int, lm map[string]Landmark, set func(string, [3]f
 			y = instep + 0.15*width
 		}
 		at := [3]float64{p.Center[0], y, p.Center[2]}
-		if lo, hi, ok := d.level(shoe, y-0.1*width, math.Min(y+0.2*width, p.Max[1])); ok {
+		if lo, hi, ok := d.level(p, y-0.1*width, math.Min(y+0.2*width, p.Max[1])); ok {
 			at[0], at[2] = (lo[0]+hi[0])/2, (lo[2]+hi[2])/2
 			if y < instep+0.1*width {
 				// Over the shaft, not over the middle of the foot in front of it.
-				if a, b, ok := d.level(shoe, p.Max[1]-0.3*(p.Max[1]-p.Min[1]), p.Max[1]); ok {
+				if a, b, ok := d.level(p, p.Max[1]-0.3*(p.Max[1]-p.Min[1]), p.Max[1]); ok {
 					at[0], at[2] = (a[0]+b[0])/2, (a[2]+b[2])/2
 				}
 			}
@@ -478,7 +492,7 @@ func (d *dressed) refineLeg(s int, lm map[string]Landmark, set func(string, [3]f
 	if leg := d.sided(partLegs, s, side+"UpperLeg", lm["hip"+suffix].Pos, side+"Foot"); leg >= 0 {
 		p := &d.pieces[leg]
 		tall := p.Max[1] - p.Min[1]
-		if lo, hi, ok := d.level(leg, p.Max[1]-0.5*tall, p.Max[1]-0.3*tall); ok && p.Max[1] > lm["hip"+suffix].Pos[1]-0.08*d.height && p.Max[1] > lm["knee"+suffix].Pos[1] {
+		if lo, hi, ok := d.level(p, p.Max[1]-0.5*tall, p.Max[1]-0.3*tall); ok && p.Max[1] > lm["hip"+suffix].Pos[1]-0.08*d.height && p.Max[1] > lm["knee"+suffix].Pos[1] {
 			r := math.Max(hi[0]-lo[0], hi[2]-lo[2]) / 2
 			at := [3]float64{(lo[0] + hi[0]) / 2, p.Max[1] - math.Min(r, 0.5*tall), (lo[2] + hi[2]) / 2}
 			if math.Abs(at[1]-lm["hip"+suffix].Pos[1]) > 2*moveLeast*d.height || math.Abs(at[0]-lm["hip"+suffix].Pos[0]) > moveLeast*d.height {
@@ -552,9 +566,9 @@ func (d *dressed) headOn(body int) int {
 
 func (d *dressed) refineTrunk(lm map[string]Landmark, set func(string, [3]float64)) {
 	h := d.height
-	head := -1
+	head := d.helm
 	for i := range d.pieces {
-		if d.kind[i] == partHead && !d.cover[i] && d.named(i, "head", "face", "skull") && (head < 0 || d.across(i) > d.across(head)) {
+		if d.helm < 0 && d.kind[i] == partHead && !d.cover[i] && d.named(i, "head", "face", "skull") && (head < 0 || d.across(i) > d.across(head)) {
 			head = i
 		}
 	}

@@ -1,6 +1,9 @@
 package autorig
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // A lobe is what stands out of the body on one side in a horizontal layer, such as an arm hanging beside the torso: its own voxels, told from the body's by the waist between the two.
 type lobe struct {
@@ -319,6 +322,61 @@ func (f *fitter) wraps(j, t int) []int {
 	return out
 }
 
+// middle is the column of the middle of the components cs of a layer.
+func (f *fitter) middle(cs []int) float64 {
+	var sum, n int
+	for _, c := range cs {
+		sum, n = sum+f.comps[c].sumI, n+f.comps[c].area
+	}
+	return float64(sum) / float64(n)
+}
+
+// union is the components of either list once, in ascending order.
+func (f *fitter) union(l, r []int) []int {
+	all := append(slices.Clone(l), r...)
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
+// partAgain looks above layer j, where the components l and r of two legs share one, for the first layer up to top in which what goes on from them is two legs again: a component that holds the column a of the one leg's middle below and another that holds the column b of the other's, with none between: where the arms of a robot hang beside its trunk, that is no pair of legs. They must go on apart for as long as they were joined, and for partLeast of the height: the gap over the axle of two treads is no pair of thighs. apart is that layer, or -1.
+func (f *fitter) partAgain(j, top int, l, r []int, a, b float64) (apart int, left, right []int) {
+	both := f.union(l, r)
+	for apart = j + 1; apart <= top; apart++ {
+		if both = f.overlapping(apart, apart-1, both); len(both) == 0 {
+			break
+		}
+		left, right = nil, nil
+		one := false
+		for _, c := range both {
+			p := &f.comps[c]
+			one = one || float64(p.minI) <= (a+b)/2 && (a+b)/2 <= float64(p.maxI)
+			if m := float64(p.sumI) / float64(p.area); math.Abs(m-a) < math.Abs(m-b) {
+				left = append(left, c)
+			} else {
+				right = append(right, c)
+			}
+		}
+		has := func(cs []int, x float64) bool {
+			return slices.ContainsFunc(cs, func(c int) bool { return float64(f.comps[c].minI) <= x && x <= float64(f.comps[c].maxI) })
+		}
+		if !one && has(left, a) && has(right, b) && f.stayApart(apart, max(apart-j, f.frac(partLeast)), left, right) {
+			return apart, left, right
+		}
+	}
+	return -1, nil, nil
+}
+
+// stayApart reports whether what goes on up from the components l and r of layer j shares no component in the n layers from it on.
+func (f *fitter) stayApart(j, n int, l, r []int) bool {
+	for end := j + n - 1; j < end; j++ {
+		l, r = f.overlapping(j+1, j, l), f.overlapping(j+1, j, r)
+		if len(l) == 0 || len(r) == 0 || slices.ContainsFunc(l, func(c int) bool { return slices.Contains(r, c) }) {
+			return false
+		}
+	}
+	return true
+}
+
 // groove looks for the gap between two thighs that touch in layer j, whose components comps hold both, between the columns a and b of the two legs' middles below: the column where the layer is shallowest front to back, when it is at most grooveShare as deep there as the shallower thigh.
 func (f *fitter) groove(j int, comps []int, a, b float64) (mid float64, ok bool) {
 	g := f.g
@@ -373,4 +431,6 @@ const (
 	grooveLeast = 0.12
 	// legsLeast is how high, as a share of the height, the crotch must be.
 	legsLeast = 0.08
+	// partLeast is the shortest stretch, as a share of the height, two legs that touch must go on apart above it to be two again.
+	partLeast = 0.03
 )

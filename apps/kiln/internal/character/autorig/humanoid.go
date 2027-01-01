@@ -258,8 +258,20 @@ func (f *fitter) fitLegs() {
 			break
 		}
 		if slices.ContainsFunc(l, func(c int) bool { return slices.Contains(r, c) }) {
-			crotch = j
-			break
+			a, b := f.middle(left), f.middle(right)
+			apart, pl, pr := f.partAgain(j, min(top, f.j0+f.frac(0.5)), l, r, a, b)
+			if apart < 0 {
+				crotch = j
+				break
+			}
+			// Boots or the bands round two calves that touch are no crotch: the legs part again above them.
+			both := f.union(l, r)
+			for ; j < apart; j++ {
+				f.split[j] = (a + b) / 2
+				legs[j] = [2][]int{both, both}
+				both = f.overlapping(j+1, j, both)
+			}
+			l, r = pl, pr
 		}
 		left, right = l, r
 		legs[j] = [2][]int{l, r}
@@ -270,14 +282,7 @@ func (f *fitter) fitLegs() {
 	}
 	if tracked {
 		// Thighs that touch below the crotch, as a stout or a big-headed figure's do, are still two as long as the body is shallow between them.
-		mean := func(cs []int) float64 {
-			var sum, n int
-			for _, c := range cs {
-				sum, n = sum+f.comps[c].sumI, n+f.comps[c].area
-			}
-			return float64(sum) / float64(n)
-		}
-		a, b := mean(left), mean(right)
+		a, b := f.middle(left), f.middle(right)
 		both := f.overlapping(crotch, crotch-1, append(slices.Clone(left), right...))
 		limit := min(crotch+f.frac(grooveReach), top)
 		if crotch-f.j0 < f.frac(grooveLeast) {

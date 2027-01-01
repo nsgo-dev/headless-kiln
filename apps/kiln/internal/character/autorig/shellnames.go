@@ -171,14 +171,14 @@ const (
 	partHeld
 )
 
-// partWords are the everyday words for each kind, singular. A word of a name also counts when it ends in one of them, as bootcuff and handbag do, or begins with one, as shoelace does.
+// partWords are the everyday words for each kind, singular, and partUnknown for some that would be taken for another. A word of a name also counts when it ends in one of them, as bootcuff and handbag do, or begins with one, as shoelace does.
 var partWords = func() map[string]partKind {
 	out := map[string]partKind{}
 	for _, w := range []struct {
 		kind  partKind
 		words string
 	}{
-		{partHead, "head face skull hair beard moustache mustache goatee whisker sideburn brow eyebrow eye eyeball eyelid eyelash lash iris pupil glint nose snout muzzle ear mouth lip teeth tooth tongue cheek jaw chin cap hat beret bonnet fedora helmet helm crown tiara diadem headband headdress headphone headphones headset hairband hairpin glasses spectacles goggle goggles eyepatch monocle mask visor horn antler antenna earring fringe bang bangs braid ponytail pigtail bun wig curl lock gill plume feather halo veil turban"},
+		{partHead, "head face skull hair beard moustache mustache goatee whisker sideburn brow eyebrow eye eyeball eyelid eyelash lash iris pupil glint nose snout muzzle ear mouth lip teeth tooth tongue cheek jaw chin cap hat beret bonnet fedora helmet helm headgear headwear eyewear hairclip crown tiara diadem headband headdress headphone headphones headset hairband hairpin glasses spectacles goggle goggles eyepatch monocle mask visor horn antler antenna earring fringe bang bangs braid ponytail pigtail bun wig curl lock gill plume feather halo veil turban"},
 		{partHood, "hood cowl collar neck neckline ruff gorget"},
 		{partTorso, "torso chest shirt tunic jacket coat robe dress vest waistcoat gown sweater jumper hoodie pullover blouse cardigan kimono toga cassock habit doublet jerkin bodysuit jumpsuit overall overalls dungarees corset bodice abdomen belly ribcage gambeson surcoat hauberk chainmail mail tee tabard"},
 		{partSkirt, "skirt kilt petticoat apron loincloth hem peplum"},
@@ -186,11 +186,12 @@ var partWords = func() map[string]partKind {
 		{partLegs, "leg thigh trouser trousers pants shorts breeches jeans legging leggings tights shin calf sock stocking"},
 		{partArm, "arm forearm upperarm sleeve"},
 		{partHand, "hand glove mitten palm finger thumb fist gauntlet"},
-		{partFoot, "boot shoe foot feet sandal sneaker slipper sabaton sole heel toe toecap clog"},
+		{partFoot, "footwear boot shoe foot feet sandal sneaker slipper sabaton sole heel toe toecap clog"},
 		{partBelt, "belt sash strap buckle bag pouch satchel purse holster scabbard sheath canteen bandolier baldric girdle cummerbund flask lanyard keyring fauld brooch pendant necklace amulet medallion button clasp tie bowtie badge medal"},
 		{partPack, "backpack rucksack knapsack pack quiver bedroll jetpack"},
 		{partBand, "cuff bracelet wristband bangle bracer vambrace anklet garter greave kneepad kneecap elbowpad armband armlet wristwatch bandage wrap legwarmer"},
 		{partPlate, "armour armor plate pauldron breastplate cuirass chestplate backplate spaulder epaulet epaulette poleyn couter cuisse rerebrace tasset shoulderpad"},
+		{partUnknown, "gear rear wear clip block clock thorn twig probe console wheel surface bulkhead charm alarm flash elbow"},
 		{partHeld, "staff sword wand axe hammer shield spear bow torch lantern stick cane weapon dagger knife mace gun rifle pistol broom umbrella club scythe trident lance halberd pickaxe shovel broomstick sceptre scepter crook"},
 	} {
 		for _, s := range strings.Fields(w.words) {

@@ -480,7 +480,9 @@ func (f *gestureField) planRaise(rp *animclipedit.RigPose, w *gestureArm, a *act
 	}
 	best := math.Inf(1)
 	found := like
-	half := 0.55 * f.long
+	// A glove as long as the forearm needs no more room than a hand does, which is some third of its arm: kept as clear as it is long, it would be held out below the head.
+	room := min(f.long, 0.3*f.arm.Length)
+	half := 0.55 * room
 	for _, swing := range swings {
 		for _, share := range shares {
 			for out := 75.0; out <= 155; out += 8 {
@@ -516,7 +518,7 @@ func (f *gestureField) planRaise(rp *animclipedit.RigPose, w *gestureArm, a *act
 					// What counts most is the gap, then the height of the hand, which seen from the front says wave rather than stop, then the width of its path.
 					cost += 6*short(worst.hand, half) + 3*short(worst.fore, 0.04*f.S)
 					cost += 2.5 * min(3, short(worst.outline[0], half))
-					cost += 0.5*min(3, short(worst.outline[1], 0.3*f.long)) + 0.2*min(3, short(worst.outline[2], 0.3*f.long))
+					cost += 0.5*min(3, short(worst.outline[1], 0.3*room)) + 0.2*min(3, short(worst.outline[2], 0.3*room))
 					cost += 10 * max(0, (float64(f.shoulder.Y)+0.3*f.reach-low)/f.reach)
 					wide := float64(ends[1].Sub(ends[0]).Len()) / f.headWide
 					if a.kind == GaitWave {
