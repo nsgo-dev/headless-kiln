@@ -175,3 +175,36 @@ func TestLodgenLiesAsCloseAsOneRatio(t *testing.T) {
 		t.Errorf("LOD1 lies up to %.5f m from LOD0, and one ratio for every part up to %.5f m", got, one)
 	}
 }
+
+// TestLodgenReliefHint checks that lodgen bakes the relief a rock's coarsest level would lose, says how to when told not to, and does neither for a boxy crate.
+func TestLodgenReliefHint(t *testing.T) {
+	dir := t.TempDir()
+	lodgen := func(kind string, args ...string) string {
+		model := filepath.Join(dir, kind+".glb")
+		if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", kind, "-hd", "-o", model); code != clicore.ExitOK {
+			t.Fatalf("kiln gen mesh %s: exit %d\n%s", kind, code, stderr)
+		}
+		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"lodgen", model, "-ratios", "1,0.3,0.05", "-out-dir", filepath.Join(dir, kind)}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln lodgen %s: exit %d\n%s", kind, code, stderr)
+		}
+		return stdout
+	}
+	const hint = "-material-lod "
+	out := lodgen("rock")
+	if !strings.Contains(out, "relief and colour are baked") || !strings.Contains(out, "px atlas)") {
+		t.Errorf("a rock's relief is not baked:\n%s", out)
+	}
+	if again := lodgen("rock"); again != out {
+		t.Errorf("a second run differs:\n%s\n%s", out, again)
+	}
+	if out := lodgen("rock", "-material-lod", "none"); !strings.Contains(out, hint) || strings.Contains(out, "atlas)") {
+		t.Errorf("-material-lod none bakes a rock, or has no hint:\n%s", out)
+	}
+	if out := lodgen("rock", "-material-lod", "1:256"); strings.Contains(out, hint) {
+		t.Errorf("a hint for baked levels:\n%s", out)
+	}
+	if out := lodgen("crate"); strings.Contains(out, hint) {
+		t.Errorf("a hint for a crate:\n%s", out)
+	}
+}

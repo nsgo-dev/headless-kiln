@@ -189,3 +189,47 @@ func TestReshadeMachined(t *testing.T) {
 		}
 	}
 }
+
+// TestReshadeLedge checks that a step of a rough surface, where the surface itself turns, keeps hard edges that cracks as short as its triangles lose.
+func TestReshadeLedge(t *testing.T) {
+	src := roughField(120)
+	lift := func(x float32) float32 { return .5 * max(0, min(1, (x-.5)*60)) }
+	lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
+	for _, p := range src.Positions {
+		lo, hi = min(lo, p.X), max(hi, p.X)
+	}
+	for i := range src.Positions {
+		src.Positions[i].Y += lift((src.Positions[i].X-lo)/(hi-lo)) * (hi - lo)
+	}
+	flat, err := render3d.SimplifyMesh(roughField(120), render3d.SimplifyOptions{Ratio: .05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := render3d.SimplifyMesh(src, render3d.SimplifyOptions{Ratio: .05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	without, with := hardEdges(ReshadeDecimated(roughField(120), flat)), hardEdges(ReshadeDecimated(src, m))
+	t.Logf("%d hard edges with a ledge, %d without", with, without)
+	if with < without+8 {
+		t.Errorf("%d hard edges are left of a surface with a ledge, %d of one without", with, without)
+	}
+}
+
+// TestShadingError checks the error of a surface against itself and that reshading a decimation lowers it.
+func TestShadingError(t *testing.T) {
+	src := roughField(120)
+	if deg, area := ShadingError(src, src); deg > .5 || !(area > 0) {
+		t.Errorf("a surface is %.2f degrees off itself over %.3f", deg, area)
+	}
+	m, err := render3d.SimplifyMesh(src, render3d.SimplifyOptions{Ratio: .05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, _ := ShadingError(src, m)
+	is, _ := ShadingError(src, ReshadeDecimated(src, m))
+	t.Logf("%.2f degrees, %.2f reshaded", was, is)
+	if is < 2 || is > was {
+		t.Errorf("the decimation is %.2f degrees off, %.2f reshaded", was, is)
+	}
+}

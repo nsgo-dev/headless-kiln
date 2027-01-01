@@ -104,7 +104,9 @@ type LODGenLevelReport struct {
 	ATVR            float64 `json:"atvr"`
 	MaxError        float64 `json:"maxError"`
 	MeanError       float64 `json:"meanError"`
-	ScreenSize      float64 `json:"screenSize"`
+	// ShadingError is how many degrees the normals the level is lit by are off LOD0's on average, for a level of under a third of LOD0's triangles without a normal map baked from it.
+	ShadingError float64 `json:"shadingError,omitempty"`
+	ScreenSize   float64 `json:"screenSize"`
 	// DeviationScreenSize is the screen size the surface deviation gave the level (AssignLODScreenSizes), kept when a rendered pixel measurement set ScreenSize instead; PixelScreenSize is the largest measured screen size at which the level pops fewer pixels than the budget against the level before it, PixelErrors the pixels that changed at each measured size, and PixelLimited says the level popped the budget or more even at the smallest measured size.
 	DeviationScreenSize float64          `json:"deviationScreenSize,omitempty"`
 	PixelScreenSize     float64          `json:"pixelScreenSize,omitempty"`

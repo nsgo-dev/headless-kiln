@@ -1,6 +1,8 @@
 package scenemesh
 
 import (
+	"math"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
@@ -23,6 +25,8 @@ const (
 	reshadeEdgeSteps = 8
 	// reshadeLooseShare is the share of the points along a source's hard edges at which such an edge has to end for the edges to be cracks: over two fifths of them do in a rock shaded smooth by angle, none in a machined part, whose hard edges close into outlines, and an eighth in a sculpted figure.
 	reshadeLooseShare = 0.25
+	// reshadeTurnCos is the cosine of 40 degrees: a hard edge across which the source, averaged over the triangle on either side, turns further than that is a ledge of the rock and stays hard.
+	reshadeTurnCos = 0.766
 )
 
 // reshadeSamples are the barycentric weights, the corner's own first, of the points that stand for the third of a triangle nearest to one of its corners.
@@ -69,7 +73,7 @@ func ReshadeDecimated(src, m render3d.Mesh) render3d.Mesh {
 		}
 	})
 
-	// Corners that meet at a soft edge, or at a hard one src does not have, share one normal.
+	// Corners that meet at a soft edge, or at a hard one src neither has nor turns at, share one normal.
 	fan := newCornerFans(3 * nt)
 	var hard []bool
 	var pairs [][4]int32
@@ -83,7 +87,7 @@ func ReshadeDecimated(src, m render3d.Mesh) render3d.Mesh {
 	}
 	scenesculpt.Parallel(len(pairs), func(i int) {
 		if hard[i] {
-			hard[i] = from.hardAlong(vec3d(m.Positions[m.Indices[pairs[i][0]]]), vec3d(m.Positions[m.Indices[pairs[i][2]]]))
+			hard[i] = turns(sums, pairs[i][0]/3, pairs[i][1]/3) || from.hardAlong(vec3d(m.Positions[m.Indices[pairs[i][0]]]), vec3d(m.Positions[m.Indices[pairs[i][2]]]))
 		}
 	})
 	for i, p := range pairs {
@@ -119,6 +123,62 @@ func ReshadeDecimated(src, m render3d.Mesh) render3d.Mesh {
 	}
 	m.Normals = normals
 	return m
+}
+
+// turns reports whether the normals in sums, three for each triangle, turn sharply from triangle t to triangle u.
+func turns(sums [][3]float64, t, u int32) bool {
+	var n [2][3]float64
+	for i, f := range [2]int32{t, u} {
+		for k := range int32(3) {
+			for a := range 3 {
+				n[i][a] += sums[3*f+k][a]
+			}
+		}
+		n[i] = scenesculpt.Unit3(n[i])
+	}
+	return scenecore3.Dot3(n[0], n[1]) < reshadeTurnCos
+}
+
+// ShadingError is the angle in degrees between the shading normals of m and those of src at the nearest point that faces the same way, averaged over the surface of m, and the area of m it is the average of. It is what m, a decimation of src, lost of the relief light falls on.
+func ShadingError(src, m render3d.Mesh) (degrees, area float64) {
+	if len(src.Normals) != len(src.Positions) || len(m.Normals) != len(m.Positions) || len(src.Indices) == 0 {
+		return 0, 0
+	}
+	from := newSurfaceNormals(src)
+	nt := len(m.Indices) / 3
+	sums := make([][2]float64, nt)
+	scenesculpt.Parallel(nt, func(t int) {
+		var p, n [3][3]float64
+		for k := range 3 {
+			p[k], n[k] = vec3d(m.Positions[m.Indices[3*t+k]]), vec3d(m.Normals[m.Indices[3*t+k]])
+		}
+		face := scenecore3.Cross3(scenecore3.Sub3(p[1], p[0]), scenecore3.Sub3(p[2], p[0]))
+		part := scenesculpt.Norm3(face) / 2 / float64(3*len(reshadeSamples))
+		for k := range 3 {
+			for _, w := range reshadeSamples {
+				var q, got [3]float64
+				for a := range 3 {
+					q[a] = w[0]*p[k][a] + w[1]*p[(k+1)%3][a] + w[2]*p[(k+2)%3][a]
+					got[a] = w[0]*n[k][a] + w[1]*n[(k+1)%3][a] + w[2]*n[(k+2)%3][a]
+				}
+				want := from.normal(q, face)
+				if want == ([3]float64{}) {
+					continue
+				}
+				c := scenecore3.Dot3(scenesculpt.Unit3(got), want)
+				sums[t][0] += part * math.Acos(max(-1, min(1, c)))
+				sums[t][1] += part
+			}
+		}
+	})
+	for _, s := range sums {
+		degrees += s[0]
+		area += s[1]
+	}
+	if !(area > 0) {
+		return 0, 0
+	}
+	return degrees / area * 180 / math.Pi, area
 }
 
 // reshadeSource answers what the surface of a source mesh is like near a point.
@@ -161,6 +221,13 @@ func newReshadeSource(m render3d.Mesh) (*reshadeSource, bool) {
 	if len(inner) == 0 || float64(loose) < reshadeLooseShare*float64(len(inner)) || 2*len(hard) > len(edges) {
 		return nil, false
 	}
+	s := newSurfaceNormals(m)
+	s.edges = scenecore8.NewSurfaceBVH(hard)
+	return s, true
+}
+
+// newSurfaceNormals indexes the surface of m alone, without its hard edges.
+func newSurfaceNormals(m render3d.Mesh) *reshadeSource {
 	s := &reshadeSource{m: m, tris: make([][3][3]float64, len(m.Indices)/3), faces: make([][3]float64, len(m.Indices)/3)}
 	for t := range s.tris {
 		for k := range 3 {
@@ -169,8 +236,7 @@ func newReshadeSource(m render3d.Mesh) (*reshadeSource, bool) {
 		s.faces[t] = scenecore3.Cross3(scenecore3.Sub3(s.tris[t][1], s.tris[t][0]), scenecore3.Sub3(s.tris[t][2], s.tris[t][0]))
 	}
 	s.surface = scenecore8.NewSurfaceBVH(s.tris)
-	s.edges = scenecore8.NewSurfaceBVH(hard)
-	return s, true
+	return s
 }
 
 // normal is the shading normal of the surface nearest to p among what faces the same way as face, or zero without any.

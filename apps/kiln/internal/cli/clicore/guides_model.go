@@ -95,20 +95,21 @@ var modelGuides = map[string]*clikit.Guide{
 		About: "Make a model's levels of detail for a game engine, with the screen size each may take over at; kiln lodpack also adds a collider and icon",
 		Examples: []string{
 			"kiln lodgen statue.glb -preset prop -o statue.lods.glb",
-			"kiln lodgen statue.glb -ratios 1,0.5,0.2,0.08 -out-dir out/lods",
+			"kiln lodgen statue.glb -ratios 1,0.5,0.2,0.05 -out-dir out/lods  # coarse levels get LOD0's relief in a normal map where they would lose it",
 			"kiln lodgen tree.glb -preset foliage -far-lod cross -o tree.lods.glb  # a card as the last level",
 		},
 		Common: []string{
 			"o: one .glb of every level", "out-dir: or one .glb per level here, with lods.json",
 			"preset: levels for a kind of model: hero, prop, foliage or mobile",
 			"ratios: share of the triangles of each level, such as 1,0.5,0.2",
+			"material-lod: from this level on, such as 2, bake LOD0's relief and colour into maps, so a level of few triangles still looks like it; auto does so for a rough model without textures",
 			"min-tris: no level goes below this many triangles", "far-lod: add a billboard card as the last level",
 			"pin-boundaries: keep open borders, so modular pieces still meet", "json",
 		},
 		Groups: []clikit.FlagGroup{
 			{Title: "Switching", Flags: "pixel-error pixel-pop pixel-steps pixel-views max-error"},
 			{Title: "Far card", Flags: "far-screen far-size cloud-planes cloud-error"},
-			{Title: "Bones and materials", Flags: "bone-lod bone-lod-min-weight material-lod"},
+			{Title: "Bones", Flags: "bone-lod bone-lod-min-weight"},
 			{Title: "Vertex occlusion", Flags: "vertex-ao ao-attr ao-distance ao-samples ao-source"},
 			{Title: "Hidden triangles", Flags: "keep-hidden visible-from visible-res visible-grow visible-min-pixels visible-eyes visible-spacing"},
 			{Title: "Files", Flags: "prefix cache-size"},

@@ -63,14 +63,14 @@ A clean model with its own textures, a rigged character with clips, a prop:
 
 ```sh
 kiln mesh in.glb -target-tris 15000 -o small.glb          # keeps UVs, textures, materials, skin, clips; or -decimate 0.4
-kiln lodgen small.glb -ratios 1,0.5,0.25 -o lods.glb       # -out-dir lods for one file a level
+kiln lodgen in.glb -ratios 1,0.5,0.2,0.05 -out-dir lods   # or -o lods.glb
 ```
 
-A face is kept finer with `-protect character` (stands along Y) or `-protect 0,1.5,0.1,0.2` (x,y,z,radius). Triangles that keep a good silhouette: prop 1,000 to 5,000, character 10,000 to 30,000, hero 60,000 and up.
+A face is kept finer with `-protect character` (stands along Y) or `-protect 0,1.5,0.1,0.2` (x,y,z,radius). Triangles for a good silhouette: prop 1,000 to 5,000, character 10,000 to 30,000, hero 60,000 up.
 
-Levels of a model of many parts, such as a hydrant or a machine, lose whole sides and rings, never single bolts. Check them: `kiln lodgen small.glb -ratios 1,0.5,0.25 -out-dir lods && kiln meshlodcheck lods/*.glb` fails a level that lost a part, folded or tore, and says which.
+Coarse levels of a plain rock, statue or scan get its relief baked into a normal map, so 5 % still looks like it. A textured model: `-material-lod 2` bakes both for level 2 and up (1024, 512 ...; or `2:1024,3:1024`). No maps: `none`. `kiln meshlodcheck lods/*.glb` fails a level that lost a part, folded or tore.
 
-A static prop ready for an engine, with LODs, colliders and icon: `kiln lodpack prop.glb -o pack`.
+An engine-ready static prop with LODs, colliders, icon: `kiln lodpack prop.glb -o pack`.
 
 ## 4. Budgets, draw calls, file size
 
