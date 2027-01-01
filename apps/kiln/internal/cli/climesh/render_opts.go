@@ -2608,7 +2608,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					gap := ""
 					if !o.stage.traced {
 						// The first frame of a run says whether the GPU can draw the scene.
-						if gap, err = rendercore.StudioDeviceGap(c.Tracer, studio, ptCam, ptOpts); err != nil {
+						if gap, err = rendercore.StudioDeviceGap(c.Tracer, studio, ptCam, ptOpts, in); err != nil {
 							return nil, nil, nil, renderlookdev.Stats{}, err
 						}
 						o.stage.traced = gap == ""
