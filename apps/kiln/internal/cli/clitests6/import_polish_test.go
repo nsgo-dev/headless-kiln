@@ -191,7 +191,8 @@ func TestModelExtensionWarning(t *testing.T) {
 		clitest1.DecodeOne(t, stdout, &doc)
 		var out []diag.Diagnostic
 		for _, d := range doc.Diagnostics {
-			if d.Code == diag.CodeModelDroppedContent {
+			// The scene's light, which the box brings, is a note of its own.
+			if d.Code == diag.CodeModelDroppedContent && d.Severity != diag.Info {
 				out = append(out, d)
 			}
 		}

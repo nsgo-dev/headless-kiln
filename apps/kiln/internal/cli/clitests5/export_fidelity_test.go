@@ -81,14 +81,13 @@ layers:
 	if len(gdoc.Images) == 0 || !textured {
 		t.Errorf("images = %d, base colour textured material = %v; want crate's texture embedded", len(gdoc.Images), textured)
 	}
-	var lights []diag.Diagnostic
 	for _, d := range res.Diagnostics {
 		if d.Code == diag.CodeExportAttributeDropped {
-			lights = append(lights, d)
+			t.Errorf("dropped: %+v", d)
 		}
 	}
-	if len(lights) != 1 || lights[0].Severity != diag.Info || !strings.Contains(lights[0].Message, "light: sun") {
-		t.Errorf("export-attribute-dropped = %+v, want one info naming the light sun", lights)
+	if len(gdoc.Lights) != 1 || gdoc.Lights[0].Name != "sun" {
+		t.Errorf("lights = %+v, want the sun", gdoc.Lights)
 	}
 
 	// A model's glTF material names survive a re-export, so an engine can rebind its materials by name.

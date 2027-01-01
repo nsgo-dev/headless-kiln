@@ -205,6 +205,9 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		asm, compDiags := clicore.CompileCAD(parsed)
+		if asm != nil && (format == "stl" || format == "3mf" || format == "step") {
+			asm.RequireSolids(compDiags, "a ."+format)
+		}
 		compDiags = append(compDiags, formspec.AngleUnits(inPath, raw, "cad")...)
 		if len(compDiags) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, compDiags...)

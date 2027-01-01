@@ -67,7 +67,7 @@ parts:
 	}
 }
 
-// TestSweepEasesHook sweeps a rod along a smooth path whose end hooks round more tightly than the rod is thick: it comes out as one solid along that path, and a rod three times as thick fails with the bend named.
+// TestSweepEasesHook sweeps a rod along a smooth path whose end hooks round more tightly than the rod is thick: it comes out as one solid along that path, and a rod three times as thick comes with a warning that names the bend.
 func TestSweepEasesHook(t *testing.T) {
 	src := `version: 1
 parts:
@@ -83,7 +83,7 @@ parts:
 	}
 	doc, _ := cadcore.Parse("t.cad.yaml", []byte(strings.Replace(src, ".009", ".03", 1)))
 	_, ds = Compile(doc)
-	if i := slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Severity == diag.Error }); i < 0 || !strings.Contains(ds[i].Fix, "turns within a radius") {
+	if i := slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Code == diag.CodeCADGeometry }); i < 0 || ds[i].Severity != diag.Warning || !strings.Contains(ds[i].Fix, "turns within a radius") {
 		t.Errorf("a rod too thick for its hook: %v", ds)
 	}
 }

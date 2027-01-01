@@ -125,7 +125,7 @@ func namesWord(usage, word string) bool {
 // severalFormats reports whether the usage of -o names more than one model format.
 func severalFormats(usage string) bool {
 	n := 0
-	for _, ext := range modelExts {
+	for _, ext := range formspec.ModelExts {
 		if strings.Contains(usage, ext) {
 			n++
 		}
@@ -133,31 +133,26 @@ func severalFormats(usage string) bool {
 	return n > 1
 }
 
-// authoringCommands maps the ending of an authoring file to the command that builds it.
-var authoringCommands = []struct{ suffix, command string }{
-	{".sculpt.yaml", "sculpt"}, {".cad.yaml", "cad"}, {".assembly.yaml", "assemble"}, {".texture.yaml", "texture"},
-}
-
 // BuildCommand returns the kiln command that builds the authoring file path, such as sculpt for a *.sculpt.yaml, or "" when it is none.
-func BuildCommand(path string) string {
-	for _, a := range authoringCommands {
-		if strings.HasSuffix(strings.ToLower(path), a.suffix) {
-			return a.command
-		}
-	}
-	return ""
-}
-
-// modelExts are the endings of the model files commands write.
-var modelExts = []string{".glb", ".gltf", ".obj", ".stl", ".fbx", ".ply", ".3mf", ".step", ".dae", ".usda", ".usdc", ".usdz", ".abc", ".blend"}
+func BuildCommand(path string) string { return formspec.BuildCommand(path) }
 
 // callHint returns the line to run instead when err, which command c gave for positional, comes from one of the mistakes made most: a file of another folder or ending, an authoring file given to a command that reads built models or another kind of file, or an output given without -o. It is "" for any other error.
 func callHint(c *Command, flags *flag.FlagSet, positional []string, err error) string {
 	msg := err.Error()
 	if errors.Is(err, fs.ErrNotExist) {
+		missing := positional
+		// A flag may name the file too.
+		if pe := (*fs.PathError)(nil); errors.As(err, &pe) {
+			missing = append(slices.Clone(positional), pe.Path)
+		}
+		for _, arg := range missing {
+			if line := formspec.Unbuilt(arg); line != "" && !isThere(filepath.Join("out", filepath.Base(arg))) {
+				return fmt.Sprintf("%s was not built: build it with %s", arg, line)
+			}
+		}
 		for _, arg := range positional {
 			if near := nearFile(arg); near != "" {
-				if build := BuildCommand(near); build != "" && build != "texture" && slices.Contains(modelExts, strings.ToLower(filepath.Ext(arg))) {
+				if build := BuildCommand(near); build != "" && build != "texture" && slices.Contains(formspec.ModelExts, strings.ToLower(filepath.Ext(arg))) {
 					return fmt.Sprintf("there is %s: build it with kiln %s %s -o %s", near, build, near, arg)
 				}
 				return "there is " + near
@@ -181,21 +176,26 @@ func callHint(c *Command, flags *flag.FlagSet, positional []string, err error) s
 	}
 	if o := flags.Lookup("o"); o != nil && o.Value.String() == o.DefValue && len(positional) == 2 && IsUsage(err) && strings.Contains(msg, "arguments") {
 		in, out := positional[0], positional[1]
-		if ext := strings.ToLower(filepath.Ext(out)); slices.Contains(modelExts, ext) || ext == ".png" {
+		if ext := strings.ToLower(filepath.Ext(out)); slices.Contains(formspec.ModelExts, ext) || ext == ".png" {
 			return fmt.Sprintf("the output goes after -o: kiln %s %s -o %s", c.Name, in, out)
 		}
 	}
 	return ""
 }
 
+func isThere(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 // nearFile returns the file that path, which is not there, may mean: the one of its name under out, where kiln writes by default, or a model or YAML file beside it that differs in the ending or a file by a small typo; "" when path exists or nothing is like it.
 func nearFile(path string) string {
-	if _, err := os.Stat(path); err == nil {
+	if isThere(path) {
 		return ""
 	}
 	base := filepath.Base(path)
 	if out := filepath.Join("out", base); out != filepath.Clean(path) {
-		if _, err := os.Stat(out); err == nil {
+		if isThere(out) {
 			return out
 		}
 	}
@@ -210,7 +210,7 @@ func nearFile(path string) string {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(e.Name()))
-		if stem(e.Name()) == stem(base) && (ext == strings.ToLower(filepath.Ext(base)) || ext == ".yaml" || slices.Contains(modelExts, ext)) {
+		if stem(e.Name()) == stem(base) && (ext == strings.ToLower(filepath.Ext(base)) || ext == ".yaml" || slices.Contains(formspec.ModelExts, ext)) {
 			return filepath.Join(filepath.Dir(path), e.Name())
 		}
 		// A long ending, as of a.sculpt.yaml, must not make a file of another name a small typo.
