@@ -560,8 +560,9 @@ func (f *gestureField) planSalute(rp *animclipedit.RigPose, w *gestureArm) {
 				v := axis.Scale(float32(d)).Sub(at).Norm()
 				got := f.try(rp, w, u, v, 0)
 				cost := 1*float64(got.tip.Sub(brow).Len())/f.long + 1*square((az-65)/30) + 8*square(frac-0.6) + 0.3*square(turn/60)
-				cost += 5*max(0, 1-got.hand/off) + 15*max(0, off-got.fore)/f.long
-				cost += 0.4 * square(float64(at.Y)/upper)
+				cost += 2*max(0, 1-got.hand/off) + 15*max(0, off-got.fore)/f.long
+				// An elbow in front of the body would put the forearm across the face.
+				cost += 0.4*square(float64(at.Y)/upper) + 3*square(max(0, 0.7-side*float64(at.X)/upper))
 				if cost < best {
 					best, up, along = cost, u, v
 				}

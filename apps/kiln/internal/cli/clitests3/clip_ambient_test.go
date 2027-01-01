@@ -98,6 +98,7 @@ func TestClipWaveProportions(t *testing.T) {
 			g := clitest3.ClipRun(t, dir, op).Gait
 			_, sc, c := clitest3.PlayClip(t, dir, op, time.Duration(g.Duration*float64(time.Second)))
 			gap, low, high := math.Inf(1), math.Inf(1), math.Inf(-1)
+			elbow := math.Inf(1)
 			var path []math3d.Vec3
 			for n := range c.Frames {
 				c.Pose(c.Time(n))
@@ -109,6 +110,12 @@ func TestClipWaveProportions(t *testing.T) {
 				if x := c.Time(n).Seconds() / g.Duration; x > 0.17 && x < 0.81 {
 					path = append(path, b.Add(b.Sub(a).Norm().Scale(float32(r))))
 					low = min(low, float64(b.Y)-shoulder)
+				}
+				if x := c.Time(n).Seconds() / g.Duration; x > 0.35 && x < 0.6 {
+					// How far to its side the upper arm, which hangs straight down at rest, points.
+					top := math3d.Vec3{X: float32(-f.shoulders), Y: float32(shoulder)}
+					arm := clitest3.HeroPoint(sc, "upperarm_r", top.Sub(math3d.Vec3{Y: 1})).Sub(clitest3.HeroPoint(sc, "upperarm_r", top))
+					elbow = min(elbow, -float64(arm.X))
 				}
 			}
 			wide := 0.0
@@ -130,6 +137,9 @@ func TestClipWaveProportions(t *testing.T) {
 			case "guard_salute":
 				if gap < -0.25*r || gap > 0.5*long {
 					t.Errorf("%s: the saluting hand comes to %.3f m from the head, want it on the brow", f.name, gap)
+				}
+				if elbow < 0.5 {
+					t.Errorf("%s: the saluting elbow is %.2f of the upper arm out to the side, want half or more: in front of the body it puts the forearm across the face", f.name, elbow)
 				}
 			}
 		}
