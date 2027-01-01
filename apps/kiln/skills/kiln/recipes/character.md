@@ -7,7 +7,7 @@ One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 10 calls. 
 - `character/hero.sculpt.yaml`: adventurer, 1.61 m, 5 heads tall: anime face, layered hair, tunic, belt, boots, bare hands.
 - `character/dwarf.sculpt.yaml`: stocky smith, 1.3 m with helmet: beard, moustache, horned helmet, apron with straps, rolled sleeves.
 - `character/coat.sculpt.yaml`: the hero in a closed knee-length coat with sleeves, cuffs, hem and buttons.
-- `character/knight.sculpt.yaml`: plate armour, 1.7 m: visored helmet with plume, layered arm and leg plates, tassets, tabard with a cross front and back. Rig it with `-fingers`; its sword and shield are below.
+- `character/knight.sculpt.yaml`: plate armour, 1.7 m: visored helmet with plume, layered arm and leg plates, tassets, tabard with a cross front and back, hands closed round a grip. Its sword, `character/shield.sculpt.yaml` and walk are below.
 
 Take the one that is closer, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
@@ -46,17 +46,20 @@ In `weights.png` upper arm, forearm and hand have a colour each, and none of a l
 - **Robe**: skirt `wrap: [[.115,.92],[.17,.8],[.2,.5],[.25,.12]]`, half width .85, v to .8. It swings with the legs in every clip; for a run drop `thigh` and `bootTop`, which it hides, and thin `shin` to .03 and `bootLeg` to .04.
 - **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. A smooth one that ends in a point is a `tube` from the chin down with the radii .085, .06, .028, .004; ellipsoids leave it blunt. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
 
-## Sword and shield for the knight
+## Knight, armed and walking
 
-An empty-handed knight looks unfinished. After `rig -fingers` and `pose apply`, before the clips:
+An empty-handed knight looks unfinished. Colours for all of it stand in the two files' `materials`:
 
 ```sh
+for f in character/knight.sculpt.yaml character/shield.sculpt.yaml rig-animate/arms.pose.yaml; do kiln skill $f > $(basename $f); done
+kiln sculpt knight.sculpt.yaml -color-texture 2048 -device auto -o knight.glb && kiln sculpt shield.sculpt.yaml -o shield.glb
 kiln gen mesh sword -style broadsword -hd -textured -o sword.glb
-kiln gen mesh shield -style heater -height .55 -width .42 -face-color '#b3202a' -rim-color '#e0a83c' -hd -textured -o shield.glb
-kiln socket knight-rig.glb -add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach shield.glb:shield_arm -attach sword.glb:RightHand -o knight-armed.glb
+kiln rig knight.glb -o rig.glb -preview weights.png -view front >/dev/null && kiln pose apply -pose arms.pose.yaml -bake-rest rig.glb -o rig.glb
+kiln socket rig.glb -add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach shield.glb:shield_arm -attach sword.glb:RightHand -o armed.glb
+kiln clip walk armed.glb -sheet walk.png -o armed.glb
 ```
 
-The shield's socket stands it upright outside the forearm, for arms lowered by `arms.pose.yaml`. Then the clips with `grip`: `kiln skill rig-animate`, step 4.
+Its fists are modelled closed, so neither `-fingers` nor `kiln grip`; `finger` and `thumb` from the hero open them. The shield's socket stands it upright outside a forearm lowered by `arms.pose.yaml`. More clips: `kiln skill rig-animate`.
 
 A picture of the finished character, posed: `kiln skill present`.
 
