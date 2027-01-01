@@ -453,7 +453,7 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			return nil, renamedFlag(fs, err)
+			return nil, wholeNumber(fs, renamedFlag(fs, err))
 		}
 		consumed := len(args) - fs.NArg()
 		rest := fs.Args()

@@ -2,6 +2,7 @@ package sceneclothedit2
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -225,6 +226,13 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 			if n := len(p.Tips); le.Key == "tips" && le.Index >= n {
 				at = field(le.Key)
 			}
+		}
+		if le.Near != nil && xf == nil {
+			near := *le.Near
+			for k := range near {
+				near[k] = math.Round(near[k]*1e3)/1e3 + 0
+			}
+			le.Fix = fmt.Sprintf("pos: [%g, %g, %g] is the nearest place inside the body; turn the band's Y axis along the body there with rot", near[0], near[1], near[2])
 		}
 		return scenesculpt.SculptFieldErrFix(at, le.Fix, "%s", le.Msg)
 	}

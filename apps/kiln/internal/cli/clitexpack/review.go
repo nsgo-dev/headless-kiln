@@ -83,6 +83,8 @@ type ReviewResult struct {
 	Materials  []review.MaterialTriangles `json:"materials,omitempty"`
 	TileWidth  int                        `json:"tileWidth"`
 	TileHeight int                        `json:"tileHeight"`
+	// Raised is how far -ground moved a finished model up, in metres.
+	Raised float64 `json:"raised,omitempty"`
 	// StudioLit is set when the scene has no light of its own and the sheet shows it under a studio rig.
 	StudioLit bool `json:"studioLit,omitempty"`
 	// Clips are the clips the sheet has a row for.
@@ -116,7 +118,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&skip, "skip", "", "comma-separated `materials` to leave as they are, by name or glob; one list serves all files")
 	fs.Float64Var(&wear, "wear", 0, "how used the textured materials look, an `amount` in [0, 1]")
 	fs.StringVar(&maps, "maps", "", fmt.Sprintf("bake the colours and the fine relief of a sculpt to maps this many `texels` wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default %d with -glb, else auto)", reviewMaps))
-	fs.BoolVar(&ground, "ground", false, "stand the whole on y = 0")
+	fs.BoolVar(&ground, "ground", false, "stand the whole on y = 0; a finished model file itself stays as it is, and -glb writes the one that stands")
 	fs.StringVar(&source, "source", "", "the finer `model` this one was reduced from, to name what the reduction lost; found by itself for a name_lod1.glb with a name_lod0.glb or name.glb beside it; none turns that off")
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {
@@ -204,12 +206,11 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		// What is built is looked at as the file it became, except that a scene keeps its own light.
 		shown, name := path, path
-		made, id := "", ""
+		made, id, dir := "", "", ""
 		var inputs []reviewInput
 		var built []diag.Diagnostic
 		if build != nil {
-			dir, err := os.MkdirTemp("", "kiln-review-*")
-			if err != nil {
+			if dir, err = os.MkdirTemp("", "kiln-review-*"); err != nil {
 				return err
 			}
 			defer os.RemoveAll(dir)
@@ -221,7 +222,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				shown, name = made, cmp.Or(glb, path)
 				c.Vars = clicore.ModelVars{NoCache: c.Vars.NoCache}
 			}
-			doc.BuildCache = ins[0].use
+			doc.BuildCache, doc.Raised = ins[0].use, ins[0].raised
 			for _, in := range ins[1:] {
 				if in.use != climesh.BuildCacheHit {
 					doc.BuildCache = in.use
@@ -284,7 +285,13 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			opts.AuthoredAt = func(p math3d.Vec3) (string, float64) { return authoredAt(inputs, p) }
 		}
 		if source != "" {
-			sc, _, _, err := cliassemble2.LoadModelScene(source, "", 1, clicore.ModelVars{})
+			from := source
+			if doc.Raised != 0 {
+				if from, err = raisedSource(a, source, doc.Raised, dir); err != nil {
+					return err
+				}
+			}
+			sc, _, _, err := cliassemble2.LoadModelScene(from, "", 1, clicore.ModelVars{})
 			if err != nil {
 				return err
 			}
@@ -433,7 +440,7 @@ func reviewBuildOf(fs *flag.FlagSet, files []string, vars clicore.ModelVars, glb
 	grounded, dressed := len(files) > 1, false
 	for _, f := range files {
 		kind, _ := cliassemble2.ModelBuilder(f)
-		grounded = grounded || kind == "cad" || kind == "sculpt"
+		grounded = grounded || kind != "" || clispatial.IsModelFile(f)
 		dressed = dressed || kind == "cad" || kind == "assemble"
 		if msg, ok := authoruv.NotSceneMessage(f); ok {
 			return nil, clicore.Usagef("%s", msg)
@@ -443,7 +450,7 @@ func reviewBuildOf(fs *flag.FlagSet, files []string, vars clicore.ModelVars, glb
 		return nil, clicore.Usagef("-as, -skip and -wear are for .cad.yaml and .assembly.yaml files; a material of a sculpt says what it is with surface:, and kiln texture -auto textures a finished model")
 	}
 	if ground && !grounded {
-		return nil, clicore.Usagef("-ground needs a .cad.yaml or .sculpt.yaml, or several files; kiln meshground puts a finished model on y = 0")
+		return nil, clicore.Usagef("-ground is for models, and %s is a scene, whose objects stand where it places them; leave -ground out", files[0])
 	}
 	if glb == "" && len(files) == 1 && !b.textured && !ground {
 		return nil, nil
@@ -513,6 +520,12 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	}
 	if doc.Source != "" {
 		lines[1] += ", measured against " + doc.Source
+	}
+	if doc.Raised != 0 {
+		lines[1] += fmt.Sprintf(", put on y = 0, %.3g m from where it was", math.Abs(doc.Raised))
+		if doc.Model == "" {
+			lines[1] += ", for this sheet only: -glb writes it so"
+		}
 	}
 	if doc.StudioLit {
 		lines[1] += ", without a light of its own, so shown in a studio"

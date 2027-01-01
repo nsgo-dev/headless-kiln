@@ -36,15 +36,15 @@ func NewBeard(solid Solid, lo, hi Vec, line, tips []Vec, thickness, fullness flo
 	size := norm(sub(hi, lo))
 	switch {
 	case len(line) < 3:
-		return nil, &Error{"line", -1, "a beard's line needs at least 3 points", "give the line from in front of the ear down the cheek to the lip, as [x, y, z] points"}
+		return nil, &Error{Key: "line", Index: -1, Msg: "a beard's line needs at least 3 points", Fix: "give the line from in front of the ear down the cheek to the lip, as [x, y, z] points"}
 	case len(tips) == 0:
-		return nil, &Error{"tips", -1, "a beard needs a tip", "set tips to where it ends, such as [[0, 0.45, 0.1]], or to several points for a forked beard"}
+		return nil, &Error{Key: "tips", Index: -1, Msg: "a beard needs a tip", Fix: "set tips to where it ends, such as [[0, 0.45, 0.1]], or to several points for a forked beard"}
 	case !(thickness > 0) || math.IsInf(thickness, 0):
-		return nil, &Error{"thickness", -1, "a beard needs a positive thickness", "set thickness, how far the hair stands off the cheek in metres"}
+		return nil, &Error{Key: "thickness", Index: -1, Msg: "a beard needs a positive thickness", Fix: "set thickness, how far the hair stands off the cheek in metres"}
 	case !(fullness >= 1 && fullness <= 8):
-		return nil, &Error{"fullness", -1, "must be between 1, a straight cone, and 8", "drop it, or give 2 for a lean beard and 4 for a full one"}
+		return nil, &Error{Key: "fullness", Index: -1, Msg: "must be between 1, a straight cone, and 8", Fix: "drop it, or give 2 for a lean beard and 4 for a full one"}
 	case tufts < 3 || tufts > 64:
-		return nil, &Error{"tufts", -1, "must be between 3 and 64", "drop it, or give about 12"}
+		return nil, &Error{Key: "tufts", Index: -1, Msg: "must be between 3 and 64", Fix: "drop it, or give about 12"}
 	}
 	edge, err := b.edge(line, size)
 	if err != nil {
@@ -53,7 +53,7 @@ func NewBeard(solid Solid, lo, hi Vec, line, tips []Vec, thickness, fullness flo
 	for k, tip := range tips {
 		l, ok := newLock(edge, tip, tufts)
 		if !ok {
-			return nil, &Error{"tips", k, "the tip lies inside the line, so the beard has no length", "move it below the chin"}
+			return nil, &Error{Key: "tips", Index: k, Msg: "the tip lies inside the line, so the beard has no length", Fix: "move it below the chin"}
 		}
 		b.locks = append(b.locks, l)
 	}
@@ -67,7 +67,7 @@ func (b *Beard) edge(line []Vec, size float64) ([]Vec, error) {
 	for k, p := range line {
 		q, ok := b.settle(p, size/2)
 		if !ok {
-			return nil, &Error{"line", k, "does not reach the body the beard grows on", "give points on or near its surface"}
+			return nil, &Error{Key: "line", Index: k, Msg: "does not reach the body the beard grows on", Fix: "give points on or near its surface"}
 		}
 		on[k] = q
 	}
@@ -76,7 +76,7 @@ func (b *Beard) edge(line []Vec, size float64) ([]Vec, error) {
 		cum[k] = cum[k-1] + norm(sub(on[k], on[k-1]))
 	}
 	if !(cum[len(on)-1] > 1e-6) {
-		return nil, &Error{"line", -1, "the points are all in one place", "run them from in front of the ear down the cheek to the lip"}
+		return nil, &Error{Key: "line", Index: -1, Msg: "the points are all in one place", Fix: "run them from in front of the ear down the cheek to the lip"}
 	}
 	out := make([]Vec, lineSteps+1)
 	for k := range out {

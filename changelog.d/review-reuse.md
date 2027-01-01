@@ -8,4 +8,4 @@
 
 ### Fixed
 
-- The sheet of `kiln review` shows a model with white parts before the same backdrop as `kiln render`, no longer a lighter one (#3758 by @houko)
+- The large picture of `kiln review` shows a model with white parts before the same backdrop as the other views, no longer a lighter one (#3758 by @houko)

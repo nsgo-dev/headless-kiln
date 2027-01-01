@@ -23,16 +23,16 @@ func NewBand(solid Solid, lo, hi, pos Vec, rot [3][3]float64, width, thickness, 
 	b := &Band{skin: skin{solid: solid, reach: thickness}, Pos: pos, Rot: rot, Width: width, thickness: thickness, roll: roll, around: around, lo: lo, hi: hi}
 	switch {
 	case !(width > 0) || math.IsInf(width, 0):
-		return nil, &Error{"width", -1, "a band needs a width", "set width, how wide the band is in metres, such as 0.04"}
+		return nil, &Error{Key: "width", Index: -1, Msg: "a band needs a width", Fix: "set width, how wide the band is in metres, such as 0.04"}
 	case !(thickness > 0) || math.IsInf(thickness, 0):
-		return nil, &Error{"thickness", -1, "a band needs a positive thickness", "set thickness, how far the band stands off the body in metres, such as 0.01"}
+		return nil, &Error{Key: "thickness", Index: -1, Msg: "a band needs a positive thickness", Fix: "set thickness, how far the band stands off the body in metres, such as 0.01"}
 	case !(roll >= 0) || roll > width/2:
-		return nil, &Error{"roll", -1, "a band's roll is the radius of the bead along each edge, from 0 to half its width", "drop roll, or give about a tenth of the width"}
+		return nil, &Error{Key: "roll", Index: -1, Msg: "a band's roll is the radius of the bead along each edge, from 0 to half its width", Fix: "drop roll, or give about a tenth of the width"}
 	}
 	if around != nil {
 		a := *around
 		if !(a[1] > a[0]) || a[1]-a[0] > 2*math.Pi+1e-3 {
-			return nil, &Error{"around", -1, "a band runs from a first angle to a larger one, at most a turn apart", "give [from, to] in radians, from +Z towards +X"}
+			return nil, &Error{Key: "around", Index: -1, Msg: "a band runs from a first angle to a larger one, at most a turn apart", Fix: "give [from, to] in radians, from +Z towards +X"}
 		}
 		if a[1]-a[0] > 2*math.Pi-1e-3 {
 			b.around = nil
@@ -45,7 +45,11 @@ func NewBand(solid Solid, lo, hi, pos Vec, rot [3][3]float64, width, thickness, 
 	}
 	b.clip(width / 2)
 	if !b.measure(norm(sub(hi, lo)) + norm(sub(pos, mul(add(lo, hi), .5)))) {
-		return nil, &Error{"pos", -1, "the band's plane does not pass through the body", "move pos inside the body at the band's height, and turn the band's Y axis along the body there with rot"}
+		err := &Error{Key: "pos", Index: -1, Msg: "the band's plane does not pass through the body", Fix: "move pos inside the body at the band's height, and turn the band's Y axis along the body there with rot"}
+		if p, ok := b.inside(lo, hi); ok {
+			err.Near = &p
+		}
+		return nil, err
 	}
 	return b, nil
 }
