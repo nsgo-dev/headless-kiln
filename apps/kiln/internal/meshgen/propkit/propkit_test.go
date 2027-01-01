@@ -15,6 +15,9 @@ func TestShellsAreClosed(t *testing.T) {
 		"lathe":    Lathe(Profile([][2]float64{{0, 0}, {0.1, 0}, {0.1, 0}, {0.2, 0.1}, {0.15, 0.3}, {0, 0.35}}, 4), 16),
 		"cup":      Lathe([][2]float64{{0, 0}, {0.1, 0}, {0.12, 0.2}, {0.1, 0.2}, {0.08, 0.02}, {0, 0.02}}, 16),
 		"tube":     Tube(path, Vec{0, 1, 0}, 8, RoundedEnds(0.2, Round(0.03))),
+		"handle":   Handle([]Vec{{0, 0.3, 0}, {0.2, 0.32, 0}, {0.25, 0.1, 0.02}, {0.01, 0, 0}}, 4, 8, 0.02, 0.015, 0.5),
+		"bail":     Handle([]Vec{{-0.2, 0, 0}, {0, 0.3, 0}, {0.2, 0, 0}}, 6, 6, 0.01, 0.01, 0),
+		"bar":      Handle([]Vec{{0, 0, 0}, {0, 0.3, 0}}, 3, 6, 0.01, 0.01, 0.4),
 		"box":      Box(0.4, 0.2, 0.1, 0.02, 3),
 		"sharp":    Box(0.4, 0.2, 0.1, 0, 1),
 		"ball":     Box(0.2, 0.2, 0.2, 0.1, 4),
@@ -52,6 +55,36 @@ func TestShellsAreClosed(t *testing.T) {
 				t.Errorf("volume %g, want the faces outwards", volume)
 			}
 		})
+	}
+}
+
+// TestHandleKeepsItsThickness checks that a handle bends without pinching where a short step follows a long one, and only widens at its ends.
+func TestHandleKeepsItsThickness(t *testing.T) {
+	const segs, r = 8, 0.011
+	s := Handle([]Vec{{0.044, 0.172, 0}, {0.108, 0.164, 0}, {0.122, 0.128, 0}, {0.112, 0.092, 0}, {0.092, 0.076, 0}}, 3, segs, r, r, 0.4)
+	rings := len(s.P)/(segs+1) - 2
+	for i := range rings {
+		ring := s.P[i*(segs+1) : i*(segs+1)+segs]
+		var mid Vec
+		for _, p := range ring {
+			mid = Add(mid, Scale(p, 1.0/segs))
+		}
+		for k, p := range ring {
+			if got := Len(Sub(p, mid)); got < r*0.999 || got > r*1.401 {
+				t.Errorf("ring %d is %.4f wide, want %.4f to %.4f", i, got, r, r*1.4)
+			}
+			if i > 0 {
+				// Each ring lies wholly in front of the one before it.
+				q := s.P[(i-1)*(segs+1)+k]
+				var was Vec
+				for _, o := range s.P[(i-1)*(segs+1) : (i-1)*(segs+1)+segs] {
+					was = Add(was, Scale(o, 1.0/segs))
+				}
+				if Dot(Sub(p, q), Sub(mid, was)) <= 0 {
+					t.Errorf("ring %d folds back over ring %d", i, i-1)
+				}
+			}
+		}
 	}
 }
 

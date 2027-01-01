@@ -296,6 +296,53 @@ func Sweep(path []Vec, up Vec, segs int, section func(t, a float64) (side, over 
 	return s
 }
 
+// Handle is the grip of a cup, pot or jug: one closed tube through the points, which lie in the walls at both ends, with its bends eased in steps segments between neighbours and its ends widened by the share flare where they join. side is its half width across the plane of the points and over in it.
+func Handle(points []Vec, steps, segs int, side, over, flare float64) *Shell {
+	path := eased(points, steps)
+	var across Vec
+	for i := 2; i < len(points); i++ {
+		across = Add(across, Cross(Sub(points[i-1], points[i-2]), Sub(points[i], points[i-1])))
+	}
+	up := Cross(Sub(path[1], path[0]), across)
+	if Len(up) < 1e-12 {
+		up = Vec{0, 1, 0}
+	}
+	return Tube(path, Unit(up), segs, func(t float64) (float64, float64) {
+		k := 1 + flare*(math.Pow(1-Smooth(0, 0.25, t), 2)+math.Pow(1-Smooth(0, 0.25, 1-t), 2))
+		return side * k, over * k
+	})
+}
+
+// eased runs a smooth curve through the points, n segments between neighbours. Unlike Spline it allows for how far apart they are, so that a short step beside a long one makes no kink.
+func eased(points []Vec, n int) []Vec {
+	last := len(points) - 1
+	step, slope := make([]float64, last), make([]Vec, last)
+	for i := range step {
+		step[i] = max(Len(Sub(points[i+1], points[i])), 1e-9)
+		slope[i] = Scale(Sub(points[i+1], points[i]), 1/step[i])
+	}
+	dir := make([]Vec, last+1)
+	for i := 1; i < last; i++ {
+		dir[i] = Lerp(slope[i-1], slope[i], step[i-1]/(step[i-1]+step[i]))
+	}
+	dir[0], dir[last] = slope[0], slope[last-1]
+	if last > 1 {
+		dir[0] = Sub(Scale(slope[0], 1.5), Scale(dir[1], 0.5))
+		dir[last] = Sub(Scale(slope[last-1], 1.5), Scale(dir[last-1], 0.5))
+	}
+	out := []Vec{points[0]}
+	for i := range last {
+		for k := 1; k <= n; k++ {
+			t := float64(k) / float64(n)
+			s := t * t * (3 - 2*t)
+			p := Lerp(points[i], points[i+1], s)
+			p = Add(p, Scale(dir[i], step[i]*t*(1-t)*(1-t)))
+			out = append(out, Sub(p, Scale(dir[i+1], step[i]*t*t*(1-t))))
+		}
+	}
+	return out
+}
+
 // Box is a box of the given size about the origin with its edges rounded to radius r in n steps.
 func Box(w, h, d, r float64, n int) *Shell {
 	s := &Shell{}

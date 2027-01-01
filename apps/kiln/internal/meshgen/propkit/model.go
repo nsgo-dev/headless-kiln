@@ -111,6 +111,17 @@ func (b *Mat) Raw(pos, nrm []math3d.Vec3, uv []math3d.Vec2, idx []uint32) {
 	}
 }
 
+// AppendTo adds the shell to the arrays of a mesh that another builder keeps, shaded as Mat.Add shades it but with creases from 60 degrees only, so that a tube of eight sides is round.
+func (s *Shell) AppendTo(pos, nrm *[]math3d.Vec3, uv *[]math3d.Vec2, idx *[]uint32) {
+	b := Mat{Crease: 60}
+	b.add(s)
+	base := uint32(len(*pos))
+	*pos, *nrm, *uv = append(*pos, b.pos...), append(*nrm, b.nrm...), append(*uv, b.uv...)
+	for _, i := range b.idx {
+		*idx = append(*idx, base+i)
+	}
+}
+
 func (b *Mat) add(s *Shell) {
 	crease := b.Crease
 	if crease == 0 {

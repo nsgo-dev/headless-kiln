@@ -92,52 +92,106 @@ func halfWidths(pos, normal []vec, piece []int, n int) []float64 {
 	return area
 }
 
+// pair is the strongest of the sides add was given and, for what lies across from it, the strongest other one.
+type pair [2]side
+
+// side is a face beside a point: how much it counts, how far away it lies and which way.
+type side struct {
+	weight, far float64
+	toward      vec
+}
+
+// add counts one more side. The sides of a bevel and of a groove lie opposite each other and add up, while faces on the same side are one edge in several pieces.
+func (at *pair) add(w, far float64, toward vec) {
+	if w <= 0 {
+		return
+	}
+	if w > at[0].weight {
+		at[0], w, far, toward = side{w, far, toward}, at[0].weight, at[0].far, at[0].toward
+	}
+	if w *= 0.5 - 0.5*dot(toward, at[0].toward); w > at[1].weight {
+		at[1] = side{w, far, toward}
+	}
+}
+
+// along is the direction of v along the surface that faces n.
+func along(v, n vec) vec {
+	d := dot(v, n)
+	return unit(vec{v[0] - n[0]*d, v[1] - n[1]*d, v[2] - n[2]*d})
+}
+
+// joint is how deep two sides of a crevice shelter a point.
+func (at *pair) joint() float64 { return min(1, at[0].weight+0.5*at[1].weight) }
+
+// creviceAt is the crevice of at alone, for a fraction of the work where the surface is made of many small faces: most of those around a point lie behind it or face away, which shows without the distance to them.
+func (s *shape) creviceAt(t int32, p vec) float64 {
+	n, piece, reach := s.normal[t], s.piece[t], s.reach[s.piece[t]]
+	limit := max(reach, s.deep)
+	var joints pair
+	s.bvh.Within(p, s.deep, func(ti int32) {
+		o := s.normal[ti]
+		c := dot(n, o)
+		if ti == t || c > 0.95 {
+			return
+		}
+		tri := &s.bvh.Tris[ti]
+		// A face shelters only what lies in front of it, or in the face itself.
+		a := sub(tri[0], p)
+		if behind := dot(a, o); behind > 2e-6 || behind < -s.deep {
+			return
+		}
+		if max(dot(a, n), dot(sub(tri[1], p), n), dot(sub(tri[2], p), n)) < -1e-3*limit {
+			return
+		}
+		deep := s.ledge[s.piece[ti]]
+		q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
+		away := sub(q, p)
+		d := length(away)
+		if d >= deep {
+			return
+		}
+		up := dot(away, n)
+		if up < -1e-3*limit || s.piece[ti] == piece && d < reach && c > -0.6 && up <= 1e-3*reach && dot(away, o) >= -1e-3*reach {
+			return
+		}
+		facing := 1.0
+		if d > 1e-6 {
+			facing = max(0, -dot(away, o)/d)
+		}
+		joints.add(facing*(1-d/deep), d, along(away, n))
+	})
+	return joints.joint()
+}
+
 // at measures the shape at the point p of the triangle t.
 func (s *shape) at(t int32, p vec) form {
 	n, piece, reach := s.normal[t], s.piece[t], s.reach[s.piece[t]]
-	type side struct {
-		weight, far float64
-		toward      vec
-	}
-	var edges, joints [2]side
+	var edges, joints pair
 	var walls []side // of other parts, whose far is less by the gap they shelter
-	// The sides of a bevel and of a groove lie opposite each other and add up, while faces on the same side are one edge in several pieces.
-	add := func(at *[2]side, w, far float64, toward vec) {
-		if w <= 0 {
-			return
-		}
-		if w > at[0].weight {
-			at[0], w, far, toward = side{w, far, toward}, at[0].weight, at[0].far, at[0].toward
-		}
-		if w *= 0.5 - 0.5*dot(toward, at[0].toward); w > at[1].weight {
-			at[1] = side{w, far, toward}
-		}
-	}
-	slope := func(v vec) vec { // v along the surface
-		d := dot(v, n)
-		return unit(vec{v[0] - n[0]*d, v[1] - n[1]*d, v[2] - n[2]*d})
-	}
 	limit := max(reach, s.deep)
 	s.bvh.Within(p, limit, func(ti int32) {
 		if ti == t {
 			return
 		}
 		tri := &s.bvh.Tris[ti]
-		q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
 		o := s.normal[ti]
 		c := dot(n, o)
+		if c > 0.95 {
+			return
+		}
+		q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
 		away := sub(q, p)
 		d := length(away)
 		if d >= limit {
 			return
 		}
 		up := dot(away, n)
-		if s.piece[ti] == piece && d < reach && c < 0.95 && c > -0.6 && up <= 1e-3*reach && dot(away, o) >= -1e-3*reach {
+		if s.piece[ti] == piece && d < reach && c > -0.6 && up <= 1e-3*reach && dot(away, o) >= -1e-3*reach {
 			turn := math.Acos(min(1, max(-1, c)))
-			add(&edges, ease(dullTurn, sharpTurn, turn)*(1-d/reach), d, slope(o))
+			edges.add(ease(dullTurn, sharpTurn, turn)*(1-d/reach), d, along(o, n))
 			return
 		}
-		if up < -1e-3*limit || c > 0.95 {
+		if up < -1e-3*limit {
 			return
 		}
 		facing := 1.0 // for a point in the joint itself
@@ -145,11 +199,11 @@ func (s *shape) at(t int32, p vec) form {
 			facing = max(0, -dot(away, o)/d)
 		}
 		if deep := s.ledge[s.piece[ti]]; d < deep {
-			add(&joints, facing*(1-d/deep), d, slope(away))
+			joints.add(facing*(1-d/deep), d, along(away, n))
 		}
 		if s.piece[ti] != piece && facing > 0 {
 			rise := max(dot(sub(tri[0], p), n), dot(sub(tri[1], p), n), dot(sub(tri[2], p), n))
-			walls = append(walls, side{facing, d - 0.3*reach*ease(0, 0.03, rise/reach), slope(away)})
+			walls = append(walls, side{facing, d - 0.3*reach*ease(0, 0.03, rise/reach), along(away, n)})
 		}
 	})
 	for i := range edges {
@@ -162,7 +216,7 @@ func (s *shape) at(t int32, p vec) form {
 		}
 		e.weight *= open
 	}
-	f := form{edge: min(1, edges[0].weight+edges[1].weight), crevice: min(1, joints[0].weight+0.5*joints[1].weight)}
+	f := form{edge: min(1, edges[0].weight+edges[1].weight), crevice: joints.joint()}
 	for _, e := range edges {
 		for k := range f.slope {
 			f.slope[k] += e.toward[k] * e.weight

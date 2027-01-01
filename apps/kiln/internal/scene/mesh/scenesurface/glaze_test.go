@@ -88,6 +88,65 @@ func TestDressGlaze(t *testing.T) {
 	}
 }
 
+// TestGlazeSize checks that a mug on a table gets a small atlas, which bakes fast, and a vase that is the whole model one as fine as before.
+func TestGlazeSize(t *testing.T) {
+	size := func(b *scenemodel.Built) int {
+		res, err := Dress(context.Background(), b, Options{Strength: 1, Only: []string{"blue_glaze"}}, func(p *scenemodel.Part) string { return p.Material.Name })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Size
+	}
+	if got := size(model([]string{"blue_glaze", "putty"}, tube(0.04, 0.09), box(1.2, 0.03, 0.6))); got != 512 {
+		t.Errorf("the mug's atlas is %d texels a side, want 512", got)
+	}
+	if got := size(model([]string{"blue_glaze"}, tube(0.15, 0.48))); got != 1024 {
+		t.Errorf("the vase's atlas is %d texels a side, want 1024", got)
+	}
+}
+
+// TestCreviceAlone checks that creviceAt finds what at does, in the corner of a round wall and a floor, under a shelf and out in the open.
+func TestCreviceAlone(t *testing.T) {
+	var tris [][3]vec
+	wall, floor, shelf := tube(0.05, 0.1), box(0.3, 0.02, 0.3), box(0.02, 0.01, 0.3)
+	for i, m := range []*render3d.Mesh{&wall, &floor, &shelf} {
+		up := []float64{0, -0.06, 0.02}[i]
+		idx := indices(m)
+		for c := 0; c < len(idx); c += 3 {
+			var q [3]vec
+			for k := range q {
+				p := m.Positions[idx[c+k]]
+				q[k] = vec{float64(p.X), float64(p.Y) + up, float64(p.Z)}
+			}
+			tris = append(tris, q)
+		}
+	}
+	s := newShape(tris, 0.01, 0.001)
+	deep, open := 0, 0
+	for i := range tris {
+		for _, bw := range []vec{{1. / 3, 1. / 3, 1. / 3}, {0.98, 0.01, 0.01}, {0.1, 0.8, 0.1}} {
+			var p vec
+			for k := range 3 {
+				for a := range 3 {
+					p[a] += bw[k] * tris[i][k][a]
+				}
+			}
+			want, got := s.at(int32(i), p).crevice, s.creviceAt(int32(i), p)
+			if math.Abs(got-want) > 1e-9 {
+				t.Fatalf("triangle %d at %v: a crevice of %g, at says %g", i, p, got, want)
+			}
+			if want > 0.5 {
+				deep++
+			} else if want == 0 {
+				open++
+			}
+		}
+	}
+	if deep < 20 || open < 20 {
+		t.Errorf("%d points deep in a crevice and %d in the open, want many of both", deep, open)
+	}
+}
+
 // TestBends checks that a rim reads the same whether it is square, rounded in steps or finely faceted, that a square inner corner reads as its opposite, and that a gentle wall reads as flat.
 func TestBends(t *testing.T) {
 	// ridge is a long prism whose top is a quarter turn of the given radius in steps, around the Z axis from +X to +Y.

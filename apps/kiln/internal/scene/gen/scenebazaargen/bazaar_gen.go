@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -1553,8 +1554,7 @@ func bzrkBuildTeaLounge(bs *bzrkBuilderSet, w, d, h float64, rng *bzrkRNG) {
 	bs.hammeredBrass.AddLatheY(-0.04, -0.02, potProf, 10, true, true)
 	// Curved teapot spout & handle
 	bs.hammeredBrass.AddTubeBetween([3]float64{0.06, potY + 0.09, -0.02}, [3]float64{0.17, potY + 0.21, -0.02}, 0.016, 0.009, 6)
-	bs.hammeredBrass.AddTubeBetween([3]float64{-0.14, potY + 0.18, -0.02}, [3]float64{-0.20, potY + 0.13, -0.02}, 0.012, 0.012, 6)
-	bs.hammeredBrass.AddTubeBetween([3]float64{-0.20, potY + 0.13, -0.02}, [3]float64{-0.14, potY + 0.06, -0.02}, 0.012, 0.012, 6)
+	propkit.Handle([]propkit.Vec{{-0.095, potY + 0.18, -0.02}, {-0.20, potY + 0.13, -0.02}, {-0.14, potY + 0.06, -0.02}}, 6, 8, 0.012, 0.012, 0.4).AppendTo(&bs.hammeredBrass.Pos, &bs.hammeredBrass.Nrm, &bs.hammeredBrass.Uv, &bs.hammeredBrass.Idx)
 
 	// 4 small tea glasses with turquoise tint & gilded brass rims
 	for i := 0; i < 4; i++ {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
@@ -734,7 +735,7 @@ func mchpAddCeramicJug(pos mchpVec3, radius, height float64, jugMesh, wheyMesh *
 	jugMesh.addLathe(pos, profile, 18)
 
 	// Arched strap handle on the +X side of the jug.
-	handlePts := []mchpVec3{
+	handlePts := []propkit.Vec{
 		{pos.x + radius*0.44, pos.y + height*0.86, pos.z},
 		{pos.x + radius*1.08, pos.y + height*0.82, pos.z},
 		{pos.x + radius*1.22, pos.y + height*0.64, pos.z},
@@ -742,9 +743,7 @@ func mchpAddCeramicJug(pos mchpVec3, radius, height float64, jugMesh, wheyMesh *
 		{pos.x + radius*0.92, pos.y + height*0.38, pos.z},
 	}
 	hr := radius * 0.11
-	for i := 0; i < len(handlePts)-1; i++ {
-		jugMesh.addCylinder(handlePts[i], handlePts[i+1], hr, hr, 8, i == 0, i == len(handlePts)-2)
-	}
+	propkit.Handle(handlePts, 3, 8, hr, hr, 0.4).AppendTo(&jugMesh.positions, &jugMesh.normals, &jugMesh.uvs, &jugMesh.indices)
 
 	// Whey liquid surface inside the jug neck.
 	if wheyMesh != nil {
