@@ -577,6 +577,231 @@
       ],
       "review": {"models": ["fighter.glb"], "images": ["attack.png"]},
       "rubric": "The figure is skinned and holds a sword by its grip in the right hand; attack.png shows several moments of one swing with the sword staying in the hand and the body not tearing or collapsing. Penalise a sword that floats, points through the arm, stays behind or is missing, and an attack that barely moves."
+    },
+    {
+      "id": "35-clockwork-pigeon",
+      "category": "original",
+      "held_out": ["pigeon"],
+      "prompt": "I need a hero prop for a steampunk adventure: a clockwork messenger pigeon about 25 cm long from beak to tail. Copper and brass plates with rivets, wings of separate metal feathers half spread, a glass window in its chest with gears behind it, round camera-lens eyes, a wind-up key on its back and a small leather message tube on one leg. It stands on its own two feet. Save it as pigeon.glb.",
+      "outputs": [
+        "pigeon.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "pigeon.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "pigeon.glb"
+        },
+        {
+          "type": "stat",
+          "path": "pigeon.glb",
+          "field": "max_extent",
+          "min": 0.18,
+          "max": 0.45
+        }
+      ],
+      "review": {
+        "models": [
+          "pigeon.glb"
+        ]
+      },
+      "rubric": "Reads at once as a mechanical pigeon, standing on two feet, with every named part: riveted copper and brass plates, two wings of separate feathers half spread, a transparent chest window with gears visible behind it, lens-like eyes, a wind-up key on the back, a leather tube on one leg. Believable metal, glass and leather and clean joints for a 5; penalise missing parts, floating parts, an opaque window or a crude stack of primitives."
+    },
+    {
+      "id": "36-astronaut-wave",
+      "category": "character",
+      "held_out": ["astronaut"],
+      "prompt": "Make a chunky, friendly cartoon astronaut for our game, about 1.5 m tall: a white suit with orange stripes, a big round helmet with a gold mirrored visor, a life-support backpack with two hoses, a control panel on the chest, thick gloves and moon boots. Give him a skeleton and three animations: a looping idle, a looping walk and a friendly wave. Save it as astronaut.glb.",
+      "outputs": [
+        "astronaut.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "astronaut.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "astronaut.glb"
+        },
+        {
+          "type": "stat",
+          "path": "astronaut.glb",
+          "field": "skins",
+          "min": 1
+        },
+        {
+          "type": "stat",
+          "path": "astronaut.glb",
+          "field": "animations",
+          "min": 3
+        },
+        {
+          "type": "stat",
+          "path": "astronaut.glb",
+          "field": "height",
+          "min": 1.25,
+          "max": 1.8
+        }
+      ],
+      "review": {
+        "models": [
+          "astronaut.glb"
+        ]
+      },
+      "rubric": "A cohesive cartoon astronaut with every named feature: white suit with orange stripes, round helmet with a gold reflective visor, backpack joined by two hoses, chest panel, thick gloves, big boots. Skinned, with an idle, a walk and a wave in which a raised hand swings from side to side. Penalise missing features, parts that stay behind or tear when it moves, and a wave that cannot be told from the idle."
+    },
+    {
+      "id": "37-cottage-snail",
+      "category": "original",
+      "held_out": ["cottage"],
+      "prompt": "Design a creature for a cosy fantasy game: a giant snail about 3 m long that carries a crooked little cottage on its back instead of a shell. The cottage has a shingled roof, a round door, two lit windows, a stone chimney and a tiny balcony, and moss and mushrooms grow where it meets the snail. The snail has a wrinkled, glistening body, four eye stalks and a gentle face. Keep it under 50,000 triangles and save it as snail.glb.",
+      "outputs": [
+        "snail.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "snail.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "snail.glb"
+        },
+        {
+          "type": "stat",
+          "path": "snail.glb",
+          "field": "triangles",
+          "min": 2000,
+          "max": 50000
+        },
+        {
+          "type": "stat",
+          "path": "snail.glb",
+          "field": "max_extent",
+          "min": 2.2,
+          "max": 4.2
+        }
+      ],
+      "review": {
+        "models": [
+          "snail.glb"
+        ]
+      },
+      "rubric": "One creature with every named feature: a snail's body with a foot, wrinkles and a wet sheen, exactly four stalks with eyes, a gentle face, and a crooked cottage seated on its back with shingles, a round door, two glowing windows, a stone chimney and a balcony, with moss and mushrooms at the join. 5 needs sculpted form and materials a game could ship; penalise missing features, a cottage that floats, and plain untextured primitives."
+    },
+    {
+      "id": "38-forge-corner",
+      "category": "scene",
+      "held_out": ["forge", "anvil"],
+      "prompt": "Build the corner of a village blacksmith's workshop at dusk: a brick forge with glowing coals and a hood, bellows beside it, an anvil on a tree stump with a hammer lying on it, a water barrel, a rack of tongs and hammers on the wall, and a half-finished sword on a workbench. Export the scene as forge.glb and render a moody picture of it, lit mostly by the coals, as forge.png.",
+      "outputs": [
+        "forge.glb",
+        "forge.png"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "forge.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "forge.glb"
+        },
+        {
+          "type": "image",
+          "path": "forge.png",
+          "min_side": 200
+        }
+      ],
+      "review": {
+        "models": [
+          "forge.glb"
+        ],
+        "images": [
+          "forge.png"
+        ]
+      },
+      "rubric": "Every named item is present at a plausible size and sensibly placed without floating or intersecting: forge with hood and glowing coals, bellows, anvil on a stump with a hammer on it, water barrel, wall rack with tools, workbench with an unfinished sword. The picture is moody, clearly lit by the warm coals, yet shows the items. Penalise missing items, a flat or nearly black picture, and noise."
+    },
+    {
+      "id": "39-heron-bronze",
+      "category": "original",
+      "held_out": ["heron"],
+      "prompt": "I need a statue for a palace garden: a bronze heron about 1.4 m tall, standing on one leg with the other drawn up, its long neck in an S-curve and a fish crosswise in its beak. The bronze is aged, green in the hollows and polished where people touch it. It stands on a low octagonal stone plinth with a carved wave border. Save it as heron.glb.",
+      "outputs": [
+        "heron.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "heron.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "heron.glb"
+        },
+        {
+          "type": "stat",
+          "path": "heron.glb",
+          "field": "height",
+          "min": 1.1,
+          "max": 1.9
+        }
+      ],
+      "review": {
+        "models": [
+          "heron.glb"
+        ]
+      },
+      "rubric": "An elegant heron with right proportions: slim body with layered feathers, long S-curved neck, long beak holding a fish crosswise, one leg down and one drawn up, joined to an octagonal stone plinth with a wave border. The bronze shows green patina in hollows and bright worn edges. Penalise a generic bird, a missing fish or leg pose, thin parts that break or float, and uniform flat colour."
+    },
+    {
+      "id": "40-jade-rabbit-zh",
+      "category": "original",
+      "held_out": ["rabbit", "玉兔"],
+      "prompt": "帮我做一个中秋活动用的玉兔角色：白色圆滚滚的小兔子，双脚站立，长耳朵（一只耷拉下来），红眼睛，穿一件青绿色绣金边的小马甲，抱着一根捣药杵，旁边立着一个石臼。身高（不算耳朵）大约 70 厘米，风格可爱圆润，毛要看得出柔软。要带骨骼，并有循环的待机动画和捣药动画。保存成 rabbit.glb。",
+      "outputs": [
+        "rabbit.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "rabbit.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "rabbit.glb"
+        },
+        {
+          "type": "stat",
+          "path": "rabbit.glb",
+          "field": "skins",
+          "min": 1
+        },
+        {
+          "type": "stat",
+          "path": "rabbit.glb",
+          "field": "animations",
+          "min": 2
+        },
+        {
+          "type": "stat",
+          "path": "rabbit.glb",
+          "field": "height",
+          "min": 0.6,
+          "max": 1.3
+        }
+      ],
+      "review": {
+        "models": [
+          "rabbit.glb"
+        ]
+      },
+      "rubric": "A cute, round white rabbit standing on two feet: long ears with one drooping, red eyes, a jade-green waistcoat with gold trim, a pestle held in its paws and a stone mortar before or beside it, with fur that looks soft. Skinned, with a looping idle and a pounding clip in which the pestle moves with the paws and goes down into the mortar. Penalise missing features, a pestle that leaves the paws or misses the mortar by far, and plain untextured surfaces."
     }
   ]
 }
