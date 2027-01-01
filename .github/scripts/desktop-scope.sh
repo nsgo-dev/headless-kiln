@@ -12,7 +12,7 @@
 #
 # - macOS, whose minutes cost the most: files built for it, cgo, the GPU (Metal), raw system calls and runtime.GOOS branches, and the packages that exist to differ per system. It tests only those packages. Processes and signals behave there as on Linux, so os/exec alone does not count.
 # - Windows: the same, plus processes and signals, checkout itself (eol rules, file names it cannot hold). It tests every changed package.
-# - arm64: golden output and code that names the architecture, as arm64 fuses multiply-adds. Go's output depends on GOARCH and not on the system, so a hosted Linux arm64 runner checks it instead of a Mac. It tests every changed package.
+# - arm64: golden output and code that names the architecture, as arm64 fuses multiply-adds. Go's output depends on GOARCH and not on the system, so a Linux arm64 machine checks it instead of a Mac. It tests every changed package.
 #
 # A change to CI, the module graph or line endings can break any package: Windows and arm64 then run the whole suite. Pushes to main run the whole suite on macOS, Windows and Linux, so whatever slips past this list surfaces on the merged commit.
 set -euo pipefail
@@ -95,7 +95,7 @@ while IFS=$'\t' read -r status path; do
 	[ -n "$path" ] || continue
 	name=${path##*/}
 	case $path in
-	.github/workflows/ci.yml | .github/scripts/desktop-scope.sh) everything=true; need "CI configuration" "$path" macos windows arm64; continue ;;
+	.github/workflows/ci.yml | .github/scripts/desktop-scope.sh | .github/scripts/test-shard.sh) everything=true; need "CI configuration" "$path" macos windows arm64; continue ;;
 	.github/*) continue ;;
 	esac
 	case $name in
