@@ -15,7 +15,9 @@ const (
 	// ditherNear is how many palette colours around a pixel's own colour the two it is mixed from are chosen among.
 	ditherNear = 10
 	// ditherGrain is how much the grain of a mix counts against how near it comes to the colour: a mix of two far colours shows as dots, a mix of two close ones as their average. It is a share of 256.
-	ditherGrain = 26
+	ditherGrain = 64
+	// ditherGap is the most the two colours of a mix may differ in brightness, in levels of 255. A few pixels of a colour farther off, among many of a near one, read as white specks.
+	ditherGap = 25
 )
 
 // ditherMix is a colour as palette index b in place of a wherever the pattern lies below part, of ditherArea.
@@ -102,7 +104,7 @@ func (d *ditherer) mix(r, g, b int) ditherMix {
 			}
 			vr, vg, vb := int(q.R)-int(p.R), int(q.G)-int(p.G), int(q.B)-int(p.B)
 			long := vr*vr + vg*vg + vb*vb
-			if long == 0 {
+			if long == 0 || luma(q)-luma(p) > 10*ditherGap {
 				continue
 			}
 			ur, ug, ub := r-int(p.R), g-int(p.G), b-int(p.B)
@@ -124,6 +126,7 @@ func (d *ditherer) mix(r, g, b int) ditherMix {
 	return best
 }
 
+// luma is the brightness of c in tenths of a level.
 func luma(c color.RGBA) int { return 3*int(c.R) + 6*int(c.G) + int(c.B) }
 
 // blueNoise is a square pattern of ditherSide pixels a side that holds each number below ditherArea once, spread so that the numbers below any limit lie evenly apart without lines or clumps, across its borders too. It is built by filling, over and over, the pixel farthest from all filled ones, which are counted by a bell curve of their distance (Ulichney's void-and-cluster method).

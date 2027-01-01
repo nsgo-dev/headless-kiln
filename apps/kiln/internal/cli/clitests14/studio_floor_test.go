@@ -245,3 +245,73 @@ func TestTurntableStudioFloorAndPreset(t *testing.T) {
 		t.Errorf("-studio-preset nonsense: exit %d, stderr=%s", code, stderr)
 	}
 }
+
+const glossCAD = `version: 1
+name: gloss
+materials:
+  lacquer: {color: '#08080a', roughness: 0.06}
+parts:
+  - {name: ball, material: lacquer, primitive: sphere, radius: 0.5, segments: 96, move: [0, 0.5, 0]}
+`
+
+// A path-traced ball of black lacquer shows the key and the rim light as softboxes, a nearly white patch each, on a dark surface, and no point of light.
+func TestGlossShowsSoftboxes(t *testing.T) {
+	ball := filepath.Join(t.TempDir(), "gloss.cad.yaml")
+	clitest2.WriteFile(t, ball, glossCAD)
+	img := shot(t, "gloss", "render", ball, "-renderer", "pathtrace", "-orbit", "30,13")
+	bright, dark, inside := map[image.Point]bool{}, 0, 0
+	for y := range floorSize {
+		for x := range floorSize {
+			if dx, dy := x-floorSize/2, y-floorSize/2; dx*dx+dy*dy > 35*35 {
+				continue
+			}
+			inside++
+			switch v := brightness(img, x, y); {
+			case v > 170:
+				bright[image.Pt(x, y)] = true
+			case v < 110:
+				dark++
+			}
+		}
+	}
+	if dark < inside*4/5 {
+		t.Errorf("%d of the %d pixels on the ball are dark, want nearly all", dark, inside)
+	}
+	whole := len(bright)
+	if whole < 20 || whole > inside/10 {
+		t.Errorf("%d of the %d pixels on the ball are bright, want a softbox or two", whole, inside)
+	}
+	if n := largest(bright); n < 12 {
+		t.Errorf("the largest bright patch has %d pixels, no more than a point of light", n)
+	}
+}
+
+const mattCAD = `version: 1
+name: matt
+materials:
+  soot: {color: '#101010', roughness: 1}
+parts:
+  - {name: ball, material: soot, primitive: sphere, radius: 0.5, segments: 96, move: [0, 0.5, 0]}
+`
+
+// A softbox that hangs right behind a path-traced model leaves no bright line around it: a ball of soot is nowhere brighter than the backdrop beside it.
+func TestLampsBehindTheModelStayOut(t *testing.T) {
+	ball := filepath.Join(t.TempDir(), "matt.cad.yaml")
+	clitest2.WriteFile(t, ball, mattCAD)
+	for _, orbit := range []string{"146,-35", "-22,-25"} {
+		img := shot(t, "matt", "render", ball, "-renderer", "pathtrace", "-orbit="+orbit)
+		paper := 0
+		for i := range floorSize {
+			for _, p := range []image.Point{{X: i, Y: 0}, {X: 0, Y: i}, {X: floorSize - 1, Y: i}} {
+				paper = max(paper, brightness(img, p.X, p.Y))
+			}
+		}
+		for y := range floorSize {
+			for x := range floorSize {
+				if v := brightness(img, x, y); v > paper+25 {
+					t.Errorf("-orbit %s: pixel %d,%d has brightness %d, the backdrop at most %d", orbit, x, y, v, paper)
+				}
+			}
+		}
+	}
+}
