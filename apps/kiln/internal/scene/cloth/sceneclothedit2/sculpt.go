@@ -342,6 +342,20 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			mAxis = ""
 		}
 
+		var lay *layBody
+		if sh == "band" || sh == "beard" {
+			if p.K == nil {
+				// It lies on the body with a clean edge unless the file melts them together.
+				kVal = 0
+			}
+			if lay, err = layBodyOf(doc, prims, groups, e.Src, srcs, groupByName, p.On, sh, e.Sub("on")); err != nil {
+				return nil, err
+			}
+			if p.Mirror == nil && !lay.solid.half {
+				// The body spans the mirror plane, so one band round it is whole.
+				mAxis = ""
+			}
+		}
 		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
 		cp := scenesculpt.CompiledPrim{Shape: sh, Op: op, K: kVal, Cb: kVal, Pos: p.Pos, MirrorAxis: mAxis, Bone: -1, MirrorBone: -1, Group: -1, Sharp: p.Sharp || len(p.SharpWith) > 0, SeamOnly: !p.Sharp && len(p.SharpWith) > 0, Plate: e.Plate, Ride: e.Ride}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
@@ -476,6 +490,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 					return nil, err
 				}
 				e.FrameDir(primSnap)
+				if primSnap.Align && sh == "tube" {
+					return nil, scenesculpt.SculptFieldErrFix(field("snap.align"), "drop align, or put the tube's points where you want them", "align turns a whole primitive to the surface, and a tube snaps each of its points")
+				}
 			}
 		}
 		pointSnaps := make([]*scenesculpt.ResolvedSnap, len(p.Points))
@@ -484,6 +501,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if ps := p.Points[j].Snap; ps != nil && sh == "tube" {
 				if pointSnaps[j], err = scenesculpt.CompileSnap(e.Sub("points", j, "snap"), ps, groupByName); err != nil {
 					return nil, err
+				}
+				if ps.Align {
+					return nil, scenesculpt.SculptFieldErrFix(e.Sub("points", j, "snap", "align"), "drop align", "align turns a whole primitive to the surface, and a point has no direction")
 				}
 				e.FrameDir(pointSnaps[j])
 				anyPointSnap = anyPointSnap || !ps.Off
@@ -584,16 +604,25 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if cp.Panel, err = scenesculpt.CompilePanel(e.Sub, &p); err != nil {
 				return nil, err
 			}
+		case "band", "beard":
+			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
+				return nil, err
+			}
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
+		}
+		if lay == nil {
+			if err := refuseLayKeys(&p, e.Sub); err != nil {
+				return nil, err
+			}
 		}
 		if sh != "panel" {
 			for _, fv := range []struct {
 				key string
 				set bool
 			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}, {"conform", p.Conform != nil}, {"roll", p.Roll != 0}} {
-				if p.Sets(fv.key, fv.set) {
+				if p.Sets(fv.key, fv.set) && !(lay != nil && (fv.key == "thickness" || fv.key == "roll" && sh == "band")) {
 					return nil, scenesculpt.SculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
 				}
 			}
@@ -610,7 +639,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus" || sh == "panel") {
 			cp.Rotated, cp.Rot = true, scenesculpt.SculptRotation(p.Rot)
 		}
-		if xf != nil && sh != "tube" {
+		if xf != nil && sh != "tube" && lay == nil {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
@@ -623,6 +652,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			q, err := snapper.Apply(primSnap, field(key), key, *anchor)
 			if err != nil {
 				return nil, err
+			}
+			if primSnap.Align {
+				if err := snapper.align(&cp, primSnap, q); err != nil {
+					return nil, err
+				}
 			}
 			if sh == "capsule" {
 				cp.B = [3]float64{cp.B[0] + q[0] - cp.A[0], cp.B[1] + q[1] - cp.A[1], cp.B[2] + q[2] - cp.A[2]}
@@ -638,7 +672,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				}
 			}
 		}
-		if cp.Trim, err = scenesculpt.CompileTrim(e.Sub, p.Trim, sh); err != nil {
+		if cp.Trim, err = scenesculpt.CompileTrim(e.Sub, p.Trim, &cp); err != nil {
 			return nil, err
 		}
 		if cp.Trim != nil && cp.Op == "paint" {

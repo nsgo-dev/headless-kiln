@@ -13,7 +13,7 @@ import (
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel"}
+	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard"}
 	SculptPrimOps          = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps         = []string{"union", "subtract", "intersect"}
 	SculptAxes             = []string{"x", "y", "z"}
@@ -36,6 +36,7 @@ var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos/capsule a/tub
 	formspec.Key("mode", formspec.Enum(SculptSnapModes...)).Def("onto"),
 	formspec.Key("to", formspec.Str()).Note("group name"),
 	formspec.Key("reach", formspec.Num()).In("m"),
+	formspec.Key("align", formspec.Bool()).Def("false").Note("+Y (panel: +Z) out of the surface"),
 }}
 
 var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.", Fields: []formspec.Field{
@@ -167,7 +168,8 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptTubeProfile.name":        {Required: true},
 	"SculptTubeProfile.section":     {Enum: SculptSections},
 	"SculptRepeat":                  {Doc: "Copy j gets t=ease(j/(count-1)) of offset, rot, scale, color."},
-	"SculptRepeat.count":            {Required: true, Doc: "2..256"},
+	"SculptRepeat.count":            {Doc: "2..256, or at"},
+	"SculptRepeat.at":               {Doc: "places [x,y,z,scale?], from the origin"},
 	"SculptRepeat.offset":           {Unit: "m"},
 	"SculptRepeat.rot":              {Unit: "rad"},
 	"SculptRepeat.scale":            {Default: "1"},
@@ -288,6 +290,15 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.alpha":            {Default: "1"},
 	"SculptMaterial.emissiveStrength": {Default: "1"},
 	"SculptPrimitive.thickness":       {Unit: "m"},
+	"SculptPrimitive.on":              {Doc: "band, beard: earlier part or group"},
+	"SculptPrimitive.around":          {Unit: "rad", Doc: "open band, from +Z"},
+	"SculptPrimitive.line":            {Doc: "ear to lip, one side"},
+	"SculptPrimitive.tips":            {Doc: "where it ends"},
+	"SculptPrimitive.tufts":           {Default: "12"},
+	"SculptPrimitive.fullness":        {Default: "3.2", Doc: "1 cone..8"},
+	"SculptTrim":                      {Doc: "Colours or stitches an edge."},
+	"SculptStitch":                    {Doc: "{} suits the part."},
+	"SculptStitch.length":             {Unit: "m"},
 	"SculptStrands.guides":            {Required: true},
 	"SculptStrands.count":             {Required: true, Doc: "2..256"},
 	"SculptStrands.clump":             {Default: "0.6"},

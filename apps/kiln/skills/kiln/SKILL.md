@@ -13,8 +13,8 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 
 | Task | Recipe | Examples |
 |---|---|---|
-| person, hero, knight, dwarf | `character` | hero, dwarf, coat, knight |
-| animal, monster, insect, statue, organic shape | `creature` | fox, drake, crab, octopus |
+| person, hero, knight, dwarf | `character` | hero, dwarf, gnome, coat, knight |
+| animal, monster, insect, statue, organic shape | `creature` | fox, drake, tortoise, crab, octopus |
 | gadget, weapon, furniture, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket |
 | room, landscape, level, light | `scene` | study, camp, living |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above | |

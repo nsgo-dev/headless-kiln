@@ -2,6 +2,7 @@ package sceneclothedit2
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
@@ -10,8 +11,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// HasLooks reports whether a painting primitive's material has a surface or coats, whose colour, roughness and relief only baked maps carry.
+// HasLooks reports whether a painting primitive's material has a surface or coats, or it is stitched or a beard, whose colour, roughness and relief only baked maps carry.
 func (f *SculptField) HasLooks() bool {
+	for i := range f.Prims {
+		if f.Prims[i].Paints && f.hasFine(i) {
+			return true
+		}
+	}
 	for _, m := range f.UsedMaterials() {
 		if f.Materials[m].Look != nil {
 			return true
@@ -25,7 +31,7 @@ const surfaceTexelsPerScale = 14
 
 // LookDensity is the most texels per metre any used surface needs, or 0 without one: the density the automatic map sizes ask of the UV atlas.
 func (f *SculptField) LookDensity() float64 {
-	need := 0.0
+	need := f.fineDensity()
 	for _, m := range f.UsedMaterials() {
 		if l := f.Materials[m].Look; l != nil {
 			need = max(need, surfaceTexelsPerScale/l.Scale)
@@ -43,6 +49,8 @@ type SurfaceShader struct {
 	foot, top float64
 	// tints are the paints that name only a colour.
 	tints []int32
+	// fine are the primitives with stitches or strands.
+	fine []int32
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -66,6 +74,9 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 	for i := range f.Prims {
 		if f.Prims[i].Tints {
 			sh.tints = append(sh.tints, int32(i))
+		}
+		if f.hasFine(i) {
+			sh.fine = append(sh.fine, int32(i))
 		}
 	}
 	return sh
@@ -156,7 +167,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 			}
 		}
 	}
-	if count == 0 {
+	if count == 0 && !slices.ContainsFunc(sh.fine, func(i int32) bool { return ground[i] > 0 }) {
 		return ShadedTexel{}, false
 	}
 	solid := plainW
@@ -225,6 +236,28 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 		out.Rough += t * s.Rough
 		out.Metal += t * s.Metal
 		shade += t * s.Shade
+	}
+	for _, i := range sh.fine {
+		wi := ground[i]
+		if wi == 0 {
+			continue
+		}
+		c, rise := f.fineAt(int(i), p, n, sh.texel)
+		for a := range 3 {
+			slope[a] += wi * rise[a]
+		}
+		if t := c.Share * wi; t > 0 {
+			thread := f.Prims[i].Trim.Thread
+			for a, v := range [3]float64{float64(thread.X), float64(thread.Y), float64(thread.Z)} {
+				out.Color[a] += t * (v - out.Color[a])
+			}
+			out.Rough += t * (.75 - out.Rough)
+			out.Metal -= t * out.Metal
+		}
+		for a := range 3 {
+			out.Color[a] *= 1 - wi*c.Dark
+		}
+		shade += wi * c.Dark
 	}
 	for a := range 3 {
 		out.Normal[a] = n[a] - slope[a]

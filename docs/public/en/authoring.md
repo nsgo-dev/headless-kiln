@@ -2703,6 +2703,76 @@ profiles:
 
 `edge` (0 to 1, 0.2 when absent) is how thick the lens rim stays as a fraction of the radius; it also rounds an ellipse's outline by that much, and the flat ends of a lens or ellipse tube, which end straight across where a stadium ends in a ball. A stadium has no `edge`. `sculpt-thin-feature` measures a lens at its centre thickness and reports a rim thinner than two voxels as an info: the grid keeps it, but blunter than written.
 
+### Belts, straps and stitches
+
+A belt is a layer over a body between two planes. `shape: band` takes the body's own surface, so it is as thick all round whatever the body's section, follows its hollows and stays closed: no tube through copied points, no slab and no cut for the inside. Here a belt, a slanting strap and a cuff lie on a tunic, all stitched:
+
+<!-- kiln: belted.sculpt.yaml -->
+```yaml
+version: 1
+name: belted
+resolution: 192
+triangles: 20000
+mirror: x
+materials:
+  - {name: cloth, surface: cloth, color: '#4f8539'}
+  - {name: leather, surface: leather, color: '#7c4a27'}
+groups:
+  - {name: straps, surface: separate, shells: member}
+primitives:
+  - {name: tunic, shape: tube, material: cloth, mirror: false, section: ellipse, up: [0, 0, 1], points: [{pos: [0, 0.5, 0], radius: 0.08, width: 0.03}, {pos: [0, 0.33, 0], radius: 0.1, width: 0.04}, {pos: [0, 0.1, 0], radius: 0.13, width: 0.05}]}
+  - {name: sleeve, shape: tube, material: cloth, points: [{pos: [0.08, 0.47, 0], radius: 0.045}, {pos: [0.3, 0.35, 0], radius: 0.035}]}
+  - {shape: band, on: tunic, group: straps, material: leather, pos: [0, 0.3, 0], width: 0.046, thickness: 0.01, trim: {stitch: {}}}
+  - {shape: band, on: tunic, group: straps, material: leather, pos: [0.03, 0.42, 0], rot: [0, 0, -0.76], width: 0.032, thickness: 0.006, trim: {stitch: {}}}
+  - {shape: band, on: sleeve, group: straps, material: leather, pos: [0.27, 0.366, 0], rot: [0, 0, 1.07], width: 0.036, thickness: 0.007, trim: {stitch: {}}}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `on` | The `name` of the primitive or group the band lies on, which must stand before it in the file. |
+| `pos`, `rot` | A point inside the body at the middle of the band, and the turn of its axis: the band goes round its own +Y, so a belt needs no `rot`, a cuff the turn of the limb. In a limb's `frame` with x along it, `rot: [0, 0, 1.5708]`. |
+| `width`, `thickness` | How wide it is, and how far it stands off the body, in metres. |
+| `around` | `[from, to]` in radians about `pos`, from +Z towards +X, for an open band such as a bracelet or a collar; all round when absent. |
+| `roll` | Rolls both edges into a bead of this radius. |
+| `trim` | `stitch`, or the coloured stripe every edge takes. |
+
+- Bands read best in a group with `surface: separate, shells: member`: each then keeps its crisp edge. Their `k` is 0 unless they set one. `op: paint` only colours the body along the band.
+- A band round a body across the mirror plane is made once and whole; one round a mirrored limb is mirrored with it.
+- Without a `bone` the band takes the bones of the body under each of its points, so it moves with the body in every clip and the body does not come through. A body whose group has a `deform` needs the band in the same group.
+- A bridge is not a band: over two separate balls it dips between them. Name the one body it goes round.
+
+`trim: {stitch: {}}` sews a dashed line of thread along the edges of a band, a panel or a ribbon tube, raised and in its own colour, drawn into the colour, normal and roughness maps, which are then baked without being asked for. Everything follows from the width of the part; each key changes one thing, in metres: `length` and `gap` of a stitch, `width` of the thread, `inset` from the edge, `relief`, and `color`, a light waxed thread when absent. An edge always holds a whole number of stitches.
+
+### Beards
+
+`shape: beard` grows one closed beard from a line over the face to its tip:
+
+<!-- kiln: bearded.sculpt.yaml -->
+```yaml
+version: 1
+name: bearded
+resolution: 128
+triangles: 12000
+mirror: x
+groups:
+  - {name: hair, surface: separate}
+primitives:
+  - {name: head, shape: ellipsoid, mirror: false, pos: [0, 0.7, -0.011], radii: [0.13, 0.175, 0.109], color: '#e9b588'}
+  - {shape: beard, on: head, group: hair, line: [[0.125, 0.65, -0.04], [0.115, 0.63, 0.015], [0.075, 0.614, 0.075], [0, 0.612, 0.1]], tips: [[0, 0.45, 0.108]], thickness: 0.014, color: '#f1f2f4'}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `on` | The head, a primitive or group before it. |
+| `line` | The upper edge from in front of the ear down the cheek to the middle of the lip, 3 points or more, moved onto the face. With the document's `mirror` write one side; without it run on to the other ear. |
+| `tips` | Where it ends: one point, or several for a forked beard. |
+| `thickness` | How far the hair stands off the cheek. |
+| `fullness` | 1 is a cone; 3.2 when absent; 5 stays wide and closes late. |
+| `tufts` | Tufts along the line, 12 when absent. |
+
+- It starts flush with the face along the whole line, so the cheek shows no cut edge, and its tufts close up towards the tip. The maps add fine strands, so it needs no `surface`.
+- It moves with the head. Keep the tip a centimetre in front of the chest.
+
 ### Snapping to the surface
 
 A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's six points snapped 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest, and set close enough together that the curve between them stays within 1.5 mm of that gap:
@@ -2773,6 +2843,7 @@ primitives:
 | `mode` | `onto` (the default) moves the anchor to the gap from either side, along `dir` the nearer way (`+dir` on a tie); `outside` moves only an anchor closer than the gap (or inside), out along `+dir`, and leaves the rest where they are; `inside` moves only an anchor farther than the gap, in along `+dir`. Without `dir`, `outside` and `inside` move such an anchor to the closest point at the gap. |
 | `to` | A blend group: the target is that group's own field, folded over its members before this primitive, instead of the whole solid. |
 | `reach` | How far the anchor may move, in metres; the diagonal of the target's bounds when absent. |
+| `align` | `true` also turns the primitive, by the shortest turn, so that its +Y (after its own `rot`), a panel's outer face (+Z) or a capsule's a-to-b points straight out of the surface where it lands: a spot, a stud, a buckle or a badge lies flat on any slope. Not for a tube. |
 
 - The anchor is a sphere's, ellipsoid's, box's or torus's `pos`, a capsule's `a` (its `b` moves by the same offset, so the capsule keeps its length and direction), or every point of a tube. A point's own `snap` overrides its tube's, `snap: false` on a point, or on a [paint](#paint), keeps it exactly where it is written, and a point can snap when its tube does not.
 - The target is the solid the primitives before this one in the file build, folded exactly as the sculpt folds them, smooth-union swell, cuts and approximate ellipsoid distance included, with paints left out. A group counts once its first member is before this primitive, with the members before it. So a snapped primitive is itself part of the target of later snaps, and the first primitive cannot snap.
@@ -2809,11 +2880,12 @@ primitives:
       - {pos: [0.209, 0.37, -0.455], radius: 0.004}
 ```
 
-`repeat` is a mapping of these keys; only `count` is required:
+`repeat` is a mapping of these keys; only `count` or `at` is required:
 
 | Key | Meaning |
 | --- | --- |
 | `count` | How many copies, 2 to 256. |
+| `at` | The places of the copies instead of `count`: a list of `[x, y, z]` or `[x, y, z, scale]`. Write the primitive about the origin. With `snap: {align: true}` a whole scatter of spots or rivets is one primitive. |
 | `offset` | `[x, y, z]` in metres the last copy moves by, 0 when absent, or keys (below). |
 | `rot` | `[x, y, z]` in radians the last copy turns by about `pivot`, in the order `rot` uses (Rz · Ry · Rx), 0 when absent, or keys. |
 | `scale` | The last copy's uniform scale about `pivot`, positive, 1 when absent, or keys. |
@@ -2994,7 +3066,7 @@ primitives:
 | `bones` | On a tube, `[[t, bone], ...]`: the surface's weight moves smoothly from bone to bone along it, so a strand or a tail bends with a chain; a point's `bone` sets one key instead. The reflection of a mirrored tube follows the bones' reflections or namesakes on the other side ([Rigging a sculpt](#rigging-a-sculpt)). |
 | `mirrorBones` | On a mirrored tube, the bones its reflection follows, one for each key of `bones` in order, where swapping the side in their names does not give them. |
 | `gather` | On a ribbon tube, moves the ribbon along its normal by f^`falloff` · (`flare` + `depth` · sin(2π · `count` · t + `phase`)), f rising from 0 at the edge against cross(tangent, `up`) to 1 at the other: the waves die out at the gathered edge and open towards the free one, which `flare` turns out like a hem. A closed tube needs a whole `count`. The gathered distance is scaled down to stay smooth, so blends with it reach further than their `k`; give it `k: 0` or a separate surface. Few deep waves on tiers that widen down the skirt cascade; per-point `width`s that dip at the sides make a handkerchief hem. |
-| `trim` | On a ribbon tube or panel, colours the band `width` m wide starting `inset` m in from the edge: a tube's free edge (the gather's), or a panel's outline, as a hem band or a collar's stripes. |
+| `trim` | On a ribbon tube or panel, colours the band `width` m wide starting `inset` m in from the edge: a tube's free edge (the gather's), or a panel's outline, as a hem band or a collar's stripes. Its `stitch` sews the edge; see [Belts, straps and stitches](#belts-straps-and-stitches). |
 | `jitter` | In a repeat, `offset`, `rot`, `scale` and `length` (a tube or capsule's, from its first point or `a`) vary each copy by up to ± that much, hashed from the file's `seed`, the jitter's `seed` and the copy's index. |
 | `panel` | A shape: the `outline` polygon of `[u, v]` corners, or `[u, v, r]` to round one by r, `thickness` thick. Without `wrap` it lies in XY; with `wrap`, a list of `[r, y]` points, v runs down that meridian and u round the Y axis at its radius, from +Z, so a flat cut becomes a collar, sleeve or skirt panel; `aspect` below 1 flattens its depth. An outline wider than the circumference closes into a seamless band. |
 | `conform` | On a panel, lays the sheet that many metres off the solid the primitives before it built, wherever that solid lies within 0.3 times the wrap's largest radius of it: the wrap only places the outline, and the collar, sash or cuff drapes over the body's own shape. Keep it under half the thickness, or give the panel a `k`, so the sheet sinks into the body instead of trapping slivers of air along its rim. |

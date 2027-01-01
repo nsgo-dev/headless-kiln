@@ -49,6 +49,8 @@ func PrimInterval(p *CompiledPrim, x, y, z, r float64) (lo, hi float64) {
 		lo, hi = p.Tube.Bound([][3]float64{{x, y, z}}, r, nil)
 	case "panel":
 		lo, hi = p.panelInterval(x, y, z, r)
+	case "band", "beard":
+		lo, hi = p.Lay.Interval([3]float64{x, y, z}, r)
 	default:
 		d := EvalPrim(p, x, y, z)
 		lo, hi = d-r, d+r

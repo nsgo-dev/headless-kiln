@@ -13,8 +13,12 @@
 4. A `cover` lays its plates over a solid only the prims before it make, so it stays one entry of the expanded list until the compile loop reaches it: `coverBodies` reads its bodies there and `LayCover` splices the plates in its place, checking the primitive limit then.
    - Rays map each body's surface to azimuth and fraction of the way over it (a tube's from its centre line), rows are lines of equal fraction, and a plate is a primitive of its own with a `RepeatXform`, so everything after sees it as a copy.
    - A plate without a `bone` takes its body's, or rides a tube's bone chain as one rigid piece (`PlateRide`). A body across the mirror plane is covered whole, unmirrored; one of a mirrored pair is covered once and reflected.
-5. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
-6. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
+5. A band or beard (`scenelay`) is one primitive whose distance reads the solid `on` names: `layBodyOf` folds that from the prims before it, as a cover's body, without detail. `Relay` lays it over another copy of the prims, such as `SmoothTubes` makes.
+   - A layer's height is the solid's distance over its slope, corrected once at the foot of the point, since an ellipsoid's or cone's distance is an estimate. `Interval` allows for what is left of that.
+   - Without a `bone` it takes the weights of the solid under each point (`boneUnder`).
+   - Stitches and strands are no geometry: `SurfaceShader` adds their colour and slope to the maps (`fineAt`), and `HasLooks` asks for those.
+6. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+7. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
 
 ## Sparse extraction and shells
 

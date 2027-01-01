@@ -17,6 +17,8 @@ var shapeKeys = map[string]string{
 	"torus":     "pos, radius and tubeRadius",
 	"tube":      "points, each a pos and a radius, or from, to, length and radius",
 	"panel":     "outline, thickness and wrap",
+	"band":      "on, pos, rot, width, thickness and around",
+	"beard":     "on, line, tips, thickness, tufts and fullness",
 }
 
 // shapeAliases say how to write the shapes other tools have in the ones a sculpt knows.
@@ -45,15 +47,19 @@ var shapeAliases = map[string]string{
 	"ribbon":     "write shape: tube with points that have a width",
 	"sheet":      "write shape: panel with outline and thickness",
 	"cloth":      "write shape: panel with outline and thickness",
+	"belt":       "write shape: band with on, the part it goes round, pos, width and thickness",
+	"strap":      "write shape: band with on, the part it goes round, pos, rot, width and thickness",
+	"cuff":       "write shape: band with on, the sleeve it goes round, pos, rot, width and thickness",
+	"hair":       "write shape: tube with locks for hair, or shape: beard for a beard",
 }
 
 // UnknownShapeError is the message and the fix of a primitive whose shape no sculpt knows.
 func UnknownShapeError(shape string) (msg, fix string) {
 	key := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(shape))
 	if fix = shapeAliases[key]; fix == "" {
-		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel"}, "")
+		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard"}, "")
 	}
-	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube or panel)", shape), fix
+	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band or beard)", shape), fix
 }
 
 // unknownPrimitiveKeys rewrites the errors ds about the primitive at field, the mapping n, whose keys it does not know: when its shape is unknown too they all come from that, so one error on the shape takes their place, and otherwise a key with no likely spelling is answered with the keys the shape takes.

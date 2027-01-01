@@ -1089,10 +1089,14 @@ func (cv *compiledCover) shapePlate(p *SculptPrimitive, pl *coverPlate, bi int) 
 
 // CoverTarget finds what primitive e's cover lies on: the places in srcs, the authored index of each primitive built so far, of the ones it names, or the group. A name of both means the primitive.
 func CoverTarget(doc *SculptDoc, e *expandedPrim, srcs []int, groupByName map[string]int) (prims []int32, group int, err error) {
-	field := e.Sub("cover", "on")
-	name := strings.TrimSpace(e.P.Cover.On)
+	return BodyTarget(doc, e.Sub("cover", "on"), e.P.Cover.On, "cover", e.Src, srcs, groupByName)
+}
+
+// BodyTarget is what field, the on of what (a cover, a band or a beard) in primitive src, names.
+func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, groupByName map[string]int) (prims []int32, group int, err error) {
+	name = strings.TrimSpace(name)
 	if name == "" {
-		return nil, 0, SculptFieldErrFix(field, "set on to the name of the primitive or group to cover", "the cover has no body to lie on")
+		return nil, 0, SculptFieldErrFix(field, "set on to the name of the primitive or group to cover", "the %s has no body to lie on", what)
 	}
 	for i := range doc.Primitives {
 		p := &doc.Primitives[i]
@@ -1102,8 +1106,12 @@ func CoverTarget(doc *SculptDoc, e *expandedPrim, srcs []int, groupByName map[st
 		at := loaderr.Path("primitives", i)
 		op := strings.ToLower(strings.TrimSpace(p.Op))
 		switch {
-		case i >= e.Src:
-			return nil, 0, SculptFieldErrFix(field, "move the cover after it, and after the limbs its plates should leave free", "%s (%s) does not stand before the cover, which lies on what is built before it", at, name)
+		case i >= src:
+			fix := "move the " + what + " after it"
+			if what == "cover" {
+				fix += ", and after the limbs its plates should leave free"
+			}
+			return nil, 0, SculptFieldErrFix(field, fix, "%s (%s) does not stand before the %s, which lies on what is built before it", at, name, what)
 		case op != "" && op != "union":
 			return nil, 0, SculptFieldErrFix(field, "name the solid it changes", "%s (%s) is a %s, not a solid", at, name, op)
 		case p.Cover != nil:

@@ -438,6 +438,12 @@ func TestSkillExamplesBuild(t *testing.T) {
 	for _, c := range append(strings.Fields(clips[1]), "idle", "walk", "run", "attack", "jump") {
 		runSkill(t, "clip", c, "rig.glb", "-o", "rig.glb")
 	}
+	for _, args := range shellCommands(t, skillFile(t, "recipes/character/gnome.sh")) {
+		if args[0] != "sculpt" {
+			runSkill(t, args...)
+		}
+	}
+	built["recipes/character/gnome.sh"] = true
 	for body, gaits := range map[string][]string{"fox quadruped": {"idle", "walk", "trot", "canter", "gallop"}, "crab hexapod": {"idle", "tripod"}} {
 		name, template, _ := strings.Cut(body, " ")
 		runSkill(t, "rig", name+".glb", "-template", template, "-o", name+"-rig.glb")

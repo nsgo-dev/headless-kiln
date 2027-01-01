@@ -102,7 +102,7 @@ func caused(doc *SculptDoc, field string, stubs int) bool {
 		return false
 	}
 	p := &doc.Primitives[i]
-	return p.Snap != nil || p.Conform != nil || p.Locks != nil || p.Cover != nil || slices.ContainsFunc(p.Points, func(q SculptTubePoint) bool { return q.Snap != nil })
+	return p.Snap != nil || p.Conform != nil || p.Locks != nil || p.Cover != nil || p.On != "" || slices.ContainsFunc(p.Points, func(q SculptTubePoint) bool { return q.Snap != nil })
 }
 
 // replaceFailed changes the entry of d the error at field is about to one that compiles, a primitive to a small ball and anything else to itself without the key, and reports false when there is nothing left to change. done counts what it has changed before.

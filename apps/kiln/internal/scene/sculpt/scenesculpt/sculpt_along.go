@@ -529,7 +529,7 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *RepeatXfo
 		return nil, err
 	}
 	// A repeat written with end values only keeps its original arithmetic, so its copies stay bit for bit what they were.
-	simple := curve == nil && alt == nil && jit == nil && r.Offset.Keys == nil && r.Rot.Keys == nil && r.Scale.Keys == nil && colorKeys == nil
+	simple := curve == nil && alt == nil && jit == nil && r.Offset.Keys == nil && r.Rot.Keys == nil && r.Scale.Keys == nil && colorKeys == nil && r.At == nil
 	scale := 1.0
 	if r.Scale.Set {
 		scale = r.Scale.Num
@@ -550,9 +550,12 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *RepeatXfo
 		_, f0 = curve.FrameAt(arc(0))
 		pivot = [3]float64{}
 	}
+	if r.At != nil && r.Pivot == nil {
+		pivot = [3]float64{}
+	}
 	return func(j int) *RepeatXform {
 		// Every copy is computed in float64 from its own index, never from the copy before it, so copy j is the same whatever the count of copies before it adds up to.
-		t := sculptEase(ease, float64(j)/float64(n-1))
+		t := sculptEase(ease, float64(j)/float64(max(n-1, 1)))
 		if simple {
 			xf := &RepeatXform{T: t, mix: t, Geom: t != 0, S: (1 - t) + t*scale, pivot: pivot, Off: Scale3(r.Offset.Vec, t), Fade: fade}
 			if rot := Scale3(r.Rot.Vec, t); rot != [3]float64{} {
@@ -599,6 +602,13 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *RepeatXfo
 				xf.Off = RotateAbout(rf, [3]float64{}, xf.Off)
 			}
 			xf.Off = [3]float64{xf.Off[0] + pj[0], xf.Off[1] + pj[1], xf.Off[2] + pj[2]}
+		}
+		if r.At != nil {
+			q := r.At[j]
+			xf.Off = [3]float64{xf.Off[0] + q[0], xf.Off[1] + q[1], xf.Off[2] + q[2]}
+			if len(q) == 4 {
+				xf.S *= q[3]
+			}
 		}
 		xf.Geom = xf.S != 1 || xf.Rotated || xf.Off != [3]float64{}
 		return xf

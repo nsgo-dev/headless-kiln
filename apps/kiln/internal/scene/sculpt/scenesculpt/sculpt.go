@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -230,8 +231,15 @@ type SculptPrimitive struct {
 	// Conform lays a panel's sheet that many metres off the solid built before it (sculpt_conform.go), and Roll rolls its rim into a bead of that radius.
 	Conform *float64 `yaml:"conform"`
 	Roll    float64  `yaml:"roll"`
-	// Trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go).
+	// Trim colours a band along the edge of a tube's ribbon, a panel or a band, and stitches it (sculpt_trim.go).
 	Trim *SculptTrim `yaml:"trim"`
+	// On names the primitive or group before it that a band goes round or a beard grows on (scenelay), Around the angles an open band runs between, and Line, Tips, Tufts and Fullness shape a beard.
+	On       string       `yaml:"on"`
+	Around   *[2]float64  `yaml:"around"`
+	Line     [][3]float64 `yaml:"line"`
+	Tips     [][3]float64 `yaml:"tips"`
+	Tufts    *int         `yaml:"tufts"`
+	Fullness *float64     `yaml:"fullness"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -306,6 +314,11 @@ type CompiledPrim struct {
 	SeamOnly bool    `json:"-" yaml:"-" xml:"-"`
 	// trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go), nil for none.
 	Trim *compiledTrim `json:"-" yaml:"-" xml:"-"`
+	// Lay is a band or a beard, nil for every other shape, and Under the primitives of the solid it lies on, whose bones move it when it names none.
+	Lay   scenelay.Layer `json:"-" yaml:"-" xml:"-"`
+	Under []int32        `json:"-" yaml:"-" xml:"-"`
+	// Relay is Lay over the same solid as prims, a copy of the sculpt's primitives, build it.
+	Relay func(prims []CompiledPrim) scenelay.Layer `json:"-" yaml:"-" xml:"-"`
 	// sdf replaces the shape's distance with an outside signed distance field (PolygonizeSDF), the shape then only bounding it.
 	Sdf func(x, y, z float64) float64 `json:"-" yaml:"-" xml:"-"`
 }
@@ -684,6 +697,8 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
+	case "band", "beard":
+		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
 }
@@ -917,6 +932,8 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
+	case "band", "beard":
+		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
 		n := [3]float64{0, 1, 0}
@@ -1011,6 +1028,8 @@ func EvalPrim(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
+	case "band", "beard":
+		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9
 	}
