@@ -95,15 +95,15 @@ for s in wall:brick floor:cobblestone; do kiln texture -preset ${s#*:} -color '#
 kiln matswap level.glb -slot ${s%:*} -color '#ffffff' -metallic 1 -roughness 1 -basecolor-tex t/${s#*:}/${s#*:}_basecolor.png -normal-tex t/${s#*:}/${s#*:}_normal.png -orm-tex t/${s#*:}/${s#*:}_orm.png -o level.glb >/dev/null; done
 ```
 
-It is a bare base: add props, brighter lights and a camera at eye height to the scene it wrote. Column c, row r (from 0) lies at x = 2c - columns + 1, z = 2r - rows + 1.
+Add props, brighter lights and a camera at eye height to the scene it wrote. Column c, row r (from 0) lies at x = 2c - columns + 1, z = 2r - rows + 1.
 
 ## Good numbers
 
-The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
+The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; no black corners (raise `exposure`); things near and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
 
 ## What goes wrong
 
-- `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp and take it from the others.
-- Lamps and flames glow but light nothing: put a `point` light at each. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
+- `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp alone.
+- Lamps and flames glow but light nothing: put a `point` light at each, for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
 
-Stop when nothing floats or cuts another piece and the picture reads at thumbnail size.
+Stop when nothing floats or cuts another piece and the picture reads as a thumbnail.
