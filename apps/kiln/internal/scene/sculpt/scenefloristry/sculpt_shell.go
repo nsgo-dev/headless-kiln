@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -47,7 +48,15 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		weights[k] = ShareWeight(pc.Mesh)
 		rep.SampledTriangles += tris[k]
 	}
-	targets := scenesculpt.ShareTriangles(opts.TargetTriangles, tris, weights)
+	// The triangles of the surfaces that ship as they are come off the budget the others share.
+	shared, budget := slices.Clone(tris), opts.TargetTriangles
+	for k := range pieces {
+		if pieces[k].Fixed {
+			budget -= min(shared[k], budget/8)
+			shared[k] = 0
+		}
+	}
+	targets := scenesculpt.ShareTriangles(budget, shared, weights)
 	for k := range pieces {
 		if err := ctx.Err(); err != nil {
 			return nil, rep, err
@@ -73,7 +82,10 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 			continue
 		}
 		target := targets[k]
-		if iters > 0 || target > 0 || opts.DecimateRatio > 0 {
+		if pc.Fixed {
+			iters, target = 0, 0
+		}
+		if !pc.Fixed && (iters > 0 || target > 0 || opts.DecimateRatio > 0) {
 			ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 			organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}

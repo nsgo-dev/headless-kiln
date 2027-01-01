@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -101,12 +102,12 @@ func layBodyOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, gro
 	return b, nil
 }
 
-// refuseLayKeys refuses the keys of a band and a beard on any other shape.
-func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string) error {
+// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye may name the body it is on.
+func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string, eye bool) error {
 	for _, k := range []struct {
 		key, shapes string
 		set         bool
-	}{{"on", "a band or a beard", p.On != ""}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
+	}{{"on", "a band, a beard or an eye", p.On != "" && !eye}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
 		if k.set {
 			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
 		}
@@ -371,4 +372,147 @@ func materialEdgeNotes(surfaces []scenesculpt.SculptSurface, prims []scenesculpt
 		}
 	}
 	return out
+}
+
+// onPlane reports whether the eye p lies across the plane its copy xf is mirrored in, normal to axis ax.
+func onPlane(p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, ax int) bool {
+	at, r := p.Pos, p.Radius
+	if xf != nil {
+		at, r = xf.Point(at), xf.InternalLength(r)
+	}
+	return math.Abs(at[ax]) < .3*r
+}
+
+// eyePrim lays the eye p on the surface nearest it of what was built before it: the main solid, or a separate group that stands nearer, or the body its on names.
+func eyePrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, c *snapContext, srcs []int, src int, groupByName map[string]int, field func(parts ...any) string, mirror string) error {
+	if err := sceneeyes.Refuse(p, field); err != nil {
+		return err
+	}
+	if g := cp.Group; cp.Op != "paint" && g >= 0 && !(c.groups[g].Separate && c.groups[g].PerMember) {
+		return scenesculpt.SculptFieldErrFix(field("group"), "drop group: kiln gives the eyes one, with a surface for each", "an eye is a surface of its own, and group %q melts its members together", c.groups[g].Name)
+	}
+	art, bulge, err := sceneeyes.Art(p, cp.Color, field)
+	if err != nil {
+		return err
+	}
+	place := scenelay.EyePlace{Pos: p.Pos, Up: [3]float64{0, 1, 0}, Half: p.Radius, Bulge: bulge, Axis: -1, Blinks: p.Eye != nil && p.Eye.Blink}
+	if xf != nil {
+		place.Pos, place.Up, place.Half = xf.Point(p.Pos), xf.Dir(place.Up), xf.InternalLength(p.Radius)
+	}
+	if mirror != "" {
+		place.Axis = scenesculpt.AxisIdx(mirror)
+	}
+	if c.i == 0 {
+		return scenesculpt.SculptFieldErrFix(field("shape"), "write the head first and the eye after it", "an eye sits on a face, and nothing is built before it")
+	}
+	var solid scenelay.Solid
+	if strings.TrimSpace(p.On) != "" {
+		b, err := layBodyOf(doc, c.prims, c.groups, src, srcs, groupByName, p.On, "eye", field("on"))
+		if err != nil {
+			return err
+		}
+		solid, cp.Under = b.solid.dist, b.on
+	} else {
+		across, up := art.Reach()
+		solid, cp.Under = c.face(place.Pos, place.Half*max(across, up))
+	}
+	if solid == nil {
+		return scenesculpt.SculptFieldErrFix(field("shape"), "write the head first and the eye after it", "an eye sits on a face, and nothing is built before it")
+	}
+	lay, err := scenelay.NewEye(solid, art, place)
+	if err != nil {
+		if le, ok := errors.AsType[*scenelay.Error](err); ok {
+			return scenesculpt.SculptFieldErrFix(field(le.Key), le.Fix, "%s", le.Msg)
+		}
+		return err
+	}
+	cp.Lay, cp.Pos = lay, lay.Ground(place.Pos)
+	cp.Kept = cp.Op == "paint"
+	return nil
+}
+
+// face is the surface an eye near p, r in size, sits on, and the primitives it is made of: the main solid's, or that of a separate group of more than eyes which is nearer by more than a quarter of the eye.
+func (c *snapContext) face(p [3]float64, r float64) (scenelay.Solid, []int32) {
+	var solid scenelay.Solid
+	var under []int32
+	best := math.Inf(1)
+	for g := -1; g < len(c.groups); g++ {
+		if g >= 0 && (!c.groups[g].Separate || !slices.ContainsFunc(c.groups[g].Members, func(m int32) bool { return int(m) < c.i && c.prims[m].Shape != "eye" })) {
+			continue
+		}
+		t, err := c.Target(&scenesculpt.ResolvedSnap{To: g})
+		if err != nil {
+			continue
+		}
+		d := math.Abs(t.Sdf(p))
+		cost := d
+		if g >= 0 {
+			cost += .25 * r
+		}
+		if cost >= best {
+			continue
+		}
+		best = cost
+		members := t.f.order
+		if g >= 0 {
+			members = t.f.Groups[g].Members
+		}
+		under = nil
+		for _, m := range members {
+			if c.prims[m].Op == "union" {
+				under = append(under, m)
+			}
+		}
+		solid = t.Sdf
+		if g < 0 {
+			// Only the primitives about the eye count there.
+			keep := &scenesculpt.SculptKeep{}
+			ball := d + 8*r
+			t.f.Bound(p[0], p[1], p[2], ball, keep)
+			solid = func(q [3]float64) float64 {
+				if scenesculpt.Dist3(p, q) > .99*ball {
+					return t.Sdf(q)
+				}
+				return t.f.SdfOf(keep, q[0], q[1], q[2])
+			}
+		}
+	}
+	return solid, under
+}
+
+// Lens is the eye that makes up the surface tag names, nil for any other surface and for the main solid.
+func (f *SculptField) Lens(tag int32) *sceneeyes.Lens {
+	if tag <= 0 || f.Shells[tag-1].Member < 0 {
+		return nil
+	}
+	cp := &f.Prims[f.Shells[tag-1].Member]
+	e, ok := cp.Lay.(*scenelay.Eye)
+	if !ok || e.Painted() {
+		return nil
+	}
+	l := &sceneeyes.Lens{Eye: e, Axis: -1}
+	if cp.MirrorAxis != "" {
+		l.Axis = scenesculpt.AxisIdx(cp.MirrorAxis)
+	}
+	if d := f.Groups[cp.Group].Deform; d != nil {
+		l.Deforms = append(l.Deforms, d)
+	}
+	if f.deform != nil {
+		l.Deforms = append(l.Deforms, f.deform)
+	}
+	return l
+}
+
+// eyeColor is the colour of primitive i at p when it is an eye.
+func (f *SculptField) eyeColor(i int, p [3]float64) ([3]float64, bool) {
+	e, ok := f.Prims[i].Lay.(*scenelay.Eye)
+	if !ok {
+		return [3]float64{}, false
+	}
+	p = f.rampPoint(i, false, p)
+	a := f.reflected(i, p)
+	if a >= 0 {
+		p[a] = -p[a]
+	}
+	return e.Color(p, a >= 0), true
 }

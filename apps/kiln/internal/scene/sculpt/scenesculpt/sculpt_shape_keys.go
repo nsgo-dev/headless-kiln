@@ -19,6 +19,7 @@ var shapeKeys = map[string]string{
 	"panel":     "outline, thickness and wrap",
 	"band":      "on, pos, rot, width, thickness, around and ornament",
 	"beard":     "on, line, tips, thickness, tufts and fullness",
+	"eye":       "pos, radius, style, color and eye",
 }
 
 // shapeAliases say how to write the shapes other tools have in the ones a sculpt knows.
@@ -50,6 +51,8 @@ var shapeAliases = map[string]string{
 	"belt":       "write shape: band with on, the part it goes round, pos, width and thickness",
 	"strap":      "write shape: band with on, the part it goes round, pos, rot, width and thickness",
 	"cuff":       "write shape: band with on, the sleeve it goes round, pos, rot, width and thickness",
+	"eyeball":    "write shape: eye with pos, radius (half its height), style and color: one makes both eyes of a mirrored head",
+	"eyes":       "write shape: eye with pos, radius (half its height), style and color: one makes both eyes of a mirrored head",
 	"hair":       "write shape: tube with locks for hair, or shape: beard for a beard",
 }
 
@@ -57,9 +60,9 @@ var shapeAliases = map[string]string{
 func UnknownShapeError(shape string) (msg, fix string) {
 	key := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(shape))
 	if fix = shapeAliases[key]; fix == "" {
-		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard"}, "")
+		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye"}, "")
 	}
-	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band or beard)", shape), fix
+	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard or eye)", shape), fix
 }
 
 // unknownPrimitiveKeys rewrites the errors ds about the primitive at field, the mapping n, whose keys it does not know: when its shape is unknown too they all come from that, so one error on the shape takes their place, and otherwise a key with no likely spelling is answered with the keys the shape takes.
@@ -87,7 +90,7 @@ func (w *StrictWalker) unknownPrimitiveKeys(n *yaml.Node, field string, from int
 			continue
 		case strings.HasPrefix(d.Fix, "kiln spec "):
 			article := "a"
-			if name == "ellipsoid" {
+			if name == "ellipsoid" || name == "eye" {
 				article = "an"
 			}
 			d.Fix = fmt.Sprintf("%s %s takes %s; %s every primitive takes", article, name, keys, d.Fix)

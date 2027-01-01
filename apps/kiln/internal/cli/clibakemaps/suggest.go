@@ -144,7 +144,7 @@ func SuggestPrimPaths(doc *scenesculpt.SculptDoc, i int, axes []int, delta float
 		return out
 	}
 	switch strings.ToLower(strings.TrimSpace(p.Shape)) {
-	case "sphere", "torus":
+	case "sphere", "torus", "eye":
 		out = append(comps("pos", framed, delta), suggestCand{base + ".radius", delta})
 	case "ellipsoid":
 		out = append(comps("pos", framed, delta), comps("radii", turned, delta)...)

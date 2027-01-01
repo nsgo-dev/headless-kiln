@@ -2844,6 +2844,35 @@ primitives:
 - It starts flush with the face along the whole line, so the cheek shows no cut edge, and its tufts close up towards the tip. The maps add fine strands, so it needs no `surface`.
 - It moves with the head. Keep the tip a centimetre in front of the chest.
 
+### Eyes
+
+`shape: eye` is a whole eye in one line: white, lid line, an iris that is dark above and lit below, pupil and highlights. With the document's `mirror` it makes both eyes, and the light stands on the same side of each:
+
+<!-- kiln: eyed.sculpt.yaml -->
+```yaml
+version: 1
+name: eyed
+resolution: 96
+triangles: 12000
+mirror: x
+primitives:
+  - {name: head, shape: ellipsoid, mirror: false, pos: [0, 0.3, 0], radii: [0.16, 0.17, 0.14], color: '#e0522a'}
+  - {shape: eye, style: cartoon, pos: [0.06, 0.32, 0.13], radius: 0.045, color: '#8a4a22', eye: {blink: true}}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `pos` | A point near the surface where the middle of the eye goes: kiln moves it onto the nearest surface built before it, or onto the body `on` names, and the eye faces the way that surface does. One in the mirror plane is a single eye. |
+| `radius` | Half the eye's height. |
+| `style` | `cartoon` (default), round with a large brown iris; `anime`, a high iris under heavy lashes; `natural`, an almond with a fibrous iris; `slit`, a reptile's or a cat's, without white; `button`, a plain dark bead. |
+| `color` | The iris, or the bead; the style's own when absent. |
+| `op: paint` | Draws the eye flat on the surface. Without it the eye is a glossy lens standing out of the face. Only a painted `anime` eye has lashes that reach past its outline. `-draft` shows it as a thin lens, without them, so the face reads before it is built. |
+| `eye` | What changes of the style: the colours `white`, `line` and `pupil`; `irisSize`, `pupilSize` and `lineWidth` as multiples of the style's; `highlights` 0 to 2; `aspect`, width over height; `bulge`, how far a lens stands out in half-heights; `look: [x, y]`, a glance to the viewer's right and up in half-heights, for both eyes; `tilt` in radians, outer corner up; and `blink`. |
+
+- The drawing is baked into the colour texture, where the eye gets more texels than the body, so it is as sharp at 1024 as the rest. A lens has a small mesh of its own, about 800 triangles, which smoothing and decimation leave alone.
+- The eye moves with the bone under its middle, or with its `bone`. Write it after the head, and brows or a muzzle it should lie under after it.
+- `eye: {blink: true}` adds the morph target `blink`: the lid line comes down and closes over the eye. A body clip closes it with `morph: {blink: 1}` in `kiln clip tween` or with `-expressions` and the track `morph.blink`. A shape of your own named `blink` adds to it, such as lowered brows. Every vertex of the model stores the target, so leave it out where nothing blinks.
+
 ### Snapping to the surface
 
 A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's six points snapped 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest, and set close enough together that the curve between them stays within 1.5 mm of that gap:
@@ -3145,7 +3174,7 @@ primitives:
 
 - Material `alpha` below 1 writes a blended material, `doubleSided` draws both faces, `unlit` ignores lights, and `emissive` with `emissiveStrength` makes it glow; painting and baking keep the alpha. `clearcoat` lacquers paint, `sheen` gives feathers and felt their soft rim and `subsurface` lets skin and wax scatter light, as the material file keys of the same names do; CAD materials take them too. For solid scattering, set `radius` above 0. The GLB stores the radius in metres as both thickness and attenuation distance in `KHR_materials_volume`. Omit it for thin scattering. Toon shading, outlines and rim light are not exported to `.glb`, so a sculpt has no keys for them.
 - Give locks, strands and frills `k: 0`, or a separate group, so they do not melt into each other, and a resolution that holds their thickness: two voxels at least. A separate group with `shells: member` keeps every lock its own shell, so overlapping locks stay distinct.
-- An anime head is a recipe rather than a shape: a cranium ellipsoid, a narrower jaw ellipsoid blended in front and below it, a small sphere for the pointed chin, cheek ellipsoids and a tiny nose ellipsoid, all with a small `k` so the face front stays flat. Paint the eyes onto it with layered `op: paint` ellipsoids (white, iris, a darker top and lighter bottom for the iris gradient, pupil, `unlit` highlights) under a thick paint tube for the upper lash line, and bake them with `-color-texture 4096` so a close-up stays crisp. [`examples/sculpt/anime-figure.sculpt.yaml`](../../../apps/kiln/examples/sculpt/anime-figure.sculpt.yaml) builds a whole figure this way.
+- An anime head is a recipe rather than a shape: a cranium ellipsoid, a narrower jaw ellipsoid blended in front and below it, a small sphere for the pointed chin, cheek ellipsoids and a tiny nose ellipsoid, all with a small `k` so the face front stays flat. Its eyes are one line, `{shape: eye, style: anime, op: paint}`. [`examples/sculpt/anime-figure.sculpt.yaml`](../../../apps/kiln/examples/sculpt/anime-figure.sculpt.yaml) builds a whole figure this way.
 - `kiln fit` varies a panel's `pos`, `rot`, `thickness`, `conform`, `roll`, `wrap[k][c]` and `outline[k][c]`, and a tube's `locks.pos`, `locks.radii`, `locks.length`, `locks.lift`, `locks.flare`, `locks.flick`, `locks.sway` and `gather.depth`; `-auto` suggests the locks' scalp, lift and lengths and the last point of a panel's wrap, so a skirt's flare and length and the hair's volume fit to concept views.
 
 ### Gradients and glow

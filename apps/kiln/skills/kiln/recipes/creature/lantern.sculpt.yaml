@@ -44,10 +44,8 @@ primitives:
 - {name: knot, bone: Tassel, mirror: false, shape: sphere, group: trim, material: gold, pos: [0,.262,0], radius: .022, lobes: 8}
 - {name: fringe, bone: Tassel, mirror: false, shape: tube, group: tassel, material: silk, k: 0, radius: .0018, strands: {count: 64, closed: true, length: [.94,1], jitter: .002, guides: [[[.012,.248,0],[.02,.19,0],[.032,.085,0]],[[0,.248,.012],[0,.19,.02],[0,.085,.032]],[[-.012,.248,0],[-.02,.19,0],[-.032,.085,0]],[[0,.248,-.012],[0,.19,-.02],[0,.085,-.032]]]}}
 - {name: tie, bone: Tassel, mirror: false, shape: torus, group: trim, material: gold, pos: [0,.222,0], radius: .0165, tubeRadius: .003}
-# face: painted on the paper, so the lamp shines through the paint
-- {name: eyeWhite, op: paint, shape: ellipsoid, material: white, pos: [.092,.535,.225], radii: [.042,.056,.05]}
-- {name: pupil, op: paint, shape: ellipsoid, material: ink, pos: [.088,.53,.232], radii: [.029,.042,.05]}
-- {name: glint, op: paint, shape: sphere, material: white, pos: [.098,.55,.232], radius: .0105}
+# face: eyes of glass that blink; the rest painted on the paper, so the lamp shines through the paint
+- {name: eyes, shape: eye, style: cartoon, color: '#6a3214', pos: [.092,.535,.225], radius: .06, eye: {irisSize: .92, bulge: .24, blink: true}}
 - {name: cheek, op: paint, shape: ellipsoid, color: '#ff5a3a', colorBlend: .02, pos: [.15,.468,.2], radii: [.028,.016,.04]}
 - {name: smile, op: paint, shape: tube, mirror: false, material: ink, points: [{pos: [-.036,.46,.242], radius: .005},{pos: [-.02,.446,.245], radius: .007},{pos: [0,.441,.25], radius: .0075},{pos: [.02,.446,.245], radius: .007},{pos: [.036,.46,.242], radius: .005}]}
 # limbs of bamboo, silk mittens and cloth shoes

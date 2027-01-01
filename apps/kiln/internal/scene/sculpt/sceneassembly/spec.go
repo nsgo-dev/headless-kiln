@@ -25,6 +25,8 @@ func buildFormats() {
 				return "Alternate"
 			case "SculptRepeatJitter":
 				return "Jitter"
+			case "EyeSpec":
+				return "Eye"
 			case "SculptTubeGather":
 				return "Gather"
 			}
@@ -64,6 +66,7 @@ func buildFormats() {
 		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PDoc("outline", "or cover"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
 		{Name: "band", Params: []formspec.Param{formspec.PReq("on"), formspec.P("pos", "[0,0,0]"), formspec.P("rot", ""), formspec.PReq("width"), formspec.PReq("thickness"), formspec.P("around", ""), formspec.P("roll", "0"), formspec.P("ornament", ""), formspec.P("trim", "")}, Doc: "belt round on, across its +Y"},
 		{Name: "beard", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("line"), formspec.PReq("tips"), formspec.PReq("thickness"), formspec.P("tufts", "12"), formspec.P("fullness", "3.2")}},
+		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, formspec.P("style", "cartoon"), formspec.P("eye", "")}, Doc: "both eyes, on the face nearest pos; color: iris; op: paint: flat"},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",
@@ -88,7 +91,7 @@ groups: [{name: fin, surface: separate}]
 primitives:
   - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: fbm, amplitude: 0.006, scale: 0.12}]}
   - {shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
-  - {shape: sphere, op: paint, color: '#101010', colorBlend: 0, pos: [0.06, 0.55, 0.42], radius: 0.025}
+  - {shape: eye, style: slit, color: '#eab325', pos: [0.07, 0.55, 0.4], radius: 0.035}
   - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, 0.45, 0.43], size: [0.14, 0.016, 0.06]}
   - {shape: tube, material: horn, k: 0.02, colorBlend: 0, from: [0.06, 0.6, 0.27], to: [0.11, 0.74, 0.2], radius: [[0, 0.03], [1, 0.01]]}
   - {group: fin, shape: tube, from: [0.2, 0.36, 0], to: [0.34, 0.4, -0.1], radius: 0.006, width: 0.025}

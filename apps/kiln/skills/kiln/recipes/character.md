@@ -17,7 +17,7 @@ kiln skill character/hero.sculpt.yaml > hero.sculpt.yaml
 kiln views hero.sculpt.yaml -draft -o draft.png
 ```
 
-A draft blurs small paint: leave eyes and mouth for the built file. When proportions, hair and clothes are right, build it with its colours:
+A draft shows the eyes but blurs other small paint: leave the mouth for the built file. When proportions, hair and clothes are right, build it with its colours:
 
 ```sh
 kiln sculpt hero.sculpt.yaml -o hero.glb -color-texture 2048 -device auto && kiln views hero.glb -o views.png -size 400x520 && kiln render hero.glb -orbit 30,6,0.85 -look-at 0,1.4,0 -o face.png -size 640x640
@@ -36,6 +36,7 @@ In `weights.png` upper arm, forearm and hand have a colour each, and none of a l
 ## Another character
 
 - **Proportions**: the head frame's `pos` and `scale` carry head, face and hair (.85 realistic, 1 heroic, 1.5 chibi). For a child lower head frame, chest, waist, hips and legs and thicken the limbs. Resize the clothes' `wrap` with the body.
+- **Eyes**: the line `eyes` is both of them. `style` anime, cartoon, natural (grown up, `radius: .014`) or button (toy); `color` is the iris, `radius` half the height, `eye: {tilt: .15, look: [.2,0], irisSize: .9}` the expression. Without `op: paint` they stand out as glossy domes and can `blink: true`.
 - **Arms** are drawn along +x in the frame `arm`; its `rot` z is -.85 for the A-pose, which rigs best, -1.34 hanging. A sleeve or bare arm of one material is one `tube` through shoulder, elbow and wrist with a radius at each, `points: [{pos: [0,0,0], radius: .05}, ...]`: capsules blended into each other swell at the joints.
 - **Hair**: its colour is the material plus the locks' `gradient` (root, tip). `around` is where locks start (0 front, 3.14 back), `length` how far they fall (.5 long; short is .28 with flare 0 and flick 0, .22 leaves the nape shaved), `count` and `width` how fine, `flick` turns tips out. Bald: drop the hair lines.
 - **Hat or helmet**: drop the locks, which would grow over it, and shape the cap as in the dwarf, with its rim.
@@ -73,6 +74,6 @@ A picture of the finished character, posed: `kiln skill present`.
 - Skirt or belt open at the back: outline too narrow, see Clothes.
 - Panel torn between the legs: `conform` follows each leg, leave it out below the waist.
 - Dark patches in a skirt or coat: hips or thighs come through, widen it there.
-- Eyes flat or missing: the painted ellipsoids must be long in z (.05) to reach the surface of a deeper or flatter face.
+- Mouth or brows missing: paint must be long in z (.05) to reach the surface of a deeper or flatter face.
 
 Stop when six views read as the character asked for, the face is clean close up, and run and attack show no stretching.

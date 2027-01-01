@@ -17,11 +17,9 @@ materials:
 - {name: leather, surface: leather, color: '#7c4a27', coats: [{name: wear, where: edge, amount: .4}]}
 - {name: boot, surface: leather, color: '#4b382c', coats: [{name: wear, where: edge, amount: .5}, {name: dirt, where: low, amount: .5}]}
 - {name: gold, metallic: 1, roughness: .3, color: '#dcae45'}
-- {name: eye, color: '#1d120e', roughness: .15}
 groups:
 - {name: cap, surface: separate, resolution: 224}
 - {name: gills, surface: separate, resolution: 200}
-- {name: eyes, surface: separate, shells: member, resolution: 128}
 - {name: beard, surface: separate, resolution: 224}
 - {name: tunic, surface: separate, resolution: 256}
 - {name: boots, surface: separate, resolution: 224}
@@ -43,8 +41,7 @@ primitives:
 - {name: nose, shape: ellipsoid, material: nose, mirror: false, pos: [0, .638, .113], radii: [.034, .0285, .036], k: .004}
 - {name: ear, shape: ellipsoid, material: skin, pos: [.113, .654, -.059], rot: [0, .3, 0], radii: [.015, .031, .021], k: .006}
 - {shape: ellipsoid, op: subtract, material: nose, pos: [.131, .655, -.056], radii: [.008, .018, .011], k: .005}
-- {name: eye, group: eyes, shape: ellipsoid, material: eye, pos: [.054, .678, .0855], rot: [0, .38, 0], radii: [.0175, .023, .0085]}
-- {group: eyes, shape: ellipsoid, op: paint, color: '#ffffff', colorBlend: 0, mirror: false, pos: [.0595, .6855, .09], radii: [.0048, .0052, .05], repeat: {count: 2, offset: [-.108, 0, 0]}}
+- {name: eyes, shape: eye, style: button, pos: [.054, .678, .0855], radius: .022}
 - {name: beard, group: beard, shape: beard, material: hair, on: head, line: [[.125, .65, -.04], [.115, .63, .015], [.075, .614, .075], [.035, .618, .097], [0, .612, .1]], tips: [[0, .45, .108]], thickness: .014}
 - {group: beard, shape: tube, op: paint, color: '#3a2219', mirror: false, points: [{pos: [-.042, .577, .13], radius: .0022}, {pos: [-.022, .567, .13], radius: .003}, {pos: [0, .5635, .13], radius: .0034}, {pos: [.022, .567, .13], radius: .003}, {pos: [.042, .577, .13], radius: .0022}], snap: {to: beard, dir: [0, 0, 1]}}
 - {name: torso, group: tunic, shape: tube, material: tunic, mirror: false, section: ellipse, up: [0, 0, 1], points: [{pos: [0, .5, -.004], radius: .083, width: .025}, {pos: [0, .42, 0], radius: .099, width: .028}, {pos: [0, .3257, .008], radius: .099, width: .04}, {pos: [0, .2, .011], radius: .1135, width: .0455}, {pos: [0, .1, .012], radius: .12, width: .047}]}

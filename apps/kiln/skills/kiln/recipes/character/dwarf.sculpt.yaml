@@ -48,11 +48,7 @@ primitives:
 - {name: foot, shape: ellipsoid, material: leather, pos: [.13,.065,.05], radii: [.077,.068,.135], k: .03}
 - {name: sole, shape: ellipsoid, material: dark, pos: [.13,.03,.05], radii: [.084,.03,.145], k: .003}
 # painted face: ellipsoids long in z always reach the surface
-- {name: eyeWhite, frame: head, shape: ellipsoid, op: paint, color: '#fbf6f0', pos: [.05,.1,.13], radii: [.027,.026,.05]}
-- {name: iris, frame: head, shape: ellipsoid, op: paint, color: '#4f9a55', pos: [.047,.102,.13], radii: [.0185,.024,.05]}
-- {name: pupil, frame: head, shape: ellipsoid, op: paint, color: '#14201a', pos: [.047,.102,.13], radii: [.009,.013,.05]}
-- {name: glint, frame: head, shape: ellipsoid, op: paint, color: '#ffffff', mirror: false, pos: [.053,.114,.13], radii: [.006,.007,.05], repeat: {count: 2, offset: [-.092,0,0]}}
-- {name: lash, frame: head, shape: tube, op: paint, color: '#3a2018', points: [{pos: [.022,.115,.135], radius: .004}, {pos: [.05,.125,.125], radius: .005}, {pos: [.078,.112,.105], radius: .004}]}
+- {name: eyes, frame: head, shape: eye, style: anime, op: paint, color: '#4f9a55', pos: [.05,.1,.13], radius: .028, eye: {aspect: 1.1, tilt: .18}}
 - {name: brow, frame: head, group: hair, material: hair, shape: tube, k: 0, points: [{pos: [.018,.142,.138], radius: .01}, {pos: [.05,.158,.128], radius: .013}, {pos: [.09,.145,.1], radius: .005}]}
 - {name: mouth, frame: head, shape: tube, op: paint, color: '#a14d42', points: [{pos: [-.028,.031,.108], radius: .004}, {pos: [0,.022,.118], radius: .005}, {pos: [.028,.031,.108], radius: .004}]}
 # clothes: panels wrap the body at [radius, y], u and v in metres

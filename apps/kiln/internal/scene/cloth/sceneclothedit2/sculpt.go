@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -111,6 +112,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
+	doc = sceneeyes.Complete(doc)
 	res := doc.Resolution
 	if resOverride > 0 {
 		res = resOverride
@@ -353,6 +355,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			mAxis = ""
 		}
 
+		eye := sh == "eye"
+		if eye && mAxis != "" && onPlane(&p, xf, scenesculpt.AxisIdx(mAxis)) {
+			// An eye in the middle of the face is the only one.
+			mAxis = ""
+		}
 		var lay *layBody
 		if sh == "band" || sh == "beard" {
 			if p.K == nil {
@@ -419,6 +426,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			cp.OwnCB = true
 		case docCB != nil:
 			cp.Cb = *docCB
+			if eye {
+				// A drawing has the edges it is drawn with.
+				cp.Cb = 0
+			}
 		}
 		for _, b := range []struct {
 			key, name string
@@ -619,14 +630,25 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
 				return nil, err
 			}
+		case "eye":
+			if err := eyePrim(&cp, doc, &p, xf, snapper, srcs, e.Src, groupByName, e.Sub, docMirror); err != nil {
+				return nil, err
+			}
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if lay == nil {
-			if err := refuseLayKeys(&p, e.Sub); err != nil {
+			if err := refuseLayKeys(&p, e.Sub, eye); err != nil {
 				return nil, err
 			}
+		}
+		if !eye && (p.Style != "" || p.Eye != nil) {
+			key := "style"
+			if p.Style == "" {
+				key = "eye"
+			}
+			return nil, scenesculpt.SculptFieldErrFix(field(key), "write shape: eye, or drop "+key, "only an eye has %s, not a %s", key, p.Shape)
 		}
 		if sh != "panel" {
 			for _, fv := range []struct {
@@ -650,7 +672,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus" || sh == "panel") {
 			cp.Rotated, cp.Rot = true, scenesculpt.SculptRotation(p.Rot)
 		}
-		if xf != nil && sh != "tube" && lay == nil {
+		if xf != nil && sh != "tube" && lay == nil && !eye {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
