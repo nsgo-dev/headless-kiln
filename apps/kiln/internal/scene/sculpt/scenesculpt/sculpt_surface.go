@@ -167,7 +167,8 @@ func (s *SculptSurface) wear(field func(key string) string, k surfaceKeys, seed 
 		s.Mat.Metallic = float32(kind.Metallic)
 	}
 	if !hasDarken {
-		s.AoDarken = kind.AODarken
+		c := s.Mat.BaseColor
+		s.AoDarken = kind.AODarken * scenelook.Darken(scenelook.RGB{float64(c.X), float64(c.Y), float64(c.Z)})
 	}
 	return nil
 }

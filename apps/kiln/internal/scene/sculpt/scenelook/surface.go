@@ -84,6 +84,8 @@ type Look struct {
 	Seed  uint64
 	// Clay is the linear colour of the body below a glaze, or zero for that of buff stoneware.
 	Clay RGB
+	// calm is how the pattern is drawn on a light colour.
+	calm calm
 }
 
 // Plain is the surface of a material that has only coats: its own flat colour.
@@ -133,7 +135,7 @@ func Named(name string) *Kind {
 
 // NewLook is kind with its own coats, then the given ones, one of which replaces the kind's own coat of the same name.
 func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
-	l := &Look{Kind: k, Relief: relief, Vary: vary, Times: 1, Seed: uint64(seed) * 0x9e3779b97f4a7c15}
+	l := &Look{Kind: k, Relief: relief, Vary: vary, Times: 1, Seed: uint64(seed) * 0x9e3779b97f4a7c15, calm: calms[k.Name]}
 	for _, c := range k.coats {
 		if !slices.ContainsFunc(coats, func(o Coat) bool { return o.Name == c.Name }) {
 			l.Coats = append(l.Coats, c.filled())
@@ -216,6 +218,13 @@ func (l *Look) eval(in *Point, heightOnly bool) Sample {
 		}
 	}
 	l.Kind.draw(&s, in, own, l)
+	light := 0.0
+	if !heightOnly {
+		light = Lightness(in.Base)
+		if l.Kind.Name != paintedMetal {
+			s.Color = l.settle(s.Color, in.Base, light)
+		}
+	}
 	if in.Own != nil {
 		l.part(&s, in, own)
 	}
@@ -223,13 +232,12 @@ func (l *Look) eval(in *Point, heightOnly bool) Sample {
 		l.Coats[i].lay(&s, in, q, l)
 	}
 	if l.Vary > 0 && !heightOnly {
-		v := in.Member * l.Vary
-		s.Color = s.Color.times(1+0.38*v).toward(RGB{s.Color[0] * 1.12, s.Color[1], s.Color[2] * 0.84}, 0.5+0.5*v)
+		s.Color = vary(s.Color, in.Member*l.Vary, light)
 	}
 	s.Height *= l.Relief
 	s.Rough = clamp01(s.Rough)
 	s.Metal = clamp01(s.Metal)
-	s.Shade = clamp01(s.Shade)
+	s.Shade = clamp01(s.Shade) * lerp(1, lightShade, light)
 	return s
 }
 
