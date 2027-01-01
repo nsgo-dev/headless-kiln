@@ -29,7 +29,7 @@ func newTileMips(t *tile, base vec) *tileMips {
 		c := tileTexel{1, 1, 1, 0, 0, 1, float32(orm.Pix[4*i]) / 255, float32(float64(orm.Pix[4*i+1]) / 255 / max(1e-3, t.roughness)), float32(orm.Pix[4*i+2]) / 255}
 		if colour != nil {
 			for k := range 3 {
-				by := mean
+				by := mean / (1 - t.dim)
 				if t.own {
 					by = base[k]
 				}

@@ -127,8 +127,9 @@ type tile struct {
 	mean               [3]float64
 	roughness          float64
 	strength           float32
-	// own is set where the maps hold the material's own colour and do not multiply it.
+	// own is set where the maps hold the material's own colour and do not multiply it, and dim is how much darker than the material they leave it.
 	own bool
+	dim float64
 }
 
 // Dress gives every material of b that has no texture yet the maps of its surface (Classify), keeping its colour, metalness and mean roughness, and lays the parts out along their longest side. Glazed parts get maps of their own on one atlas, since their glaze follows the form of the pot. It returns the materials in the order they first appear; name tells a part's.
@@ -170,7 +171,19 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		}
 	}
 	e := extent(b)
-	surface = split(b, surface, &o, e, name)
+	surface = split(b, surface, &o, e, pick, name)
+	ends, courses := map[*scenemodel.Part]*sawn{}, coursesOf(b, surface, &o, e, pick, name)
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for i := range d.Parts {
+			p := &d.Parts[i]
+			if s := surface[p]; (s == Wood || s == planks || s == Bark) && sawable(d, i) {
+				ends[p] = &sawn{cuts: map[[3]vec]Surface{}}
+			}
+		}
+	}
 	var part uint64
 	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{UnwrapUV: true, UVProject: func(p *scenemodel.Part, m render3d.Mesh, world math3d.Mat4) (lightbake.UnwrapResult, bool) {
 		part++
@@ -182,15 +195,12 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		repeat := o.repeat(s, e)
 		res.note(name(p), s, repeat)
 		shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
-		g := pick.turn(name(p))
-		if g == "" && s != Bark && !coursed(s) {
-			return project(pos, tri, shells, repeat), true
+		g := pick.turn(name(p), s)
+		l := lay(pos, tri, shells, s, g, repeat, courses[p])
+		if ends[p] != nil {
+			l.ends(pos, tri, shells, s, g, repeat)
 		}
-		uv := make([]math3d.Vec2, len(pos))
-		for i, at := range lay(pos, tri, shells, s, g, repeat).uv {
-			uv[i] = math3d.Vec2{X: float32(at[0]), Y: float32(at[1])}
-		}
-		return lightbake.UnwrapResult{UV2: uv, PerCorner: true}, true
+		return lightbake.UnwrapResult{UV2: uvOf(pos, &l, ends[p]), PerCorner: true}, true
 	}}); err != nil {
 		return nil, err
 	}
@@ -205,7 +215,8 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			if s == Plain || s == Kept || len(p.Mesh.UVs) != len(p.Mesh.Positions) || len(p.Mesh.UVs) == 0 {
 				continue
 			}
-			key := keyOf(s, &p.Material.BaseColor)
+			base := p.Material.BaseColor
+			key := keyOf(s, &base)
 			t := tiles[key]
 			if t == nil {
 				var err error
@@ -216,12 +227,28 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 				res.Size = max(res.Size, t.orm.Image.Bounds().Dx())
 			}
 			t.cover(&p.Material)
+			if e := ends[p]; e != nil {
+				e.side, e.base = t, base
+			}
 			if t.normal != nil {
 				_ = scenemesh.GltfTangents(&p.Mesh)
 			}
 		}
 	}
-	return res, shade(ctx, b, surface, o.Strength)
+	if err := shade(ctx, b, surface, o.Strength); err != nil {
+		return nil, err
+	}
+	return res, partEnds(b, ends, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
+		key := keyOf(s, base)
+		if tiles[key] == nil {
+			t, err := draw(ctx, key, o)
+			if err != nil {
+				return nil, err
+			}
+			tiles[key] = t
+		}
+		return tiles[key], nil
+	})
 }
 
 func textured(m *scenemodel.Material) bool {
@@ -249,6 +276,9 @@ func extent(b *scenemodel.Built) float64 {
 
 func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	s := key.surface
+	if slices.Contains(cutEnds, s) {
+		return drawEnd(ctx, key, o)
+	}
 	file := "surfaces/" + string(s) + ".texture.yaml"
 	raw, err := surfaceFS.ReadFile(file)
 	if err != nil {
@@ -272,17 +302,22 @@ func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
 		return t, nil
 	}
 	fade(r.BaseColor.Pix, o.Strength)
-	t.color, t.normal, t.mean = tex("baseColor", r.BaseColor), tex("normal", r.Normal), [3]float64{}
-	pix := r.BaseColor.Pix
+	t.color, t.normal = tex("baseColor", r.BaseColor), tex("normal", r.Normal)
+	t.mean = meanColour(r.BaseColor.Pix)
+	return t, nil
+}
+
+// meanColour is the mean linear colour of the RGBA pixels pix.
+func meanColour(pix []uint8) (mean [3]float64) {
 	for i := 0; i+3 < len(pix); i += 4 {
 		for k := range 3 {
-			t.mean[k] += toLinear(float64(pix[i+k]) / 255)
+			mean[k] += toLinear(float64(pix[i+k]) / 255)
 		}
 	}
-	for k := range t.mean {
-		t.mean[k] /= float64(len(pix) / 4)
+	for k := range mean {
+		mean[k] /= float64(len(pix) / 4)
 	}
-	return t, nil
+	return mean
 }
 
 // fade brings the RGBA pixels pix strength times as near to their mean as they are.

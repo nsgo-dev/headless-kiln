@@ -99,13 +99,16 @@ func matches(pattern, name string) bool {
 	return ok || strings.EqualFold(pattern, name)
 }
 
-// turn is the grain Options.Turns gives the material name, or "". The last one that names it counts.
-func (p *picker) turn(name string) Grain {
+// turn is the grain Options.Turns gives the material name of the surface s, or "", and through for wood whose name says that it is the cut face of a log. The last one that names it counts.
+func (p *picker) turn(name string, s Surface) Grain {
 	var g Grain
 	for _, t := range p.o.Turns {
 		if matches(t.Material, name) {
 			g = t.Grain
 		}
+	}
+	if g == "" && (s == Wood || s == planks) && slices.ContainsFunc(nameWords(name), func(w string) bool { return sliceWords[w] }) {
+		return through
 	}
 	return g
 }
@@ -134,4 +137,9 @@ func (p *picker) surface(m *scenemodel.Material) Surface {
 		s = Finish(m)
 	}
 	return s
+}
+
+// quarried reports whether the material name is of a stone that walls are built of, as far as anyone said.
+func (p *picker) quarried(name string) bool {
+	return !slices.ContainsFunc(p.o.As, func(a As) bool { return matches(a.Material, name) }) && slices.ContainsFunc(nameWords(name), func(w string) bool { return quarried[w] })
 }

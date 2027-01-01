@@ -50,7 +50,7 @@ var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Bric
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
 	Plain:   "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
-	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk wicker driftwood plywood parquet crate barrel stave staves piling",
+	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk endgrain heartwood sapwood wicker driftwood plywood parquet crate barrel stave staves piling",
 	Metal:   "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
 	Stone:   "stone rock granite marble limestone sandstone slate basalt concrete cement mortar plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt bone ivory",
 	Brick:   "brick bricks brickwork firebrick",

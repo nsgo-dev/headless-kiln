@@ -231,8 +231,12 @@ func TestShadeFollowsShape(t *testing.T) {
 	b := model([]string{"oak"}, post)
 	dress(t, b, Options{Strength: 1})
 	p := &b.Drawables[0].Parts[0]
-	if len(p.Mesh.Indices) != len(post.Indices) {
-		t.Fatalf("%d indices, want %d", len(p.Mesh.Indices), len(post.Indices))
+	whole := 0
+	for _, q := range b.Drawables[0].Parts {
+		whole += len(q.Mesh.Indices)
+	}
+	if whole != len(post.Indices) {
+		t.Fatalf("%d indices, want %d", whole, len(post.Indices))
 	}
 	if len(p.VertexColors) != len(p.Mesh.Positions) || len(p.Mesh.Normals) > 0 && len(p.Mesh.Normals) != len(p.Mesh.Positions) || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
 		t.Fatal("the split vertices miss attributes")

@@ -226,7 +226,7 @@ func TestPlanksFollowPieces(t *testing.T) {
 			n += len(p.Mesh.Positions)
 		}
 	}
-	if len(b.Drawables[0].Parts) != 2 || n != len(both.Positions) {
-		t.Errorf("%d parts of %d corners, want 2 of %d", len(b.Drawables[0].Parts), n, len(both.Positions))
+	if len(b.Drawables[0].Parts) != 4 || n != len(both.Positions) {
+		t.Errorf("%d parts of %d corners, want the leg, the top and the ends of each of %d", len(b.Drawables[0].Parts), n, len(both.Positions))
 	}
 }
