@@ -222,6 +222,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		if unitScale != 1.0 {
 			bp.Mesh.Transform(scaleMat)
 		}
+		bp.Mesh = bp.Mesh.WithoutExportSlivers()
 		bp.Mesh.SetDefaultMaterial(bp.Material)
 		bp.Bounds = bp.Mesh.Bounds()
 		bp.Topology = bp.Mesh.CheckTopology()

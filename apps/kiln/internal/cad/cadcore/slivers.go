@@ -77,6 +77,37 @@ func (m *PolyMesh) withoutSlivers(minEdge float64) *PolyMesh {
 // exportGrid is the cell in metres within which a check of an exported mesh takes vertices for one.
 const exportGrid = 1e-5
 
+// WithoutExportSlivers returns m, a closed solid in metres, without the triangles that have no area left once an export rounds them, such as a boolean leaves where a cut grazes an edge. m itself comes back when it has none or would not stay the same solid without them. What is shorter than a thousandth of m is its shape on a tiny part, and stays.
+func (m *PolyMesh) WithoutExportSlivers() *PolyMesh {
+	if !m.exportSlivers() {
+		return m
+	}
+	b := m.Bounds()
+	out := m.withoutSlivers(min(2.2*exportGrid, b.Max.Sub(b.Min).Len()/1000))
+	if out == m || !sameSolid(m, out) {
+		return m
+	}
+	out.Finished = m.Finished
+	return out
+}
+
+// exportSlivers reports whether an export of m, in metres, holds a triangle with two corners in one cell of exportGrid or an area under a cell's.
+func (m *PolyMesh) exportSlivers() bool {
+	single := func(p Vec3) Vec3 { return Vec3{float64(float32(p.X)), float64(float32(p.Y)), float64(float32(p.Z))} }
+	cell := func(p Vec3) [3]int64 {
+		return [3]int64{int64(math.Round(p.X / exportGrid)), int64(math.Round(p.Y / exportGrid)), int64(math.Round(p.Z / exportGrid))}
+	}
+	for _, f := range m.Faces {
+		for _, t := range m.TriangulateFace(f.Verts) {
+			a, b, c := single(m.Verts[t[0]]), single(m.Verts[t[1]]), single(m.Verts[t[2]])
+			if ca, cb, cc := cell(a), cell(b), cell(c); ca == cb || cb == cc || cc == ca || b.Sub(a).Cross(c.Sub(a)).Len()/2 < exportGrid*exportGrid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // exportsClosed reports whether m, whose units are that many metres, is still a closed surface once exported: its vertices in single precision and rounded to exportGrid, without the triangles that lose a side to it.
 func (m *PolyMesh) exportsClosed(metres float64) bool {
 	type place [3]int64

@@ -170,3 +170,36 @@ func TestReviewShowsClips(t *testing.T) {
 		t.Errorf("clips %q, exit %d", doc.Clips, code)
 	}
 }
+
+// TestReviewLiftsFlushParts joins a frame of flush beams, whose cut ends are another material than the sides they lie in one plane with, and a bar flush with the pane behind it: nothing in the model that is handed over may flicker.
+func TestReviewLiftsFlushParts(t *testing.T) {
+	dir := t.TempDir()
+	frame, lamp, glb := filepath.Join(dir, "frame.cad.yaml"), filepath.Join(dir, "lamp.cad.yaml"), filepath.Join(dir, "both.glb")
+	clitest2.WriteFile(t, frame, `version: 1
+materials: {oak: {color: '#6a4429'}}
+parts:
+  - {name: long, material: oak, primitive: box, size: [.6, .06, .06], move: [0, 0, .27], pattern: {kind: mirror, axis: z}}
+  - {name: short, material: oak, primitive: box, size: [.06, .06, .6], move: [.27, 0, 0], pattern: {kind: mirror, axis: x}}
+`)
+	clitest2.WriteFile(t, lamp, `version: 1
+materials:
+  oak: {color: '#6a4429'}
+  lamp_glow: {color: '#ffc765', emissive: '#ff9a2e'}
+parts:
+  - {name: pane, material: lamp_glow, primitive: box, size: [.24, .28, .03]}
+  - {name: bar, material: oak, primitive: box, size: [.016, .28, .05], move: [0, 0, .005]}
+`)
+	code, doc := reviewJSON(t, frame, lamp, "-glb", glb, "-o", filepath.Join(dir, "look.png"))
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %+v", code, doc.Diagnostics)
+	}
+	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeCoplanarOverlap || d.Code == diag.CodeAssetTopology {
+			t.Errorf("%s: %s", d.Code, d.Message)
+		}
+	}
+	// The closed beams and boards are closed still.
+	if code, stdout, stderr := clitest1.RunCapture(t, "check", "-require-whole-watertight", glb); code != clicore.ExitOK {
+		t.Errorf("check: exit %d\n%s%s", code, stdout, stderr)
+	}
+}
