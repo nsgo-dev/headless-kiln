@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -20,10 +21,20 @@ const draftTile = 480
 
 // What a draft leaves out, by the kind of file.
 const (
-	draftSculptNote   = "draft: a coarse mesh whose thin parts are thickened and creases rounded, without normal detail, shapes or baked maps; run kiln check for stray pieces under a voxel off, buried primitives, unused cuts, overlapping surfaces and skin weights"
+	draftSculptNote   = "draft: half the grid and smaller maps; kiln sculpt or kiln review -glb builds it in full"
+	draftOutlineNote  = "draft: a coarse mesh whose thin parts are thickened and creases rounded, without normal detail, shapes or baked maps; run kiln check for stray pieces under a voxel off, buried primitives, unused cuts, overlapping surfaces and skin weights"
 	draftCADNote      = "draft: textures at reduced size; the findings are kiln check's"
 	draftAssemblyNote = "draft: coarse sculpts and textures at reduced size, without baked maps; run kiln check for the findings on each part's surface"
 )
+
+// loadSculptDraft loads the draft of the *.sculpt.yaml file at path that kiln review without -glb looks at too, from the build cache when one of them has built it. device is what bakes its maps, as sculptFlags takes it.
+func loadSculptDraft(path string, vars clicore.ModelVars, device string, aspect float32) (*climesh.RenderInputs, error) {
+	sc, ds, use, err := cliassemble2.LoadModelScene(path, "", aspect, vars, sculptFlags(draftMaps, device, true)...)
+	if err != nil {
+		return nil, err
+	}
+	return &climesh.RenderInputs{Sc: sc, Ds: ds, BuildCache: use}, nil
+}
 
 // loadDraft builds the *.sculpt.yaml, *.cad.yaml or *.assembly.yaml file at path at draft quality, lit and placed as loadModelScene stages the full build, with the findings that need no full mesh and a line on what the draft leaves out. It never touches the build cache.
 func loadDraft(path string, vars clicore.ModelVars) (*climesh.RenderInputs, string, error) {
@@ -40,7 +51,7 @@ func loadDraft(path string, vars clicore.ModelVars) (*climesh.RenderInputs, stri
 	note := draftAssemblyNote
 	switch {
 	case clibakemaps.IsSculptFile(path):
-		note = draftSculptNote
+		note = draftOutlineNote
 		if in.Ds, err = authorglb.DraftSculptFindings(ctx, path, vars.SceneVars(), res.Scene); err != nil {
 			return nil, "", err
 		}

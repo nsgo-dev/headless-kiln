@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -65,6 +66,8 @@ type SculptOptions struct {
 	Vars scenecore3.Vars
 	// Name names the mesh of a file that sets no name.
 	Name string
+	// Draft samples every surface on half its grid, or on as much of it as its thinnest part needs: a build to look at, whose detail the baked maps still carry. Its diagnostics leave out those that only the full grid or maps of their full size can answer.
+	Draft bool
 	// Device is where the field is meshed, as kiln sculpt's -device takes it: cpu (or empty), bit-exact per GOARCH; gpu, sampling the field and placing the vertices with compute shaders on the hardware GPU (sceneclothedit2.SculptGPU); or auto, the GPU when there is one.
 	Device string
 }
@@ -321,6 +324,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptNoteDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, scenevetclinic.SculptDetailDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, formspec.AngleUnits(inPath, raw, "sculpt")...)
+	if o.Draft {
+		field.Coarsen()
+	}
 	// The file's triangles budget applies unless a setting sets the decimation.
 	decimate, targetTris := o.Decimate, o.TargetTris
 	if targetTris == 0 && decimate == 0 {
@@ -429,6 +435,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		if o.UnwrapUV && o.UVAtlas > 0 {
 			bakeSize, bakeMax = o.UVAtlas, max(o.UVAtlas, 2048)
 		}
+	case o.Draft && explicitSize == draftAtlas:
+		bakeSize, bakeMax, bakeSpill = explicitSize, 2*explicitSize, scenecore3.MaxTextureSize
+		minDensity = draftTexels / float64(field.Bounds().Size().Len())
 	case explicitSize > 0:
 		bakeSize, bakeMax, bakeSpill = explicitSize, explicitSize, scenecore3.MaxTextureSize
 	case bakeNormals:
@@ -683,8 +692,20 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		return nil, err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, fds...)
+	if o.Draft {
+		doc.Diagnostics = slices.DeleteFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return slices.Contains(fullOnly, d.Code) })
+	}
 	return b, nil
 }
+
+// draftAtlas is the explicit texture size that a Draft build doubles where its charts would leave fewer than draftTexels texels along the model's diagonal: a close-up of kiln review, 270 pixels across an eighth of it on each side, then shows a texel on two pixels at most.
+const (
+	draftAtlas  = 1024
+	draftTexels = 576
+)
+
+// fullOnly are the findings of a build that only its full grid and maps of their full size can answer, which a Draft one leaves out.
+var fullOnly = []string{diag.CodeSculptSharpUnused, diag.CodeSculptNormalMapMiss, diag.CodeSculptNormalMapCoarse, diag.CodeSculptColorTextureSize}
 
 // paintTexels is how many texels -color-texture auto wants across the narrowest paint, and paintEdges how many of the shipped mesh's edges must fit across a paint for vertex colours to draw it.
 const (

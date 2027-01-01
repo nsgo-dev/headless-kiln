@@ -55,13 +55,13 @@ func findCode(ds []diag.Diagnostic, code string) *diag.Diagnostic {
 	return nil
 }
 
-// TestViewsDraft checks that -draft draws a sculpt without touching the build cache, names a stray piece and a part too thin for the grid on their lines, says what it left out, and follows every edit.
+// TestViewsDraft checks that -draft draws a sculpt whose draft kiln review finds in the build cache and a full build does not, names a stray piece and a part too thin for the grid on their lines, says what it left out, and follows every edit.
 func TestViewsDraft(t *testing.T) {
 	t.Chdir(t.TempDir())
-	cache := useBuildCache(t)
+	useBuildCache(t)
 	clitest1.WriteTestFile(t, "a.sculpt.yaml", draftSculpt)
 	code, doc := runViews(t, "a.sculpt.yaml", "-draft", "-o", "a.png")
-	if code != clicore.ExitOK || !doc.OK || !doc.Draft || !doc.Fast || !strings.Contains(doc.DraftNote, "kiln check") || doc.TileWidth != 480 || doc.TileHeight != 480 || len(doc.Views) != 6 {
+	if code != clicore.ExitOK || !doc.OK || !doc.Draft || !doc.Fast || !strings.Contains(doc.DraftNote, "kiln sculpt") || doc.TileWidth != 480 || doc.TileHeight != 480 || len(doc.Views) != 6 {
 		t.Fatalf("exit %d: %+v", code, doc)
 	}
 	if d := findCode(doc.Diagnostics, diag.CodeSculptFragment); d == nil || d.Severity != diag.Warning || d.Line != 5 {
@@ -70,8 +70,13 @@ func TestViewsDraft(t *testing.T) {
 	if d := findCode(doc.Diagnostics, diag.CodeSculptThinFeature); d == nil || d.Line != 6 || !strings.Contains(d.Message, "at resolution 160") {
 		t.Errorf("the wire is thinner than the file's own voxels, on line 6: %+v", d)
 	}
-	if ents, _ := os.ReadDir(cache); len(ents) != 0 {
-		t.Errorf("a draft left %d files in the build cache, where the full build would find them", len(ents))
+	for _, c := range []struct {
+		args []string
+		want string
+	}{{[]string{"review", "a.sculpt.yaml", "-size", "40", "-o", "r.png", "-json"}, `"buildCache": "hit"`}, {[]string{"views", "a.sculpt.yaml", "-o", "v.png", "-size", "40", "-fast", "-json"}, `"buildCache": "miss"`}} {
+		if _, stdout, _ := clitest1.RunCapture(t, c.args...); !strings.Contains(stdout, c.want) {
+			t.Errorf("after the draft, %v does not say %s:\n%s", c.args, c.want, stdout)
+		}
 	}
 	if _, again := runViews(t, "a.sculpt.yaml", "-draft", "-o", "b.png"); again.PixelSHA256 != doc.PixelSHA256 {
 		t.Error("the same file drew another picture")

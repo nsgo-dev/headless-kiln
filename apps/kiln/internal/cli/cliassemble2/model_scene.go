@@ -24,8 +24,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache.
-func LoadModelGLB(path string, vars clicore.ModelVars) (sc *sceneclothedit1.Scene, ds []diag.Diagnostic, use climesh.BuildCacheUse, err error) {
+// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache. extra are more flags of the build command.
+func LoadModelGLB(path string, vars clicore.ModelVars, extra ...string) (sc *sceneclothedit1.Scene, ds []diag.Diagnostic, use climesh.BuildCacheUse, err error) {
 	if vars.Variant != "" {
 		sc, ds, err := climesh.LoadModelVariant(path, vars.Variant)
 		return sc, ds, "", err
@@ -39,7 +39,7 @@ func LoadModelGLB(path string, vars clicore.ModelVars) (sc *sceneclothedit1.Scen
 		}
 		defer os.RemoveAll(dir)
 		modelPath = filepath.Join(dir, clicore.SanitizeFilePart(clicore.SceneBase(path))+".glb")
-		if buildDiags, use, err = BuildModelFile(path, modelPath, vars); err != nil || diag.HasErrors(buildDiags) {
+		if buildDiags, use, err = BuildModelFile(path, modelPath, vars, extra...); err != nil || diag.HasErrors(buildDiags) {
 			return nil, buildDiags, use, err
 		}
 	}
@@ -104,8 +104,8 @@ func ModelBuilder(path string) (string, func(*App, *flag.FlagSet) func([]string)
 }
 
 // loadModelScene is loadModelGLB staged for rendering: the calibrated studio lights unless the model brings lights of its own, and a current camera at the 3/4 view kiln cad -preview and kiln sculpt -preview use, framing the model for images of the given aspect (width / height). With camera set it selects that camera of the model instead.
-func LoadModelScene(path, camera string, aspect float32, vars clicore.ModelVars) (*sceneclothedit1.Scene, []diag.Diagnostic, climesh.BuildCacheUse, error) {
-	sc, ds, use, err := LoadModelGLB(path, vars)
+func LoadModelScene(path, camera string, aspect float32, vars clicore.ModelVars, extra ...string) (*sceneclothedit1.Scene, []diag.Diagnostic, climesh.BuildCacheUse, error) {
+	sc, ds, use, err := LoadModelGLB(path, vars, extra...)
 	if sc == nil {
 		return nil, ds, use, err
 	}
