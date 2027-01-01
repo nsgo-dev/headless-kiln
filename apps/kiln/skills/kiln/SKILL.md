@@ -14,8 +14,8 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 | Task | Recipe | Examples |
 |---|---|---|
 | person, hero, knight, dwarf | `character` | hero, dwarf, gnome, coat, knight |
-| animal, monster, insect, statue, organic shape | `creature` | fox, drake, tortoise, crab, octopus |
-| gadget, weapon, furniture, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket |
+| animal, monster, insect, statue, organic shape | `creature` | fox, drake, tortoise, crab, octopus, lantern |
+| gadget, weapon, furniture, vase, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket, jar |
 | room, landscape, level, light | `scene` | study, camp, living |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above | |
 | rig a given mesh, clips, weapon in the hand | `rig-animate` | |
@@ -25,7 +25,7 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 
 2. **Copy the example, never start from nothing**: `kiln skill character/hero > hero.sculpt.yaml`, with every edit you already know of in one go.
 3. **Shape it on drafts**: `kiln views thing.sculpt.yaml -draft -o draft.png`, also for a `.cad.yaml` or `.assembly.yaml`, shows six sides and the findings within seconds, without maps or a .glb; `-ref sheet.reference.yaml` puts the drawing beside it. Build the real file once the shape is right.
-4. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there, and you would judge the previous version. What did not change comes from a cache.
+4. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there to mislead you. What did not change comes from a cache.
 5. **Look at every picture you make**, several at a time: `kiln texsheet a.png b.png -cols 2 -o sheet.png` puts them on one sheet, also for a before and after picture. Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
 6. **Before you hand it in**: `kiln review thing.glb -o review.png` puts a large picture, all sides and close-ups on one sheet and lists what still makes the model look unfinished, worst first, each with the command or key that fixes it. Then run `kiln check` on the file you deliver and fix its errors; its last line names what it did not check and the flags that do.
 

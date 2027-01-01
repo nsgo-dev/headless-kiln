@@ -9,7 +9,7 @@ One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bo
 - `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
 - `creature/tortoise.sculpt.yaml`: heavy legs, beak, its own joints and a mossy shell of stone plates laid by `cover`. For anything plated or scaled.
 - `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs.
-- `creature/lantern.sculpt.yaml`: a thing come alive, lit from inside: paper lantern with ribs, hoops, caps, tassel, painted face, arms and legs; `creature/lantern.tween.yaml` is its idle clip. For lamps, teapots, pumpkins, mushrooms, cushions with a face.
+- `creature/lantern.sculpt.yaml`: a thing come alive, lit from inside: paper lantern of lobed panels with bamboo ribs, ornament bands, tassel, painted face, arms and legs; `creature/lantern.tween.yaml` is its idle clip. For lamps, teapots, pumpkins, mushrooms, cushions with a face.
 
 Take the closest, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
@@ -59,6 +59,8 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **Plates, scales, feathers**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows; `form: scale` or `feather`, on a tube they run along it. Rock wants `surface: stone`, `surfaceRelief: .5`, `coats: [{name: moss, amount: .5}]`: `mossy-stone` and `cracked-stone` draw cracks as wide as a plate's edge, which hide where one ends.
 - **Glowing eye**: a sphere standing half out of a dark socket, with a slit pupil.
 - **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp at a point. Never paint rings of brighter materials: they show as bands. Light shines through painted eyes and keeps their edges smooth.
+- **Panels and ribs**: `lobes: 16` on an ellipsoid, sphere or tube makes a lantern, pumpkin or melon; a tube with `ribs: <body>, radius: .0036, joints: 6` lays a bamboo rib in every groove; `edge: '#b01a10'` in the gradient above lets the panels glow from their middles.
+- **Ornament**: `{op: paint, shape: band, on: <body>, material: gold, pos: <a point of its plane>, width: .034, thickness: .01, ornament: fret}` closes round any body in whole motifs: fret, wave, scroll, cloud, beads, petals, leaves, zigzag.
 - **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.

@@ -16,6 +16,11 @@ func (p *CompiledPrim) SlopeIn(segs []int32, x, y, z, r float64) float64 {
 	if p.Sdf != nil {
 		return math.Inf(1)
 	}
+	if p.Lobes != nil {
+		plain := *p
+		plain.Lobes = nil
+		return (plain.SlopeIn(segs, x, y, z, r) + p.Lobes.Slope()) * p.Lobes.Inv()
+	}
 	switch p.Shape {
 	case "sphere", "box", "torus":
 		return 1
@@ -28,6 +33,9 @@ func (p *CompiledPrim) SlopeIn(segs []int32, x, y, z, r float64) float64 {
 			return 1
 		}
 	case "tube":
+		if p.Tube.lobes != nil {
+			break
+		}
 		return p.Tube.slopeIn(segs, x, y, z, r)
 	}
 	return math.Inf(1)

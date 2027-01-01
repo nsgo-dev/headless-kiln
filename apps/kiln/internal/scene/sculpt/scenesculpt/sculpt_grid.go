@@ -52,8 +52,16 @@ func PrimInterval(p *CompiledPrim, x, y, z, r float64) (lo, hi float64) {
 	case "band", "beard":
 		lo, hi = p.Lay.Interval([3]float64{x, y, z}, r)
 	default:
-		d := EvalPrim(p, x, y, z)
+		d := 0.0
+		if p.Lobes != nil {
+			d = evalPlain(p, x, y, z)
+		} else {
+			d = EvalPrim(p, x, y, z)
+		}
 		lo, hi = d-r, d+r
+	}
+	if p.Lobes != nil {
+		lo, hi = p.lobedInterval(lo, hi, x, y, z, r)
 	}
 	return lo - SculptMargin(lo), hi + SculptMargin(hi)
 }

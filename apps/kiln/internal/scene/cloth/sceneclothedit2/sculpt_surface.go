@@ -167,7 +167,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 			}
 		}
 	}
-	if count == 0 && !slices.ContainsFunc(sh.fine, func(i int32) bool { return ground[i] > 0 }) {
+	if count == 0 && !slices.ContainsFunc(sh.fine, func(i int32) bool { return ground[i] > 0 || f.Prims[i].Tints && w[i] > 0 }) {
 		return ShadedTexel{}, false
 	}
 	solid := plainW
@@ -239,6 +239,10 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 	}
 	for _, i := range sh.fine {
 		wi := ground[i]
+		if f.Prims[i].Tints {
+			// An ornament that only colours stands up from the ground it leaves as it is.
+			wi = w[i]
+		}
 		if wi == 0 {
 			continue
 		}

@@ -11,6 +11,7 @@ One `*.cad.yaml` holds the whole object. `kiln cad` builds it in a second, `kiln
 - `hard-surface/nightstand.cad.yaml`: two drawers, four legs. Furniture.
 - `hard-surface/lamp.cad.yaml`: jointed desk lamp. Round and hollow parts, arms at angles, cables and springs.
 - `hard-surface/bracket.cad.yaml`: machined motor bracket. Parts to a drawing with exact holes.
+- `hard-surface/jar.sculpt.yaml`: blue and white porcelain jar. Vases, urns, teapots, anything round with ornament: one `band` line with `ornament: fret` (wave, scroll, cloud, beads, petals, leaves, zigzag) each, painted or gilt. `kiln sculpt jar.sculpt.yaml -o jar.glb -color-texture 2048 -normal-map 2048 -device auto`, without `texture -auto`.
 
 Take the closest, read it, change it, then build and look from both sides:
 

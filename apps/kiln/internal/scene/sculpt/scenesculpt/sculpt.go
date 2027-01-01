@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenemotif"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -240,6 +241,12 @@ type SculptPrimitive struct {
 	Tips     [][3]float64 `yaml:"tips"`
 	Tufts    *int         `yaml:"tufts"`
 	Fullness *float64     `yaml:"fullness"`
+	// Lobes divides an ellipsoid, a sphere or a tube into panels that meet in grooves, Ribs makes a tube the ribs along them, and Joints swells a tube at evenly spaced knots (sculpt_lobes.go).
+	Lobes  *SculptLobes  `yaml:"lobes"`
+	Ribs   *SculptRibs   `yaml:"ribs"`
+	Joints *SculptJoints `yaml:"joints"`
+	// Ornament runs a motif round a band (sculpt_ornament.go).
+	Ornament *SculptOrnament `yaml:"ornament"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -303,6 +310,8 @@ type CompiledPrim struct {
 	Tube *compiledTube `json:"-" yaml:"-" xml:"-"`
 	// panel is a panel's sheet in its own frame (pos, rot), nil for every other shape.
 	Panel *compiledPanel `json:"-" yaml:"-" xml:"-"`
+	// Lobes are the panels of a sphere or an ellipsoid, nil for none; a tube keeps its own (Panels).
+	Lobes *scenemotif.Lobes `json:"-" yaml:"-" xml:"-"`
 	// group indexes SculptField.groups, -1 for a primitive outside every group.
 	Group int32 `json:"-" yaml:"-" xml:"-"`
 	// sharp is the primitive's sharp key: the mesher places the vertices near its surface on creases and corners (sculpt_sharp.go).
@@ -988,6 +997,14 @@ func EvalPrim(p *CompiledPrim, x, y, z float64) float64 {
 	if p.Sdf != nil {
 		return p.Sdf(x, y, z)
 	}
+	if p.Lobes != nil {
+		return p.lobed(evalPlain(p, x, y, z), x, y, z)
+	}
+	return evalPlain(p, x, y, z)
+}
+
+// evalPlain is EvalPrim without a sphere's or an ellipsoid's lobes.
+func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	switch p.Shape {
 	case "sphere":
 		dx, dy, dz := x-p.Pos[0], y-p.Pos[1], z-p.Pos[2]

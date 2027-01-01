@@ -96,6 +96,12 @@ func (f *SculptField) prepareDraft(docMirror string, mainMinB, mainMaxB [3]float
 		minR := scenesculpt.SculptDraftMinRadiusVoxels * sf.InternalVoxel
 		scenesculpt.ThickenDraftPrim(cp, minR)
 	}
+	for i := range f.Prims {
+		if in := f.Prims[i].Inlay(); in != nil {
+			// An ornament lies on its wearer as the draft thickened it.
+			f.Prims[i].Lay = in.On(f.Prims)
+		}
+	}
 
 	// Share the thickened primitive slice with every shell (already aliased, keep
 	// shell pointers consistent with any field copies).

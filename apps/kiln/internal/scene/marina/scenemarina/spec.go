@@ -62,6 +62,42 @@ var (
 		formspec.Key("to", formspec.Vec(formspec.Num(), 3)),
 		formspec.Key("radius", formspec.Num()),
 		formspec.Key("stops", formspec.List(formspec.AnyOf(formspec.Tuple(formspec.Num(), formspec.Str()), formspec.Ref(SculptStopObj)).Labeled("[t,hex]|Stop"))),
+		formspec.Key("edge", formspec.AnyOf(formspec.Str(), formspec.Ref(SculptEdgeObj)).Labeled("hex|Edge")).Note("at the lobes' edges"),
+	}}
+)
+
+// The mappings of the keys that may also be written short: a gradient's edge as a colour, lobes and joints as a count, ribs as their body and an ornament as its motif.
+var (
+	SculptEdgeObj = &formspec.Object{Name: "Edge", Fields: []formspec.Field{
+		formspec.Key("color", formspec.Str()),
+		formspec.Key("emissive", formspec.Str()),
+		formspec.Key("strength", formspec.Num()).Def("0.25"),
+	}}
+	SculptLobesObj = &formspec.Object{Name: "Lobes", Doc: "Panels round +Y or a tube, grooves between.", Fields: []formspec.Field{
+		formspec.Key("count", formspec.Int()).Note("2..128"),
+		formspec.Key("depth", formspec.Num()).Note("m; <0 flutes, 0 flat"),
+		formspec.Key("sharp", formspec.Num()).Def("0.85"),
+		formspec.Key("phase", formspec.Num()).Def("0"),
+	}}
+	SculptRibsObj = &formspec.Object{Name: "Ribs", Doc: "A tube up each groove of on's lobes, or count.", Fields: []formspec.Field{
+		formspec.Key("on", formspec.Str()),
+		formspec.Key("count", formspec.Int()),
+		formspec.Key("phase", formspec.Num()),
+		formspec.Key("from", formspec.Num()).Def("0.04"),
+		formspec.Key("to", formspec.Num()).Def("0.96"),
+	}}
+	SculptJointsObj = &formspec.Object{Name: "Joints", Doc: "Knots, as bamboo's.", Fields: []formspec.Field{
+		formspec.Key("count", formspec.Int()),
+		formspec.Key("size", formspec.Num()).Note("0.2; ribs 0.45"),
+		formspec.Key("width", formspec.Num()).In("m"),
+	}}
+	SculptOrnamentObj = &formspec.Object{Name: "Ornament", Doc: "Whole motifs round; gold unless color or material.", Fields: []formspec.Field{
+		formspec.Key("motif", formspec.Enum(scenesculpt.SculptMotifs...)),
+		formspec.Key("count", formspec.Int()),
+		formspec.Key("color", formspec.Str()),
+		formspec.Key("material", formspec.Str()),
+		formspec.Key("relief", formspec.Num()).In("m"),
+		formspec.Key("lines", formspec.Bool()).Def("true"),
 	}}
 )
 

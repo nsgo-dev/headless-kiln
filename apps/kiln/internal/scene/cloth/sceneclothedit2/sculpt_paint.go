@@ -3,6 +3,7 @@ package sceneclothedit2
 import (
 	"context"
 	"math"
+	"slices"
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -206,6 +207,23 @@ func (t *paintTarget) foot(p [3]float64, reach float64) ([3]float64, bool) {
 		}
 	}
 	return p, false
+}
+
+// lobed reports whether a body near the paint has lobes, so that sdf runs short of the true distance.
+func (t *paintTarget) lobed() bool {
+	return slices.ContainsFunc(t.keep.Prims, func(i int32) bool { return t.f.Prims[i].Panels() != nil })
+}
+
+// between reports whether the solid lies between a and b, two places outside it.
+func (t *paintTarget) between(a, b [3]float64) bool {
+	const steps = 16
+	step := scenesculpt.Scale3(scenecore3.Sub3(b, a), 1./steps)
+	for range steps - 1 {
+		if a = scenecore3.Vec3Add(a, step); t.sdf(a) <= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // paintSurfaces are the fields of the surfaces the paint i can colour, as its shape is written, before the document's deform: the main solid, and every separate shell whose first member stands before the paint, since a later one paints over it.
@@ -419,8 +437,13 @@ func (f *SculptField) layLine(i int, cp *scenesculpt.CompiledPrim, fields []*Scu
 			// The far end of the cross-section, away from open air: beyond the solid when the line holds all of it.
 			far := scenecore3.Sub3(st.Pos, scenesculpt.Scale3(n, ext))
 			if best.sdf(far) > 0 {
-				brush++
-				continue
+				if d <= 0 || !best.lobed() || best.between(st.Pos, far) {
+					brush++
+					continue
+				}
+				// The distance to a body with lobes runs short, so the line stops in front of it.
+				painted[k] = false
+				reached--
 			}
 		}
 		q, ok := best.foot(st.Pos, reach)

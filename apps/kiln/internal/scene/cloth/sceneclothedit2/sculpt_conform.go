@@ -7,8 +7,10 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
 // conformPanel samples the solid before cp (through snapper's target, the main solid without detail) over cp's panel's box widened by the margin, then shrinks the box to the cells the sheet can reach.
@@ -248,4 +250,117 @@ func reflectBeard(line, tips [][3]float64, ax int) (l, t [][3]float64) {
 		}
 	}
 	return l, t
+}
+
+// layRibs are the tubes of the ribs e asks for, over the body its ribs name: every primitive of it that has lobes, or the first that can have some. room is how many primitives the sculpt still has room for.
+func layRibs(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, srcs []int, groupByName map[string]int, room int) ([]scenesculpt.ExpandedPrim, error) {
+	field := e.Sub("ribs", "on")
+	on, g, err := scenesculpt.BodyTarget(doc, field, e.P.Ribs.On, "rib", e.Src, srcs, groupByName)
+	if err != nil {
+		return nil, err
+	}
+	if g >= 0 {
+		on = groups[g].Members
+	}
+	var members []int32
+	for _, want := range []bool{true, false} {
+		for _, m := range on {
+			cp := &prims[m]
+			if cp.Op == "union" && (cp.Shape == "sphere" || cp.Shape == "ellipsoid" || cp.Tube != nil) && (cp.Panels() != nil || !want && len(members) == 0) {
+				members = append(members, m)
+			}
+		}
+		if len(members) > 0 {
+			break
+		}
+	}
+	if len(members) == 0 {
+		return nil, scenesculpt.SculptFieldErrFix(field, "name an ellipsoid, a sphere or a tube", "%q has no round body for ribs to run over", e.P.Ribs.On)
+	}
+	bodies, bones := make([]*scenesculpt.CompiledPrim, len(members)), make([]string, len(members))
+	for k, m := range members {
+		bodies[k], bones[k] = &prims[m], doc.Primitives[srcs[m]].Bone
+	}
+	out, err := scenesculpt.LayRibs(doc, e, bodies, bones, pairAxis(prims, members) >= 0)
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > room {
+		return nil, scenesculpt.SculptFieldErrFix(e.Sub("ribs", "count"), "use fewer ribs", "the sculpt expands to more than the %d primitives kiln compiles", scenesculpt.SculptMaxExpandedPrimitives)
+	}
+	return out, nil
+}
+
+// wearOrnament lays the ornament of primitive p, compiled as cp and next after prims, or its trim's: a painted band becomes its ornament, and for any other wearer it returns the paint to follow it. nil without one.
+func wearOrnament(sub func(parts ...any) string, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, at int, scale float64, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, surfaces []scenesculpt.SculptSurface, matByName map[string]int) (*scenesculpt.CompiledPrim, error) {
+	o, keys := scenesculpt.OrnamentOf(p)
+	if o == nil {
+		return nil, nil
+	}
+	field := func(parts ...any) string { return sub(append(slices.Clone(keys), parts...)...) }
+	if p.Trim != nil && p.Trim.Ornament != nil && p.Ornament != nil {
+		return nil, scenesculpt.SculptFieldErrFix(field(), "keep the band's ornament, or its trim's", "the band already has an ornament over its whole face")
+	}
+	extra := cp.K / 4
+	for _, d := range doc.Detail {
+		extra += math.Abs(d.Amplitude)
+	}
+	if cp.Detail != nil {
+		extra += cp.Detail.Amp
+	}
+	if cp.Group >= 0 {
+		g := &groups[cp.Group]
+		if len(doc.Groups[cp.Group].Deform) > 0 {
+			return nil, scenesculpt.SculptFieldErrFix(field(), "take the "+cp.Shape+" out of the group, or the deform off it", "group %q has a deform, which moves its members' surface but not an ornament", g.Name)
+		}
+		if g.Detail != nil {
+			extra += g.Detail.Amp
+		}
+		extra += g.K / 4
+	}
+	on := make([]*scenesculpt.CompiledPrim, len(cp.Under))
+	for k, m := range cp.Under {
+		on[k] = &prims[m]
+	}
+	var tr *scenesculpt.SculptTrim
+	if p.Ornament == nil {
+		tr = p.Trim
+	}
+	out, err := scenesculpt.CompileOrnament(field, o, tr, scale, cp, at, on, extra, surfaces, matByName)
+	if err != nil {
+		return nil, err
+	}
+	if cp.Op == "paint" {
+		*cp = *out
+		return nil, nil
+	}
+	return out, nil
+}
+
+// edgeNote warns that the gradient at field has an edge that no lobes show.
+func edgeNote(src int, field string) scenesculpt.SculptNote {
+	return scenesculpt.SculptNote{Src: src, Code: diag.CodeSculptKeyIgnored, Field: field + ".edge", Key: "edge", Why: "the gradient fades to its edge between the lobes of what wears it, and that has none", Fix: "give the body lobes, such as lobes: 14, or {count: 14, depth: 0} to leave it smooth"}
+}
+
+// materialEdgeNotes warns of the materials whose gradient has an edge that none of their wearers' lobes show.
+func materialEdgeNotes(surfaces []scenesculpt.SculptSurface, prims []scenesculpt.CompiledPrim, srcs []int) []scenesculpt.SculptNote {
+	var out []scenesculpt.SculptNote
+	for m := 1; m < len(surfaces); m++ {
+		if !surfaces[m].Tint.Edged() && !surfaces[m].Light.Edged() {
+			continue
+		}
+		first, shown := -1, false
+		for i := range prims {
+			if cp := &prims[i]; cp.Mat == m && cp.Paints {
+				shown = shown || cp.Panels() != nil
+				if first < 0 {
+					first = i
+				}
+			}
+		}
+		if first >= 0 && !shown {
+			out = append(out, edgeNote(srcs[first], loaderr.Path("materials", m-1, "gradient")))
+		}
+	}
+	return out
 }

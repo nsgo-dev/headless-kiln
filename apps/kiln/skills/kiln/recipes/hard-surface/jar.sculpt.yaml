@@ -1,0 +1,26 @@
+# A lidded porcelain jar: each band closes round the body in whole motifs, whatever its size.
+version: 1
+name: jar
+resolution: 288
+triangles: 30000
+materials:
+- {name: porcelain, color: '#eef1ec', roughness: .1}
+- {name: cobalt, color: '#1b3d99', roughness: .1}
+- {name: gilding, color: '#e0aa4a', roughness: .28, metallic: .9}
+groups:
+- {name: jar, k: 0}
+- {name: trim, surface: separate, shells: member}
+primitives:
+# the body: a belly blended into foot and neck
+- {name: belly, group: jar, shape: ellipsoid, material: porcelain, pos: [0,.2,0], radii: [.155,.13,.155]}
+- {name: stand, group: jar, k: .06, shape: tube, section: ellipse, edge: .1, material: porcelain, points: [{pos: [0,0,0], radius: .084},{pos: [0,.1,0], radius: .08}]}
+- {name: neck, group: jar, k: .05, shape: tube, section: ellipse, edge: .1, material: porcelain, points: [{pos: [0,.25,0], radius: .08},{pos: [0,.345,0], radius: .08}]}
+- {name: lid, shape: ellipsoid, group: trim, material: porcelain, pos: [0,.35,0], radii: [.1,.05,.1]}
+- {name: knob, shape: sphere, group: trim, material: gilding, pos: [0,.415,0], radius: .022, lobes: 10}
+# painted ornament: the band is cut to the motif
+- {name: petals, op: paint, shape: band, on: jar, material: cobalt, pos: [0,.062,0], width: .06, thickness: .01, ornament: petals}
+- {name: vine, op: paint, shape: band, on: jar, material: cobalt, pos: [0,.18,0], width: .09, thickness: .01, ornament: {motif: scroll, lines: false}}
+- {name: fret, op: paint, shape: band, on: jar, material: cobalt, pos: [0,.266,0], width: .03, thickness: .01, ornament: fret}
+- {name: rays, op: paint, shape: band, on: lid, material: cobalt, pos: [0,.38,0], width: .022, thickness: .01, ornament: leaves}
+# a gilt one in relief on a band of its own
+- {name: collar, shape: band, on: jar, group: trim, material: cobalt, pos: [0,.322,0], width: .022, thickness: .004, ornament: {motif: beads, material: gilding, relief: .001}}

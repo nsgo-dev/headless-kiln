@@ -310,11 +310,13 @@ type SculptGradient struct {
 	To     *[3]float64  `yaml:"to"`
 	Radius *float64     `yaml:"radius"`
 	Stops  []SculptStop `yaml:"stops"`
+	// Edge is what the stops fade to at the edges of the wearer's lobes (sculpt_lobes.go).
+	Edge *SculptEdge `yaml:"edge"`
 }
 
 // SculptGradientKeys and SculptStopKeys are the keys the mappings of a gradient and of one of its stops take, and SculptGradientAxes the axes a gradient runs along.
 var (
-	SculptGradientKeys = []string{"axis", "from", "to", "radius", "stops"}
+	SculptGradientKeys = []string{"axis", "from", "to", "radius", "stops", "edge"}
 	SculptStopKeys     = []string{"t", "color", "emissive", "strength"}
 	SculptGradientAxes = []string{"x", "y", "z", "-x", "-y", "-z"}
 )
@@ -385,6 +387,8 @@ type SculptRamp struct {
 	t     []float64
 	// v are the stops' values and m the slopes of the curve through them.
 	v, m [][3]float64
+	// edge is the value at the edges of the wearer's lobes, nil where the lobes do not change it.
+	edge *[3]float64
 }
 
 // RampSpace is where a gradient runs: t is the distance from from along step, or outwards from from over radius.
@@ -617,6 +621,9 @@ func CompileGradient(field func(parts ...any) string, g *SculptGradient, own boo
 		}
 		r.bend()
 	}
+	if err := compileEdge(field, g.Edge, out[0], out[1], xf); err != nil {
+		return nil, nil, err
+	}
 	return out[0], out[1], nil
 }
 
@@ -642,6 +649,10 @@ func (r *SculptRamp) Faded(xf *RepeatXform) *SculptRamp {
 		return r
 	}
 	out := &SculptRamp{Space: r.Space, t: r.t, v: make([][3]float64, len(r.v))}
+	if r.edge != nil {
+		c := xf.Color(math3d.Vec4{X: float32(r.edge[0]), Y: float32(r.edge[1]), Z: float32(r.edge[2]), W: 1})
+		out.edge = &[3]float64{float64(c.X), float64(c.Y), float64(c.Z)}
+	}
 	for k, v := range r.v {
 		c := xf.Color(math3d.Vec4{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2]), W: 1})
 		out.v[k] = [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}

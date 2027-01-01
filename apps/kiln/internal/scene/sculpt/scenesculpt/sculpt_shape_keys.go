@@ -15,9 +15,9 @@ var shapeKeys = map[string]string{
 	"capsule":   "a, b (its two ends), radius and radiusB",
 	"box":       "pos, size (three full sizes) and round",
 	"torus":     "pos, radius and tubeRadius",
-	"tube":      "points, each a pos and a radius, or from, to, length and radius",
+	"tube":      "points, each a pos and a radius, or from, to, length and radius, or ribs and radius",
 	"panel":     "outline, thickness and wrap",
-	"band":      "on, pos, rot, width, thickness and around",
+	"band":      "on, pos, rot, width, thickness, around and ornament",
 	"beard":     "on, line, tips, thickness, tufts and fullness",
 }
 
