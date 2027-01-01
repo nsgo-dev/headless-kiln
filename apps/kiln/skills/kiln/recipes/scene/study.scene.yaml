@@ -12,6 +12,8 @@ layers:
   - name: main
     objects:
       - {id: shell, model: a/shell.glb}
+      - {id: floor, model: a/floor.glb, y: -0.018}
+      - {id: rug, model: a/rug.glb, x: 0.5, y: 0.003, posZ: 0.35}
       - {id: window, model: a/window.glb, y: 0.95, posZ: -2.1}
       - {id: desk, model: a/desk.glb, posZ: -1.5}
       - {id: chair, model: a/chair.glb, posZ: -0.85, rotY: 3.14}

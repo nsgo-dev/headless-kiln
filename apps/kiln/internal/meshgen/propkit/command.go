@@ -22,7 +22,11 @@ type Number struct {
 }
 
 // Color is a flag of a prop that takes a colour; without it the style has its own.
-type Color struct{ Name, Usage string }
+type Color struct {
+	Name, Usage string
+	// Most is how many colours the flag takes with commas between them, one when 0.
+	Most int
+}
 
 // Switch is a flag of a prop that is on or off.
 type Switch struct{ Name, Usage string }
@@ -76,6 +80,14 @@ func (o *Options) Color(name, other string) string {
 		return v
 	}
 	return other
+}
+
+// Palette is the values of a colour flag that takes several, or others when it is not given.
+func (o *Options) Palette(name string, others ...string) []string {
+	if v := o.colors[name]; v != "" {
+		return strings.Split(v, ",")
+	}
+	return others
 }
 
 // Pick is the value of a choice.
@@ -142,8 +154,14 @@ func Command(s Spec) *clikit.Command {
 				if *colors[i] == "" {
 					continue
 				}
-				if _, err := ParseColor(*colors[i]); err != nil {
-					return clikit.Usagef("-%s: %v", c.Name, err)
+				list := strings.Split(*colors[i], ",")
+				if most := max(1, c.Most); len(list) > most {
+					return clikit.Usagef("-%s takes at most %d colours, got %d", c.Name, most, len(list))
+				}
+				for _, one := range list {
+					if _, err := ParseColor(one); err != nil {
+						return clikit.Usagef("-%s: %v", c.Name, err)
+					}
 				}
 				o.colors[c.Name] = *colors[i]
 			}

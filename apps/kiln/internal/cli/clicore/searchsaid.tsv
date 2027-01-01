@@ -655,7 +655,7 @@ gen mesh bomb	tnt sticks, c4 charge with timer, plant the bomb, round bomb with 
 gen mesh bonfire	dark souls save point, sword in the fire, pile of burning logs, rest and respawn point	篝火, 黑魂篝火, 存档篝火, 柴堆火
 gen mesh book	spellbook, old leather book, open book, pile of books, magic scroll, wizard's book, book of magic, necronomicon, tome, ancient book with glowing pages	书, 魔法书, 书本, 卷轴, 古书, 咒语书, 魔导书, 法术书, 魔典
 gen mesh bookbindery	bind books by hand, book press workshop, sew pages together, paper cutter	装订作坊, 书籍装订, 装订机, 压书机
-gen mesh bookshelf	shelf full of books, library shelves, study room shelf, store books, bookcase, tall library shelves with ladder, glass-door book cabinet, hogwarts library, antique book cabinet	书架, 图书馆书架, 书房书架, 木书架, 书柜, 玻璃书柜, 魔法书柜, 大书柜
+gen mesh bookshelf	shelf full of books, library shelves, study room shelf, store books, bookcase, tall library shelves with ladder, glass-door book cabinet, hogwarts library, antique book cabinet, bookshelf with vases and ornaments	书架, 图书馆书架, 书房书架, 木书架, 书柜, 玻璃书柜, 魔法书柜, 大书柜, 摆着花瓶的书架
 gen mesh boommic	film sound recording, furry microphone on a pole, sound guy on set, audio recordist	吊杆麦克风, 挑杆话筒, 录音设备, 收音麦克风
 gen mesh bow	archery weapon, archer, shoot arrows, elf ranger weapon, bowstring	弓, 弓箭, 长弓, 反曲弓, 复合弓
 gen mesh bowling	ten pin, strike and gutter, bowling pins, bowling ball	保龄球, 保龄球道, 保龄球馆, 球瓶
@@ -840,6 +840,7 @@ gen mesh flakcannon	shoot down planes, anti-air gun, twin barrel aa gun, warship
 gen mesh flatbedtruck	truck with open cargo bed, lorry without sides, haul machinery on road, platform truck	平板卡车, 平板车, 平板货车
 gen mesh flintlock	pirate pistol, old black powder gun, musketeer rifle, redcoat firearm, antique dueling gun	燧发枪, 火枪, 滑膛枪, 海盗手枪
 gen mesh floatingdock	platform floating on water, boat mooring platform, swimming raft on lake, plastic barrels raft	浮动码头, 浮桥平台, 水上平台, 浮台
+gen mesh floor	wooden floorboards, parquet floor of a room, plank floor, hardwood floor, laminate	木地板, 地板, 实木地板, 拼接地板
 gen mesh floorlamp	standing lamp, reading lamp, tripod lamp, arc lamp, lampshade, living room light	落地灯, 立灯, 阅读灯, 三脚灯, 灯罩, 客厅灯
 gen mesh flowerstall	flower shop cart, buckets of roses for sale, bouquet seller, florist's market booth	花摊, 花店, 卖花车, 鲜花摊位
 gen mesh foodtruck	street food van, taco van, mobile kitchen vehicle, burger van with serving window	餐车, 快餐车, 移动餐车, 美食卡车
@@ -936,6 +937,7 @@ gen mesh hotairballoon	balloon with basket, float over the countryside, burner a
 gen mesh hotdogcart	street sausage vendor, new york street food cart, umbrella vendor cart, pretzel seller	热狗摊, 热狗车, 小吃推车, 街头小吃车
 gen mesh hourglass	egg timer, falling sand timer, time running out symbol, board game timer	沙漏, 计时沙漏, 沙钟
 gen mesh houseboat	live on the water, narrowboat home, floating cabin, swamp shack on a raft	船屋, 水上房屋, 住家船
+gen mesh houseplant	potted plant, indoor plant, monstera, rubber plant, snake plant, spider plant, plant for the living room	盆栽, 室内植物, 龟背竹, 橡皮树, 虎尾兰, 吊兰
 gen mesh hoverbike	flying motorcycle, speeder bike from star wars, anti-gravity motorbike, wheel-less bike	悬浮摩托, 飞行摩托, 悬浮机车
 gen mesh hoverboard	back to the future board, flying skateboard, board that floats	悬浮滑板, 飞行滑板, 反重力滑板
 gen mesh hovercar	flying car, blade runner car, futuristic city traffic, car without wheels	飞行汽车, 悬浮车, 飞车
@@ -1139,7 +1141,7 @@ gen mesh ropebridge	indiana jones bridge, hanging wooden planks over canyon, swa
 gen mesh roulette	red and black numbers, spinning ball betting, place your bets, casino wheel	轮盘赌, 轮盘, 赌场轮盘, 轮盘桌
 gen mesh roundhouse	train engine garage, locomotive turntable shed, steam train depot, railway repair building	机车库, 扇形机车库, 火车库, 机务段
 gen mesh rover	curiosity, perseverance, moon buggy, drive on mars, six-wheel space vehicle, astronaut car	火星车, 月球车, 探测车, 漫游车
-gen mesh rug	carpet, floor rug, persian carpet, kilim, round braided mat, living room rug	地毯, 波斯地毯, 圆形地垫, 客厅地毯, 编织毯
+gen mesh rug	carpet, floor rug, persian carpet, kilim, round braided mat, living room rug, patterned rug with a border and fringe, kazak	地毯, 波斯地毯, 圆形地垫, 客厅地毯, 编织毯, 花纹地毯, 带流苏的地毯
 gen mesh ruinedwall	crumbling wall, collapsed castle wall, bombed building pieces, broken bricks with gap, ruins building kit	残墙, 断壁残垣, 废墟墙, 破墙, 倒塌的墙
 gen mesh runestone	fast travel point, carved glowing letters, viking inscription, checkpoint stone, magic symbols on rock, menhir, celtic standing stone, obelix stone, ancient upright boulder, mossy forest stone, single megalith, waystone, teleport stone, glowing rune rock, save point, road milestone	符文石, 卢恩石碑, 传送石, 路点石, 符石, 立石, 巨石柱, 凯尔特巨石, 竖石, 传送点, 符文石碑, 路标石, 快速旅行点
 gen mesh sailboat	sailing yacht, wind powered boat, white sails, regatta, small boat with mast	帆船, 游艇帆船, 双桅帆船, 单桅帆船
@@ -1201,7 +1203,7 @@ gen mesh snowcat	piste basher, ski slope grooming machine, antarctic tracked veh
 gen mesh snowmobile	ski-doo, motor sled, snow scooter, fast ride across snow	雪地摩托, 雪上摩托, 机动雪橇, 雪地车
 gen mesh snowplow	clear snow off roads, truck with front blade, snow blower, salt spreader truck, blizzard cleanup	铲雪车, 扫雪车, 除雪车, 吹雪机
 gen mesh soccer	football pitch goalposts, penalty kick, world cup ball, bench for substitutes	足球门, 足球场设施, 足球, 球门, 角旗
-gen mesh sofa	couch, settee, living room seat, futon, davenport	沙发, 长沙发, 贵妃椅, 双人沙发
+gen mesh sofa	couch, settee, living room seat, futon, davenport, couch with throw pillows, sofa with a blanket over the arm, piped cushions	沙发, 长沙发, 贵妃椅, 双人沙发, 带抱枕的沙发, 搭着毯子的沙发
 gen mesh solararray	photovoltaic panels, solar panels, pv field, iss power wings, green energy panels	太阳能板, 光伏板, 太阳能电池板, 光伏阵列, 太阳翼
 gen mesh solarheater	hot water from the sun, evacuated tubes, rooftop water tank, green home heating	太阳能热水器, 真空管热水器, 屋顶热水器, 集热器
 gen mesh solartower	mirrors focusing sunlight, molten salt plant, helios one, ivanpah	塔式太阳能, 光热发电塔, 定日镜场, 聚光发电塔

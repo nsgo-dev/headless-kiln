@@ -6,16 +6,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit/upholstery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -49,10 +49,26 @@ type MeshSofaOptions struct {
 	Seats       int
 	Pillows     int
 	FabricColor string
+	// PillowColor is one colour or several with commas between them, which the pillows take in turn.
 	PillowColor string
-	LegColor    string
-	Seed        int64
+	// PillowPattern is the weave of every second pillow: MeshSofaPillowPatterns.
+	PillowPattern string
+	LegColor      string
+	// Throw lays a blanket over an arm: MeshSofaThrows, none by default and right when only ThrowColor is set.
+	Throw string
+	// ThrowColor is the blanket's colour, and that of the bands at its ends after a comma.
+	ThrowColor string
+	// Fabric is how the upholstery and the plain pillows look: MeshSofaFabrics.
+	Fabric string
+	Seed   int64
 }
+
+// MeshSofaPillowPatterns are the values of MeshSofaOptions.PillowPattern, MeshSofaThrows those of its Throw and MeshSofaFabrics those of its Fabric, the default first.
+var (
+	MeshSofaPillowPatterns = upholstery.Patterns
+	MeshSofaThrows         = []string{"none", "left", "right"}
+	MeshSofaFabrics        = []string{"plain", "velvet"}
+)
 
 // DefaultMeshSofaOptions returns the default procedural sofa generator options.
 func DefaultMeshSofaOptions() MeshSofaOptions {
@@ -92,8 +108,12 @@ type msfaNormalizedOpts struct {
 	seats       int
 	pillows     int
 	fabricColor [3]float64
-	pillowColor [3]float64
+	pillowHex   []string
+	pattern     string
 	legColor    [3]float64
+	throw       string
+	throwHex    []string
+	velvet      *propkit.Canvas
 	seed        int64
 }
 
@@ -117,7 +137,7 @@ func msfaStyleDefaults(style string) (msfaStyleSpec, bool) {
 	case "modern":
 		return msfaStyleSpec{
 			defaultFabricHex: "#6e757d",
-			defaultPillowHex: "#c97b4b",
+			defaultPillowHex: "#c97b4b,#e3d8c3",
 			defaultLegHex:    "#8c6239",
 			fabricMatName:    "sofa_fabric",
 			pillowMatName:    "sofa_pillow",
@@ -132,7 +152,7 @@ func msfaStyleDefaults(style string) (msfaStyleSpec, bool) {
 	case "chesterfield":
 		return msfaStyleSpec{
 			defaultFabricHex: "#5a281d",
-			defaultPillowHex: "#9c7a3c",
+			defaultPillowHex: "#9c7a3c,#5f6b4e",
 			defaultLegHex:    "#3a2115",
 			fabricMatName:    "sofa_leather",
 			pillowMatName:    "sofa_pillow",
@@ -147,7 +167,7 @@ func msfaStyleDefaults(style string) (msfaStyleSpec, bool) {
 	case "sectional":
 		return msfaStyleSpec{
 			defaultFabricHex: "#595d62",
-			defaultPillowHex: "#4d7c75",
+			defaultPillowHex: "#4d7c75,#d8cdb8",
 			defaultLegHex:    "#2c2e32",
 			fabricMatName:    "sofa_fabric",
 			pillowMatName:    "sofa_pillow",
@@ -162,7 +182,7 @@ func msfaStyleDefaults(style string) (msfaStyleSpec, bool) {
 	case "loveseat":
 		return msfaStyleSpec{
 			defaultFabricHex: "#6f8074",
-			defaultPillowHex: "#d8c5ae",
+			defaultPillowHex: "#d8c5ae,#b5694a",
 			defaultLegHex:    "#6e472b",
 			fabricMatName:    "sofa_fabric",
 			pillowMatName:    "sofa_pillow",
@@ -177,7 +197,7 @@ func msfaStyleDefaults(style string) (msfaStyleSpec, bool) {
 	case "daybed":
 		return msfaStyleSpec{
 			defaultFabricHex: "#5c2434",
-			defaultPillowHex: "#c9a96e",
+			defaultPillowHex: "#c9a96e,#7d8f86",
 			defaultLegHex:    "#5e3b1e",
 			fabricMatName:    "sofa_velvet",
 			pillowMatName:    "sofa_pillow",
@@ -233,9 +253,47 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 	if pillowHex == "" {
 		pillowHex = spec.defaultPillowHex
 	}
-	pillowColor, err := msfaParseHexRGBLinear(pillowHex)
+	pillowColors, err := msfaColors("-pillow-color", pillowHex, 4)
 	if err != nil {
-		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-pillow-color: %v", err)
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, err
+	}
+	pattern := strings.ToLower(strings.TrimSpace(opts.PillowPattern))
+	if pattern == "" {
+		pattern = MeshSofaPillowPatterns[0]
+	}
+	if !slices.Contains(MeshSofaPillowPatterns, pattern) {
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-pillow-pattern must be one of %s, got %q", strings.Join(MeshSofaPillowPatterns, ", "), opts.PillowPattern)
+	}
+
+	throw := strings.ToLower(strings.TrimSpace(opts.Throw))
+	throwHex := strings.TrimSpace(opts.ThrowColor)
+	if throw == "" {
+		throw = MeshSofaThrows[0]
+		if throwHex != "" {
+			throw = "right"
+		}
+	}
+	if !slices.Contains(MeshSofaThrows, throw) {
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-throw must be one of %s, got %q", strings.Join(MeshSofaThrows, ", "), opts.Throw)
+	}
+	if throw != "none" && style == "daybed" {
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-throw needs a sofa with arms: -style modern, chesterfield, sectional or loveseat")
+	}
+	if throwHex == "" {
+		throwHex = "#d9cdb4,#a9764a"
+	}
+	throwColors, err := msfaColors("-throw-color", throwHex, 2)
+	if err != nil {
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, err
+	}
+
+	var velvet *propkit.Canvas
+	switch fabric := strings.ToLower(strings.TrimSpace(opts.Fabric)); {
+	case fabric == "velvet":
+		velvet = upholstery.Velvet(opts.Seed)
+		spec.fabricMatName = "sofa_velvet"
+	case fabric != "" && !slices.Contains(MeshSofaFabrics, fabric):
+		return msfaNormalizedOpts{}, msfaStyleSpec{}, diag.Usagef("-fabric must be one of %s, got %q", strings.Join(MeshSofaFabrics, ", "), opts.Fabric)
 	}
 
 	legHex := strings.TrimSpace(opts.LegColor)
@@ -255,8 +313,12 @@ func msfaNormalizeOptions(opts MeshSofaOptions) (msfaNormalizedOpts, msfaStyleSp
 		seats:       opts.Seats,
 		pillows:     opts.Pillows,
 		fabricColor: fabricColor,
-		pillowColor: pillowColor,
+		pillowHex:   pillowColors,
+		pattern:     pattern,
 		legColor:    legColor,
+		throw:       throw,
+		throwHex:    throwColors,
+		velvet:      velvet,
 		seed:        opts.Seed,
 	}, spec, nil
 }
@@ -273,157 +335,54 @@ func BuildMeshSofa(opts MeshSofaOptions) (*scenemodel.Built, MeshSofaReport, err
 	fabric := &msfaBuilder{}
 	pillow := &msfaBuilder{}
 	legs := &msfaBuilder{}
+	soft := &msfaSoft{seed: uint64(cfg.seed)}
 
 	switch cfg.style {
 	case "modern":
-		msfaBuildModern(fabric, pillow, legs, cfg, rng)
+		msfaBuildModern(fabric, legs, soft, cfg, rng)
 	case "chesterfield":
-		msfaBuildChesterfield(fabric, pillow, legs, cfg, rng)
+		msfaBuildChesterfield(fabric, legs, soft, cfg, rng)
 	case "sectional":
-		msfaBuildSectional(fabric, pillow, legs, cfg, rng)
+		msfaBuildSectional(fabric, legs, soft, cfg, rng)
 	case "loveseat":
-		msfaBuildLoveseat(fabric, pillow, legs, cfg, rng)
+		msfaBuildLoveseat(fabric, legs, soft, cfg, rng)
 	case "daybed":
-		msfaBuildDaybed(fabric, pillow, legs, cfg, rng)
+		msfaBuildDaybed(fabric, pillow, legs, soft, cfg, rng)
 	}
 
-	// Ground all geometry strictly at Y = 0.
-	minY := math.Inf(1)
-	for _, b := range []*msfaBuilder{fabric, pillow, legs} {
-		for _, p := range b.positions {
-			if float64(p.Y) < minY {
-				minY = float64(p.Y)
-			}
-		}
+	m := &propkit.Model{}
+	cloth := m.Mat(spec.fabricMatName, "#ffffff", float64(spec.fabricRoughness), float64(spec.fabricMetallic))
+	cloth.BaseColor = msfaLinear(cfg.fabricColor)
+	if cfg.velvet != nil {
+		msfaVelvet(cloth, cfg.velvet)
 	}
-	if !math.IsInf(minY, 0) && minY != 0 {
-		shift := float32(-minY)
-		for _, b := range []*msfaBuilder{fabric, pillow, legs} {
-			for i := range b.positions {
-				y := b.positions[i].Y + shift
-				if math.Abs(float64(y)) < 1e-6 {
-					y = 0
-				}
-				b.positions[i].Y = y
-			}
-		}
-	}
+	cloth.Raw(fabric.positions, fabric.normals, fabric.uvs, fabric.indices)
+	cloth.Add(soft.frame...)
+	cloth.Add(soft.seats...)
+	cloth.Add(soft.backs...)
+	soft.furnish(m, spec, pillow, cfg, rng)
+	wood := m.Mat(spec.legMatName, "#ffffff", float64(spec.legRoughness), float64(spec.legMetallic))
+	wood.BaseColor = msfaLinear(cfg.legColor)
+	wood.Raw(legs.positions, legs.normals, legs.uvs, legs.indices)
+	m.Rest()
 
-	type msfaSlot struct {
-		name      string
-		builder   *msfaBuilder
-		color     [3]float64
-		roughness float32
-		metallic  float32
+	built, err := m.Built("sofa_" + cfg.style)
+	if err != nil {
+		return nil, MeshSofaReport{}, fmt.Errorf("gen mesh sofa: %w", err)
 	}
-	slots := []msfaSlot{
-		{
-			name:      spec.fabricMatName,
-			builder:   fabric,
-			color:     cfg.fabricColor,
-			roughness: spec.fabricRoughness,
-			metallic:  spec.fabricMetallic,
-		},
-		{
-			name:      spec.pillowMatName,
-			builder:   pillow,
-			color:     cfg.pillowColor,
-			roughness: spec.pillowRoughness,
-			metallic:  spec.pillowMetallic,
-		},
-		{
-			name:      spec.legMatName,
-			builder:   legs,
-			color:     cfg.legColor,
-			roughness: spec.legRoughness,
-			metallic:  spec.legMetallic,
-		},
-	}
-
-	parts := make([]scenemodel.Part, 0, len(slots))
-	matNames := make([]string, 0, len(slots))
-	totalVerts := 0
-	totalTris := 0
+	var matNames []string
+	totalVerts, totalTris := 0, 0
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-
-	var nextID uint32
-	for _, sl := range slots {
-		if len(sl.builder.positions) == 0 || len(sl.builder.indices) == 0 {
-			continue
-		}
-		for _, p := range sl.builder.positions {
-			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
-			if x < bMin[0] {
-				bMin[0] = x
-			}
-			if y < bMin[1] {
-				bMin[1] = y
-			}
-			if z < bMin[2] {
-				bMin[2] = z
-			}
-			if x > bMax[0] {
-				bMax[0] = x
-			}
-			if y > bMax[1] {
-				bMax[1] = y
-			}
-			if z > bMax[2] {
-				bMax[2] = z
+	for _, p := range built.Drawables[0].Parts {
+		matNames = append(matNames, p.Material.Name)
+		totalVerts += len(p.Mesh.Positions)
+		totalTris += len(p.Mesh.Indices) / 3
+		for _, q := range p.Mesh.Positions {
+			for k, v := range [3]float32{q.X, q.Y, q.Z} {
+				bMin[k], bMax[k] = math.Min(bMin[k], float64(v)), math.Max(bMax[k], float64(v))
 			}
 		}
-
-		mat := scenemodel.Material{
-			Name: sl.name,
-			BaseColor: math3d.Vec4{
-				X: float32(sl.color[0]),
-				Y: float32(sl.color[1]),
-				Z: float32(sl.color[2]),
-				W: 1.0,
-			},
-			Roughness: sl.roughness,
-			Metallic:  sl.metallic,
-		}
-		mesh := sceneuvupright.Mesh(render3d.Mesh{
-			Positions: sl.builder.positions,
-			Normals:   sl.builder.normals,
-			UVs:       sl.builder.uvs,
-			Indices:   sl.builder.indices,
-		})
-		parts = append(parts, scenemodel.Part{
-			Mesh:       mesh,
-			MeshID:     nextID,
-			MaterialID: nextID,
-			Material:   mat,
-		})
-		matNames = append(matNames, sl.name)
-		totalVerts += len(mesh.Positions)
-		totalTris += len(mesh.Indices) / 3
-		nextID++
-	}
-
-	if len(parts) == 0 {
-		return nil, MeshSofaReport{}, errors.New("gen mesh sofa: generated empty mesh")
-	}
-
-	nodeName := "sofa_" + cfg.style
-	root := scene3d.NewNode("main")
-	node := scene3d.NewNode(nodeName)
-	if err := root.AddChild(node); err != nil {
-		return nil, MeshSofaReport{}, fmt.Errorf("gen mesh sofa: build scene graph: %w", err)
-	}
-
-	built := &scenemodel.Built{
-		Layers:  map[string]*scene3d.Node{"main": root},
-		Objects: map[string]*scene3d.Node{nodeName: node},
-		Drawables: []*scenemodel.Drawable{{
-			Node:   node,
-			Object: nodeName,
-			Parts:  parts,
-		}},
-		Meshes:    len(parts),
-		Materials: len(parts),
 	}
 
 	rep := MeshSofaReport{
@@ -476,7 +435,7 @@ func WriteMeshSofaGLB(outPath string, opts MeshSofaOptions) (MeshSofaReport, err
 
 // msfaBuildModern builds a clean contemporary fabric sofa with rounded plush seat
 // cushions, angled back cushions, slim track armrests, throw pillows, and tapered wooden legs.
-func msfaBuildModern(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, rng *msfaRNG) {
+func msfaBuildModern(fabric, legs *msfaBuilder, soft *msfaSoft, cfg msfaNormalizedOpts, rng *msfaRNG) {
 	L, D, H := cfg.length, cfg.depth, cfg.height
 	legH := math.Min(0.16, H*0.18)
 	deckH := math.Min(0.14, H*0.16)
@@ -509,63 +468,33 @@ func msfaBuildModern(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, 
 		}
 	}
 
-	// Upholstered lower base deck.
-	fabric.AddBeveledBox(msfaVec3{0, legH + deckH*0.5, 0}, L, deckH, D*0.96, 0.018)
+	// Upholstered lower base deck between the arms.
+	innerW := L - 2.0*armW
+	soft.frame = append(soft.frame, propkit.Box(innerW+0.01, deckH, D*0.95, 0.012, 3).Move(0, legH+deckH*0.5, 0))
 
-	// Slim track armrests (left & right).
+	// Slim track armrests, their front panels piped.
 	armH := armTopY - legH
+	turn := math.Min(0.026, armW*0.3)
 	for _, sx := range []float64{-1, 1} {
-		ax := sx * (L*0.5 - armW*0.5)
-		fabric.AddBeveledBox(msfaVec3{ax, legH + armH*0.5, 0}, armW, armH, D*0.97, 0.022)
+		arm := upholstery.Cushion{W: armW - 0.013, D: armH - 0.013, H: D*0.97 - 0.008, Corner: turn, Crown: 0.004, Under: 0.004, Welt: 0.0045, Seed: soft.seed + 3}.Shell()
+		soft.frame = append(soft.frame, arm.RotX(math.Pi/2).Move(sx*(L*0.5-armW*0.5), legH+armH*0.5, 0))
 	}
+	soft.arm = &upholstery.Arm{In: innerW * 0.5, Out: L * 0.5, Top: armTopY, Turn: turn, Seat: seatTopY}
 
 	// Upholstered rear back frame.
 	backH := backFrameTopY - legH
-	backCenterZ := -D*0.5 + backThick*0.5
-	fabric.AddBeveledBox(msfaVec3{0, legH + backH*0.5, backCenterZ}, L-armW*1.92, backH, backThick, 0.020)
+	frame := propkit.Box(innerW+0.01, backH, backThick, 0.03, 4).Move(0, legH+backH*0.5, -D*0.5+backThick*0.5)
+	soft.frame = append(soft.frame, frame)
 
-	// Plush rounded seat cushions.
-	innerW := L - 2.0*armW
-	gap := 0.012
-	seatW := (innerW - gap*float64(cfg.seats-1)) / float64(cfg.seats)
-	seatDepth := D - backThick + 0.02
-	seatCenterZ := backThick*0.5 + 0.01
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		jY := rng.Jitter(0.004)
-		jPitch := rng.Jitter(0.015)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, legH + deckH + seatH*0.5 + jY, seatCenterZ},
-			seatW*0.5, seatH*0.54, seatDepth*0.5,
-			0.38, 0.42, 0.38,
-			jPitch, 0, 0, 14, 10,
-		)
-	}
-
-	// Angled plush back cushions.
-	backCushH := H - seatTopY + 0.02
-	backCushThick := math.Min(0.18, D*0.21)
-	backCushZ := -D*0.5 + backThick + backCushThick*0.42
-	backCushY := seatTopY + backCushH*0.48
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		jPitch := -0.16 + rng.Jitter(0.03)
-		jYaw := rng.Jitter(0.025)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, backCushY, backCushZ},
-			seatW*0.49, backCushH*0.5, backCushThick*0.5,
-			0.42, 0.45, 0.50,
-			jPitch, jYaw, 0, 14, 10,
-		)
-	}
-
-	// Optional angled throw pillows tucked in the corners.
-	msfaPlaceThrowPillows(pillow, cfg.pillows, innerW, seatTopY, backCushZ+backCushThick*0.52, D*0.24, rng)
+	// Boxed seat cushions, and back cushions that stand on them and lean on the frame.
+	soft.cushions(cfg.seats, innerW, legH+deckH, seatH, -D*0.5+backThick, D*0.5-0.004, rng)
+	soft.leaning(cfg.seats, innerW, H-seatTopY+0.03, math.Min(0.19, D*0.21), 0.17, frame, rng)
+	soft.nook(innerW, D*0.27)
 }
 
 // msfaBuildChesterfield builds a classic antique leather library/manor sofa with thick
 // rolled cylindrical armrests, equal-height deep rolled tufted back, and turned bun feet.
-func msfaBuildChesterfield(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, rng *msfaRNG) {
+func msfaBuildChesterfield(fabric, legs *msfaBuilder, soft *msfaSoft, cfg msfaNormalizedOpts, rng *msfaRNG) {
 	L, D, H := cfg.length, cfg.depth, cfg.height
 	legH := math.Min(0.10, H*0.12)
 	deckH := math.Min(0.16, H*0.19)
@@ -650,27 +579,19 @@ func msfaBuildChesterfield(fabric, pillow, legs *msfaBuilder, cfg msfaNormalized
 	}
 
 	// Firm leather seat cushions.
-	gap := 0.010
-	seatW := (innerW - gap*float64(cfg.seats-1)) / float64(cfg.seats)
-	seatDepth := D - backThick + 0.01
-	seatCenterZ := backThick * 0.5
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, legH + deckH + seatH*0.5 + rng.Jitter(0.003), seatCenterZ},
-			seatW*0.5, seatH*0.54, seatDepth*0.5,
-			0.36, 0.40, 0.36,
-			rng.Jitter(0.012), 0, 0, 14, 10,
-		)
-	}
+	soft.cushions(cfg.seats, innerW+armBaseW*0.1, legH+deckH, seatH, -D*0.5+backThick+0.05, D*0.5-rollR*0.15, rng)
+	soft.arm = &upholstery.Arm{In: L*0.5 - 2*rollR, Out: L * 0.5, Top: H, Turn: rollR, Seat: seatTopY}
 
-	// Optional accent throw pillows.
-	msfaPlaceThrowPillows(pillow, cfg.pillows, innerW, seatTopY, -D*0.5+backThick+0.12, D*0.22, rng)
+	// What pillows lean on: the wall, its roll and the crowns of the tufts.
+	back := propkit.Box(innerW, H-rollR-seatTopY, 0.02, 0, 1).Move(0, (H-rollR+seatTopY)*0.5, -D*0.5+backThick+0.062)
+	roll := propkit.Box(innerW, rollR*2, rollR*2, rollR, 3).Move(0, crestCenterY, -D*0.5+rollR)
+	soft.rests = append(soft.rests, back, roll)
+	soft.nook(L-4*rollR, D*0.25)
 }
 
 // msfaBuildSectional builds an L-shaped corner sectional couch with an extended chaise
 // lounge wing on the right (+X) side and plush modular cushions.
-func msfaBuildSectional(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, rng *msfaRNG) {
+func msfaBuildSectional(fabric, legs *msfaBuilder, soft *msfaSoft, cfg msfaNormalizedOpts, rng *msfaRNG) {
 	L, D, H := cfg.length, cfg.depth, cfg.height
 	legH := math.Min(0.09, H*0.11)
 	deckH := math.Min(0.15, H*0.18)
@@ -720,51 +641,23 @@ func msfaBuildSectional(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpt
 	backH := backFrameTopY - legH
 	fabric.AddBeveledBox(msfaVec3{0, legH + backH*0.5, -D*0.5 + backThick*0.5}, L-armW*1.92, backH, backThick, 0.020)
 
-	// Modular seat cushions (regular seats on left, extended chaise cushion on right).
-	seatDepth := D - backThick + 0.02
-	seatCenterZ := backThick*0.5 + 0.01
-	for i := 0; i < cfg.seats-1; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, legH + deckH + seatH*0.5 + rng.Jitter(0.004), seatCenterZ},
-			seatW*0.5, seatH*0.54, seatDepth*0.5,
-			0.38, 0.42, 0.38,
-			rng.Jitter(0.015), 0, 0, 14, 10,
-		)
+	// Modular seat cushions, the last of which runs out over the chaise.
+	back := -D*0.5 + backThick
+	soft.cushions(cfg.seats-1, innerW-seatW-gap, legH+deckH, seatH, back, D*0.5-0.006, rng)
+	for _, c := range soft.seats {
+		c.Move(-(seatW+gap)*0.5, 0, 0)
 	}
-	// Extended chaise cushion on the +X seat slot.
-	chaiseCushX := -innerW*0.5 + seatW*0.5 + float64(cfg.seats-1)*(seatW+gap)
-	chaiseCushD := chaiseTotalD - backThick + 0.02
-	chaiseCushZ := -D*0.5 + backThick + chaiseCushD*0.5
-	fabric.addSuperEllipsoid(
-		msfaVec3{chaiseCushX, legH + deckH + seatH*0.5 + rng.Jitter(0.003), chaiseCushZ},
-		seatW*0.5, seatH*0.54, chaiseCushD*0.5,
-		0.36, 0.42, 0.34,
-		rng.Jitter(0.010), 0, 0, 14, 12,
-	)
+	soft.seat(innerW*0.5-seatW*0.5, legH+deckH, seatW, seatH, back, back+chaiseTotalD-backThick-0.01, rng)
 
-	// Plush modular back cushions.
-	backCushH := H - seatTopY + 0.02
-	backCushThick := math.Min(0.18, D*0.21)
-	backCushZ := -D*0.5 + backThick + backCushThick*0.42
-	backCushY := seatTopY + backCushH*0.48
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, backCushY, backCushZ},
-			seatW*0.49, backCushH*0.5, backCushThick*0.5,
-			0.42, 0.45, 0.50,
-			-0.15+rng.Jitter(0.03), rng.Jitter(0.025), 0, 14, 10,
-		)
-	}
-
-	// Optional accent throw pillows.
-	msfaPlaceThrowPillows(pillow, cfg.pillows, innerW, seatTopY, backCushZ+backCushThick*0.52, D*0.24, rng)
+	frame := propkit.Box(innerW, backH, backThick, 0.02, 2).Move(0, legH+backH*0.5, -D*0.5+backThick*0.5)
+	soft.leaning(cfg.seats, innerW, H-seatTopY+0.03, math.Min(0.19, D*0.21), 0.16, frame, rng)
+	soft.arm = &upholstery.Arm{In: innerW * 0.5, Out: L * 0.5, Top: armTopY, Turn: 0.022, Seat: seatTopY}
+	soft.nook(innerW, D*0.27)
 }
 
 // msfaBuildLoveseat builds a cozy compact parlor sofa with gently flared armrests,
 // rounded back pillows, and slender tapered wooden legs.
-func msfaBuildLoveseat(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, rng *msfaRNG) {
+func msfaBuildLoveseat(fabric, legs *msfaBuilder, soft *msfaSoft, cfg msfaNormalizedOpts, rng *msfaRNG) {
 	L, D, H := cfg.length, cfg.depth, cfg.height
 	legH := math.Min(0.17, H*0.20)
 	deckH := math.Min(0.13, H*0.15)
@@ -818,43 +711,17 @@ func msfaBuildLoveseat(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts
 	backH := backFrameTopY - legH
 	fabric.AddBeveledBox(msfaVec3{0, legH + backH*0.5, -D*0.5 + backThick*0.5}, innerW+armW*0.4, backH, backThick, 0.024)
 
-	// Plush seat cushions.
-	gap := 0.012
-	seatW := (innerW - gap*float64(cfg.seats-1)) / float64(cfg.seats)
-	seatDepth := D - backThick + 0.01
-	seatCenterZ := backThick*0.5 + 0.005
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, legH + deckH + seatH*0.5 + rng.Jitter(0.004), seatCenterZ},
-			seatW*0.5, seatH*0.56, seatDepth*0.5,
-			0.42, 0.48, 0.42,
-			rng.Jitter(0.015), 0, 0, 14, 10,
-		)
-	}
-
-	// Rounded parlor back pillows.
-	backCushH := H - seatTopY + 0.03
-	backCushThick := math.Min(0.19, D*0.22)
-	backCushZ := -D*0.5 + backThick + backCushThick*0.44
-	backCushY := seatTopY + backCushH*0.47
-	for i := 0; i < cfg.seats; i++ {
-		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, backCushY, backCushZ},
-			seatW*0.49, backCushH*0.5, backCushThick*0.5,
-			0.55, 0.58, 0.62,
-			-0.17+rng.Jitter(0.03), rng.Jitter(0.03), 0, 14, 10,
-		)
-	}
-
-	// Cozy corner throw pillows.
-	msfaPlaceThrowPillows(pillow, cfg.pillows, innerW, seatTopY, backCushZ+backCushThick*0.50, D*0.23, rng)
+	// Seat cushions and back pillows.
+	soft.cushions(cfg.seats, innerW, legH+deckH, seatH, -D*0.5+backThick, D*0.5-0.004, rng)
+	frame := propkit.Box(innerW, backH, backThick, 0.024, 2).Move(0, legH+backH*0.5, -D*0.5+backThick*0.5)
+	soft.leaning(cfg.seats, innerW, H-seatTopY+0.03, math.Min(0.19, D*0.22), 0.18, frame, rng)
+	soft.arm = &upholstery.Arm{In: innerW * 0.5, Out: L*0.5 + 0.01, Top: armTopY + 0.036, Turn: 0.05, Seat: seatTopY}
+	soft.nook(innerW, D*0.26)
 }
 
 // msfaBuildDaybed builds a Victorian/fantasy lounge chaise-daybed with one elevated
 // scrolled headrest bolster, sweeping asymmetric back rail, and curved wooden base trim.
-func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, rng *msfaRNG) {
+func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, soft *msfaSoft, cfg msfaNormalizedOpts, rng *msfaRNG) {
 	L, D, H := cfg.length, cfg.depth, cfg.height
 	legH := math.Min(0.18, H*0.21)
 	trimH := math.Min(0.09, H*0.11)
@@ -906,13 +773,7 @@ func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, 
 	matSpan := L - 0.22
 	segLen := matSpan / float64(cfg.seats)
 	for i := 0; i < cfg.seats; i++ {
-		cx := -matSpan*0.5 + segLen*(float64(i)+0.5)
-		fabric.addSuperEllipsoid(
-			msfaVec3{cx, legH + trimH + mattressH*0.5 + rng.Jitter(0.003), 0},
-			segLen*0.51, mattressH*0.54, D*0.46,
-			0.44, 0.48, 0.44,
-			rng.Jitter(0.010), 0, 0, 14, 10,
-		)
+		soft.seat(-matSpan*0.5+segLen*(float64(i)+0.5), legH+trimH, segLen, mattressH, -D*0.46, D*0.46, rng)
 	}
 
 	// Elevated scrolled headrest on the -X end.
@@ -964,6 +825,7 @@ func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, 
 		cy := seatTopY + segH*0.5
 		segW := (backSpan / float64(backSegs)) * 1.06
 		fabric.AddBeveledBox(msfaVec3{cx, cy, -D*0.5 + 0.075}, segW, segH, 0.09, 0.018)
+		soft.rests = append(soft.rests, propkit.Box(segW, segH, 0.09, 0.018, 1).Move(cx, cy, -D*0.5+0.075))
 		// Wooden top crest molding along the sweeping back rail.
 		legs.AddBeveledBox(msfaVec3{cx, cy + segH*0.5 + 0.012, -D*0.5 + 0.075}, segW, 0.028, 0.045, 0.006)
 	}
@@ -988,58 +850,10 @@ func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, 
 			)
 		}
 	}
-	for i := 1; i < cfg.pillows; i++ {
-		px := headBaseX + 0.24 + float64(i-1)*0.28 + rng.Jitter(0.02)
-		if px > L*0.25 {
-			px = L*0.25 - float64(i)*0.08
-		}
-		pz := -D*0.5 + 0.20 + rng.Jitter(0.015)
-		pSize := math.Min(0.20, D*0.23)
-		pillow.addSuperEllipsoid(
-			msfaVec3{px, seatTopY + pSize*0.62, pz},
-			pSize*0.85, pSize*0.78, pSize*0.30,
-			0.55, 0.55, 0.80,
-			-0.28+rng.Jitter(0.06), 0.35+rng.Jitter(0.12), rng.Jitter(0.08),
-			12, 10,
-		)
+	for i := range 3 {
+		soft.spots = append(soft.spots, math.Min(headBaseX+0.36+float64(i)*0.3, L*0.25+float64(i)*0.04))
 	}
-}
-
-// msfaPlaceThrowPillows places 0..4 angled accent throw pillows tucked into the sofa corners.
-func msfaPlaceThrowPillows(pillow *msfaBuilder, count int, innerW, seatTopY, backFrontZ, size float64, rng *msfaRNG) {
-	if count <= 0 {
-		return
-	}
-	pHalf := math.Max(0.13, math.Min(0.21, size))
-	pThick := pHalf * 0.36
-
-	type placement struct {
-		x, z, yaw, pitch, roll float64
-	}
-	cornerX := math.Max(0.12, innerW*0.5-pHalf*0.92)
-	innerX := cornerX * 0.42
-	spots := []placement{
-		{-cornerX, backFrontZ + pThick*0.65, 0.52, -0.22, -0.10},
-		{cornerX, backFrontZ + pThick*0.65, -0.52, -0.22, 0.10},
-		{-innerX, backFrontZ + pThick*0.55, 0.24, -0.25, -0.05},
-		{innerX, backFrontZ + pThick*0.55, -0.24, -0.25, 0.05},
-	}
-
-	for i := 0; i < count && i < len(spots); i++ {
-		sp := spots[i]
-		px := sp.x + rng.Jitter(0.018)
-		pz := sp.z + rng.Jitter(0.014)
-		py := seatTopY + pHalf*0.76 + rng.Jitter(0.008)
-		pitch := sp.pitch + rng.Jitter(0.06)
-		yaw := sp.yaw + rng.Jitter(0.10)
-		roll := sp.roll + rng.Jitter(0.06)
-		pillow.addSuperEllipsoid(
-			msfaVec3{px, py, pz},
-			pHalf, pHalf*0.92, pThick,
-			0.52, 0.52, 0.82,
-			pitch, yaw, roll, 12, 10,
-		)
-	}
+	soft.nook(L, D*0.22)
 }
 
 // -----------------------------------------------------------------------------

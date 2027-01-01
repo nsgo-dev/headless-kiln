@@ -312,3 +312,25 @@ func TestMeshCoffeeTableCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestMeshCoffeeTableTop checks that a modern table with a wooden top has no glass, and as large a top as with it.
+func TestMeshCoffeeTableTop(t *testing.T) {
+	size := map[string][2]float64{}
+	for _, top := range []string{"glass", "wood"} {
+		built, rep, err := mcfftBuild(mcfftOptions{Style: "modern", Top: top, Shelf: true, Seed: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		glass := false
+		for _, p := range built.Drawables[0].Parts {
+			glass = glass || strings.Contains(p.Material.Name, "glass")
+		}
+		if glass != (top == "glass") {
+			t.Errorf("-top %s has glass: %v", top, glass)
+		}
+		size[top] = [2]float64{rep.Width, rep.Depth}
+	}
+	if size["glass"] != size["wood"] {
+		t.Errorf("the tables differ in size: %v", size)
+	}
+}

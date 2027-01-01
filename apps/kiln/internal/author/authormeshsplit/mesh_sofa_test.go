@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -37,8 +38,8 @@ func TestMeshSofaAllStylesGeometryAndGrounding(t *testing.T) {
 			if rep.Vertices == 0 || rep.Triangles == 0 {
 				t.Fatalf("empty mesh for %s: verts=%d tris=%d", tc.name, rep.Vertices, rep.Triangles)
 			}
-			if len(rep.Materials) != 3 || rep.Materials[0] != tc.wantMat0 {
-				t.Fatalf("expected 3 PBR materials starting with %q for %s, got %v", tc.wantMat0, tc.name, rep.Materials)
+			if len(rep.Materials) != 4 || rep.Materials[0] != tc.wantMat0 {
+				t.Fatalf("expected 4 PBR materials, two of them pillows', starting with %q for %s, got %v", tc.wantMat0, tc.name, rep.Materials)
 			}
 			if math.Abs(rep.BoundsMin[1]) > 1e-5 {
 				t.Fatalf("%s not grounded at Y=0: boundsMin=%v", tc.name, rep.BoundsMin)
@@ -124,8 +125,8 @@ func TestMeshSofaSeatsAndPillowsOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("2-seat 4-pillow failed: %v", err)
 	}
-	if len(repWithPillows.Materials) != 3 {
-		t.Fatalf("expected 3 materials with 4 pillows, got %v", repWithPillows.Materials)
+	if len(repWithPillows.Materials) != 4 {
+		t.Fatalf("expected 4 materials with 4 pillows, got %v", repWithPillows.Materials)
 	}
 	if repWithPillows.Triangles <= rep2NoPillows.Triangles {
 		t.Fatalf("expected more triangles with 4 pillows than 0: %d vs %d", repWithPillows.Triangles, rep2NoPillows.Triangles)
@@ -232,6 +233,11 @@ func TestMeshSofaValidationErrors(t *testing.T) {
 		{"pillows too large", func(o *MeshSofaOptions) { o.Pillows = 5 }},
 		{"bad fabric color", func(o *MeshSofaOptions) { o.FabricColor = "blue" }},
 		{"bad pillow color", func(o *MeshSofaOptions) { o.PillowColor = "#123" }},
+		{"bad second pillow color", func(o *MeshSofaOptions) { o.PillowColor = "#112233,red" }},
+		{"bad pillow pattern", func(o *MeshSofaOptions) { o.PillowPattern = "paisley" }},
+		{"bad fabric", func(o *MeshSofaOptions) { o.Fabric = "chain mail" }},
+		{"bad throw", func(o *MeshSofaOptions) { o.Throw = "front" }},
+		{"throw without arms", func(o *MeshSofaOptions) { o.Style, o.Throw = "daybed", "right" }},
 		{"bad leg color", func(o *MeshSofaOptions) { o.LegColor = "#zzzzzz" }},
 	}
 
@@ -247,5 +253,32 @@ func TestMeshSofaValidationErrors(t *testing.T) {
 
 	if _, err := WriteMeshSofaGLB("", DefaultMeshSofaOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+// TestMeshSofaThrowAndPatterns checks that a blanket and woven pillows bring their own materials, that a colour alone lays the blanket, and that pillows of one colour share a material.
+func TestMeshSofaThrowAndPatterns(t *testing.T) {
+	materials := func(change func(*MeshSofaOptions)) string {
+		opts := DefaultMeshSofaOptions()
+		opts.Pillows = 4
+		change(&opts)
+		_, rep, err := BuildMeshSofa(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(rep.Materials, " ")
+	}
+	for _, c := range []struct {
+		change func(*MeshSofaOptions)
+		want   string
+	}{
+		{func(o *MeshSofaOptions) { o.PillowColor = "#a04030" }, "sofa_fabric sofa_pillow sofa_legs"},
+		{func(o *MeshSofaOptions) { o.PillowColor, o.ThrowColor = "#a04030", "#d0c0a0" }, "sofa_fabric sofa_pillow throw_wool throw_fringe sofa_legs"},
+		{func(o *MeshSofaOptions) { o.Throw, o.PillowPattern = "left", "stripes" }, "sofa_fabric sofa_pillow sofa_pillow_2_stripes throw_wool throw_fringe sofa_legs"},
+		{func(o *MeshSofaOptions) { o.Fabric, o.PillowColor = "velvet", "#a04030" }, "sofa_velvet sofa_pillow sofa_legs"},
+	} {
+		if got := materials(c.change); got != c.want {
+			t.Errorf("materials %q, want %q", got, c.want)
+		}
 	}
 }

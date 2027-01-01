@@ -126,3 +126,44 @@ func TestMeshBookshelfCLIValidation(t *testing.T) {
 		})
 	}
 }
+
+// TestStudyBookshelfProps checks that -props puts things among the books in the colours asked for, that none come with -props 0 and that a seed gives one shelf.
+func TestStudyBookshelfProps(t *testing.T) {
+	dir := t.TempDir()
+	build := func(name string, args ...string) ([]byte, string) {
+		out := filepath.Join(dir, name+".glb")
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"gen", "mesh", "bookshelf", "-style", "study", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d, %s", args, code, stderr.String())
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, m := range g.Materials {
+			names = append(names, m.Name)
+		}
+		return data, strings.Join(names, " ")
+	}
+	full, names := build("full", "-props", "1", "-prop-colors", "#dccfb4,#2f5a60")
+	for _, want := range []string{"pottery_enamel", "box_linen", "brass", "print_paper", "plant_leaf"} {
+		if !strings.Contains(names, want) {
+			t.Errorf("-props 1 has no %s: %s", want, names)
+		}
+	}
+	if again, _ := build("again", "-props", "1", "-prop-colors", "#dccfb4,#2f5a60"); !bytes.Equal(full, again) {
+		t.Error("one seed gives two shelves")
+	}
+	if _, names := build("books", "-props", "0"); strings.Contains(names, "pottery_enamel") || strings.Contains(names, "box_linen") {
+		t.Errorf("-props 0 has props: %s", names)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "mesh", "bookshelf", "-style", "study", "-prop-colors", "blue", "-o", filepath.Join(dir, "x.glb")}, nil, &stdout, &stderr); code == ExitOK {
+		t.Error("-prop-colors blue is taken")
+	}
+}

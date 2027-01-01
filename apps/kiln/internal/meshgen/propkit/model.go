@@ -99,6 +99,18 @@ func (b *Mat) Add(shells ...*Shell) {
 	}
 }
 
+// Raw draws a mesh that has its normals already.
+func (b *Mat) Raw(pos, nrm []math3d.Vec3, uv []math3d.Vec2, idx []uint32) {
+	base := uint32(len(b.pos))
+	b.pos, b.nrm, b.uv = append(b.pos, pos...), append(b.nrm, nrm...), append(b.uv, uv...)
+	for range pos {
+		b.col = append(b.col, math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
+	}
+	for _, i := range idx {
+		b.idx = append(b.idx, base+i)
+	}
+}
+
 func (b *Mat) add(s *Shell) {
 	crease := b.Crease
 	if crease == 0 {

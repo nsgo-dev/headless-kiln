@@ -2,11 +2,11 @@ version: 1
 name: living-shell
 params: {w: 5, d: 4, h: 2.6, t: 0.12, win_w: 1.5, win_h: 1.3, win_y: 0.9, win_z: 0.1}
 materials:
-  wall_paint: {color: '#ddd8cd', roughness: 0.9}
+  wall_paint: {color: '#c3c8b8', roughness: 0.9}
   trim_paint: {color: '#f2efe8', roughness: 0.5}
-  floor_planks: {color: '#b98a5c', roughness: 0.5}
+  screed: {color: '#8d8880', roughness: 0.95}
 parts:
-  - {name: floor, material: floor_planks, primitive: box, size: [w + t, 0.1, d + t], move: [-t / 2, -0.05, -t / 2]}
+  - {name: screed, material: screed, primitive: box, size: [w + t, 0.08, d + t], move: [-t / 2, -0.058, -t / 2]}   # the 18 mm boards of a/floor.glb lie on it
   - {name: wall_back, material: wall_paint, primitive: box, size: [w + t, h, t], move: [-t / 2, h / 2, -d / 2 - t / 2]}
   - name: wall_left
     material: wall_paint

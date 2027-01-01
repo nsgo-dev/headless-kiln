@@ -27,7 +27,7 @@ var MeshbookshelfCommand = clikit.WithStyles(&clikit.Command{
 // mbksStudyCommand builds the bookcase of a study: planed wood under a cornice, close rows of books with their titles on rounded spines, sets in one binding, some leaning and some on their side.
 var mbksStudyCommand = propkit.Command(propkit.Spec{
 	Kind:    "bookshelf",
-	Summary: "Generate a wooden bookcase full of books with titles on their spines",
+	Summary: "Generate a wooden bookcase full of books with titles on their spines, and vases, a bowl, a plant, a print and a box among them",
 	Styles:  paper.ShelfStyles,
 	Numbers: []propkit.Number{
 		{Name: "width", Usage: "overall bookcase `width` in meters (0 = style default)", Min: 0.3, Max: 6},
@@ -35,9 +35,14 @@ var mbksStudyCommand = propkit.Command(propkit.Spec{
 		{Name: "height", Usage: "overall bookcase `height` in meters (0 = style default)", Min: 0.6, Max: 5},
 		{Name: "shelves", Usage: "number of horizontal shelf `tiers` (0 = as many as fit)", Min: 1, Max: 12},
 		{Name: "fill", Usage: "how `full` the shelves are, from 0 to 1", Default: 0.9, Min: 0, Max: 1},
+		{Name: "props", Usage: "`share` of the shelves, from 0 to 1, on which a vase, bowl, plant, print or box stands beside the books", Default: 0.6, Min: 0, Max: 1},
 	},
-	Colors: []propkit.Color{{Name: "wood-color", Usage: "`color` #rrggbb of the wood"}},
-	Build:  paper.Bookshelf,
+	Colors: []propkit.Color{
+		{Name: "wood-color", Usage: "`color` #rrggbb of the wood"},
+		{Name: "book-colors", Usage: "`colors` #rrggbb of the bindings, up to 16 with commas between them", Most: 16},
+		{Name: "prop-colors", Usage: "`colors` #rrggbb of the pottery, up to 6 with commas between them", Most: 6},
+	},
+	Build: paper.Bookshelf,
 })
 
 type mbksResult struct {
