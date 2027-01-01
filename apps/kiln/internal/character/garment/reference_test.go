@@ -15,7 +15,16 @@ type meshRef struct {
 
 func (r *meshRef) Hits(o, d V3, maxT float64) []Hit {
 	var out []Hit
-	for _, t := range r.tris {
+	end := add(o, scale(d, maxT))
+	var lo, hi V3
+	for k := range 3 {
+		lo[k], hi[k] = min(o[k], end[k]), max(o[k], end[k])
+	}
+	for i := range r.tris {
+		t := &r.tris[i]
+		if t.hi[1] < lo[1] || t.lo[1] > hi[1] || t.hi[0] < lo[0] || t.lo[0] > hi[0] || t.hi[2] < lo[2] || t.lo[2] > hi[2] {
+			continue
+		}
 		if s, ok := rayTri(o, d, t.a, t.b, t.c); ok && s > 0 && s <= maxT {
 			out = append(out, Hit{T: s, N: norm(cross(sub(t.b, t.a), sub(t.c, t.a))), Color: r.color})
 		}
