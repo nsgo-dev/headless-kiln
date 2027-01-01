@@ -151,7 +151,7 @@ func fileThere(path string) bool {
 	return err == nil
 }
 
-// TestReviewShowsClips gives each of the first three clips of a model a row, on a sheet that stays within what an agent reads at once.
+// TestReviewShowsClips gives each of four clips three moments of its own, on a sheet that stays within what an agent reads at once, says of the skeleton and the clips what has to be known, and shows a named moment from close by.
 func TestReviewShowsClips(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	for _, kind := range []string{"idle", "walk", "run", "jump"} {
@@ -159,15 +159,27 @@ func TestReviewShowsClips(t *testing.T) {
 	}
 	rig, sheet := filepath.Join(dir, "rig.glb"), filepath.Join(dir, "look.png")
 	code, stdout, stderr := clitest1.RunCapture(t, "review", rig, "-o", sheet, "-size", "40", "-device", "cpu")
-	if code != clicore.ExitOK || !strings.Contains(stdout, "clips not shown: ") || !strings.Contains(stdout, "kiln frames -clip") {
+	if code != clicore.ExitOK || strings.Contains(stdout, "clips not shown: ") || !strings.Contains(stdout, "\nskeleton: ") || !strings.Contains(stdout, "\nclips: idle ") || strings.Contains(stdout, "\nunchanged: ") {
 		t.Fatalf("review of a rig: exit %d\n%s%s", code, stdout, stderr)
 	}
 	img := clitest1.ReadPNG(t, sheet)
 	if got := img.Bounds().Size(); got != image.Pt(4*40+6, 6*40+10) {
 		t.Errorf("the sheet is %v, want three rows for the clips", got)
 	}
-	if code, doc := reviewJSON(t, rig, "-o", sheet); code != clicore.ExitOK || len(doc.Clips) != 3 {
-		t.Errorf("clips %q, exit %d", doc.Clips, code)
+	if code, doc := reviewJSON(t, rig, "-o", sheet); code != clicore.ExitOK || len(doc.Clips) != 4 || doc.Motion == nil || len(doc.Motion.Clips) != 4 || !doc.Motion.Clips[1].Loops || doc.Motion.Clips[1].StepsPerMinute < 90 || doc.Motion.Clips[1].StepsPerMinute > 140 || doc.Motion.Clips[3].StepsPerMinute != 0 || doc.Motion.Bones == 0 {
+		t.Errorf("clips %q, motion %+v, exit %d", doc.Clips, doc.Motion, code)
+	}
+	// A moment of a clip is a tile below the standard views, and the model is said to be the one seen before.
+	code, stdout, stderr = clitest1.RunCapture(t, "review", rig, "-o", sheet, "-size", "40", "-device", "cpu", "-at", "clip=WALK t=30%", "-at", "clip=run t=0.1 orbit=90,5 on=left knee", "-at", "clip=run shin_r")
+	if code != clicore.ExitOK || strings.Contains(stdout+stderr, "review-at-unknown") || !strings.Contains(stdout, "\nunchanged: ") {
+		t.Errorf("moments: exit %d\n%s%s", code, stdout, stderr)
+	}
+	// A clip that is not there costs its tile and not the sheet, and the text names those that are.
+	if code, stdout, _ := clitest1.RunCapture(t, "review", rig, "-o", sheet, "-size", "40", "-device", "cpu", "-at", "clip=dance t=1"); code != clicore.ExitOK || !strings.Contains(stdout, "it has the clips idle, walk, run, jump") {
+		t.Errorf("a clip that is not there: exit %d\n%s", code, stdout)
+	}
+	if code, _, _ := clitest1.RunCapture(t, "review", rig, "-o", sheet, "-at", "clip=walk t=half"); code != clicore.ExitUsage {
+		t.Errorf("t=half: exit %d, want ExitUsage", code)
 	}
 }
 

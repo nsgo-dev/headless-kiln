@@ -7,32 +7,24 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/review"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-const (
-	// reviewPlaces is how many -at a sheet has room for.
-	reviewPlaces = 8
-	// reviewClips is how many clips get a row of reviewCols moments.
-	reviewClips = 3
-)
+// reviewPlaces is how many -at a sheet has room for.
+const reviewPlaces = 8
 
 // reviewAt is one -at of kiln review: what to show from close by.
 type reviewAt struct {
 	label string
+	// posed says to show it at a moment of clip, or of the only one there is without a name: t seconds into it, or with share that part of its length, or the pose furthest from its first for a t below 0. said is the -at as it was given.
+	posed, share bool
+	clip, said   string
+	t            float64
 	// name is the part, node or material to show, empty for a place.
 	name string
 	// at and radius are a place and how far around it to show, 0 for a tenth of the model, or with fit for as much as the model or the part called name takes.
@@ -52,7 +44,7 @@ func (l *reviewAts) String() string {
 	}
 	names := make([]string, len(*l))
 	for i, a := range *l {
-		names[i] = a.label
+		names[i] = a.said
 	}
 	return strings.Join(names, ", ")
 }
@@ -60,7 +52,12 @@ func (l *reviewAts) String() string {
 // Set reads a name, a place x,y,z or x,y,z,radius, or a camera as -views of kiln views takes it.
 func (l *reviewAts) Set(s string) error {
 	s = strings.TrimSpace(s)
-	a := reviewAt{label: s, zoom: 1}
+	a := reviewAt{said: s, zoom: 1, t: -1}
+	s, err := a.moment(s)
+	if err != nil {
+		return err
+	}
+	a.label = s
 	fields := strings.Split(s, ",")
 	nums := make([]float32, 0, len(fields))
 	for _, f := range fields {
@@ -71,6 +68,8 @@ func (l *reviewAts) Set(s string) error {
 		nums = append(nums, float32(n))
 	}
 	switch {
+	case s == "" && a.posed:
+		a.fit = true
 	case s == "":
 		return fmt.Errorf("want the name of a part, node or material, or a place x,y,z or x,y,z,radius in metres")
 	case len(nums) == len(fields) && (len(nums) == 3 || len(nums) == 4):
@@ -101,6 +100,39 @@ func (l *reviewAts) Set(s string) error {
 	}
 	*l = append(*l, a)
 	return nil
+}
+
+// moment takes the moment of a clip, clip=walk and t=0.3 or t=30%, out of s and returns what is left.
+func (a *reviewAt) moment(s string) (string, error) {
+	fields := strings.Fields(s)
+	rest := fields[:0:0]
+	for _, f := range fields {
+		key, value, _ := strings.Cut(f, "=")
+		switch strings.ToLower(key) {
+		case "clip":
+			if a.clip = value; value == "" {
+				return s, fmt.Errorf("clip needs the name of a clip, such as 'clip=walk t=0.3 on=knee'")
+			}
+		case "t":
+			num, share := strings.CutSuffix(strings.TrimSuffix(value, "s"), "%")
+			t, err := strconv.ParseFloat(num, 64)
+			if share {
+				t /= 100
+			}
+			if err != nil || !(t >= 0) || math.IsInf(t, 0) || share && t > 1 {
+				return s, fmt.Errorf("t is a time in seconds such as t=0.3, or a part of the clip such as t=30%%, got %q", value)
+			}
+			a.t, a.share = t, share
+		default:
+			rest = append(rest, f)
+			continue
+		}
+		a.posed = true
+	}
+	if !a.posed {
+		return s, nil
+	}
+	return strings.Join(rest, " "), nil
 }
 
 // reviewPart is the box around what one part of a model draws, with the names it goes by.
@@ -155,8 +187,8 @@ func partsOf(parts []reviewPart, name string) (math3d.AABB, bool) {
 	return math3d.AABB{}, false
 }
 
-// places turns the -at list into what to show of a model within bounds, with the labels of their tiles, and warns of the names that nothing has: the rest of the sheet is still worth looking at.
-func (l reviewAts) places(file string, parts []reviewPart, bounds math3d.AABB) ([]review.Place, []string, []diag.Diagnostic) {
+// places turns the -at list, without those of a clip, into what to show of a model within bounds, with the labels of their tiles, and warns of the names that nothing has: the rest of the sheet is still worth looking at.
+func (l reviewAts) places(file string, parts []reviewPart, bones []reviewBone, bounds math3d.AABB) ([]review.Place, []string, []diag.Diagnostic) {
 	var out []review.Place
 	var labels []string
 	var ds []diag.Diagnostic
@@ -165,6 +197,9 @@ func (l reviewAts) places(file string, parts []reviewPart, bounds math3d.AABB) (
 		p := review.Place{Box: bounds, From: a.from, Radius: a.radius}
 		if a.name != "" {
 			box, ok := partsOf(parts, a.name)
+			if !ok {
+				box, ok = boneBox(bones, a.name)
+			}
 			if !ok {
 				var names []string
 				for _, q := range parts {
@@ -177,6 +212,9 @@ func (l reviewAts) places(file string, parts []reviewPart, bounds math3d.AABB) (
 				const most = 24
 				if len(names) > most {
 					names = append(names[:most], "...")
+				}
+				if len(bones) > 0 {
+					names = append(names, "and the bones "+bones[0].name+" to "+bones[len(bones)-1].name+", or words such as knee and left hand")
 				}
 				ds = append(ds, diag.Diagnostic{
 					Severity: diag.Warning, Code: diag.CodeReviewAtUnknown, Stage: diag.StageLint, File: file, Field: "at",
@@ -205,55 +243,4 @@ func (l reviewAts) places(file string, parts []reviewPart, bounds math3d.AABB) (
 		out, labels = append(out, p), append(labels, strings.ToUpper(a.label))
 	}
 	return out, labels, ds
-}
-
-// reviewClip is a clip to show: its name and the model bound to it.
-type reviewClip struct {
-	name string
-	clip *animimport.Clip
-}
-
-// reviewModelClips are the first clips of the model at path that move, and the names of the ones left out.
-func reviewModelClips(path string, in *climesh.RenderInputs, c *clicore.Common) (shown []reviewClip, rest []string) {
-	for _, cl := range scenefbx.ModelRig(in.Sc.Built).Clips {
-		if len(shown) == reviewClips {
-			rest = append(rest, cl)
-			continue
-		}
-		_, clip, ds, err := cliassemble2.LoadModelClip(path, in.Sc, cl, animimport.Options{FPS: c.Fps, Aspect: 1})
-		if err != nil || clip == nil || diag.HasErrors(ds) {
-			rest = append(rest, cl)
-			continue
-		}
-		shown = append(shown, reviewClip{cl, clip})
-	}
-	return shown, rest
-}
-
-// camera holds all the moments of the row, so that the tiles can be compared. It looks from further round than the large picture, where a step shows its length.
-func (r reviewClip) camera(b *scenemodel.Built, aspect float32) (*scene3d.Camera, error) {
-	box := math3d.AABBEmpty()
-	for i := range reviewCols {
-		r.pose(i)
-		at, ok, err := scenecore8.TargetBounds(b, "")
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			box = box.Union(at)
-		}
-	}
-	if box.Empty() {
-		return nil, fmt.Errorf("clip %s shows nothing", r.name)
-	}
-	return scenecore6.FitCamera(scenecore7.OrbitCamera(box, 50, 12, 0, 38, aspect), aspect, scenecore8.FitMargin, func(fn func(math3d.Vec3)) {
-		for _, c := range scenecore4.BoxCorners(box) {
-			fn(c)
-		}
-	}), nil
-}
-
-// pose moves the model to moment i of the row. The last one stands before the end, which a loop shares with its start.
-func (r reviewClip) pose(i int) {
-	tileView{at: float64(i) / reviewCols}.pose(r.clip)
 }
