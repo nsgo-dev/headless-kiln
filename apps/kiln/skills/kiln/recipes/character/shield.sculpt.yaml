@@ -1,0 +1,19 @@
+version: 1
+name: shield
+resolution: 220
+triangles: 6000
+smoothness: .002
+colorBlend: 0
+materials:
+- {name: red, color: '#b3202a', roughness: .42}
+- {name: gold, color: '#e0a83c', metallic: 1, roughness: .32}
+- {name: leather, surface: leather, color: '#5b3822'}
+groups:
+- {name: board, surface: separate}
+- {name: metal, surface: separate, shells: member}
+primitives:
+- {name: board, group: board, shape: panel, material: red, thickness: .016, roll: .004, trim: {width: .018, color: '#e0a83c'}, wrap: [[.42,.28],[.42,-.3]], outline: [[-.2,0],[0,-.014],[.2,0],[.2,.2],[.176,.34],[.1,.47],[0,.56],[-.1,.47],[-.176,.34],[-.2,.2]], pos: [0,0,-.42]}
+- {name: barV, group: board, shape: box, op: paint, color: "#e0a83c", pos: [0,0,.01], size: [.034,.9,.2]}
+- {name: barH, group: board, shape: box, op: paint, color: "#e0a83c", pos: [0,.1,0], size: [.6,.034,.2]}
+- {name: boss, group: metal, shape: ellipsoid, material: gold, pos: [0,.1,.008], radii: [.04,.04,.024]}
+- {name: strap, group: metal, shape: tube, material: leather, points: [{pos: [-.02,.07,-.01], radius: .007}, {pos: [-.02,.05,-.07], radius: .01}, {pos: [-.02,-.05,-.07], radius: .01}, {pos: [-.02,-.07,-.01], radius: .007}]}
