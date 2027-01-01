@@ -24,6 +24,6 @@ layers:
       - {id: books, model: a/books.glb, x: -0.55, y: 0.78, posZ: -1.4, rotY: 0.4}
       - {id: sun, rotX: -0.7, rotY: 2.8, light: {kind: directional, color: '#ffe2b8', intensity: 5, shadows: true}}
       - {id: daylight, y: 1.5, posZ: -1.85, rotY: 3.14, light: {kind: area, color: '#dbe8ff', intensity: 9, size: [1.3, 1]}}
-      - {id: fireglow, x: 1.75, y: 0.45, posZ: -0.1, light: {kind: point, color: '#ff8a3c', intensity: 6, range: 5, radius: 0.25}}
+      - {id: fireglow, x: 1.75, y: 0.45, posZ: -0.1, light: {kind: point, color: '#ffa25c', intensity: 6, range: 5, radius: 0.25}}
       - {id: lamp, x: 0.55, y: 0.98, posZ: -1.4, light: {kind: point, color: '#ffc27a', intensity: 2, range: 3}}
       - {id: cam, x: -1, y: 1.5, posZ: 4.4, rotX: -0.07, rotY: -0.2, camera: {fov: 40, current: true}}
