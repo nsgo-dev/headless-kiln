@@ -1462,7 +1462,7 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 						v := &gpuVerts[gpuIndex[s*scenesculpt.SculptBrickCells+li]-1]
 						pos, nrm, ok = math3d.Vec3{X: v.pos[0], Y: v.pos[1], Z: v.pos[2]}, math3d.Vec3{X: v.nrm[0], Y: v.nrm[1], Z: v.nrm[2]}, true
 					} else {
-						pos, nrm, feature, ok = f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+						pos, nrm, feature, ok = f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0, false)
 					}
 					if !ok {
 						continue
@@ -1490,6 +1490,7 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
 	var feature, gated []bool
+	featureCells := map[int32][3]int{}
 	anyGated := false
 	ext := scenesculpt.SculptExtraction{SharpFeatures: make([]int, len(f.Sharp))}
 	for z := range nz {
@@ -1506,6 +1507,7 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 				ft := verts[s].feat[*c]
 				if ft {
 					ext.FeatureVertices++
+					featureCells[int32(len(positions))] = [3]int{x, y, z}
 				}
 				feature = append(feature, ft)
 				gt := verts[s].gated[*c]
@@ -1521,9 +1523,6 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 			ext.SharpFeatures[h] += n
 		}
 	}
-	if ext.FeatureVertices == 0 {
-		feature = nil
-	}
 	if !anyGated {
 		gated = nil
 	}
@@ -1538,72 +1537,105 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 		return cellVert[int(s)*scenesculpt.SculptBrickCells+li]
 	}
 
-	// Surface Nets pass 2: emit one outward-oriented quad (2 triangles) per sign-changing interior grid edge.
+	// Surface Nets pass 2: one outward-oriented quad (2 triangles) per sign-changing interior grid edge.
+	eachQuad := func(fn func(v0, v1, v2, v3 int32)) error {
+		quad := func(v0, v1, v2, v3 int32, flip bool) {
+			if v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 {
+				return
+			}
+			if flip {
+				v1, v3 = v3, v1
+			}
+			fn(v0, v1, v2, v3)
+		}
+		// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
+		// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
+		for z := 1; z < nz; z++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			for y := 1; y < ny; y++ {
+				g.eachLiveCell(y, z, func(x int) {
+					va := *g.At(x, y, z)
+					vb := *g.At(x+1, y, z)
+					if (va < 0) == (vb < 0) {
+						return
+					}
+					// if va < 0 && vb >= 0, outward is +X -> (c0,c1,c2,c3); else flip
+					quad(vertAt(x, y-1, z-1), vertAt(x, y, z-1), vertAt(x, y, z), vertAt(x, y-1, z), va >= 0)
+				})
+			}
+		}
+		// Y-aligned edges (y -> y+1) shared by 4 cells around (x-1..x, z-1..z).
+		for z := 1; z < nz; z++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			for y := range ny {
+				g.eachLiveCell(y, z, func(x int) {
+					if x == 0 {
+						return
+					}
+					va := *g.At(x, y, z)
+					vb := *g.At(x, y+1, z)
+					if (va < 0) == (vb < 0) {
+						return
+					}
+					quad(vertAt(x-1, y, z-1), vertAt(x-1, y, z), vertAt(x, y, z), vertAt(x, y, z-1), va >= 0)
+				})
+			}
+		}
+		// Z-aligned edges (z -> z+1) shared by 4 cells around (x-1..x, y-1..y).
+		for z := range nz {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			for y := 1; y < ny; y++ {
+				g.eachLiveCell(y, z, func(x int) {
+					if x == 0 {
+						return
+					}
+					va := *g.At(x, y, z)
+					vb := *g.At(x, y, z+1)
+					if (va < 0) == (vb < 0) {
+						return
+					}
+					quad(vertAt(x-1, y-1, z), vertAt(x, y-1, z), vertAt(x, y, z), vertAt(x-1, y, z), va >= 0)
+				})
+			}
+		}
+		return nil
+	}
+	if ext.FeatureVertices > 0 {
+		if _, err := f.Unfold(eachQuad, positions, feature, func(v int32) {
+			c := featureCells[v]
+			var cval [2][2][2]float64
+			for dz := range 2 {
+				for dy := range 2 {
+					for dx := range 2 {
+						cval[dx][dy][dz] = *g.At(c[0]+dx, c[1]+dy, c[2]+dz)
+					}
+				}
+			}
+			positions[v], normals[v], feature[v], _ = f.PlaceCellVertex(f.SDF, &cval, c[0], c[1], c[2], true, true)
+			if !feature[v] {
+				ext.FeatureVertices--
+				for _, h := range f.SharpGate(c[0], c[1], c[2], nil) {
+					ext.SharpFeatures[h]--
+				}
+			}
+		}); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
+		}
+	}
+	if ext.FeatureVertices == 0 {
+		feature = nil
+	}
 	var indices []uint32
-	emitQuad := func(v0, v1, v2, v3 int32, flip bool) {
-		if v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 {
-			return
-		}
-		if flip {
-			v1, v3 = v3, v1
-		}
+	if err := eachQuad(func(v0, v1, v2, v3 int32) {
 		indices = scenesculpt.AppendQuad(indices, f.QuadDiagonal(positions, gated, v0, v1, v2, v3), v0, v1, v2, v3)
-	}
-	// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
-	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
-	for z := 1; z < nz; z++ {
-		if err := ctx.Err(); err != nil {
-			return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
-		}
-		for y := 1; y < ny; y++ {
-			g.eachLiveCell(y, z, func(x int) {
-				va := *g.At(x, y, z)
-				vb := *g.At(x+1, y, z)
-				if (va < 0) == (vb < 0) {
-					return
-				}
-				// if va < 0 && vb >= 0, outward is +X -> (c0,c1,c2,c3); else flip
-				emitQuad(vertAt(x, y-1, z-1), vertAt(x, y, z-1), vertAt(x, y, z), vertAt(x, y-1, z), va >= 0)
-			})
-		}
-	}
-	// Y-aligned edges (y -> y+1) shared by 4 cells around (x-1..x, z-1..z).
-	for z := 1; z < nz; z++ {
-		if err := ctx.Err(); err != nil {
-			return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
-		}
-		for y := range ny {
-			g.eachLiveCell(y, z, func(x int) {
-				if x == 0 {
-					return
-				}
-				va := *g.At(x, y, z)
-				vb := *g.At(x, y+1, z)
-				if (va < 0) == (vb < 0) {
-					return
-				}
-				emitQuad(vertAt(x-1, y, z-1), vertAt(x-1, y, z), vertAt(x, y, z), vertAt(x, y, z-1), va >= 0)
-			})
-		}
-	}
-	// Z-aligned edges (z -> z+1) shared by 4 cells around (x-1..x, y-1..y).
-	for z := range nz {
-		if err := ctx.Err(); err != nil {
-			return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
-		}
-		for y := 1; y < ny; y++ {
-			g.eachLiveCell(y, z, func(x int) {
-				if x == 0 {
-					return
-				}
-				va := *g.At(x, y, z)
-				vb := *g.At(x, y, z+1)
-				if (va < 0) == (vb < 0) {
-					return
-				}
-				emitQuad(vertAt(x-1, y-1, z), vertAt(x, y-1, z), vertAt(x, y, z), vertAt(x-1, y, z), va >= 0)
-			})
-		}
+	}); err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
 	}
 
 	if len(indices) < 3 {

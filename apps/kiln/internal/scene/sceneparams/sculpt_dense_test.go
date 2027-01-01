@@ -97,6 +97,7 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 	var normals []math3d.Vec3
 	var feature, gated []bool
 	features, gates := 0, 0
+	var cells [][3]int // of each vertex
 	var hits []int32
 
 	for z := range nz {
@@ -114,7 +115,7 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 					continue
 				}
 				hits = f.SharpGate(x, y, z, hits[:0])
-				p, n, ft, ok := f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+				p, n, ft, ok := f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0, false)
 				if !ok {
 					continue
 				}
@@ -122,6 +123,7 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 					features++
 				}
 				cellVert[cIdx(x, y, z)] = int32(len(positions))
+				cells = append(cells, [3]int{x, y, z})
 				positions = append(positions, p)
 				normals = append(normals, n)
 				feature = append(feature, ft)
@@ -132,9 +134,6 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 			}
 		}
 	}
-	if features == 0 {
-		feature = nil
-	}
 	if gates == 0 {
 		gated = nil
 	}
@@ -143,7 +142,7 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 	}
 
 	// Surface Nets pass 2: emit one outward-oriented quad (2 triangles) per sign-changing interior grid edge.
-	var indices []uint32
+	var quads [][4]int32
 	emitQuad := func(v0, v1, v2, v3 int32, flip bool) {
 		if v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 {
 			return
@@ -151,7 +150,7 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 		if flip {
 			v1, v3 = v3, v1
 		}
-		indices = scenesculpt.AppendQuad(indices, f.QuadDiagonal(positions, gated, v0, v1, v2, v3), v0, v1, v2, v3)
+		quads = append(quads, [4]int32{v0, v1, v2, v3})
 	}
 
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
@@ -210,6 +209,38 @@ func densePolygonize(f *sceneclothedit2.SculptField) (_ render3d.Mesh, _ math3d.
 				)
 			}
 		}
+	}
+
+	if features > 0 {
+		if _, err := f.Unfold(func(fn func(v0, v1, v2, v3 int32)) error {
+			for _, q := range quads {
+				fn(q[0], q[1], q[2], q[3])
+			}
+			return nil
+		}, positions, feature, func(v int32) {
+			c := cells[v]
+			var cval [2][2][2]float64
+			for dz := range 2 {
+				for dy := range 2 {
+					for dx := range 2 {
+						cval[dx][dy][dz] = field[fIdx(c[0]+dx, c[1]+dy, c[2]+dz)]
+					}
+				}
+			}
+			positions[v], normals[v], feature[v], _ = f.PlaceCellVertex(evalSDF, &cval, c[0], c[1], c[2], true, true)
+			if !feature[v] {
+				features--
+			}
+		}); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, fixes, err
+		}
+	}
+	if features == 0 {
+		feature = nil
+	}
+	var indices []uint32
+	for _, q := range quads {
+		indices = scenesculpt.AppendQuad(indices, f.QuadDiagonal(positions, gated, q[0], q[1], q[2], q[3]), q[0], q[1], q[2], q[3])
 	}
 
 	if len(indices) < 3 {
