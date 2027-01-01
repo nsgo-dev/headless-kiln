@@ -259,7 +259,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDeform.frequency":        {Doc: "1/m"},
 	"SculptDeform.phase":            {Unit: "rad", Default: "0"},
 	"SculptFlow":                    {Doc: "One key."},
-	"SculptFlow.tube":               {Doc: "follow tube centre"},
+	"SculptFlow.tube":               {Doc: "follow tube centre; on a group, each of its tubes'"},
 	"SculptRegion":                  {Doc: "Same keys as primitive."},
 	"SculptRegion.shape":            {Enum: SculptRegions, Required: true},
 	"SculptRegion.rot":              {Unit: "rad"},

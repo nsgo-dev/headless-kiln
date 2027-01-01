@@ -53,6 +53,9 @@ func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) (
 	if define == nil {
 		return nil, "", fmt.Errorf("%s is no file that kiln builds a model from", path)
 	}
+	if _, err := os.Stat(path); err != nil {
+		return nil, climesh.BuildCacheOff, err
+	}
 	flags := append(vars.Args(), extra...)
 	var cache *clicore.BuildCache
 	if !vars.NoCache {
