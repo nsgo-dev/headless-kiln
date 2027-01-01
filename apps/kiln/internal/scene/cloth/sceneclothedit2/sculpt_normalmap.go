@@ -77,6 +77,12 @@ func (f *SculptField) SmoothTubes() *SculptField {
 			cp.Tube = t
 		}
 	}
+	for i := range smooth.Prims {
+		// A band over a tube is as smooth as the tube.
+		if cp := &smooth.Prims[i]; cp.Relay != nil {
+			cp.Lay = cp.Relay(smooth.Prims)
+		}
+	}
 	if !divided {
 		return nil
 	}

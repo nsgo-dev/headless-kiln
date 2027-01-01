@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
@@ -203,6 +204,10 @@ func partSize(cp *CompiledPrim) float64 {
 	switch cp.Shape {
 	case "capsule", "torus":
 		return PrimThickness(cp)
+	case "band":
+		if b, ok := cp.Lay.(*scenelay.Band); ok {
+			return b.Width
+		}
 	case "tube":
 		w := 0.0
 		for i := range cp.Tube.Segs {

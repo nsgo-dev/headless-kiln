@@ -8,13 +8,14 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// SculptSnap is a primitive's or a tube point's surface snap: it moves the anchor to Gap metres from the solid the primitives before it built (or the group To names), along Dir when set and to the closest such point otherwise. Off is `snap: false` on a tube point, which keeps that point where it is written when its tube snaps.
+// SculptSnap is a primitive's or a tube point's surface snap: it moves the anchor to Gap metres from the solid the primitives before it built (or the group To names), along Dir when set and to the closest such point otherwise. Align then turns the primitive so that its own +Y, or a panel's outer face, points out of the surface there. Off is `snap: false` on a tube point, which keeps that point where it is written when its tube snaps.
 type SculptSnap struct {
 	Gap   float64
 	Dir   *[3]float64
 	Mode  string
 	To    string
 	Reach *float64
+	Align bool
 	Off   bool
 }
 
@@ -28,10 +29,10 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 			*s = SculptSnap{Off: true}
 			return nil
 		}
-		return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: snap must be a mapping of gap, dir, mode, to and reach, or false on a tube point, got %q", n.Line, n.Value)}}
+		return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: snap must be a mapping of gap, dir, mode, to, reach and align, or false on a tube point, got %q", n.Line, n.Value)}}
 	case yaml.MappingNode:
 	default:
-		return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: snap must be a mapping of gap, dir, mode, to and reach, or false on a tube point", n.Line)}}
+		return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: snap must be a mapping of gap, dir, mode, to, reach and align, or false on a tube point", n.Line)}}
 	}
 	*s = SculptSnap{}
 	var errs []string
@@ -51,6 +52,8 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 		case "reach":
 			s.Reach = new(float64)
 			dst = s.Reach
+		case "align":
+			dst = &s.Align
 		default:
 			// decodeStrict reports the unknown key, on its line and column with a suggestion, from yamlKeys.
 			continue
@@ -71,7 +74,7 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 }
 
 // yamlKeys lists the keys a snap mapping takes, for decodeStrict.
-func (*SculptSnap) yamlKeys() []string { return []string{"gap", "dir", "mode", "to", "reach"} }
+func (*SculptSnap) yamlKeys() []string { return []string{"gap", "dir", "mode", "to", "reach", "align"} }
 
 // snapResolveAlias follows n through any aliases to the node they name.
 func SnapResolveAlias(n *yaml.Node) *yaml.Node {
@@ -160,6 +163,7 @@ type ResolvedSnap struct {
 	Mode   string
 	To     int     `json:"-" yaml:"-" xml:"-"`
 	Reach  float64 `json:"-" yaml:"-" xml:"-"`
+	Align  bool
 	Off    bool
 }
 
@@ -169,7 +173,7 @@ func CompileSnap(field string, s *SculptSnap, groupByName map[string]int) (*Reso
 		return &ResolvedSnap{Field: field, Off: true}, nil
 	}
 	sub := func(key string) string { return field + "." + key }
-	rs := &ResolvedSnap{Field: field, Gap: s.Gap, To: -1}
+	rs := &ResolvedSnap{Field: field, Gap: s.Gap, To: -1, Align: s.Align}
 	if err := CheckFinite(sub("gap"), s.Gap); err != nil {
 		return nil, err
 	}

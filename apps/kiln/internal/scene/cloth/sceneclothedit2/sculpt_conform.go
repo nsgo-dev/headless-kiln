@@ -1,9 +1,13 @@
 package sceneclothedit2
 
 import (
+	"errors"
 	"math"
+	"slices"
+	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
@@ -55,4 +59,193 @@ func conformPanel(cp *scenesculpt.CompiledPrim, snapper *snapContext, field stri
 		return scenesculpt.SculptFieldErrFix(field, "move the panel's pos or wrap onto the body, or change conform", "the sheet %v m off the solid built so far never meets the panel's outline", gap)
 	}
 	return nil
+}
+
+// layBody is the solid a band or a beard lies on: the primitives its on names, with the cuts in them, and the group they are of, -1 for none.
+type layBody struct {
+	solid *coverSolid
+	on    []int32
+	group int32
+}
+
+// layBodyOf resolves on for a band or beard in primitive src. A body that is one of a mirrored pair is read as the file writes it, and what lies on it is mirrored with it, while one that spans the mirror plane is read whole.
+func layBodyOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, src int, srcs []int, groupByName map[string]int, name, what, field string) (*layBody, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, scenesculpt.SculptFieldErrFix(field, "name the primitive or group it goes on: give that a name, and set on to it", "a %s needs the body it lies on", what)
+	}
+	on, g, err := scenesculpt.BodyTarget(doc, field, name, what, src, srcs, groupByName)
+	if err != nil {
+		return nil, err
+	}
+	b := &layBody{on: on, group: int32(g)}
+	f := &SculptField{Prims: prims[:len(prims):len(prims)], Groups: slices.Clone(groups), noDetail: true}
+	if g >= 0 {
+		b.on = slices.Clone(groups[g].Members)
+		switch {
+		case len(b.on) == 0:
+			return nil, scenesculpt.SculptFieldErrFix(field, "move the "+what+" after the group's members", "group %q has no members before this %s, so there is nothing to lie on yet", groups[g].Name, what)
+		case groups[g].Op != "union":
+			return nil, scenesculpt.SculptFieldErrFix(field, "name the solid it changes", "group %q is a %s, not a solid", groups[g].Name, groups[g].Op)
+		}
+		b.solid = coverSolidOf(f, b.on, b.group, true)
+	} else {
+		b.group = prims[on[0]].Group
+		b.solid = coverSolidOf(f, on, b.group, false)
+	}
+	if pairAxis(prims, b.on) >= 0 {
+		b.solid.half = true
+		b.solid.bound()
+	}
+	return b, nil
+}
+
+// refuseLayKeys refuses the keys of a band and a beard on any other shape.
+func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string) error {
+	for _, k := range []struct {
+		key, shapes string
+		set         bool
+	}{{"on", "a band or a beard", p.On != ""}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
+		if k.set {
+			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
+		}
+	}
+	return nil
+}
+
+// layPrim compiles the band or beard p onto its body.
+func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, b *layBody, field func(parts ...any) string, op string) error {
+	band := cp.Shape == "band"
+	if op != "union" && !(band && op == "paint") {
+		return scenesculpt.SculptFieldErrFix(field("op"), "drop op, or use paint to only colour the body along a band", "a %s is laid over a body, so it is not a %s", cp.Shape, op)
+	}
+	for _, k := range []struct {
+		key string
+		set bool
+	}{
+		{"snap", p.Snap != nil}, {"radius", p.Radius != 0}, {"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}}, {"tubeRadius", p.TubeRadius != 0},
+		{"pos", !band && p.Pos != [3]float64{}}, {"rot", !band && p.Rot != [3]float64{}},
+		{"line", band && p.Line != nil}, {"tips", band && p.Tips != nil}, {"tufts", band && p.Tufts != nil}, {"fullness", band && p.Fullness != nil}, {"around", !band && p.Around != nil},
+	} {
+		if k.set {
+			fix := "drop " + k.key + ": its body, pos, rot, width and thickness give a band its shape"
+			if !band {
+				fix = "drop " + k.key + ": its body, line, tips and thickness give a beard its shape"
+			}
+			return scenesculpt.SculptFieldErrFix(field(k.key), fix, "a %s takes no %s", cp.Shape, k.key)
+		}
+	}
+	if b.group >= 0 && b.group != cp.Group && len(doc.Groups[b.group].Deform) > 0 {
+		return scenesculpt.SculptFieldErrFix(field("on"), "put the "+cp.Shape+" in the same group, which then bends both", "group %q has a deform, which would move the body away from under the %s", doc.Groups[b.group].Name, cp.Shape)
+	}
+	scale := 1.0
+	at := func(q [3]float64) [3]float64 { return q }
+	rot := scenesculpt.SculptRotation(p.Rot)
+	if xf != nil {
+		scale, at = xf.InternalLength(1), xf.Point
+		if xf.Geom && xf.Rotated {
+			rot = scenesculpt.MulMat3(xf.R, rot)
+		}
+	}
+	if err := scenesculpt.CheckFinite(field("thickness"), p.Thickness, p.Roll); err != nil {
+		return err
+	}
+	s := b.solid
+	var lay scenelay.Layer
+	var err error
+	if band {
+		if p.Width.Keys != nil {
+			return scenesculpt.SculptFieldErrFix(field("width"), "give the width as one number", "a band is as wide all along")
+		}
+		if err := scenesculpt.CheckFinite(field("width"), p.Width.Num); err != nil {
+			return err
+		}
+		if p.Around != nil {
+			if err := scenesculpt.CheckFinite(field("around"), p.Around[:]...); err != nil {
+				return err
+			}
+		}
+		cp.Pos = at(p.Pos)
+		cp.Rotated, cp.Rot = true, rot
+		lay, err = scenelay.NewBand(s.dist, s.lo, s.hi, cp.Pos, rot, p.Width.Num*scale, p.Thickness*scale, p.Roll*scale, p.Around)
+	} else {
+		place := func(key string, pts [][3]float64) ([][3]float64, error) {
+			out := make([][3]float64, len(pts))
+			for k, q := range pts {
+				if err := scenesculpt.CheckFinite(field(key, k), q[:]...); err != nil {
+					return nil, err
+				}
+				out[k] = at(q)
+			}
+			return out, nil
+		}
+		line, lerr := place("line", p.Line)
+		if lerr != nil {
+			return lerr
+		}
+		tips, lerr := place("tips", p.Tips)
+		if lerr != nil {
+			return lerr
+		}
+		if doc.Mirror != "" && cp.MirrorAxis == "" && (p.Mirror == nil || *p.Mirror) && len(line) > 0 {
+			line, tips = reflectBeard(line, tips, scenesculpt.AxisIdx(strings.ToLower(strings.TrimSpace(doc.Mirror))))
+		}
+		tufts, full := 12, 3.2
+		if p.Tufts != nil {
+			tufts = *p.Tufts
+		}
+		if p.Fullness != nil {
+			full = *p.Fullness
+		}
+		if len(tips) > 0 {
+			cp.Pos = tips[0]
+		}
+		lay, err = scenelay.NewBeard(s.dist, s.lo, s.hi, line, tips, p.Thickness*scale, full, tufts, int(doc.Seed))
+	}
+	if err != nil {
+		var le *scenelay.Error
+		if !errors.As(err, &le) {
+			return err
+		}
+		at := field(le.Key)
+		if le.Index >= 0 {
+			at = field(le.Key, le.Index)
+			if n := len(p.Line); le.Key == "line" && le.Index >= n {
+				at = field(le.Key)
+			}
+			if n := len(p.Tips); le.Key == "tips" && le.Index >= n {
+				at = field(le.Key)
+			}
+		}
+		return scenesculpt.SculptFieldErrFix(at, le.Fix, "%s", le.Msg)
+	}
+	cp.Lay, cp.Under = lay, b.on
+	// A painted band is on its body already.
+	cp.Kept = op == "paint"
+	cp.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer {
+		c, f := *s, *s.f
+		f.Prims, c.f = prims, &f
+		return lay.Over(c.dist)
+	}
+	return nil
+}
+
+// reflectBeard completes a beard written on one side of the mirror plane: its line runs on up the other cheek, and a tip off the plane gets its reflection.
+func reflectBeard(line, tips [][3]float64, ax int) (l, t [][3]float64) {
+	l = slices.Clone(line)
+	for k := len(line) - 1; k >= 0; k-- {
+		q := line[k]
+		if k == len(line)-1 && math.Abs(q[ax]) < 1e-3 {
+			continue
+		}
+		q[ax] = -q[ax]
+		l = append(l, q)
+	}
+	for _, q := range tips {
+		t = append(t, q)
+		if math.Abs(q[ax]) > 1e-3 {
+			q[ax] = -q[ax]
+			t = append(t, q)
+		}
+	}
+	return l, t
 }

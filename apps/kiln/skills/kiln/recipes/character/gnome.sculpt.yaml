@@ -1,0 +1,69 @@
+# A gnome under a mushroom cap, 0.95 m tall, facing +Z. Written on the +X side, mirrored in x.
+version: 1
+name: gnome
+resolution: 320
+triangles: 28000
+smoothness: .01
+colorBlend: .0015
+mirror: x
+materials:
+- {name: skin, surface: plain, color: '#e9b588'}
+- {name: nose, surface: plain, color: '#d98168'}
+- {name: cap, surface: plain, roughness: .42, gradient: {stops: [[0, '#861518'], [.4, '#c0261d'], [1, '#cf3a2b']]}}
+- {name: cream, surface: plain, color: '#f5ead0', roughness: .7}
+- {name: gill, surface: plain, color: '#dccba6', roughness: .8}
+- {name: hair, surface: plain, roughness: .75, gradient: {stops: [[0, '#d5d9e0'], [.6, '#f4f5f6']]}}
+- {name: tunic, surface: cloth, color: '#4f8539'}
+- {name: leather, surface: leather, color: '#7c4a27', coats: [{name: wear, where: edge, amount: .4}]}
+- {name: boot, surface: leather, color: '#4b382c', coats: [{name: wear, where: edge, amount: .5}, {name: dirt, where: low, amount: .5}]}
+- {name: gold, metallic: 1, roughness: .3, color: '#dcae45'}
+- {name: eye, color: '#1d120e', roughness: .15}
+groups:
+- {name: cap, surface: separate, resolution: 224}
+- {name: gills, surface: separate, resolution: 200}
+- {name: eyes, surface: separate, shells: member, resolution: 128}
+- {name: beard, surface: separate, resolution: 224}
+- {name: tunic, surface: separate, resolution: 256}
+- {name: boots, surface: separate, resolution: 224}
+- {name: straps, surface: separate, shells: member, resolution: 200}
+- {name: bag, surface: separate, shells: member, resolution: 96}
+frames:
+- {name: wrist, pos: [.223, .29, -.036], rot: [0, 0, -1.15]}
+- {name: bag, pos: [.147, .271, .079], rot: [0, .9, 0]}
+primitives:
+- {name: dome, group: cap, shape: ellipsoid, material: cap, mirror: false, pos: [0, .745, 0], radii: [.288, .255, .288]}
+- {group: cap, shape: box, op: subtract, k: .008, material: cap, mirror: false, pos: [0, .545, 0], size: [.8, .4, .8]}
+- {name: spots, group: cap, shape: ellipsoid, material: cream, mirror: false, k: .005, radii: [.05, .011, .05], snap: {to: cap, gap: -.003, align: true}, repeat: {at: [[-.077, .921, .187], [.077, .956, .134, .58], [.069, .865, .24, 1.1], [-.179, .827, .2, .75], [-.05, .826, .264, .52], [.186, .802, .204, .62], [-.185, .932, -.04], [-.206, .844, -.16, .8], [-.267, .829, -.024, .64], [-.227, .863, .107], [.242, .868, .054], [.174, .942, -.031, .64], [.264, .809, -.076, .7], [.144, .897, -.174], [.051, .829, -.263, .8], [-.077, .922, -.186, .64], [.268, .794, .075, .5]]}}
+- {group: gills, shape: ellipsoid, material: gill, mirror: false, pos: [0, .75, 0], radii: [.274, .04, .274]}
+- {group: gills, shape: box, op: subtract, k: 0, mirror: false, pos: [0, .853, 0], size: [.8, .2, .8]}
+- {group: gills, shape: tube, op: paint, color: '#8f7350', mirror: false, points: [{pos: [0, .7145, .135], radius: .0022}, {pos: [0, .7226, .2], radius: .0028}, {pos: [0, .7352, .255], radius: .0028}], repeat: {count: 28, rot: [0, 6.0588, 0], pivot: [0, 0, 0]}}
+- {name: head, shape: ellipsoid, material: skin, mirror: false, pos: [0, .7, -.011], radii: [.13, .175, .109]}
+- {name: neck, shape: capsule, material: skin, mirror: false, a: [0, .62, -.02], b: [0, .5, -.01], radius: .05, k: .02}
+- {shape: box, op: subtract, k: 0, material: skin, mirror: false, pos: [0, .9, 0], size: [.5, .3, .5]}
+- {name: nose, shape: ellipsoid, material: nose, mirror: false, pos: [0, .638, .113], radii: [.034, .0285, .036], k: .004}
+- {name: ear, shape: ellipsoid, material: skin, pos: [.113, .654, -.059], rot: [0, .3, 0], radii: [.015, .031, .021], k: .006}
+- {shape: ellipsoid, op: subtract, material: nose, pos: [.131, .655, -.056], radii: [.008, .018, .011], k: .005}
+- {name: eye, group: eyes, shape: ellipsoid, material: eye, pos: [.054, .678, .0855], rot: [0, .38, 0], radii: [.0175, .023, .0085]}
+- {group: eyes, shape: ellipsoid, op: paint, color: '#ffffff', colorBlend: 0, mirror: false, pos: [.0595, .6855, .09], radii: [.0048, .0052, .05], repeat: {count: 2, offset: [-.108, 0, 0]}}
+- {name: beard, group: beard, shape: beard, material: hair, on: head, line: [[.125, .65, -.04], [.115, .63, .015], [.075, .614, .075], [.035, .618, .097], [0, .612, .1]], tips: [[0, .45, .108]], thickness: .014}
+- {group: beard, shape: tube, op: paint, color: '#3a2219', mirror: false, points: [{pos: [-.042, .577, .13], radius: .0022}, {pos: [-.022, .567, .13], radius: .003}, {pos: [0, .5635, .13], radius: .0034}, {pos: [.022, .567, .13], radius: .003}, {pos: [.042, .577, .13], radius: .0022}], snap: {to: beard, dir: [0, 0, 1]}}
+- {name: torso, group: tunic, shape: tube, material: tunic, mirror: false, section: ellipse, up: [0, 0, 1], points: [{pos: [0, .5, -.004], radius: .083, width: .025}, {pos: [0, .42, 0], radius: .099, width: .028}, {pos: [0, .3257, .008], radius: .099, width: .04}, {pos: [0, .2, .011], radius: .1135, width: .0455}, {pos: [0, .1, .012], radius: .12, width: .047}]}
+- {name: hem, group: tunic, shape: band, material: tunic, on: torso, pos: [0, .209, 0], width: .024, thickness: .004, trim: {stitch: {color: '#8fb36a'}}}
+- {group: tunic, shape: box, op: subtract, k: .004, mirror: false, pos: [0, .1, 0], size: [.37, .2, .6]}
+- {group: tunic, shape: tube, op: paint, color: '#2f5226', mirror: false, points: [{pos: [0, .3, .15], radius: .0022}, {pos: [0, .2, .17], radius: .0022}], snap: {to: tunic}}
+- {name: sleeve, group: tunic, shape: tube, material: tunic, k: .008, points: [{pos: [.07, .482, -.018], radius: .045}, {pos: [.133, .462, -.024], radius: .049}, {pos: [.177, .395, -.03], radius: .042}, {pos: [.221, .294, -.036], radius: .036}]}
+- {name: cuff, group: tunic, k: 0, shape: band, material: leather, on: sleeve, frame: wrist, rot: [0, 0, 1.5708], width: .038, thickness: .007, trim: {stitch: {}}}
+- {name: hand, group: tunic, frame: wrist, shape: ellipsoid, material: skin, pos: [.05, -.007, 0], radii: [.05, .039, .04]}
+- {name: thumb, group: tunic, frame: wrist, shape: capsule, material: skin, a: [.03, -.018, .028], b: [.066, -.022, .04], radius: .015, radiusB: .012, k: .005}
+- {name: shaft, group: boots, shape: box, material: boot, pos: [.06, .06, -.011], size: [.025, .16, .058], round: .036}
+- {name: foot, group: boots, shape: ellipsoid, material: boot, pos: [.075, 0, .04], radii: [.063, .092, .109], k: .014}
+- {group: boots, shape: box, op: subtract, k: .003, material: boot, mirror: false, pos: [0, -.1, 0], size: [.6, .2, .6]}
+- {name: leg, group: boots, shape: capsule, material: tunic, color: '#6d5b49', k: 0, a: [.058, .22, -.003], b: [.058, .1, -.003], radius: .046}
+- {name: bootCuff, group: boots, k: 0, shape: band, material: leather, on: shaft, color: '#5e3a22', pos: [.06, .15, -.011], width: .034, thickness: .007, trim: {stitch: {}}}
+- {name: sole, group: boots, k: 0, shape: band, material: boot, on: boots, pos: [.06, .009, .03], width: .018, thickness: .005, color: '#2b201a'}
+- {name: belt, group: straps, shape: band, material: leather, on: torso, pos: [0, .3257, 0], width: .046, thickness: .01, trim: {stitch: {}}}
+- {name: strap, group: straps, shape: band, material: leather, on: torso, pos: [.03, .437, 0], rot: [0, 0, -.76], width: .032, thickness: .006, trim: {stitch: {}}}
+- {name: satchel, group: bag, frame: bag, shape: panel, material: leather, mirror: false, thickness: .042, outline: [[-.046, -.056, .014], [.046, -.056, .014], [.046, .04, .008], [-.046, .04, .008]], trim: {stitch: {}}}
+- {name: flap, group: bag, frame: bag, shape: panel, material: leather, color: '#955c31', mirror: false, pos: [0, 0, .0235], thickness: .008, outline: [[-.054, .05, .006], [.054, .05, .006], [.054, .016, .006], [.03, .003], [0, -.002], [-.03, .003], [-.054, .016, .006]], trim: {stitch: {}}}
+- {name: stud, group: bag, frame: bag, shape: sphere, material: gold, mirror: false, pos: [0, .01, .029], radius: .0085}
+- {name: buckle, group: bag, shape: torus, material: gold, mirror: false, pos: [0, .3257, .14], radius: .025, tubeRadius: .008, snap: {to: straps, align: true}}

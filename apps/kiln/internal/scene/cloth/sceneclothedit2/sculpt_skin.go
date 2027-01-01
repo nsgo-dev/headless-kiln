@@ -33,6 +33,12 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 			continue
 		}
 		cp := &f.Prims[i]
+		if cp.Lay != nil && cp.Bone < 0 {
+			if b := f.boneUnder(s, i, [3]float64{x, y, z}, wi); b > 0 {
+				unbound += b
+			}
+			continue
+		}
 		if r := cp.Ride; r != nil {
 			b0, b1 := r.B0, r.B1
 			if s.Mirrored[i] {
@@ -108,4 +114,61 @@ func (f *SculptField) envelopeWeights(p [3]float64, env, dists []float64) {
 			env[idx[k]] += top[k] / sum
 		}
 	}
+}
+
+// boneUnder gives primitive i, a band or beard without a bone, the bones of the solid it lies on at the point of that under p, so the two move as one, adding their part of the weight w to s, and returns what falls to primitives without a bone.
+func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]float64, w float64) (unbound float64) {
+	cp := &f.Prims[i]
+	if s.Mirrored[i] {
+		ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+		p[ax] = -p[ax]
+		p = cp.Lay.Ground(p)
+		p[ax] = -p[ax]
+	} else {
+		p = cp.Lay.Ground(p)
+	}
+	type part struct {
+		m        int32
+		d        float64
+		mirrored bool
+	}
+	var parts []part
+	nearest := math.Inf(1)
+	for _, m := range cp.Under {
+		if q := &f.Prims[m]; q.Op != "union" {
+			continue
+		}
+		d, mir := f.PrimDistance(int(m), p[0], p[1], p[2])
+		parts, nearest = append(parts, part{m, d, mir}), min(nearest, d)
+	}
+	sum := 0.0
+	for k := range parts {
+		parts[k].d = scenesculpt.Sq(max(0, 1-(parts[k].d-nearest)/max(f.SkinBlend, 1e-9)))
+		sum += parts[k].d
+	}
+	for _, q := range parts {
+		wi := w * q.d / sum
+		if wi == 0 {
+			continue
+		}
+		b := &f.Prims[q.m]
+		switch {
+		case b.Tube != nil && b.Tube.Chain != nil:
+			b0, b1, w1 := b.Tube.Chain.Weights(f.tubeParam(int(q.m), p[0], p[1], p[2]), q.mirrored)
+			s.Bone[b0] += wi * (1 - w1)
+			s.Bone[b1] += wi * w1
+		case q.mirrored && b.MirrorBone >= 0:
+			s.Bone[b.MirrorBone] += wi
+		case b.Bone >= 0:
+			s.Bone[b.Bone] += wi
+		case b.Lay != nil:
+			was := s.Mirrored[q.m]
+			s.Mirrored[q.m] = q.mirrored
+			unbound += f.boneUnder(s, int(q.m), p, wi)
+			s.Mirrored[q.m] = was
+		default:
+			unbound += wi
+		}
+	}
+	return unbound
 }

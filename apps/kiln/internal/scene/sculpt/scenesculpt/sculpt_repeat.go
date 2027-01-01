@@ -2,6 +2,7 @@ package scenesculpt
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,9 +13,10 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy.
+// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy. At lists the copies' places instead of Count, each [x, y, z] or [x, y, z, scale], the primitive being written about the origin as along a curve.
 type SculptRepeat struct {
 	Count     int                    `yaml:"count"`
+	At        [][]float64            `yaml:"at"`
 	Offset    SculptRepeatVec        `yaml:"offset"`
 	Rot       SculptRepeatVec        `yaml:"rot"`
 	Scale     SculptCurve            `yaml:"scale"`
@@ -145,6 +147,32 @@ func (x *RepeatXform) Apply(cp *CompiledPrim) {
 	}
 }
 
+// TurnOnto is the shortest rotation that takes the unit vector a onto the unit vector b.
+func TurnOnto(a, b [3]float64) [3][3]float64 {
+	v, c := scenecore3.Cross3(a, b), scenecore3.Dot3(a, b)
+	if c < -1+1e-9 {
+		// Opposite: half a turn about any axis square to a.
+		k := Unit3(scenecore3.Cross3(a, [3]float64{1, 0, 0}))
+		if k == [3]float64{} || math.Abs(a[0]) > .9 {
+			k = Unit3(scenecore3.Cross3(a, [3]float64{0, 0, 1}))
+		}
+		var m [3][3]float64
+		for i := range 3 {
+			for j := range 3 {
+				m[i][j] = 2 * k[i] * k[j]
+			}
+			m[i][i]--
+		}
+		return m
+	}
+	w := 1 / (1 + c)
+	return [3][3]float64{
+		{c + w*v[0]*v[0], w*v[0]*v[1] - v[2], w*v[0]*v[2] + v[1]},
+		{w*v[0]*v[1] + v[2], c + w*v[1]*v[1], w*v[1]*v[2] - v[0]},
+		{w*v[0]*v[2] - v[1], w*v[1]*v[2] + v[0], c + w*v[2]*v[2]},
+	}
+}
+
 // mulMat3 is the matrix product a·b.
 func MulMat3(a, b [3][3]float64) [3][3]float64 {
 	var m [3][3]float64
@@ -269,6 +297,10 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		}
 		if r := doc.Primitives[i].Repeat; r != nil {
 			lastRepeat = i
+			if len(r.At) > 0 {
+				total += len(r.At)
+				continue
+			}
 			if r.Count >= SculptRepeatMinCount && r.Count <= SculptRepeatMaxCount {
 				total += r.Count
 				continue
@@ -329,11 +361,17 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			continue
 		}
 		field := func(key string) string { return loaderr.Path("primitives", i, "repeat", key) }
-		if r.Count < SculptRepeatMinCount || r.Count > SculptRepeatMaxCount {
+		count := "count"
+		if r.At != nil {
+			if r, err = repeatAt(field, r); err != nil {
+				return nil, err
+			}
+			p.Repeat, count = r, "at"
+		} else if r.Count < SculptRepeatMinCount || r.Count > SculptRepeatMaxCount {
 			return nil, SculptFieldErrFix(field("count"), fmt.Sprintf("set count between %d and %d, or drop repeat for a single primitive", SculptRepeatMinCount, SculptRepeatMaxCount), "a repeat makes %d to %d copies, got %d", SculptRepeatMinCount, SculptRepeatMaxCount, r.Count)
 		}
 		if len(out)+r.Count > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
-			return nil, SculptFieldErrFix(field("count"), "use fewer copies, or fewer primitives", "the sculpt expands to %d primitives with its repeats, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
+			return nil, SculptFieldErrFix(field(count), "use fewer copies, or fewer primitives", "the sculpt expands to %d primitives with its repeats, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 		}
 		copyXform, err := compileRepeat(x, i, &p, frame)
 		if err != nil {
@@ -350,6 +388,34 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		}
 	}
 	return out, nil
+}
+
+// repeatAt is the repeat r with the count its places give it, each place checked.
+func repeatAt(field func(key string) string, r *SculptRepeat) (*SculptRepeat, error) {
+	n := len(r.At)
+	switch {
+	case r.Count != 0 && r.Count != n:
+		return nil, SculptFieldErrFix(field("count"), "drop count: at says how many copies there are", "at lists %d places, not %d", n, r.Count)
+	case n < 1 || n > SculptRepeatMaxCount:
+		return nil, SculptFieldErr(field("at"), "a repeat makes 1 to %d copies at the places it lists, got %d", SculptRepeatMaxCount, n)
+	case r.Along != nil:
+		return nil, SculptFieldErrFix(field("at"), "keep at or along, and drop the other", "the copies go to the places at lists or along a curve, not both")
+	}
+	for k, q := range r.At {
+		at := SubPath(field("at"), k)
+		if len(q) != 3 && len(q) != 4 {
+			return nil, SculptFieldErrFix(at, "write [x, y, z] or [x, y, z, scale]", "a place has 3 or 4 numbers, got %d", len(q))
+		}
+		if err := CheckFinite(at, q...); err != nil {
+			return nil, err
+		}
+		if len(q) == 4 && q[3] <= 0 {
+			return nil, SculptFieldErr(SubPath(at, 3), "a copy's scale must be positive, got %v", q[3])
+		}
+	}
+	c := *r
+	c.Count = n
+	return &c, nil
 }
 
 // sculptNameRE is the form of a primitive's name.

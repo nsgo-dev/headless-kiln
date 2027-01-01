@@ -3,6 +3,7 @@ package scenesculpt
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -311,7 +312,11 @@ func (p *SculptPrimitive) generatedTubeKeys() []string {
 func ResolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*SculptTubeProfile) error {
 	field := func(parts ...any) string { return SubPath(path, parts...) }
 	gen := p.generatedTubeKeys()
-	if strings.ToLower(strings.TrimSpace(p.Shape)) != "tube" {
+	if shape := strings.ToLower(strings.TrimSpace(p.Shape)); shape != "tube" {
+		if shape == "band" {
+			// A band's width is how wide the strap is.
+			gen = slices.DeleteFunc(gen, func(k string) bool { return k == "width" })
+		}
 		switch {
 		case len(gen) > 0 && (gen[0] == "from" || gen[0] == "to") && strings.EqualFold(strings.TrimSpace(p.Shape), "capsule"):
 			return SculptFieldErrFix(field(gen[0]), "write a: and b: for the ends of a capsule", "only a tube has %s, not a %s", gen[0], p.Shape)

@@ -160,6 +160,46 @@ func (c *snapContext) Apply(rs *scenesculpt.ResolvedSnap, anchor, what string, p
 	return q, nil
 }
 
+// align turns cp so that its own +Y, or a panel's outer face, points out of the target's surface at q, where the snap rs put it, by the shortest turn.
+func (c *snapContext) align(cp *scenesculpt.CompiledPrim, rs *scenesculpt.ResolvedSnap, q [3]float64) error {
+	if cp.Shape == "sphere" {
+		return nil
+	}
+	t, err := c.Target(rs)
+	if err != nil {
+		return err
+	}
+	n := scenesculpt.Unit3(t.Grad(q))
+	up := [3]float64{0, 1, 0}
+	if cp.Shape == "capsule" {
+		up = scenesculpt.Unit3(scenecore3.Sub3(cp.B, cp.A))
+	} else {
+		// A panel's outer face is its +Z, every other shape's top its +Y.
+		k := 1
+		if cp.Shape == "panel" {
+			k = 2
+		}
+		up = [3]float64{}
+		up[k] = 1
+		if cp.Rotated {
+			up = [3]float64{cp.Rot[0][k], cp.Rot[1][k], cp.Rot[2][k]}
+		}
+	}
+	if n == [3]float64{} || up == [3]float64{} {
+		return nil
+	}
+	turn := scenesculpt.TurnOnto(up, n)
+	if cp.Shape == "capsule" {
+		cp.B = scenesculpt.RotateAbout(turn, cp.A, cp.B)
+		return nil
+	}
+	if cp.Rotated {
+		turn = scenesculpt.MulMat3(turn, cp.Rot)
+	}
+	cp.Rotated, cp.Rot = true, turn
+	return nil
+}
+
 // place moves p to where the target's distance is s.gap: along s.dir when set, else to the closest such point by Newton steps on the gradient, falling back to a line search along the gradient at p when those do not converge within reach. It returns the smallest |d - gap| seen when it finds no root.
 func (t *snapTarget) Place(p [3]float64, s *scenesculpt.ResolvedSnap) ([3]float64, float64, bool) {
 	g0 := t.Sdf(p) - s.Gap

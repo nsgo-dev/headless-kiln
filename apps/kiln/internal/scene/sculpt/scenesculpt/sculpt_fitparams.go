@@ -41,6 +41,8 @@ var SculptFitFields = map[string][]string{
 	"torus":     {"pos", "radius", "tubeRadius", "rot", "k"},
 	"tube":      {"rot", "k"},
 	"panel":     {"pos", "rot", "k"},
+	"band":      {"pos", "rot", "k"},
+	"beard":     {"k"},
 }
 
 // sculptFitNested lists, for each shape, the fields beyond sculptFitFields kiln fit may vary, reached by key and index (primitives[2].wrap[1][0], primitives[5].locks.length[1]): a panel's place, cloth and wrap, the size and lift of a cover's plates, and the numbers that shape a tube's locks and gather. Each says whether its numbers must stay non-negative, for every index or, when sizeAt is set, only where the last index is sizeAt (a wrap's radius, not its height).
@@ -49,6 +51,8 @@ var sculptFitNested = map[string]map[string]fitNested{
 		"cover.size": {size: true}, "cover.lift": {angle: true}},
 	"ellipsoid": {"cover.size": {size: true}, "cover.lift": {angle: true}},
 	"box":       {"cover.size": {size: true}, "cover.lift": {angle: true}},
+	"band":      {"pos": {}, "rot": {angle: true}, "k": {size: true}, "width": {size: true}, "thickness": {size: true}, "roll": {size: true}, "around": {angle: true}},
+	"beard":     {"k": {size: true}, "line": {}, "tips": {}, "thickness": {size: true}},
 	"sphere":    {"cover.size": {size: true}, "cover.lift": {angle: true}},
 	"tube": {"locks.pos": {}, "locks.radii": {size: true}, "locks.crown": {}, "locks.around": {}, "locks.length": {size: true}, "locks.lift": {size: true}, "locks.flare": {angle: true},
 		"locks.flick": {}, "locks.sway": {size: true}, "gather.depth": {size: true}, "gather.flare": {}},
