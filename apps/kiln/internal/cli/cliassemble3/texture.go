@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -983,6 +984,10 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	}
 	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
 	if err != nil {
+		return err
+	}
+	// Cut ends and sides of one wood now differ, so flush ones would flicker.
+	if raw, _, err = authorglb.SeparateCoplanar(raw); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {

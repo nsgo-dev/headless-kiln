@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
@@ -209,6 +210,9 @@ func (b *reviewBuild) model(in *reviewInput, kind string) {
 	}
 	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
 	if err == nil {
+		raw, _, err = authorglb.SeparateCoplanar(raw)
+	}
+	if err == nil {
 		err = os.WriteFile(in.glb, raw, 0o644)
 	}
 	if in.err = err; err != nil {
@@ -292,6 +296,10 @@ func (b *reviewBuild) join(inputs []reviewInput) ([]byte, []diag.Diagnostic, err
 		return nil, ds, err
 	}
 	raw, _, err := sceneexportglb.ExportGLB(merged, nil)
+	if err == nil {
+		// What one file laid flush with a part of another.
+		raw, _, err = authorglb.SeparateCoplanar(raw)
+	}
 	return raw, ds, err
 }
 
