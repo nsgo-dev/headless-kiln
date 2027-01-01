@@ -60,13 +60,15 @@ func BakeSculptNormalsCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sce
 		return scenesculpt.SculptNormalMap{}, err
 	}
 	nt := at.NewNormalTexels()
+	samplers := Samplers()
 	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
-		var s Sampler
+		s := samplers.Get().(*Sampler)
+		defer samplers.Put(s)
 		for x := range size {
 			if (x&63) == 0 && ctx.Err() != nil {
 				return
 			}
-			if t, ok := at.Texel(&s, x, y); ok {
+			if t, ok := at.Texel(s, x, y); ok {
 				nt.Put(x, y, &t, BakeUnit(s.Shading(t.Hit)))
 			}
 		}
@@ -115,7 +117,7 @@ type bakeSurface struct {
 	smooth *bakeSurface
 }
 
-// bakeKeep is one brick's keep, with the bound of how fast the field changes in the brick (SculptField.SlopeIn) once a search asks for it, as float64 bits, 0 before.
+// bakeKeep is one brick's keep with the bound of how fast the field changes in the brick (SculptField.SlopeIn) once a search asks for it, as float64 bits, 0 before.
 type bakeKeep struct {
 	scenesculpt.SculptKeep
 	slope atomic.Uint64
@@ -158,6 +160,9 @@ type Sampler struct {
 
 // samplerRecent is how many bricks a Sampler remembers, a block 8 x 8 x 4 of them.
 const samplerRecent = 256
+
+// Samplers is a pool of Samplers for the rows of a bake, so a row starts with the bricks the one before it found.
+func Samplers() *sync.Pool { return &sync.Pool{New: func() any { return &Sampler{} }} }
 
 // On points the sampler at the surface tagged tag.
 func (s *Sampler) On(b *normalBaker, tag int32) {
@@ -202,6 +207,7 @@ func (bs *bakeSurface) keepAt(key [3]int64) *bakeKeep {
 	c := bs.centre(key)
 	k := &bakeKeep{}
 	bs.F.Bound(c[0], c[1], c[2], bs.reach, &k.SculptKeep)
+	bs.F.Nearer(c[0], c[1], c[2], bs.reach, &k.SculptKeep)
 	actual, _ := bs.keeps.LoadOrStore(key, k)
 	return actual.(*bakeKeep)
 }

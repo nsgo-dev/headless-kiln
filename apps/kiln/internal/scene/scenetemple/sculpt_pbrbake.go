@@ -136,10 +136,12 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		return res, err
 	}
 	var gpuTexels atomic.Int64
+	samplers := scenepagoda.Samplers()
 	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
 		row := 0
 		defer func() { gpuTexels.Add(int64(row)) }()
-		var s scenepagoda.Sampler
+		s := samplers.Get().(*scenepagoda.Sampler)
+		defer samplers.Put(s)
 		var w []float64
 		if needBlend {
 			w = make([]float64, len(f.Prims))
@@ -165,7 +167,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				t.Found, t.Hit = gs.Found, [3]float64{float64(gs.Hit[0]), float64(gs.Hit[1]), float64(gs.Hit[2])}
 				row++
 			} else {
-				t, ok = at.Texel(&s, x, y)
+				t, ok = at.Texel(s, x, y)
 			}
 			if !ok {
 				continue
@@ -178,7 +180,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			if gs != nil {
 				ao, curv = float64(gs.Occlusion), float64(gs.Curvature)
 				if normal = [3]float64{float64(gs.Normal[0]), float64(gs.Normal[1]), float64(gs.Normal[2])}; onGPU.Coarse(o) {
-					at.On(&s, tag)
+					at.On(s, tag)
 					normal = scenepagoda.BakeUnit(s.Shading(hit))
 				}
 				if normals != nil && shader == nil {
@@ -187,7 +189,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			} else if needAO || normals != nil {
 				sn := scenepagoda.BakeUnit(s.Shading(hit))
 				if needAO {
-					ao = evalSculptAO(&s, hit, sn, aoRadius)
+					ao = evalSculptAO(s, hit, sn, aoRadius)
 				}
 				if normals != nil && shader == nil {
 					normals.Put(x, y, &t, sn)
@@ -195,7 +197,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				normal = sn
 			}
 			if gs == nil && (shader != nil || opts.BakeORM) {
-				curv = evalSculptCurvature(&s, hit, finest)
+				curv = evalSculptCurvature(s, hit, finest)
 			}
 
 			var rough, metal, aoDark, curvRough float64

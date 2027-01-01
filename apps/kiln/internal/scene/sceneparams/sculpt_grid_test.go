@@ -3,6 +3,7 @@ package sceneparams
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -93,10 +94,17 @@ func randomTube(rng *rand.Rand, p scenesculpt.SculptPrimitive) scenesculpt.Sculp
 	return p
 }
 
+// nearer is keep as SculptField.Nearer leaves it, in lists of its own.
+func nearer(f *sceneclothedit2.SculptField, c [3]float64, r float64, keep *scenesculpt.SculptKeep) *scenesculpt.SculptKeep {
+	near := &scenesculpt.SculptKeep{Prims: keep.Prims, Segs: slices.Clone(keep.Segs), Span: slices.Clone(keep.Span)}
+	f.Nearer(c[0], c[1], c[2], r, near)
+	return near
+}
+
 // TestSculptBoundHolds checks the interval bounds the sparse grid relies on: at random points of random balls, every primitive's distance lies within primInterval, the field lies within bound, and folding only the primitives bound keeps gives exactly the float64 SDF gives, so a brick sampled with its kept primitives matches the whole field bit for bit.
 func TestSculptBoundHolds(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 5))
-	pruned, prunedSegs := 0, 0
+	pruned, prunedSegs, nearSegs := 0, 0, 0
 	for n := range 200 {
 		doc := randomSculptDoc(rng, 48)
 		f, err := sceneclothedit2.CompileSculpt(&doc, 0)
@@ -108,6 +116,8 @@ func TestSculptBoundHolds(t *testing.T) {
 			r := []float64{0.002, 0.02, 0.1, 0.5}[rng.IntN(4)]
 			keep := &scenesculpt.SculptKeep{}
 			lo, hi := f.Bound(c[0], c[1], c[2], r, keep)
+			near := nearer(f, c, r, keep)
+			nearSegs += len(keep.Segs) - len(near.Segs)
 			pruned += len(f.Prims) - len(keep.Prims)
 			for k, i := range keep.Prims {
 				if cp := &f.Prims[i]; cp.Tube != nil {
@@ -144,10 +154,13 @@ func TestSculptBoundHolds(t *testing.T) {
 				if got := f.SdfOf(keep, x, y, z); got != whole {
 					t.Fatalf("sculpt %d: the %d kept of %d primitives give %v, the whole fold %v", n, len(keep.Prims), len(f.Prims), got, whole)
 				}
+				if got := f.SdfOf(near, x, y, z); got != whole {
+					t.Fatalf("sculpt %d: the sub-segments a closer look keeps give %v, the whole fold %v", n, got, whole)
+				}
 			}
 		}
 	}
-	if pruned == 0 || prunedSegs == 0 {
+	if pruned == 0 || prunedSegs == 0 || nearSegs == 0 {
 		t.Errorf("balls dropped %d primitives and %d tube sub-segments, so the pruning was not exercised", pruned, prunedSegs)
 	}
 }

@@ -88,7 +88,7 @@ func TestSculptTubeNearKeepsTheNearest(t *testing.T) {
 						if d := tube.Eval(nil, x, y, z); d != one {
 							t.Fatalf("tube %d is %v from (%v, %v, %v), but its nearest sub-segment %v", n, d, x, y, z, one)
 						}
-						want, got, least = min(want, one), min(got, tube.EvalNear(near, math.Inf(1), x, y, z)), min(least, tube.Eval(bound, x, y, z))
+						want, got, least = min(want, one), min(got, tube.EvalUnder(near, math.Inf(1), x, y, z)), min(least, tube.Eval(bound, x, y, z))
 					}
 					if got != want || least != want {
 						t.Fatalf("tube %d within %v of %v: %v over the near sub-segments, %v over the bound's, want %v", n, r, centres, got, least, want)
@@ -131,7 +131,7 @@ func TestLobedTubeNear(t *testing.T) {
 			off := Scale3(Unit3([3]float64{rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()}), r*math.Cbrt(rng.Float64()))
 			x, y, z := at[0]+off[0], at[1]+off[1], at[2]+off[2]
 			want := cp.Tube.Eval(nil, x, y, z)
-			if got := cp.Tube.EvalNear(near, math.Inf(1), x, y, z); got != want {
+			if got := cp.Tube.EvalUnder(near, math.Inf(1), x, y, z); got != want {
 				t.Fatalf("(%v, %v, %v) is %v over the near sub-segments, want %v", x, y, z, got, want)
 			}
 			if want < lo-SculptMargin(lo) || want > hi+SculptMargin(hi) {

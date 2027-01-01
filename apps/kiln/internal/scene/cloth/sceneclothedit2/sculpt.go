@@ -1151,25 +1151,25 @@ func (f *SculptField) GridCoord(c, i int) float64 {
 
 // primDistance is primitive i's signed distance at (x, y, z), joined with its reflection by a hard union when it mirrors, and whether the reflection was the nearer of the two.
 func (f *SculptField) PrimDistance(i int, x, y, z float64) (float64, bool) {
-	return f.primDistanceSegs(i, nil, math.Inf(1), x, y, z)
+	return f.primDistanceSegs(i, nil, math.Inf(1), x, y, z, true)
 }
 
 // primDistanceOf is primDistance's distance evaluating a tube over only the sub-segments segs lists (all of them when nil), as a region's sculptKeep gives them.
 func (f *SculptField) PrimDistanceOf(i int, segs []int32, x, y, z float64) float64 {
-	d, _ := f.primDistanceSegs(i, segs, math.Inf(1), x, y, z)
+	d, _ := f.primDistanceSegs(i, segs, math.Inf(1), x, y, z, false)
 	return d
 }
 
-// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance that is above lose whatever the primitive's detail does may leave the detail out, and come out as any value above lose.
-func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float64) (float64, bool) {
+// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance that is above lose whatever the primitive's detail does may leave the detail out, and come out as any value above lose. Which half is the nearer holds only when whose asks for it.
+func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float64, whose bool) (float64, bool) {
 	cp := &f.Prims[i]
 	// above is a distance the shape loses at however far its detail moves it.
 	above := lose + scenesculpt.SculptMargin(lose)
 	if cp.Detail != nil {
 		above += cp.Detail.MaxReach(true) * (1 + 1e-9)
 	}
-	dp := scenesculpt.EvalPrimSegs(cp, segs, above, x, y, z)
 	if cp.MirrorAxis == "" {
+		dp := scenesculpt.EvalPrimSegs(cp, segs, above, x, y, z)
 		if f.detailLoses(cp.Detail, dp, lose) {
 			return dp, false
 		}
@@ -1179,7 +1179,13 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, lose, x, y, z float6
 	m := [3]float64{x, y, z}
 	m[ax] = -m[ax]
 	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-	dm := scenesculpt.EvalPrimSegs(cp, segs, min(dp, above), m[0], m[1], m[2])
+	near, far := [3]float64{x, y, z}, m
+	if !whose && m[ax]*cp.TubeSide(ax) > 0 {
+		// The tube lies on the other side, so the reflection is the one to lose to.
+		near, far = far, near
+	}
+	dp := scenesculpt.EvalPrimSegs(cp, segs, above, near[0], near[1], near[2])
+	dm := scenesculpt.EvalPrimSegs(cp, segs, min(dp, above), far[0], far[1], far[2])
 	d := math.Min(dp, dm)
 	// The detail displaces the joined pair once, at the point folded onto the primitive's own side of the plane, so the reflection carries the reflected pattern and a primitive centred on the plane one continuous symmetric pattern; displacing each half before the union would keep only the higher of two patterns there, a surface that only rises.
 	if cp.Detail != nil && !f.noDetail && !f.detailLoses(cp.Detail, d, lose) {
@@ -1278,7 +1284,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] {
 			lose = losesAbove(gd, cp.Op, band)
 		}
-		dp, mir := f.primDistanceSegs(i, segs, lose, px, py, pz)
+		dp, mir := f.primDistanceSegs(i, segs, lose, px, py, pz, true)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}
