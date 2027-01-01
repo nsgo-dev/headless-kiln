@@ -15,11 +15,9 @@ materials:
   shingle_b_wood: {color: '#62938c', roughness: 0.7}
   shingle_c_wood: {color: '#3d646c', roughness: 0.7}
   iron: {color: '#5d6167', roughness: 0.5, metallic: 1}
-  crust_a: {color: '#c98a45', roughness: 0.75}
-  crust_b: {color: '#b57335', roughness: 0.75}
-  coal: {color: '#2a2b2e', roughness: 0.6}
-  ember_glow: {color: '#d8401a', roughness: 0.9, emissive: '#e03a0c', emissiveIntensity: 0.8}
-  fire_glow: {color: '#ffa040', roughness: 0.9, emissive: '#ff8420', emissiveIntensity: 1.5}
+  bread_a: {color: '#c98a45', roughness: 0.75}
+  bread_b: {color: '#b57335', roughness: 0.75}
+  ember: {color: '#ff7a20', emissive: '#ff7a20', emissiveIntensity: 1.5}
 parts:
   - {name: ground, material: mortar, primitive: box, size: [3.1, 0.1, 2.3], move: [0, 0.05, 0]}
   - {name: paving, cover: {on: ground, face: top, form: stone, size: [0.34, 0.24], materials: [grey_stone, warm_stone]}}
@@ -43,7 +41,7 @@ parts:
   - {name: dome_bricks, cover: {on: dome, size: [0.16, 0.075], materials: [brick_a, brick_b, brick_c]}}
   - {name: chimney, material: mortar, primitive: box, size: [0.34, 2.3, 0.3], move: [-0.4, 1.95, -0.62]}
   - {name: chimney_bricks, cover: {on: chimney, size: [0.16, 0.075], materials: [brick_a, brick_b, brick_c]}}
-  - {name: embers, heap: {on: shelf, size: 0.07, width: [0.52, 0.6], at: [-0.4, 0.12], materials: [fire_glow, ember_glow, coal], order: middle}}
+  - {name: embers, material: ember, heap: {on: shelf, size: 0.07, width: [0.52, 0.6], at: [-0.4, 0.12]}}
   # copies that differ
   - name: logs
     primitive: cylinder
@@ -62,7 +60,7 @@ parts:
     move: [0.92, 0.71, 0.35]
     ops:
       - {op: subtract, part: {primitive: box, size: [0.56, 0.12, 0.36], move: [0, 0.03, 0]}}
-  - {name: rolls, heap: {on: tray, form: stone, size: 0.11, materials: [crust_a, crust_b]}}
+  - {name: rolls, heap: {on: tray, form: stone, size: 0.11, materials: [bread_a, bread_b]}}
   - {name: posts, material: dark_oak, primitive: box, width: 0.12, from: [1.35, 0.1, 0.9], to: [1.35, 1.9, 0.9], pattern: [{kind: mirror}, {kind: mirror, axis: z}]}
   - {name: braces, material: dark_oak, primitive: box, width: 0.08, from: [1.35, 1.45, 0.9], to: [0.95, 1.9, 0.9], pattern: [{kind: mirror}, {kind: mirror, axis: z}]}
   - {name: beams, material: dark_oak, primitive: box, width: 0.13, from: [-1.5, 1.92, 0.9], to: [1.5, 1.92, 0.9], pattern: {kind: mirror, axis: z}}

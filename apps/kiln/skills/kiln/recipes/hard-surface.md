@@ -32,7 +32,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - `cover` lays them over an earlier part and cuts them at its edges, doors and chimneys: `{name: tiles, cover: {on: roof, form: scale, size: [.13, .11], materials: [teal_a, teal_b], except: [chimney]}}`. Forms: brick, stone, shingle, scale, plank, plate and, along edges, rivet.
 - `pattern` copies a part: in a row, a grid, on `points` or `along: {smooth: [...]}`; `kind: mirror` keeps both sides, a list nests. `jitter: {offset: .01, rotDeg: [3, 20, 3], scale: .1}` and `materials: [a, b]` keep copies from looking stamped.
 - `from: [x, y, z]` and `to: [x, y, z]` stand a post, strut or pipe between two points.
-- `heap` fills a hollow or piles on a top: `{name: bed, heap: {on: tray, size: .05, materials: [hot, red, coal], order: middle}}`.
+- `heap` fills a hollow or piles on a top: `{name: bed, material: ember, heap: {on: tray, size: .05}}`.
 
 - **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front. A grip or handle is never a slab: arcs for the fingers in its outline and a bevel of a quarter of its thickness, as in the blaster.
 - **Hose, handle, spring**: a `sweep` whose `path` is `{smooth: [[x, y, z], ...]}` bends without corners; `{helix: 5, turns: 7, height: 44, plane: xz}` is a coil standing up.
@@ -46,7 +46,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
 - **Used, not new**: only if the task says so, `-wear 0.4` on the `review` line chips paint and dirties joints; 0.2 is handled, 0.7 old. Cases, instruments and furniture stay clean. `coats: [rust]` streaks down from bolts and seams.
 
-**Materials**: the texturing reads the last known word of the name: wood (`walnut_wood`, `oak`; `roughness` up to 0.6 is sanded, above it sawn), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `concrete`, `canvas`, `velvet`, `leather`, `rope`, `paint`, `plastic`, `rubber`. `brick`, `masonry` or `stone` draws level courses on a wall and `bark` runs up a trunk; close to the camera lay bricks with `cover`. To turn one: `-grain door=up` (`level`, `along`, `across`). An emissive `dusk_sky` is drawn as a sky, its `emissive` below and `color` above; other glow, lamps and glass stay plain. Brushed brass or steel, finer than the polished default: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose shape.
+**Materials**: the texturing reads the last known word of the name: wood (`walnut_wood`, `oak`; `roughness` up to 0.6 is sanded, above it sawn), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `concrete`, `canvas`, `velvet`, `leather`, `rope`, `bread`, `paint`, `plastic`, `rubber`. `brick`, `masonry` or `stone` draws level courses on a wall and `bark` runs up a trunk; close to the camera lay bricks with `cover`. To turn one: `-grain door=up` (`level`, `along`, `across`). An emissive `dusk_sky` is drawn as a sky, its `emissive` below and `color` above; `ember` as burning coal; other glow and glass stay plain. Brushed brass or steel, finer than the polished default: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose shape.
 
 ## Good numbers
 

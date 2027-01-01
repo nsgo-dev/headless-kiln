@@ -104,6 +104,6 @@ The sun through the window, with a patch of it on the sofa or the rug that keeps
 ## What goes wrong
 
 - `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp alone.
-- Lamps and flames glow but light nothing: put a `point` light at each, for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
+- Lamps and flames glow but light nothing: put a `point` light at each, over embers an `area` light facing up (`rotX: 1.57`), for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
 
 Stop when nothing floats or cuts another piece and the picture reads as a thumbnail.

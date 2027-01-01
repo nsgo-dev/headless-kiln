@@ -49,7 +49,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Sky, Plain}
+var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -68,6 +68,7 @@ var surfaceWords = map[Surface]string{
 	Moss:    "moss lichen",
 	Soil:    "sand dirt mud soil earth ground",
 	Glaze:   "glaze glazed ceramic ceramics porcelain celadon majolica faience raku tenmoku stoneware earthenware",
+	Bread:   "bread loaf loaves baguette bun buns pastry croissant croissants biscuit biscuits cookie cookies",
 	Paint:   "paint painted plastic rubber enamel lacquer vinyl tire tyre tread resin fiberglass hull",
 }
 
@@ -142,8 +143,11 @@ func Finish(m *scenemodel.Material) Surface {
 	return Cast
 }
 
-// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough one with a sheen velvet, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name, except for a sky behind a window.
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough one with a sheen velvet, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name, except for coal that burns and a sky behind a window.
 func Classify(m *scenemodel.Material) Surface {
+	if burning(m) {
+		return Ember
+	}
 	if m.AlphaMode == render3d.AlphaOpaque && !m.Unlit && heavenly(m) {
 		return Sky
 	}

@@ -557,6 +557,30 @@ type wornAtlas struct {
 func (w *wornAtlas) draw(ctx context.Context, parts []*baked) ([3]*scenemodel.Texture, error) {
 	var out [3]*scenemodel.Texture
 	n := w.size
+	colour, normal, orm := make([]float32, 3*n*n), make([]float32, 3*n*n), make([]float32, 3*n*n)
+	owner, err := rasterPieces(ctx, n, parts, func(o int, t int32, bw vec, f *frame) {
+		s, n := w.texelAt(t, bw, unit(f.n))
+		tn := f.local(n)
+		for a := range 3 {
+			colour[3*o+a], normal[3*o+a] = float32(s.Color[a]), float32(tn[a])
+		}
+		orm[3*o], orm[3*o+1], orm[3*o+2] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), float32(s.Metal)
+	})
+	if err != nil {
+		return out, err
+	}
+	pad := scenesculpt.ColorTextureDilation
+	c, _ := sceneassembly.FinishSRGBAtlasPair(n, colour, owner, pad, false)
+	nm, _ := sceneassembly.FinishNormalAtlasPair(n, normal, owner, pad, false)
+	r, _ := sceneassembly.FinishLinearAtlasPair(n, orm, owner, [3]float64{1, 0.5, 0}, pad, false)
+	for i, img := range []*image.NRGBA{c, nm, r} {
+		out[i] = &scenemodel.Texture{Name: "worn_" + [3]string{"baseColor", "normal", "orm"}[i], Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	}
+	return out, nil
+}
+
+// rasterPieces calls texel for every texel o of an atlas of n a side that the parts cover, with the triangle t it lies on, the barycentric point bw there and the frame its normal map is read in. It returns the triangle that owns each texel, for the maps' borders to be filled by.
+func rasterPieces(ctx context.Context, n int, parts []*baked, texel func(o int, t int32, bw vec, f *frame)) ([]int32, error) {
 	meshes := make([]render3d.Mesh, len(parts))
 	frames := make([][]frame, len(parts))
 	for i, q := range parts {
@@ -564,8 +588,7 @@ func (w *wornAtlas) draw(ctx context.Context, parts []*baked) ([3]*scenemodel.Te
 		frames[i] = q.frames()
 	}
 	owner, tris := scenesculpt.RasterizeAtlas(n, meshes)
-	colour, normal, orm := make([]float32, 3*n*n), make([]float32, 3*n*n), make([]float32, 3*n*n)
-	if err := scenesculpt.ParallelCtx(ctx, n, func(y int) {
+	return owner, scenesculpt.ParallelCtx(ctx, n, func(y int) {
 		for x := range n {
 			o := y*n + x
 			own := owner[o]
@@ -595,24 +618,9 @@ func (w *wornAtlas) draw(ctx context.Context, parts []*baked) ([3]*scenemodel.Te
 			if q.mirrored() {
 				bw[1], bw[2] = bw[2], bw[1]
 			}
-			s, n := w.texelAt(int32(q.first+t.Tri), bw, unit(f.n))
-			tn := f.local(n)
-			for a := range 3 {
-				colour[3*o+a], normal[3*o+a] = float32(s.Color[a]), float32(tn[a])
-			}
-			orm[3*o], orm[3*o+1], orm[3*o+2] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), float32(s.Metal)
+			texel(o, int32(q.first+t.Tri), bw, &f)
 		}
-	}); err != nil {
-		return out, err
-	}
-	pad := scenesculpt.ColorTextureDilation
-	c, _ := sceneassembly.FinishSRGBAtlasPair(n, colour, owner, pad, false)
-	nm, _ := sceneassembly.FinishNormalAtlasPair(n, normal, owner, pad, false)
-	r, _ := sceneassembly.FinishLinearAtlasPair(n, orm, owner, [3]float64{1, 0.5, 0}, pad, false)
-	for i, img := range []*image.NRGBA{c, nm, r} {
-		out[i] = &scenemodel.Texture{Name: "worn_" + [3]string{"baseColor", "normal", "orm"}[i], Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
-	}
-	return out, nil
+	})
 }
 
 // frame is a vertex's normal and tangent in the world, w the side its bitangent lies on.

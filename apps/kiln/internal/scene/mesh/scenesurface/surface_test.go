@@ -156,6 +156,11 @@ func model(names []string, meshes ...render3d.Mesh) *scenemodel.Built {
 func dress(t *testing.T, b *scenemodel.Built, o Options) *Result {
 	t.Helper()
 	o.Size = 64
+	return dressAt(t, b, o)
+}
+
+func dressAt(t *testing.T, b *scenemodel.Built, o Options) *Result {
+	t.Helper()
 	res, err := Dress(context.Background(), b, o, func(p *scenemodel.Part) string { return p.Material.Name })
 	if err != nil {
 		t.Fatal(err)

@@ -167,6 +167,12 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	if err := openSky(ctx, b, surface, name, res); err != nil {
 		return nil, err
 	}
+	bank(b, surface, name)
+	for _, s := range []Surface{Ember, Bread} {
+		if err := bakePieces(ctx, b, o, s, surface, name, res); err != nil {
+			return nil, err
+		}
+	}
 	if o.Wear > 0 {
 		return res, bakeWear(ctx, b, o, pick, surface, name, res)
 	}
