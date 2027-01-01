@@ -183,7 +183,7 @@ func GoPackageName(dir string) string {
 	return b.String()
 }
 
-// GoFile is a Go source file for package pkg, living beside the PNGs, that embeds them and declares each cursor as an NSGo *core.CustomCursor with its 1x and 2x images, hotspot and fallback. NSGo's CustomCursor has no 3x image and does not animate, so an animated cursor also gets a slice of its frames and the time each shows, for the app to swap on a timer.
+// GoFile is a Go source file for package pkg, living beside the PNGs, that embeds them and declares each cursor as an NSGo *core.CustomCursor with its 1x and 2x images, hotspot and fallback. It does not use NSGo's 3x images and animated cursors yet (#3756), so an animated cursor also gets a slice of its frames and the time each shows, for the app to swap on a timer.
 func (s *Set) GoFile(pkg string) ([]byte, error) {
 	var b bytes.Buffer
 	animated := slices.ContainsFunc(s.Cursors, func(c Cursor) bool { return c.Animated() })

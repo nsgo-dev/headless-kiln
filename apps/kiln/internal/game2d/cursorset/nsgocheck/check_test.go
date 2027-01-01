@@ -17,8 +17,8 @@ func TestCursorsLoadInNSGo(t *testing.T) {
 		if s := c.LogicalSize(); s.Width != 16 || s.Height != 16 {
 			t.Errorf("%s measures %v points, want 16", name, s)
 		}
-		src, is2x := c.SelectSource(2)
-		if !is2x || len(src.Data) == 0 {
+		src, density := c.SelectSource(2)
+		if density != 2 || len(src.Data) == 0 {
 			t.Errorf("%s has no 2x image", name)
 		}
 	}
