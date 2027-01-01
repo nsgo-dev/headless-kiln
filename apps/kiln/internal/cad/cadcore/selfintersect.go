@@ -2,6 +2,7 @@ package cadcore
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -391,5 +392,88 @@ func dropCoincident(tris []csgTri) []csgTri {
 			out = append(out, t)
 		}
 	}
+	return out
+}
+
+// easeCaps parts the ends of a loft that are not flat, tags top and bottom, into the triangles of least area across their outline where the whole crosses itself: cut as if they were flat, an end that bends, as a scale's or a feather's does, sends a triangle out through the wall beside it. A loft that crosses itself elsewhere is left alone.
+func (m *PolyMesh) easeCaps() {
+	var bent []int
+	for i, f := range m.Faces {
+		if (f.Tag == "top" || f.Tag == "bottom") && len(f.Verts) > 4 && len(f.Verts) <= 400 && !m.flat(f.Verts) {
+			bent = append(bent, i)
+		}
+	}
+	if len(bent) == 0 {
+		return
+	}
+	if n, _ := m.SelfIntersections(); n == 0 {
+		return
+	}
+	for _, short := range []float64{0, .02} {
+		eased := m.Clone()
+		eased.Faces = eased.Faces[:0]
+		for i, f := range m.Faces {
+			if !slices.Contains(bent, i) {
+				eased.Faces = append(eased.Faces, f)
+				continue
+			}
+			for _, t := range m.leastArea(f.Verts, short) {
+				part := f
+				part.Verts = t[:]
+				eased.Faces = append(eased.Faces, part)
+			}
+		}
+		if n, _ := eased.SelfIntersections(); n == 0 {
+			m.Faces = eased.Faces
+			return
+		}
+	}
+}
+
+// flat reports whether an outline lies in one plane, within a ten-thousandth of its size.
+func (m *PolyMesh) flat(verts []int) bool {
+	n := m.FaceNormalArea(verts).Norm()
+	lo, hi := math.Inf(1), math.Inf(-1)
+	box := EmptyBBox()
+	for _, v := range verts {
+		p := m.Verts[v]
+		lo, hi = min(lo, p.Dot(n)), max(hi, p.Dot(n))
+		box.Expand(p)
+	}
+	return hi-lo <= 1e-4*box.Max.Sub(box.Min).Len()
+}
+
+// leastArea triangulates an outline that lies in no plane with the least area, to which the squares of its inner edges count by short, so a bent strip is crossed from side to side and never lengthwise.
+func (m *PolyMesh) leastArea(verts []int, short float64) [][3]int {
+	n := len(verts)
+	at := func(i int) Vec3 { return m.Verts[verts[i]] }
+	cost := make([]float64, n*n)
+	mid := make([]int, n*n)
+	for span := 2; span < n; span++ {
+		for i := 0; i+span < n; i++ {
+			j := i + span
+			best := math.Inf(1)
+			chord := at(j).Sub(at(i)).LenSq()
+			for k := i + 1; k < j; k++ {
+				c := cost[i*n+k] + cost[k*n+j] + at(k).Sub(at(i)).Cross(at(j).Sub(at(i))).Len()/2 + short*chord
+				if c < best {
+					best, mid[i*n+j] = c, k
+				}
+			}
+			cost[i*n+j] = best
+		}
+	}
+	var out [][3]int
+	var part func(i, j int)
+	part = func(i, j int) {
+		if j < i+2 {
+			return
+		}
+		k := mid[i*n+j]
+		part(i, k)
+		out = append(out, [3]int{verts[i], verts[k], verts[j]})
+		part(k, j)
+	}
+	part(0, n-1)
 	return out
 }
