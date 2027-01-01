@@ -130,7 +130,7 @@ func (c *creatureFitter) newPart(vox []int, touches func(u int) bool) *limbPart 
 			p.from = s.v
 		}
 	}
-	p.far = g.geodesic(p.mask, seeds, nil, nil)
+	p.far = g.geodesic(p.mask, seeds, nil)
 	p.tip = p.from
 	for _, v := range p.vox {
 		if !math.IsInf(p.far[v], 1) && p.far[v] > p.far[p.tip] {
@@ -179,7 +179,7 @@ func (c *creatureFitter) splitFeet(vox []int, groundJ int) [][]int {
 	}
 	dist := make([][]float64, len(feet))
 	for f, seeds := range feet {
-		dist[f] = g.geodesic(mask, seeds, nil, nil)
+		dist[f] = g.geodesic(mask, seeds, nil)
 	}
 	out := make([][]int, len(feet))
 	for _, v := range vox {

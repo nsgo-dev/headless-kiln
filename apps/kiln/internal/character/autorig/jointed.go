@@ -855,7 +855,12 @@ func (j *jointed) onSurface(q *Piece, v [3]float64, tol float64) bool {
 			return false
 		}
 	}
+	// The box round a triangle is no farther than the triangle, but for rounding.
+	most := tol * tol * (1 + 1e-9)
 	for _, t := range q.tris {
+		if boxGap(v, &j.pos[t[0]], &j.pos[t[1]], &j.pos[t[2]]) > most {
+			continue
+		}
 		if triangleDist(v, j.pos[t[0]], j.pos[t[1]], j.pos[t[2]]) <= tol {
 			return true
 		}

@@ -3053,6 +3053,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3m
 | `-mirror-tolerance distance` | `1e-05` | with -mirror-weights, the distance in metres within which a mirrored position matches a source vertex, and the half-width of the centre line |
 | `-mirror-weights axis` |  | symmetrize skin weights across axis (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, \_L/\_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror |
 | `-mouth-line y=<h>` | `auto` | with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or y=\<h> gives its height in metres in the output's frame |
+| `-no-cache` |  | fit the model afresh instead of reusing what an earlier run found on it with the same flags but for -bind, -fingers and the -preview |
 | `-normalize-weights` |  | ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0 |
 | `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb); /dev/null fits the skeleton and writes no model, for a look at the landmarks with -json or -preview |
 | `-orient axes` | `world` | joint rest axes: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone |

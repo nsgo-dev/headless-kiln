@@ -46,15 +46,19 @@ func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, he
 		}
 		costs[own] = c
 	}
+	links := g.links(g.solid)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	for b := range bones {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			d := g.geodesic(g.solid, boneSeeds(g, bones[b]), costs[owners[b]], nil)
+			d := g.search(g.solid, boneSeeds(g, bones[b]), costs[owners[b]], links, -1)
 			dv := make([]float64, len(m.Positions))
 			for v, p := range m.Positions {
+				if pinned != nil && pinned[v] >= 0 {
+					continue
+				}
 				dv[v] = vertexDist(g, d, p)
 			}
 			dist[b] = dv

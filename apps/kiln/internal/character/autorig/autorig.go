@@ -51,6 +51,8 @@ type Options struct {
 	Names []PartName
 	// Bind gives pieces of the mesh wholly to a bone, whatever Rigid says.
 	Bind []Binding
+	// Store, when it is not nil, keeps the fit for later runs that change only Fingers and Bind.
+	Store Store
 }
 
 // Binding gives a piece of the mesh wholly to a bone.
@@ -282,6 +284,28 @@ type fitted struct {
 
 // Fit fits template's bones to m and weights every vertex of m to them.
 func Fit(template string, m Mesh, o Options) (*Result, error) {
+	key := ""
+	if o.Store != nil && !o.LandmarksOnly {
+		key = fitKey(template, m, o)
+		if b := loadBound(o.Store.Load(key), m); b != nil {
+			return b.finish(m, o)
+		}
+	}
+	b, err := bindMesh(template, m, o)
+	if err != nil {
+		return nil, err
+	}
+	if o.LandmarksOnly {
+		return &b.Result, nil
+	}
+	if key != "" {
+		o.Store.Save(key, b.data())
+	}
+	return b.finish(m, o)
+}
+
+// bindMesh is Fit but for the finger bones and the pieces Options.Bind names.
+func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 	segments := o.Segments
 	if segments == 0 {
 		segments = DefaultSegments
@@ -545,7 +569,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		out.Landmarks = append(out.Landmarks, fit.lm[name])
 	}
 	if o.LandmarksOnly {
-		return out, nil
+		return &bound{Result: *out}, nil
 	}
 	var pinned []int
 	if drs != nil {
@@ -667,29 +691,11 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		}
 		pm.carryLoose(out.Influences)
 	}
-	if o.Fingers {
-		var ws []Warning
-		var cuff func(v, hand int) bool
-		if drs != nil {
-			cuff = drs.atWrist(out.Bones)
-		}
-		out.Bones, ws = fitFingers(m, out.Bones, pinned, out.Influences, cuff)
-		out.Warnings = append(out.Warnings, ws...)
+	b := &bound{Result: *out, Pinned: pinned, Solids: fig != nil || drs != nil, Carry: fig != nil, pm: pm}
+	if drs != nil {
+		b.cuff(drs.atWrist(out.Bones))
 	}
-	out.Props = pin(m, pinned, out.Influences)
-	for i, b := range out.Bones {
-		index[b.Name] = i
-	}
-	if err := bindPieces(pm, o.Bind, index, out.Influences); err != nil {
-		return nil, err
-	}
-	if fig != nil {
-		pm.carryLoose(out.Influences)
-	}
-	if fig != nil || drs != nil || len(o.Bind) > 0 {
-		out.Pieces = pm.pieces
-	}
-	return out, nil
+	return b, nil
 }
 
 // bindPieces gives the pieces the bindings name wholly to their bones.

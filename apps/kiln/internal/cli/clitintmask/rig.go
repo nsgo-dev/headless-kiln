@@ -176,7 +176,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		rigid                                     string
 		bind                                      bindFlag
 		asJSON, body, bodyKeep, normalizeWeights  bool
-		fingers                                   bool
+		fingers, noCache                          bool
 		bodyTemplate, bodyHands, remapFile        string
 		compactHair, compactFingers, compactSkirt bool
 		lockWeights, levelsWeights, levelsBones   string
@@ -227,6 +227,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&mirrorDir, "mirror-dir", "+to-", "mirror `direction` for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive")
 	fs.Float64Var(&mirrorTol, "mirror-tolerance", scenelod.DefaultMirrorTolerance, "with -mirror-weights, the `distance` in metres within which a mirrored position matches a source vertex, and the half-width of the centre line")
 	fs.StringVar(&remapFile, "remap", "", "remap the skeleton and deterministically fold vertex skin weights onto a compact target hierarchy described by a YAML `file` (see kiln spec rigremap), preserving separate primitives, materials and facial morph targets")
+	fs.BoolVar(&noCache, "no-cache", false, "fit the model afresh instead of reusing what an earlier run found on it with the same flags but for -bind, -fingers and the -preview")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -591,8 +592,12 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			if raw, err := os.ReadFile(abs); err == nil && strings.EqualFold(filepath.Ext(abs), ".glb") {
 				partNames = sceneautorig.ReadPartNames(raw)
 			}
+			var fits autorig.Store
+			if !noCache {
+				fits = keptFits{}
+			}
 			var err error
-			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, AutoSkirt: autoSkirt, Fingers: fingers, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind, PartNames: partNames})
+			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, AutoSkirt: autoSkirt, Fingers: fingers, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind, PartNames: partNames, Store: fits})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"

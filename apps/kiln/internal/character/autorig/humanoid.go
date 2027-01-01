@@ -1186,7 +1186,7 @@ func (f *fitter) armPath(s, core int, mask []bool, minDepth float64) ([][3]float
 		}
 		search[core] = true
 	}
-	geo := g.geodesic(search, []seed{{core, 0}}, nil, nil)
+	geo := g.geodesic(search, []seed{{core, 0}}, nil)
 	tip := -1
 	for v, on := range search {
 		if !on || f.legSide[v] != 0 || math.IsInf(geo[v], 1) {
@@ -1235,16 +1235,8 @@ func (f *fitter) medialPathIn(mask []bool, from, to int, stepCost func(depth flo
 			cost[v] = stepCost(math.Max(f.dt[v], 1))
 		}
 	}
-	pred := make([]int32, len(mask))
-	g.geodesic(mask, []seed{{to, 0}}, cost, pred)
-	var vox []int
-	for v := from; v >= 0; v = int(pred[v]) {
-		vox = append(vox, v)
-		if v == to {
-			break
-		}
-	}
-	if len(vox) == 0 || vox[len(vox)-1] != to {
+	vox := g.cheapest(mask, from, to, cost)
+	if vox == nil {
 		return nil, nil
 	}
 	w := max(1, f.res/80)

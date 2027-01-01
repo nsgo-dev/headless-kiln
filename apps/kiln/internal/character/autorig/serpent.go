@@ -57,7 +57,7 @@ func (c *creatureFitter) fitSerpent(segments int) error {
 		}
 	}
 	farthest := func(from int) int {
-		d := g.geodesic(c.body, []seed{{from, 0}}, nil, nil)
+		d := g.geodesic(c.body, []seed{{from, 0}}, nil)
 		best := from
 		for v, on := range c.body {
 			if on && !math.IsInf(d[v], 1) && d[v] > d[best] {

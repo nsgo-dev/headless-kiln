@@ -267,7 +267,7 @@ func (q *quadFitter) fitSpine() error {
 		return errors.New("autorig: the quadruped has no body above its legs; set the pelvis, chest and nose landmarks")
 	}
 	_, _, coreK := g.coords(core)
-	geo := g.geodesic(f.body, []seed{{core, 0}}, nil, nil)
+	geo := g.geodesic(f.body, []seed{{core, 0}}, nil)
 	nose, tail, noseK := -1, -1, -1
 	for v, on := range f.body {
 		if !on || f.legSide[v] != 0 || math.IsInf(geo[v], 1) {

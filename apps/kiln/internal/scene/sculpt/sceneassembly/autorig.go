@@ -210,7 +210,7 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			autoSkirt = false
 		}
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind, Names: partNames})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind, Names: partNames, Store: o.Store})
 	if err != nil {
 		return rep, err
 	}
