@@ -128,3 +128,37 @@ func TestStoutToyStandsOnItsFeet(t *testing.T) {
 	}
 	checkShells(t, m, r, names)
 }
+
+// TestStoutToyTailKeepsItsRoot walks from under the belly out along the tail: the feet let go of it gradually, so that a lifted heel does not shear the tail off the rump, and the tail itself follows the trunk alone.
+func TestStoutToyTailKeepsItsRoot(t *testing.T) {
+	s := &stubs{join: 0.05, belly: 0.24, half: 0.165, back: 0.15}
+	bones := []Bone{{Name: "Hips", Parent: -1}, {Name: "LeftFoot"}, {Name: "RightFoot"}}
+	var m Mesh
+	for i := range 27 {
+		m.Positions = append(m.Positions, [3]float64{0.06, 0.1, -0.01 * float64(i)})
+	}
+	infl := make([]Influence, len(m.Positions))
+	for v := range infl {
+		infl[v].Weights[0] = 1
+	}
+	s.bind(m, bones, nil, infl)
+	was := 0.0
+	for v, in := range infl {
+		foot := 0.0
+		for k, x := range in.Weights {
+			if in.Joints[k] != 0 {
+				foot += float64(x)
+			}
+		}
+		if v > 20 && foot > 0 {
+			t.Errorf("the tail %d cm behind the middle follows a foot by %.2f", v, foot)
+		}
+		if v < 8 && foot < 0.5 {
+			t.Errorf("%d cm behind the middle the foot carries only %.2f of what stands on it", v, foot)
+		}
+		if v > 0 && math.Abs(foot-was) > 0.15 {
+			t.Errorf("%d cm behind the middle the foot's share jumps from %.2f to %.2f", v, was, foot)
+		}
+		was = foot
+	}
+}

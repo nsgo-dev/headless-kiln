@@ -17,6 +17,8 @@ const (
 	// stubLow and stubHigh are between which heights, as shares of that of the belly's middle, a foot hands the skin over it to the trunk, and stubSeam how far from the middle, as a share of half the belly's width, one foot hands it to the other.
 	stubLow, stubHigh = 0.25, 0.75
 	stubSeam          = 0.2
+	// rumpFrom and rumpTo are between which distances behind the belly's middle, as shares of how far its back is, the feet let go of the rump, whose lifting would shear the root of a tail, which stays with the trunk.
+	rumpFrom, rumpTo = 0.55, 1.3
 )
 
 // stubs is the lower part of a body without legs, in metres: the ground, how high over it the feet join and the belly is widest, half its width there, the middle between the feet, where its centre lies front to back and how far behind that its back does.
@@ -59,8 +61,7 @@ func (s *stubs) bind(m Mesh, bones []Bone, pinned []int, infl []Influence) {
 			}
 		}
 		down := (1 - smoothstep(stubLow, stubHigh, y)) * (1 - math.Min(free, 1))
-		// A tail stays with the trunk.
-		down *= 1 - smoothstep(0.95, 1.35, (s.depth-p[2])/s.back)
+		down *= 1 - smoothstep(rumpFrom, rumpTo, (s.depth-p[2])/s.back)
 		if down == 0 && other > 1-1e-6 {
 			continue
 		}
