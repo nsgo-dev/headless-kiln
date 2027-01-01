@@ -2904,7 +2904,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|guard|attack|attack1
 | `-rule rule` |  | constrain: inline bone constraint rule (repeatable), e.g. floor:LeftFoot:0.02 or copy\_rotation:Weapon:RightHand:1.0 |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-shape-map column=target,...` |  | face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, column=target,... or a YAML or JSON file mapping columns to targets |
-| `-sheet file` |  | a generated clip: also write its moments to this .png file, each a labelled tile seen from the side, the front and three quarters: an attack's guard, wind-up, cut, hit, follow-through and recovery, else eight spread over the clip |
+| `-sheet file` |  | a generated clip, and tween, layer, graph and constrain: also write its moments to this .png file, each a labelled tile seen from the side, the front and three quarters: an attack's guard, wind-up, cut, hit, follow-through and recovery, else eight spread over the clip |
 | `-shift seconds` |  | events: shift existing event timestamps by seconds, clamped to \[0, duration\] |
 | `-side left` |  | guard, attack, attack1, attack2: the hand that strikes, left or right (default the one that holds a weapon, else right, and left for attack2); dodge, block, interact, guard\_salute, pickup\_ground: left or right (default right); wave: left or right (default the hand that holds nothing, else right); shimmy: the way it moves along the ledge (default right); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right) |
 | `-smooth iterations` |  | face: Gaussian smoothing iterations over every resampled -livelink column |
@@ -3046,7 +3046,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3m
 | `-mirror-weights axis` |  | symmetrize skin weights across axis (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, \_L/\_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror |
 | `-mouth-line y=<h>` | `auto` | with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or y=\<h> gives its height in metres in the output's frame |
 | `-normalize-weights` |  | ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0 |
-| `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb) |
+| `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb); /dev/null fits the skeleton and writes no model, for a look at the landmarks with -json or -preview |
 | `-orient axes` | `world` | joint rest axes: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone |
 | `-outfit pieces` |  | experimental, opt-in: with -body, build the outfit from the garment library's pieces, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: boots, bracelet, brooch, buttons, skirt, bow, blouse, sailor-collar, sash; generated keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png |
 | `-outfit-fit mode` |  | with -outfit, mode mesh fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours |
@@ -8875,7 +8875,7 @@ kiln glbtex [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `unpack` | operation mode: unpack or pack |
 | `-o file` |  | output GLB file (required for -mode pack) |
-| `-tex-dir directory` |  | texture directory (output directory for unpack, defaults to \<stem>\_textures; input directory for pack, required) |
+| `-tex-dir directory` |  | texture directory (output directory for unpack, which -o names too, defaults to \<stem>\_textures; input directory for pack, required) |
 
 ## kiln hull
 

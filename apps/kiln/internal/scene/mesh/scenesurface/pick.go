@@ -11,7 +11,12 @@ import (
 )
 
 // picker tells which surface each material gets under a Dress call's Options.
-type picker struct{ o Options }
+type picker struct {
+	o Options
+	// names are the model's materials and unused the pairs of o.As that none of them takes.
+	names  []string
+	unused []As
+}
 
 // newPicker checks o's names against the materials of b, so that a misspelt one is an error that lists them and no silent miss.
 func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) string) (*picker, error) {
@@ -50,9 +55,15 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 		}
 		return nil
 	}
-	as := make([]string, len(o.As))
-	for i, a := range o.As {
-		as[i] = a.Material
+	var as []string
+	var unused []As
+	for _, a := range o.As {
+		// One list of pairs serves every model of a set, so a name this one lacks is no mistake by itself.
+		if _, err := path.Match(a.Material, ""); err == nil && !slices.ContainsFunc(names, func(n string) bool { return matches(a.Material, n) }) {
+			unused = append(unused, a)
+		} else {
+			as = append(as, a.Material)
+		}
 		if !slices.Contains(Surfaces, a.Surface) {
 			return nil, diag.Usagef("-as %s=%s: no such surface; they are %s", a.Material, a.Surface, joinSurfaces())
 		}
@@ -62,7 +73,7 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 			return nil, err
 		}
 	}
-	return &picker{o}, nil
+	return &picker{o: o, names: names, unused: unused}, nil
 }
 
 func joinSurfaces() string {

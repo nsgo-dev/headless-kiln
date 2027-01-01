@@ -17,6 +17,7 @@ var GlbtexCommand = &clikit.Command{
 	Name:    "glbtex",
 	Args:    "<input.glb>",
 	Summary: "Unpack embedded GLB textures to image files with manifest.json, or pack modified textures back into a GLB",
+	OutExts: []string{".glb", ""},
 	Define:  gtexDefine,
 }
 
@@ -39,7 +40,7 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&mode, "mode", "unpack", "operation `mode`: unpack or pack")
-	fs.StringVar(&dir, "tex-dir", "", "texture `directory` (output directory for unpack, defaults to <stem>_textures; input directory for pack, required)")
+	fs.StringVar(&dir, "tex-dir", "", "texture `directory` (output directory for unpack, which -o names too, defaults to <stem>_textures; input directory for pack, required)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required for -mode pack)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -52,6 +53,10 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
 		case "unpack":
+			if out != "" && dir == "" && filepath.Ext(out) == "" {
+				// A folder in -o can only be where the textures go.
+				dir, out = out, ""
+			}
 			if out != "" {
 				return clikit.Usagef("glbtex -mode unpack takes no -o: it writes the textures to -tex-dir; give -mode pack to write a GLB from them")
 			}

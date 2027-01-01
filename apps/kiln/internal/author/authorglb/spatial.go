@@ -191,6 +191,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 	ds = append(ds, sceneclothedit2.SculptColorBlendDiagnostics(path, raw, f)...)
 	ds = append(ds, sceneclothedit2.SculptGroupDiagnostics(path, raw, f)...)
 	ds = append(ds, sceneclothedit2.SculptNoteDiagnostics(path, raw, f)...)
+	ds = append(ds, sceneclothedit2.LoweredDiagnostics(path, raw, f)...)
 	ds = append(ds, scenevetclinic.SculptDetailDiagnostics(path, raw, f)...)
 	ds = append(ds, formspec.AngleUnits(path, raw, "sculpt")...)
 	ds = append(ds, scenesculpt.SculptShellDiagnostics(path, raw, cs.Shells)...)

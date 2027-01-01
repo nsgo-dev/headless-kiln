@@ -246,7 +246,7 @@ func ringSculptYAML() string {
 	return b.String()
 }
 
-// TestSculptColorTextureUnchanged checks that an explicit size bakes an unboned sculpt's colours at that size; that an explicit size on a one-colour sculpt unwraps its UVs and reports, as info, that it baked nothing; and that a size too small for a sculpt's charts is refused with sculpt-color-texture-size.
+// TestSculptColorTextureUnchanged checks that an explicit size bakes an unboned sculpt's colours at that size; that an explicit size on a one-colour sculpt unwraps its UVs and reports, as info, that it baked nothing; and that a size too small for a sculpt's charts grows to the next that holds them, with a sculpt-color-texture-size warning.
 func TestSculptColorTextureUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	unboned := twoToneLegYAML[:strings.Index(twoToneLegYAML, "bones:\n")] + twoToneLegYAML[strings.Index(twoToneLegYAML, "primitives:\n"):]
@@ -278,22 +278,19 @@ func TestSculptColorTextureUnchanged(t *testing.T) {
 		t.Errorf("one colour, -color-texture 256: ok %v, diagnostics %+v, colorTexture %+v, %d UV charts; want an info sculpt-color-texture-skipped, no texture and unwrapped UVs", one.OK, one.Diagnostics, one.ColorTexture, one.UVCharts)
 	}
 
-	// A texture too small for the sculpt's charts with room between them is refused, and auto grows past 512 rather than refusing.
+	// A texture too small for the sculpt's charts with room between them grows until they fit, and says so.
 	ring := filepath.Join(dir, "ring.sculpt.yaml")
 	clitest2.WriteFile(t, ring, ringSculptYAML())
 	ringOut := filepath.Join(dir, "ring-64.glb")
 	code, st, stderr := clitest1.RunCapture(t, "sculpt", ring, "-o", ringOut, "-color-texture", "64", "-json")
 	var small clicore.SculptResult
 	clitest1.DecodeOne(t, st, &small)
-	refused := false
+	grown := false
 	for _, d := range small.Diagnostics {
-		refused = refused || (d.Code == diag.CodeSculptColorTextureSize && d.Severity == diag.Error && strings.Contains(d.Fix, "-color-texture"))
+		grown = grown || d.Code == diag.CodeSculptColorTextureSize && d.Severity == diag.Warning && strings.Contains(d.Message, "do not fit the 64-texel texture") && strings.Contains(d.Fix, "-decimate")
 	}
-	if code != clicore.ExitFailed || !refused || small.OK {
-		t.Errorf("-color-texture 64 on a many-chart sculpt: exit %d, diagnostics %+v, stderr %s; want a sculpt-color-texture-size error", code, small.Diagnostics, stderr)
-	}
-	if _, err := os.Stat(ringOut); !os.IsNotExist(err) {
-		t.Errorf("the refused sculpt wrote %s (stat error %v)", ringOut, err)
+	if code != clicore.ExitOK || !grown || small.ColorTexture == nil || small.ColorTexture.Size <= 64 {
+		t.Errorf("-color-texture 64 on a many-chart sculpt: exit %d, diagnostics %+v, colorTexture %+v, stderr %s; want a larger texture and a sculpt-color-texture-size warning", code, small.Diagnostics, small.ColorTexture, stderr)
 	}
 
 	in := filepath.Join(dir, "unboned.sculpt.yaml")

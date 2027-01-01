@@ -46,6 +46,8 @@ type SculptField struct {
 	snaps []scenesculpt.SculptSnapUse
 	// notes are the compile's warnings, which SculptNoteDiagnostics reports.
 	notes []scenesculpt.SculptNote
+	// lowered are the shells fitShells sampled at less than their resolution.
+	lowered []scenesculpt.SculptNote
 	// frames are the compiled local frames in file order, pose applied.
 	frames []scenesculpt.InternalSculptFrame
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
@@ -217,6 +219,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		return nil, err
 	}
 
+	expanded, notes := scenesculpt.OrderLaid(doc, expanded)
+
 	prims := make([]scenesculpt.CompiledPrim, 0, len(expanded))
 	paths := make([]string, 0, len(expanded))
 	srcs := make([]int, 0, len(expanded))
@@ -231,7 +235,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	maxK := defaultK
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
-	var notes []scenesculpt.SculptNote
 	coverPlans := map[int][]scenesculpt.CoverPlan{}
 
 	expandBounds := func(lo, hi [3]float64) {
@@ -401,9 +404,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				if i == 0 && grp.Op != "union" {
 					return nil, scenesculpt.SculptFieldErr(loaderr.Path("groups", g, "op"), "group %q holds the first primitive, so it starts the solid and must be a union, got %q", grp.Name, grp.Op)
 				}
-			}
-			if grp.PerMember && op != "union" {
-				return nil, scenesculpt.SculptFieldErr(field("op"), "group %q makes a shell of each member (shells: member), so every member is a surface of its own and must be a union, got %q", grp.Name, op)
 			}
 			grp.Members = append(grp.Members, int32(i))
 			groupOp = grp.Op
@@ -1444,7 +1444,7 @@ func (f *SculptField) PolygonizeStatsCtx(ctx context.Context) (render3d.Mesh, ma
 	if !f.HasShells() {
 		return f.extractCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
 	}
-	pieces, ext, err := f.PolygonizeShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
+	pieces, ext, err := f.PolygonizeFittedShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
 	if err != nil {
 		return render3d.Mesh{}, math3d.AABB{}, ext, err
 	}

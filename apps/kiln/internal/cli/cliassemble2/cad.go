@@ -1,6 +1,7 @@
 package cliassemble2
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -121,6 +122,9 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		doc := clicore.CadResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "cad"},
 			Input:      inPath,
+		}
+		if !a.ForCache {
+			doc.NotWritten = cmp.Or(out, filepath.Join("out", clicore.CadStem(inPath)+".glb"))
 		}
 
 		parsed, diags := cadcore.Parse(inPath, raw)

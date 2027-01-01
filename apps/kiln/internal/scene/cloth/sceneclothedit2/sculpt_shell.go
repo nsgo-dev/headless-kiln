@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -22,6 +23,8 @@ type sculptShell struct {
 	Mirror int `json:"-" yaml:"-" xml:"-"`
 	Smooth int
 	Path   string
+	// members are the primitives of its fold: the group's, or its member and the cuts that reach it.
+	members []int32
 }
 
 // compileShells makes the shells of every separate group, in group declaration order and then member order, each sampled at its group's resolution or res.
@@ -33,10 +36,7 @@ func (f *SculptField) compileShells(res int, docMirror string) {
 		}
 		sets := [][]int32{g.Members}
 		if g.PerMember {
-			sets = sets[:0]
-			for _, m := range g.Members {
-				sets = append(sets, []int32{m})
-			}
+			sets = f.memberSets(gi)
 		}
 		if f.primShell == nil {
 			f.primShell = make([]int32, len(f.Prims))
@@ -44,7 +44,10 @@ func (f *SculptField) compileShells(res int, docMirror string) {
 		for _, ms := range sets {
 			sh := f.newShell(gi, ms, res, docMirror)
 			for _, m := range ms {
-				f.primShell[m] = int32(len(f.Shells) + 1)
+				// A cut through several members counts as part of the first.
+				if f.primShell[m] == 0 {
+					f.primShell[m] = int32(len(f.Shells) + 1)
+				}
 			}
 			f.Shells = append(f.Shells, sh)
 		}
@@ -54,7 +57,7 @@ func (f *SculptField) compileShells(res int, docMirror string) {
 // newShell is the shell of group gi made of the members ms.
 func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sculptShell {
 	g := &f.Groups[gi]
-	sh := sculptShell{Group: gi, Member: -1, Mirror: -1, Smooth: g.Smooth, Path: loaderr.Path("groups", gi)}
+	sh := sculptShell{Group: gi, Member: -1, Smooth: g.Smooth, Path: loaderr.Path("groups", gi)}
 	sub := *f
 	sub.Shells, sub.primShell, sub.NoMain = nil, nil, false
 	sub.Res, sub.ResKey = res, ""
@@ -62,7 +65,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		sub.Res, sub.ResKey = g.Res, g.ResKey
 	}
 	if g.PerMember {
-		// The member is the only one its shell's fold visits, so it is the group's only member there.
+		// The member and its cuts are all its shell's fold visits, so they are the group's only members there.
 		sub.Groups = slices.Clone(f.Groups)
 		sub.Groups[gi].Members = ms
 		sh.Member, sh.Path = ms[0], f.Paths[ms[0]]
@@ -83,6 +86,15 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 			sub.order = append(sub.order, f.Groups[f.Prims[i].Group].Members...)
 		}
 	}
+	sh.members, sh.Field = ms, &sub
+	f.sizeShell(&sh, docMirror)
+	return sh
+}
+
+// sizeShell gives sh's field the grid its resolution asks for, and sets the axis the shell is reflected across when one side of the mirror plane holds all of it.
+func (f *SculptField) sizeShell(sh *sculptShell, docMirror string) {
+	sub, g, ms := sh.Field, &f.Groups[sh.Group], sh.members
+	sh.Mirror = -1
 	in := func(i int32) bool { return slices.Contains(ms, i) }
 	maxK, allMirror, anyMirror := 0.0, true, false
 	for _, m := range ms {
@@ -92,7 +104,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 	}
 	if g.Blend {
 		// The fillet reaches k beyond the group's field, and the sculpt's other primitives need not mirror, so the shell is never sampled on one side and reflected.
-		sub.Clip = gi + 1
+		sub.Clip = sh.Group + 1
 		maxK += g.K
 		allMirror = false
 	}
@@ -109,8 +121,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 			if d.MinB[ax] > 0 || top < 0 {
 				sub.setGrid(d)
 				sh.Mirror = ax
-				sh.Field = &sub
-				return sh
+				return
 			}
 		}
 		lo, hi = scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, true)
@@ -125,8 +136,6 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		d.Span, d.Inflation = half.Span, half.Inflation
 	}
 	sub.setGrid(d)
-	sh.Field = &sub
-	return sh
 }
 
 // surfaceField is the field of the surface tag names: the main solid for 0, shell k-1 for k.
@@ -275,4 +284,236 @@ func (f *SculptField) SharedLimitErr(tag int32, est int, mirrored bool, maxTris 
 		key = "resolution"
 	}
 	return scenesculpt.SculptFieldErr(key, "%s at resolution %d samples about %d triangles%s, more than the %d left of the %d kiln sculpt extracts across every surface after the surfaces before it took theirs (%s): the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less, or lower the resolution of %s, which took the most", f.surfaceName(tag), sf.Res, tris, twice, left, maxTris, strings.Join(took, ", "), fit, f.surfaceName(largest))
+}
+
+// memberSets are the folds of the shells of g, whose members are each a surface of its own: every union member with the cuts after it, as the fused group would cut it. A cut that stays clear of a member is left out of its fold. One written between members that reaches several of them, when it may have been meant for the one before it alone, leaves a note.
+func (f *SculptField) memberSets(gi int) [][]int32 {
+	g := &f.Groups[gi]
+	var sets [][]int32
+	cuts := map[int32]int{}
+	for n, m := range g.Members {
+		if f.Prims[m].Op != "union" {
+			continue
+		}
+		set := []int32{m}
+		if f.Prims[m].Shape == "eye" {
+			// An eye is a lens drawn without a grid, which no cut shapes.
+			sets = append(sets, set)
+			continue
+		}
+		for _, c := range g.Members[n+1:] {
+			if op := f.Prims[c].Op; op == "intersect" || op == "subtract" && (g.Deform != nil || f.cutReaches(g, c, m)) {
+				set = append(set, c)
+				cuts[c]++
+			}
+		}
+		sets = append(sets, set)
+	}
+	later := false
+	for _, c := range slices.Backward(g.Members) {
+		if f.Prims[c].Op == "union" {
+			later = true
+		} else if later && cuts[c] > 1 {
+			f.notes = append(f.notes, scenesculpt.SculptNote{Src: f.Srcs[c], Code: diag.CodeSculptMemberCut, Field: f.Paths[c] + ".op", Key: "op",
+				Why: fmt.Sprintf("it cuts %d of the shells before it in group %q, every one it reaches", cuts[c], g.Name),
+				Fix: "leave it when it should cut them all; to cut only one, make the cut smaller, or give that member and the cut a group of their own"})
+		}
+	}
+	return sets
+}
+
+// cutReaches reports whether the boxes of cut c and member m of g, with their mirror images, meet within the cut's blend and the surface detail.
+func (f *SculptField) cutReaches(g *scenesculpt.CompiledGroup, c, m int32) bool {
+	reach := f.Prims[c].K
+	for _, d := range []*scenesculpt.CompiledDetail{f.Detail, g.Detail, f.Prims[c].Detail, f.Prims[m].Detail} {
+		if d != nil {
+			reach += d.Amp
+		}
+	}
+	boxes := func(i int32) [][2][3]float64 {
+		lo, hi := scenesculpt.PrimBounds(&f.Prims[i])
+		out := [][2][3]float64{{lo, hi}}
+		if ax := f.Prims[i].MirrorAxis; ax != "" {
+			k := scenesculpt.AxisIdx(ax)
+			lo[k], hi[k] = -hi[k], -lo[k]
+			out = append(out, [2][3]float64{lo, hi})
+		}
+		return out
+	}
+	for _, a := range boxes(c) {
+		for _, b := range boxes(m) {
+			if a[0][0]-reach <= b[1][0] && b[0][0] <= a[1][0]+reach && a[0][1]-reach <= b[1][1] && b[0][1] <= a[1][1]+reach && a[0][2]-reach <= b[1][2] && b[0][2] <= a[1][2]+reach {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// fitShare is the least of a shell's resolution fitShells lowers it to. Below it the part would no longer look as written, so the limit stays an error.
+const fitShare = .5
+
+// PolygonizeFittedShellsCtx is PolygonizeShellsCtx for a sculpt that is built rather than measured: surfaces that sample more than maxTris triangles together do not fail where the largest shells fit at a resolution of at least half their own. Those are sampled at the finest that fits, which LoweredDiagnostics then warns of.
+func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int) ([]scenesculpt.SculptPiece, scenesculpt.SculptExtraction, error) {
+	pieces, ext, err := f.PolygonizeShellsCtx(ctx, maxTris)
+	if fe := (*scenesculpt.SculptFieldError)(nil); err == nil || f.Draft || !errors.As(err, &fe) {
+		return pieces, ext, err
+	}
+	was := make([]int, len(f.Shells))
+	for k := range f.Shells {
+		was[k] = f.Shells[k].Field.Res
+	}
+	for _, margin := range []float64{.97, .9} {
+		ok, ferr := f.fitShells(ctx, was, int(margin*float64(maxTris)))
+		if ferr != nil {
+			return nil, ext, ferr
+		}
+		if !ok {
+			break
+		}
+		pieces, got, perr := f.PolygonizeShellsCtx(ctx, maxTris)
+		if perr == nil {
+			f.noteLowered(was, maxTris)
+			return pieces, got, nil
+		}
+		if ctx.Err() != nil {
+			return nil, got, ctx.Err()
+		}
+	}
+	return nil, ext, err
+}
+
+// fitShells lowers the resolution of the shells that sample the most, all to one count, until the surfaces sample at most maxTris triangles together, and reports whether that leaves each at least fitShare of was, its resolution as written. Shells smaller than that count keep theirs.
+func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bool, error) {
+	est, lenses := make([]float64, len(f.Shells)), make([]float64, len(f.Shells))
+	main := 0.0
+	count := func(sf *SculptField) (float64, error) {
+		g, err := NewSculptGridCtx(ctx, sf)
+		if err != nil {
+			return 0, err
+		}
+		n, err := g.sampledTrianglesCtx(ctx)
+		return float64(n), err
+	}
+	errs := make([]error, len(f.Shells)+1)
+	if err := scenesculpt.ParallelCtx(ctx, len(f.Shells)+1, func(k int) {
+		if k == len(f.Shells) {
+			if !f.NoMain {
+				main, errs[k] = count(f)
+			}
+			return
+		}
+		if l := f.Lens(int32(k + 1)); l != nil {
+			// An eye has the triangles it has, whatever the resolution.
+			lenses[k] = float64(len(l.Mesh(f.Draft).Indices) / 3)
+			return
+		}
+		est[k], errs[k] = count(f.Shells[k].Field)
+		if f.Shells[k].Mirror >= 0 {
+			est[k] *= 2
+		}
+	}); err != nil {
+		return false, err
+	}
+	if err := errors.Join(errs...); err != nil {
+		return false, err
+	}
+	// The count every larger shell comes down to: what the smaller ones leave, shared by the rest.
+	left, level := float64(maxTris)-main, 0.0
+	for _, n := range lenses {
+		left -= n
+	}
+	sorted := slices.Sorted(slices.Values(est))
+	for i, n := range sorted {
+		if level = left / float64(len(sorted)-i); n > level {
+			break
+		}
+		left -= n
+	}
+	if level <= 0 {
+		return false, nil
+	}
+	for k := range f.Shells {
+		if est[k] <= level {
+			continue
+		}
+		sf := f.Shells[k].Field
+		res := int(float64(sf.Res) * math.Sqrt(level/est[k]))
+		if res < scenesculpt.SculptMinResolution || float64(res) < fitShare*float64(was[k]) {
+			return false, nil
+		}
+		sf.Res = res
+		f.sizeShell(&f.Shells[k], f.mirrorAxis(f.Shells[k].members))
+	}
+	return true, nil
+}
+
+// mirrorAxis is the axis the primitives ms mirror across, "" when none does.
+func (f *SculptField) mirrorAxis(ms []int32) string {
+	for _, m := range ms {
+		if ax := f.Prims[m].MirrorAxis; ax != "" {
+			return ax
+		}
+	}
+	return ""
+}
+
+// noteLowered records, one note for each group, the shells whose resolution is no longer was.
+func (f *SculptField) noteLowered(was []int, maxTris int) {
+	f.lowered = nil
+	done := map[int]bool{}
+	for k := range f.Shells {
+		sh := &f.Shells[k]
+		if sh.Field.Res == was[k] || done[sh.Group] {
+			continue
+		}
+		done[sh.Group] = true
+		n, least := 0, sh.Field.Res
+		for j := range f.Shells {
+			if f.Shells[j].Group == sh.Group && f.Shells[j].Field.Res != was[j] {
+				n++
+				least = min(least, f.Shells[j].Field.Res)
+			}
+		}
+		which := "the group's shell was"
+		if sh.Member >= 0 {
+			which = fmt.Sprintf("%d of the group's shells were", n)
+			if n == 1 {
+				which = "one of the group's shells was"
+			}
+		}
+		field, path := sh.Field.ResKey, loaderr.Path("groups", sh.Group)
+		if field == "" {
+			field = path
+		}
+		f.lowered = append(f.lowered, scenesculpt.SculptNote{Src: k, Code: diag.CodeSculptResolutionLowered, Field: field, Key: path,
+			Why: fmt.Sprintf("%s sampled at resolution %d, not %d: every surface together would take more than the %d triangles kiln sculpt extracts", which, least, was[k], maxTris),
+			Fix: fmt.Sprintf("set resolution: %d on the group to say so, or lower the resolution of the sculpt's other surfaces to give it more", least)})
+	}
+}
+
+// LoweredDiagnostics warns, with sculpt-resolution-lowered, of the groups whose shells were sampled at less than their resolution to fit the triangles all surfaces share. It is empty until the surfaces are extracted.
+func LoweredDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	return scenesculpt.NoteDiagnostics(file, data, f.lowered, f.groupTag)
+}
+
+// ChangedDiagnostics are the warnings of f that say the sculpt was built another way than its file reads: the order of its covers and the resolution of its shells. A build that reports nothing else of a sculpt, as an assembly's, reports these.
+func ChangedDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var moved []scenesculpt.SculptNote
+	for _, n := range f.notes {
+		if n.Code == diag.CodeSculptOrder {
+			moved = append(moved, n)
+		}
+	}
+	return append(scenesculpt.NoteDiagnostics(file, data, moved, f.Tag), LoweredDiagnostics(file, data, f)...)
+}
+
+// groupTag prints a group's field path with the group's name.
+func (f *SculptField) groupTag(path string) string {
+	for gi := range f.Groups {
+		if p := loaderr.Path("groups", gi); path == p || path == p+".resolution" {
+			return p + " (" + f.Groups[gi].Name + ")"
+		}
+	}
+	return path
 }

@@ -2,14 +2,18 @@ package cliassemble3
 
 import (
 	"context"
+	"encoding/binary"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"maps"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -85,6 +89,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		auto             bool
 		only, skip, as   string
 		strength         float64
+		strict           bool
 		asJSON           bool
 	)
 	presetsHelp := strings.Join(texturePresets(), ", ")
@@ -124,10 +129,11 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
-	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed, -preview and -json")
+	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strict, -strength, -o, -size, -tile-size, -seed, -preview and -json")
 	fs.StringVar(&only, "only", "", "with -auto, texture only these comma-separated `materials`, by name or glob")
 	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob")
-	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames())
+	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames()+"; one list serves every model of a set, as a pair whose material this model lacks is only a warning")
+	fs.BoolVar(&strict, "strict", false, "with -auto, fail when an -as pair names a material the model lacks")
 	fs.Float64Var(&strength, "strength", 1, "with -auto, how strongly the detail shows, by `factor`: 0 (not at all) to 2")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -159,9 +165,9 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 				opts.As = append(opts.As, scenesurface.As{Material: strings.TrimSpace(material), Surface: scenesurface.Surface(strings.ToLower(strings.TrimSpace(surface)))})
 			}
-			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, opts, asJSON)
+			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, opts, strict, asJSON)
 		}
-		for _, f := range []string{"only", "skip", "as", "strength"} {
+		for _, f := range []string{"only", "skip", "as", "strength", "strict"} {
 			if set[f] {
 				return clicore.Usagef("-%s applies with -auto", f)
 			}
@@ -908,10 +914,10 @@ func surfaceNames() string {
 }
 
 // runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
-func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, asJSON bool) error {
+func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, strict, asJSON bool) error {
 	for _, f := range slices.Sorted(maps.Keys(set)) {
-		if !slices.Contains([]string{"auto", "only", "skip", "as", "strength", "wear", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
-			return clicore.Usagef("-%s does not apply to -auto, which takes -wear, -only, -skip, -as, -strength, -o, -size, -tile-size, -seed and -preview", f)
+		if !slices.Contains([]string{"auto", "only", "skip", "as", "strict", "strength", "wear", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
+			return clicore.Usagef("-%s does not apply to -auto, which takes -wear, -only, -skip, -as, -strict, -strength, -o, -size, -tile-size, -seed and -preview", f)
 		}
 	}
 	if inPath == "" {
@@ -961,6 +967,9 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	}
 	res, err := scenesurface.Dress(context.Background(), sc.Built, opts, func(p *scenemodel.Part) string { return sceneexportmesh.MaterialName(p, nil) })
 	if err != nil {
+		return err
+	}
+	if err := unusedAs(inPath, res, len(opts.As), strict, &doc); err != nil {
 		return err
 	}
 	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
@@ -1015,4 +1024,77 @@ func thinLayerDiags(path string, st *sceneassembly.TextureStack, scale float64, 
 		})
 	}
 	return ds
+}
+
+// unusedAs warns in doc of the -as pairs of texture -auto that no material of the model at in takes, as one list often serves every part of a scene. It is an error with strict, and when none of the total pairs names a material of this model or of a .glb beside it: then the names are wrong, not meant for another part.
+func unusedAs(in string, res *scenesurface.Result, total int, strict bool, doc *climesh.TextureResult) error {
+	if len(res.Unused) == 0 {
+		return nil
+	}
+	names := make([]string, len(res.Unused))
+	for i, a := range res.Unused {
+		names[i] = a.Material
+	}
+	lacks := fmt.Sprintf("no material %s; the model has %s", strings.Join(names, ", "), strings.Join(res.Materials, ", "))
+	if strict {
+		return clicore.Usagef("-as: %s; leave the pair out, or -strict", lacks)
+	}
+	if len(res.Unused) == total && !materialBeside(in, names) {
+		return clicore.Usagef("-as: %s, and no .glb beside it has one of that name either", lacks)
+	}
+	doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeTextureAsUnused, Stage: diag.StageMesh, File: in, Field: "as",
+		Message: fmt.Sprintf("-as %s: the model has no such material, so those pairs did nothing; it has %s", strings.Join(names, ", "), strings.Join(res.Materials, ", ")),
+		Fix:     "nothing to do when the list is for several models; -strict makes it an error",
+	})
+	return nil
+}
+
+// besideFiles is the most .glb files beside a model that materialBeside opens.
+const besideFiles = 200
+
+// materialBeside reports whether a .glb in the folder of in, other than in, has a material one of the patterns names.
+func materialBeside(in string, patterns []string) bool {
+	files, _ := filepath.Glob(filepath.Join(filepath.Dir(in), "*.glb"))
+	for _, f := range files[:min(len(files), besideFiles)] {
+		if filepath.Base(f) == filepath.Base(in) {
+			continue
+		}
+		for _, name := range glbMaterialNames(f) {
+			for _, p := range patterns {
+				if ok, err := path.Match(strings.ToLower(p), strings.ToLower(name)); err == nil && ok {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// glbMaterialNames reads only the JSON chunk of the .glb at path; a file that is none has no names.
+func glbMaterialNames(path string) []string {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var head [20]byte
+	if _, err := io.ReadFull(f, head[:]); err != nil || string(head[:4]) != "glTF" || string(head[16:20]) != "JSON" {
+		return nil
+	}
+	var doc struct {
+		Materials []struct {
+			Name string `json:"name"`
+		} `json:"materials"`
+	}
+	if json.NewDecoder(io.LimitReader(f, int64(binary.LittleEndian.Uint32(head[12:16])))).Decode(&doc) != nil {
+		return nil
+	}
+	var names []string
+	for _, m := range doc.Materials {
+		if m.Name != "" {
+			names = append(names, m.Name)
+		}
+	}
+	return names
 }

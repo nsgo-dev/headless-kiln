@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	ClipFlags[animbvh.EditTween] = []string{"spec", "map"}
+	ClipFlags[animbvh.EditTween] = []string{"spec", "map", "sheet"}
 }
 
 type TweenFlags struct {

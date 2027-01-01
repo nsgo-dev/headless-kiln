@@ -32,7 +32,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		return nil, scenesculpt.SculptSurfaces{}, err
 	}
 	var rep scenesculpt.SculptSurfaces
-	pieces, ext, err := f.PolygonizeShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
+	pieces, ext, err := f.PolygonizeFittedShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
 	rep.Extraction = ext
 	if err != nil {
 		return nil, rep, err

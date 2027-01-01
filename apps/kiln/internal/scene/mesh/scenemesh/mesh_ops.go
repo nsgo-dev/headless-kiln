@@ -79,6 +79,8 @@ type MeshProcessOptions struct {
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
 	UnwrapAtlasSize int
 	UnwrapAtlasMax  int
+	// UnwrapAtlasSpill, when above UnwrapAtlasMax, is the largest size a part whose charts do not fit UnwrapAtlasMax doubles it to instead of failing; unlike UnwrapAtlasMax it never grows a texture for the sake of its density.
+	UnwrapAtlasSpill int
 	// UnwrapMinTexelsPerUnit, with UnwrapAtlasSize, keeps doubling the texture up to UnwrapAtlasMax while the charts fit but cover each unit of the mesh's surface, in the units of the mesh before NormalizeSize scales it, with fewer texels than this along a side; 0 keeps the smallest size that fits.
 	UnwrapMinTexelsPerUnit float64
 	// UnwrapFine, with UnwrapAtlasSize, marks the triangles of an unwrapped part that get more texels than the others (UnwrapForAtlasFine), given the transform the modifiers moved the mesh by, and UnwrapFineTexelsPerUnit is what UnwrapMinTexelsPerUnit is for them.

@@ -27,7 +27,6 @@ func TestSculptShellErrors(t *testing.T) {
 		{", surface: separate, shells: each", "", "groups[0].shells", "group or member"},
 		{", surface: separate, smooth: 60", "", "groups[0].smooth", "between 0 and 50"},
 		{", smooth: 2", "", "groups[0].smooth", "surface: separate"},
-		{", surface: separate, shells: member", "  - {shape: sphere, op: subtract, pos: [0.35, 0, 0], radius: 0.05, group: g}\n", "primitives[2].op", "shells: member"},
 	} {
 		src := fmt.Sprintf(base, tc.group, tc.extra)
 		doc, ds := sceneparams.ParseSculpt("e.sculpt.yaml", []byte(src))

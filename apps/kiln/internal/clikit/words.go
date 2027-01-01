@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
@@ -27,6 +28,7 @@ func init() {
 		"cam-look-at cam-target camera-target lookat look target": {flags: []string{"look-at"}},
 		"output outfile output-file dest destination out-file":    {flags: []string{"o", "out-dir"}},
 		"outdir output-dir":                     {flags: []string{"out-dir", "o"}},
+		"out-dir":                               {flags: []string{"o"}, note: "the one file this command writes, not a folder"},
 		"samples":                               {flags: []string{"spp", "msaa"}},
 		"engine":                                {flags: []string{"renderer"}, note: "raster or pathtrace"},
 		"backend gpu":                           {flags: []string{"device"}},
@@ -84,6 +86,10 @@ func foreignFlagHint(fs *flag.FlagSet, old string) *RenamedFlagError {
 		}
 		return e
 	}
+	if m := fs.Lookup("mode"); m != nil && namesWord(m.Usage, old) {
+		// Another tool's -unpack is a mode of this one.
+		return &RenamedFlagError{Old: old, New: "mode", Hint: "-" + old + " is -mode " + old}
+	}
 	switch old {
 	case "v", "verbose", "debug":
 		return &RenamedFlagError{Old: old, Hint: "-full prints every finding"}
@@ -109,6 +115,11 @@ func foreignFlagHint(fs *flag.FlagSet, old string) *RenamedFlagError {
 		return &RenamedFlagError{Old: old, Hint: "kiln pivot resizes a model: kiln pivot in.glb -scale 2 -o out.glb"}
 	}
 	return nil
+}
+
+// namesWord reports whether word stands in usage as a word of its own.
+func namesWord(usage, word string) bool {
+	return slices.Contains(strings.FieldsFunc(usage, func(r rune) bool { return r != '-' && r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }), word)
 }
 
 // severalFormats reports whether the usage of -o names more than one model format.

@@ -244,6 +244,7 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 		}
 		sc = sceneclothedit2.WrapSculptAsScene(docCopy.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
+	sdiags = append(sdiags, sceneclothedit2.ChangedDiagnostics(srcPath, raw, field)...)
 
 	needBakePBR := quality != QualityDraft && part.BakePBR
 	needUV := needBakePBR || part.Material != ""
