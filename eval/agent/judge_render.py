@@ -92,18 +92,27 @@ def load(path, tmp, still=False):
         if o.type == "MESH" and not o.data.materials:
             o.data.materials.append(None)
     bpy.context.view_layer.update()
+    print("LOADED", flush=True)
 
 
 def as_filed():
-    """The pose that the file holds: (object, bone or shape key) to its transform or weight. With clips in the scene the importer has left the bones posed by one of them, so they count as unposed."""
+    """The pose that the file holds: (object, bone or shape key) to its transform or weight, an object being its name, type and data. With clips in the scene the importer has left the bones posed by one of them, so they count as unposed."""
     out = {}
     for o in bpy.data.objects:
-        out[o.name, None] = o.matrix_basis.copy()
+        key = (o.name, o.type, o.data.name if o.data else None)
+        out[key, None] = o.matrix_basis.copy()
         for p in o.pose.bones if o.type == "ARMATURE" else ():
-            out[o.name, p.name] = Matrix() if bpy.data.actions else p.matrix_basis.copy()
+            out[key, p.name] = Matrix() if bpy.data.actions else p.matrix_basis.copy()
         for k in o.data.shape_keys.key_blocks if o.type == "MESH" and o.data.shape_keys else ():
-            out[o.name, k.name] = k.value
+            out[key, k.name] = k.value
     return out
+
+
+def filed_object(key):
+    """The object that as_filed saw as key. The importer names the objects of a file with clips and of the same file without them differently when a node, a mesh and a skin share a name, so an object of the same type and data stands in for a name that is now another's."""
+    name, kind, data = key
+    same = [o for o in bpy.data.objects if o.type == kind and (o.data.name if o.data else None) == data]
+    return next((o for o in same if o.name == name), same[0] if data and same else None)
 
 
 def cull_backs():
@@ -188,8 +197,10 @@ def rest(filed):
         ad.action = None
         for t in ad.nla_tracks:
             t.mute = True
-    for (name, part), value in filed.items():
-        o = bpy.data.objects[name]
+    for (key, part), value in filed.items():
+        o = filed_object(key)
+        if o is None:
+            continue
         if part is None:
             o.matrix_basis = value
         elif o.type == "ARMATURE":
