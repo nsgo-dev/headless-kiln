@@ -145,6 +145,7 @@ type SculptReport struct {
 	NormalMap        *scenesculpt.SculptNormalMap
 	AOMap            *scenesculpt.SculptAOMap
 	ORMMap           *scenesculpt.SculptORMMap
+	LightMap         *scenesculpt.SculptLightMap
 	BakedTexels      *scenesculpt.SculptBakeTexels
 	Bones            []scenesculpt.SculptBoneInfo
 	MaxInfluences    int
@@ -366,14 +367,17 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	keepsORM := sceneexportmesh.FormatKeepsORMMaps(format)
 	// A material's surface lives in the maps, so it bakes all of them that are not off.
 	looks := field.HasLooks()
-	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && (field.HasORMSettings() || looks)))
+	// A sculpt with a gradient or a glow carries all its paints change in maps, so their edges cut across triangles instead of following them, and the parts they would split draw as one.
+	ramps := field.HasGradients() && sculptKeepsNormalMaps(format) && o.ColorTexture != "off"
+	bakeLight := ramps && field.HasLight()
+	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && (field.HasORMSettings() || looks || ramps && field.GlossVaries())))
 	bakeAO := keepsORM && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
 	aoDarkenColors := (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
 
 	// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them for aoDarken and surfaces, and below for a fine paint, since NSGo Game draws vertex colours on every part, skinned ones included.
 	bakeColors := false
 	switch {
-	case o.ColorTexture == "auto" && (aoDarkenColors || looks && sculptKeepsNormalMaps(format)):
+	case o.ColorTexture == "auto" && (aoDarkenColors || ramps || looks && sculptKeepsNormalMaps(format)):
 		bakeColors = true
 	case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors || looks):
 		bakeColors = true
@@ -398,12 +402,16 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if sculptKeepsNormalMaps(format) && o.ColorTexture != "off" {
 		if width := field.PaintWidth(); width > 0 {
 			fineWidth, paintDensity = paintEdges*shippedEdge(sc.Built, decimateAll, targetAll), paintTexels/width
+			if ramps {
+				paintDensity = sharpPaintTexels / width
+				fineWidth *= 2
+			}
 			if !bakeColors && o.ColorTexture == "auto" && width < fineWidth {
 				bakeColors = true
 				// Nobody asked for a texture then, so a mesh of too many charts to hold keeps its vertex colours.
 				bakePaint = explicitSize == 0 && !o.UnwrapUV && !bakeNormals && !bakeAO && !bakeORM
 			}
-			if bakeNormals || bakeAO || bakeORM {
+			if (bakeNormals || bakeAO || bakeORM) && !ramps {
 				// Those maps cost far more per texel, and their size is theirs to choose.
 				paintDensity = 0
 			}
@@ -415,7 +423,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
 	minDensity := 0.0
 	switch {
-	case !bakeColors && !bakeNormals && !bakeAO && !bakeORM:
+	case !bakeColors && !bakeNormals && !bakeAO && !bakeORM && !bakeLight:
 		if o.UnwrapUV && o.UVAtlas > 0 {
 			bakeSize, bakeMax = o.UVAtlas, max(o.UVAtlas, 2048)
 		}
@@ -491,7 +499,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptPaintDiagnostics(inPath, raw, paint)...)
 	doc.VertexColors = paint.VertexColors
 	// One bake makes every map it can, since each texel's place on the detailed surface and its blend of the materials serve them all.
-	modulateBase := bakeColors && (bakeAO || bakeORM || looks)
+	// The colours of a sculpt with gradients bake on their own where nothing darkens them, which smooths every edge in them.
+	modulateBase := bakeColors && (bakeAO || bakeORM || looks) && (!ramps || looks || aoDarkenColors)
 	if bakeColors && !modulateBase {
 		ct, err := scenetoyshop.BakeSculptColorsCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
 		if err != nil {
@@ -499,6 +508,13 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 		doc.ColorTexture = &ct
 		doc.VertexColors = false
+	}
+	if bakeLight {
+		lm, err := scenetoyshop.BakeSculptLightCtx(ctx, sc, field, rep.Transform, rep.UVAtlasSize)
+		if err != nil {
+			return nil, err
+		}
+		doc.LightMap = &lm
 	}
 	var nm scenesculpt.SculptNormalMap
 	if bakeAO || bakeORM || bakeNormals || modulateBase {
@@ -651,7 +667,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 // paintTexels is how many texels -color-texture auto wants across the narrowest paint, and paintEdges how many of the shipped mesh's edges must fit across a paint for vertex colours to draw it.
 const (
 	paintTexels = 6
-	paintEdges  = 8
+	// sharpPaintTexels is paintTexels for a sculpt whose maps carry its light: a close look at an eye then meets smooth edges.
+	sharpPaintTexels = 12
+	paintEdges       = 8
 )
 
 // shippedEdge is about how long an edge of b's mesh is once it is decimated to target triangles, or to ratio of its own (0 for neither): the edge of an equilateral triangle of the mean area.

@@ -2990,7 +2990,7 @@ primitives:
 | `locks` | On a tube, replaces its points with `count` locks laid over the scalp ellipsoid `pos`, `radii`: each runs from near `crown` (the scalp's top) over the scalp `lift` m above it towards its azimuth, spread across `around` (radians about +Y from +Z), then hangs `flare` radians out from the vertical until it is its seeded `length` [min, max] m long. `sway: [m, waves]` swings it sideways in an S growing to the tip and `flick` m turns its last 40% out (in when negative). The tube's `radius`, `width` and `twist` run root to tip; write layers (crown, fringe, sides, back) as separate tubes over slightly different scalps. |
 | `section: crescent` | A stadium bent across its width so its edges curl `edge` times the half-width towards -`up`: a lock cupping the head, its tips rounded. Locks take the scalp's outward normal as `up`. |
 | `strands` | On a tube, replaces its points with `count` (2 to 256) tubes interpolated across the sheet the `guides` (2 to 64 curves, root first) span, looping when `closed`. `clumps` gathers neighbours into that many clumps, whose tips `clump` (0.6) pulls to the clump's centre; `length` is each strand's seeded fraction of its guide's length; `flyaway: [fraction, m]` throws that fraction of strands off by up to m at the tip; `jitter` m offsets every strand, growing to the tip. Each strand or lock is its own copy, `primitives[i]#j`. |
-| `gradient` | On a tube, `[[t, '#rrggbb'], ...]`: the colour along it from 0 at its first point to 1 at its end, blended linearly; a point's `color` sets one key instead. On strands and locks, root to tip. |
+| `gradient` | On a tube, `[[t, '#rrggbb'], ...]`: the colour along it from 0 at its first point to 1 at its end, blended linearly; a point's `color` sets one key instead. On strands and locks, root to tip. Any shape, and a material, takes the mapping form of [Gradients and glow](#gradients-and-glow) instead. |
 | `bones` | On a tube, `[[t, bone], ...]`: the surface's weight moves smoothly from bone to bone along it, so a strand or a tail bends with a chain; a point's `bone` sets one key instead. The reflection of a mirrored tube follows the bones' reflections or namesakes on the other side ([Rigging a sculpt](#rigging-a-sculpt)). |
 | `mirrorBones` | On a mirrored tube, the bones its reflection follows, one for each key of `bones` in order, where swapping the side in their names does not give them. |
 | `gather` | On a ribbon tube, moves the ribbon along its normal by f^`falloff` · (`flare` + `depth` · sin(2π · `count` · t + `phase`)), f rising from 0 at the edge against cross(tangent, `up`) to 1 at the other: the waves die out at the gathered edge and open towards the free one, which `flare` turns out like a hem. A closed tube needs a whole `count`. The gathered distance is scaled down to stay smooth, so blends with it reach further than their `k`; give it `k: 0` or a separate surface. Few deep waves on tiers that widen down the skirt cascade; per-point `width`s that dip at the sides make a handkerchief hem. |
@@ -3004,6 +3004,45 @@ primitives:
 - Give locks, strands and frills `k: 0`, or a separate group, so they do not melt into each other, and a resolution that holds their thickness: two voxels at least. A separate group with `shells: member` keeps every lock its own shell, so overlapping locks stay distinct.
 - An anime head is a recipe rather than a shape: a cranium ellipsoid, a narrower jaw ellipsoid blended in front and below it, a small sphere for the pointed chin, cheek ellipsoids and a tiny nose ellipsoid, all with a small `k` so the face front stays flat. Paint the eyes onto it with layered `op: paint` ellipsoids (white, iris, a darker top and lighter bottom for the iris gradient, pupil, `unlit` highlights) under a thick paint tube for the upper lash line, and bake them with `-color-texture 4096` so a close-up stays crisp. [`examples/sculpt/anime-figure.sculpt.yaml`](../../../apps/kiln/examples/sculpt/anime-figure.sculpt.yaml) builds a whole figure this way.
 - `kiln fit` varies a panel's `pos`, `rot`, `thickness`, `conform`, `roll`, `wrap[k][c]` and `outline[k][c]`, and a tube's `locks.pos`, `locks.radii`, `locks.length`, `locks.lift`, `locks.flare`, `locks.flick`, `locks.sway` and `gather.depth`; `-auto` suggests the locks' scalp, lift and lengths and the last point of a panel's wrap, so a skirt's flare and length and the hair's volume fit to concept views.
+
+### Gradients and glow
+
+A `gradient` runs a colour over a primitive, or over everything that wears a material, and may carry light with it; `glow` lights a part from a lamp inside it.
+
+<!-- kiln: paper-lamp.sculpt.yaml -->
+```yaml
+version: 1
+name: paper-lamp
+resolution: 96
+triangles: 6000
+mirror: x
+materials:
+  - name: paper
+    roughness: 0.6
+    gradient:
+      axis: y
+      stops:
+        - {t: 0, color: '#8a120c', strength: 0.1}
+        - {t: 0.45, color: '#ffb04a', strength: 1.3}
+        - {t: 1, color: '#8a120c', strength: 0.1}
+  - {name: ink, color: '#1a0c08', roughness: 0.2}
+  - {name: coal, color: '#3a1a10', glow: {color: '#ff7a20', strength: 3, radius: 0.09}}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.2, 0.17, 0.2], material: paper}
+  - {shape: sphere, op: paint, pos: [0.07, 0.32, 0.18], radius: 0.03, material: ink, colorBlend: 0}
+  - {shape: box, pos: [0, 0.1, 0], size: [0.2, 0.1, 0.2], round: 0.01, material: coal, k: 0.01}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `gradient` | `stops` along `axis` (`x`, `y`, the default, `z`, or `-x` and so on), from one end of what wears it to the other; or from the point `from` to the point `to`; or outwards `from` a point over `radius` m. On a primitive the points and the axis are in its own coordinates, turning with its `rot`, and a copy and a reflection each get their own; on a material they are the sculpt's, before any `deform`, and the axis spans every primitive that wears it. |
+| `stops` | `[t, '#rrggbb']`, or `{t, color, emissive, strength}`: at t, from 0 to 1, the surface's colour and the light it gives off, `emissive` times `strength` (1). `strength` alone gives off the stop's `color`. Colour and light run on their own: a stop without one of them leaves it to its neighbours. |
+| `glow` | `{from, radius, color, strength}`: a lamp at `from` (the middle of what wears it) gives the surface around it `color` times `strength` (1), falling smoothly to nothing `radius` m away (half the diagonal of its bounds). It adds to the material's `emissive`. |
+
+- The curve through the stops has no corner at any of them, so a glow shows no band. Ends hold their value.
+- A primitive's `color` beats its material's gradient, and its own gradient beats both. `gradient` and `glow` on a primitive replace its material's light.
+- Light shines through paint: an `op: paint` primitive that says nothing of light lets the light under it through, tinted by its colour, so black ink on a lit lantern stays dark and white stays bright. Give its material `emissive: '#000000'`, or a light of its own, to stop that.
+- A sculpt that uses either key bakes its light into an emissive map beside its colours, with `-color-texture auto` or a size, and its roughness and metalness too where its materials differ. Edges between painted materials then run through the triangles rather than along them, a painted eye stays round up close, and the materials draw as one; `-json` reports the map as `emissiveMap`. The triangles under fine paint also get more texels than the rest. With `-color-texture off`, in a `-draft` and in formats without maps, each material gives off its mean light.
 
 ### Named surfaces
 

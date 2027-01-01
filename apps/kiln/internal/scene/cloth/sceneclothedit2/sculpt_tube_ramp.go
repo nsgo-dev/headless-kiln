@@ -26,6 +26,10 @@ func (f *SculptField) primColorAt(i int, x, y, z float64) [3]float64 {
 	if tb := f.Prims[i].Tube; tb != nil && tb.Colors != nil {
 		pc = tb.Colors.At(f.tubeParam(i, x, y, z))
 	}
+	if r := f.Prims[i].Tint; r != nil {
+		c := r.At(f.rampPoint(i, r.Space.Own, [3]float64{x, y, z}))
+		pc = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
+	}
 	if tr := f.Prims[i].Trim; tr != nil {
 		if s := float32(tr.Share(f.trimDepth(i, x, y, z))); s > 0 {
 			pc = math3d.Vec4{X: pc.X + (tr.Color.X-pc.X)*s, Y: pc.Y + (tr.Color.Y-pc.Y)*s, Z: pc.Z + (tr.Color.Z-pc.Z)*s, W: 1}
@@ -47,4 +51,112 @@ func (f *SculptField) BlendColorAt(w []float64, x, y, z float64) [3]float64 {
 		c[2] += wi * pc[2]
 	}
 	return c
+}
+
+// rampPoint takes p back to where primitive i was written, for the gradient or the glow it wears: before the deforms, and for its own one (own) on a reflection, back across the mirror.
+func (f *SculptField) rampPoint(i int, own bool, p [3]float64) [3]float64 {
+	if f.deform != nil {
+		p[0], p[1], p[2] = f.deform.Inv(p[0], p[1], p[2])
+	}
+	if g := f.Prims[i].Group; g >= 0 {
+		if d := f.Groups[g].Deform; d != nil {
+			p[0], p[1], p[2] = d.Inv(p[0], p[1], p[2])
+		}
+	}
+	if own {
+		if a := f.reflected(i, p); a >= 0 {
+			p[a] = -p[a]
+		}
+	}
+	return p
+}
+
+// HasGradients reports whether a painting primitive wears a gradient or a glow, its own or its material's: the sculpts whose baked maps carry their light, and what else of their paints differs, texel by texel.
+func (f *SculptField) HasGradients() bool {
+	for i := range f.Prims {
+		if cp := &f.Prims[i]; cp.Paints && (cp.Tint != nil || cp.Light != nil || cp.Glow != nil) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasLight reports whether a sculpt with gradients gives off any light.
+func (f *SculptField) HasLight() bool {
+	if !f.HasGradients() {
+		return false
+	}
+	for i := range f.Prims {
+		if cp := &f.Prims[i]; cp.Paints && (cp.Light != nil || cp.Glow != nil || f.Materials[cp.Mat].Mat.Emissive != (math3d.Vec3{})) {
+			return true
+		}
+	}
+	return false
+}
+
+// GlossVaries reports whether the materials painting primitives use differ in roughness or metalness, which a map has to carry for an edge between them to run through the triangles rather than along them.
+func (f *SculptField) GlossVaries() bool {
+	used := f.UsedMaterials()
+	for _, m := range used[1:] {
+		if a, b := &f.Materials[used[0]].Mat, &f.Materials[m].Mat; a.Roughness != b.Roughness || a.Metallic != b.Metallic {
+			return true
+		}
+	}
+	return false
+}
+
+// primLightAt is the linear light primitive i gives off at p: its gradient's, or its material's emissive, and its lamp's.
+func (f *SculptField) primLightAt(i int, p [3]float64) [3]float64 {
+	cp := &f.Prims[i]
+	e := f.Materials[cp.Mat].Mat.Emissive
+	l := [3]float64{float64(e.X), float64(e.Y), float64(e.Z)}
+	if cp.Light != nil {
+		l = cp.Light.At(f.rampPoint(i, cp.Light.Space.Own, p))
+	}
+	if cp.Glow != nil {
+		g := cp.Glow.At(f.rampPoint(i, cp.Glow.Own, p))
+		for c := range 3 {
+			l[c] += g[c]
+		}
+	}
+	return l
+}
+
+// blendLightAt is the light at p on the surface sf, whose colour weights there are w. A paint that says nothing of light lets that of what it covers shine through, tinted by its own colour: ground is room for the weights under those, and keep and minK are what w was folded with.
+func (f *SculptField) blendLightAt(sf *SculptField, keep *scenesculpt.SculptKeep, p [3]float64, minK float64, w, ground []float64) [3]float64 {
+	through := [3]float64{1, 1, 1}
+	under := w
+	for i, wi := range w {
+		if wi == 0 || !f.Prims[i].Sheer {
+			continue
+		}
+		c := f.primColorAt(i, p[0], p[1], p[2])
+		for a := range 3 {
+			through[a] -= wi * (1 - min(c[a], 1))
+		}
+		if len(under) == 0 || &under[0] != &ground[0] {
+			under = ground
+			sf.BlendOf(keep, p[0], p[1], p[2], minK, ground, nil, scenesculpt.BlendLight)
+		}
+	}
+	var l [3]float64
+	for i, wi := range under {
+		if wi == 0 {
+			continue
+		}
+		e := f.primLightAt(i, p)
+		for a := range 3 {
+			l[a] += wi * e[a]
+		}
+	}
+	for a := range 3 {
+		l[a] *= max(through[a], 0)
+	}
+	return l
+}
+
+// LightAt is the light the surface sf gives off at p in sculpt space, folding the primitives keep lists (nil for all); w and ground are room for a weight of every primitive.
+func (f *SculptField) LightAt(sf *SculptField, keep *scenesculpt.SculptKeep, p [3]float64, w, ground []float64) [3]float64 {
+	sf.BlendOf(keep, p[0], p[1], p[2], 0, w, nil, scenesculpt.BlendColour)
+	return f.blendLightAt(sf, keep, p, 0, w, ground)
 }

@@ -320,7 +320,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 			p.K, p.Sharp, p.SharpWith, p.Detail = nil, false, nil, nil
 			switch {
-			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil):
+			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil) && p.Gradient == nil && p.Glow == nil:
 				return nil, scenesculpt.SculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
 			}
 		}
@@ -435,7 +435,28 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		// Inside a subtract or intersect group even a union member is part of a cut, so like a cut it paints and weighs only when it sets them; a repeat's colour fade sets a colour.
 		union := op == "union" && groupOp == "union"
 		cp.Tints = paint && strings.TrimSpace(p.Material) == ""
-		cp.Paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != "" || fades
+		under := func(key string) func(parts ...any) string {
+			return func(parts ...any) string { return e.Sub(append([]any{key}, parts...)...) }
+		}
+		surf := &surfaces[cp.Mat]
+		if cp.Tint, cp.Light, err = scenesculpt.CompileGradient(under("gradient"), p.Gradient, true, p.Rot, xf); err != nil {
+			return nil, err
+		}
+		if cp.Glow, err = scenesculpt.CompileGlow(under("glow"), p.Glow, true, xf); err != nil {
+			return nil, err
+		}
+		ownTint := cp.Tint != nil
+		cp.Sheer = paint && cp.Light == nil && cp.Glow == nil && (strings.TrimSpace(p.Material) == "" || !surf.Lit)
+		if cp.Tint == nil && strings.TrimSpace(p.Color) == "" {
+			cp.Tint = surf.Tint.Faded(xf)
+		}
+		if cp.Light == nil {
+			cp.Light = surf.Light
+		}
+		if cp.Glow == nil {
+			cp.Glow = surf.Glow
+		}
+		cp.Paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != "" || fades || p.Gradient != nil || p.Glow != nil
 		cp.Weighs = union || cp.Bone >= 0 || cp.MirrorBone >= 0
 		if cp.Group >= 0 {
 			grp := &groups[cp.Group]
@@ -534,6 +555,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 			if err := scenesculpt.CompileTubeRamps(e.Sub, &p, cp.Tube, cp.Tube.PointT, bones, boneByName, mAxis); err != nil {
 				return nil, err
+			}
+			if cp.Tube.Colors != nil {
+				if ownTint {
+					return nil, scenesculpt.SculptFieldErrFix(field("gradient"), "keep the points' colours or the gradient, and drop the other", "the tube's points set colours, so it takes no gradient of colour")
+				}
+				cp.Tint = nil
 			}
 			if cp.Tube.Chain != nil {
 				if strings.TrimSpace(p.Bone) != "" {
@@ -735,6 +762,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if err := f.layPaints(ctx); err != nil {
 		return nil, err
 	}
+	scenesculpt.FitRamps(f.Materials, f.Prims)
 	if draft {
 		f.prepareDraft(docMirror, minB, maxB, maxK)
 	}
@@ -1144,7 +1172,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 	top := -1
 	contributes := mode.Contributes
 	paintK := minK
-	if mode == scenesculpt.BlendTexel {
+	if mode == scenesculpt.BlendTexel || mode == scenesculpt.BlendLight {
 		minK = 0
 	}
 	for kn := range n {

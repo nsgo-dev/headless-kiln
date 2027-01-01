@@ -144,6 +144,9 @@ type SculptMaterial struct {
 	ClearcoatRoughness *float64          `yaml:"clearcoatRoughness"` // optional 0..1
 	Sheen              *SculptSheen      `yaml:"sheen"`
 	Subsurface         *SculptSubsurface `yaml:"subsurface"`
+	// Gradient runs the material's colour, its light or both over everything that wears it, and Glow lights that from a lamp inside it, added to Emissive (sculpt_tube_ramp.go). Both are written in the sculpt's own coordinates, before any deform.
+	Gradient *SculptGradient `yaml:"gradient"`
+	Glow     *SculptGlow     `yaml:"glow"`
 }
 
 // SculptSheen is a material's sheen, the soft grazing-angle glow of cloth, felt and feathers: Color (sRGB #rrggbb, white when empty) times Strength (1 when nil), at Roughness (resource.DefaultSheenRoughness when nil).
@@ -211,10 +214,12 @@ type SculptPrimitive struct {
 	Edge    *float64 `yaml:"edge"`
 	// Snap moves the primitive to a set distance from the solid the primitives before it built: its pos, a capsule's a (b following by the same offset), or every point of a tube.
 	Snap *SculptSnap `yaml:"snap"`
-	// Gradient colours a tube along its length, and Bones binds it to a chain of bones along it, each [t, value] keys over the fraction of its length (sculpt_tube_ramp.go). Gather folds a tube's ribbon into a frill (sculpt_tube_gather.go).
-	Gradient SculptKeys        `yaml:"gradient"`
-	Bones    SculptKeys        `yaml:"bones"`
-	Gather   *SculptTubeGather `yaml:"gather"`
+	// Gradient runs the primitive's colour, its light or both along an axis, between two points or out from one, or colours a tube along its length with [t, color] keys, and Glow lights it from a lamp inside it, both in its own coordinates and over its material's (sculpt_tube_ramp.go).
+	Gradient *SculptGradient `yaml:"gradient"`
+	Glow     *SculptGlow     `yaml:"glow"`
+	// Bones binds a tube to a chain of bones along it, [t, bone] keys over the fraction of its length. Gather folds a tube's ribbon into a frill (sculpt_tube_gather.go).
+	Bones  SculptKeys        `yaml:"bones"`
+	Gather *SculptTubeGather `yaml:"gather"`
 	// MirrorBones are the bones a mirrored tube's reflection follows, one for each key of Bones, or each point with a bone, in order; without it the reflection follows their namesakes on the other side.
 	MirrorBones []string `yaml:"mirrorBones"`
 	// Outline, Thickness, Wrap and Aspect are a panel's: a thin sheet cut from a 2D outline, flat or wrapped about its Y axis (sculpt_panel.go).
@@ -267,6 +272,11 @@ type CompiledPrim struct {
 	Mat    int `json:"-" yaml:"-" xml:"-"`
 	Color  math3d.Vec4
 	Paints bool
+	// Tint is the colour that runs over the primitive in place of Color, Light the light in place of its material's emissive and Glow the lamp added to either, its own or its material's, nil for none.
+	Tint, Light *SculptRamp   `json:"-" yaml:"-" xml:"-"`
+	Glow        *CompiledGlow `json:"-" yaml:"-" xml:"-"`
+	// Sheer is whether it is a paint that says nothing of light, through which the light of what it covers shines, tinted by its colour.
+	Sheer bool `json:"-" yaml:"-" xml:"-"`
 	// Tints is whether it is a paint that names no material, so it colours the surface under it without covering its pattern.
 	Tints bool
 	// bone and mirrorBone index SculptField.bones, -1 for none: the bone the primitive's own surface follows, and the one its mirrored reflection follows.
@@ -456,6 +466,10 @@ type SculptSurface struct {
 	CurvRough float64
 	// Look is the surface and coats its maps carry, nil for a plain material.
 	Look *scenelook.Look `json:"-" yaml:"-" xml:"-"`
+	// Tint, Light and Glow are the material's gradient and lamp, nil for none, and Lit whether it says what light it gives off, be it none.
+	Tint, Light *SculptRamp   `json:"-" yaml:"-" xml:"-"`
+	Glow        *CompiledGlow `json:"-" yaml:"-" xml:"-"`
+	Lit         bool          `json:"-" yaml:"-" xml:"-"`
 }
 
 // sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
@@ -567,6 +581,22 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 		}
 		byName[name] = len(surfaces)
 		surface := SculptSurface{Name: name, Mat: mat, AoDarken: float64(matAODarken32), CurvRough: matCurvRough}
+		sub := func(key string) func(parts ...any) string {
+			return func(parts ...any) string { return SubPath(field(key), parts...) }
+		}
+		if m.Gradient != nil && len(m.Gradient.Keys) > 0 {
+			return nil, nil, SculptFieldErrFix(field("gradient"), "write gradient: {axis: y, stops: [[0, '#rrggbb'], [1, '#rrggbb']]}", "a list of [t, color] keys runs along a tube, not over a material")
+		}
+		if surface.Tint, surface.Light, err = CompileGradient(sub("gradient"), m.Gradient, false, [3]float64{}, nil); err != nil {
+			return nil, nil, err
+		}
+		if surface.Glow, err = CompileGlow(sub("glow"), m.Glow, false, nil); err != nil {
+			return nil, nil, err
+		}
+		if surface.Light != nil && strings.TrimSpace(m.Emissive) != "" {
+			return nil, nil, SculptFieldErrFix(field("emissive"), "drop emissive, or the emissive and strength of the gradient's stops", "the gradient says what light the material gives off")
+		}
+		surface.Lit = surface.Light != nil || surface.Glow != nil || strings.TrimSpace(m.Emissive) != ""
 		keys := surfaceKeys{m.Surface, m.SurfaceScale, m.SurfaceRelief, m.Variation, m.Coats}
 		if err := surface.wear(field, keys, doc.Seed, strings.TrimSpace(m.Color) != "", m.Roughness != nil, m.Metallic != nil, m.AODarken != nil); err != nil {
 			return nil, nil, err
@@ -704,11 +734,13 @@ const (
 	BlendGround
 	// BlendTexel is BlendColour with minK widening the paints' edges alone, for a texel as wide as minK: a wide band between two primitives would let the arm under a thin sleeve show through it.
 	BlendTexel
+	// BlendLight is BlendTexel without the paints light shines through (CompiledPrim.Sheer): what gives the light under them.
+	BlendLight
 )
 
 // Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
 func (mode BlendMode) Colour() bool {
-	return mode == BlendColour || mode == BlendGround || mode == BlendTexel
+	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLight
 }
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
@@ -720,6 +752,8 @@ func (mode BlendMode) Contributes(cp *CompiledPrim) bool {
 		return cp.Op != "paint"
 	case BlendGround:
 		return cp.Paints && !cp.Tints
+	case BlendLight:
+		return cp.Paints && !cp.Sheer
 	}
 	return cp.Paints
 }

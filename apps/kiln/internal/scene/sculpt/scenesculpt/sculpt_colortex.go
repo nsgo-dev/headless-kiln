@@ -17,6 +17,15 @@ type SculptColorTexture struct {
 	Sampling string `json:"sampling"`
 }
 
+// SculptLightMap reports the emissive texture baked from the light a sculpt with gradients or glows gives off.
+type SculptLightMap struct {
+	// Size is the texture's width and height in texels, and Coverage the fraction of them a triangle covers, before the charts are dilated.
+	Size     int     `json:"size"`
+	Coverage float64 `json:"coverage"`
+	// Peak is the brightest channel of the light anywhere, in linear light, which the texture is scaled by.
+	Peak float64 `json:"peak"`
+}
+
 // colorTextureDilation is how many texels BakeSculptColors grows every chart by, so bilinear and mipmapped sampling near a chart's edge never reaches the fill colour around it.
 const ColorTextureDilation = 4
 
@@ -97,6 +106,64 @@ func AtlasBary(px, py [3]float64, area float64, x, y int) ([3]float64, bool) {
 	w1 := ((px[2]-cx)*(py[0]-cy) - (py[2]-cy)*(px[0]-cx)) / area
 	w2 := 1 - w0 - w1
 	return [3]float64{w0, w1, w2}, w0 >= -eps && w1 >= -eps && w2 >= -eps
+}
+
+// CoverTouched gives the texels of RasterizeAtlas's owner that no triangle covers, but one reaches into, to that triangle, the first in order: sampling near an edge, or on a sliver longer than the dilation is wide, then reads the surface there rather than what was spread or filled around it.
+func CoverTouched(size int, meshes []render3d.Mesh, owner []int32, tris []AtlasTri) {
+	for id, t := range tris {
+		px, py, _ := AtlasTriUV(float64(size), &meshes[t.Mesh], t)
+		x0, x1 := max(int(math.Floor(min(px[0], px[1], px[2]))), 0), min(int(math.Floor(max(px[0], px[1], px[2]))), size-1)
+		y0, y1 := max(int(math.Floor(min(py[0], py[1], py[2]))), 0), min(int(math.Floor(max(py[0], py[1], py[2]))), size-1)
+		for y := y0; y <= y1; y++ {
+			for x := x0; x <= x1; x++ {
+				if owner[y*size+x] != AtlasUncovered {
+					continue
+				}
+				cx, cy := float64(x)+0.5, float64(y)+0.5
+				w := nearestBary(px, py, cx, cy)
+				if math.Max(math.Abs(w[0]*px[0]+w[1]*px[1]+w[2]*px[2]-cx), math.Abs(w[0]*py[0]+w[1]*py[1]+w[2]*py[2]-cy)) <= 0.5 {
+					owner[y*size+x] = int32(id)
+				}
+			}
+		}
+	}
+}
+
+// nearestBary is the barycentric coordinates of the point of the triangle (px, py)'s edges nearest (x, y).
+func nearestBary(px, py [3]float64, x, y float64) [3]float64 {
+	var best [3]float64
+	bd := math.Inf(1)
+	for k := range 3 {
+		n := (k + 1) % 3
+		dx, dy := px[n]-px[k], py[n]-py[k]
+		u := 0.0
+		if l2 := dx*dx + dy*dy; l2 > 0 {
+			u = ClampF64(((x-px[k])*dx+(y-py[k])*dy)/l2, 0, 1)
+		}
+		if d := Sq(px[k]+u*dx-x) + Sq(py[k]+u*dy-y); d < bd {
+			bd, best = d, [3]float64{}
+			best[k], best[n] = 1-u, u
+		}
+	}
+	return best
+}
+
+// AtlasPointBary is AtlasTexelBary of the point (dx, dy) texels from the texel's centre, held to the triangle that owns it, which may only touch the texel (CoverTouched).
+func AtlasPointBary(size int, meshes []render3d.Mesh, tris []AtlasTri, own int32, x, y int, dx, dy float64) ([3]float64, AtlasTri, bool) {
+	if own < 0 {
+		return AtlasTexelBary(size, meshes, tris, own, x, y)
+	}
+	t := tris[own]
+	px, py, area := AtlasTriUV(float64(size), &meshes[t.Mesh], t)
+	for k := range 3 {
+		px[k] -= dx
+		py[k] -= dy
+	}
+	bw, in := AtlasBary(px, py, area, x, y)
+	if !in {
+		bw = nearestBary(px, py, float64(x)+0.5, float64(y)+0.5)
+	}
+	return bw, t, true
 }
 
 // atlasTexelBary is the triangle a texel with owner entry own takes its colour from and the barycentric coordinates there: of the texel's centre for a covering triangle, of the centroid for one that covered no texel centre. It reports false for an uncovered texel.

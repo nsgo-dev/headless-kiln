@@ -439,6 +439,9 @@ func TestSkillExamplesBuild(t *testing.T) {
 	runSkill(t, "clip", "quadruped", "-gait", "walk", "tortoise.glb", "-o", "tortoise.glb")
 	runSkill(t, "clip", "layer", "drake.glb", "-clip", "gallop", "-overlay", "flap", "-mask", "LeftWingUpper,RightWingUpper", "-name", "takeoff", "-repeat", "0", "-o", "drake.glb")
 
+	built["recipes/creature/lantern.tween.yaml"] = true
+	runSkill(t, "clip", "tween", "lantern.glb", "-spec", writeSkillFile(t, "recipes/creature/lantern.tween.yaml"), "-o", "lantern.glb")
+
 	// limbs.py adds the octopus' joints and writes its clip.
 	built["recipes/creature/limbs.py"] = true
 	if python, err := exec.LookPath("python3"); err == nil && runtime.GOOS != "windows" {

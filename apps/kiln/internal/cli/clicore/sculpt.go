@@ -55,6 +55,8 @@ type SculptResult struct {
 	AOMap *scenesculpt.SculptAOMap `json:"aoMap,omitempty"`
 	// ORMMap reports the packed occlusion/roughness/metallic map baked with -orm-map.
 	ORMMap *scenesculpt.SculptORMMap `json:"ormMap,omitempty"`
+	// EmissiveMap reports the emissive map that carries the light of a sculpt with gradients or glows.
+	EmissiveMap *scenesculpt.SculptLightMap `json:"emissiveMap,omitempty"`
 	// BakedTexels counts the texels of those maps by the device that baked them, with -device gpu or auto.
 	BakedTexels *scenesculpt.SculptBakeTexels `json:"bakedTexels,omitempty"`
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.

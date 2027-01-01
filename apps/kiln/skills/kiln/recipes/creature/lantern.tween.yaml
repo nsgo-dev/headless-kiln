@@ -1,0 +1,17 @@
+# kiln clip tween lantern.glb -spec lantern.tween.yaml -o lantern.glb: sways on planted feet, the tassel a beat behind.
+name: idle
+keys:
+- t: 0
+  ease: sine-in-out
+  bones: {Shade: {rotation: [0,0,0]}, Tassel: {rotation: [0,0,7]}, ArmUpper.L: {rotation: [0,0,-4]}, ArmUpper.R: {rotation: [0,0,-4]}, ArmLower.L: {rotation: [0,0,0]}, ArmLower.R: {rotation: [0,0,0]}}
+- t: 1
+  ease: sine-in-out
+  bones: {Shade: {rotation: [2,6,-5], scale: [1.02,.98,1.02]}, Tassel: {rotation: [-4,0,0]}, ArmUpper.L: {rotation: [0,0,12]}, ArmUpper.R: {rotation: [0,0,6]}, ArmLower.L: {rotation: [-14,0,8]}, ArmLower.R: {rotation: [-4,0,0]}}
+- t: 2
+  ease: sine-in-out
+  bones: {Shade: {rotation: [0,0,0]}, Tassel: {rotation: [0,0,-7]}, ArmUpper.L: {rotation: [0,0,4]}, ArmUpper.R: {rotation: [0,0,4]}, ArmLower.L: {rotation: [0,0,0]}, ArmLower.R: {rotation: [0,0,0]}}
+- t: 3
+  ease: sine-in-out
+  bones: {Shade: {rotation: [2,-6,5], scale: [1.02,.98,1.02]}, Tassel: {rotation: [-4,0,0]}, ArmUpper.L: {rotation: [0,0,-6]}, ArmUpper.R: {rotation: [0,0,-12]}, ArmLower.L: {rotation: [-4,0,0]}, ArmLower.R: {rotation: [-14,0,-8]}}
+- t: 4
+  bones: {Shade: {rotation: [0,0,0]}, Tassel: {rotation: [0,0,7]}, ArmUpper.L: {rotation: [0,0,-4]}, ArmUpper.R: {rotation: [0,0,-4]}, ArmLower.L: {rotation: [0,0,0]}, ArmLower.R: {rotation: [0,0,0]}}
