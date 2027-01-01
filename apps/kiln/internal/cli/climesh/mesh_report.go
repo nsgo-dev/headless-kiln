@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
@@ -234,7 +235,11 @@ func DecimationMissed(file, what string, triangles, target int, freeSeams bool, 
 
 // newLODMeasure captures b, the base model of baseTris triangles the levels decimate, and with reportPath renders its row of the sheet.
 func NewLODMeasure(b *scenemodel.Built, file string, targets []LodTarget, reportPath string, baseTris int, freeSeams bool, maxError float64) (*LodMeasure, error) {
-	m := &LodMeasure{file: file, freeSeams: freeSeams, baseTris: baseTris, maxError: maxError, src: scenemesh.CaptureSurface(b), targets: targets, path: reportPath}
+	// The distances are the surface's: fur loses shells on its way down, not shape.
+	dress := furcoat.Undress(b)
+	src := scenemesh.CaptureSurface(b)
+	dress()
+	m := &LodMeasure{file: file, freeSeams: freeSeams, baseTris: baseTris, maxError: maxError, src: src, targets: targets, path: reportPath}
 	if reportPath == "" {
 		return m, nil
 	}
@@ -269,7 +274,9 @@ func (m *LodMeasure) Level(b *scenemodel.Built, lv *clicore.LodLevelResult) erro
 		if lv.Shells != nil {
 			m.src.Seen = lv.Shells.Seen
 		}
+		dress := furcoat.Undress(b)
 		dev := roundDeviation(m.src.Deviation(b, math3d.Mat4Identity()))
+		dress()
 		lv.Deviation = &dev
 	}
 	if m.report == nil {

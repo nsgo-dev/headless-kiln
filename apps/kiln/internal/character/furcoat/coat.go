@@ -1,0 +1,312 @@
+// Package furcoat grows shell fur on a built model as one more part of the mesh it covers: the shells share one material and one strand pattern, take the colours, skin weights and morph targets of the surface under them, and so walk with it in one extra draw call. kiln fur and the fur key of a sculpt file use it.
+package furcoat
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// Limits and defaults of the options.
+const (
+	MinShells     = 4
+	MaxShells     = 64
+	DefaultShells = 14
+	// DefaultTriangles is the budget of a whole coat, shared by its shells.
+	DefaultTriangles = 60000
+	DefaultClump     = 0.5
+	DefaultVariation = 0.25
+	MaxComb          = 2
+	// minSkin is the fewest triangles a shell is simplified to.
+	minSkin = 200
+)
+
+// Options say what the fur is like. Lengths are in world metres.
+type Options struct {
+	// Length is how long the fur is where nothing shortens it.
+	Length float64
+	// Density is the strands per square centimetre; 0 suits Length.
+	Density float64
+	// Clump, from 0 to 1, gathers the strands into tufts with gaps between their tips: 0 is a short even plush, 1 shaggy.
+	Clump float64
+	// Variation, from 0 to 1, is the largest share by which a strand is randomly shortened.
+	Variation float64
+	// Comb is the world direction the fur is laid in; its length, up to MaxComb, is how far the tips lean as a share of Length. Only its part along the surface counts.
+	Comb [3]float64
+	// Shells is the number of layers, 0 to let Triangles choose it.
+	Shells int
+	// Triangles is the budget of the coat; 0 means DefaultTriangles.
+	Triangles int
+	// Seed seeds the strands.
+	Seed int64
+}
+
+// Validate reports the first option out of range.
+func (o Options) Validate() error {
+	finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+	switch {
+	case !finite(o.Length) || o.Length <= 0:
+		return fmt.Errorf("length must be above 0 metres, got %v", o.Length)
+	case !finite(o.Density) || o.Density < 0:
+		return fmt.Errorf("density must be above 0 strands per cm², got %v", o.Density)
+	case !finite(o.Clump) || o.Clump < 0 || o.Clump > 1:
+		return fmt.Errorf("clump must be from 0 to 1, got %v", o.Clump)
+	case !finite(o.Variation) || o.Variation < 0 || o.Variation > 1:
+		return fmt.Errorf("length variation must be from 0 to 1, got %v", o.Variation)
+	case !finite(scenecore3.Dot3(o.Comb, o.Comb)) || norm(o.Comb) > MaxComb:
+		return fmt.Errorf("comb must be a direction no longer than %d, got %v", MaxComb, o.Comb)
+	case o.Shells != 0 && (o.Shells < MinShells || o.Shells > MaxShells):
+		return fmt.Errorf("shells must be from %d to %d, got %d", MinShells, MaxShells, o.Shells)
+	case o.Triangles < 0:
+		return fmt.Errorf("the triangle budget must be 0 or more, got %d", o.Triangles)
+	}
+	return nil
+}
+
+// cell is the distance in metres between strands.
+func (o Options) cell() float64 {
+	if o.Density > 0 {
+		return 0.01 / math.Sqrt(o.Density)
+	}
+	return min(max(0.1*o.Length, 0.0005), 0.005)
+}
+
+// Stats summarises a coat.
+type Stats struct {
+	Shells    int `json:"shells"`
+	Triangles int `json:"triangles"`
+	Vertices  int `json:"vertices"`
+	// SkinTriangles is how many triangles each shell has, and SourceTriangles how many the surface it grows on has.
+	SkinTriangles   int `json:"skinTriangles"`
+	SourceTriangles int `json:"sourceTriangles"`
+	// Area is the furry area in square metres, and MeanLength the fur's mean length over it, after thin parts, edges and clothes have shortened it.
+	Area       float64 `json:"area"`
+	MeanLength float64 `json:"meanLength"`
+	Density    float64 `json:"density"`
+}
+
+// ErrBare is returned for a drawable with no triangle to grow fur on.
+var ErrBare = errors.New("nothing of the model takes fur")
+
+// Cover is the fur at one vertex. Share is how much of Options.Length it has, 0 for bare skin; below 0 the vertex belongs to another coat, which this one may meet but does not grow on. Root and Tip, in linear RGB, replace the surface's own colour; nil keeps it.
+//
+// Bare is how much of the vertex, up to 1, is bare skin it blends into, whose colour the fur does not take.
+type Cover struct {
+	Share     float64
+	Bare      float64
+	Root, Tip *[3]float64
+}
+
+// Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
+//
+// The fur is shorter than asked for on thin parts such as ears and muzzles, fades out towards bare skin, eyes and whatever else lies on or near the surface, and stays above the lowest point of the model.
+func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cover, o Options) (Stats, error) {
+	if err := o.Validate(); err != nil {
+		return Stats{}, err
+	}
+	s, err := gather(b, d, cover)
+	if err != nil {
+		return Stats{}, err
+	}
+	budget := o.Triangles
+	if budget == 0 {
+		budget = DefaultTriangles
+	}
+	shells, each := split(o.Shells, budget, len(s.tris))
+	c, err := s.skin(each)
+	if err != nil {
+		return Stats{}, err
+	}
+	s.lengths(c, o.Length)
+	c.untangle(o)
+	c.dropBare()
+	if len(c.idx) == 0 {
+		return Stats{}, ErrBare
+	}
+	c.unfold()
+	st := Stats{Shells: shells, SkinTriangles: len(c.idx) / 3, SourceTriangles: len(s.tris), Density: 1e-4 / (o.cell() * o.cell())}
+	for t := 0; t < len(c.idx); t += 3 {
+		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
+		a := norm(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))) / 2
+		st.Area += a
+		st.MeanLength += a * (c.len[i] + c.len[j] + c.len[k]) / 3
+	}
+	st.MeanLength /= max(st.Area, 1e-12)
+	part, targets := c.part(s, shells, o)
+	st.Vertices, st.Triangles = len(part.Mesh.Positions), len(part.Mesh.Indices)/3
+	weights := d.MorphWeights()
+	d.Parts = append(d.Parts, part)
+	if len(targets) > 0 {
+		if err := d.SetMorphTargets(len(d.Parts)-1, targets); err != nil {
+			return Stats{}, err
+		}
+		if err := d.SetMorphWeights(weights); err != nil {
+			return Stats{}, err
+		}
+	}
+	return st, nil
+}
+
+// split shares budget among the shells: as many as asked for, or DefaultShells and more where the surface is so coarse that the budget has room for them.
+func split(asked, budget, source int) (shells, each int) {
+	shells = asked
+	if shells == 0 {
+		shells = min(max(budget/max(source, 1), DefaultShells), 20)
+		if budget < DefaultShells*minSkin {
+			shells = max(budget/minSkin, MinShells)
+		}
+	}
+	return shells, min(max(budget/shells, minSkin), source)
+}
+
+// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material.
+func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scenemodel.MorphTarget) {
+	n := len(c.pos)
+	m := render3d.Mesh{}
+	var colors []math3d.Vec4
+	var skin *scenemodel.PartSkin
+	if c.joints != nil {
+		skin = &scenemodel.PartSkin{}
+	}
+	tile := patternCells * o.cell()
+	lie := make([][3]float64, n)
+	for i := range n {
+		lie[i] = c.lie(i, o)
+	}
+	for k := 1; k <= shells; k++ {
+		h := float64(k) / float64(shells)
+		reach := (float64(k) - 0.5) / float64(shells)
+		for i := range n {
+			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
+			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0] / tile), Y: float32(c.uv[i][1] / tile)})
+			col := shade(c.root[i], c.tip[i], reach)
+			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*reach))})
+		}
+		if skin != nil {
+			skin.Joints = append(skin.Joints, c.joints...)
+			skin.Weights = append(skin.Weights, c.weights...)
+		}
+		for _, i := range c.idx {
+			m.Indices = append(m.Indices, uint32((k-1)*n)+i)
+		}
+	}
+	var targets []scenemodel.MorphTarget
+	for t, name := range s.morphs {
+		mt := scenemodel.MorphTarget{Name: name}
+		for range shells {
+			mt.Positions = append(mt.Positions, c.morphPos[t]...)
+			if c.morphNrm[t] != nil {
+				mt.Normals = append(mt.Normals, c.morphNrm[t]...)
+			}
+		}
+		targets = append(targets, mt)
+	}
+	mean := [3]float64{}
+	for i := range n {
+		mean = add(mean, scale(c.tip[i], 1/float64(n)))
+	}
+	mat := scenemodel.Material{
+		Name:        PartName,
+		BaseColor:   math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
+		Roughness:   0.9,
+		AlphaMode:   render3d.AlphaMask,
+		AlphaCutoff: patternCutoff,
+		// The pattern's alpha is a height, so its mips average to shorter, denser fur instead of thinning it to nothing as a mask's would.
+		BaseColorTexture: &scenemodel.Texture{Name: PartName, Image: pattern(o), Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true},
+		Sheen:            render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
+	}
+	id := uint32(0)
+	for _, d := range s.b.Drawables {
+		for pi := range d.Parts {
+			id = max(id, d.Parts[pi].MeshID+1, d.Parts[pi].MaterialID+1)
+		}
+	}
+	return scenemodel.Part{Mesh: m, MeshID: id, VertexColors: colors, Material: mat, MaterialID: id, Skin: skin}, targets
+}
+
+// shade is the colour at height h of fur that runs from root to tip, linear colours: deeper at the roots, where coloured fur also grows more saturated while white fur stays white.
+func shade(root, tip [3]float64, h float64) [3]float64 {
+	t := h * h * (3 - 2*h)
+	pale := min(root[0], root[1], root[2], 1)
+	floor := 0.6 + 0.2*max(pale, 0)
+	dark := floor + (1-floor)*math.Pow(h, 0.9)
+	var out [3]float64
+	for k := range 3 {
+		v := root[k] + (tip[k]-root[k])*t
+		out[k] = math.Pow(max(v, 0), 1+0.12*(1-h)) * dark
+	}
+	return out
+}
+
+// lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.
+func (c *coarse) lie(i int, o Options) [3]float64 {
+	n := c.nrm[i]
+	v := o.Comb
+	size := 3 * o.Length
+	p := scale(c.pos[i], 1/size)
+	v = add(v, scale([3]float64{noise(p, o.Seed, 1), noise(p, o.Seed, 2), noise(p, o.Seed, 3)}, 0.6*(0.4+0.6*o.Clump)))
+	return sub(v, scale(n, scenecore3.Dot3(v, n)))
+}
+
+// noise is smooth value noise from -1 to 1 over the unit lattice.
+func noise(p [3]float64, seed int64, channel uint64) float64 {
+	var base [3]int64
+	var f [3]float64
+	for k := range 3 {
+		fl := math.Floor(p[k])
+		base[k], f[k] = int64(fl), p[k]-fl
+		f[k] = f[k] * f[k] * (3 - 2*f[k])
+	}
+	sum := 0.0
+	for c := range 8 {
+		w := 1.0
+		h := uint64(seed)*0x9e3779b97f4a7c15 + channel*0xd6e8feb86659fd93
+		for k := range 3 {
+			b := int64(c>>k) & 1
+			if b == 1 {
+				w *= f[k]
+			} else {
+				w *= 1 - f[k]
+			}
+			h = mix(h ^ uint64(base[k]+b)*0xbf58476d1ce4e5b9)
+		}
+		sum += w * (2*unitFloat(h) - 1)
+	}
+	return sum
+}
+
+// mix is splitmix64's finalizer.
+func mix(z uint64) uint64 {
+	z += 0x9e3779b97f4a7c15
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+	return z ^ (z >> 31)
+}
+
+func unitFloat(h uint64) float64 { return float64(h>>11) / (1 << 53) }
+
+func add(a, b [3]float64) [3]float64 { return scenecore3.Vec3Add(a, b) }
+func sub(a, b [3]float64) [3]float64 { return scenecore3.Sub3(a, b) }
+func scale(a [3]float64, s float64) [3]float64 {
+	return [3]float64{a[0] * s, a[1] * s, a[2] * s}
+}
+func cross(a, b [3]float64) [3]float64 {
+	return [3]float64{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+}
+func norm(a [3]float64) float64 { return math.Sqrt(scenecore3.Dot3(a, a)) }
+func unit(a [3]float64) [3]float64 {
+	if l := norm(a); l > 1e-20 {
+		return scale(a, 1/l)
+	}
+	return [3]float64{0, 1, 0}
+}
+func vec3(v [3]float64) math3d.Vec3 {
+	return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+func array(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }

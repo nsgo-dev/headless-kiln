@@ -1,0 +1,362 @@
+package furcoat
+
+import (
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// srcTri is one triangle fur grows on: its part and its corners' vertices there.
+type srcTri struct {
+	part int
+	v    [3]int32
+}
+
+// source is the surface a coat grows on, in world space at the model's rest pose, and the rest of the model round it.
+type source struct {
+	b *scenemodel.Built
+	d *scenemodel.Drawable
+	// tris are the furry triangles, and world and furry their places and a query over them.
+	tris  []srcTri
+	world [][3][3]float64
+	furry *scenecore7.SurfaceBVH
+	// all holds the furry triangles and the bare ones of the same mesh, which give a part its thickness, and bare everything fur keeps clear of.
+	all, bare *scenecore7.SurfaceBVH
+	// normals, covers and weld are per part and vertex: the smooth normals, the fur asked for and a number shared by the vertices at one place.
+	normals [][][3]float64
+	covers  [][]Cover
+	weld    [][]uint32
+	places  [][3]float64
+	floor   float64
+	morphs  []string
+	targets [][]scenemodel.MorphTarget
+	colors  []*texsample.Sampler
+	jm      []math3d.Mat4
+}
+
+func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cover) (*source, error) {
+	s := &source{b: b, d: d, floor: math.Inf(1), morphs: d.MorphTargetNames()}
+	n := len(d.Parts)
+	s.normals, s.covers, s.weld = make([][][3]float64, n), make([][]Cover, n), make([][]uint32, n)
+	s.targets, s.colors = make([][]scenemodel.MorphTarget, n), make([]*texsample.Sampler, n)
+	index := map[[3]int64]uint32{}
+	var all, bare [][3][3]float64
+	var sums [][3]float64
+	for _, o := range b.Drawables {
+		if o == nil || o.Node == nil || !scenecore4.NodeChainVisible(o.Node) {
+			continue
+		}
+		var jm []math3d.Mat4
+		for pi := range o.Parts {
+			p := &o.Parts[pi]
+			if Shells(p) > 0 {
+				continue
+			}
+			world := scenecore6.PartWorldPositions(o, pi, &jm)
+			at := make([][3]float64, len(world))
+			for v, w := range world {
+				at[v] = array(w)
+				s.floor = min(s.floor, at[v][1])
+			}
+			if o == d {
+				s.covers[pi], s.weld[pi], s.normals[pi] = make([]Cover, len(at)), make([]uint32, len(at)), make([][3]float64, len(at))
+				for v, q := range at {
+					s.covers[pi][v] = cover(pi, v)
+					key := [3]int64{int64(math.Round(q[0] * 1e5)), int64(math.Round(q[1] * 1e5)), int64(math.Round(q[2] * 1e5))}
+					id, ok := index[key]
+					if !ok {
+						id = uint32(len(s.places))
+						index[key] = id
+						s.places, sums = append(s.places, q), append(sums, [3]float64{})
+					}
+					s.weld[pi][v] = id
+				}
+				s.targets[pi] = d.MorphTargets(pi)
+				smp, err := texsample.New(p.Material.BaseColorTexture)
+				if err != nil {
+					return nil, err
+				}
+				s.colors[pi] = smp
+			}
+			each(p.Mesh.Indices, len(at), func(i, j, k int32) {
+				tri := [3][3]float64{at[i], at[j], at[k]}
+				if o != d {
+					bare = append(bare, tri)
+					return
+				}
+				all = append(all, tri)
+				w, c := s.weld[pi], s.covers[pi]
+				a := cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
+				for _, v := range [3]int32{i, j, k} {
+					sums[w[v]] = add(sums[w[v]], a)
+				}
+				if c[i].Share <= 0 && c[j].Share <= 0 && c[k].Share <= 0 {
+					if c[i].Share == 0 || c[j].Share == 0 || c[k].Share == 0 {
+						bare = append(bare, tri)
+					}
+					return
+				}
+				s.tris, s.world = append(s.tris, srcTri{pi, [3]int32{i, j, k}}), append(s.world, tri)
+			})
+		}
+	}
+	if len(s.tris) == 0 {
+		return nil, ErrBare
+	}
+	for pi := range s.weld {
+		for v, id := range s.weld[pi] {
+			s.normals[pi][v] = unit(sums[id])
+		}
+	}
+	if d.Skin != nil && len(d.Skin.Joints) > 0 {
+		s.jm = d.Skin.JointMatrices(nil, nil)
+	}
+	s.furry, s.all, s.bare = scenecore8.NewSurfaceBVH(s.world), scenecore8.NewSurfaceBVH(all), scenecore8.NewSurfaceBVH(bare)
+	return s, nil
+}
+
+// each calls fn with every triangle of idx, or of n vertices in order without indices.
+func each(idx []uint32, n int, fn func(i, j, k int32)) {
+	if len(idx) == 0 {
+		for t := 0; t+2 < n; t += 3 {
+			fn(int32(t), int32(t+1), int32(t+2))
+		}
+		return
+	}
+	for t := 0; t+2 < len(idx); t += 3 {
+		if int(idx[t]) < n && int(idx[t+1]) < n && int(idx[t+2]) < n {
+			fn(int32(idx[t]), int32(idx[t+1]), int32(idx[t+2]))
+		}
+	}
+}
+
+// linear is the linear part of a matrix, column by column.
+type linear [3][3]float64
+
+func (l linear) vector(v [3]float64) [3]float64 {
+	return add(add(scale(l[0], v[0]), scale(l[1], v[1])), scale(l[2], v[2]))
+}
+
+// coarse is the mesh the shells are copies of, per vertex: its place in the world and in the mesh's own space, the way from one to the other, the smooth normal, the fur's length there, how much of it is bare, how far the real surface stands out over the coarse one, its colours at the root and the tip, its skin weights and its morph targets.
+type coarse struct {
+	pos, local [][3]float64
+	toLocal    []linear
+	nrm        [][3]float64
+	root, tip  [][3]float64
+	len, lift  []float64
+	bare       []float64
+	uv         [][2]float64
+	joints     [][4]uint16
+	weights    []math3d.Vec4
+	morphPos   [][]math3d.Vec3
+	morphNrm   [][]math3d.Vec3
+	idx        []uint32
+}
+
+// skin is the furry surface welded and simplified to about tris triangles, each vertex taking what it needs from the nearest place of the surface itself, so no sliver of the simplification stretches it.
+func (s *source) skin(tris int) (*coarse, error) {
+	m := render3d.Mesh{}
+	remap := make([]int32, len(s.places))
+	for i := range remap {
+		remap[i] = -1
+	}
+	for _, t := range s.tris {
+		var ids [3]uint32
+		for k, v := range t.v {
+			w := s.weld[t.part][v]
+			if remap[w] < 0 {
+				remap[w] = int32(len(m.Positions))
+				m.Positions = append(m.Positions, vec3(s.places[w]))
+			}
+			ids[k] = uint32(remap[w])
+		}
+		if ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2] {
+			m.Indices = append(m.Indices, ids[:]...)
+		}
+	}
+	if len(m.Indices)/3 > tris {
+		var err error
+		if m, err = render3d.SimplifyMesh(m, render3d.SimplifyOptions{TargetTriangles: tris}); err != nil {
+			return nil, err
+		}
+		s.even(&m)
+		s.points(&m)
+	}
+	n := len(m.Positions)
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
+	skinned := false
+	for pi := range s.d.Parts {
+		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
+	}
+	if skinned {
+		c.joints, c.weights = make([][4]uint16, n), make([]math3d.Vec4, n)
+	}
+	for range s.morphs {
+		c.morphPos, c.morphNrm = append(c.morphPos, make([]math3d.Vec3, n)), append(c.morphNrm, nil)
+	}
+	node := s.d.Node.WorldMatrix()
+	for i, p := range m.Positions {
+		c.pos[i] = array(p)
+		tri, bc, _ := s.nearest(c.pos[i])
+		t := s.tris[tri]
+		part := &s.d.Parts[t.part]
+		world := node
+		if scenecore5.SkinnedPart(s.d, t.part) {
+			c.joints[i], c.weights[i] = blendSkin(part.Skin, t.v, bc)
+			world = scenecore2.BlendRestMatrix(c.joints[i], c.weights[i], s.jm)
+		} else if skinned {
+			// A rigid part of a skinned mesh has no joint of its own, and the coat's part has room for no vertex without one.
+			c.weights[i].X = 1
+			world = s.jm[0]
+		}
+		inv, ok := world.Inverse()
+		if !ok {
+			inv = math3d.Mat4Identity()
+		}
+		c.local[i] = array(inv.TransformPoint(p))
+		for k := range 3 {
+			c.toLocal[i][k] = [3]float64{float64(inv[4*k]), float64(inv[4*k+1]), float64(inv[4*k+2])}
+		}
+		for k, v := range t.v {
+			c.nrm[i] = add(c.nrm[i], scale(s.normals[t.part][v], bc[k]))
+			cv := &s.covers[t.part][v]
+			c.len[i] += bc[k] * min(max(cv.Share, 0), 1)
+			if cv.Share == 0 {
+				c.bare[i] += bc[k]
+			} else {
+				c.bare[i] += bc[k] * cv.Bare
+			}
+		}
+		c.nrm[i] = unit(c.nrm[i])
+		own := s.color(t, bc)
+		for k, v := range t.v {
+			cv := &s.covers[t.part][v]
+			root, tip := own, own
+			if cv.Root != nil {
+				root = *cv.Root
+			}
+			if cv.Tip != nil {
+				tip = *cv.Tip
+			}
+			c.root[i], c.tip[i] = add(c.root[i], scale(root, bc[k])), add(c.tip[i], scale(tip, bc[k]))
+		}
+		for mi := range s.morphs {
+			if mi >= len(s.targets[t.part]) {
+				continue
+			}
+			mt := &s.targets[t.part][mi]
+			c.morphPos[mi][i] = blend(mt.Positions, t.v, bc)
+			if len(mt.Normals) > 0 {
+				if c.morphNrm[mi] == nil {
+					c.morphNrm[mi] = make([]math3d.Vec3, n)
+				}
+				c.morphNrm[mi][i] = blend(mt.Normals, t.v, bc)
+			}
+		}
+	}
+	return c, nil
+}
+
+// nearest is the furry triangle nearest p, with the barycentric coordinates and the place there.
+func (s *source) nearest(p [3]float64) (int32, [3]float64, [3]float64) {
+	ti, _ := s.furry.Closest(p, nil)
+	t := &s.world[ti]
+	q, u, v := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
+	return ti, [3]float64{1 - u - v, u, v}, q
+}
+
+// color is the linear base colour of the surface at a place of triangle t.
+func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
+	p := &s.d.Parts[t.part]
+	col := [4]float64{float64(p.Material.BaseColor.X), float64(p.Material.BaseColor.Y), float64(p.Material.BaseColor.Z), 1}
+	vc := p.VertexColors
+	if len(vc) != len(p.Mesh.Positions) {
+		vc = p.Mesh.LinearColors
+	}
+	if len(vc) == len(p.Mesh.Positions) {
+		var c [3]float64
+		for k, v := range t.v {
+			c = add(c, scale([3]float64{float64(vc[v].X), float64(vc[v].Y), float64(vc[v].Z)}, bc[k]))
+		}
+		for k := range 3 {
+			col[k] *= c[k]
+		}
+	}
+	if smp := s.colors[t.part]; smp != nil && len(p.Mesh.UVs) == len(p.Mesh.Positions) {
+		var u, v float64
+		for k, i := range t.v {
+			u += bc[k] * float64(p.Mesh.UVs[i].X)
+			v += bc[k] * float64(p.Mesh.UVs[i].Y)
+		}
+		tex := smp.Sample(u, v, true)
+		for k := range 3 {
+			col[k] *= tex[k]
+		}
+	}
+	return [3]float64{col[0], col[1], col[2]}
+}
+
+func blend(vs []math3d.Vec3, v [3]int32, bc [3]float64) math3d.Vec3 {
+	var out [3]float64
+	for k, i := range v {
+		if int(i) < len(vs) {
+			out = add(out, scale(array(vs[i]), bc[k]))
+		}
+	}
+	return vec3(out)
+}
+
+// blendSkin is the four strongest joints of a place between three vertices, their weights summing to 1.
+func blendSkin(ps *scenemodel.PartSkin, v [3]int32, bc [3]float64) ([4]uint16, math3d.Vec4) {
+	type influence struct {
+		joint  uint16
+		weight float64
+	}
+	var all []influence
+	for k, i := range v {
+		w := ps.Weights[i]
+		for e, x := range [4]float32{w.X, w.Y, w.Z, w.W} {
+			if x <= 0 || bc[k] <= 0 {
+				continue
+			}
+			j := ps.Joints[i][e]
+			if at := slices.IndexFunc(all, func(a influence) bool { return a.joint == j }); at >= 0 {
+				all[at].weight += bc[k] * float64(x)
+			} else {
+				all = append(all, influence{j, bc[k] * float64(x)})
+			}
+		}
+	}
+	slices.SortStableFunc(all, func(a, b influence) int {
+		switch {
+		case a.weight > b.weight:
+			return -1
+		case a.weight < b.weight:
+			return 1
+		}
+		return int(a.joint) - int(b.joint)
+	})
+	all = all[:min(len(all), 4)]
+	sum := 0.0
+	for _, a := range all {
+		sum += a.weight
+	}
+	var js [4]uint16
+	var ws [4]float32
+	for k, a := range all {
+		js[k], ws[k] = a.joint, float32(a.weight/sum)
+	}
+	return js, math3d.Vec4{X: ws[0], Y: ws[1], Z: ws[2], W: ws[3]}
+}
+
+func dot(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }

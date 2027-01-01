@@ -155,6 +155,7 @@ type SculptReport struct {
 	Triangles        int
 	Vertices         int
 	UVCharts         int
+	Fur              []SculptFurInfo
 	// Device is where the field was meshed.
 	Device rendercore.DeviceInfo
 }
@@ -676,6 +677,12 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Triangles = rep.AfterTriangles
 	doc.Vertices = rep.AfterVertices
 	doc.UVCharts = rep.UVCharts
+	// The fur comes last: the counts and the owners above are the surface's own.
+	var fds []diag.Diagnostic
+	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name); err != nil {
+		return nil, err
+	}
+	doc.Diagnostics = append(doc.Diagnostics, fds...)
 	return b, nil
 }
 

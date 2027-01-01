@@ -8025,7 +8025,7 @@ kiln gen mesh haircard [flags]
 | `-kink-freq turns` |  | kink curl turns along a child (0 uses 2, -kink) |
 | `-length metres` |  | strand length in metres for -mode cards (0 uses style default) |
 | `-length-random fraction` |  | random child shortening fraction in \[0, 1\] (-children) |
-| `-mode mode` | `cards` | generation mode: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask) |
+| `-mode mode` | `cards` | generation mode: cards (the fur shells -mode fur-shells made are kiln fur -format layers -hair-mask) |
 | `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
 | `-roughness metres` |  | seeded per-child waviness at the tip in metres (-children) |
 | `-seed seed` | `42` | deterministic RNG seed (-mode cards) |

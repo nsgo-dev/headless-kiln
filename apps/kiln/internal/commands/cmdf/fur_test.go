@@ -96,7 +96,7 @@ func TestFurShellsGLB(t *testing.T) {
 	ball := filepath.Join(dir, "ball.glb")
 	furBall(t, ball)
 	out := filepath.Join(dir, "ball-fur.glb")
-	code, doc, stderr := runFur(t, ball, "-o", out, "-shells", "8", "-tex-size", "64", "-comb", "0,0,1", "-gravity", "0.3", "-seed", "7")
+	code, doc, stderr := runFur(t, ball, "-format", "layers", "-o", out, "-shells", "8", "-tex-size", "64", "-comb", "0,0,1", "-gravity", "0.3", "-seed", "7")
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("exit %d %+v\n%s", code, doc, stderr)
 	}
@@ -125,7 +125,7 @@ func TestFurShellsGLB(t *testing.T) {
 
 	// The same seed writes the same bytes.
 	again := filepath.Join(dir, "again.glb")
-	if code, _, stderr := runFur(t, ball, "-o", again, "-shells", "8", "-tex-size", "64", "-comb", "0,0,1", "-gravity", "0.3", "-seed", "7"); code != ExitOK {
+	if code, _, stderr := runFur(t, ball, "-format", "layers", "-o", again, "-shells", "8", "-tex-size", "64", "-comb", "0,0,1", "-gravity", "0.3", "-seed", "7"); code != ExitOK {
 		t.Fatalf("exit %d\n%s", code, stderr)
 	}
 	data2, err := os.ReadFile(again)
@@ -137,7 +137,7 @@ func TestFurShellsGLB(t *testing.T) {
 	}
 
 	// A tight budget warns.
-	code, doc, _ = runFur(t, ball, "-o", again, "-shells", "8", "-tex-size", "64", "-budget", "100")
+	code, doc, _ = runFur(t, ball, "-format", "layers", "-o", again, "-shells", "8", "-tex-size", "64", "-budget", "100")
 	if code != ExitOK || !hasCode(doc.Diagnostics, diag.CodeFurOverBudget) {
 		t.Fatalf("a 100 triangle budget: exit %d %+v", code, doc.Diagnostics)
 	}
@@ -266,7 +266,7 @@ func TestFurHairMask(t *testing.T) {
 		out  string
 		args []string
 	}{{plain, nil}, {masked, []string{"-hair-mask"}}} {
-		if code, doc, stderr := runFur(t, append([]string{ball, "-o", run.out, "-shells", "4", "-tex-size", "64"}, run.args...)...); code != ExitOK || !doc.OK {
+		if code, doc, stderr := runFur(t, append([]string{ball, "-format", "layers", "-o", run.out, "-shells", "4", "-tex-size", "64"}, run.args...)...); code != ExitOK || !doc.OK {
 			t.Fatalf("fur %v: exit %d %+v\n%s", run.args, code, doc, stderr)
 		}
 	}
@@ -321,7 +321,7 @@ func TestFurHairMask(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"1", "64"} {
-		if code, doc, stderr := runFur(t, ball, "-o", filepath.Join(dir, "n.glb"), "-shells", n, "-tex-size", "64", "-hair-mask"); code != ExitOK || doc.Shells != len(doc.Coverage) {
+		if code, doc, stderr := runFur(t, ball, "-format", "layers", "-o", filepath.Join(dir, "n.glb"), "-shells", n, "-tex-size", "64", "-hair-mask"); code != ExitOK || doc.Shells != len(doc.Coverage) {
 			t.Fatalf("-shells %s: exit %d %+v\n%s", n, code, doc, stderr)
 		}
 	}
@@ -332,20 +332,52 @@ func TestFurUsage(t *testing.T) {
 	ball := filepath.Join(dir, "ball.glb")
 	furBall(t, ball)
 	for _, args := range [][]string{
-		{ball, "-shells", "0"},
+		{ball, "-format", "layers", "-shells", "0"},
+		{ball, "-shells", "3"},
 		{ball, "-shells", "65"},
+		{ball, "-clump", "2"},
+		{ball, "-hair-mask"},
+		{ball, "-format", "layers", "-material", "skin"},
+		{ball, "-material", "nobody"},
+		{ball, "-bone", "tail*"},
 		{ball, "-object", "x"},
 		{ball, "-format", "fbx"},
 		{ball, "-o", filepath.Join(dir, "x.obj")},
 		{ball, "-format", "nsgo", "-o", filepath.Join(dir, "x.glb")},
 		{ball, "-comb", "1,2"},
 		{ball, "-root-color", "brown"},
-		{ball, "-tex-size", "100"},
-		{ball, "-density-map", "vertex.r"},
-		{ball, "-density-map", "vertex.q"},
+		{ball, "-format", "layers", "-tex-size", "100"},
+		{ball, "-length-map", "vertex.r"},
+		{ball, "-format", "layers", "-density-map", "vertex.q"},
 	} {
 		if code, doc, _ := runFur(t, args...); code != ExitUsage || doc.OK {
 			t.Errorf("fur %v: exit %d, want usage", args, code)
 		}
+	}
+}
+
+// TestFurCoat checks the default -format glb: the model comes back with one more primitive of one material, coloured by the surface it grew on, and parts named bare stay as they were.
+func TestFurCoat(t *testing.T) {
+	dir := t.TempDir()
+	ball := filepath.Join(dir, "ball.glb")
+	furBall(t, ball)
+	out := filepath.Join(dir, "ball-fur.glb")
+	code, doc, stderr := runFur(t, ball, "-o", out, "-length", "0.05", "-budget", "30000")
+	if code != ExitOK || !doc.OK || len(doc.Coats) != 1 || doc.Triangles > 33000 || doc.Shells < 14 {
+		t.Fatalf("exit %d %+v\n%s", code, doc, stderr)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := furGLTF(t, data); len(g.Materials) != 2 || len(g.Images) != 1 || g.Materials[1].AlphaMode != "MASK" {
+		t.Fatalf("%d materials, %d images: %+v", len(g.Materials), len(g.Images), g.Materials)
+	}
+	again := filepath.Join(dir, "again.glb")
+	if code, doc, _ := runFur(t, out, "-o", again); code != ExitUsage || doc.OK {
+		t.Errorf("a second coat over the first: exit %d", code)
+	}
+	if code, doc, _ := runFur(t, ball, "-o", again, "-bare", "sk*"); code != ExitUsage || doc.OK {
+		t.Errorf("fur on nothing: exit %d", code)
 	}
 }

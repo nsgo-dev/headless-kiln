@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
@@ -128,9 +129,19 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 		bounds = cadcore.EmptyBBox()
 	)
 	index := map[*scenemodel.Part]int{}
+	coats := map[*scenemodel.Part]bool{}
 	for mi, m := range meshes {
 		for ti, t := range m.Tris {
 			p := triParts[mi][ti]
+			// Fur runs out flat on the skin it grows on.
+			coat, seen := coats[p]
+			if !seen {
+				coat = furcoat.Shells(p) > 0
+				coats[p] = coat
+			}
+			if coat {
+				continue
+			}
 			pi, ok := index[p]
 			if !ok {
 				cp := coplanarPart{object: m.Object, material: p.Material.Name}

@@ -88,6 +88,9 @@ var helpEvalTasks = []struct {
 	{"generate a wooden barrel prop", []string{"gen mesh barrel"}},
 	{"generate a red clay texture", []string{"gen tex dirt"}},
 	{"rug", []string{"gen tex carpet"}},
+	{"fur", []string{"fur"}},
+	{"plush", []string{"fur", "sculpt"}},
+	{"fluffy", []string{"fur"}},
 	{"carpet", []string{"gen tex carpet"}},
 }
 

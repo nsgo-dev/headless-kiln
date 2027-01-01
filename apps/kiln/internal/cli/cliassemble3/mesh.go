@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/hairgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -890,7 +891,12 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			if format == "glb" {
 				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, keepHidden, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !sceneexportglb.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
-			restoreBase := scenemesh.SnapshotDrawableMeshes(sc.Built)
+			fur := furcoat.LevelsOf(sc.Built)
+			restoreMeshes := scenemesh.SnapshotDrawableMeshes(sc.Built)
+			restoreBase := func() {
+				fur.Reset()
+				restoreMeshes()
+			}
 			// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
 			decals := sceneface.CaptureFaceDecalParts(sc.Built)
 			decalTris, _ := climesh.CountLODParts(decals)
@@ -900,6 +906,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
 				var shells *scenelod.ShellReport
 				if ratio < 1.0 {
+					fur.Off()
 					lrep, lerr := scenemeshops.ApplyMeshModifiersProtected(context.Background(), sc.Built, scenemesh.MeshProcessOptions{
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
@@ -918,7 +925,12 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 						shells = lrep.Decimation.Shells
 					}
 					dt, dv := climesh.RestoreFaceDecals(sc.Built, decals)
-					tris, verts = lrep.AfterTriangles+dt, lrep.AfterVertices+dv
+					ft, fv, err := fur.On(ratio)
+					if err != nil {
+						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+					}
+					furcoat.Shed(sc.Built)
+					tris, verts = lrep.AfterTriangles+dt+ft, lrep.AfterVertices+dv+fv
 				}
 				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
 				encodePath, encodedFiles = lodPath, nil

@@ -4185,7 +4185,7 @@ kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.ab
 
 ## kiln fur
 
-Groom game fur over a model or scene object: shell layers with alpha-tested strand masks as a .glb, or an NSGo Game strand fur object with the shells as its distant LOD.
+Grow game fur on a model: soft tufted shells in one more primitive of it, coloured by its surface and moving with its rig, shapes and clips; or separate shell layers, or an NSGo Game strand fur object.
 
 ```sh
 kiln fur [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -4193,27 +4193,31 @@ kiln fur [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-budget triangles` | `100000` | triangles the shells may take before warning fur-over-budget |
-| `-comb x,y,z` | `0,0,0` | the x,y,z direction the fur is combed in: the tips lean along the surface that way, by its length (up to 2) as a share of -length |
-| `-density strands` | `5` | strands per square centimetre |
-| `-density-map file` |  | density mask: a PNG or JPEG file sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark thins the strands out |
-| `-format format` | `glb` | format: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance |
+| `-bare names` |  | leave the materials of these names bare too |
+| `-bone names` |  | grow fur only where the joints of these names move the model, such as tail\*,head, fading out with their weights |
+| `-budget triangles` |  | triangles the fur may take, which picks its shells (default 60000; for layers and nsgo 100000, past which they warn fur-over-budget) |
+| `-clump share` | `0.5` | how far the strands gather into tufts, a share from 0 for an even plush to 1 for shaggy |
+| `-comb x,y,z` |  | the x,y,z direction the fur is combed in: the tips lean along the surface that way, by its length (up to 2) as a share of -length (default 0,-0.4,-0.7, back and down a model that faces +Z; 0,0,0 for layers and nsgo) |
+| `-density strands` |  | strands per square centimetre (default suits -length; 5 for layers and nsgo) |
+| `-density-map file` |  | layers and nsgo: density mask file or vertex channel, as -length-map: dark thins the strands out |
+| `-format format` | `glb` | format: glb for the model itself with the fur as one more primitive, which keeps its rig, shapes and clips; layers for the shells alone, unrigged, a material each; or nsgo for an NSGo Game scene whose object carries strand fur near the camera and such layers beyond -lod-distance |
 | `-gravity share` |  | how far the tips bend down -Y, as a share of -length, 0-1 |
-| `-hair-mask` |  | also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the \_HAIR\_MASK VEC3 attribute, for a custom shell shader |
+| `-hair-mask` |  | layers: also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the \_HAIR\_MASK VEC3 attribute, for a custom shell shader |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `0.03` | fur length in metres |
-| `-length-map file` |  | length mask file or vertex channel, as -density-map: dark shortens the fur |
+| `-length metres` |  | fur length in metres (default 3% of the model's longest side; 0.03 for layers and nsgo) |
+| `-length-map file` |  | length mask: a PNG or JPEG file sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark shortens the fur |
 | `-length-variation share` | `0.2` | largest random share a strand is shortened by, 0-1 |
-| `-lod-distance metres` | `10` | camera distance in metres where -format nsgo switches from strands to shells; 0 writes the strand object alone |
-| `-o file` |  | output file: the shell .glb (default out/\<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/\<name>-fur.scene.yaml for a model, \<name>-fur.scene.yaml beside a scene) |
+| `-lod-distance metres` | `10` | nsgo: camera distance in metres where it switches from strands to shells; 0 writes the strand object alone |
+| `-material names` |  | grow fur on the materials of these comma-separated names alone, with \* for any letters (default every one but eyes, noses, claws, teeth, clothes and what else is named or looks bare, such as glass and metal) |
+| `-o file` |  | output file: a .glb (default out/\<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/\<name>-fur.scene.yaml for a model, \<name>-fur.scene.yaml beside a scene) |
 | `-object id` |  | scene object id to groom, for a scene input |
-| `-root-color #rrggbb` | `#3b2a1a` | sRGB #rrggbb colour at the roots |
+| `-root-color #rrggbb` |  | sRGB #rrggbb colour at the roots (default the model's own; #3b2a1a for layers and nsgo) |
 | `-seed seed` | `1` | strand seed |
-| `-shells count` | `16` | shell layer count over the base, 1-64 |
-| `-tex-size pixels` | `256` | strand mask pixels across, a power of two 64-1024, a strand every 8 |
-| `-tip-color #rrggbb` | `#c8a070` | sRGB #rrggbb colour at the tips |
-| `-tip-width metres` |  | strand tip width in metres, 0 for pointed tips |
-| `-width metres` |  | strand root width in metres (default 0.8 of the distance between strands) |
+| `-shells count` |  | shell count, 4-64, whatever the budget (default fits it; 16 for layers and nsgo, which take 1-64) |
+| `-tex-size pixels` | `256` | layers and nsgo: strand mask pixels across, a power of two 64-1024, a strand every 8 |
+| `-tip-color #rrggbb` |  | sRGB #rrggbb colour at the tips (default the model's own; #c8a070 for layers and nsgo) |
+| `-tip-width metres` |  | layers and nsgo: strand tip width in metres, 0 for pointed tips |
+| `-width metres` |  | layers and nsgo: strand root width in metres (default 0.8 of the distance between strands) |
 
 ## kiln modular
 

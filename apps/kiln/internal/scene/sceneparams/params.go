@@ -39,6 +39,7 @@ var ExprOpaque = map[reflect.Type]exprShape{
 	reflect.TypeFor[scenesculpt.SculptSnap]():        {strKeys: []string{"mode", "to"}},
 	reflect.TypeFor[scenesculpt.SculptCoat]():        {strKeys: []string{"name", "color", "where"}},
 	reflect.TypeFor[scenesculpt.SculptGradient]():    {strKeys: []string{"axis", "color", "emissive"}},
+	reflect.TypeFor[scenesculpt.SculptFur]():         {scalar: true, strKeys: []string{"colors"}},
 	reflect.TypeFor[scenesculpt.SculptStop]():        {strKeys: []string{"color", "emissive"}},
 	reflect.TypeFor[scenesculpt.SculptLobes]():       {scalar: true},
 	reflect.TypeFor[scenesculpt.SculptRibs]():        {strKeys: []string{"on"}},

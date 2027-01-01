@@ -7,9 +7,11 @@ colorBlend: .012
 mirror: x
 color: '#d8722c'
 roughness: .85
+fur: {length: .04, clump: .8}
 materials:
 - {name: cream, color: '#f6e6cf', roughness: .9}
-- {name: sock, color: '#3a2620', roughness: .85}
+- {name: sock, color: '#3a2620', roughness: .85, fur: .016}
+- {name: ear, color: '#2b1a17', roughness: .9, fur: .008}
 - {name: eye, color: '#2a1810', roughness: .1}
 frames:
 - {name: head, pos: [0,.62,.44]}
@@ -21,8 +23,8 @@ primitives:
 - {name: cheek, frame: head, shape: tube, points: [{pos: [.05,-.02,.06], radius: .05},{pos: [.1,-.035,0], radius: .035},{pos: [.13,-.05,-.04], radius: .006}]}
 - {name: snout, frame: head, shape: capsule, a: [0,-.02,.08], b: [0,-.035,.19], radius: .045, radiusB: .024}
 - {name: nose, frame: head, shape: ellipsoid, material: eye, pos: [0,-.022,.212], radii: [.018,.014,.014], k: .004, colorBlend: 0}
-- {name: ear, frame: head, shape: tube, up: [.3,0,1], points: [{pos: [.055,.07,0], radius: .018, width: .03},{pos: [.075,.13,-.005], radius: .012, width: .024},{pos: [.09,.2,-.01], radius: .004, width: .002}], k: .015}
-- {name: earIn, frame: head, shape: ellipsoid, op: paint, material: sock, pos: [.073,.12,.022], radii: [.018,.05,.014], rot: [0,0,-.25]}
+- {name: ear, frame: head, shape: tube, up: [.3,0,1], points: [{pos: [.055,.07,0], radius: .018, width: .03},{pos: [.075,.13,-.005], radius: .015, width: .025},{pos: [.088,.185,-.008], radius: .009, width: .012},{pos: [.093,.222,-.012], radius: .005, width: .003}], k: .015}
+- {name: earIn, frame: head, shape: ellipsoid, op: paint, material: ear, pos: [.073,.12,.022], radii: [.026,.065,.016], rot: [0,0,-.25]}
 - {name: mask, frame: head, shape: ellipsoid, op: paint, material: cream, pos: [.06,-.06,.1], radii: [.075,.05,.12]}
 - {name: bib, shape: ellipsoid, op: paint, material: cream, pos: [0,.42,.36], radii: [.07,.14,.09]}
 - {name: eyes, frame: head, shape: eye, style: button, pos: [.05,.028,.09], radius: .022}

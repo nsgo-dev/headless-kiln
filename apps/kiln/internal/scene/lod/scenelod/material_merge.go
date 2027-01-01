@@ -1,6 +1,7 @@
 package scenelod
 
 import (
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -20,7 +21,8 @@ func PartAttrs(p *scenemodel.Part) MeshAttrs {
 
 // mergeablePart reports whether p is a rigid part with one detail level and no lightmap, the only parts whose meshes concatenate without losing anything.
 func MergeablePart(p *scenemodel.Part) bool {
-	return p.Skin == nil && len(p.LODs) == 0 && p.Lightmap == nil
+	// Two coats of fur in one part would no longer be shells of one surface.
+	return p.Skin == nil && len(p.LODs) == 0 && p.Lightmap == nil && furcoat.Shells(p) == 0
 }
 
 // concatParts appends the meshes of parts, which carry the same attributes, into the first's copy, offsetting each one's indices past the vertices before it, so the result draws the same triangles from the same vertices in the same order.

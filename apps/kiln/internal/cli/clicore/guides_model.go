@@ -36,6 +36,29 @@ var modelGuides = map[string]*clikit.Guide{
 			{Title: "Output", Flags: "collision fbx-smoothing model-clips only"},
 		},
 	},
+	"fur": {
+		About: "Grow fur on a model: the same .glb with its rig, shapes and clips, and the fur as one more primitive that moves with the skin. In a sculpt file the key fur does the same",
+		Examples: []string{
+			"kiln fur fox-rig.glb -o fox-fur.glb",
+			"kiln fur bear.glb -length 0.02 -clump 0 -comb 0,0,0 -o plush.glb    # even plush",
+			"kiln fur yak.glb -length 0.12 -clump 0.9 -comb 0,-1,0 -o yak-fur.glb  # long and shaggy",
+			"kiln fur cat.glb -material 'body,tail*' -o cat-fur.glb",
+		},
+		Common: []string{
+			"o: the .glb to write",
+			"length: metres; default 3% of the model's longest side", "clump: 0 even plush, 1 shaggy tufts",
+			"comb: x,y,z direction it lies in, as long as the tips lean",
+			"material: the furry materials' names, * for any letters", "bare: materials to leave bare too",
+			"budget: triangles the fur may take, which picks its shells",
+			"json",
+		},
+		Groups: []clikit.FlagGroup{
+			{Title: "Look", Flags: "root-color tip-color density length-variation length-map gravity seed"},
+			{Title: "Where", Flags: "bone object"},
+			{Title: "Shells", Flags: "shells format"},
+			{Title: "Layers and NSGo Game strands", Flags: "width tip-width density-map tex-size hair-mask lod-distance"},
+		},
+	},
 	"uv": {
 		About: "Unwrap, pack or edit a model's UVs, or, without an edit, audit them and draw their layout to a PNG",
 		Examples: []string{

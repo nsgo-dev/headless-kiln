@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -115,6 +116,8 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 		pi, at int
 	}
 	var spans []span
+	// coats are the parts of fur, which take the weights of the surface under them rather than a fit of their own.
+	var coats []*scenemodel.Part
 	for _, d := range draws {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
@@ -136,6 +139,10 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 				if err := mm.Set(d, pi, m, p.VertexColors, nil, "rig"); err != nil {
 					return rep, err
 				}
+			}
+			if furcoat.Shells(p) > 0 {
+				coats = append(coats, p)
+				continue
 			}
 			at := len(mesh.Positions)
 			spans = append(spans, span{d, pi, at})
@@ -309,6 +316,10 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			rep.MaxInfluences = max(rep.MaxInfluences, infl)
 		}
 		p.Skin = ps
+		p.LODs = nil
+	}
+	for _, p := range coats {
+		furcoat.Follow(p, draws)
 		p.LODs = nil
 	}
 	return rep, nil
