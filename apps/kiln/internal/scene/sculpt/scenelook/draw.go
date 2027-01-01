@@ -27,10 +27,11 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	cracked := l.Kind.Name != "stone"
 	big := l.fbm(in, q, 0.8, 4, 1)
 	c := cells(l.bend(q, 1.9, 0.22, 2), l.Seed+3)
-	h := 0.09*big + tilt(c, 0.085)
-	// A faceted break where two blocks meet, cracked open or not, and finer cracks through some of the blocks.
+	h := 0.09 * big
+	// A faceted break where two blocks meet, cracked open, and finer cracks through some of the blocks; sound stone only swells and sinks there.
 	crack := 0.0
 	if cracked {
+		h += tilt(c, 0.085)
 		open := step(-0.40, 0.20, noise(scaled(q, 0.9), l.Seed+4))
 		crack = l.line(in, c.edge, 0.022+0.026*open) * lerp(0.45, 1, open)
 		if l.see(in, 0.07) > 0 {
@@ -41,10 +42,14 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 		}
 		h -= 0.060 * crack
 	} else {
-		h -= 0.035 * step(0.10, 0, c.edge)
+		h += tilt(c, 0.085) * step(0, 0.30, c.edge)
 	}
 	grit := l.fbm(in, q, 8, 4, 8)
 	pit := step(0.40, 0.68, l.see(in, 0.06)*noise(scaled(q, 10), l.Seed+9)-0.5*grit)
+	if !cracked {
+		// Sound stone has finer pits, and they gather in some places.
+		pit = 0.8 * step(0.30, 0.62, l.see(in, 0.035)*noise(scaled(q, 17), l.Seed+9)-0.5*grit+0.25*big-0.08)
+	}
 	h += 0.022*grit - 0.018*pit
 	s.Height += h * l.Scale
 	s.Shade = clamp01(crack + 0.4*pit)
@@ -55,6 +60,9 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	stain := 1.0
 	if in.Own != nil {
 		stain = 0.3
+	} else if !cracked {
+		// Cut and carved stone is of one block, whose tone drifts a little.
+		stain = 0.5
 	}
 	tone := 1 + 0.55*stain*big + 0.20*cellTone(c.id) + 0.38*grit
 	col := s.Color.times(max(0.28, tone))
@@ -65,7 +73,7 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.dark(0.45), 0.7*pit)
 	// Water has run down and left dark streaks.
 	wet := step(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12))
-	col = col.toward(col.dark(0.5), 0.5*wet)
+	col = col.toward(col.dark(0.5), 0.5*stain*wet)
 	// Broken edges are fresh and pale, creases hold dirt.
 	col = col.toward(s.Color.times(1.75), 0.45*clamp01(1.6*in.Curv+0.4*grit))
 	if cracked {
@@ -239,12 +247,14 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	n := math.Floor(r)
 	t := r - n
 	see := l.see(in, 0.6)
+	// A cut across the fibres shows the rings alone: the pores are too fine to see there.
+	side := step(0.95, 0.6, math.Abs(in.Side[2]))
 	// Under a lacquer, which its gloss tells, the grain is filled and sanded flat and its contrast is quiet.
 	gloss := step(0.46, 0.38, in.Rough)
 	quiet := lerp(1, 0.5, gloss)
 	late := see * step(0.30, 0.92, t) * step(1.0, 0.95, t)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.035}, 5.5, 3, 82)
-	pore := step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
+	pore := lerp(0.15, 1, side) * step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
 	h := 0.030*late + 0.035*fibre - 0.045*pore
 	s.Height += h * l.Scale * lerp(1, 0.15, gloss)
 	s.Shade = 0.4 * quiet * pore

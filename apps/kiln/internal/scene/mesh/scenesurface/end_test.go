@@ -206,7 +206,7 @@ func TestBuiltWalls(t *testing.T) {
 			t.Errorf("%s: a wall %v, want %v", c.name, got, c.want)
 		}
 	}
-	for name, want := range map[string]Surface{"stone": Masonry, "marble": Stone} {
+	for name, want := range map[string]Surface{"stone": Masonry, "marble": Marble} {
 		b := model([]string{name}, box(3, 1, 0.3))
 		if res := dress(t, b, Options{Strength: 1}); res.Slots[0].Surface != want {
 			t.Errorf("a wall of %s is %s, want %s", name, res.Slots[0].Surface, want)

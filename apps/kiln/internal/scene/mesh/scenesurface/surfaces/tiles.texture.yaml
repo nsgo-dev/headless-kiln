@@ -1,0 +1,12 @@
+version: 1
+name: tiles
+size: 512
+color: '#ffffff'
+roughness: .7
+metallic: 1
+bump: 1
+occlusion: .6
+layers:
+  - {name: body, pattern: tiles, period: 4, gap: 0.03, bevel: 0.03, height: 1, color: ['#8f8a82', '#ffffff'], blend: multiply, roughness: [1, 0.68]}
+  - {name: tone, pattern: tiles, period: 4, gap: 0.03, output: cell, color: ['#e2ded8', '#ffffff', '#efece8'], blend: multiply, opacity: 0.7}
+  - {name: drift, pattern: perlin, period: 5, octaves: 3, color: ['#e6e2dc', '#ffffff'], blend: multiply, opacity: 0.5}

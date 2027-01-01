@@ -306,12 +306,12 @@ func TestShadeFollowsShape(t *testing.T) {
 	}
 }
 
-// TestFinishedTilesStayCalm checks that the tiles of what is finished and kept well stay within a few parts in a hundred of their colour where a pixel covers a five-hundredth of the model, and that weathered ones do not.
+// TestFinishedTilesStayCalm checks that the tiles of what is finished and kept well stay within a few parts in a hundred of their colour where a pixel covers a five-hundredth of the model, and that weathered ones do not. Cloth and twill have threads of one even contrast.
 func TestFinishedTilesStayCalm(t *testing.T) {
 	for _, c := range []struct {
 		s      Surface
 		lo, hi float64
-	}{{PolishedWood, 0.05, 0.17}, {Velvet, 0.02, 0.14}, {Leather, 0.01, 0.14}, {Cloth, 0, 0.14}, {Paint, 0, 0.05}, {Wood, 0.2, 1}, {Bark, 0.25, 1}} {
+	}{{PolishedWood, 0.05, 0.17}, {Velvet, 0.02, 0.14}, {Leather, 0.01, 0.14}, {Cloth, 0, 0.18}, {Stone, 0.01, 0.14}, {Concrete, 0.01, 0.12}, {Plaster, 0.005, 0.1}, {Terracotta, 0.005, 0.12}, {Sand, 0.01, 0.12}, {Soil, 0.03, 0.25}, {Marble, 0.03, 0.25}, {Twill, 0, 0.27}, {Paint, 0, 0.05}, {Wood, 0.2, 1}, {Bark, 0.25, 1}} {
 		tl, err := draw(context.Background(), tileKey{surface: c.s}, Options{Strength: 1})
 		if err != nil {
 			t.Fatal(err)

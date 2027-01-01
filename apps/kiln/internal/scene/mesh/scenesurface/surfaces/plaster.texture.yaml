@@ -1,0 +1,13 @@
+version: 1
+name: plaster
+size: 512
+color: '#ffffff'
+roughness: .95
+metallic: 1
+bump: .8
+occlusion: .2
+layers:
+  - {name: tone, pattern: perlin, period: 2, octaves: 3, color: ['#e6e2da', '#ffffff'], blend: multiply, opacity: 0.6}
+  - {name: bend, pattern: perlin, period: 3, octaves: 2}
+  - {name: trowel, pattern: perlin, period: [6, 10], octaves: 2, warp: bend, warpAmount: 0.8, height: 0.7, roughness: [1, 0.9]}
+  - {name: fine, pattern: perlin, period: 100, octaves: 2, color: ['#e3dfd8', '#ffffff'], blend: multiply, opacity: 0.4, height: 0.16}

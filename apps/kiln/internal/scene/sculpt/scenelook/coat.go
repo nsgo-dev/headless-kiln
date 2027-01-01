@@ -37,6 +37,8 @@ type coatKind struct {
 	on           string
 	// patch is how much noise breaks the mask up, freq that noise's frequency per unit of the surface's scale, soft how wide the coat's edge is and fray how far fine noise scatters it, so the coat thins out into tufts and flecks.
 	patch, freq, soft, fray float64
+	// clump gathers a noise mask in some places and keeps it off others.
+	clump float64
 	// thick is the coat's thickness in units of the scale and bump the relief of its own top, whose frequency is fine, or 9 times freq when 0.
 	thick, bump, fine float64
 	// up, cavity, crease and edge weigh what faces up, sheltered places, the surface's own creases and the joints between pieces, and convex edges and rims in an up mask.
@@ -58,7 +60,7 @@ type coatKind struct {
 
 var coatKinds = []coatKind{
 	{name: "moss", color: RGB{0.040, 0.062, 0.014}, tip: RGB{0.135, 0.170, 0.036}, rough: 0.97, on: "up", up: 1, cavity: 0.9, crease: 0.55, edge: -1, patch: 1.2, freq: 1.1, soft: 0.4, fray: 0.35, thick: 0.25, bump: 0.02, fine: 17, cushion: 2.5, film: RGB{0.62, 0.66, 0.42}, dry: 0.3},
-	{name: "lichen", color: RGB{0.27, 0.29, 0.20}, tip: RGB{0.47, 0.45, 0.27}, rough: 0.94, on: "noise", patch: 1, freq: 2.2, soft: 0.10, fray: 0.12, thick: 0.008, bump: 0.010},
+	{name: "lichen", color: RGB{0.16, 0.175, 0.14}, tip: RGB{0.28, 0.30, 0.24}, rough: 0.94, on: "noise", clump: 0.9, patch: 1, freq: 2.2, soft: 0.10, fray: 0.12, thick: 0.008, bump: 0.010},
 	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.9, cavity: 0.7, crease: 0.35, patch: 0.5, freq: 1.4, soft: 0.6, powder: true},
 	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15, powder: true},
 	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 1.2, down: 0.4, cavity: 0.3, crease: 0.35, patch: 0.45, freq: 1.3, soft: 0.25, fray: 0.08, thick: 0.13, bump: 0.01},
@@ -178,6 +180,9 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 		m = 1 - in.Low*2
 	default:
 		m = -0.05 + 0.30*in.Up
+		if k.clump > 0 {
+			m += k.clump * (noise(scaled(q, 0.55), seed+41) + 0.5*noise(scaled(q, 1.3), seed+42))
+		}
 	}
 	if (k.on == "low" || k.on == "high") && in.Low < 0 {
 		return
@@ -248,6 +253,9 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	col := k.color.toward(k.tip, tone)
 	// A coat's own light comes from its tufts: dark between them, bright on their tips.
 	col = col.times(1 + 0.6*tuft)
+	if k.clump > 0 {
+		col = col.times(1 + 0.45*noise(scaled(q, 1.1), seed+43))
+	}
 	if k.dry > 0 {
 		col = col.toward(col.mul(RGB{1.5, 1.05, 0.8}), k.dry*step(0.05, 0.45, l.fbm(in, q, k.freq*0.7, 2, seed+21))).times(0.66 + 0.4*body)
 	}

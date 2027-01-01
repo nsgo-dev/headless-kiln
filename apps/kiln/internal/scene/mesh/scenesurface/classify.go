@@ -22,12 +22,27 @@ const (
 	Cast     Surface = "cast"
 	Worn     Surface = "worn"
 	Stone    Surface = "stone"
+	// Marble is polished and veined, Concrete poured with a few pores, Plaster smoothed by a trowel, stucco and adobe too, and Terracotta fired clay without a glaze.
+	Marble     Surface = "marble"
+	Concrete   Surface = "concrete"
+	Plaster    Surface = "plaster"
+	Terracotta Surface = "terracotta"
 	// Brick and Masonry are walls of bricks and of cut stones, laid in level courses. A piece as small as one of them is plain stone.
 	Brick   Surface = "brick"
 	Masonry Surface = "masonry"
+	// Tiles are the square ones of floors and walls. Roof is clay tiles, Slate and Shingle are flat pieces of stone and of wood, and Thatch is straw, all in courses up the slopes of a roof and plain on its edges and undersides.
+	Tiles   Surface = "tiles"
+	Roof    Surface = "roof"
+	Slate   Surface = "slate"
+	Shingle Surface = "shingle"
+	Thatch  Surface = "thatch"
 	// Bark grows up a trunk and along a branch.
 	Bark  Surface = "bark"
 	Cloth Surface = "cloth"
+	// Twill is woven in slanting ribs, as denim and tweed are, and Knit in rows of stitches.
+	Twill  Surface = "twill"
+	Knit   Surface = "knit"
+	Wicker Surface = "wicker"
 	// Velvet has a nap in place of a weave, felt and baize too: even, in broad soft strokes, and pale where the eye grazes it.
 	Velvet  Surface = "velvet"
 	Leather Surface = "leather"
@@ -42,6 +57,8 @@ const (
 	Glaze Surface = "glaze"
 	Moss  Surface = "moss"
 	Soil  Surface = "soil"
+	// Sand is fine grained with soft ripples.
+	Sand Surface = "sand"
 	// Plain is a material that keeps its flat colour: glass, light, liquid, skin and what a tile would only dirty.
 	Plain Surface = "plain"
 	// Kept is a material that Options.Only or Skip leaves as it is.
@@ -49,27 +66,40 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
+var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Marble, Concrete, Plaster, Terracotta, Brick, Masonry, Tiles, Roof, Slate, Shingle, Thatch, Bark, Soil, Sand, Moss, Cloth, Twill, Knit, Wicker, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
-	Plain:   "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
-	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk endgrain heartwood sapwood wicker driftwood plywood parquet crate barrel stave staves piling",
-	Metal:   "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
-	Stone:   "stone rock granite marble limestone sandstone slate basalt concrete cement mortar plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt bone ivory",
-	Brick:   "brick bricks brickwork firebrick",
-	Masonry: "masonry ashlar stonework cobble cobblestone cobblestones flagstone flagstones",
-	Bark:    "bark stump branch branches",
-	Cloth:   "cloth fabric canvas linen silk wool cotton denim burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
-	Velvet:  "velvet velour velveteen felt baize nap plush",
-	Leather: "leather hide rawhide suede strap straps saddle holster",
-	Rope:    "rope ropes twine cord cordage rigging hemp straw thatch",
-	Foliage: "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
-	Moss:    "moss lichen",
-	Soil:    "sand dirt mud soil earth ground",
-	Glaze:   "glaze glazed ceramic ceramics porcelain celadon majolica faience raku tenmoku stoneware earthenware",
-	Bread:   "bread loaf loaves baguette bun buns pastry croissant croissants biscuit biscuits cookie cookies",
-	Paint:   "paint painted plastic rubber enamel lacquer vinyl tire tyre tread resin fiberglass hull",
+	Plain:      "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
+	Wood:       "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk endgrain heartwood sapwood driftwood plywood parquet crate barrel stave staves piling spruce fir larch poplar elm beech hickory rosewood redwood sequoia mdf chipboard joist rafter rafters",
+	Wicker:     "wicker rattan basket basketwork",
+	Metal:      "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
+	Stone:      "stone rock granite limestone sandstone slate basalt gravel boulder plinth quartzite flint",
+	Marble:     "marble travertine onyx alabaster",
+	Concrete:   "concrete cement mortar screed asphalt tarmac",
+	Plaster:    "plaster stucco render adobe drywall gypsum whitewash limewash roughcast daub chalk",
+	Terracotta: "terracotta clay flowerpot",
+	Tiles:      "tile tiles tiled",
+	Roof:       "roof roofs roofing pantile pantiles",
+	Slate:      "slates",
+	Shingle:    "shingle shingles shake shakes",
+	Thatch:     "thatch thatched",
+	Brick:      "brick bricks brickwork firebrick",
+	Masonry:    "masonry ashlar stonework cobble cobblestone cobblestones flagstone flagstones",
+	Bark:       "bark stump branch branches",
+	Cloth:      "cloth fabric canvas linen silk satin wool cotton burlap hessian jute muslin gauze lace nylon polyester flannel corduroy towel sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
+	Twill:      "denim jeans twill tweed serge gabardine",
+	Knit:       "knit knitted knitwear crochet crocheted sweater jumper pullover cardigan beanie mitten mittens",
+	Velvet:     "velvet velour velveteen felt baize nap plush fleece chenille",
+	Leather:    "leather hide rawhide suede strap straps saddle holster",
+	Rope:       "rope ropes twine cord cordage rigging hemp straw string",
+	Foliage:    "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
+	Moss:       "moss lichen",
+	Soil:       "dirt mud soil earth ground",
+	Sand:       "sand dune dunes",
+	Glaze:      "glaze glazed ceramic ceramics porcelain celadon majolica faience raku tenmoku stoneware earthenware",
+	Bread:      "bread loaf loaves baguette bun buns pastry croissant croissants biscuit biscuits cookie cookies",
+	Paint:      "paint painted plastic rubber enamel lacquer vinyl tire tyre tread resin fiberglass hull acrylic bakelite silicone foam sponge paper cardboard wax candle soap cork snow bone ivory",
 }
 
 var wordSurface = invert(surfaceWords)
@@ -93,9 +123,16 @@ func invert(words map[Surface]string) map[string]Surface {
 	return m
 }
 
-// nameWords splits a material's name into its words, in small letters.
+// nameWords splits a material's name into its words, in small letters, and takes the s off a word that tells a surface only without it.
 func nameWords(name string) []string {
-	return strings.FieldsFunc(strings.ToLower(splitCamel(name)), func(r rune) bool { return !unicode.IsLetter(r) })
+	words := strings.FieldsFunc(strings.ToLower(splitCamel(name)), func(r rune) bool { return !unicode.IsLetter(r) })
+	for i, w := range words {
+		one := strings.TrimSuffix(w, "s")
+		if _, ok := wordSurface[w]; !ok && wordSurface[one] != "" {
+			words[i] = one
+		}
+	}
+	return words
 }
 
 // workedWords are the words of a metal's name that say how it was worked, and metalWords the metals that are mostly seen in one finish.
@@ -161,7 +198,10 @@ func Classify(m *scenemodel.Material) Surface {
 		if !ok {
 			continue
 		}
-		if s != Plain && m.Metallic < 0.6 && (slices.Contains(words, "glazed") || slices.Contains(words, "glaze")) {
+		if s == Glaze && slices.ContainsFunc(words, func(w string) bool { return wordSurface[w] == Tiles }) {
+			return Tiles
+		}
+		if s != Plain && s != Tiles && s != Roof && m.Metallic < 0.6 && (slices.Contains(words, "glazed") || slices.Contains(words, "glaze")) {
 			return Glaze
 		}
 		if coated && s == Wood {
@@ -172,6 +212,9 @@ func Classify(m *scenemodel.Material) Surface {
 		}
 		if coated && s == Metal {
 			return Paint
+		}
+		if c := covering(s, words, m); c != "" {
+			return c
 		}
 		if words[i] == "trunk" && (len(words) == 1 || slices.Contains(words, "tree")) {
 			return Bark
@@ -202,11 +245,50 @@ func Classify(m *scenemodel.Material) Surface {
 	return Paint
 }
 
+// The words that tell what covers a roof, and the metals of sheets that do.
+var (
+	roofWords  = words("roof roofs roofing")
+	slateWords = words("slate slates asphalt stone")
+	shakeWords = words("shingle shingles shake shakes cedar wood wooden")
+	sheetWords = words("metal steel iron tin zinc copper lead")
+)
+
+// covering is what covers a roof of the material m, whose name has the given words, the last telling one of which means the surface s, or "" where m is no roof. Where the name only says that it is a roof, a red or a brown one has clay tiles and another slates; a smooth one is a sheet of something, as on a car.
+func covering(s Surface, name []string, m *scenemodel.Material) Surface {
+	has := func(of map[string]bool) bool { return slices.ContainsFunc(name, func(w string) bool { return of[w] }) }
+	if m.Metallic >= 0.6 {
+		return ""
+	}
+	if s == Shingle {
+		if has(slateWords) {
+			return Slate
+		}
+		return ""
+	}
+	if s != Roof && (!has(roofWords) || s != Tiles && s != Stone && s != Terracotta && s != Concrete) {
+		return ""
+	}
+	h, sat, _ := hsv(m)
+	switch {
+	case slices.ContainsFunc(name, func(w string) bool { return wordSurface[w] == Thatch || w == "straw" }):
+		return Thatch
+	case has(slateWords):
+		return Slate
+	case has(shakeWords):
+		return Shingle
+	case has(sheetWords) || m.Roughness < 0.5:
+		return Paint
+	case sat >= 0.3 && (h <= 45 || h >= 340):
+		return Roof
+	}
+	return Slate
+}
+
 // finishWords in the name of a wood say that it is sanded and lacquered.
 var finishWords = words("polished varnished lacquered veneer veneered")
 
 // timberWords in the name of a wood say that it is rough timber, whatever its gloss.
-var timberWords = words("timber log logs trunk beam beams plank planks board boards endgrain heartwood sapwood driftwood wicker crate barrel stave staves piling cut")
+var timberWords = words("timber log logs trunk beam beams plank planks board boards endgrain heartwood sapwood driftwood crate barrel stave staves piling cut")
 
 // lacquerTo is the roughness up to which a wood is sanded and sealed, as on furniture. Sawn timber is rougher.
 const lacquerTo = 0.6

@@ -32,7 +32,7 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 	names := nameWords(k.name)
 	has := func(of map[string]bool) bool { return slices.ContainsFunc(names, func(w string) bool { return of[w] }) }
 	switch s {
-	case Wood, planks, Bark, logEnd, sawnEnd, soundEnd, boardsEnd:
+	case Wood, planks, Shingle, Bark, logEnd, sawnEnd, soundEnd, boardsEnd:
 		return scenelook.Wood, false
 	case PolishedWood:
 		return scenelook.PolishedWood, false
@@ -45,11 +45,11 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 		return scenelook.PaintedMetal, !has(rustless)
 	case Glaze:
 		return scenelook.Plastic, false
-	case Stone, Brick, Masonry:
+	case Stone, Brick, Masonry, Marble, Concrete, Plaster, Terracotta, Tiles, Roof, Slate:
 		return scenelook.Stone, false
 	case Leather:
 		return scenelook.Leather, false
-	case Cloth:
+	case Cloth, Twill, Knit:
 		return scenelook.Cloth, false
 	case Velvet:
 		return scenelook.Velvet, false

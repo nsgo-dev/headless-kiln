@@ -1,0 +1,13 @@
+version: 1
+name: terracotta
+size: 512
+color: '#ffffff'
+roughness: .9
+metallic: 1
+bump: .6
+occlusion: .2
+layers:
+  - {name: tone, pattern: perlin, period: 2, octaves: 3, color: ['#d9d0ca', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.3}
+  - {name: fine, pattern: perlin, period: 90, octaves: 2, color: ['#d6ccc5', '#ffffff'], blend: multiply, opacity: 0.45, height: 0.14, roughness: [1, 0.9]}
+  - {name: few, pattern: perlin, period: 5, octaves: 2, levels: [0.55, 0.75]}
+  - {name: grog, pattern: voronoi, period: 50, output: f1, levels: [0.03, 0.16], invert: true, mask: few, color: '#f5d9c0', opacity: 0.25, height: -0.2}

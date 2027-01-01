@@ -361,7 +361,7 @@ func (c *pieced) courses(s Surface, turn Grain, o *Options, e float64) *laying {
 	if s == Stone {
 		s = Masonry
 	}
-	if !coursed(s) || turn != "" && turn != Level {
+	if !level(s) || turn != "" && turn != Level {
 		return nil
 	}
 	return &laying{pos: c.pos, tri: c.tri, shells: c.shells, s: s, repeat: o.repeat(s, e), of: c.suits}

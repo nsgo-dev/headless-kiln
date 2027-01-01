@@ -109,7 +109,9 @@ func (r *Result) note(name string, s Surface, repeat float64) {
 
 // natural is the metres one repeat of a surface covers on a thing of everyday size, which makes its grain, threads and boards as large as real ones.
 var natural = map[Surface]float64{
-	Wood: 0.5, PolishedWood: 0.4, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Velvet: 0.3, Leather: 0.2, Rope: 0.15, Paint: 0.3,
+	Wood: 0.5, PolishedWood: 0.4, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Twill: 0.1, Knit: 0.13, Wicker: 0.16,
+	Marble: 1.4, Concrete: 0.9, Plaster: 0.9, Terracotta: 0.4, Sand: 0.9, Tiles: 0.8, Roof: 2, Slate: 2, Shingle: 1.2, Thatch: 2,
+	Velvet: 0.3, Leather: 0.2, Rope: 0.15, Paint: 0.3,
 	Polished: 0.4, Brushed: 0.25, Cast: 0.3, Worn: 0.4,
 }
 
@@ -119,8 +121,13 @@ func (o *Options) repeat(s Surface, e float64) float64 {
 		return o.Repeat
 	}
 	r := natural[s]
-	if s != planks && !coursed(s) {
-		r = min(r, max(e, 0.05)/2)
+	if s != planks && !level(s) {
+		most := max(e, 0.05) / 2
+		if s == Marble {
+			// The veins of marble run far apart, so a few cross a thing and no net of them covers it.
+			most *= 2
+		}
+		r = min(r, most)
 	}
 	return max(r, min(e/12, 2.5))
 }
@@ -313,6 +320,17 @@ func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	if slices.Contains(cutEnds, s) {
 		return drawEnd(ctx, key, o)
 	}
+	tex := func(kind string, img image.Image) *scenemodel.Texture {
+		return &scenemodel.Texture{Name: string(s) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	}
+	if b, ok := lent[s]; ok {
+		colour, normal, orm, err := b.draw(o.Size, o.Seed)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s, err)
+		}
+		fade(colour.Pix, o.Strength)
+		return &tile{color: tex("baseColor", colour), normal: tex("normal", normal), orm: tex("orm", orm), roughness: b.rough, strength: float32(o.Strength), mean: meanColour(colour.Pix)}, nil
+	}
 	file := "surfaces/" + string(s) + ".texture.yaml"
 	raw, err := surfaceFS.ReadFile(file)
 	if err != nil {
@@ -325,9 +343,6 @@ func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	r, err := sceneterraingen.SynthesizeProcTexCtx(ctx, sceneassembly.ProcTexOptions{Stack: stack, Size: o.Size, Height: o.Size, Seed: o.Seed, Scale: 1})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
-	}
-	tex := func(kind string, img image.Image) *scenemodel.Texture {
-		return &scenemodel.Texture{Name: string(s) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	}
 	fade(r.ORM.Pix, o.Strength)
 	t := &tile{own: s == Brick, orm: tex("orm", r.ORM), roughness: r.MeanRoughness, strength: float32(o.Strength), mean: [3]float64{1, 1, 1}}
