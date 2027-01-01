@@ -26,7 +26,8 @@ func SurfaceRayBox(o, inv, lo, hi [3]float64, tmin, tmax float64) bool {
 		if t0 > t1 {
 			t0, t1 = t1, t0
 		}
-		tmin, tmax = math.Max(tmin, t0), math.Min(tmax, t1)
+		// The built-in functions, which are compiled in place: this is the hot loop of every ray.
+		tmin, tmax = max(tmin, t0), min(tmax, t1)
 		if tmax < tmin {
 			return false
 		}

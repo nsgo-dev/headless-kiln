@@ -180,7 +180,7 @@ var nodeRuns = map[string][]nodeRun{
 	"playbounds":    {{args: "GLTF -agent-radius 0.05 -min-area 0.01", out: "-glb", adds: `^playbounds_`, why: "the blocking volumes", once: true}},
 	"planar":        {{args: "CRATE"}, {args: "HERO"}},
 	"quadify":       {{args: "CRATE"}},
-	"quadremesh":    {{args: "CRATE"}},
+	"quadremesh":    {{args: "CRATE -faces 600"}},
 	"ragdoll":       {{args: "HERO", once: true}},
 	"retarget":      {{args: "-from DIR/hero.glb -to HERO"}},
 	"rigidbody":     {{args: "CRATE", once: true}},

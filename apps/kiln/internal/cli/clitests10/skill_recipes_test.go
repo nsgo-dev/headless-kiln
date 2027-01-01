@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 )
 
@@ -315,13 +316,15 @@ func buildCoarse(t *testing.T, p string) string {
 		t.Fatal(err)
 	}
 	out := strings.TrimSuffix(file, ".sculpt.yaml") + ".glb"
-	args := []string{"sculpt", file, "-o", out}
-	if strings.Contains(text, "ornament:") {
-		// Fine ornament asks for the largest maps, which cost far more than the shape. On smaller ones than these the charts of the lantern's ribs do not fit.
-		args = append(args, "-color-texture", "1024")
-	}
-	runSkill(t, args...)
+	runSkill(t, "sculpt", file, "-o", out)
 	return out
+}
+
+// coarseMaps lets the sculpts of a test that does not look at their maps bake only every fourth texel each way, since they cost far more than the shapes.
+func coarseMaps(t *testing.T) {
+	was := scenepagoda.CoarseMaps
+	scenepagoda.CoarseMaps = 4
+	t.Cleanup(func() { scenepagoda.CoarseMaps = was })
 }
 
 // checkMisplaced holds that kiln check finds the furniture of the example room that floats, is sunk or stands through a wall, by how much and with the line that repairs it.
@@ -344,6 +347,7 @@ func checkMisplaced(t *testing.T) {
 
 // TestSkillExamplesBuild builds every example file of the skill, the costly ones coarser than they ship, so a change of a format or a command cannot break what agents start from.
 func TestSkillExamplesBuild(t *testing.T) {
+	coarseMaps(t)
 	files, err := fs.Glob(skills.Kiln(), "recipes/*/*")
 	if err != nil {
 		t.Fatal(err)

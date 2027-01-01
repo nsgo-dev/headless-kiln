@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 // grid is a voxelisation of a mesh in the canonical frame. Voxel (i, j, k) spans [org + (i, j, k)h, org + (i+1, j+1, k+1)h), with x along i, y (up) along j and z (front) along k; index j*nx*nz + k*nx + i keeps each horizontal layer contiguous.
@@ -317,6 +318,24 @@ var steps26 = func() (s [26]struct {
 	return s
 }()
 
+// offsets26 are steps26 as offsets of a voxel's index, for a voxel inner says has every neighbour.
+func (g *grid) offsets26() (o [26]int) {
+	for n, s := range steps26 {
+		o[n] = g.idx(s.d[0], s.d[1], s.d[2])
+	}
+	return o
+}
+
+// inner reports whether all 26 neighbours of voxel (i, j, k) are in the grid, and holds whether the one step d away is.
+func (g *grid) inner(i, j, k int) bool {
+	return i > 0 && j > 0 && k > 0 && i < g.nx-1 && j < g.ny-1 && k < g.nz-1
+}
+
+func (g *grid) holds(i, j, k int, d [3]int) bool {
+	a, b, c := i+d[0], j+d[1], k+d[2]
+	return a >= 0 && b >= 0 && c >= 0 && a < g.nx && b < g.ny && c < g.nz
+}
+
 // neighbours26 calls f with each in-grid 26-neighbour of v and the step's length in voxels.
 func (g *grid) neighbours26(v int, f func(u int, l float64)) {
 	i, j, k := g.coords(v)
@@ -334,6 +353,7 @@ func (g *grid) components(set []bool) ([]int32, []int) {
 	lab := make([]int32, len(set))
 	sizes := []int{0}
 	var stack []int32
+	off := g.offsets26()
 	for v, on := range set {
 		if !on || lab[v] != 0 {
 			continue
@@ -346,12 +366,17 @@ func (g *grid) components(set []bool) ([]int32, []int) {
 			u := int(stack[len(stack)-1])
 			stack = stack[:len(stack)-1]
 			sizes[id]++
-			g.neighbours26(u, func(w int, _ float64) {
-				if set[w] && lab[w] == 0 {
+			i, j, k := g.coords(u)
+			inner := g.inner(i, j, k)
+			for n, o := range off {
+				if !inner && !g.holds(i, j, k, steps26[n].d) {
+					continue
+				}
+				if w := u + o; set[w] && lab[w] == 0 {
 					lab[w] = id
 					stack = append(stack, int32(w))
 				}
-			})
+			}
 		}
 	}
 	return lab, sizes
@@ -364,83 +389,142 @@ func (g *grid) distanceTransform(set []bool) []float64 { return g.transform(set,
 func (g *grid) planeDistance(set []bool) []float64 { return g.transform(set, true) }
 
 func (g *grid) transform(set []bool, planes bool) []float64 {
-	const far = 1e20
 	d := make([]float64, len(set))
-	for v, on := range set {
-		if on {
-			d[v] = far
+	layer := g.nx * g.nz
+	// Each layer is done along x and z by one worker, and then each slice across the layers along y.
+	g.each(g.ny, func(e *envelope, j int) {
+		for k := range g.nz {
+			at := j*layer + k*g.nx
+			edtRow(set[at:at+g.nx], d[at:at+g.nx])
 		}
-	}
-	n := max(g.nx, g.ny, g.nz)
-	pass := func(lines int, at func(line, q int) int, length int) {
-		var wg sync.WaitGroup
-		workers := min(runtime.GOMAXPROCS(0), lines)
-		next := make(chan int, lines)
-		for l := range lines {
-			next <- l
-		}
-		close(next)
-		for range workers {
-			wg.Go(func() {
-				f := make([]float64, n)
-				out := make([]float64, n)
-				vs := make([]int, n)
-				zs := make([]float64, n+1)
-				for line := range next {
-					for q := range length {
-						f[q] = d[at(line, q)]
-					}
-					edt1d(f[:length], out[:length], vs, zs)
-					for q := range length {
-						d[at(line, q)] = out[q]
-					}
-				}
-			})
-		}
-		wg.Wait()
-	}
-	pass(g.ny*g.nz, func(line, q int) int { return line*g.nx + q }, g.nx)
-	pass(g.ny*g.nx, func(line, q int) int { j, i := line/g.nx, line%g.nx; return g.idx(i, j, q) }, g.nz)
+		e.columns(d[j*layer:], g.nx, g.nx, g.nz)
+	})
 	if !planes {
-		pass(g.nz*g.nx, func(line, q int) int { k, i := line/g.nx, line%g.nx; return g.idx(i, q, k) }, g.ny)
+		g.each(g.nz, func(e *envelope, k int) { e.columns(d[k*g.nx:], g.nx, layer, g.ny) })
 	}
-	for v := range d {
-		if set[v] {
-			d[v] = math.Sqrt(d[v])
-		} else {
-			d[v] = 0
+	g.each(g.ny, func(_ *envelope, j int) {
+		row := d[j*layer : (j+1)*layer]
+		for v := range row {
+			row[v] = math.Sqrt(row[v])
 		}
-	}
+	})
 	return d
 }
 
-// edt1d is the one-dimensional squared distance transform of f into out, the lower envelope of the parabolas (q - p)² + f[p]. Every value is an integer or far, so the result does not depend on rounding.
-func edt1d(f, out []float64, v []int, z []float64) {
-	n := len(f)
-	parabola := func(q, p int) float64 {
-		return ((f[q] + float64(q*q)) - (f[p] + float64(p*p))) / float64(2*q-2*p)
+// each runs work for every i below n on every core, each worker with an envelope of its own.
+func (g *grid) each(n int, work func(e *envelope, i int)) {
+	var wg sync.WaitGroup
+	var next atomic.Int64
+	for range min(runtime.GOMAXPROCS(0), n) {
+		wg.Go(func() {
+			long := max(g.ny, g.nz)
+			e := &envelope{p: make([]int, long), h: make([]float64, long), g: make([]float64, long), z: make([]float64, long), lines: make([]float64, g.nx*long)}
+			for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
+				work(e, i)
+			}
+		})
 	}
-	k := 0
-	v[0] = 0
-	z[0], z[1] = math.Inf(-1), math.Inf(1)
-	for q := 1; q < n; q++ {
-		s := parabola(q, v[k])
-		// z[0] is -Inf, so k never drops below 0.
-		for s <= z[k] {
+	wg.Wait()
+}
+
+// edtFar is the squared distance of a voxel no voxel outside the set is known for yet.
+const edtFar = 1e20
+
+// edtRow sets d, along one row of the grid, to the squared distance of each voxel of set to the nearest voxel of the row outside it, edtFar when the row has none, and to 0 outside set.
+func edtRow(set []bool, d []float64) {
+	last := -1
+	for q, on := range set {
+		switch {
+		case !on:
+			last = q
+			d[q] = 0
+		case last < 0:
+			d[q] = edtFar
+		default:
+			d[q] = float64((q - last) * (q - last))
+		}
+	}
+	last = -1
+	for q := len(set) - 1; q >= 0; q-- {
+		if !set[q] {
+			last = q
+		} else if last >= 0 {
+			d[q] = min(d[q], float64((last-q)*(last-q)))
+		}
+	}
+}
+
+// envelope holds the lower envelope of the parabolas (q - p)² + h of a line's voxels p: their places, their heights, h + p², and where each takes over from the one before it; lines is scratch space for the lines of a slice.
+type envelope struct {
+	p       []int
+	h, g, z []float64
+	lines   []float64
+}
+
+// columns transforms the n lines that start at the first n values of d, each of length values stride apart, side by side through a copy that holds each in one piece.
+func (e *envelope) columns(d []float64, n, stride, length int) {
+	for q := range length {
+		for i, v := range d[q*stride:][:n] {
+			e.lines[i*length+q] = v
+		}
+	}
+	for i := range n {
+		e.line(e.lines[i*length:][:length])
+	}
+	for q := range length {
+		row := d[q*stride:][:n]
+		for i := range row {
+			row[i] = e.lines[i*length+q]
+		}
+	}
+}
+
+// line is the one-dimensional squared distance transform of f in place. A voxel of 0 keeps it, and none beyond it can be the nearest of the voxels before it, so each run between two of them is worked out alone. Every value is an integer or edtFar, so the result does not depend on rounding.
+func (e *envelope) line(f []float64) {
+	for q := 0; q < len(f); q++ {
+		if f[q] == 0 {
+			continue
+		}
+		from := q
+		for q < len(f) && f[q] != 0 {
+			q++
+		}
+		e.run(f, from, q)
+	}
+}
+
+// run transforms the run of f from from up to to, which a 0 or the line's end bounds on either side.
+func (e *envelope) run(f []float64, from, to int) {
+	k := -1
+	for p := max(from-1, 0); p < min(to+1, len(f)); p++ {
+		h := f[p]
+		if h >= edtFar {
+			continue
+		}
+		g, s := h+float64(p*p), math.Inf(-1)
+		for k >= 0 {
+			if s = (g - e.g[k]) / float64(2*(p-e.p[k])); s > e.z[k] {
+				break
+			}
 			k--
-			s = parabola(q, v[k])
+		}
+		if k < 0 {
+			s = math.Inf(-1)
 		}
 		k++
-		v[k] = q
-		z[k], z[k+1] = s, math.Inf(1)
+		e.p[k], e.h[k], e.g[k], e.z[k] = p, h, g, s
 	}
+	if k < 0 {
+		return
+	}
+	last := k
 	k = 0
-	for q := range n {
-		for z[k+1] < float64(q) {
+	for q := from; q < to; q++ {
+		for k < last && e.z[k+1] < float64(q) {
 			k++
 		}
-		p := v[k]
-		out[q] = float64((q-p)*(q-p)) + f[p]
+		p := e.p[k]
+		f[q] = float64((q-p)*(q-p)) + e.h[k]
 	}
 }
 

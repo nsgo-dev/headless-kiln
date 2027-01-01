@@ -90,18 +90,33 @@ func (b *SurfaceBVH) Walk(o, d [3]float64, tmin, tmax float64, leaf func(ti int3
 
 // anyHit reports whether the ray o + t·d meets a triangle other than skip for some t in (tmin, tmax].
 func (b *SurfaceBVH) AnyHit(o, d [3]float64, tmin, tmax float64, skip int32) bool {
-	hit := false
-	b.Walk(o, d, tmin, tmax, func(ti int32) bool {
-		if ti == skip {
-			return true
+	if len(b.Nodes) == 0 {
+		return false
+	}
+	inv := scenecore3.Reciprocal(d)
+	var stack [64]int32
+	sp := 1
+	for sp > 0 {
+		sp--
+		n := &b.Nodes[stack[sp]]
+		if !scenecore3.SurfaceRayBox(o, inv, n.Lo, n.Hi, tmin, tmax) {
+			continue
 		}
-		if t, ok := scenecore6.RayTri(o, d, &b.Tris[ti]); ok && t > tmin && t <= tmax {
-			hit = true
-			return false
+		if n.Left >= 0 {
+			stack[sp], stack[sp+1] = n.Right, n.Left
+			sp += 2
+			continue
 		}
-		return true
-	})
-	return hit
+		for _, ti := range b.Order[n.Start : n.Start+n.Count] {
+			if ti == skip {
+				continue
+			}
+			if t, ok := scenecore6.RayTri(o, d, &b.Tris[ti]); ok && t > tmin && t <= tmax {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // crossings counts the triangles the ray o + t·d, t > 0, crosses.
@@ -127,14 +142,19 @@ func (b *SurfaceBVH) ClosestWithin(p [3]float64, accept func(ti int32) bool, lim
 	if len(b.Nodes) == 0 {
 		return -1, best
 	}
-	var stack [64]int32
+	type waiting struct {
+		node int32
+		d    float64
+	}
+	var stack [64]waiting
+	stack[0].d = scenecore1.PointAABBDistSq(p, b.Nodes[0].Lo, b.Nodes[0].Hi)
 	sp := 1
 	for sp > 0 {
 		sp--
-		n := &b.Nodes[stack[sp]]
-		if scenecore1.PointAABBDistSq(p, n.Lo, n.Hi) >= best {
+		if stack[sp].d >= best {
 			continue
 		}
+		n := &b.Nodes[stack[sp].node]
 		if n.Left < 0 {
 			for _, ti := range b.Order[n.Start : n.Start+n.Count] {
 				if accept != nil && !accept(ti) {
@@ -148,11 +168,12 @@ func (b *SurfaceBVH) ClosestWithin(p [3]float64, accept func(ti int32) bool, lim
 			}
 			continue
 		}
-		l, r := n.Left, n.Right
-		if scenecore1.PointAABBDistSq(p, b.Nodes[l].Lo, b.Nodes[l].Hi) < scenecore1.PointAABBDistSq(p, b.Nodes[r].Lo, b.Nodes[r].Hi) {
-			l, r = r, l
+		far := waiting{n.Left, scenecore1.PointAABBDistSq(p, b.Nodes[n.Left].Lo, b.Nodes[n.Left].Hi)}
+		near := waiting{n.Right, scenecore1.PointAABBDistSq(p, b.Nodes[n.Right].Lo, b.Nodes[n.Right].Hi)}
+		if far.d < near.d {
+			far, near = near, far
 		}
-		stack[sp], stack[sp+1] = l, r
+		stack[sp], stack[sp+1] = far, near
 		sp += 2
 	}
 	return bestTri, math.Sqrt(best)
