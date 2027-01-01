@@ -342,7 +342,7 @@ func TestTouchingBoxesStayApart(t *testing.T) {
 	if b.Error > 0.06 {
 		t.Errorf("the plain box lies %.3f from the bevelled one", b.Error)
 	}
-	checkSolid(t, &s.Source, shells[2], b.Faces(), 0.06)
+	checkSolid(t, &s.Source, shells[2], b.Faces(0), 0.06)
 	round := &shape{}
 	round.lathe(Vec{}, profiles["vase"], 32)
 	round.UVs = nil
