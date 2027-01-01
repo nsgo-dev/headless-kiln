@@ -1,10 +1,14 @@
 name: Binary
 
-# Builds kiln from any branch for one system and keeps it for three days as the run's artifact, so that a change can be tried or its pictures rendered without a local Go build: gh workflow run binary.yml --ref <branch> -f target=darwin/arm64. Nothing is released or published.
+# Builds kiln from any branch for one system and keeps it for three days as the run's artifact, so that a change can be tried or its pictures rendered without a local Go build: gh workflow run binary.yml -f ref=<branch> -f target=darwin/arm64. It runs from main, so the branch needs no copy of this file. Nothing is released or published.
 
 on:
   workflow_dispatch:
     inputs:
+      ref:
+        description: Branch, tag or commit to build
+        type: string
+        default: main
       target:
         description: System and architecture to build for
         type: choice
@@ -17,13 +21,13 @@ on:
           - windows/amd64
           - windows/arm64
 
-run-name: Binary ${{ inputs.target }} of ${{ github.ref_name }}
+run-name: Binary ${{ inputs.target }} of ${{ inputs.ref }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: binary-${{ github.ref }}-${{ inputs.target }}
+  group: binary-${{ inputs.ref }}-${{ inputs.target }}
   cancel-in-progress: true
 
 jobs:
@@ -33,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
