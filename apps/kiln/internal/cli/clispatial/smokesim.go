@@ -22,23 +22,25 @@ type SmokesimResult struct {
 	MotionAtlas   string  `json:"motionAtlas,omitempty"`
 	MotionRange   float64 `json:"motionRange,omitempty"`
 	// SixWayPositive and SixWayNegative are the six-way lightmaps -sixway wrote, described by SixWaySidecar.
-	SixWayPositive string  `json:"sixWayPositive,omitempty"`
-	SixWayNegative string  `json:"sixWayNegative,omitempty"`
-	SixWaySidecar  string  `json:"sixWaySidecar,omitempty"`
-	Flow           string  `json:"flow"`
-	View           string  `json:"view"`
-	Grid           [3]int  `json:"grid"`
-	CellMetres     float64 `json:"cellMetres"`
-	Frames         int     `json:"frames"`
-	Cols           int     `json:"cols"`
-	Rows           int     `json:"rows"`
-	CellWidth      int     `json:"cellWidth"`
-	CellHeight     int     `json:"cellHeight"`
-	Width          int     `json:"width"`
-	Height         int     `json:"height"`
-	FPS            int     `json:"fps"`
-	Loop           bool    `json:"loop"`
-	LoopFrames     int     `json:"loopFrames,omitempty"`
+	SixWayPositive string `json:"sixWayPositive,omitempty"`
+	SixWayNegative string `json:"sixWayNegative,omitempty"`
+	SixWaySidecar  string `json:"sixWaySidecar,omitempty"`
+	Flow           string `json:"flow"`
+	// Solver is the gas solver that ran: sharp or nsgo.
+	Solver     string  `json:"solver"`
+	View       string  `json:"view"`
+	Grid       [3]int  `json:"grid"`
+	CellMetres float64 `json:"cellMetres"`
+	Frames     int     `json:"frames"`
+	Cols       int     `json:"cols"`
+	Rows       int     `json:"rows"`
+	CellWidth  int     `json:"cellWidth"`
+	CellHeight int     `json:"cellHeight"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	FPS        int     `json:"fps"`
+	Loop       bool    `json:"loop"`
+	LoopFrames int     `json:"loopFrames,omitempty"`
 	// Steps are the simulation steps taken, warmup and loop frames included.
 	Steps       int     `json:"steps"`
 	PeakDensity float64 `json:"peakDensity"`

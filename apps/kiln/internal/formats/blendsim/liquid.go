@@ -3,6 +3,7 @@ package blendsim
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -46,6 +47,9 @@ type LiquidScene struct {
 	Viscosity float64
 	// Velocity is the flows' initial velocity, nil when none has one.
 	Velocity *[3]float64
+	// Actions names the actions the scene's objects and shape keys play, each once in object order, which move the effectors, and Start is the scene frame the domain's cache starts at.
+	Actions []string
+	Start   int
 }
 
 // lastFluid returns object o's last Fluid modifier on in the viewport, false for none.
@@ -85,6 +89,7 @@ func ReadLiquid(sc *blend.Scene) (*LiquidScene, []string) {
 			domain = o
 			ls.Roles[o.Name] = LiquidDomain
 			ls.Resolution = int(d.Int("maxres"))
+			ls.Start = int(d.Int("cache_frame_start"))
 			ls.Frames = int(d.Int("cache_frame_end") - d.Int("cache_frame_start") + 1)
 			if d.Int("flags")&domainViscosity != 0 {
 				ls.Viscosity = d.Float("viscosity_base") * math.Pow(10, -float64(d.Int("viscosity_exponent")))
@@ -132,15 +137,21 @@ func ReadLiquid(sc *blend.Scene) (*LiquidScene, []string) {
 				continue
 			}
 			ls.Roles[o.Name] = LiquidObstacle
-			if o.Anim != nil && o.Anim.Action != nil {
-				note("%s: kiln liquidsim's obstacles stand still, so the effector stays where the scene starts it", o.Name)
-			}
 		}
 	}
 	if domain == nil {
 		return nil, notes
 	}
+	plays := func(d *blend.AnimData) {
+		if d != nil && d.Action != nil && !slices.Contains(ls.Actions, d.Action.Name) {
+			ls.Actions = append(ls.Actions, d.Action.Name)
+		}
+	}
 	for _, o := range sc.Objects {
+		plays(o.Anim)
+		if o.Mesh != nil {
+			plays(o.Mesh.KeyAnim)
+		}
 		if pd := o.Value.Get("pd"); pd.Valid() && pd.Int("forcefield") != 0 {
 			note("%s: kiln liquidsim has no force fields, and the %s field is left out", o.Name, fieldTypeNames[pd.Int("forcefield")])
 		}

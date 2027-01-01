@@ -42,7 +42,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		cols, cellSize, pressureIters, loopN    int
 		domainStr, view, flow, emitter          string
 		posStr, sizeStr, velStr, lightStr       string
-		smokeColor, boundary                    string
+		smokeColor, boundary, solver            string
 		temperature, density, flameRate, burst  float64
 		buoyDensity, buoyHeat, vorticity, dissp float64
 		flameSmoke, burn, ignition, maxTemp     float64
@@ -62,8 +62,9 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&res, "resolution", 64, fmt.Sprintf("simulation cells along the domain's longest side (8-%d)", smokesim.MaxRes))
 	fs.StringVar(&domainStr, "domain", "1,2,1", "domain size `x,y,z` in metres; y is up and the emitter sits on its floor")
 	fs.IntVar(&frames, "frames", 32, "frames to bake (1-1024)")
-	fs.IntVar(&fps, "fps", 24, "frame rate; the simulation steps 1/fps/substeps seconds at a time, fps*substeps at most 240")
-	fs.IntVar(&substeps, "substeps", 1, "simulation steps per frame")
+	fs.IntVar(&fps, "fps", 24, "frame rate, fps*substeps at most 240")
+	fs.IntVar(&substeps, "substeps", 0, "simulation steps per frame; 0 takes as many as the speed of the gas needs, or one with -solver nsgo")
+	fs.StringVar(&solver, "solver", "", "gas `solver`: sharp, kiln's own, which keeps the small eddies that make smoke billow and flames lick, or nsgo, the smoother one NSGo Game runs live, which alone runs on a GPU (default sharp, nsgo with -device gpu)")
 	fs.IntVar(&warmup, "warmup", 0, "frames simulated before the first baked one")
 	fs.IntVar(&cols, "cols", 8, "sheet columns; frames fill rows from the top left")
 	fs.IntVar(&cellSize, "cell-size", 128, "frame size in `pixels` along its longer side (8-1024); the other follows the domain's aspect")
@@ -86,7 +87,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&ignition, "flame-ignition", 1.5, "heat at a flame's edge (Blender's Flame Ignition)")
 	fs.Float64Var(&maxTemp, "flame-max-temp", 3, "heat at a flame's core (Blender's Flame Maximum)")
 	fs.StringVar(&boundary, "boundary", smokesim.BoundaryOpen, "domain `walls`: open (gas leaves through every side) or closed")
-	fs.IntVar(&pressureIters, "pressure-iters", 64, "red-black Gauss-Seidel pressure iterations per step (1-128)")
+	fs.IntVar(&pressureIters, "pressure-iters", 64, "red-black Gauss-Seidel pressure iterations per step of -solver nsgo (1-128); sharp solves the pressure exactly")
 	fs.Float64Var(&turbulence, "turbulence", 0.3, "seeded noise added to the emitter's velocity in m/s (>= 0)")
 	fs.Int64Var(&seed, "seed", 0, "turbulence noise `seed`")
 	fs.Float64Var(&absorption, "absorption", 12, "extinction per metre of one unit of density (> 0)")
@@ -108,7 +109,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&engine, "engine", "", "also write the gas for an `engine` beside -o: nsgo (<stem>.scene.yaml, an NSGo Game scene whose smokeDomain object runs the simulation live, its source rate calibrated by running it, with a report of the settings it carries approximately or not at all)")
 	fs.BoolVar(&fogFit, "fog-fit", false, "with -engine nsgo, also fit a fogVolume (box, ellipsoid or cylinder, whichever fits best) to the simulated density by least squares and add it to the scene hidden, a static haze for distant or low-end views")
 	fs.StringVar(&fogFrame, "fog-frame", "mean", "density -fog-fit fits: mean (averaged over every frame), last, or a sheet frame `N` from 0")
-	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (-solver nsgo in NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and -solver nsgo needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -128,8 +129,8 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		switch {
 		case frames < 1 || frames > 1024:
 			return clicore.Usagef("-frames must be between 1 and 1024, got %d", frames)
-		case fps < 1 || substeps < 1 || fps*substeps > 240:
-			return clicore.Usagef("-fps and -substeps must be >= 1 with fps*substeps at most 240, got %d and %d", fps, substeps)
+		case fps < 1 || substeps < 0 || fps*max(substeps, 1) > 240:
+			return clicore.Usagef("-fps must be >= 1 and -substeps >= 0 with fps*substeps at most 240, got %d and %d", fps, substeps)
 		case warmup < 0:
 			return clicore.Usagef("-warmup must be >= 0, got %d", warmup)
 		case cols < 1:
@@ -151,6 +152,16 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		dev, err := clicore.ParseDeviceFlag(device)
 		if err != nil {
 			return err
+		}
+		itersSet := false
+		fs.Visit(func(f *flag.Flag) { itersSet = itersSet || f.Name == "pressure-iters" })
+		switch {
+		case solver == "" && dev == rendercore.DeviceGPU:
+			solver = smokesim.SolverNSGo
+		case solver == "":
+			solver = smokesim.SolverSharp
+		case solver != smokesim.SolverSharp && solver != smokesim.SolverNSGo:
+			return clicore.Usagef("-solver must be %s or %s, got %q", smokesim.SolverSharp, smokesim.SolverNSGo, solver)
 		}
 		domain, err := clispatial.ParseVec3CSV(domainStr)
 		if err != nil {
@@ -257,7 +268,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			volume = &smokesim.VolumeOptions{Every: volumeEvery, Velocity: volumeVelocity}
 		}
 		simOpts := smokesim.Options{
-			Res: res, Domain: domain, DT: 1 / float64(fps*substeps), Flow: flow, Boundary: boundary, PressureIters: pressureIters,
+			Res: res, Domain: domain, DT: 1 / float64(fps*max(substeps, 1)), Solver: solver, Flow: flow, Boundary: boundary, PressureIters: pressureIters,
 			BuoyancyDensity: buoyDensity, BuoyancyHeat: buoyHeat, Vorticity: vorticity, Dissipation: dissp,
 			Burn: burn, FlameSmoke: flameSmoke, IgnitionTemp: ignition, MaxTemp: maxTemp,
 			Turbulence: turbulence, Seed: seed, Emitters: []smokesim.Emitter{em},
@@ -364,11 +375,14 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		doc := clispatial.SmokesimResult{
 			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "smokesim", Diagnostics: []diag.Diagnostic{}},
 			DeviceDoc:   deviceDoc,
-			AtlasFormat: atlasFormat, Flow: flow, View: view, Grid: baked.Grid, CellMetres: math.Round(baked.DX*1e6) / 1e6,
+			AtlasFormat: atlasFormat, Flow: flow, Solver: solver, View: view, Grid: baked.Grid, CellMetres: math.Round(baked.DX*1e6) / 1e6,
 			Frames: frames, Cols: min(cols, frames), Rows: (frames + min(cols, frames) - 1) / min(cols, frames),
 			CellWidth: cw, CellHeight: ch, Width: sheet.Atlas.Width, Height: sheet.Atlas.Height, FPS: fps, Loop: loop, LoopFrames: loopFrames,
 			Steps: baked.Steps, PeakDensity: math.Round(baked.PeakDensity*1e6) / 1e6,
 			GOARCH: runtime.GOARCH, PixelSHA256: renderanime.PixelHash(sheet.Sheet),
+		}
+		if itersSet && solver == smokesim.SolverSharp {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Info, Code: "flag-unused", Message: "-pressure-iters does nothing: the sharp solver solves the pressure exactly; only -solver nsgo iterates"})
 		}
 		if doc.Atlas, doc.ImportSidecar, err = sheet.Write(out, atlasFormat); err != nil {
 			return err
@@ -393,7 +407,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if engine == "nsgo" {
 			o := smokensgo.Options{
-				Name: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Sim: simOpts, FPS: fps, Substeps: substeps, Frames: frames, Warmup: warmup, Loop: loop,
+				Name: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Sim: simOpts, FPS: fps, Substeps: max(substeps, 1), Frames: frames, Warmup: warmup, Loop: loop,
 				Look:   smokensgo.Look{Absorption: absorption, SmokeColor: fmt.Sprintf("#%02x%02x%02x", col.R, col.G, col.B), FlameIntensity: flameIntensity, SelfShadow: selfShadow, Light: light},
 				Masses: masses, Glow: glow,
 			}

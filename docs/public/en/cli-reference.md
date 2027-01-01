@@ -7242,7 +7242,9 @@ kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.u
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-device device` |  | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-anim file.yaml` |  | cutscene file.yaml whose motion moves a scene's obstacles |
+| `-clip clip` |  | the model's clip, by name or 0-based index, whose motion moves the obstacles (default the only clip, when it has one) |
+| `-device device` |  | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none or a clip moves an obstacle) or auto (gpu when there is one and the obstacles stay put, else cpu, recorded as deviceFallback) |
 | `-domain glob` | `domain*` | glob naming the one node whose bounds are the closed simulation box (Blender's Domain) |
 | `-fps rate` | `24` | frame rate of the simulation and clip (1-240) |
 | `-frames N` | `48` | baked frames N, frame 0 the initial state (1-1000) |
@@ -7252,10 +7254,10 @@ kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.u
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid glob` | `liquid*` | glob naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow) |
 | `-mesh-scale factor` | `2` | surface grid upres factor over the simulation grid (1-4) |
-| `-mesh-smoothing passes` | `1` | smoothing passes over the surface field (0-8) |
+| `-mesh-smoothing passes` | `1` | smoothing passes that take the ripples of the particles out of the surface and keep its volume (0-8) |
 | `-o file` |  | output file (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/\<name>-liquid.glb) |
-| `-obstacle glob` | `*` | glob naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored. A .blend input given none of the four globs takes its Fluid modifiers' liquid domain, Geometry and Inflow liquid flows and collision effectors instead, and its domain's resolution, frame range, viscosity and gravity, its scene's frame rate and its flows' initial velocity stand for the flags not given |
-| `-particle-radius cells` | `0.6` | surface radius of each particle in cells (0.25-4) |
+| `-obstacle glob` | `*` | glob naming the collider nodes among the rest (Blender's Effector), which push the liquid as the model's clip (-clip) or a cutscene (-anim) moves them; other nodes are ignored. A .blend input given none of the four globs takes its Fluid modifiers' liquid domain, Geometry and Inflow liquid flows and collision effectors instead, and its domain's resolution, frame range, viscosity and gravity, its scene's frame rate and its flows' initial velocity stand for the flags not given |
+| `-particle-radius cells` | `0.6` | size of each particle on the surface in cells (0.25-4); larger gives a smoother surface and rounds off thin sheets |
 | `-particles dir` |  | also write each frame's particles to dir as binary PLY point clouds with velocities |
 | `-resolution N` | `32` | simulation cells N along the domain's longest side (8-128) |
 | `-seed seed` |  | seed of the particle sampling jitter |
@@ -7411,7 +7413,7 @@ kiln smokesim [flags]
 | `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |
 | `-cols int` | `8` | sheet columns; frames fill rows from the top left |
 | `-density float` | `1` | smoke density the emitter sets (>= 0) |
-| `-device device` |  | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
+| `-device device` |  | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (-solver nsgo in NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and -solver nsgo needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
 | `-dissipation float` |  | rate per second at which smoke fades (>= 0) |
 | `-domain x,y,z` | `1,2,1` | domain size x,y,z in metres; y is up and the emitter sits on its floor |
 | `-emitter shape` | `sphere` | emitter shape: sphere, box, plane or mesh:\<file.glb\|.gltf\|.obj\|.stl> |
@@ -7426,7 +7428,7 @@ kiln smokesim [flags]
 | `-flame-smoke float` | `1` | smoke given off by burning fuel (Blender's Flame Smoke, >= 0) |
 | `-fog-fit` |  | with -engine nsgo, also fit a fogVolume (box, ellipsoid or cylinder, whichever fits best) to the simulated density by least squares and add it to the scene hidden, a static haze for distant or low-end views |
 | `-fog-frame N` | `mean` | density -fog-fit fits: mean (averaged over every frame), last, or a sheet frame N from 0 |
-| `-fps int` | `24` | frame rate; the simulation steps 1/fps/substeps seconds at a time, fps\*substeps at most 240 |
+| `-fps int` | `24` | frame rate, fps\*substeps at most 240 |
 | `-frames int` | `32` | frames to bake (1-1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light x,y,z` | `-1,1.5,1` | direction x,y,z toward the directional light |
@@ -7436,13 +7438,14 @@ kiln smokesim [flags]
 | `-motion-vectors` |  | also write a \_motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 \* -motion-range) |
 | `-normals` |  | also write a \_normal.png sheet of view-space normals from the density gradient |
 | `-o .png` |  | output sprite sheet .png; the atlas JSON, import sidecar and any \_normal.png and \_motion.png are written beside it (required) |
-| `-pressure-iters int` | `64` | red-black Gauss-Seidel pressure iterations per step (1-128) |
+| `-pressure-iters int` | `64` | red-black Gauss-Seidel pressure iterations per step of -solver nsgo (1-128); sharp solves the pressure exactly |
 | `-resolution int` | `64` | simulation cells along the domain's longest side (8-128) |
 | `-seed seed` |  | turbulence noise seed |
 | `-self-shadow` | `true` | shadow the smoke by its own density |
 | `-sixway` |  | also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: \_sixway\_positive.png (light from the right, top and back, opacity in A) and \_sixway\_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a \_sixway.json of the channels and engine setup |
 | `-smoke-color #rrggbb` | `#b3b3b3` | smoke albedo #rrggbb |
-| `-substeps int` | `1` | simulation steps per frame |
+| `-solver solver` |  | gas solver: sharp, kiln's own, which keeps the small eddies that make smoke billow and flames lick, or nsgo, the smoother one NSGo Game runs live, which alone runs on a GPU (default sharp, nsgo with -device gpu) |
+| `-substeps int` |  | simulation steps per frame; 0 takes as many as the speed of the gas needs, or one with -solver nsgo |
 | `-temperature float` | `1` | heat the emitter sets (Blender's Temperature Difference) |
 | `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0) |
 | `-type type` | `smoke` | flow type: smoke, fire, or both (Blender's Fire + Smoke) |

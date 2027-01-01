@@ -101,10 +101,10 @@ func (s *Sim) advectFire(dt float64) {
 			}
 		}
 	})
-	for _, f := range [][]float64{s.Fuel, s.React} {
+	for _, f := range [][]float32{s.Fuel, s.React} {
 		s.pool.slices(s.NZ, func(k int) {
 			for c := k * s.NX * s.NY; c < (k+1)*s.NX*s.NY; c++ {
-				s.scratch[c] = sample(cl, f, s.back[0][c], s.back[1][c], s.back[2][c])
+				s.scratch[c] = float32(sample(cl, f, s.back[0][c], s.back[1][c], s.back[2][c]))
 			}
 		})
 		copy(f, s.scratch)

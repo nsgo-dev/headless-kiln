@@ -191,10 +191,10 @@ func TestFireGlowsOnlyWhereFuelBurns(t *testing.T) {
 	o := tinyOptions()
 	o.Flow = FlowFire
 	s := newSim(t, o)
-	orig := make([]float64, len(s.Fuel))
+	orig := make([]float32, len(s.Fuel))
 	lit := 0
 	for range 10 {
-		s.emit()
+		s.emit(o.DT)
 		copy(orig, s.Fuel)
 		s.burn(o.DT)
 		for c, f := range s.Flame {
@@ -205,8 +205,7 @@ func TestFireGlowsOnlyWhereFuelBurns(t *testing.T) {
 				}
 			}
 		}
-		s.D.Step()
-		s.advectFire(o.DT)
+		s.gas.step(o.DT, s.D.Density(), s.D.Temperature(), s.Fuel, s.React)
 		s.Time += o.DT
 	}
 	if lit == 0 {

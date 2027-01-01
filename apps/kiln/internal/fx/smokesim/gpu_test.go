@@ -12,7 +12,7 @@ import (
 
 func TestSmokeGPUGap(t *testing.T) {
 	smoke := tinyOptions()
-	smoke.Turbulence = 0
+	smoke.Turbulence, smoke.Solver = 0, SolverNSGo
 	for _, tc := range []struct {
 		name string
 		edit func(*BakeOptions)
@@ -20,6 +20,7 @@ func TestSmokeGPUGap(t *testing.T) {
 	}{
 		{"buoyant smoke", func(*BakeOptions) {}, ""},
 		{"turbulence without emitters", func(o *BakeOptions) { o.Sim.Turbulence, o.Sim.Emitters = 0.3, nil }, ""},
+		{"kiln's own solver", func(o *BakeOptions) { o.Sim.Solver = "" }, "sharp gas solver (-solver nsgo runs there)"},
 		{"fire", func(o *BakeOptions) { o.Sim.Flow = FlowFire }, "fire"},
 		{"fire and smoke", func(o *BakeOptions) { o.Sim.Flow = FlowBoth }, "fire"},
 		{"motion vectors", func(o *BakeOptions) { o.Render.Motion = true }, "motion vectors"},
@@ -60,6 +61,7 @@ func TestSmokeGPUMatchesCPU(t *testing.T) {
 	plume := tinyOptions()
 	plume.Res, plume.Domain, plume.Turbulence = 32, [3]float64{1, 2, 1}, 0
 	burst := tinyOptions()
+	plume.Solver, burst.Solver = SolverNSGo, SolverNSGo
 	burst.Res, burst.Boundary, burst.Turbulence, burst.Dissipation = 24, BoundaryClosed, 0, 0.5
 	burst.BuoyancyDensity = -0.5
 	burst.Emitters = []Emitter{{Shape: ShapeBox, Center: [3]float64{0.1, 0.25, -0.05}, Size: [3]float64{0.3, 0.2, 0.25}, Temperature: 2, Density: 0.8, Burst: 0.5}}

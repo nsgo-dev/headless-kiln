@@ -169,6 +169,9 @@ func TestSmokesimCLIDevice(t *testing.T) {
 	if auto.Device != "cpu" || auto.DeviceFallback == "" || auto.PixelSHA256 != cpu.PixelSHA256 {
 		t.Fatalf("-device auto without a GPU: device %q, fallback %q, pixels %s, cpu's %s", auto.Device, auto.DeviceFallback, auto.PixelSHA256, cpu.PixelSHA256)
 	}
+	if auto.Solver != "sharp" || !strings.Contains(auto.DeviceFallback, "-solver nsgo") {
+		t.Fatalf("-device auto ran the %s solver and fell back with %q, want the sharp one and a hint at -solver nsgo", auto.Solver, auto.DeviceFallback)
+	}
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -178,7 +181,7 @@ func TestSmokesimCLIDevice(t *testing.T) {
 		{[]string{"-turbulence", "0", "-emitter-vel", "0,1,0"}, "emitter velocity"},
 		{[]string{"-turbulence", "0", "-motion-vectors"}, "motion vectors"},
 	} {
-		doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, "fallback.png"), append(tc.args, "-device", "auto")...))
+		doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, "fallback.png"), append(tc.args, "-solver", "nsgo", "-device", "auto")...))
 		if doc.Device != "cpu" || !strings.Contains(doc.DeviceFallback, tc.want) {
 			t.Errorf("-device auto %v: device %q, fallback %q, want one naming %s", tc.args, doc.Device, doc.DeviceFallback, tc.want)
 		}
