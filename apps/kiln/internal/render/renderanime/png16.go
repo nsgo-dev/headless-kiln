@@ -146,7 +146,7 @@ func (s *Session) frame16(cam *scene3d.Camera, fxaa bool) (*image.RGBA64, *image
 	if s.opts.Transparent {
 		s.r.RecordShadows(enc)
 		if s.r.HasTransmission() {
-			if err := s.r.RecordTransmissionBackground(enc, rendercore.LinearCode(s.opts.GlassBackdrop), func(*gpu.RenderPass) {}); err != nil {
+			if err := s.r.RecordTransmissionBackground(enc, s.glassBackdrop(), func(*gpu.RenderPass) {}); err != nil {
 				return nil, nil, renderlookdev.Stats{}, fmt.Errorf("render: %w", err)
 			}
 		}
@@ -315,6 +315,16 @@ func (s *Session) autoExposureEV(raw []byte, n int) float32 {
 	return env.AutoExposure.TargetEV(float32(math.Exp2(sum / float64(count))))
 }
 
+// glassBackdrop is the linear colour glass shows where nothing stands behind it.
+func (s *Session) glassBackdrop() core.Color {
+	if !s.white.Active() || s.opts.GlassBackdrop == 0 {
+		return rendercore.LinearCode(s.opts.GlassBackdrop)
+	}
+	c := s.white.Behind(renderlookdev.LinearColor(s.opts.GlassBackdrop))
+	code := func(v float32) uint32 { return uint32(min(v, 1)*0xff + 0.5) }
+	return core.RGB(code(c.X)<<16 | code(c.Y)<<8 | code(c.Z))
+}
+
 // resolvePNG16 decodes the rw x rh RGBA16Float buffer, applies CPU tone mapping, composites the background when not transparent, averages each SS x SS block in display-referred float space, and quantises to RGBA64 and RGBA8.
 func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RGBA, bool) {
 	tm := s.built.Environment.ToneMap
@@ -329,7 +339,7 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		if isFalseColor {
 			return rendercore.ApplyFalseColor(lin, tm.Exposure)
 		}
-		return render3d.ApplyToneMap(lin, tm)
+		return s.white.ToneMap(lin, tm)
 	}
 	skyColor := s.built.Environment.SkyColor
 	isColorSky := s.built.Environment.SkyKind == sceneformat.SkyColor
@@ -429,7 +439,7 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		case s.opts.Transparent:
 			bgQ = [4]uint16{0, 0, 0, 0}
 		case isColorSky:
-			m := render3d.ApplyToneMap(skyColor, tm)
+			m := s.white.ToneMap(skyColor, tm)
 			bgQ = [4]uint16{rendercore.Quant16(float64(m.X)), rendercore.Quant16(float64(m.Y)), rendercore.Quant16(float64(m.Z)), 0xffff}
 		default:
 			bgQ = [4]uint16{rendercore.Quant16(clearR), rendercore.Quant16(clearG), rendercore.Quant16(clearB), 0xffff}

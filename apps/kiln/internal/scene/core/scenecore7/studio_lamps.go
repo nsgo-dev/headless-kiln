@@ -35,11 +35,11 @@ type roomLamp struct {
 	toward, light math3d.Vec3
 }
 
-// tracedRoomKey tells one traced room from another: the room, its lamps and the intensity its light is scaled by.
+// tracedRoomKey tells one traced room from another: the room, its lamps, the intensity its light is scaled by and how much of the drawn room there is in it.
 type tracedRoomKey struct {
-	room      *render3d.HDRCubemap
-	lamps     [4]roomLamp
-	intensity float32
+	room             *render3d.HDRCubemap
+	lamps            [4]roomLamp
+	intensity, drawn float32
 }
 
 // tracedRoom keeps the last room TracedStudio built, which every frame of a turntable shares.
@@ -49,13 +49,13 @@ var tracedRoom struct {
 	room, lamps *render3d.HDRCubemap
 }
 
-// TracedStudio is b and the room around it as a path tracer should see them, and the softboxes that hang there on their own, or a nil room when b is not lit by one and nil softboxes when none hang in it. Its lamps hang in the room as softboxes, which glossy surfaces show whole, instead of shining from a point each, and the room's own panels are spread out into soft light without edges. bareLamps keeps the lamps as they are, for the photons of caustics, which start from lamps alone.
-func TracedStudio(b *scenemodel.Built, bareLamps bool) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
+// TracedStudio is b and the room around it as a path tracer should see them, and the softboxes that hang there on their own, or a nil room when b is not lit by one and nil softboxes when none hang in it. Its lamps hang in the room as softboxes, which glossy surfaces show whole, instead of shining from a point each, and the room's own panels are spread out into soft light without edges. bareLamps keeps the lamps as they are, for the photons of caustics, which start from lamps alone. drawn, 0 to 1, is how much of that soft room gives way to the one drawRoom draws for polished metal.
+func TracedStudio(b *scenemodel.Built, bareLamps bool, drawn float32) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
 	key, lit, ok := roomOf(b)
 	if !ok {
 		return b, nil, nil
 	}
-	tkey := tracedRoomKey{room: lit.SkyCubemap, intensity: b.Environment.IBLIntensity}
+	tkey := tracedRoomKey{room: lit.SkyCubemap, intensity: b.Environment.IBLIntensity, drawn: drawn}
 	if bareLamps || len(b.Lights) > len(tkey.lamps) {
 		return b, lit.SkyCubemap, nil
 	}
@@ -73,7 +73,16 @@ func TracedStudio(b *scenemodel.Built, bareLamps bool) (built *scenemodel.Built,
 		if key.paper != (math3d.Vec3{}) {
 			room = paperRoom(room, key.paper)
 		}
-		lamps = hangLamps(room, tkey.lamps[:len(b.Lights)], tkey.intensity)
+		hung := tkey.lamps[:len(b.Lights)]
+		for i, l := range hung {
+			if !l.isBox(i) {
+				addLamp(room, l, tkey.intensity, func(toward math3d.Vec3) float32 { return lobe(toward.Dot(l.toward)) })
+			}
+		}
+		if drawn > 0 {
+			mixRooms(room, drawRoom(key, hung, tkey.intensity), drawn)
+		}
+		lamps = hangLamps(hung, tkey.intensity)
 		for face := range room.Faces {
 			for i, c := range lamps.Faces[face] {
 				for k := range c {
@@ -108,24 +117,30 @@ func lampOf(l *scenemodel.Light) (roomLamp, bool) {
 	return roomLamp{toward: toward.Norm(), light: color.Scale(l.Doc.EffectiveIntensity())}, toward != (math3d.Vec3{})
 }
 
-// hangLamps returns a room that holds nothing but a softbox for each of lamps, whose light is scaled by intensity. It adds to room the light of those that get no softbox.
-func hangLamps(room *render3d.HDRCubemap, lamps []roomLamp, intensity float32) *render3d.HDRCubemap {
-	out := newRoom(room.Size)
+// box is the width and height in radians of the softbox of l, the lamp of a rig that comes at i.
+func (l roomLamp) box(i int) (width, height float32) {
+	strength := max(l.light.X, l.light.Y, l.light.Z)
+	if i == 0 {
+		width = float32(math.Sqrt(float64(strength / keyBoxRadiance / keyBoxAspect)))
+		return width, width * keyBoxAspect
+	}
+	return strength / stripBoxRadiance / stripBoxHeight, stripBoxHeight
+}
+
+// isBox is whether l, the lamp of a rig that comes at i, is strong and high enough to hang as a softbox.
+func (l roomLamp) isBox(i int) bool {
+	width, _ := l.box(i)
+	return l.toward.Y >= lampHorizon && width >= stripBoxWidth
+}
+
+// hangLamps returns a room that holds nothing but the softboxes of lamps, whose light is scaled by intensity.
+func hangLamps(lamps []roomLamp, intensity float32) *render3d.HDRCubemap {
+	out := newRoom(tracedRoomSize)
 	for i, l := range lamps {
-		if l.light == (math3d.Vec3{}) {
-			continue
+		if l.isBox(i) {
+			w, h := l.box(i)
+			addLamp(out, l, intensity, upright(l.toward, w, h, 0))
 		}
-		strength := max(l.light.X, l.light.Y, l.light.Z)
-		w, h := strength/stripBoxRadiance/stripBoxHeight, float32(stripBoxHeight)
-		if i == 0 {
-			w = float32(math.Sqrt(float64(strength / keyBoxRadiance / keyBoxAspect)))
-			h = w * keyBoxAspect
-		}
-		if l.toward.Y < lampHorizon || w < stripBoxWidth {
-			addLamp(room, l, intensity, func(toward math3d.Vec3) float32 { return lobe(toward.Dot(l.toward)) })
-			continue
-		}
-		addSoftboxLamp(out, l, w, h, intensity)
 	}
 	return out
 }
@@ -166,11 +181,8 @@ func lobe(cos float32) float32 {
 // lobeSolid is the integral of lobe over every direction.
 const lobeSolid = 2 * math.Pi / 17
 
-// spreadRoom is room with the light of its panels spread out by lobe, as strong above the horizon as it was.
-func spreadRoom(room *render3d.HDRCubemap) *render3d.HDRCubemap {
-	type panel struct {
-		toward, light math3d.Vec3
-	}
+// coarseRoom is room with faces of ambienceSource texels.
+func coarseRoom(room *render3d.HDRCubemap) *render3d.HDRCubemap {
 	coarse := newRoom(ambienceSource)
 	block := room.Size / ambienceSource
 	for face := range coarse.Faces {
@@ -184,6 +196,15 @@ func spreadRoom(room *render3d.HDRCubemap) *render3d.HDRCubemap {
 			}
 		}
 	}
+	return coarse
+}
+
+// spreadRoom is room with the light of its panels spread out by lobe, as strong above the horizon as it was.
+func spreadRoom(room *render3d.HDRCubemap) *render3d.HDRCubemap {
+	type panel struct {
+		toward, light math3d.Vec3
+	}
+	coarse := coarseRoom(room)
 	panels := make([]panel, 0, 6*ambienceSource*ambienceSource)
 	var before, after float32
 	eachTexel(coarse, func(c *[3]float32, toward math3d.Vec3, solid float32) {
@@ -240,43 +261,54 @@ func spreadRoom(room *render3d.HDRCubemap) *render3d.HDRCubemap {
 
 // addLamp adds to room, whose light is scaled by intensity, the light of l in the directions shape gives a share of 0 to 1, as much as lays l's light on a surface that faces it.
 func addLamp(room *render3d.HDRCubemap, l roomLamp, intensity float32, shape func(toward math3d.Vec3) float32) {
+	shares := make([]float32, 0, len(room.Faces)*room.Size*room.Size)
+	eachTexel(room, func(_ *[3]float32, toward math3d.Vec3, _ float32) { shares = append(shares, shape(toward)) })
+	addLampTexels(room, l, intensity, shares)
+}
+
+// addLampTexels is addLamp with the share of each texel in the order of eachTexel.
+func addLampTexels(room *render3d.HDRCubemap, l roomLamp, intensity float32, shares []float32) {
 	var facing float32
+	i := 0
 	eachTexel(room, func(_ *[3]float32, toward math3d.Vec3, solid float32) {
 		if cos := toward.Dot(l.toward); cos > 0 {
-			facing += shape(toward) * cos * solid
+			facing += shares[i] * cos * solid
 		}
+		i++
 	})
 	if !(facing > 0) || !(intensity > 0) {
 		return
 	}
 	light := l.light.Scale(1 / (facing * intensity))
-	eachTexel(room, func(c *[3]float32, toward math3d.Vec3, _ float32) {
-		if s := shape(toward); s > 0 {
+	i = 0
+	eachTexel(room, func(c *[3]float32, _ math3d.Vec3, _ float32) {
+		if s := shares[i]; s > 0 {
 			c[0] += light.X * s
 			c[1] += light.Y * s
 			c[2] += light.Z * s
 		}
+		i++
 	})
 }
 
-// addSoftboxLamp hangs l in room as a softbox width by height radians large that stands upright and faces the model.
-func addSoftboxLamp(room *render3d.HDRCubemap, l roomLamp, width, height, intensity float32) {
-	right := (math3d.Vec3{Y: 1}).Cross(l.toward).Norm()
+// upright is the shape of a panel width by height radians large, and wider by margin on every side, that stands upright toward a direction and faces the model: 1 on it and 0 beside it.
+func upright(at math3d.Vec3, width, height, margin float32) func(toward math3d.Vec3) float32 {
+	right := (math3d.Vec3{Y: 1}).Cross(at).Norm()
 	if right == (math3d.Vec3{}) {
 		right = math3d.Vec3{X: 1}
 	}
-	up := l.toward.Cross(right)
-	halfW, halfH := float32(math.Tan(float64(width/2))), float32(math.Tan(float64(height/2)))
+	up := at.Cross(right)
+	halfW, halfH := float32(math.Tan(float64(width/2)))+margin, float32(math.Tan(float64(height/2)))+margin
 	// The edge falls off over two texels: a sharper one shows the texels as steps.
 	const edge = 4.0 / tracedRoomSize
-	addLamp(room, l, intensity, func(toward math3d.Vec3) float32 {
-		depth := toward.Dot(l.toward)
+	return func(toward math3d.Vec3) float32 {
+		depth := toward.Dot(at)
 		if depth <= 0 {
 			return 0
 		}
 		x, y := toward.Dot(right)/depth, toward.Dot(up)/depth
 		return softStep((halfW-max(x, -x))/edge+0.5) * softStep((halfH-max(y, -y))/edge+0.5)
-	})
+	}
 }
 
 // softStep rises smoothly from 0 to 1 as t does.

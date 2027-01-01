@@ -36,7 +36,7 @@ func TestTracedStudioKeepsTheLight(t *testing.T) {
 				StandOnPaper(b, paper)
 			}
 			before := StudioRoom(b)
-			studio, room, lamps := TracedStudio(b, false)
+			studio, room, lamps := TracedStudio(b, false, 0)
 			if before == nil || room == nil || lamps == nil || len(studio.Lights) > 0 || len(b.Lights) == 0 {
 				t.Fatalf("%s: the lamps do not hang in the room", preset)
 			}
@@ -46,10 +46,10 @@ func TestTracedStudioKeepsTheLight(t *testing.T) {
 					t.Errorf("%s, paper %v: a surface that faces %v gets %.2f times the light it did (%v, was %v)", preset, paper.X, n, ratio, is, was)
 				}
 			}
-			if bare, same, lamps := TracedStudio(b, true); same != before || lamps != nil || len(bare.Lights) != len(b.Lights) {
+			if bare, same, lamps := TracedStudio(b, true, 0); same != before || lamps != nil || len(bare.Lights) != len(b.Lights) {
 				t.Errorf("%s: caustics lost the lamps their photons start from", preset)
 			}
-			if _, again, _ := TracedStudio(b, false); again != room {
+			if _, again, _ := TracedStudio(b, false, 0); again != room {
 				t.Errorf("%s: the next frame builds the room anew", preset)
 			}
 		}
@@ -60,7 +60,7 @@ func TestTracedStudioKeepsTheLight(t *testing.T) {
 func TestStudioSoftboxIsCrisp(t *testing.T) {
 	b := &scenemodel.Built{}
 	ApplyStudioLightingWith(b, scenecore3.StudioOptions{Preset: scenecore3.StudioPreset3Point, Softbox: true})
-	_, room, _ := TracedStudio(b, false)
+	_, room, _ := TracedStudio(b, false, 0)
 	key, ok := lampOf(b.Lights[0])
 	if !ok {
 		t.Fatal("the key is no lamp a softbox can replace")
