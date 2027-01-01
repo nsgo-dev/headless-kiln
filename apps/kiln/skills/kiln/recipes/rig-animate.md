@@ -44,7 +44,7 @@ Several in one call, each added to the same file; the arms hang relaxed beside t
 kiln clip idle,walk,run,attack,jump rig.glb -sheet clips.png -o rig.glb
 ```
 
-Also `hit death cast block dodge crouch wave cheer talk sit strafe_l strafe_r climb interact pickup_ground stun knockdown getup guard swim crawl carry push turn start stop`. Walk and run move the body forward; `-in-place` keeps it on the spot, for engines that move it themselves. One clip by itself takes its own flags: `-stride 0.6`, `-travel-speed 1.4`, `-intensity 1.3` (actions), `-duration`, `-side left`, `-name`. Attack over a walk: `kiln clip layer rig.glb -clip walk -overlay attack -mask upper_body -name walk_attack -o rig.glb`.
+Also `hit death cast block dodge crouch wave cheer talk sit strafe_l strafe_r climb interact pickup_ground stun knockdown getup guard swim crawl carry push turn start stop`. Walk and run move the body forward; `-in-place` keeps it on the spot, for engines that move it themselves. `wave` holds the hand beside the head, palm to the front, whatever the size of either; do not key one by hand. One clip by itself takes its own flags: `-stride 0.6`, `-travel-speed 1.4`, `-intensity 1.3` (actions), `-duration`, `-side left`, `-name`. Attack over a walk: `kiln clip layer rig.glb -clip walk -overlay attack -mask upper_body -name walk_attack -o rig.glb`.
 
 Clips from elsewhere, Mixamo .fbx or .bvh included: `kiln retarget -from dance.fbx -to rig.glb -ik feet -o rig.glb`.
 

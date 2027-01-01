@@ -210,3 +210,19 @@ func ReadVec3(values []float32, k int) math3d.Vec3 {
 	o := k * 3
 	return math3d.Vec3{X: values[o], Y: values[o+1], Z: values[o+2]}
 }
+
+// ParseNLAInfluence parses influence keys written as ParseEnvelope's "time:value,time:value,..." (";" also separates keys) with values in [0, 1].
+func ParseNLAInfluence(spec string) ([]animcore.NLAInfluenceKey, error) {
+	pts, err := ParseEnvelope(strings.ReplaceAll(spec, ";", ","))
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]animcore.NLAInfluenceKey, len(pts))
+	for i, p := range pts {
+		if p.Weight < 0 || p.Weight > 1 {
+			return nil, fmt.Errorf("influence key %g:%g: value must be in [0, 1]", p.Time, p.Weight)
+		}
+		keys[i] = animcore.NLAInfluenceKey{Time: p.Time, Value: p.Weight}
+	}
+	return keys, nil
+}

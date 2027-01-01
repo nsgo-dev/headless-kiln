@@ -89,8 +89,8 @@ func newSideField(tris [][3]math3d.Vec3, side, cell float64) *sideField {
 	return f
 }
 
-// restParts splits the skin and everything hung from the bones of doc, at rest, into the body's triangles and each arm's points, by arm. Hair is left out, since it gives way, and so is what skip reports, by node and primitive: a weapon, which its hand carries clear of the body.
-func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.GaitArm, skip func(node, prim int) bool) (body [][3]math3d.Vec3, points [][]armPoint) {
+// restParts splits the skin and everything hung from the bones of doc, at rest, into the body's triangles and each arm's points, by arm. Hair, which gives way, is part of the body only with hair, and what skip reports is left out, by node and primitive: a weapon, which its hand carries clear of the body.
+func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.GaitArm, hair bool, skip func(node, prim int) bool) (body [][3]math3d.Vec3, points [][]armPoint) {
 	const (
 		partBody = -1
 		partNone = -2
@@ -98,7 +98,7 @@ func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 	points = make([][]armPoint, len(arms))
 	soft := map[int]bool{}
 	for _, chain := range RigChains(rp.Rig) {
-		if chain.kind != "Skirt" {
+		if chain.kind != "Skirt" && !hair {
 			for _, j := range chain.Joints {
 				soft[j] = true
 			}
@@ -260,7 +260,7 @@ type armHang struct {
 
 // relaxArms sets how each arm hangs at ease: brought down from the T-pose or A-pose it was modelled in until it hangs beside the body, as close as the body and what it wears let it through a stride, and never farther out than it was built. Arms that come out nearly alike hang alike, both like the wider one. S is the leg length.
 func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.GaitArm, S float64, skip func(node, prim int) bool) {
-	body, points := restParts(doc, rp, arms, skip)
+	body, points := restParts(doc, rp, arms, false, skip)
 	deg := math.Pi / 180
 	margin := 0.025 * S
 	for _, chain := range RigChains(rp.Rig) {

@@ -4,10 +4,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestClipAmbientActions(t *testing.T) {
@@ -68,6 +70,28 @@ func TestClipAmbientFlags(t *testing.T) {
 		code, st, stderr := clitest1.RunCapture(t, append([]string{"clip"}, tc.args...)...)
 		if code != tc.code || !strings.Contains(st+stderr, tc.msg) {
 			t.Errorf("clip %v: exit %d\n%s%s\nwant exit %d mentioning %q", tc.args, code, st, stderr, tc.code, tc.msg)
+		}
+	}
+}
+
+// TestClipWaveProportions waves with figures from a big head on short arms to long limbs: the hand swings from side to side above the shoulders and never touches the head.
+func TestClipWaveProportions(t *testing.T) {
+	for _, f := range clipFigures {
+		dir := clipFigureRig(t, f)
+		g := clitest3.ClipRun(t, dir, "wave").Gait
+		_, sc, c := clitest3.PlayClip(t, dir, "wave", time.Duration(g.Duration*float64(time.Second)))
+		near, low, left, right := float32(10), float32(10), float32(-10), float32(10)
+		for n := c.Frames / 4; n < 3*c.Frames/4; n++ {
+			c.Pose(c.Time(n))
+			j := clitest3.HeroJoints(sc)
+			hand := j["hand_r"]
+			near = min(near, hand.Sub(j["head"].Add(math3d.Vec3{Y: float32(f.head)})).Len()-float32(f.head))
+			low = min(low, hand.Y-j["upperarm_r"].Y)
+			left, right = max(left, hand.X), min(right, hand.X)
+		}
+		t.Logf("%s: the wrist passes %.3f m from the head, at least %.3f m above the shoulder, swinging %.3f m", f.name, near, low, left-right)
+		if near < 0.8*float32(f.limb) || low < 0 || left-right < 0.15*float32(f.arm) {
+			t.Errorf("%s: the wrist passes %.3f m from the head, %.3f m above the shoulder, swinging %.3f m; want it clear, raised and swinging %.3f", f.name, near, low, left-right, 0.15*f.arm)
 		}
 	}
 }
