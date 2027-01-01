@@ -16,13 +16,13 @@ import (
 type FinishFunc func(*lightbake.CameraImage) (*lightbake.CameraImage, error)
 
 // StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray there, and is empty when the GPU can draw it.
-func StudioDeviceGap(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (string, error) {
+func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (string, error) {
 	if opts.Caustics != nil {
 		// The photon map would be built twice.
 		return "caustics", nil
 	}
 	opts.Width, opts.Height, opts.Samples, opts.AdaptiveError = 1, 1, 1, 0
-	img, err := lightbake.RenderCamera(b, cam, opts)
+	img, err := t.Render(b, cam, opts)
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +35,7 @@ type Studio struct {
 }
 
 // TraceStudio path-traces b, in the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it. finish, when it is not nil, replaces the traced picture before the room behind b is taken out of it.
-func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
+func TraceStudio(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
 	studio := *b
 	env := &studio.Environment
 	env.SkyKind, env.SkyCubemap = sceneformat.SkyHDR, in.Room
@@ -43,18 +43,18 @@ func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Camera
 	// The softboxes are small and bright, so rays that find them by chance alone leave speckle.
 	opts.EnvironmentSampling = true
 	opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
-	img, err := lightbake.RenderCamera(&studio, cam, opts)
+	img, err := t.Render(&studio, cam, opts)
 	if err != nil {
 		return nil, nil, err
 	}
-	covered, err := traceCoverage(&studio, cam, opts, img)
+	covered, err := traceCoverage(t, &studio, cam, opts, img)
 	if err != nil {
 		return nil, nil, err
 	}
 	behind := newBackView(cam, img.Width, img.Height, env.IBLIntensity)
 	if behind.sees(in.Lamps, covered) {
 		// A lamp behind the edge of b is far brighter than b, so what a denoiser or the rounding of the coverage leaves of it would show as a jagged white line.
-		lamps, err := traceBehind(&studio, cam, opts, img, in.Lamps)
+		lamps, err := traceBehind(t, &studio, cam, opts, img, in.Lamps)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -128,8 +128,8 @@ func (v backView) sees(lamps *render3d.HDRCubemap, covered []float32) bool {
 }
 
 // traceCoverage is the share, 0 to 1, of each pixel of img, which opts rendered of b through cam, that b covers: the same camera rays see a white sky around an unlit b, which costs a fraction of the picture itself.
-func traceCoverage(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage) ([]float32, error) {
-	seen, err := traceBehind(b, cam, opts, img, nil)
+func traceCoverage(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage) ([]float32, error) {
+	seen, err := traceBehind(t, b, cam, opts, img, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func traceCoverage(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Came
 }
 
 // traceBehind is what the camera rays of img, which opts rendered of b through cam, see of sky past b, or of a white sky when it is nil.
-func traceBehind(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage, sky *render3d.HDRCubemap) ([]math3d.Vec3, error) {
+func traceBehind(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage, sky *render3d.HDRCubemap) ([]math3d.Vec3, error) {
 	bare := *b
 	bare.Lights = nil
 	env := &bare.Environment
@@ -161,14 +161,14 @@ func traceBehind(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Camera
 	opts.Caustics, opts.RandomWalkSubsurface = nil, nil
 	opts.TransmissiveShadows, opts.EnvironmentSampling = false, false
 	opts.AdaptiveError, opts.SamplePlan = 0, img.SamplePlan
-	lit, err := lightbake.RenderCamera(&bare, cam, opts)
+	lit, err := t.Render(&bare, cam, opts)
 	if err != nil {
 		return nil, err
 	}
 	seen := lit.Pix
 	if glows(b) {
 		show(sceneformat.SkyColor, nil, math3d.Vec3{})
-		black, err := lightbake.RenderCamera(&bare, cam, opts)
+		black, err := t.Render(&bare, cam, opts)
 		if err != nil {
 			return nil, err
 		}

@@ -7,6 +7,7 @@ A path-traced frame is traced and shaded either all on the GPU or all on the CPU
 - `rendercore.OpenPathTracer` opens `NewComputeRenderer`'s device for `-device auto` and `gpu`. Where it has no ray queries both trace on the CPU and say why; only a machine with no GPU at all fails `gpu`.
 - `CameraRenderOptions.HardwareWholePaths` keeps a scene the shader cannot draw off the device. NSGo Game's other paths trace on the GPU and shade on the CPU, with a round trip per bounce, and took longer than the CPU alone on the scene measured.
 - `CameraImage.FallbackReason` names the first thing the shader lacks. `Common.PathFallback` records it and leaves the rest of the run on the CPU, so a clip changes device at most once and its manifest gives the reason.
+- `Common.Tracer` keeps the meshes, textures and structure for rays from one trace to the next, and a studio frame is three traces or more, so trace through it rather than calling `RenderCamera`. What a pose moves is built again.
 - The shader draws its own random numbers, so GPU pixels differ from the CPU's while their mean and noise agree. `TestPathTraceGPUMatchesCPU` holds the means together, and pixel goldens stay on `cpu`.
 
 `-caustics` has NSGo Game build its photon map on the CPU before tracing, seeded from `-seed` in a fixed chunk order, so the map does not depend on the worker count and `cpu` frames stay bit-exact.

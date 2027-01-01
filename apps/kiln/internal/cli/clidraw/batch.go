@@ -666,7 +666,8 @@ func runBatchJob(
 		if hw != nil {
 			defer hw.Close()
 		}
-		c.PathDevice = hw
+		c.PathDevice, c.Tracer = hw, new(rendercore.Tracer)
+		defer c.Tracer.Close()
 		info = selected
 		if runDevice.Pinned == nil {
 			runDevice.PinDevice(info)
