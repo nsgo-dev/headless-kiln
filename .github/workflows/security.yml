@@ -28,7 +28,8 @@ concurrency:
 
 jobs:
   govulncheck:
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    # Blacksmith's machine, outside the organization's 20 shared runners; fork pull requests run on it too.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     strategy:
       fail-fast: false

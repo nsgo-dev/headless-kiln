@@ -91,7 +91,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.version != ''
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
-    runs-on: ubuntu-latest
+    # Six builds of about 10 minutes each waited up to half an hour for the organization's 20 shared runners, so they run on Blacksmith's; plan and publish take seconds and stay hosted.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     strategy:
       fail-fast: true
