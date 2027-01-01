@@ -7262,6 +7262,7 @@ kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.u
 | `-clip clip` |  | the model's clip, by name or 0-based index, whose motion moves the obstacles (default the only clip, when it has one) |
 | `-device device` |  | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none or a clip moves an obstacle) or auto (gpu when there is one and the obstacles stay put, else cpu, recorded as deviceFallback) |
 | `-domain glob` | `domain*` | glob naming the one node whose bounds are the closed simulation box (Blender's Domain) |
+| `-foam amount` | `1` | how much spray, foam and bubbles there are where the liquid traps air and its waves break, times the usual amount (0-10, 0 none); slow and thick liquids make none |
 | `-fps rate` | `24` | frame rate of the simulation and clip (1-240) |
 | `-frames N` | `48` | baked frames N, frame 0 the initial state (1-1000) |
 | `-gravity x,y,z` | `0,-9.81,0` | gravity x,y,z in m/s^2 |
@@ -7269,14 +7270,16 @@ kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.u
 | `-inflow-frames N` |  | stop the inflows after N frames (0 keeps them on) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-liquid glob` | `liquid*` | glob naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow) |
-| `-mesh-scale factor` | `2` | surface grid upres factor over the simulation grid (1-4) |
+| `-mesh-scale factor` | `2` | surface grid upres factor over the simulation grid (1-4); above -resolution 128, whose cells are fine enough, 1 unless given |
 | `-mesh-smoothing passes` | `1` | smoothing passes that take the ripples of the particles out of the surface and keep its volume (0-8) |
 | `-o file` |  | output file (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/\<name>-liquid.glb) |
 | `-obstacle glob` | `*` | glob naming the collider nodes among the rest (Blender's Effector), which push the liquid as the model's clip (-clip) or a cutscene (-anim) moves them; other nodes are ignored. A .blend input given none of the four globs takes its Fluid modifiers' liquid domain, Geometry and Inflow liquid flows and collision effectors instead, and its domain's resolution, frame range, viscosity and gravity, its scene's frame rate and its flows' initial velocity stand for the flags not given |
 | `-particle-radius cells` | `0.6` | size of each particle on the surface in cells (0.25-4); larger gives a smoother surface and rounds off thin sheets |
 | `-particles dir` |  | also write each frame's particles to dir as binary PLY point clouds with velocities |
-| `-resolution N` | `32` | simulation cells N along the domain's longest side (8-128) |
+| `-resolution N` | `64` | simulation cells N along the domain's longest side (8-256): 64 shows the splash, 128 its sheets and crowns; twice the cells take about seven times as long and five times the memory |
+| `-scene` |  | keep the obstacles in the .glb beside the liquid, moving as they moved |
 | `-seed seed` |  | seed of the particle sampling jitter |
+| `-sheet file` |  | file (.png) for a picture of the liquid and its obstacles at six moments (default the .glb's name, none for no picture), rendered on -device, or auto when that is not given |
 | `-velocity x,y,z` | `0,0,0` | initial velocity x,y,z in m/s of liquid and inflow volumes |
 | `-viscosity m^2/s` |  | kinematic viscosity in m^2/s (water 1e-6, honey about 2e-3) |
 

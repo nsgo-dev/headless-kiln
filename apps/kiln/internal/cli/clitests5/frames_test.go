@@ -229,6 +229,29 @@ func TestFramesModelClip(t *testing.T) {
 	}
 }
 
+// TestFramesModelSameOnReplicas renders a model on the studio's paper serially and on replicas, which the paper must light as it does the first scene: the frames are the same bytes, whatever the number of cores that chose the workers.
+func TestFramesModelSameOnReplicas(t *testing.T) {
+	dir := t.TempDir()
+	walk := filepath.Join(dir, "walk.glb")
+	clitest4.WritePlantedWalkGLB(t, walk)
+	var want map[int]string
+	for _, workers := range []string{"1", "3"} {
+		out := filepath.Join(dir, "w"+workers)
+		if code, _, stderr := clitest1.RunCapture(t, "frames", walk, "-fps", "6", "-device", "cpu", "-size", clitest1.TinySize, "-workers", workers, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("-workers %s: exit %d, stderr %s", workers, code, stderr)
+		}
+		m, err := mediacore.ReadManifest(filepath.Join(out, mediacore.ManifestName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h := clitest1.Hashes(m); want == nil {
+			want = h
+		} else if !maps.Equal(want, h) {
+			t.Errorf("-workers 1 and %s render different frames:\n%v\n%v", workers, want, h)
+		}
+	}
+}
+
 func TestFramesUsageErrors(t *testing.T) {
 	tests := []struct {
 		name string

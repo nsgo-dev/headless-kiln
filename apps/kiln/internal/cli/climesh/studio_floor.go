@@ -88,6 +88,13 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 	return &StudioFloor{Y: bounds.Min.Y, Paper: sheet, Occlude: !scenecore5.AllToonShaded(b)}
 }
 
+// standReplica lights b, a replica of the scene SetStage prepared, from the paper that scene stands on.
+func (o *OutputFlags) standReplica(b *scenemodel.Built) {
+	if f := o.stage.floor; f != nil {
+		scenecore7.StandOnPaper(b, renderlookdev.LinearColor(f.Paper))
+	}
+}
+
 // Shadow measures the shadow b leaves on the floor in its present pose, for pictures of w x h pixels.
 func (f *StudioFloor) Shadow(b *scenemodel.Built, w, h int) *renderlookdev.GroundShadow {
 	return renderlookdev.NewGroundShadow(b, renderlookdev.StudioKeyDir(b), f.Y, max(w, h))

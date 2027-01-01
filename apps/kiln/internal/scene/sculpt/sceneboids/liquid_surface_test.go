@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"math"
 	"testing"
-
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // TestLiquidSurfaceIsCalm meshes still water filling the floor of its domain to 0.4 m: seeded particles are jittered, and the surface must not show it.
@@ -27,12 +25,8 @@ func TestLiquidSurfaceIsCalm(t *testing.T) {
 	if v := res.Stats.PerFrame[0].Volume; math.Abs(v-0.4) > 0.02 {
 		t.Errorf("surface holds %.4f m³, want 0.4 within 5%%", v)
 	}
-	doc, err := gltf.Load(res.GLB, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	lo, hi := math.Inf(1), math.Inf(-1)
-	for _, p := range doc.Meshes[0].Primitives[0].Positions {
+	for _, p := range liquidPoints(t, res.GLB, "_water")[0] {
 		// Away from the floor and the walls, where the surface turns.
 		if p.Y > 0.3 && math.Abs(float64(p.X)) < 0.45 && math.Abs(float64(p.Z)) < 0.45 {
 			lo, hi = min(lo, float64(p.Y)), max(hi, float64(p.Y))

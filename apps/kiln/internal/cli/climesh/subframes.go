@@ -110,7 +110,7 @@ func ParallelSubframes(pool *SubframePool, sc *sceneclothedit1.Scene, c *clicore
 	return w
 }
 
-// sceneOverrides returns the overrides render and frames apply to their main scene before rendering: -isolate and -hide, then -studio / -studio-preset / -hdri.
+// SceneOverrides returns the overrides a replica needs to match the main scene of render and frames: -isolate and -hide, then -studio / -studio-preset / -hdri, and the light of the paper SetStage stood the main scene on.
 func SceneOverrides(o *OutputFlags) func(*sceneclothedit1.Scene) error {
 	return func(sc *sceneclothedit1.Scene) error {
 		if _, err := scenecore6.ApplyVisibility(sc.Built, o.IsolateIDs, o.HideIDs); err != nil {
@@ -119,6 +119,7 @@ func SceneOverrides(o *OutputFlags) func(*sceneclothedit1.Scene) error {
 		if _, err := o.ApplyLightingOverrides(sc.Built); err != nil {
 			return err
 		}
+		o.standReplica(sc.Built)
 		return nil
 	}
 }

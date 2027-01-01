@@ -4570,9 +4570,57 @@ kiln particlebake fx/rain.json -ground 0 -sphere 0,1.2,0,0.9 -collider awning.gl
 
 `kiln smokesim -device gpu -turbulence 0 -o out/smoke.png` runs `-solver nsgo` on the GPU, with every cell within 1e-5 of its peak of `-solver nsgo -device cpu`; the CPU stays the one whose sheet is the same on every machine. Kiln still emits and renders on the CPU, so it reads the grids back every step: that makes it 1.3 to 2 times faster on an Apple M1 Max, but slower at `-resolution 128` on a discrete AMD Radeon RX 6900 XT. Fire, `-motion-vectors`, `-emitter-vel` and `-turbulence` above 0 run on the CPU only: `gpu` refuses them and `auto` falls back, saying why in `deviceFallback`.
 
-### Liquids and the things that push them
+### Liquids: splashes, pours and the things that push them
 
-`kiln liquidsim tank.scene.yaml -anim stir.cutscene.yaml -resolution 64 -o out/tank.glb` simulates water in a closed box and writes it as a flipbook, one mesh per frame with a clip that shows them in turn; `kiln frames out/tank.glb -clip liquidsim` draws it. Nodes are told by their names: `domain` is the box, `liquid*` is water at the start, `inflow*` keeps pouring, and everything else is an obstacle.
+`kiln liquidsim dam.scene.yaml -scene -o out/dam.glb` simulates water in a closed box. It writes a flipbook, one mesh per frame with a clip that shows them in turn, and `out/dam.png`, six moments of it to look at. Nodes are told by their names: `domain` is the box, `liquid*` is liquid at the start, `inflow*` keeps pouring, and everything else is an obstacle, which `-scene` keeps in the `.glb`.
+
+A dam break, a block of water let go at one end of a tank with a post in its way:
+
+<!-- kiln: dam.scene.yaml expect=no-camera,no-lights -->
+```yaml
+version: 4
+name: Dam
+layers:
+  - name: main
+    objects:
+      - {id: domain, "y": 0.5, scaleX: 2, mesh: box}
+      - {id: liquid, x: -0.7, "y": 0.35, scaleX: 0.6, scaleY: 0.7, mesh: box}
+      - {id: post, x: 0.3, "y": 0.3, scaleX: 0.16, scaleY: 0.6, scaleZ: 0.24, mesh: box}
+```
+
+For a splash, hang a `liquid-ball` sphere over a `liquid-pool` box. To fill a glass, `kiln liquidsim pour.scene.yaml -scene -frames 96 -velocity 0,-0.5,0 -inflow-frames 60 -o out/pour.glb` stops the stream after 60 frames:
+
+<!-- kiln: pour.scene.yaml expect=no-camera,no-lights -->
+```yaml
+version: 4
+name: Pour
+layers:
+  - name: main
+    objects:
+      - {id: domain, "y": 0.1, scaleX: 0.16, scaleY: 0.2, scaleZ: 0.16, mesh: box}
+      - {id: inflow, x: -0.012, "y": 0.185, scaleX: 0.012, scaleY: 0.02, scaleZ: 0.012, mesh: cylinder}
+      - id: glass
+        csg: {shape: polygon, mode: spin, segments: 64, points: [[0, 0], [0.034, 0], [0.042, 0.13], [0.037, 0.13], [0.03, 0.01], [0, 0.01]]}
+        material: glass.material.yaml
+```
+
+<!-- kiln: glass.material.yaml -->
+```yaml
+type: material
+version: 1
+baseColor: "#eef8f6"
+roughness: 0.02
+transmission: 1
+ior: 1.5
+```
+
+- Spray, foam and bubbles come by themselves where the liquid traps air and where its waves break, and none do in still, slow or thick liquid. `-foam 2` makes twice as many and `-foam 0` none. In the `.glb` they are meshes of the material `liquid_foam` beside the water's `liquid_water`, so recolour either for milk, blood or lava.
+- `-resolution` is what adds detail, up to 256 cells along the longest side: 64, the default, shows the splash, 128 its sheets and crowns. Twice the cells take about seven times as long, five times the memory and three times the file: 48 frames of the dam break weigh 27 MB at 64. Fewer `-frames` and less `-foam` make it smaller.
+- For a still or a film, path trace it: `kiln frames out/dam.glb -clip liquidsim -fps 24 -renderer pathtrace -bounces 8` bends light through the water as water does.
+- Build things at their real size: water in a 16 cm glass moves and foams as it does in one, and a wall thinner than a cell lets it through.
+- Real-time renderers, kiln's included, leave water out behind glass that transmits light, so `-scene` and the picture write such obstacles as blended glass.
+
+Obstacles push the liquid as they move. `kiln liquidsim tank.scene.yaml -anim stir.cutscene.yaml -o out/tank.glb` drives a paddle through a tank:
 
 <!-- kiln: tank.scene.yaml expect=no-camera,no-lights -->
 ```yaml
@@ -4609,8 +4657,8 @@ tracks:
     keys: [{time: 0, value: -0.7}, {time: 1, value: 0.5}, {time: 2, value: -0.7}]
 ```
 
-- Obstacles move as the cutscene, or a model file's own clip (`-clip`, its only one by default), draws them, skinned and morphed ones too, and push the water at their own speed; `-json` names the ones that moved in `stats.moving`. An obstacle must be drawn in every frame, and a wall thinner than a cell lets water through. Moving obstacles run on the CPU only.
-- The surface is fitted round the particles, flattened where they lie in a sheet and drawn out along a jet, and then freed of their ripples without losing volume. `-mesh-smoothing 0` keeps every ripple, more passes round off small waves, and `-resolution` is what adds detail.
+- Obstacles move as the cutscene, or a model file's own clip (`-clip`, its only one by default), draws them, skinned and morphed ones too, and push the water at their own speed; `-json` names the ones that moved in `stats.moving`. An obstacle must be drawn in every frame. Moving obstacles run on the CPU only.
+- The surface is fitted round the particles, flattened where they lie in a sheet and drawn out along a jet, and then freed of their ripples without losing volume. `-mesh-smoothing 0` keeps every ripple and more passes round off small waves.
 
 ### Cloud noise volumes
 

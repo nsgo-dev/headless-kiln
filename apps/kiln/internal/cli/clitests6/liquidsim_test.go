@@ -3,8 +3,11 @@ package clitests6
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	_ "image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,8 +49,12 @@ layers:
         mesh: box
 `
 
+// runLiquidsim bakes without a picture unless args ask for one.
 func runLiquidsim(t *testing.T, args ...string) cliassemble3.LiquidsimResult {
 	t.Helper()
+	if !slices.Contains(args, "-sheet") {
+		args = append([]string{"-sheet", "none"}, args...)
+	}
 	code, stdout, stderr := clitest1.RunCapture(t, append([]string{"liquidsim", "-json"}, args...)...)
 	if code != clicore.ExitOK {
 		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
@@ -183,6 +190,8 @@ func TestLiquidsimUsageErrors(t *testing.T) {
 		{scenePath, "-mesh-scale", "0"},
 		{scenePath, "-mesh-smoothing", "-1"},
 		{scenePath, "-inflow-frames", "-2"},
+		{scenePath, "-foam", "-1"},
+		{scenePath, "-sheet", "pour.jpg"},
 		{scenePath, "-gravity", "0,1"},
 		{scenePath, "-velocity", "a,b,c"},
 		{scenePath, "-obstacle", "["},
@@ -195,5 +204,47 @@ func TestLiquidsimUsageErrors(t *testing.T) {
 	code, stdout, _ := clitest1.RunCapture(t, "liquidsim", "-json", scenePath, "-domain", "tank", "-o", filepath.Join(dir, "x.glb"))
 	if code == clicore.ExitOK || !strings.Contains(stdout, `no node matches -domain`) {
 		t.Fatalf("a missing domain exited %d: %s", code, stdout)
+	}
+}
+
+// TestLiquidsimPicture holds the default call to a picture of six moments beside the GLB, which keeps the rock with -scene.
+func TestLiquidsimPicture(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "pour.scene.yaml")
+	clitest2.WriteFile(t, scenePath, liquidPourScene)
+	out := filepath.Join(dir, "pour.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", scenePath, "-resolution", "10", "-frames", "8", "-mesh-scale", "1", "-scene", "-device", "cpu", "-o", out)
+	if code != clicore.ExitOK {
+		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
+	}
+	var doc cliassemble3.LiquidsimResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sheet != filepath.Join(dir, "pour.png") {
+		t.Fatalf("the picture is %q, want pour.png beside the GLB", doc.Sheet)
+	}
+	f, err := os.Open(doc.Sheet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	c, _, err := image.DecodeConfig(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Width != 3*640+4 || c.Height != 2*480+2 {
+		t.Errorf("the picture is %dx%d, want three tiles by two of 640x480", c.Width, c.Height)
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(g.Nodes, func(n gltf.Node) bool { return n.Name == "rock" }) {
+		t.Error("-scene left the rock out of the GLB")
 	}
 }

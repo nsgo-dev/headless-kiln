@@ -129,6 +129,25 @@ var animGuides = map[string]*clikit.Guide{
 			{Title: "Volumes and engines", Flags: "volume volume-every volume-format volume-res volume-velocity engine fog-fit fog-frame device"},
 		},
 	},
+	"liquidsim": {
+		About: "Simulate water or another liquid, with its spray, foam and bubbles, in a closed box and bake it into a .glb, one mesh a frame and a clip that shows them in turn, with a picture of six moments beside it. A node named domain is the box, liquid* is liquid at the start, inflow* keeps pouring and every other node is an obstacle",
+		Examples: []string{
+			"kiln liquidsim dam.scene.yaml -resolution 64 -scene -o dam.glb  # a dam break: a liquid box in a longer domain box, and posts",
+			"kiln liquidsim glass.scene.yaml -resolution 64 -frames 96 -velocity 0,-0.5,0 -inflow-frames 72 -scene -o glass.glb  # a pour: an inflow over an open glass",
+			"kiln liquidsim pool.scene.yaml -resolution 128 -o splash.glb  # a splash: a liquid* ball over a liquid* pool",
+		},
+		Common: []string{
+			"o", "resolution: cells along the longest side: 64 shows the splash, 128 its sheets and crowns", "frames", "fps",
+			"scene: keep the obstacles in the .glb", "foam: how much spray, foam and bubbles; 0 none", "sheet: where the picture goes; none for no picture",
+			"viscosity: water 0, honey about 2e-3", "velocity: speed the liquid and the inflows start with", "inflow-frames", "json",
+		},
+		Groups: []clikit.FlagGroup{
+			{Title: "Which node is what", Flags: "domain liquid inflow obstacle"},
+			{Title: "Moving obstacles", Flags: "clip anim"},
+			{Title: "Surface", Flags: "mesh-scale mesh-smoothing particle-radius"},
+			{Title: "Solver", Flags: "gravity seed device particles"},
+		},
+	},
 	"audiobake": {
 		About: "Drive a model's animation from a .wav: its loudness, beats or a frequency band become keys of a node, a morph or a glow; or write its beat times",
 		Examples: []string{
