@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/hairguide"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -54,6 +55,8 @@ type SpringReport struct {
 	// HairHits and SkirtHits are how many of the clip's keys pose a vertex swung by a hair or a skirt chain inside a collider its chain should clear, past hitTolerance.
 	HairHits  int `json:"hairHits"`
 	SkirtHits int `json:"skirtHits"`
+	// Hair is how well the hair chains move, nil without any: they are simulated as strands that keep their length, hang by their weight, stream out behind a runner and stay out of the setup's colliders, not by the springs of the setup, which an engine swings them by when they are left live.
+	Hair *hairguide.Report `json:"hair,omitempty"`
 	// Outdated is set when the setup is on kiln rig's chains but older than SpringSetupVersion: a rig kiln rig -chains wrote before its springs were last tuned, whose chains and weights are older too.
 	Outdated bool `json:"outdated,omitempty"`
 }
@@ -67,6 +70,12 @@ type springChain struct {
 	name   string
 	Joints []int `json:"-" yaml:"-" xml:"-"`
 }
+
+// Chain is one of the chains RigChains finds.
+type Chain = springChain
+
+// Hair reports whether the chain is one of hair, not of a skirt.
+func (c springChain) Hair() bool { return c.kind == "Hair" }
 
 // rigChains returns the rig's Hair and Skirt chains, each a run of joints <kind><n>_0, _1, ... each the child of the one before, in kind then number order.
 func RigChains(rig *anim3d.Rig) []springChain {
@@ -214,6 +223,8 @@ type SpringSetupOptions struct {
 	HairColliders []ExplicitCollider
 	// FaceLocks name the hair chains that hang beside the face, which swing stiffer and settle sooner; nil takes kiln rig's Hair1 and Hair7.
 	FaceLocks []string
+	// Thick gives each hair chain, by name, how far the hair reaches from each of its joints toward the body, as hairguide.Layout.Thicken measures it: then HairColliders are taken at their full size, for the chains clear them as they lie.
+	Thick map[string][]float64
 }
 
 // ExplicitCollider is a sphere, when A equals B, or a capsule from A to B, at rest in model space, on the joint of humanoid role Bone.
@@ -328,6 +339,10 @@ func SpringSetup(doc *gltf.Document, m *anim3d.BoneMap, o SpringSetupOptions) (j
 	hits := make([][]float64, len(chains))
 	for ci, ch := range chains {
 		hits[ci] = make([]float64, len(ch.Joints))
+		if thick := o.Thick[ch.name]; len(thick) == len(ch.Joints) {
+			copy(hits[ci], thick[1:])
+			continue
+		}
 		for k := range len(ch.Joints) - 1 {
 			tail := rp.RestG[ch.Joints[k+1]].Pos
 			gap := math.Inf(1)
@@ -355,7 +370,7 @@ func SpringSetup(doc *gltf.Document, m *anim3d.BoneMap, o SpringSetupOptions) (j
 			}
 			r := c.radius
 			for ci, ch := range chains {
-				if ch.kind != kind {
+				if ch.kind != kind || o.Thick[ch.name] != nil {
 					continue
 				}
 				for k := range len(ch.Joints) - 1 {
@@ -490,13 +505,16 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 		}
 		return an, nil, nil
 	}
-	sim, err := anim3d.SpringBonesFromGLTF(doc)
-	if err != nil {
-		return an, nil, fmt.Errorf("springs: %w", err)
-	}
 	sb, err := doc.SpringBone()
 	if err != nil || sb == nil {
 		return an, nil, fmt.Errorf("springs: %v", err)
+	}
+	// The hair swings as strands (see swingHair), everything else by the springs an engine has.
+	chains := springChainsOf(sb)
+	cloth, clothSwings := withoutHair(doc, chains)
+	sim, err := anim3d.SpringBonesFromGLTF(cloth)
+	if err != nil {
+		return an, nil, fmt.Errorf("springs: %w", err)
 	}
 	rep.Chains, rep.Colliders = len(sb.Springs), len(sb.Colliders)
 	rep.Outdated = OutdatedSetup(doc)
@@ -506,12 +524,17 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 	}
 	rp := animclipedit.NewRigPose(rig)
 	n := rig.JointCount()
-	// The joints the springs turn: every joint of a spring but its last, whose own turn nothing drives.
-	var moved []int
-	for _, sp := range sb.Springs {
+	// The joints the springs turn, moved, and those the strands do, hair: every joint of a spring but its last, whose own turn nothing drives.
+	var moved, hair []int
+	for ci, sp := range sb.Springs {
 		for k := 0; k+1 < len(sp.Joints); k++ {
-			if j := sp.Joints[k].Node; j >= 0 && j < n && !slices.Contains(moved, j) {
+			j := sp.Joints[k].Node
+			switch {
+			case j < 0 || j >= n || slices.Contains(moved, j) || slices.Contains(hair, j):
+			case clothSwings && cloth == doc || chains[ci].kind != "Hair":
 				moved = append(moved, j)
+			default:
+				hair = append(hair, j)
 			}
 		}
 	}
@@ -520,7 +543,7 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 		return an, nil, err
 	}
 	for _, f := range frames {
-		for _, j := range moved {
+		for _, j := range append(slices.Clone(moved), hair...) {
 			f[j].Rot = rp.RestLocal[j].Rot
 		}
 	}
@@ -533,7 +556,7 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 		// The fitted tiers share their chains down to the hem. Lift them together to clear the leading thigh.
 		follow = .75
 	}
-	followLegs(rp, frames, springChainsOf(sb), m, follow, colliderRadii(sb))
+	followLegs(rp, frames, chains, m, follow, colliderRadii(sb))
 	if o.Live {
 		rep.Loop = false
 		return finishSprings(rp, an, frames, rep)
@@ -592,7 +615,9 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 		return out
 	}
 	var kept [][]math3d.Quat
-	if o.Loop && total > 0 {
+	if len(moved) == 0 {
+		kept = make([][]math3d.Quat, len(frames))
+	} else if o.Loop && total > 0 {
 		var prev [][]math3d.Quat
 		for i := range maxWarmupCycles {
 			kept = pass()
@@ -626,11 +651,24 @@ func BakeSprings(doc *gltf.Document, an scenecore4.GLBNodeAnimation, o SpringOpt
 			}
 		}
 	}
-	smoothSprings(rp, frames, kept, moved, springChainsOf(sb))
+	smoothSprings(rp, frames, kept, moved, chains)
 	for k, f := range frames {
 		for i, j := range moved {
 			rep.Swing = max(rep.Swing, QuatAngle(f[j].Rot.Inverse().Mul(kept[k][i])))
 			f[j].Rot = kept[k][i]
+		}
+	}
+	if len(hair) > 0 {
+		if rep.Hair = swingHair(doc, rp, frames, times, sb, chains, m, o.Loop, travel); rep.Hair != nil {
+			rep.Warmup = max(rep.Warmup, rep.Hair.Warmup)
+			for _, f := range frames {
+				for _, j := range hair {
+					rep.Swing = max(rep.Swing, QuatAngle(rp.RestLocal[j].Rot.Inverse().Mul(f[j].Rot)))
+				}
+			}
+			for _, v := range []*float64{&rep.Hair.Seam, &rep.Hair.Step, &rep.Hair.Inside, &rep.Hair.Stretch, &rep.Hair.Warmup} {
+				*v = animcore.R6(*v)
+			}
 		}
 	}
 	rep.Warmup, rep.Seam, rep.Swing = animcore.R6(rep.Warmup), animcore.R6(rep.Seam), animcore.R6(rep.Swing)
@@ -1372,4 +1410,228 @@ func chainHits(doc *gltf.Document, rp *animclipedit.RigPose, frames [][]math3d.T
 		}
 	}
 	return hair, skirt
+}
+
+func hairVec(v math3d.Vec3) hairguide.Vec {
+	return hairguide.Vec{float64(v.X), float64(v.Y), float64(v.Z)}
+}
+
+func hairQuat(q math3d.Quat) hairguide.Quat {
+	return hairguide.Quat{float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)}
+}
+
+func hairFrame(t math3d.Transform) hairguide.Frame {
+	return hairguide.Frame{Pos: hairVec(t.Pos), Rot: hairQuat(t.Rot)}
+}
+
+// withoutHair returns doc with only the springs of its setup that swing no hair chain, for the spring simulation that swings the skirt, and whether any are left.
+func withoutHair(doc *gltf.Document, chains []springChain) (*gltf.Document, bool) {
+	if !slices.ContainsFunc(chains, func(ch springChain) bool { return ch.kind == "Hair" }) {
+		return doc, len(chains) > 0
+	}
+	var ext map[string]json.RawMessage
+	var springs []json.RawMessage
+	if json.Unmarshal(doc.Extensions[gltf.ExtVRMCSpringBone], &ext) != nil || json.Unmarshal(ext["springs"], &springs) != nil || len(springs) != len(chains) {
+		return doc, true
+	}
+	var kept []json.RawMessage
+	for i, sp := range springs {
+		if chains[i].kind != "Hair" {
+			kept = append(kept, sp)
+		}
+	}
+	if len(kept) == 0 {
+		return doc, false
+	}
+	var err error
+	if ext["springs"], err = json.Marshal(kept); err != nil {
+		return doc, true
+	}
+	raw, err := json.Marshal(ext)
+	if err != nil {
+		return doc, true
+	}
+	out := *doc
+	out.Extensions = map[string]json.RawMessage{}
+	for k, v := range doc.Extensions {
+		out.Extensions[k] = v
+	}
+	out.Extensions[gltf.ExtVRMCSpringBone] = raw
+	return &out, true
+}
+
+// swingHair simulates the hair chains of the setup sb over frames as strands (see hairguide.Simulate) and turns their joints in frames the way they swing, nil when there are none. travel is how far a cycle carries the hips.
+func swingHair(doc *gltf.Document, rp *animclipedit.RigPose, frames [][]math3d.Transform, times []float32, sb *gltf.VRMCSpringBone, chains []springChain, m *anim3d.BoneMap, loop bool, travel math3d.Vec3) *hairguide.Report {
+	role := map[int]string{}
+	bone := func(name string) int {
+		if b := m.Bones[name]; b != "" {
+			if j, ok := rp.Rig.BoneIndex(b); ok {
+				return j
+			}
+		}
+		return -1
+	}
+	for _, r := range []string{"Head", "Neck", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm"} {
+		if j := bone(r); j >= 0 {
+			role[j] = r
+		}
+	}
+	// The chains by the joint they hang off, the head but for a rig put together by hand.
+	byRoot := map[int][]int{}
+	var roots []int
+	for ci, ch := range chains {
+		if ch.kind != "Hair" || len(ch.Joints) < 2 || slices.ContainsFunc(ch.Joints, func(j int) bool { return j < 0 || j >= len(rp.Parents) }) {
+			continue
+		}
+		r := rp.Parents[ch.Joints[0]]
+		if r < 0 {
+			continue
+		}
+		if byRoot[r] == nil {
+			roots = append(roots, r)
+		}
+		byRoot[r] = append(byRoot[r], ci)
+	}
+	if len(roots) == 0 || len(frames) == 0 {
+		return nil
+	}
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, g := range rp.RestG {
+		lo, hi = min(lo, float64(g.Pos.Y)), max(hi, float64(g.Pos.Y))
+	}
+	hi = max(hi, headTop(doc, rp, bone("Head")))
+	height := max(hi-min(lo, 0), 1e-3)
+
+	globals := make([][]math3d.Transform, len(frames))
+	for k, f := range frames {
+		globals[k] = rp.Globals(f)
+	}
+	motion := hairguide.Motion{Loop: loop, Travel: hairVec(travel)}
+	for _, t := range times {
+		motion.Times = append(motion.Times, float64(t))
+	}
+	motion.Air, motion.Ground = footing(rp, globals, motion.Times, bone("LeftFoot"), bone("RightFoot"), height)
+	out := &hairguide.Report{}
+	for _, r := range roots {
+		var strands []hairguide.Strand
+		var cols []hairguide.Collider
+		var shapes []gltf.VRMCCollider
+		used := map[int]bool{}
+		at := map[int]int{}
+		for i, ci := range byRoot[r] {
+			at[ci] = i
+		}
+		centre := rp.RestG[r].Pos
+		for _, ci := range byRoot[r] {
+			ch, sp := chains[ci], sb.Springs[ci]
+			st := hairguide.Strand{}
+			for k, j := range ch.Joints {
+				st.Rest = append(st.Rest, hairVec(rp.RestG[j].Pos))
+				// A spring joint's hit radius is its segment's tail's.
+				st.Thick = append(st.Thick, float64(sp.Joints[max(k-1, 0)].HitRadius))
+			}
+			mid := rp.RestG[ch.Joints[len(ch.Joints)/2]].Pos.Sub(centre)
+			side := math.Abs(math.Atan2(float64(mid.X), float64(mid.Z))) * 180 / math.Pi
+			st.Face = easeBetween(95, 60, side)
+			for _, n := range chainNeighbours(chains, ci) {
+				if i, ok := at[n]; ok {
+					st.Beside = append(st.Beside, i)
+				}
+			}
+			strands = append(strands, st)
+			for _, g := range sp.ColliderGroups {
+				if g < 0 || g >= len(sb.ColliderGroups) {
+					continue
+				}
+				for _, c := range sb.ColliderGroups[g].Colliders {
+					if c < 0 || c >= len(sb.Colliders) || used[c] {
+						continue
+					}
+					used[c] = true
+					col := sb.Colliders[c]
+					if col.Node < 0 || col.Node >= len(rp.RestG) || col.Shape.Kind != gltf.VRMCColliderCapsule && col.Shape.Kind != gltf.VRMCColliderSphere {
+						continue
+					}
+					ends := colliderEnds(rp.RestG, col)
+					name := role[col.Node]
+					cols = append(cols, hairguide.Collider{A: ends[0], B: ends[1], Radius: float64(col.Shape.Radius), Head: name == "Head" || name == "Neck", Limb: name != "" && name != "Head" && name != "Neck"})
+					shapes = append(shapes, col)
+				}
+			}
+		}
+		motion.Head, motion.Ends = nil, nil
+		for _, g := range globals {
+			motion.Head = append(motion.Head, hairFrame(g[r]))
+			var ends [][2]hairguide.Vec
+			for _, c := range shapes {
+				ends = append(ends, colliderEnds(g, c))
+			}
+			motion.Ends = append(motion.Ends, ends)
+		}
+		res := hairguide.Simulate(strands, hairFrame(rp.RestG[r]), cols, motion, height/referenceHeight)
+		for k := range frames {
+			for i, ci := range byRoot[r] {
+				parent := globals[k][r].Rot
+				for s, t := range res.Turns[k][i] {
+					j := chains[ci].Joints[s]
+					if loop && k == len(frames)-1 {
+						// A cycle ends as it starts, to the bit.
+						frames[k][j].Rot = frames[0][j].Rot
+						continue
+					}
+					world := math3d.Quat{X: float32(t[0]), Y: float32(t[1]), Z: float32(t[2]), W: float32(t[3])}.Mul(rp.RestG[j].Rot).Norm()
+					frames[k][j].Rot = parent.Inverse().Mul(world).Norm()
+					parent = world
+				}
+			}
+		}
+		out.Seam, out.Step, out.Inside = max(out.Seam, res.Seam), max(out.Step, res.Step), max(out.Inside, res.Inside)
+		out.Stretch, out.Warmup = max(out.Stretch, res.Stretch), max(out.Warmup, res.Warmup)
+	}
+	return out
+}
+
+// easeBetween is the smooth step from 0 at a to 1 at b, whichever of them is larger.
+func easeBetween(a, b, x float64) float64 {
+	t := min(max((x-a)/(b-a), 0), 1)
+	return float64(t*t) * (3 - float64(2*t))
+}
+
+// colliderEnds are the ends of collider c with the joints at g, both its centre for a ball.
+func colliderEnds(g []math3d.Transform, c gltf.VRMCCollider) [2]hairguide.Vec {
+	a := g[c.Node].TransformPoint(c.Shape.Offset)
+	b := a
+	if c.Shape.Kind == gltf.VRMCColliderCapsule {
+		b = g[c.Node].TransformPoint(c.Shape.Tail)
+	}
+	return [2]hairguide.Vec{hairVec(a), hairVec(b)}
+}
+
+// footing is how the ground under the figure moves and how high it is: a foot near its lowest is on it, so a clip that walks on the spot has the ground, and the air with it, pass under it at the speed of that foot, and one that travels has it still.
+func footing(rp *animclipedit.RigPose, globals [][]math3d.Transform, times []float64, left, right int, height float64) (hairguide.Vec, float64) {
+	if left < 0 || right < 0 {
+		return hairguide.Vec{}, math.Inf(-1)
+	}
+	low := math.Inf(1)
+	for _, g := range globals {
+		low = min(low, float64(g[left].Pos.Y), float64(g[right].Pos.Y))
+	}
+	var x, z []float64
+	for k := 0; k+1 < len(globals); k++ {
+		f := left
+		if globals[k][right].Pos.Y < globals[k][left].Pos.Y {
+			f = right
+		}
+		a, b := globals[k][f].Pos, globals[k+1][f].Pos
+		if dt := times[k+1] - times[k]; dt > 0 && float64(max(a.Y, b.Y)) < low+0.02*height {
+			x, z = append(x, float64(b.X-a.X)/dt), append(z, float64(b.Z-a.Z)/dt)
+		}
+	}
+	sole := min(float64(rp.RestG[left].Pos.Y), float64(rp.RestG[right].Pos.Y))
+	if len(x) == 0 {
+		return hairguide.Vec{}, low - sole
+	}
+	slices.Sort(x)
+	slices.Sort(z)
+	return hairguide.Vec{x[len(x)/2], 0, z[len(z)/2]}, low - sole
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/hairguide"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -110,6 +111,8 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	// Gather every visible part, turned, into one mesh for the fit, marking the bare skin of the parts kiln mesh -toon names so, which the hair chains leave to the body.
 	var mesh autorig.Mesh
 	var bareSkin []bool
+	// hair are the vertices, from and to, of each part named hair.
+	var hair [][2]int
 	anySkin := false
 	type span struct {
 		d      *scenemodel.Drawable
@@ -153,6 +156,9 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 				mesh.Positions = append(mesh.Positions, [3]float64{float64(pos.X), float64(pos.Y), float64(pos.Z)})
 				bareSkin = append(bareSkin, bare)
 			}
+			if hairguide.Named(d.Node.Name) || hairguide.Named(p.SourceMaterialName()) {
+				hair = append(hair, [2]int{at, len(mesh.Positions)})
+			}
 			idx := p.Mesh.Indices
 			n := len(p.Mesh.Positions)
 			if len(idx) == 0 {
@@ -164,6 +170,15 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 				if int(idx[t]) < n && int(idx[t+1]) < n && int(idx[t+2]) < n {
 					mesh.Triangles = append(mesh.Triangles, [3]int32{int32(at) + int32(idx[t]), int32(at) + int32(idx[t+1]), int32(at) + int32(idx[t+2])})
 				}
+			}
+		}
+	}
+	var named []bool
+	if len(hair) > 0 {
+		named = make([]bool, len(mesh.Positions))
+		for _, h := range hair {
+			for v := h[0]; v < h[1]; v++ {
+				named[v] = true
 			}
 		}
 	}
@@ -210,7 +225,11 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			autoSkirt = false
 		}
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind, Names: partNames, Store: o.Store})
+	fitted := autorig.Fit
+	if o.LooseHair {
+		fitted = autorig.FitHaired
+	}
+	fit, err := fitted(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Hair: named, Skin: bareSkin, Rigid: o.Rigid, Bind: bind, Names: partNames, Store: o.Store})
 	if err != nil {
 		return rep, err
 	}
@@ -231,6 +250,7 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	if err := clash(names); err != nil {
 		return rep, err
 	}
+	rep.LooseHair = fit.LooseHair
 	rep.VoxelSize, rep.OpenSurface, rep.FallbackVertices, rep.Warnings = scenecore2.R4(fit.VoxelSize), fit.Open, fit.FallbackVertices, fit.Warnings
 	rep.Vertices = len(mesh.Positions)
 	for _, l := range fit.Landmarks {

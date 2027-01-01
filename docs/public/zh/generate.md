@@ -30,7 +30,7 @@ kiln character mira.character.yaml
 | toon | `<name>-toon.glb` | `game.look` 为 toon 时运行 `kiln mesh -toon`：脸、皮肤、头发和布料的卡通材质，以 `VRMC_materials_mtoon` 写入并记在材质的 extras 中，之后的每个文件都带着它们；投射的视图在角色展示的每个表面上保留画上的明暗、光泽和高光，只有部件根据模型颜色重建的表面才去除光照（`-toon-flat-keep`），除非 `game.toonFlat` 为每个部件设置 `-toon-flat` |
 | rig | `<name>-rigged.glb` | 带 `game.chains` 的 `kiln rig -chains`，其弹簧写为 `VRMC_springBone`；有 `parts.body` 时加上与正、背视图拟合的 `-body`，有 `parts.outfit` 时加上 `-outfit` |
 | expressions | `<name>-face.glb` | 带 `game.expressions` 的 `kiln mesh -add-shapes`，未写表情且脸画在贴图上时先加 `vrm`；有 `parts.face` 时运行 `kiln mesh -face-parts` 并始终加 `vrm`，有 `parts.hair` 时还会根据背视图加 `-hair-parts`；形态键让模型超出 NSGo Game 的上限时失败 |
-| clips | `<name>-clips.glb` | 为每个 `game.clips` 运行 `kiln clip`，然后用 NSGo Game 的弹簧模拟让每个片段带着弹簧播放并把摆动写成关键帧，这样不支持弹簧骨骼的播放器也能看到头发和裙摆在动；行走、奔跑或待机会先播放几个周期，让摆动能循环 |
+| clips | `<name>-clips.glb` | 为每个 `game.clips` 运行 `kiln clip`，然后让每个片段带着弹簧播放并把摆动写成关键帧，这样不支持弹簧骨骼的播放器也能看到头发和裙摆在动；行走、奔跑或待机会先播放几个周期，让摆动能循环 |
 | export | `export/<name>.glb`、`.vrm`、`-usd.glb` | 带 `game.lods` 的 `kiln mesh -lods`，脸部形态键只放在最精细的一级，每一级都保留弹簧；带 `game.authors` 的 `kiln vrm`，VRM 的元数据要求填写作者；为 Apple 的 USDZ 转换器导出一级，并检查它无法承载的内容。每个 `.glb` 都会重新加载，远超比例的 LOD 级别会给出警告 |
 | scene | `<name>.scene.yaml` | 带 `game.look` 的 `kiln import -look` |
 | turntable | `turntable/` | 按包围盒取景的 `kiln turntable`，因此伸向一侧的道具不会让人物变小；`PATH` 上有 ffmpeg 时输出 MP4，否则输出 GIF |
