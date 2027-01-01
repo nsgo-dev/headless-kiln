@@ -86,3 +86,21 @@ func TestCoatSeesOtherSurfaces(t *testing.T) {
 		t.Errorf("5 cm from the tile a coat with a reach of 3 cm covers %.2f, the usual 8 cm %.2f and 30 cm %.2f", narrow, mid, wide)
 	}
 }
+
+// TestPatinaOnSculpt checks that a coat that grows by water starts where a shell lies on the main solid, and that one with from stains the floor with the run-off of the tile's material alone.
+func TestPatinaOnSculpt(t *testing.T) {
+	bronze := strings.NewReplacer("'#ff0000'", "'#8a5a2a'\nmetallic: 1", "{color: '#00ff00', where: cavity, amount: 0.5}", "{where: patina, amount: 0.4}").Replace(hollowSrc)
+	foot, _ := greenOnTop(t, bronze, 0.005, 0.02)
+	away, _ := greenOnTop(t, bronze, 0.13, 0.25)
+	if foot < 0.5 || away > foot-0.08 {
+		t.Errorf("the share of green is %.3f at the foot of the tile and %.3f away from it", foot, away)
+	}
+	stone := strings.NewReplacer("color: '#ff0000'\n", "", "coats: [{color: '#00ff00', where: cavity, amount: 0.5}]", `materials:
+  - {name: stone, color: '#b0a090', coats: [{where: patina, from: old-bronze}]}
+  - {name: old-bronze, color: '#8a5a2a', metallic: 1, coats: [{where: patina}]}`, "round: 0.01}", "round: 0.01, material: stone}", "group: tile}", "group: tile, material: old-bronze}").Replace(hollowSrc)
+	foot, _ = greenOnTop(t, stone, 0.003, 0.012)
+	away, _ = greenOnTop(t, stone, 0.2, 0.29)
+	if foot < away+0.03 {
+		t.Errorf("the stone's share of green is %.3f at the foot of the bronze and %.3f away from it", foot, away)
+	}
+}

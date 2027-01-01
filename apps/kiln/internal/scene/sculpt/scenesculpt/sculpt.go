@@ -639,6 +639,17 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 		}
 		surfaces = append(surfaces, surface)
 	}
+	for i := range surfaces {
+		field := func(key string) string {
+			if i == 0 {
+				return key
+			}
+			return loaderr.Path("materials", i-1, key)
+		}
+		if err := surfaces[i].checkFrom(field, byName); err != nil {
+			return nil, nil, err
+		}
+	}
 	return surfaces, byName, nil
 }
 

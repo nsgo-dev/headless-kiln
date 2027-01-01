@@ -62,7 +62,16 @@ type MaterialDecl struct {
 	Sheen              *SheenDecl
 	Subsurface         *SubsurfaceDecl
 	Texture            *TextureDecl
+	Coats              []CoatDecl
 	Span               Span
+}
+
+// CoatDecl is one coat of a material, as a sculpt's: a named one or one with a color, laid where its mask lets it settle. Reach is in the file's units and From names the materials or parts whose patina or rust runs down on this one.
+type CoatDecl struct {
+	Name, Color, Where, Film           string
+	Roughness, Metallic, Amount, Reach *float64
+	From                               []string
+	Span                               Span
 }
 
 // TextureDecl attaches a deterministic procedural PBR surface preset to a CAD material.
@@ -989,7 +998,7 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadMaterialObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface, texture")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface, texture, coats")
 			continue
 		}
 		switch key {
@@ -1053,6 +1062,8 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 			m.Subsurface = p.parseSubsurface(vn, kf)
 		case "texture":
 			m.Texture = p.parseTexture(vn, kf)
+		case "coats":
+			m.Coats = p.parseCoats(vn, kf)
 		}
 	}
 	return m, true
@@ -1131,6 +1142,64 @@ func (p *yamlParser) parseSubsurface(n *yaml.Node, field string) *SubsurfaceDecl
 
 func isValidTextureSize(v int) bool {
 	return v >= 64 && v <= 4096 && (v&(v-1)) == 0
+}
+
+func (p *yamlParser) parseCoats(n *yaml.Node, field string) []CoatDecl {
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "coats must be a list of names such as moss, or of mappings", "[{where: patina}]")
+		return nil
+	}
+	var out []CoatDecl
+	for i, e := range n.Content {
+		cf := loaderr.Join(field, i)
+		c := CoatDecl{Span: Span{Line: e.Line, Col: e.Column}}
+		if e.Kind != yaml.MappingNode {
+			if name, ok := p.parseString(e, cf); ok {
+				c.Name = name
+				out = append(out, c)
+			}
+			continue
+		}
+		for j := 0; j+1 < len(e.Content); j += 2 {
+			kn, vn := e.Content[j], e.Content[j+1]
+			key := kn.Value
+			kf := loaderr.Join(cf, key)
+			if !cadCoatObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown coat key %q", key), "allowed keys: name, color, roughness, metallic, where, amount, reach, film, from")
+				continue
+			}
+			switch key {
+			case "name":
+				c.Name, _ = p.parseString(vn, kf)
+			case "color":
+				c.Color, _ = p.parseString(vn, kf)
+			case "where":
+				c.Where, _ = p.parseString(vn, kf)
+			case "film":
+				c.Film, _ = p.parseString(vn, kf)
+			case "roughness":
+				c.Roughness = p.parseUnit(vn, kf, "coat roughness")
+			case "metallic":
+				c.Metallic = p.parseUnit(vn, kf, "coat metallic")
+			case "amount":
+				c.Amount = p.parseUnit(vn, kf, "coat amount")
+			case "reach":
+				if v, ok := p.parseFloat(vn, kf); ok {
+					c.Reach = &v
+				}
+			case "from":
+				if vn.Kind == yaml.ScalarNode {
+					if name, ok := p.parseString(vn, kf); ok {
+						c.From = []string{name}
+					}
+				} else {
+					c.From = p.stringList(vn, kf)
+				}
+			}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func (p *yamlParser) parseTexture(n *yaml.Node, field string) *TextureDecl {

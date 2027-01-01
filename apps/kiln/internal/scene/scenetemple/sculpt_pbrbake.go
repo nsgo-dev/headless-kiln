@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -136,8 +137,12 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		return res, err
 	}
 	var around *hollows
+	var wet *waters
 	if shader != nil {
 		if around, err = newHollows(ctx, f, at, shader.Reaches(), aoRadius); err != nil {
+			return res, err
+		}
+		if wet, err = newWaters(ctx, f, at, shader); err != nil {
 			return res, err
 		}
 	}
@@ -154,6 +159,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		}
 		var under []float64
 		var near hollowView
+		var wets []scenelook.Water
 		if shader != nil {
 			under = make([]float64, len(f.Prims))
 			near = around.view()
@@ -233,13 +239,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 					// The maps are as dark in the gaps between the surfaces as the coats find them.
 					ao = seen[0].Open
 				}
+				wets = wet.at(wets, sp, normal)
 				ground := w
 				if shader.Tinted(w) {
 					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
 					ground = under
 					f.SurfaceField(tag).BlendOf(cKeep, sp[0], sp[1], sp[2], 0, ground, nil, scenesculpt.BlendGround)
 				}
-				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv, seen...); ok {
+				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv, wets, seen...); ok {
 					_, _, aoDark, curvRough = f.BlendPBR(ground)
 					if normals != nil {
 						normals.Put(x, y, &t, st.Normal)

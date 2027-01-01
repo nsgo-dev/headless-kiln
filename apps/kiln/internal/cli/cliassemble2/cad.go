@@ -242,7 +242,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if unwrapUV {
-				if err := authorbuild.GlazeCAD(sc.Built, 0); err != nil {
+				if err := authorbuild.SurfaceCAD(sc, 0); err != nil {
 					return err
 				}
 			}

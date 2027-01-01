@@ -69,7 +69,7 @@ const maxTemplateDepth = 16
 // MeshLoader reads the model file at path and returns its triangles in metres in kiln's +Y-up frame.
 type MeshLoader func(path string) (verts [][3]float64, tris [][3]int32, err error)
 
-// TextureSpec describes a validated procedural PBR texture declaration on a CAD material.
+// TextureSpec describes a validated procedural PBR texture declaration on a CAD material, its coats, or both.
 type TextureSpec struct {
 	Preset       string
 	Color        string
@@ -83,6 +83,8 @@ type TextureSpec struct {
 	Bump         *float64
 	EdgeWear     *float64
 	CreviceGrime *float64
+	// Coats lie over the preset, or over the plain material where there is none; their reach is in metres.
+	Coats []cadcore.CoatDecl
 }
 
 // TextureSynthesizer attaches deterministic procedural PBR maps to a compiled CAD material.
@@ -1316,7 +1318,9 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 			mat.Subsurface.Radius = float32(*ss.Radius * us)
 		}
 	}
-	if td := md.Texture; td != nil {
+	td, at, span := md.Texture, "texture", md.Span
+	if td != nil {
+		span = td.Span
 		if strings.TrimSpace(td.WearColor) != "" {
 			if _, err := parseHexColorLinear(td.WearColor); err != nil {
 				c.err(diag.CodeSchema, td.Span, "materials."+md.Name+".texture.wearColor", md.Name, err.Error(), "use #rrggbb")
@@ -1329,6 +1333,11 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 				return CompiledMaterial{}, false
 			}
 		}
+	}
+	if td == nil && len(md.Coats) > 0 {
+		td, at, span = &cadcore.TextureDecl{}, "coats", md.Coats[0].Span
+	}
+	if td != nil {
 		spec := TextureSpec{
 			Preset:       td.Preset,
 			Color:        strings.TrimSpace(md.Color),
@@ -1340,6 +1349,7 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 			Bump:         td.Bump,
 			EdgeWear:     td.EdgeWear,
 			CreviceGrime: td.CreviceGrime,
+			Coats:        slices.Clone(md.Coats),
 		}
 		if td.Scale != nil {
 			spec.Scale = *td.Scale
@@ -1350,6 +1360,13 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 		if td.Seed != nil {
 			spec.Seed = *td.Seed
 		}
+		for i := range spec.Coats {
+			if r := spec.Coats[i].Reach; r != nil {
+				us, _ := cadcore.UnitScale(c.doc.Units)
+				m := *r * us
+				spec.Coats[i].Reach = &m
+			}
+		}
 		if c.opts.SynthesizeTexture != nil {
 			ctx := c.opts.Context
 			if ctx == nil {
@@ -1357,7 +1374,7 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 			}
 			synthesized, err := c.opts.SynthesizeTexture(ctx, md.Name, mat, spec)
 			if err != nil {
-				c.err(diag.CodeBuildFailed, td.Span, "materials."+md.Name+".texture", md.Name, err.Error(), "")
+				c.err(diag.CodeBuildFailed, span, "materials."+md.Name+"."+at, md.Name, err.Error(), "")
 				return CompiledMaterial{}, false
 			}
 			mat = synthesized

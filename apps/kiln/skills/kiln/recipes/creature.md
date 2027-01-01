@@ -61,8 +61,8 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp at a point. Never paint rings of brighter materials: they show as bands.
 - **Panels and ribs**: `lobes: 16` on an ellipsoid, sphere or tube makes a lantern, pumpkin or melon; a tube with `ribs: <body>, radius: .0036, joints: 6` lays a bamboo rib in every groove; `edge: '#b01a10'` in the gradient above lets the panels glow from their middles.
 - **Ornament**: `{op: paint, shape: band, on: <body>, material: gold, pos: <a point of its plane>, width: .034, thickness: .01, ornament: fret}` closes round any body in whole motifs: fret, wave, scroll, cloud, beads, petals, leaves, zigzag.
-- **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
-- **Patina between feathers**: `coats: [{color: '#4f8f78', where: cavity, amount: .4}]`.
+- **Spiral shell**: the crab's `whorl`, one sphere repeated, ever smaller.
+- **Old bronze**: `coats: [patina]`; on its stone base `coats: [{where: patina, from: bronze}]`.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old: it starts in the hollows and thins out, where a tube or band of moss reads as a scarf. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.
 - **Horns, claws, plates, teeth**: group `hard`; for an edge as sharp as a blade add `sharp: true, k: 0`.

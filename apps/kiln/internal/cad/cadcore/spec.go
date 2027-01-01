@@ -53,15 +53,15 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                                                                                                 *formspec.Format
+	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadCoatObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                                                                                             *formspec.Format
 )
 
 func init() {
 	e, s := formspec.Expr, formspec.Str
 	v2, v3 := formspec.Vec(e(), 2).Labeled("v2"), formspec.Vec(e(), 3).Labeled("v3")
 	key := formspec.Key
-	cadEdgesObj = &formspec.Object{Name: "Edges", Doc: "Bevels all real edges, narrowed to fit.", Fields: []formspec.Field{
+	cadEdgesObj = &formspec.Object{Name: "Edges", Doc: "Bevels real edges, narrowed to fit.", Fields: []formspec.Field{
 		key("share", e()).Def("0.02").Note("of size"), key("width", e()).Note("or"), key("segments", e()),
 	}}
 	edgesVal := formspec.AnyOf(formspec.Bool(), e(), formspec.Ref(cadEdgesObj)).Labeled("b|e|Edges")
@@ -86,6 +86,17 @@ func init() {
 		key("edgeWear", formspec.Num()),
 		key("creviceGrime", formspec.Num()),
 	}}
+	cadCoatObj = &formspec.Object{Name: "Coat", Doc: "As a sculpt's.", Fields: []formspec.Field{
+		key("name", s()),
+		key("color", s()),
+		key("film", s()),
+		key("roughness", formspec.Num()),
+		key("metallic", formspec.Num()),
+		key("reach", formspec.Num()),
+		key("where", formspec.Enum("up", "cavity", "edge", "noise", "patina", "rust")),
+		key("amount", formspec.Num()).Def("0.5"),
+		key("from", formspec.AnyOf(s(), formspec.List(s()))).Note("materials or parts"),
+	}}
 	cadMaterialObj = &formspec.Object{Name: "Material", Fields: []formspec.Field{
 		key("name", s()),
 		key("color", s()).Def("'#d3d7dd'").Note("#rrggbb[aa]"),
@@ -100,6 +111,7 @@ func init() {
 		key("sheen", formspec.Ref(cadSheenObj)),
 		key("subsurface", formspec.Ref(cadSubsurfaceObj)),
 		key("texture", formspec.AnyOf(s(), formspec.Ref(cadTextureObj)).Labeled("s|Texture")),
+		key("coats", formspec.List(formspec.AnyOf(s(), formspec.Ref(cadCoatObj)).Labeled("s|Coat"))),
 	}}
 	CadPartObj = &formspec.Object{Name: "Part", Tag: "primitive"}
 	cadTemplateObj = &formspec.Object{Name: "Template", Fields: []formspec.Field{
@@ -157,19 +169,19 @@ func init() {
 		key("skip", formspec.List(formspec.AnyOf(e(), v3))).Note("from 0; grid: [i,j,k]"),
 		key("with", formspec.Map(formspec.AnyOf(e(), formspec.List(e())))).Note("params per copy: a list, or e over i, n, t, rand(a,b)"),
 	}}
-	cadHeapObj = &formspec.Object{Name: "Heap", Doc: "Loose pieces on a part's flat top or in its hollow.", Fields: []formspec.Field{
+	cadHeapObj = &formspec.Object{Name: "Heap", Doc: "Pieces on a part's top or in its hollow.", Fields: []formspec.Field{
 		key("on", s()).Req().Note("earlier sibling"),
 		key("size", e()).Req(),
 		key("form", formspec.Enum(heapForms...)).Def("chunk").Note("coal, rubble; stone: round"),
-		key("width", formspec.AnyOf(e(), v2)).Note("[x,z]; default: all the room"),
+		key("width", formspec.AnyOf(e(), v2)).Note("[x,z]; default: all"),
 		key("height", e()).Note("middle over edge"),
 		key("at", v2).Note("middle, [x,z]"),
 		key("materials", formspec.List(s())).Note("drawn; last also beneath"),
-		key("order", formspec.Enum(heapOrders...)).Def("mixed").Note("middle: first material there, last at the edge"),
+		key("order", formspec.Enum(heapOrders...)).Def("mixed").Note("middle: first there, last at edge"),
 		key("jitter", e()).Def(".6").Note("0..1"),
 		key("seed", formspec.Int()).Def("0"),
 	}}
-	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses of pieces over a part, cut at its edges and openings. Lengths follow from it.", Fields: []formspec.Field{
+	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses of pieces over a part, cut at its edges and openings.", Fields: []formspec.Field{
 		key("on", s()).Req().Note("sibling"),
 		key("form", formspec.Enum(coverForms...)).Def("brick").Note("rivet follows outlines"),
 		key("face", formspec.Enum(coverFaces...)).Note("default: walls or slopes"),
@@ -178,8 +190,8 @@ func init() {
 		key("bond", formspec.Enum(coverBonds...)),
 		key("jitter", e()).Note("0..1"),
 		key("materials", formspec.List(s())).Note("drawn"),
-		key("except", formspec.List(s())).Note("siblings to leave room for"),
-		key("from", e()).Def("0").Note("share of the way up"), key("to", e()).Def("1"),
+		key("except", formspec.List(s())).Note("siblings to leave free"),
+		key("from", e()).Def("0").Note("share of height"), key("to", e()).Def("1"),
 		key("along", s()).Def("up").Note("x|-x|y.. rows climb"),
 		key("seed", formspec.Int()).Def("0"),
 	}}
@@ -252,8 +264,8 @@ func init() {
 		key("use", s()),
 		key("with", formspec.Map(e())),
 		key("parts", formspec.List(formspec.Ref(CadPartObj))).Alias("children").Note("group"),
-		key("cover", formspec.Ref(cadCoverObj)).Note("instead of a primitive"),
-		key("heap", formspec.Ref(cadHeapObj)).Note("instead of a primitive"),
+		key("cover", formspec.Ref(cadCoverObj)).Note("no primitive"),
+		key("heap", formspec.Ref(cadHeapObj)).Note("no primitive"),
 		key("size", formspec.AnyOf(e(), v3)),
 		key("width", e()), key("height", e()), key("depth", e()),
 		key("radius", e()), key("radiusBottom", e()), key("radiusTop", e()),

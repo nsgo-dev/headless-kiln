@@ -1,6 +1,7 @@
 package scenelook
 
 import (
+	"cmp"
 	"math"
 	"strings"
 )
@@ -18,11 +19,16 @@ type Coat struct {
 	Amount float64
 	// Reach is how far in metres the coat looks for what shelters a point and for the edges it lies on, or 0 for as far as the sculpt's own occlusion does.
 	Reach float64
-	kind  *coatKind
+	// From is the material, or several parted by FromSep, whose run-off stains this one, for a coat that is a process, or "" for one that grows here.
+	From string
+	// Film is the linear colour of a process's first film with HasFilm.
+	Film    RGB
+	HasFilm bool
+	kind    *coatKind
 }
 
-// Masks are the places a coat settles: up on what faces up, cavity in what light does not reach, edge on convex edges, low and high on the bottom and the top of the detail layers' relief, and noise in patches anywhere.
-var Masks = []string{"up", "cavity", "edge", "low", "high", "noise"}
+// Masks are the places a coat settles: up on what faces up, cavity in what light does not reach, edge on convex edges, low and high on the bottom and the top of the detail layers' relief, and noise in patches anywhere. The last two are processes, which start in the hollows, run down from there and wear off what is rubbed.
+var Masks = []string{"up", "cavity", "edge", "low", "high", "noise", "patina", "rust"}
 
 type coatKind struct {
 	name         string
@@ -44,6 +50,8 @@ type coatKind struct {
 	dry  float64
 	// shine keeps the surface's own colour and changes it by tip instead of covering it.
 	shine bool
+	// process is set for a coat that grows by water.
+	process *process
 }
 
 var coatKinds = []coatKind{
@@ -52,7 +60,8 @@ var coatKinds = []coatKind{
 	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.9, cavity: 0.7, crease: 0.35, patch: 0.5, freq: 1.4, soft: 0.6},
 	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15},
 	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 1.2, down: 0.4, cavity: 0.3, crease: 0.35, patch: 0.45, freq: 1.3, soft: 0.25, fray: 0.08, thick: 0.13, bump: 0.01},
-	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "cavity", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
+	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "rust", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
+	{name: "patina", on: "patina"},
 	{name: "wear", tip: RGB{1.5, 1.42, 1.3}, rough: -0.12, on: "edge", patch: 0.6, freq: 4, soft: 0.35, shine: true},
 }
 
@@ -84,7 +93,10 @@ func (c Coat) filled() Coat {
 	if n := namedCoat(c.Name); n != nil {
 		k = *n
 	}
-	if c.HasColor {
+	if p, ok := processes[cmp.Or(c.On, k.on)]; ok {
+		p = p.tinted(c.Color, c.Film, c.HasColor, c.HasFilm)
+		k = coatKind{on: cmp.Or(c.On, k.on), rough: 0.92, process: &p}
+	} else if c.HasColor {
 		k.color, k.tip, k.film, k.shine = c.Color, c.Color.times(1.35), RGB{}, false
 	}
 	if c.On != "" && c.On != k.on {
@@ -121,14 +133,20 @@ const filmReach = 0.55
 // lay covers s with the coat where its mask is above the amount's threshold.
 func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	k := c.kind
+	if k.process != nil {
+		c.grow(s, in, l)
+		return
+	}
 	seed := l.Seed + 0x71c9 + uint64(k.freq*4096)
-	var m float64
+	m, hold := 0.0, 1.0
 	open, curv, seen := c.around(in)
 	switch k.on {
 	case "up":
 		m = k.up*(in.Up-settleLine(c.Amount)+k.down*c.Amount) + k.cavity*(1-open) + k.crease*s.Shade + k.edge*max(0, in.Curv, in.Lean*4*(1-in.Lean))
 	case "cavity":
-		m = 1.5*(1-open) - 0.7*in.Curv + 0.6*s.Shade - 0.2
+		// What lies open stays clean: noise only frays the coat where there is a hollow to hold it.
+		deep := 1.5*(1-open) - 0.7*in.Curv + 0.6*s.Shade
+		m, hold = deep-0.2, clamp01(4*deep)
 	case "edge":
 		m = 2.2*curv - 0.1
 		if seen {
@@ -147,6 +165,13 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	// The threshold runs from above anything the mask reaches at amount 0 to below everything at 1.
 	th := lerp(1.25, -0.95, c.Amount)
+	if k.on == "cavity" && c.Amount > 0.5 {
+		// It fills the hollows from the bottom up, and lies on everything only at the very end.
+		th = lerp(0.15, -0.17, min(1, (c.Amount-0.5)/0.45))
+		if c.Amount > 0.95 {
+			th, hold = lerp(th, -0.95, (c.Amount-0.95)/0.05), 1
+		}
+	}
 	if k.on == "up" {
 		// The mask holds the line already.
 		th = 0
@@ -159,12 +184,12 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if m+reach < th {
 		return
 	}
-	m += l.fbm(in, q, k.freq, 4, seed) * k.patch * 1.35
+	m += l.fbm(in, q, k.freq, 4, seed) * k.patch * 1.35 * hold
 	// Deep inside the coat is thick; towards its edge it thins out, and fine noise takes over.
 	body := step(th-0.05, th+0.55, m)
 	fine := 0.0
 	if k.fray > 0 {
-		fine = l.fbm(in, q, l.held(in, k.freq*8.5), 3, seed+3)
+		fine = l.fbm(in, q, l.held(in, k.freq*8.5), 3, seed+3) * hold
 	}
 	w := l.soft(in, k.soft)
 	cover := step(th, th+w, m+k.fray*fine*(1.2-body))

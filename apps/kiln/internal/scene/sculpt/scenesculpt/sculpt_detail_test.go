@@ -3,7 +3,10 @@ package scenesculpt
 import (
 	"math"
 	"math/rand/v2"
+	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 )
 
 // TestPerlinDeterministic holds improved Perlin noise and its fbm and ridged sums to fixed values, and checks every layer's pattern stays within [-1, 1] and its displacement within its amplitude over 1e5 deterministic points.
@@ -161,5 +164,28 @@ func BenchmarkPerlin3(b *testing.B) {
 	for i := range b.N {
 		v := float64(i) * 0.137
 		InternalPerlin3(v, v*0.7, v*1.3, 42)
+	}
+}
+
+// TestCompileCoats checks how the coats that grow by water are read, and what their keys refuse.
+func TestCompileCoats(t *testing.T) {
+	field := func(key string) string { return key }
+	got, err := CompileCoats(field, []SculptCoat{{Name: "rust"}, {Where: "Patina", Film: "#201008", From: coatFrom{"bronze", "brass"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !scenelook.Grows(got[0]) || !scenelook.Grows(got[1]) || got[0].Amount != 0.5 || !got[1].HasFilm || got[1].From != "bronze"+scenelook.FromSep+"brass" {
+		t.Errorf("the coats are read as %+v", got)
+	}
+	for want, c := range map[string]SculptCoat{
+		"needs a name or a color":       {},
+		"from is for a coat that grows": {Name: "moss", From: coatFrom{"bronze"}},
+		"film is for a coat that grows": {Color: "#203040", Film: "#201008"},
+		"reach is how wide a hollow":    {Where: "noise", Color: "#203040", Reach: new(float64(1))},
+		"unknown place \"verdigris\"":   {Where: "verdigris", Color: "#203040"},
+	} {
+		if _, err := CompileCoats(field, []SculptCoat{c}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%+v: %v, want it to say %q", c, err, want)
+		}
 	}
 }
