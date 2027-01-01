@@ -69,8 +69,8 @@ func (g *Guides) features(i int, s scales, d, r, da, ra math3d.Vec3) [guideChann
 }
 
 // inputs returns the light of both lobes and what the network reads.
-func (t *tile) inputs(s scales) (diffuse, rest, in *tensor) {
-	diffuse, rest, in = newTensor(3, t.w, t.h), newTensor(3, t.w, t.h), newTensor(guideChannels, t.w, t.h)
+func (t *tile) inputs(mem *scratch, s scales) (diffuse, rest, in *tensor) {
+	diffuse, rest, in = mem.tensor(3, t.w, t.h), mem.tensor(3, t.w, t.h), mem.tensor(guideChannels, t.w, t.h)
 	parallel(t.h, func(y int) {
 		var rows [guideChannels][]float32
 		for c := range rows {
@@ -105,15 +105,34 @@ const (
 
 // Denoise returns the picture g holds without its noise. The same guides give the same picture on every machine of a GOARCH.
 func Denoise(g *Guides) []math3d.Vec3 {
-	pix, _ := g.denoise(tilePixels, filterTile)
+	f := newTileFilter()
+	defer f.close()
+	pix, _ := g.denoise(tilePixels, f.filter)
 	return pix
 }
 
-// filterTile returns the filtered light of both lobes at each pixel of t.
-func filterTile(t *tile, s scales) (func(x, y int) (d, r math3d.Vec3), error) {
-	diffuse, rest, in := t.inputs(s)
-	outs := weights().run(in)
-	a, b := filterLobe(diffuse, &outs, 0), filterLobe(rest, &outs, 1)
+// tileFilter runs the network on the tiles of a picture, one after another.
+type tileFilter struct {
+	mem *scratch
+	// last holds the light of the tile before.
+	last []*tensor
+}
+
+func newTileFilter() *tileFilter { return &tileFilter{mem: scratches.Get().(*scratch)} }
+
+func (f *tileFilter) close() {
+	f.mem.release(f.last...)
+	f.mem.done()
+}
+
+// filter returns the filtered light of both lobes at each pixel of t, to be read before the next tile.
+func (f *tileFilter) filter(t *tile, s scales) (func(x, y int) (d, r math3d.Vec3), error) {
+	f.mem.release(f.last...)
+	diffuse, rest, in := t.inputs(f.mem, s)
+	outs := weights().run(f.mem, in)
+	a, b := filterLobe(f.mem, diffuse, &outs, 0), filterLobe(f.mem, rest, &outs, 1)
+	f.mem.release(outs[:]...)
+	f.last = []*tensor{a, b}
 	at := func(t *tensor, x, y int) math3d.Vec3 {
 		return math3d.Vec3{X: t.row(0, y)[1+x], Y: t.row(1, y)[1+x], Z: t.row(2, y)[1+x]}
 	}
@@ -155,26 +174,30 @@ func (g *Guides) denoise(pixels int, filter func(t *tile, s scales) (func(x, y i
 	return pix, nil
 }
 
-// filterLobe filters the light x of one lobe with its kernels at every level and joins the levels from the coarsest up.
-func filterLobe(x *tensor, outs *[levels]*tensor, lobe int) *tensor {
+// filterLobe filters the light x of one lobe with its kernels at every level and joins the levels from the coarsest up. It releases x.
+func filterLobe(s *scratch, x *tensor, outs *[levels]*tensor, lobe int) *tensor {
 	var filtered [levels]*tensor
 	first := lobe * lobeOutputs
 	for l, o := range outs {
-		filtered[l] = applyKernels(x, o, first)
+		filtered[l] = applyKernels(s, x, o, first)
+		fine := x
 		if l+1 < levels {
-			x = pooled(x, o, first+taps+1)
+			x = pooled(s, x, o, first+taps+1)
 		}
+		s.release(fine)
 	}
 	y := filtered[levels-1]
 	for l := levels - 2; l >= 0; l-- {
-		y = joined(filtered[l], y, outs[l], first+taps)
+		coarse := y
+		y = joined(s, filtered[l], coarse, outs[l], first+taps)
+		s.release(filtered[l], coarse)
 	}
 	return y
 }
 
 // applyKernels averages the 5x5 neighbors of each pixel of x, as far as there are any, with the softmax of the 25 planes of o from first on.
-func applyKernels(x, o *tensor, first int) *tensor {
-	out := newTensor(x.c, x.w, x.h)
+func applyKernels(s *scratch, x, o *tensor, first int) *tensor {
+	out := s.tensor(x.c, x.w, x.h)
 	parallel(x.h, func(y int) {
 		best, total := make([]float32, x.w), make([]float32, x.w)
 		for i := range best {
@@ -195,12 +218,13 @@ func applyKernels(x, o *tensor, first int) *tensor {
 		})
 		var dst [3][]float32
 		for c := range dst {
-			dst[c] = out.row(c, y)[1:]
+			dst[c] = out.row(c, y)[1 : x.w+1]
+			clear(dst[c])
 		}
 		each(func(logits []float32, qy, dx, x0, x1 int) {
 			r, g, b := x.row(0, qy)[1:], x.row(1, qy)[1:], x.row(2, qy)[1:]
 			for i := x0; i < x1; i++ {
-				w := float32(math.Exp(float64(logits[i] - best[i])))
+				w := expBelow(logits[i] - best[i])
 				total[i] += w
 				dst[0][i] += r[i+dx] * w
 				dst[1][i] += g[i+dx] * w
@@ -217,8 +241,8 @@ func applyKernels(x, o *tensor, first int) *tensor {
 }
 
 // pooled halves x, each pixel weighing as much as plane trust of o says.
-func pooled(x, o *tensor, trust int) *tensor {
-	out := newTensor(x.c, x.w/2, x.h/2)
+func pooled(s *scratch, x, o *tensor, trust int) *tensor {
+	out := s.tensor(x.c, x.w/2, x.h/2)
 	parallel(out.h, func(y int) {
 		t0, t1 := o.row(trust, 2*y)[1:], o.row(trust, 2*y+1)[1:]
 		for i := range out.w {
@@ -237,9 +261,9 @@ func pooled(x, o *tensor, trust int) *tensor {
 }
 
 // joined replaces what fine holds of the size of coarse by coarse, as far as plane share of o says.
-func joined(fine, coarse, o *tensor, share int) *tensor {
+func joined(s *scratch, fine, coarse, o *tensor, share int) *tensor {
 	// The difference of coarse and fine at the coarser size is what both terms of the sum have in common.
-	diff := newTensor(coarse.c, coarse.w, coarse.h)
+	diff := s.tensor(coarse.c, coarse.w, coarse.h)
 	parallel(diff.h, func(y int) {
 		for c := range diff.c {
 			a, b, src, dst := fine.row(c, 2*y)[1:], fine.row(c, 2*y+1)[1:], coarse.row(c, y)[1:], diff.row(c, y)[1:]
@@ -248,7 +272,7 @@ func joined(fine, coarse, o *tensor, share int) *tensor {
 			}
 		}
 	})
-	out := newTensor(fine.c, fine.w, fine.h)
+	out := s.tensor(fine.c, fine.w, fine.h)
 	parallel(out.h, func(y int) {
 		part := o.row(share, y)[1:]
 		// Bilinear, the centers of the coarser pixels between those of the finer ones.
@@ -263,5 +287,6 @@ func joined(fine, coarse, o *tensor, share int) *tensor {
 			}
 		}
 	})
+	s.release(diff)
 	return out
 }

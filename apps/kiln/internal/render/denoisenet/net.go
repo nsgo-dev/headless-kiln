@@ -111,6 +111,61 @@ func newTensor(c, w, h int) *tensor {
 	return &tensor{c: c, w: w, h: h, data: make([]float32, c*(w+2)*(h+2))}
 }
 
+// scratch lends the memory of tensors that are done with to new ones. The pictures of a run need the same sizes again and again. A nil one lends nothing.
+type scratch struct {
+	// free has the memory to lend by its length, and used the lengths the picture asked for.
+	free map[int][][]float32
+	used map[int]bool
+}
+
+var scratches = sync.Pool{New: func() any { return &scratch{free: map[int][][]float32{}, used: map[int]bool{}} }}
+
+// tensor returns a tensor with a border of zeros whose other values are anything: the caller has to set them all.
+func (s *scratch) tensor(c, w, h int) *tensor {
+	n := c * (w + 2) * (h + 2)
+	if s == nil || len(s.free[n]) == 0 {
+		if s != nil {
+			s.used[n] = true
+		}
+		return newTensor(c, w, h)
+	}
+	s.used[n] = true
+	free := s.free[n]
+	t := &tensor{c: c, w: w, h: h, data: free[len(free)-1]}
+	s.free[n] = free[:len(free)-1]
+	for c := range t.c {
+		clear(t.row(c, -1))
+		clear(t.row(c, h))
+		for y := range h {
+			row := t.row(c, y)
+			row[0], row[w+1] = 0, 0
+		}
+	}
+	return t
+}
+
+// release takes back the memory of ts, which nobody may read again.
+func (s *scratch) release(ts ...*tensor) {
+	if s == nil {
+		return
+	}
+	for _, t := range ts {
+		s.free[len(t.data)] = append(s.free[len(t.data)], t.data)
+		t.data = nil
+	}
+}
+
+// done keeps s for the next picture, without the sizes this one had no use for.
+func (s *scratch) done() {
+	for n := range s.free {
+		if !s.used[n] {
+			delete(s.free, n)
+		}
+	}
+	clear(s.used)
+	scratches.Put(s)
+}
+
 // row returns row y of plane c with its border, y from -1 to h.
 func (t *tensor) row(c, y int) []float32 {
 	stride := t.w + 2
@@ -139,27 +194,87 @@ func parallel(n int, f func(i int)) {
 	wg.Wait()
 }
 
+// block is how many values of a row a layer skips at once when all they are computed from is zero, as half of what relu leaves is.
+const block = 8
+
+// span is a part of a row that has to be computed.
+type span struct{ from, to int32 }
+
+// liveSpans appends the parts of a row of n values whose 3x3 windows in the rows a, b and c, which begin a value before it, hold more than zeros.
+func liveSpans(spans []span, a, b, c []float32, n int) []span {
+	first := len(spans)
+	for x := 0; x < n; x += block {
+		end := min(x+block, n)
+		if !(anyValue(b[x:end+2]) || anyValue(a[x:end+2]) || anyValue(c[x:end+2])) {
+			continue
+		}
+		if last := len(spans) - 1; last >= first && spans[last].to == int32(x) {
+			spans[last].to = int32(end)
+		} else {
+			spans = append(spans, span{int32(x), int32(end)})
+		}
+	}
+	return spans
+}
+
+// anyValue reports whether row has more than zeros.
+func anyValue(row []float32) bool {
+	for _, v := range row {
+		if v != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// source is an input plane's rows around the one a layer computes, and where its spans are.
+type source struct {
+	a, b, c  []float32
+	from, to int
+}
+
+// rowScratch is what one row of a layer needs for its inputs.
+type rowScratch struct {
+	sources []source
+	spans   []span
+}
+
+var rowScratches = sync.Pool{New: func() any { return new(rowScratch) }}
+
 // apply convolves the planes of parts, one after another, with l, and drops what is negative with relu.
-func (l *layer) apply(relu bool, parts ...*tensor) *tensor {
+func (l *layer) apply(s *scratch, relu bool, parts ...*tensor) *tensor {
 	w, h := parts[0].w, parts[0].h
-	out := newTensor(l.out, w, h)
+	out := s.tensor(l.out, w, h)
 	parallel(h, func(y int) {
+		r := rowScratches.Get().(*rowScratch)
+		defer rowScratches.Put(r)
+		r.sources, r.spans = r.sources[:0], r.spans[:0]
+		for _, p := range parts {
+			for c := range p.c {
+				in := source{b: p.row(c, y), from: len(r.spans)}
+				if l.size != 1 {
+					in.a, in.c = p.row(c, y-1), p.row(c, y+1)
+					r.spans = liveSpans(r.spans, in.a, in.b, in.c, w)
+				}
+				in.to = len(r.spans)
+				r.sources = append(r.sources, in)
+			}
+		}
 		for o := range l.out {
 			dst := out.row(o, y)[1 : w+1]
-			b := l.bias[o]
 			for x := range dst {
-				dst[x] = b
+				dst[x] = l.bias[o]
 			}
 			k := l.weights[o*l.in*l.size*l.size:]
-			for _, p := range parts {
-				for c := range p.c {
-					if l.size == 1 {
-						addScaled(dst, p.row(c, y)[1:], k[0])
-						k = k[1:]
-						continue
+			if l.size == 1 {
+				addScaled(dst, r.sources, k)
+			} else {
+				for i := range r.sources {
+					in := &r.sources[i]
+					// Adding the zeros of the rest would change nothing: no sum here is a negative zero, which they could make a positive one.
+					for _, at := range r.spans[in.from:in.to] {
+						addConvolved(dst[at.from:at.to], in.a[at.from:], in.b[at.from:], in.c[at.from:], (*[9]float32)(k[9*i:]))
 					}
-					addConvolved(dst, p.row(c, y-1), p.row(c, y), p.row(c, y+1), (*[9]float32)(k))
-					k = k[9:]
 				}
 			}
 			if relu {
@@ -172,10 +287,25 @@ func (l *layer) apply(relu bool, parts ...*tensor) *tensor {
 	return out
 }
 
-func addScaled(dst, src []float32, k float32) {
-	src = src[:len(dst)]
-	for x := range dst {
-		dst[x] += src[x] * k
+// addScaled adds the middle rows of in, each times its weight, one after another.
+func addScaled(dst []float32, in []source, k []float32) {
+	n := len(dst)
+	for ; len(in) >= 4; in, k = in[4:], k[4:] {
+		a, b, c, d := in[0].b[1:][:n], in[1].b[1:][:n], in[2].b[1:][:n], in[3].b[1:][:n]
+		k0, k1, k2, k3 := k[0], k[1], k[2], k[3]
+		for x, v := range dst {
+			v += a[x] * k0
+			v += b[x] * k1
+			v += c[x] * k2
+			v += d[x] * k3
+			dst[x] = v
+		}
+	}
+	for i := range in {
+		a, k := in[i].b[1:][:n], k[i]
+		for x := range dst {
+			dst[x] += a[x] * k
+		}
 	}
 }
 
@@ -192,8 +322,8 @@ func addConvolved(dst, a, b, c []float32, k *[9]float32) {
 }
 
 // halved returns the largest of each 2x2 values of t.
-func (t *tensor) halved() *tensor {
-	out := newTensor(t.c, t.w/2, t.h/2)
+func (t *tensor) halved(s *scratch) *tensor {
+	out := s.tensor(t.c, t.w/2, t.h/2)
 	parallel(t.c, func(c int) {
 		for y := range out.h {
 			a, b, dst := t.row(c, 2*y)[1:], t.row(c, 2*y+1)[1:], out.row(c, y)[1:]
@@ -206,8 +336,8 @@ func (t *tensor) halved() *tensor {
 }
 
 // doubled returns t with every value four times.
-func (t *tensor) doubled() *tensor {
-	out := newTensor(t.c, 2*t.w, 2*t.h)
+func (t *tensor) doubled(s *scratch) *tensor {
+	out := s.tensor(t.c, 2*t.w, 2*t.h)
 	parallel(t.c, func(c int) {
 		for y := range t.h {
 			src, dst := t.row(c, y)[1:], out.row(c, 2*y)[1:]
@@ -221,8 +351,8 @@ func (t *tensor) doubled() *tensor {
 }
 
 // unshuffled returns t at half the size with its 2x2 values in four planes after another.
-func (t *tensor) unshuffled() *tensor {
-	out := newTensor(4*t.c, t.w/2, t.h/2)
+func (t *tensor) unshuffled(s *scratch) *tensor {
+	out := s.tensor(4*t.c, t.w/2, t.h/2)
 	parallel(t.c, func(c int) {
 		for y := range t.h {
 			src := t.row(c, y)[1:]
@@ -236,8 +366,8 @@ func (t *tensor) unshuffled() *tensor {
 }
 
 // shuffled undoes unshuffled.
-func (t *tensor) shuffled() *tensor {
-	out := newTensor(t.c/4, 2*t.w, 2*t.h)
+func (t *tensor) shuffled(s *scratch) *tensor {
+	out := s.tensor(t.c/4, 2*t.w, 2*t.h)
 	parallel(out.c, func(c int) {
 		for y := range out.h {
 			dst := out.row(c, y)[1:]
@@ -250,25 +380,38 @@ func (t *tensor) shuffled() *tensor {
 	return out
 }
 
-// run returns the outputs of n for every level, the full size first.
-func (n *network) run(x *tensor) [levels]*tensor {
-	x = x.unshuffled()
+// run returns the outputs of n for every level, the full size first. It releases x.
+func (n *network) run(s *scratch, x *tensor) [levels]*tensor {
+	// then is f's result of the x before it, which nobody else reads.
+	then := func(f func(x *tensor) *tensor) {
+		y := f(x)
+		s.release(x)
+		x = y
+	}
+	then(func(x *tensor) *tensor { return x.unshuffled(s) })
 	var skips [levels - 1]*tensor
 	for i := range n.encode {
 		if i > 0 {
-			x = x.halved()
+			// The level before keeps x for the way back up.
+			x = x.halved(s)
 		}
-		x = n.encode[i][1].apply(true, n.encode[i][0].apply(true, x))
+		then(func(x *tensor) *tensor { return n.encode[i][0].apply(s, true, x) })
+		then(func(x *tensor) *tensor { return n.encode[i][1].apply(s, true, x) })
 		skips[i] = x
 	}
 	var out [levels]*tensor
-	out[levels-1] = n.heads[levels-1].apply(false, x)
+	out[levels-1] = n.heads[levels-1].apply(s, false, x)
 	for i := range n.decode {
 		at := len(skips) - 2 - i
-		x = n.decode[i][1].apply(true, n.decode[i][0].apply(true, x.doubled(), skips[at]))
-		out[at+1] = n.heads[at+1].apply(false, x)
+		then(func(x *tensor) *tensor { return x.doubled(s) })
+		then(func(x *tensor) *tensor { return n.decode[i][0].apply(s, true, x, skips[at]) })
+		s.release(skips[at])
+		then(func(x *tensor) *tensor { return n.decode[i][1].apply(s, true, x) })
+		out[at+1] = n.heads[at+1].apply(s, false, x)
 	}
-	out[0] = n.heads[0].apply(false, x).shuffled()
+	then(func(x *tensor) *tensor { return n.heads[0].apply(s, false, x) })
+	out[0] = x.shuffled(s)
+	s.release(x)
 	return out
 }
 
