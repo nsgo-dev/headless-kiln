@@ -36,8 +36,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -93,7 +95,6 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		hideStr          string
 		studio           bool
 		studioPreset     string
-		studioFloor      bool
 		lightsMode       string
 		asJSON           bool
 		device           string
@@ -110,7 +111,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", animcore.MaxFPS))
 	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
 	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
-	fs.StringVar(&fit, "fit", "box", "what the framing keeps in view at every angle: `box`, the corners of the bounding box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller")
+	fs.StringVar(&fit, "fit", "model", "what the framing keeps in view at every angle: `model`, the model itself, centred in the frame, box, the corners of its bounding box around the middle of the box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller")
 	fs.Float64Var(&margin, "margin", scenecore4.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else")
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
@@ -126,8 +127,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
 	fs.StringVar(&studioPreset, "studio-preset", "", "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio)")
-	fs.BoolVar(&studioFloor, "studio-floor", true, climesh.StudioFloorHelp)
-	fs.StringVar(&lightsMode, "lights", "auto", "`mode` of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise")
+	o := climesh.AddTurnFlags(fs)
+	fs.StringVar(&lightsMode, "lights", "auto", "`mode` of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part, or for a model file path-traced in the studio, which then turns under lamps, softboxes and a camera that stand still, and world otherwise")
 	dofIn.Define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	clicore.AddDeviceFlag(fs, &device)
@@ -184,8 +185,8 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("-fov must be between 10 and 120 degrees, got %v", fov)
 		}
 		fit = strings.ToLower(strings.TrimSpace(fit))
-		if fit != "sphere" && fit != "box" {
-			return clicore.Usagef("-fit must be sphere or box, got %q", fit)
+		if fit != "model" && fit != "sphere" && fit != "box" {
+			return clicore.Usagef("-fit must be model, box or sphere, got %q", fit)
 		}
 		if math.IsNaN(margin) || margin < 0.5 || margin > 4 {
 			return clicore.Usagef("-margin must be between 0.5 and 4, got %v", margin)
@@ -206,6 +207,15 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		shading = strings.ToLower(strings.TrimSpace(shading))
 		if _, err := rendercore.ParseShading(shading); err != nil {
 			return clicore.Usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw, got %q", shading)
+		}
+		o.Format, o.Shading, o.Transparent, o.Dof = format, shading, transparent, dof
+		c := &clicore.Common{Size: sz, Ss: ss, Msaa: msaa, FxaaMode: fxaaMode, FogShadowSamples: fogShadowSamples, Shadow: shadow, Device: device, Json: asJSON}
+		if err := o.ValidateTurn(set, c); err != nil {
+			return err
+		}
+		pathtrace := o.Renderer == climesh.RendererPathtrace
+		if pathtrace && wireframe {
+			return clicore.Usagef("-wireframe does not apply to -renderer pathtrace")
 		}
 		lightsMode = strings.ToLower(strings.TrimSpace(lightsMode))
 		if lightsMode != "auto" && lightsMode != "world" && lightsMode != "camera" {
@@ -311,20 +321,29 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			doc.Diagnostics = append(doc.Diagnostics, climesh.EmptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
+		// The room of softboxes does not turn with the lights, so what is traced in it turns itself.
+		turns := pathtrace && clispatial.IsModelFile(scenePath) && scenecore7.StudioRoom(sc.Built) != nil
 		if lightsMode == "auto" {
 			lightsMode = "world"
-			if scenecore5.HasCharacterParts(sc.Built, target) {
+			if turns || scenecore5.HasCharacterParts(sc.Built, target) {
 				lightsMode = "camera"
 			}
 		}
 		doc.Lights = lightsMode
-		turnLights := func(float32) {}
-		if lightsMode == "camera" {
+		turnLights, turnModel := func(float32) {}, func(float32) {}
+		if turns = turns && lightsMode == "camera"; turns {
+			var restoreModel func()
+			turnModel, restoreModel = scenecore2.TurnModel(sc.Built, bounds.Center())
+			defer restoreModel()
+		} else if lightsMode == "camera" {
 			var restoreLights func()
 			turnLights, restoreLights = scenecore2.OrbitLights(sc.Built, bounds.Center())
 			defer restoreLights()
 		}
-		if probes == "auto" {
+		if pathtrace {
+			doc.Diagnostics = append(doc.Diagnostics, scenetemple.PathtraceDiagnostics(sc, true)...)
+			diag.Sort(doc.Diagnostics)
+		} else if probes == "auto" {
 			var pOpts scenelighting.ProbeBakeOptions
 			if a.ProbeBakeOpts != nil {
 				pOpts = *a.ProbeBakeOpts
@@ -332,15 +351,15 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			doc.Diagnostics = append(doc.Diagnostics, scenelighting.BakeProbes(sc, pOpts)...)
 			diag.Sort(doc.Diagnostics)
 		}
+		if err := o.SetStage(sc, nil, nil, clispatial.IsModelFile(scenePath)); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(out, 0o755); err != nil {
 			return err
 		}
 
 		isLinear := rendercore.IsLinearFormat(format)
-		var floor *climesh.StudioFloor
-		if studioFloor && clispatial.IsModelFile(scenePath) && !transparent && !isLinear && dof == nil {
-			floor = climesh.NewStudioFloor(sc.Built, shading)
-		}
+		floor := o.Floor()
 		var glassBackdrop core.Color
 		if floor != nil {
 			glassBackdrop = floor.Paper
@@ -360,33 +379,60 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			Device:           device,
 			DOF:              dof,
 		}
-		sess, err := renderanime.NewSession(sc.Built, opts)
-		if err != nil {
-			return err
-		}
-		defer sess.Close()
-
 		m := mediacore.NewManifest()
 		m.Scene, m.SceneSHA256 = scenePath, mediacore.SHA256(sc.Data)
 		m.FPS, m.Frames, m.Loop, m.Length = fps, frameCount, true, float64(frameCount)/float64(fps)
 		m.Width, m.Height, m.SS = sz.W, sz.H, ss
-		m.MSAA = sess.Options().MSAA
-		m.FXAA = sess.Options().FXAA == rendercore.FXAAOn
-		m.FogShadowSamples = sess.Options().FogShadowSamples
 		m.Format, m.Transparent, m.Wireframe = format, transparent, wireframe
-		info := sess.DeviceInfo()
-		m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
-		a.WarnDevice(info)
+		setDevice := func(info rendercore.DeviceInfo) {
+			m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
+			a.WarnDevice(info)
+		}
+		var sess *renderanime.Session
+		if pathtrace {
+			m.Renderer, m.SPP, m.Bounces, m.Seed = climesh.RendererPathtrace, o.Spp, o.Bounces, o.Seed
+			hw, info, err := rendercore.OpenPathTracer(c.SessionDevice())
+			if err != nil {
+				return err
+			}
+			c.PathDevice, c.DeviceChanged = hw, setDevice
+			if hw != nil {
+				defer hw.Close()
+			}
+			c.PinDevice(info)
+			closeDenoiser, err := climesh.OpenDenoiser(c, o.Denoises())
+			if err != nil {
+				return err
+			}
+			defer closeDenoiser()
+			m.DenoiseDevice = c.DenoiseDevice
+			setDevice(info)
+		} else {
+			if sess, err = renderanime.NewSession(sc.Built, opts); err != nil {
+				return err
+			}
+			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
+			defer sess.Close()
+			m.MSAA = sess.Options().MSAA
+			m.FXAA = sess.Options().FXAA == rendercore.FXAAOn
+			m.FogShadowSamples = sess.Options().FogShadowSamples
+			setDevice(sess.DeviceInfo())
+		}
 		if shading != rendercore.ShadingLit {
 			m.Shading = shading
 		}
 
 		aspect := float32(sz.W) / float32(sz.H)
 		elevRad := math3d.DegToRad(float32(elevation))
-		dist := scenecore6.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
+		var first *scene3d.Camera
+		if fit == "model" {
+			first = scenecore8.FittedTurnCamera(sc.Built, target, bounds, elevRad, float32(fov), aspect, float32(margin))
+		} else {
+			first = scenecore6.TurntableCameraAt(bounds, 0, elevRad, float32(fov), aspect, scenecore6.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount))
+		}
 		ext := renderpasses.FormatExt(format)
 		keep := gif || sheet
-		var shadow *renderlookdev.GroundShadow
+		var cast *renderlookdev.GroundShadow
 		var imgs []*image.RGBA
 		var frameNums []int
 		var empty []int
@@ -397,11 +443,19 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			n := i + 1
 			frameNums = append(frameNums, n)
 			angle := float32(2*math.Pi*float64(i)) / float32(frameCount)
-			cam := scenecore6.TurntableCameraAt(bounds, angle, elevRad, float32(fov), aspect, dist)
-			turnLights(angle)
+			cam := first
+			if turns {
+				turnModel(-angle)
+			} else {
+				cam = scenecore8.TurnCamera(first, bounds.Center(), angle)
+				turnLights(angle)
+			}
 			sf := &climesh.SampledFrame{Cam: cam}
 			var ferr error
-			if isLinear {
+			if pathtrace {
+				sf, ferr = o.TraceFrame(sc, c, cam)
+				m.SPP = max(m.SPP, sf.Stats.SPP)
+			} else if isLinear {
 				sf.Linear, sf.Preview, sf.Stats, ferr = sess.FrameLinear(cam)
 			} else {
 				sf.Img, sf.Preview, sf.Stats, ferr = sess.FrameImage(cam)
@@ -415,12 +469,12 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				blank.Add(n, "", sf.Preview)
 			}
 			if floor != nil {
-				// Lights that turn with the camera take the shadow along.
-				if shadow == nil || lightsMode == "camera" {
-					shadow = floor.Shadow(sc.Built, sz.W, sz.H)
+				// The shadow turns with the lights or the model.
+				if cast == nil || lightsMode == "camera" {
+					cast = floor.Shadow(sc.Built, sz.W, sz.H)
 				}
 				sf.OwnPixels()
-				floor.Draw(sf, sc.Built, shadow, sz.W, sz.H, image.Rectangle{})
+				floor.Draw(sf, sc.Built, cast, sz.W, sz.H, image.Rectangle{})
 			}
 			if wireframe && !isLinear {
 				sf.Img, sf.Preview = climesh.ApplyWireframeOverlay(sf.Img, sf.Preview, sc, cam, sz.W, sz.H, image.Rectangle{}, wireCol)
@@ -437,6 +491,10 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				File:        name,
 				PixelSHA256: pixHash,
 				MS:          ms,
+
+				GPUReadbacks:    sf.Stats.GPUReadbacks,
+				GPULightSamples: sf.Stats.GPULightSamples,
+				SamplesTraced:   sf.Stats.SamplesTraced,
 			})
 			if keep && sf.Preview != nil {
 				cp := image.NewRGBA(sf.Preview.Bounds())
@@ -445,8 +503,10 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			progress.Done(i+1, "%s (%d/%d) %d ms", name, n, frameCount, ms)
 		}
-		if err := sess.Close(); err != nil {
-			return err
+		if sess != nil {
+			if err := sess.Close(); err != nil {
+				return err
+			}
 		}
 		if len(empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, climesh.EmptyRenderDiag(scenePath, empty, emptyStats))
@@ -464,7 +524,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			m.ContactSheet = ContactName
 		}
 		if gif {
-			if err := mediacore.WriteGIF(filepath.Join(out, GifName), imgs, fps, true, climesh.ClearRGBA()); err != nil {
+			if err := mediacore.WriteDitheredGIF(filepath.Join(out, GifName), imgs, mediacore.GIFDelays(len(imgs), fps), true, climesh.ClearRGBA()); err != nil {
 				return err
 			}
 			m.GIF = GifName

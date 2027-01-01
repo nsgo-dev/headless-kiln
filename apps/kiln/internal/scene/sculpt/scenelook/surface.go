@@ -42,6 +42,8 @@ type Point struct {
 	Along float64
 	// Low is how deep the point lies in the relief of the sculpt's own detail layers, from 0 on top to 1 at the bottom, or -1 without any.
 	Low float64
+	// Foot and Top are the heights, in P's second coordinate, of the lowest and the highest point of the thing the surface covers, for one that runs down it, and equal where they are not known.
+	Foot, Top float64
 	// Member is the primitive's own number in [-1, 1), the same over all of it.
 	Member float64
 	// Base, Rough and Metal are the colour, roughness and metalness the material gives the point.
@@ -69,6 +71,8 @@ type Look struct {
 	Times float64
 	Coats []Coat
 	Seed  uint64
+	// Clay is the linear colour of the body below a glaze, or zero for that of buff stoneware.
+	Clay RGB
 }
 
 // Plain is the surface of a material that has only coats: its own flat colour.
@@ -92,6 +96,7 @@ var kinds = []Kind{
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
+	{Name: "glaze", Doc: "glossy pottery glaze that ran, thin at the rim, over a bare clay foot", Color: "#2f5d7c", Roughness: 0.14, AODarken: 0.3, size: glazed, draw: drawGlaze},
 	{Name: Plain, Doc: "the material's flat colour, for coats alone", size: blocky, draw: func(*Sample, *Point, [3]float64, *Look) {}},
 }
 
@@ -150,6 +155,9 @@ func fine(ofSpan, ofPart float64) func(span, part float64) float64 {
 func woven(ofSpan, ofPart float64) func(span, part float64) float64 {
 	return func(span, part float64) float64 { return max(span/320, min(span/ofSpan, part/ofPart)) }
 }
+
+// glazed is the width of the broad runs of a glaze, which are as wide on a jar as on the cups beside it.
+func glazed(span, _ float64) float64 { return span / 9 }
 
 func girth(share float64) func(span, part float64) float64 {
 	return func(span, part float64) float64 { return max(span/160, part*share) }

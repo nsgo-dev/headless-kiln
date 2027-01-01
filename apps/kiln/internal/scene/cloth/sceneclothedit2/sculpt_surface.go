@@ -39,6 +39,8 @@ type SurfaceShader struct {
 	f     *SculptField
 	texel float64
 	relit []bool
+	// foot and top are the heights of the solid's lowest and highest point.
+	foot, top float64
 	// tints are the paints that name only a colour.
 	tints []int32
 }
@@ -49,6 +51,13 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 		return nil
 	}
 	sh := &SurfaceShader{f: f, texel: mapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials))}
+	sh.foot, sh.top = math.Inf(1), math.Inf(-1)
+	for i := range meshes {
+		for _, p := range meshes[i].Positions {
+			y := float64(inv.TransformPoint(p).Y)
+			sh.foot, sh.top = min(sh.foot, y), max(sh.top, y)
+		}
+	}
 	for m := range f.Materials {
 		if l := f.Materials[m].Look; l != nil {
 			sh.relit[m] = l.ReadsRelief()
@@ -169,7 +178,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel}
+		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}

@@ -21,7 +21,7 @@ var (
 	anchorNames       = []string{"min", "center", "max"}
 	patternKinds      = []string{"linear", "radial", "grid", "points"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
-	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi"}
+	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi", "glaze"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts
@@ -137,12 +137,12 @@ func init() {
 		key("angle", e()).Def("2pi").Note("2pi closes"), key("angleDeg", e()),
 		key("segments", e()).Def("32"),
 	}}
-	cadSegObj = &formspec.Object{Name: "Seg", Doc: "Arc from, or fillet of, the previous point.", Fields: []formspec.Field{
+	cadSegObj = &formspec.Object{Name: "Seg", Doc: "Arc from, or fillet of, the previous point, or a curve.", Fields: []formspec.Field{
 		key("arc", v2).Note("end"), key("radius", e()), key("through", v2), key("cw", formspec.Bool()),
-		key("fillet", e()), key("segments", e()).Def("48").Note("/turn"),
+		key("fillet", e()), key("smooth", formspec.List(v2)), key("segments", e()).Def("48").Note("/turn"),
 	}}
 	cadShapeObj = &formspec.Object{Name: "Shape", Fields: []formspec.Field{
-		key("rect", v2), key("circle", e()), key("slot", v2).Note("[len,r]"),
+		key("rect", v2), key("circle", e()), key("slot", v2).Note("[len,r]"), key("smooth", formspec.List(v2)),
 		key("radius", e()).Note("rect"), key("center", v2), key("segments", e()).Def("48"),
 	}}
 	profile := formspec.AnyOf(formspec.List(formspec.AnyOf(v2, formspec.Ref(cadSegObj))), formspec.Ref(cadShapeObj))

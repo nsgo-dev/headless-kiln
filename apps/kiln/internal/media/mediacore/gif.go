@@ -25,7 +25,7 @@ const (
 // The GIF is a pure function of its arguments, so equal inputs give equal bytes on every machine:
 //   - One palette serves the whole animation, so colours do not shift between frames. It is built by median cut over a 5-5-5 histogram of all frames (sampled on a regular grid when the frames hold more than about a million pixels), with every tie broken by bin index, and each palette entry is the integer mean of the exact colours in its box.
 //   - Each colour in keep gets its own palette entry, so a flat background such as the renderer's clear colour stays exact.
-//   - Pixels map to the nearest palette colour without dithering, which would shimmer from frame to frame.
+//   - Pixels map to the nearest palette colour without dithering, which keeps the flat colours of pixel art flat. EncodeDitheredGIF dithers rendered frames.
 //   - Each frame after the first stores only the rectangle that changed, with unchanged pixels transparent over the previous frame.
 //
 // Each frame's delay is round(100/fps) hundredths of a second. Alpha is ignored: the GIF is opaque. Every frame must have the size of the first.
@@ -36,15 +36,29 @@ func EncodeGIF(w io.Writer, frames []*image.RGBA, fps int, loop bool, keep ...co
 	if fps <= 0 {
 		return fmt.Errorf("media: gif fps %d must be positive", fps)
 	}
-	delays := make([]int, len(frames))
+	return EncodeGIFDelays(w, frames, GIFDelays(len(frames), fps), loop, keep...)
+}
+
+// GIFDelays are the delays of n frames shown fps to the second, a positive number, in hundredths of a second.
+func GIFDelays(n, fps int) []int {
+	delays := make([]int, n)
 	for i := range delays {
 		delays[i] = (100 + fps/2) / fps
 	}
-	return EncodeGIFDelays(w, frames, delays, loop, keep...)
+	return delays
 }
 
 // EncodeGIFDelays is EncodeGIF with a delay of its own for each frame, in hundredths of a second, such as an animatic that holds each panel for its shot.
 func EncodeGIFDelays(w io.Writer, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
+	return writeGIF(w, frames, delays, loop, false, keep)
+}
+
+// EncodeDitheredGIF is EncodeGIFDelays for rendered frames and photographs, whose soft gradients 256 flat colours would cut into bands: a pixel between two palette colours takes one or the other by a blue-noise pattern. The pattern is fixed to the picture and each pixel depends on its own colour alone, so what stands still in the frames stands still in the GIF.
+func EncodeDitheredGIF(w io.Writer, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
+	return writeGIF(w, frames, delays, loop, true, keep)
+}
+
+func writeGIF(w io.Writer, frames []*image.RGBA, delays []int, loop, dither bool, keep []color.RGBA) error {
 	if len(frames) == 0 {
 		return errors.New("media: gif needs at least one frame")
 	}
@@ -78,7 +92,10 @@ func EncodeGIFDelays(w io.Writer, frames []*image.RGBA, delays []int, loop bool,
 		return fmt.Errorf("media: gif keeps %d exact colours, at most %d fit", len(keep), room-1)
 	}
 	pal := gifPalette(frames, keep, room)
-	m := newPaletteMapper(pal)
+	indices := newPaletteMapper(pal).indices
+	if dither {
+		indices = newDitherer(pal).indices
+	}
 	transparent := -1
 	if len(frames) > 1 {
 		transparent = len(pal)
@@ -98,7 +115,7 @@ func EncodeGIFDelays(w io.Writer, frames []*image.RGBA, delays []int, loop bool,
 	}
 	var prev []uint8
 	for i, f := range frames {
-		cur := m.indices(f)
+		cur := indices(f)
 		g.Image = append(g.Image, deltaFrame(cur, prev, w0, h0, pal, transparent))
 		g.Delay = append(g.Delay, delays[i])
 		g.Disposal = append(g.Disposal, gif.DisposalNone)
@@ -115,6 +132,11 @@ func WriteGIF(path string, frames []*image.RGBA, fps int, loop bool, keep ...col
 // WriteGIFDelays writes frames to path with EncodeGIFDelays, replacing path only once the whole file is written.
 func WriteGIFDelays(path string, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
 	return mediaexr.WriteFileAtomic(path, func(w io.Writer) error { return EncodeGIFDelays(w, frames, delays, loop, keep...) })
+}
+
+// WriteDitheredGIF writes frames to path with EncodeDitheredGIF, replacing path only once the whole file is written.
+func WriteDitheredGIF(path string, frames []*image.RGBA, delays []int, loop bool, keep ...color.RGBA) error {
+	return mediaexr.WriteFileAtomic(path, func(w io.Writer) error { return EncodeDitheredGIF(w, frames, delays, loop, keep...) })
 }
 
 // deltaFrame returns the GIF frame that turns the displayed image prev into cur: the bounding rectangle of changed pixels, with pixels that did not change set to the transparent index. With no previous frame it is all of cur; with no change it is one transparent pixel, since a GIF frame cannot be empty.

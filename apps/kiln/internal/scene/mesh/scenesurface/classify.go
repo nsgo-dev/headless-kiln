@@ -29,8 +29,10 @@ const (
 	Paint    Surface = "paint"
 	// PaintedWood is wood under a coat of paint, through which the grain only just shows.
 	PaintedWood Surface = "painted-wood"
-	Moss        Surface = "moss"
-	Soil        Surface = "soil"
+	// Glaze is the coloured glass on pottery, which Dress draws over the whole pot: it ran down, drew back from the rim and leaves the foot bare.
+	Glaze Surface = "glaze"
+	Moss  Surface = "moss"
+	Soil  Surface = "soil"
 	// Plain is a material that keeps its flat colour: glass, light, liquid, skin and what a tile would only dirty.
 	Plain Surface = "plain"
 	// Kept is a material that Options.Only or Skip leaves as it is.
@@ -38,7 +40,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Plain}
+var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -52,7 +54,8 @@ var surfaceWords = map[Surface]string{
 	Foliage: "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
 	Moss:    "moss lichen",
 	Soil:    "sand dirt mud soil earth ground",
-	Paint:   "paint painted plastic rubber ceramic porcelain enamel lacquer vinyl tire tyre tread resin fiberglass hull",
+	Glaze:   "glaze glazed ceramic ceramics porcelain celadon majolica faience raku tenmoku stoneware earthenware",
+	Paint:   "paint painted plastic rubber enamel lacquer vinyl tire tyre tread resin fiberglass hull",
 }
 
 var wordSurface = invert(surfaceWords)
@@ -121,7 +124,7 @@ func Finish(m *scenemodel.Material) Surface {
 	return Cast
 }
 
-// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
 func Classify(m *scenemodel.Material) Surface {
 	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
 		return Plain
@@ -132,6 +135,9 @@ func Classify(m *scenemodel.Material) Surface {
 		s, ok := wordSurface[words[i]]
 		if !ok {
 			continue
+		}
+		if s != Plain && m.Metallic < 0.6 && (slices.Contains(words, "glazed") || slices.Contains(words, "glaze")) {
+			return Glaze
 		}
 		if coated && s == Wood {
 			return PaintedWood

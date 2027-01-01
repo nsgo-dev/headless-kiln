@@ -2,10 +2,12 @@ package climesh
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -23,6 +25,14 @@ import (
 // StudioFloorHelp is the help of -studio-floor.
 const StudioFloorHelp = "stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop"
 
+// PaperHelp is the help of -paper.
+const PaperHelp = "`#rrggbb` colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default a light neutral grey, or the backdrop of a -studio-preset that has one)"
+
+// ErrNoPaper is the usage error of -paper where no studio floor is drawn.
+func ErrNoPaper() error {
+	return clicore.Usagef("-paper colours the studio floor, which only a model file under kiln's studio lights stands on: it is not drawn for a scene file, with lights or a sky of your own, in linear formats, with depth of field, or under another -shading than lit or clay")
+}
+
 // StudioFloor is the paper floor under the model of a run.
 type StudioFloor struct {
 	// Y is the height the floor lies at: the lowest point of the model over all the poses the run shows.
@@ -36,10 +46,15 @@ type StudioFloor struct {
 // stage is what OutputFlags.SetStage measures once for all the frames of a run.
 type stage struct {
 	floor *StudioFloor
+	// traced is set once the GPU has path-traced a frame of the run.
+	traced bool
 	// points outline what a posed run frames in all its poses, and bounds is their box, so that its camera stands still. They are empty for a run without a clip and for one that travels.
 	points []math3d.Vec3
 	bounds math3d.AABB
 }
+
+// Floor is the studio floor SetStage found for the run, or nil.
+func (o *OutputFlags) Floor() *StudioFloor { return o.stage.floor }
 
 // backdrop is what shows through glass, or 0 without a floor.
 func (s *stage) backdrop() core.Color {
@@ -49,8 +64,8 @@ func (s *stage) backdrop() core.Color {
 	return s.floor.Paper
 }
 
-// NewStudioFloor returns the floor under b's model as posed now, or nil when b is not under studio lights before their own backdrop, or has nothing to stand on it. The floor becomes part of the room that lights b.
-func NewStudioFloor(b *scenemodel.Built, shading string) *StudioFloor {
+// NewStudioFloor returns the floor under b's model as posed now, or nil when b is not under studio lights before their own backdrop, or has nothing to stand on it. The floor becomes part of the room that lights b. paper is the colour of -paper, or nil for the studio's own.
+func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *StudioFloor {
 	if shading != rendercore.ShadingLit && shading != rendercore.ShadingClay {
 		return nil
 	}
@@ -61,9 +76,12 @@ func NewStudioFloor(b *scenemodel.Built, shading string) *StudioFloor {
 	if err != nil || !ok {
 		return nil
 	}
-	paper := scenecore7.StudioPaper(b)
-	scenecore7.StandOnPaper(b, renderlookdev.LinearColor(paper))
-	return &StudioFloor{Y: bounds.Min.Y, Paper: paper, Occlude: !scenecore5.AllToonShaded(b)}
+	sheet := scenecore7.StudioPaper(b)
+	if paper != nil {
+		sheet = core.RGB(uint32(paper.R)<<16 | uint32(paper.G)<<8 | uint32(paper.B))
+	}
+	scenecore7.StandOnPaper(b, renderlookdev.LinearColor(sheet))
+	return &StudioFloor{Y: bounds.Min.Y, Paper: sheet, Occlude: !scenecore5.AllToonShaded(b)}
 }
 
 // Shadow measures the shadow b leaves on the floor in its present pose, for pictures of w x h pixels.
@@ -86,21 +104,24 @@ func (f *StudioFloor) Draw(sf *SampledFrame, b *scenemodel.Built, shadow *render
 	}
 }
 
-// SetStage prepares o for the frames of a run that shows sc, or clip's poses of it at times, after the lighting and visibility overrides: whether a model file stands on the studio floor and is denoised and, for a clip, what the camera has to keep in view. model is whether sc was loaded from a model file rather than a scene. It leaves clip at the first of times.
-func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip, times []time.Duration, model bool) {
+// SetStage prepares o for the frames of a run that shows sc, or clip's poses of it at times, after the lighting and visibility overrides: whether a model file stands on the studio floor and is denoised and, for a clip, what the camera has to keep in view. model is whether sc was loaded from a model file rather than a scene. It leaves clip at the first of times. It fails when -paper has no floor to colour.
+func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip, times []time.Duration, model bool) error {
 	o.stage = stage{}
 	b := sc.Built
 	if model && o.studioFloor && !o.Transparent && !o.bgColorSet && o.bgImg == nil && len(o.holdoutIDs) == 0 && o.Panorama == "" && o.Stereo == "" && o.OnionSkin == 0 && o.Dof == nil && o.WantsBeauty() && !rendercore.IsLinearFormat(o.Format) && o.Tonemap != rendercore.ToneMapFalseColor {
-		if o.stage.floor = NewStudioFloor(b, o.Shading); o.stage.floor != nil && o.Renderer == RendererPathtrace {
+		if o.stage.floor = NewStudioFloor(b, o.Shading, o.paper); o.stage.floor != nil && o.Renderer == RendererPathtrace {
 			o.stage.floor.Occlude = false
 		}
+	}
+	if o.paper != nil && o.stage.floor == nil {
+		return ErrNoPaper()
 	}
 	if model && !o.denoiseSet && o.Renderer == RendererPathtrace && !rendercore.IsLinearFormat(o.Format) && scenecore7.StudioRoom(b) != nil {
 		// A picture of a product shows no speckle.
 		o.denoise = true
 	}
 	if clip == nil || len(times) == 0 {
-		return
+		return nil
 	}
 	var l outline
 	var widest float32
@@ -121,6 +142,7 @@ func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip,
 	if l.have && l.bounds.Size().Len() <= maxClipSpread*widest {
 		o.stage.points, o.stage.bounds = l.points, l.bounds
 	}
+	return nil
 }
 
 // maxClipSpread is how many times the size of its largest pose a clip may reach for the camera to stand still.

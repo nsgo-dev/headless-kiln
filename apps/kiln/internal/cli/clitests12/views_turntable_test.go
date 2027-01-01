@@ -151,8 +151,11 @@ func TestTurntableFitAndMargin(t *testing.T) {
 		return doc.Manifest.Rendered[0].PixelSHA256
 	}
 	def := firstFrame()
-	if got := firstFrame("-fit", "box", "-margin", "1.15"); got != def {
-		t.Errorf("-fit box -margin 1.15 differs from the default framing")
+	if got := firstFrame("-fit", "model", "-margin", "1.15"); got != def {
+		t.Errorf("-fit model -margin 1.15 differs from the default framing")
+	}
+	if firstFrame("-fit", "box") == def {
+		t.Errorf("-fit box rendered the default framing")
 	}
 	if firstFrame("-fit", "sphere", "-margin", "1") == def {
 		t.Errorf("-fit sphere -margin 1 rendered the default framing")
@@ -171,7 +174,7 @@ func TestTurntableFramesTheSubjectNotTheFloor(t *testing.T) {
 		clitest1.DecodeOne(t, stdout, &doc)
 		return doc.Manifest.Rendered[0].PixelSHA256
 	}
-	for _, fit := range []string{"sphere", "box"} {
+	for _, fit := range []string{"sphere", "box", "model"} {
 		if scene, spinner := firstFrame("-fit", fit), firstFrame("-fit", fit, "-target", "spinner"); scene != spinner {
 			t.Errorf("-fit %s: the scene's framing differs from -target spinner's, so the ground plane counted", fit)
 		}

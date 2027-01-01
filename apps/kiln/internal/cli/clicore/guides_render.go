@@ -11,7 +11,7 @@ var lookGroups = []clikit.FlagGroup{
 	{Title: "Camera", Flags: "camera cam-pos look-at focal-length sensor sensor-fit ortho-scale shift frame-object panorama stereo ipd convergence dof-focus dof-range dof-blur"},
 	{Title: "Lighting", Flags: "studio studio-preset studio-rotate hdri hdri-strength hdri-rotate sky sky-preset sky-sun sun-elevation sun-azimuth sun-at geo probes lookdev-balls light-groups"},
 	{Title: "Shadows", Flags: "shadow-res shadow-catcher shadow-catcher-opacity fog-shadow-samples transmissive-shadows"},
-	{Title: "Background", Flags: "studio-floor bg-color bg-image transparent"},
+	{Title: "Background", Flags: "studio-floor paper bg-color bg-image transparent"},
 	{Title: "Path tracing", Flags: "renderer spp bounces denoise denoise-filter denoise-albedo adaptive caustics clamp-radiance subsurface-walk subsurface-anisotropy seed"},
 	{Title: "Shading", Flags: "matcap cavity cavity-strength depth-range target-td td-tex-size variant"},
 	{Title: "Lines and overlays", Flags: "wireframe wireframe-color wireframe-quads freestyle freestyle-width freestyle-color bounds colliders skeleton gizmos grid guides guide-style passepartout stamp"},
@@ -103,16 +103,18 @@ var renderGuides = map[string]*clikit.Guide{
 		Examples: []string{
 			"kiln turntable goblin.glb -gif -o out/goblin",
 			"kiln turntable goblin.glb -frames 48 -size 720 -mp4 -o out/goblin",
+			"kiln turntable vase.glb -renderer pathtrace -paper '#d8cdbd' -frames 48 -size 600 -gif -o out/vase",
 		},
 		Common: []string{
 			"o", "frames: views in a full turn", "size: frame size in pixels",
 			"gif: also write a looping GIF", "mp4: also write an MP4, with ffmpeg", "fps",
-			"elevation: camera height angle in degrees", "studio: light it with a studio rig",
+			"elevation: camera height angle in degrees", "renderer: pathtrace films it as in a photo studio", "paper: colour of the studio floor", "studio: light it with a studio rig",
 			"shading: lit, clay, matcap, normal, uv, id and more", "transparent: leave the background out", "json",
 		},
 		Groups: []clikit.FlagGroup{
 			{Title: "Framing", Flags: "target fit margin fov lights hide isolate"},
 			{Title: "Look", Flags: "studio-preset studio-floor wireframe wireframe-color variant dof-focus dof-range dof-blur"},
+			{Title: "Path tracing", Flags: "spp bounces denoise seed"},
 			{Title: "Quality and speed", Flags: "ss msaa fxaa device shadow-res fog-shadow-samples probes"},
 			{Title: "Files", Flags: "sheet format param asset-root no-cache"},
 		},

@@ -179,12 +179,14 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		doc.Frame, doc.T = c.Frame, t.Seconds()
-		setStage := func() {
-			o.SetStage(in.Sc, in.Clip, []time.Duration{t}, clispatial.IsModelFile(scenePath))
+		setStage := func() error {
+			return o.SetStage(in.Sc, in.Clip, []time.Duration{t}, clispatial.IsModelFile(scenePath))
 		}
 		var sess *renderanime.Session
 		if o.Renderer == climesh.RendererPathtrace || o.Fast {
-			setStage()
+			if err := setStage(); err != nil {
+				return err
+			}
 		}
 		if o.Renderer != climesh.RendererPathtrace && !o.Fast {
 			if o.Probes == "auto" {
@@ -197,7 +199,9 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				diag.Sort(doc.Diagnostics)
 			}
 			// Posing the timeline comes after baking the probes.
-			setStage()
+			if err := setStage(); err != nil {
+				return err
+			}
 			o.FitDepthRange(in.Sc, in.Clip, c, []time.Duration{t}, allCameras)
 			sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(o.SessionOptions(c), in.Clip))
 			if err != nil {

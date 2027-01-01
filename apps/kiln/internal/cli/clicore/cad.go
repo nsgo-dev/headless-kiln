@@ -77,10 +77,12 @@ func UvAtlasMax(fs *flag.FlagSet, size int) int {
 	return max(size, scenemesh.MaxCADUVSize)
 }
 
-// unwrapCADUVs gives every part of a CAD scene the UVs kiln cad gives its .glb output (scene.UnwrapCADUVs).
+// unwrapCADUVs gives every part of a CAD scene the UVs kiln cad gives its .glb output (scene.UnwrapCADUVs), and its glazed parts their glaze.
 func UnwrapCADUVs(sc *sceneclothedit1.Scene) error {
-	_, err := scenemeshops.UnwrapCADUVs(sc.Built)
-	return err
+	if _, err := scenemeshops.UnwrapCADUVs(sc.Built); err != nil {
+		return err
+	}
+	return authorbuild.GlazeCAD(sc.Built, 0)
 }
 
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene

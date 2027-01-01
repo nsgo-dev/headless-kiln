@@ -253,29 +253,31 @@ type PartDecl struct {
 	Edges EdgesDecl
 }
 
-// ProfileDecl is a 2D profile: a list of points, arcs and fillets, or one shape (rect, circle or slot).
+// ProfileDecl is a 2D profile: a list of points, arcs, fillets and smooth stretches, or one shape (rect, circle, slot or smooth).
 type ProfileDecl struct {
 	Set     bool
 	Entries []ProfileEntry
-	// Shape is rect, circle or slot when the profile is one shape mapping.
+	// Shape is rect, circle, slot or smooth when the profile is one shape mapping.
 	Shape     string
-	Size      Vec2Expr // rect [w, h] or slot [length, radius]
-	Radius    Expr     // circle radius, or the rect's corner radius
+	Points    []Vec2Expr // the points a smooth profile runs through
+	Size      Vec2Expr   // rect [w, h] or slot [length, radius]
+	Radius    Expr       // circle radius, or the rect's corner radius
 	Center    Vec2Expr
 	HasCenter bool
-	Segments  Expr // per full turn
+	Segments  Expr // per full turn, or per span of a smooth profile
 	Span      Span
 }
 
-// ProfileEntry is one step of a profile list: a point, an arc from the previous point, or a fillet rounding the previous point.
+// ProfileEntry is one step of a profile list: a point, an arc from the previous point, a fillet rounding the previous point, or a smooth stretch.
 type ProfileEntry struct {
-	Kind       string   // point, arc or fillet
-	Point      Vec2Expr // the point, or the arc's end
-	Radius     Expr     // arc or fillet radius
+	Kind       string     // point, arc, fillet or smooth
+	Point      Vec2Expr   // the point, or the arc's end
+	Points     []Vec2Expr // the points a smooth stretch runs through
+	Radius     Expr       // arc or fillet radius
 	Through    Vec2Expr
 	HasThrough bool
 	CW         bool
-	Segments   Expr // per full turn
+	Segments   Expr // per full turn, or per span of a smooth stretch
 	Span       Span
 }
 
@@ -677,7 +679,7 @@ func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) ProfileDecl {
 		return prof
 	}
 	if n.Kind != yaml.SequenceNode {
-		p.schemaErr(n, field, "expected a sequence of [x, y] points, arcs and fillets, or a rect, circle or slot mapping", "")
+		p.schemaErr(n, field, "expected a sequence of [x, y] points, arcs, fillets and smooth stretches, or a rect, circle, slot or smooth mapping", "")
 		return prof
 	}
 	prof.Entries = make([]ProfileEntry, 0, len(n.Content))
@@ -696,7 +698,22 @@ func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) ProfileDecl {
 	return prof
 }
 
-// parseProfileEntry reads {arc: [x, y], radius: r | through: [x, y], cw: b} or {fillet: r} in a profile list.
+// parseSmooth2D reads the points of a smooth profile or a smooth stretch of one.
+func (p *yamlParser) parseSmooth2D(n *yaml.Node, field string) []Vec2Expr {
+	if n.Kind != yaml.SequenceNode || len(n.Content) < 2 {
+		p.schemaErr(n, field, "smooth needs a sequence of at least two [x, y] points", "")
+		return nil
+	}
+	out := make([]Vec2Expr, 0, len(n.Content))
+	for i, pn := range n.Content {
+		if pt, ok := p.parseVec2Expr(pn, loaderr.Join(field, i)); ok {
+			out = append(out, pt)
+		}
+	}
+	return out
+}
+
+// parseProfileEntry reads {arc: [x, y], radius: r | through: [x, y], cw: b}, {fillet: r} or {smooth: [[x, y], ...]} in a profile list.
 func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry, bool) {
 	e := ProfileEntry{Span: Span{Line: n.Line, Col: n.Column}}
 	for i := 0; i+1 < len(n.Content); i += 2 {
@@ -710,16 +727,22 @@ func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry
 		switch key {
 		case "arc":
 			if e.Kind != "" {
-				p.schemaErr(kn, kf, "a profile entry is either arc or fillet", "")
+				p.schemaErr(kn, kf, "a profile entry is one of arc, fillet or smooth", "")
 			}
 			e.Kind = "arc"
 			e.Point, _ = p.parseVec2Expr(vn, kf)
 		case "fillet":
 			if e.Kind != "" {
-				p.schemaErr(kn, kf, "a profile entry is either arc or fillet", "")
+				p.schemaErr(kn, kf, "a profile entry is one of arc, fillet or smooth", "")
 			}
 			e.Kind = "fillet"
 			e.Radius = p.parseExpr(vn, kf)
+		case "smooth":
+			if e.Kind != "" {
+				p.schemaErr(kn, kf, "a profile entry is one of arc, fillet or smooth", "")
+			}
+			e.Kind = "smooth"
+			e.Points = p.parseSmooth2D(vn, kf)
 		case "radius":
 			if e.Kind == "fillet" {
 				p.schemaErr(kn, kf, "fillet takes its radius as fillet: r", "")
@@ -747,14 +770,19 @@ func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry
 		if e.HasThrough || e.CW {
 			p.schemaErr(n, field, "fillet takes only fillet: r and segments", "")
 		}
+	case "smooth":
+		if e.Radius.Set || e.HasThrough || e.CW {
+			p.schemaErr(n, field, "smooth takes only smooth: [[x, y], ...] and segments", "")
+		}
+		return e, len(e.Points) >= 2
 	default:
-		p.schemaErr(n, field, "profile entry mapping needs arc: [x, y] or fillet: r", "points are [x, y]; {arc: [x, y], radius: r} draws an arc from the previous point, {fillet: r} rounds the previous point")
+		p.schemaErr(n, field, "profile entry mapping needs arc: [x, y], fillet: r or smooth: [[x, y], ...]", "points are [x, y]; {arc: [x, y], radius: r} draws an arc from the previous point, {fillet: r} rounds the previous point, {smooth: [[x, y], ...]} runs through its points without a corner")
 		return e, false
 	}
 	return e, true
 }
 
-// parseProfileShape reads a whole profile given as {rect: [w, h], radius: r}, {circle: r} or {slot: [length, r]}, centred on center.
+// parseProfileShape reads a whole profile given as {rect: [w, h], radius: r}, {circle: r} or {slot: [length, r]}, centred on center, or {smooth: [[x, y], ...]}.
 func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *ProfileDecl) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
@@ -767,16 +795,22 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 		switch key {
 		case "rect", "slot":
 			if prof.Shape != "" {
-				p.schemaErr(kn, kf, "a profile shape is one of rect, circle or slot", "")
+				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
 			}
 			prof.Shape = key
 			prof.Size, _ = p.parseVec2Expr(vn, kf)
 		case "circle":
 			if prof.Shape != "" {
-				p.schemaErr(kn, kf, "a profile shape is one of rect, circle or slot", "")
+				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
 			}
 			prof.Shape = key
 			prof.Radius = p.parseExpr(vn, kf)
+		case "smooth":
+			if prof.Shape != "" {
+				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
+			}
+			prof.Shape = key
+			prof.Points = p.parseSmooth2D(vn, kf)
 		case "radius":
 			if prof.Shape == "circle" {
 				p.schemaErr(kn, kf, "circle takes its radius as circle: r", "")
@@ -792,7 +826,11 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 	}
 	switch prof.Shape {
 	case "":
-		p.schemaErr(n, field, "profile mapping needs rect: [w, h], circle: r or slot: [length, r]", "or give the profile as a list of [x, y] points")
+		p.schemaErr(n, field, "profile mapping needs rect: [w, h], circle: r, slot: [length, r] or smooth: [[x, y], ...]", "or give the profile as a list of [x, y] points")
+	case "smooth":
+		if prof.Radius.Set || prof.HasCenter {
+			p.schemaErr(n, field, "smooth takes only smooth: [[x, y], ...] and segments", "")
+		}
 	case "slot":
 		if prof.Radius.Set {
 			p.schemaErr(n, loaderr.Join(field, "radius"), "slot takes its radius as slot: [length, r]", "")
