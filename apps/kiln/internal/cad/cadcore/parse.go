@@ -542,6 +542,9 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts")
 			continue
 		}
+		if cadDocObj.Off(key, vNode) {
+			continue
+		}
 		switch key {
 		case "version":
 			v, ok := p.parseInt(vNode, "version")
@@ -793,6 +796,9 @@ func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown profile entry key %q", key), formspec.UnknownKeyFix(key, cadSegObj.Keys(), "cad"))
 			continue
 		}
+		if cadSegObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "arc":
 			if e.Kind != "" {
@@ -859,6 +865,9 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 		kf := loaderr.Join(field, key)
 		if !cadShapeObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown profile shape key %q", key), formspec.UnknownKeyFix(key, cadShapeObj.Keys(), "cad"))
+			continue
+		}
+		if cadShapeObj.Off(key, vn) {
 			continue
 		}
 		if slices.Contains(profileShapes, key) {
@@ -1001,6 +1010,9 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface, texture, coats")
 			continue
 		}
+		if cadMaterialObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "name":
 			if mapName != "" {
@@ -1096,6 +1108,9 @@ func (p *yamlParser) parseSheen(n *yaml.Node, field string) *SheenDecl {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown sheen key %q", key), "allowed keys: color, strength, roughness")
 			continue
 		}
+		if cadSheenObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "color":
 			sh.Color, _ = p.parseString(vn, kf)
@@ -1120,6 +1135,9 @@ func (p *yamlParser) parseSubsurface(n *yaml.Node, field string) *SubsurfaceDecl
 		kf := loaderr.Join(field, key)
 		if !cadSubsurfaceObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown subsurface key %q", key), "allowed keys: amount, color, radius")
+			continue
+		}
+		if cadSubsurfaceObj.Off(key, vn) {
 			continue
 		}
 		switch key {
@@ -1228,6 +1246,9 @@ func (p *yamlParser) parseTexture(n *yaml.Node, field string) *TextureDecl {
 		kf := loaderr.Join(field, key)
 		if !cadTextureObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown texture key %q", key), "allowed keys: preset, wearColor, grimeColor, scale, size, seed, bump, edgeWear, creviceGrime")
+			continue
+		}
+		if cadTextureObj.Off(key, vn) {
 			continue
 		}
 		switch key {
@@ -1349,6 +1370,9 @@ func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (Tem
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown template key %q", key), "allowed keys: params, parts")
 			continue
 		}
+		if cadTemplateObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "name":
 			if mapName != "" {
@@ -1399,6 +1423,9 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		kf := loaderr.Join(field, key)
 		if !CadPartObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), formspec.UnknownKeyFix(key, CadPartObj.Keys(), "cad"))
+			continue
+		}
+		if CadPartObj.Off(key, vn) {
 			continue
 		}
 		switch key {
@@ -1681,7 +1708,7 @@ func (p *yamlParser) parseMirror(n *yaml.Node, field string) [3]bool {
 		case "z":
 			out[2] = true
 		default:
-			p.schemaErr(node, field, fmt.Sprintf("invalid mirror axis %q; expected x, y or z", s), "")
+			p.schemaErr(node, field, fmt.Sprintf("invalid mirror axis %q; expected x, y or z", s), "mirror: x puts the part on the other side of x = 0; pattern: {kind: mirror, axis: x} keeps both sides")
 		}
 	}
 	switch n.Kind {
@@ -1737,6 +1764,9 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown on key %q", key), "allowed keys: target, face, offset")
 				continue
 			}
+			if cadOnObj.Off(key, vn) {
+				continue
+			}
 			switch key {
 			case "target", "part":
 				spec.Target, _ = p.parseString(vn, kf)
@@ -1772,6 +1802,9 @@ func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown align key %q", key), "allowed keys: target, x, y, z")
 			continue
 		}
+		if cadAlignObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "target", "part":
 			spec.Target, _ = p.parseString(vn, kf)
@@ -1805,6 +1838,9 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 			kf := loaderr.Join(field, key)
 			if !cadAxisAlignObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown axis align key %q", key), "allowed keys: target, anchor, to, offset")
+				continue
+			}
+			if cadAxisAlignObj.Off(key, vn) {
 				continue
 			}
 			switch key {
@@ -1886,6 +1922,9 @@ func (p *yamlParser) parseJitter(n *yaml.Node, field string) JitterSpec {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown jitter key %q", key), formspec.UnknownKeyFix(key, cadJitterObj.Keys(), "cad"))
 			continue
 		}
+		if cadJitterObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "offset":
 			spec.Offset, _ = p.parseVec3Expr(vn, kf)
@@ -1917,6 +1956,9 @@ func (p *yamlParser) parseHeap(n *yaml.Node, field string) HeapSpec {
 		kf := loaderr.Join(field, key)
 		if !cadHeapObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown heap key %q", key), formspec.UnknownKeyFix(key, cadHeapObj.Keys(), "cad"))
+			continue
+		}
+		if cadHeapObj.Off(key, vn) {
 			continue
 		}
 		name := func(known []string) string {
@@ -1975,6 +2017,9 @@ func (p *yamlParser) parseCover(n *yaml.Node, field string) CoverSpec {
 		kf := loaderr.Join(field, key)
 		if !cadCoverObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown cover key %q", key), formspec.UnknownKeyFix(key, cadCoverObj.Keys(), "cad"))
+			continue
+		}
+		if cadCoverObj.Off(key, vn) {
 			continue
 		}
 		name := func(known []string) string {
@@ -2082,6 +2127,9 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		kf := loaderr.Join(field, key)
 		if !cadPatternObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: "+strings.Join(cadPatternObj.Keys(), ", "))
+			continue
+		}
+		if cadPatternObj.Off(key, vn) {
 			continue
 		}
 		switch key {
@@ -2250,6 +2298,9 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		kf := loaderr.Join(field, key)
 		if !cadOpObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), formspec.UnknownKeyFix(key, cadOpObj.Keys(), "cad"))
+			continue
+		}
+		if cadOpObj.Off(key, vn) {
 			continue
 		}
 		switch key {
@@ -2437,6 +2488,9 @@ func (p *yamlParser) parseCurve(n *yaml.Node, field string) CurveSpec {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown path key %q", key), "allowed keys: smooth, arc, ellipse, helix, turns, height, center, plane, start, startDeg, angle, angleDeg, segments")
 			continue
 		}
+		if cadCurveObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "smooth":
 			kinds++
@@ -2518,6 +2572,9 @@ func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown region key %q", key), "allowed keys: min, max, minX, maxX, minY, maxY, minZ, maxZ")
 			continue
 		}
+		if cadRegionObj.Off(key, vn) {
+			continue
+		}
 		switch key {
 		case "min":
 			reg.Min, _ = p.parseVec3Expr(vn, kf)
@@ -2559,6 +2616,9 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 			kf := loaderr.Join(field, key)
 			if !cadEdgeSelObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), formspec.UnknownKeyFix(key, cadEdgeSelObj.Keys(), "cad"))
+				continue
+			}
+			if cadEdgeSelObj.Off(key, vn) {
 				continue
 			}
 			switch key {
@@ -2635,6 +2695,9 @@ func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorD
 			kf := loaderr.Join(field, key)
 			if !cadFaceSelObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), formspec.UnknownKeyFix(key, cadFaceSelObj.Keys(), "cad"))
+				continue
+			}
+			if cadFaceSelObj.Off(key, vn) {
 				continue
 			}
 			switch key {
@@ -2728,6 +2791,9 @@ func (p *yamlParser) parseEdges(n *yaml.Node, field string) EdgesDecl {
 		kf := loaderr.Join(field, key)
 		if !cadEdgesObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown edges key %q", key), "allowed keys: share, width, segments; to choose edges use the part's own bevel op")
+			continue
+		}
+		if cadEdgesObj.Off(key, vn) {
 			continue
 		}
 		switch key {

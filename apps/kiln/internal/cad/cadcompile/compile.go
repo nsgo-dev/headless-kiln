@@ -723,7 +723,9 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			}
 			holes = append(holes, hp)
 		}
-		mesh, err = cadcore.Extrude2D(outer, holes, h)
+		if mesh, err = c.extrude(pd, outer, holes, h, obj); mesh == nil && err == nil {
+			return nil, false
+		}
 
 	case "revolve", "lathe":
 		prof, okP := c.evalProfile(pd.Profile, false, vars, "profile", obj)

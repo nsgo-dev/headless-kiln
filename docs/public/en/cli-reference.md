@@ -420,7 +420,7 @@ kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-glb file` |  | also write the model to this .glb file, built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays |
-| `-ground` |  | stand the whole on y = 0 |
+| `-ground` |  | stand the whole on y = 0; a finished model file itself stays as it is, and -glb writes the one that stands |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-maps texels` |  | bake the colours and the fine relief of a sculpt to maps this many texels wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default 2048 with -glb, else auto) |

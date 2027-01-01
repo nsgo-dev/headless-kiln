@@ -15,6 +15,8 @@ type Error struct {
 	Index int
 	Msg   string
 	Fix   string
+	// Near is a place that fits, for a Pos that does not.
+	Near *Vec
 }
 
 func (e *Error) Error() string { return e.Key + ": " + e.Msg }

@@ -61,9 +61,11 @@ type reviewInput struct {
 	glb   string
 	built *scenemodel.Built
 	parts []reviewPart
-	ds    []diag.Diagnostic
-	use   climesh.BuildCacheUse
-	err   error
+	// raised is how far -ground moved a finished model up, in metres.
+	raised float64
+	ds     []diag.Diagnostic
+	use    climesh.BuildCacheUse
+	err    error
 }
 
 // run builds the files and joins them into one .glb, whose path it returns with the inputs. An input whose diagnostics hold an error stops it.
@@ -168,12 +170,15 @@ func (b *reviewBuild) build(a *cliassemble2.App, in *reviewInput, dir string) {
 	default:
 		in.ds, in.err = runQuiet(a, cliassemble3.ConvertCommand, "-o", in.glb, in.file)
 	}
+	if b.ground && len(b.files) == 1 && kind != "cad" && kind != "sculpt" && in.err == nil && !diag.HasErrors(in.ds) {
+		in.stand(dir)
+	}
 }
 
 // model builds a file that kiln makes a model from, with the detail of its materials, which the build cache keeps as well.
 func (b *reviewBuild) model(in *reviewInput, kind string) {
 	var flags []string
-	if b.ground && len(b.files) == 1 {
+	if b.ground && len(b.files) == 1 && kind != "assemble" {
 		flags = append(flags, "-ground")
 	}
 	if kind == "sculpt" {
