@@ -432,6 +432,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	case bakeNormals:
 		bakeSize, bakeMax = 1024, 2048
 		minDensity = max(field.NormalLayerDensity(), field.LookDensity())
+	case field.HasPanelShade():
+		bakeSize, bakeMax = 1024, 2048
 	default:
 		bakeSize, bakeMax = 512, 2048
 	}

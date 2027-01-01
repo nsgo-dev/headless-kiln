@@ -212,9 +212,27 @@ type expandedPrim struct {
 	// Plate is whether a cover laid the primitive (LayCover), and Ride the bones of the chain it then follows, nil for none.
 	Plate bool       `json:"-" yaml:"-" xml:"-"`
 	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`
+	// Worn is the compiled paint of an ornament on the primitive before it, in place of P, nil for every other.
+	Worn *CompiledPrim `json:"-" yaml:"-" xml:"-"`
 }
 
 // frameDir turns a snap's dir, written in the primitive's frame, into sculpt space; its gap and reach stay sculpt metres.
+// ExpandedPrim is expandedPrim for the packages that lay ribs.
+type ExpandedPrim = expandedPrim
+
+// WornBy is the paint cp of an ornament that e wears, next in the list after it.
+func (e *expandedPrim) WornBy(cp *CompiledPrim) []expandedPrim {
+	return []expandedPrim{{Path: e.Path, Src: e.Src, J: e.J, Worn: cp}}
+}
+
+// Scale is how many times as large e is built as it is written.
+func (e *expandedPrim) Scale() float64 {
+	if e.Xf == nil {
+		return 1
+	}
+	return e.Xf.InternalLength(1)
+}
+
 func (e *expandedPrim) FrameDir(s *ResolvedSnap) {
 	if e.frame != nil && s != nil && s.HasDir {
 		s.Dir = e.frame.Dir(s.Dir)
@@ -343,6 +361,18 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 				return nil, SculptFieldErrFix(SubPath(path, key, "count"), "use fewer strands, locks, copies or primitives", "the sculpt expands to %d primitives with its repeats, strands and locks, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 			}
 			out = append(out, strands...)
+			continue
+		}
+		if p.Ribs != nil {
+			// The ribs take their centre lines from the body built before them (LayRibs).
+			if strings.ToLower(strings.TrimSpace(p.Shape)) != "tube" {
+				return nil, SculptFieldErrFix(SubPath(path, "ribs"), "write shape: tube with a radius", "only a tube makes ribs, not a %s", p.Shape)
+			}
+			frame, err := frameOf(i, &p)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, expandedPrim{P: p, Path: path, Src: i, Xf: frame, frame: frame})
 			continue
 		}
 		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.

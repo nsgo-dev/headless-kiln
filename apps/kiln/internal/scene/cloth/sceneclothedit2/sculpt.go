@@ -265,6 +265,17 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			coverPlans[src] = plans
 			expanded = slices.Replace(expanded, i, i+1, plates...)
 		}
+		if expanded[i].P.Ribs != nil {
+			ribs, err := layRibs(doc, &expanded[i], prims, groups, srcs, groupByName, scenesculpt.SculptMaxExpandedPrimitives-len(expanded)+1)
+			if err != nil {
+				return nil, err
+			}
+			expanded = slices.Replace(expanded, i, i+1, ribs...)
+		}
+		if w := expanded[i].Worn; w != nil {
+			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
+			continue
+		}
 		e := &expanded[i]
 		p := e.P
 		xf := e.Xf
@@ -643,6 +654,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
+		if err := scenesculpt.CompileLobes(e.Sub, p.Lobes, &cp, e.Scale()); err != nil {
+			return nil, err
+		}
+		if p.Joints != nil && sh != "tube" {
+			return nil, scenesculpt.SculptFieldErr(field("joints"), "only a tube has joints, not a %s", p.Shape)
+		}
 		if primSnap != nil && sh != "tube" {
 			// The anchor is pos, or a capsule's a with b following by the same offset so the capsule keeps its length and direction.
 			anchor, key := &cp.Pos, "pos"
@@ -686,6 +703,13 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if cp.Detail, err = scenesculpt.CompileDetail(e.Path, p.Detail, scenesculpt.PrimDetailFrame(&p, &cp, xf), int64(e.J), cp.Tube); err != nil {
 			return nil, err
 		}
+		if (ownTint && cp.Tint.Edged() || cp.Light.Edged() && cp.Light.Space.Own) && cp.Panels() == nil {
+			notes = append(notes, edgeNote(e.Src, field("gradient")))
+		}
+		worn, err := wearOrnament(e.Sub, doc, &p, &cp, i, e.Scale(), prims, groups, surfaces, matByName)
+		if err != nil {
+			return nil, err
+		}
 		lo, hi := scenesculpt.PrimBounds(&cp)
 		if cp.Group >= 0 {
 			if gdet := groups[cp.Group].Detail; gdet != nil {
@@ -727,7 +751,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		prims = append(prims, cp)
 		paths = append(paths, e.Path)
 		srcs = append(srcs, e.Src)
+		if worn != nil {
+			expanded = slices.Insert(expanded, i+1, e.WornBy(worn)...)
+		}
 	}
+	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)
 	for gi := range groups {
 		if len(doc.Groups[gi].Deform) == 0 || groupMin[gi][0] > groupMax[gi][0] {
 			continue

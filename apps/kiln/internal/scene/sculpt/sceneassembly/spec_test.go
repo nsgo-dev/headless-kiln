@@ -51,6 +51,19 @@ func TestSculptSpecEnums(t *testing.T) {
 	if keys := scenesculpt.SculptCoatKeys; !slices.Equal(formspectest.Sorted(keys), formspectest.Sorted(scenemarina.SculptCoatObj.Keys())) {
 		t.Errorf("SculptCoat decodes %v, but the description names %v", keys, scenemarina.SculptCoatObj.Keys())
 	}
+	for _, c := range []struct {
+		name string
+		keys []string
+		obj  *formspec.Object
+	}{
+		{"SculptGradient", scenesculpt.SculptGradientKeys, scenemarina.SculptGradientObj}, {"SculptEdge", scenesculpt.SculptEdgeKeys, scenemarina.SculptEdgeObj},
+		{"SculptLobes", scenesculpt.SculptLobesKeys, scenemarina.SculptLobesObj}, {"SculptRibs", scenesculpt.SculptRibsKeys, scenemarina.SculptRibsObj},
+		{"SculptJoints", scenesculpt.SculptJointsKeys, scenemarina.SculptJointsObj}, {"SculptOrnament", scenesculpt.SculptOrnamentKeys, scenemarina.SculptOrnamentObj},
+	} {
+		if !slices.Equal(formspectest.Sorted(c.keys), formspectest.Sorted(c.obj.Keys())) {
+			t.Errorf("%s decodes %v, but the description names %v", c.name, c.keys, c.obj.Keys())
+		}
+	}
 	snapKeys, err := formspectest.SwitchCases("../../sculpt/scenesculpt/sculpt_snap.go", "UnmarshalYAML", "key.Value")
 	if err != nil {
 		t.Fatal(err)

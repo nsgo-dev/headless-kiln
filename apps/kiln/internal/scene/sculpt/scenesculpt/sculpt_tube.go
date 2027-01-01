@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenemotif"
 )
 
 // SculptTubePoint is one control point of a tube primitive: the centre line passes through Pos, where the cross-section is a disc of Radius swept along a segment of half-length Width (a round tube at 0, a flat ribbon above it), turned by Twist radians about the centre line.
@@ -107,6 +108,8 @@ type compiledTube struct {
 	Colors *tubeRamp
 	Chain  *tubeChain
 	Gather *tubeGather `json:"-" yaml:"-" xml:"-"`
+	// lobes are the panels about the centre line, nil for none (sculpt_lobes.go).
+	lobes *scenemotif.Lobes
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
@@ -251,6 +254,9 @@ func (t *compiledTube) evalUnder(segs []int32, lose, x, y, z float64) float64 {
 	if t.Gather != nil {
 		return t.Gather.Scale(t.evalWarped(segs, math.Inf(1), x, y, z))
 	}
+	if t.lobes != nil {
+		return t.evalLobed(segs, x, y, z)
+	}
 	return t.evalWarped(segs, lose, x, y, z)
 }
 
@@ -348,6 +354,9 @@ func (t *compiledTube) chunkLower(ci int, centres [][3]float64, r float64) float
 	for _, p := range centres {
 		lo = min(lo, t.chunks[ci].Lower(p[0], p[1], p[2], r))
 	}
+	if t.lobes != nil {
+		lo *= t.lobes.Inv()
+	}
 	return lo
 }
 
@@ -359,6 +368,10 @@ func (t *compiledTube) SegInterval(j int32, centres [][3]float64, r float64) (lo
 		l, h := t.Segs[j].interval(p[0], p[1], p[2], r)
 		lo, hi = min(lo, l), min(hi, h)
 	}
+	if t.lobes != nil {
+		// The grooves lie between the plain tube and their full depth under it.
+		lo, hi = lo*t.lobes.Inv(), (hi+t.lobes.Reach())*t.lobes.Inv()
+	}
 	return lo, hi
 }
 
@@ -367,6 +380,9 @@ func (t *compiledTube) Lower(centres [][3]float64, r float64) float64 {
 	lo := math.Inf(1)
 	for _, p := range centres {
 		lo = min(lo, t.all.Lower(p[0], p[1], p[2], r))
+	}
+	if t.lobes != nil {
+		lo *= t.lobes.Inv()
 	}
 	if t.Gather != nil {
 		lo, _ = t.Gather.scaleInterval(lo, lo)
@@ -426,7 +442,12 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 	if p.Closed && p.pointFrames == nil && Dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
 		return nil, SculptFieldErr(field("points", n-1, "pos"), "is within %g m of points[0]; a closed tube joins its last point back to the first, so drop the repeated last point", sculptTubeMinGap)
 	}
-	sec, err := tubeSection(field("section"), p.Section)
+	section := p.Section
+	if section == "" && p.Joints != nil {
+		// A ball swept along the tube would make a knot as long as the tube is thick.
+		section = "ellipse"
+	}
+	sec, err := tubeSection(field("section"), section)
 	if err != nil {
 		return nil, err
 	}
@@ -565,6 +586,38 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 		twistAt = func(s int, u float64) float64 { return gen.twist.At(tOf(s, u)) }
 	}
 
+	// swollen are the knots of a jointed tube, and lengthTo the fraction of its length at the start of every span.
+	var swollen *tubeJoints
+	var lengthTo []float64
+	if p.Joints != nil {
+		lengthTo = make([]float64, spans+1)
+		thick := 0.0
+		for s := range spans {
+			prev, _ := at(&curves[s], 0)
+			lengthTo[s+1] = lengthTo[s]
+			for k := 1; k <= 32; k++ {
+				u := float64(k) / 32
+				q, _ := at(&curves[s], u)
+				lengthTo[s+1] += Dist3(prev, q)
+				prev, thick = q, max(thick, radiusAt(s, u))
+			}
+		}
+		full := lengthTo[spans]
+		for s := range lengthTo {
+			lengthTo[s] /= full
+		}
+		var err error
+		if swollen, err = compileJoints(field, p.Joints, full, thick, p.Closed); err != nil {
+			return nil, err
+		}
+		swell := func(f func(s int, u float64) float64) func(s int, u float64) float64 {
+			return func(s int, u float64) float64 {
+				return f(s, u) * swollen.swell(lengthTo[s]+(lengthTo[s+1]-lengthTo[s])*u)
+			}
+		}
+		radiusAt, widthAt = swell(radiusAt), swell(widthAt)
+	}
+
 	// Samples along the centre line: the sub-segments' end points, shared between neighbours.
 	type sample struct {
 		pos, tan [3]float64
@@ -581,6 +634,11 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 		breaks = append(breaks[:0], 0)
 		if gen != nil {
 			breaks = gen.keysIn(float64(s)/float64(n-1), float64(s+1)/float64(n-1), breaks)
+			slices.Sort(breaks)
+			breaks = slices.Compact(breaks)
+		}
+		if swollen != nil {
+			breaks = swollen.breaks(lengthTo[s], lengthTo[s+1], breaks)
 			slices.Sort(breaks)
 			breaks = slices.Compact(breaks)
 		}

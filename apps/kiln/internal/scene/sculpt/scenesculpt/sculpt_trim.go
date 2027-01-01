@@ -16,6 +16,8 @@ type SculptTrim struct {
 	Inset  float64       `yaml:"inset"`
 	Color  string        `yaml:"color"`
 	Stitch *SculptStitch `yaml:"stitch"`
+	// Ornament runs a motif along the trim's stripe, which Color then only fills when it is set.
+	Ornament *SculptOrnament `yaml:"ornament"`
 }
 
 // SculptStitch is a seam along an edge: threads Length long with a Gap between them, Width thick, Inset in from the edge and Relief high, in metres. Every length left out follows from the width of the part, and the colour from its colour.
@@ -48,7 +50,14 @@ func CompileTrim(field func(parts ...any) string, tr *SculptTrim, cp *CompiledPr
 		return nil, SculptFieldErr(field("trim"), "only a tube's ribbon, a panel or a band has an edge to trim, not a %s", cp.Shape)
 	}
 	out := &compiledTrim{in: tr.Inset, out: tr.Inset}
-	if tr.Stitch == nil || tr.Width != 0 || strings.TrimSpace(tr.Color) != "" {
+	if tr.Ornament != nil && strings.TrimSpace(tr.Color) == "" {
+		if err := CheckFinite(field("trim"), tr.Width, tr.Inset); err != nil {
+			return nil, err
+		}
+		if tr.Width <= 0 || tr.Inset < 0 {
+			return nil, SculptFieldErrFix(field("trim", "width"), "give the ornament's width in metres and an inset of 0 or more", "got width %v and inset %v", tr.Width, tr.Inset)
+		}
+	} else if tr.Stitch == nil || tr.Width != 0 || strings.TrimSpace(tr.Color) != "" {
 		if err := CheckFinite(field("trim"), tr.Width, tr.Inset); err != nil {
 			return nil, err
 		}

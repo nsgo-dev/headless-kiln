@@ -1,6 +1,8 @@
 package sceneclothedit2
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -27,7 +29,7 @@ func (f *SculptField) primColorAt(i int, x, y, z float64) [3]float64 {
 		pc = tb.Colors.At(f.tubeParam(i, x, y, z))
 	}
 	if r := f.Prims[i].Tint; r != nil {
-		c := r.At(f.rampPoint(i, r.Space.Own, [3]float64{x, y, z}))
+		c := f.rampAt(i, r, [3]float64{x, y, z})
 		pc = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 	}
 	if tr := f.Prims[i].Trim; tr != nil {
@@ -71,14 +73,34 @@ func (f *SculptField) rampPoint(i int, own bool, p [3]float64) [3]float64 {
 	return p
 }
 
-// HasGradients reports whether a painting primitive wears a gradient or a glow, its own or its material's: the sculpts whose baked maps carry their light, and what else of their paints differs, texel by texel.
+// rampAt is the value at p of the ramp r that primitive i wears, across its lobes too.
+func (f *SculptField) rampAt(i int, r *scenesculpt.SculptRamp, p [3]float64) [3]float64 {
+	q := f.rampPoint(i, r.Space.Own, p)
+	v := r.At(q)
+	if cp := &f.Prims[i]; r.Edged() && cp.Panels() != nil {
+		if !r.Space.Own {
+			q = f.rampPoint(i, true, p)
+		}
+		v = r.Across(v, cp.Turn(q[0], q[1], q[2]))
+	}
+	return v
+}
+
+// HasGradients reports whether a painting primitive wears a gradient or a glow, its own or its material's, or an ornament: the sculpts whose baked maps carry their light, and what else of their paints differs, texel by texel.
 func (f *SculptField) HasGradients() bool {
 	for i := range f.Prims {
-		if cp := &f.Prims[i]; cp.Paints && (cp.Tint != nil || cp.Light != nil || cp.Glow != nil) {
+		if cp := &f.Prims[i]; cp.Paints && (cp.Tint != nil || cp.Light != nil || cp.Glow != nil || cp.Inlay() != nil) {
 			return true
 		}
 	}
 	return false
+}
+
+// HasPanelShade reports whether a gradient fades across the lobes of what wears it, steeply enough to show the seams of a small map.
+func (f *SculptField) HasPanelShade() bool {
+	return slices.ContainsFunc(f.Prims, func(cp scenesculpt.CompiledPrim) bool {
+		return cp.Paints && (cp.Tint.Edged() || cp.Light.Edged()) && cp.Panels() != nil
+	})
 }
 
 // HasLight reports whether a sculpt with gradients gives off any light.
@@ -111,7 +133,7 @@ func (f *SculptField) primLightAt(i int, p [3]float64) [3]float64 {
 	e := f.Materials[cp.Mat].Mat.Emissive
 	l := [3]float64{float64(e.X), float64(e.Y), float64(e.Z)}
 	if cp.Light != nil {
-		l = cp.Light.At(f.rampPoint(i, cp.Light.Space.Own, p))
+		l = f.rampAt(i, cp.Light, p)
 	}
 	if cp.Glow != nil {
 		g := cp.Glow.At(f.rampPoint(i, cp.Glow.Own, p))

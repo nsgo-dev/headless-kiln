@@ -581,7 +581,7 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 		}
 		op, opOK := sculptGPUOps[cp.Op]
 		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
-		p.shape[i] = ok && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.shape[i] = ok && cp.Panels() == nil && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
 		p.ok[i] = p.shape[i] && opOK
 		p.prims = append(p.prims, sculptGPUPrim(cp, kind, op, at, panel, scale)...)
 		anyOK = anyOK || p.ok[i]

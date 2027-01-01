@@ -2739,6 +2739,7 @@ primitives:
 | `around` | `[from, to]` in radians about `pos`, from +Z towards +X, for an open band such as a bracelet or a collar; all round when absent. |
 | `roll` | Rolls both edges into a bead of this radius. |
 | `trim` | `stitch`, or the coloured stripe every edge takes. |
+| `ornament` | A motif that runs along it; see [Ornaments](#ornaments). |
 
 - Bands read best in a group with `surface: separate, shells: member`: each then keeps its crisp edge. Their `k` is 0 unless they set one. `op: paint` only colours the body along the band.
 - A band round a body across the mirror plane is made once and whole; one round a mirrored limb is mirrored with it.
@@ -2746,6 +2747,72 @@ primitives:
 - A bridge is not a band: over two separate balls it dips between them. Name the one body it goes round.
 
 `trim: {stitch: {}}` sews a dashed line of thread along the edges of a band, a panel or a ribbon tube, raised and in its own colour, drawn into the colour, normal and roughness maps, which are then baked without being asked for. Everything follows from the width of the part; each key changes one thing, in metres: `length` and `gap` of a stitch, `width` of the thread, `inset` from the edge, `relief`, and `color`, a light waxed thread when absent. An edge always holds a whole number of stitches.
+
+### Lobes, ribs and joints
+
+`lobes` divides an ellipsoid, a sphere or a tube into panels that meet in grooves: a paper lantern, a pumpkin, a melon, a fluted column. `ribs` lays a tube up every groove, and `joints` swells a tube at knots, as bamboo has:
+
+<!-- kiln: ribbed-lamp.sculpt.yaml -->
+```yaml
+version: 1
+name: ribbed-lamp
+resolution: 192
+triangles: 24000
+materials:
+  - name: paper
+    roughness: 0.6
+    gradient:
+      edge: '#a5140e'
+      stops: [{t: 0, color: '#c02a14', strength: 0.2}, {t: 0.4, color: '#ffb04a', strength: 1.2}, {t: 1, color: '#b01a10', strength: 0.15}]
+  - {name: bamboo, color: '#d9a45c', roughness: 0.45}
+groups:
+  - {name: trim, surface: separate}
+primitives:
+  - {name: shade, shape: ellipsoid, material: paper, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.25], lobes: 14}
+  - {name: ribs, shape: tube, group: trim, material: bamboo, ribs: shade, radius: 0.004, joints: 6}
+```
+
+`lobes: 14` is how many; a mapping sets the rest. The panels go round the shape's own +Y, or round a tube's centre line.
+
+| `lobes` | Meaning |
+| --- | --- |
+| `count` | 2 to 128 panels. |
+| `depth` | How deep the grooves are where the body is widest, in metres; a sixth of a panel's width when absent, at most a fifth of the body's radius. The middle of a panel keeps the size the shape is written with. Less than 0 hollows the panels between ridges, as on a fluted column; 0 leaves the body smooth and only tells `ribs`, `edge` and ornaments where the panels are. |
+| `sharp` | From 0, a wave, to 1, panels that meet in a crease; 0.85 when absent. |
+| `phase` | Turns the panels, in panels. At 0 one faces +Z. |
+
+- On a material's or the primitive's [gradient](#gradients-and-glow), `edge` is what the colour and light fade to at the grooves, so a lamp seems to hang behind each panel. A colour alone also dims the light to a quarter; a mapping takes `color`, `emissive` and `strength` as a stop does.
+- `ribs: shade` needs a `radius` and no points. A mapping takes `on`, `count` for a body without lobes, `phase`, and `from` and `to`, the fractions of the way up the body the ribs run between, 0.04 and 0.96 when absent. They take the body's bone.
+- `joints: 6` spaces the knots evenly and in from the tube's ends; a mapping takes `count`, `size`, how much thicker a knot is than the tube (0.2 when absent, 0.45 on ribs), and `width`, its length in metres (1.2 times the tube's radius, 1.8 on ribs). Unless it names a `section`, such a tube ends straight across, as a cut pole does; ribs stay round. It works on any tube: fingers, bamboo poles, an insect's leg.
+
+### Ornaments
+
+`ornament` runs a motif along a [band](#belts-straps-and-stitches): a fret round a vase, waves along a robe's hem, petals round a lid. Kiln stretches the motif a little so that whole ones close round the body, whatever its section, and on a body with `lobes` puts the same number on every panel. Here a porcelain jar has a painted fret and painted petals, and a gilt scroll in relief on a red belt:
+
+<!-- kiln: jar.sculpt.yaml -->
+```yaml
+version: 1
+name: jar
+resolution: 128
+triangles: 16000
+materials:
+  - {name: porcelain, color: '#eef1ec', roughness: 0.12}
+  - {name: cobalt, color: '#1c3f9c', roughness: 0.12}
+  - {name: lacquer, color: '#8a1a14', roughness: 0.25}
+  - {name: gilding, color: '#e0aa4a', roughness: 0.28, metallic: 0.9}
+primitives:
+  - {name: jar, shape: ellipsoid, material: porcelain, pos: [0, 0.2, 0], radii: [0.17, 0.2, 0.17]}
+  - {shape: band, on: jar, op: paint, material: cobalt, pos: [0, 0.3, 0], width: 0.03, thickness: 0.01, ornament: fret}
+  - {shape: band, on: jar, op: paint, material: cobalt, pos: [0, 0.08, 0], width: 0.05, thickness: 0.01, ornament: {motif: petals, lines: false}}
+  - {shape: band, on: jar, material: lacquer, pos: [0, 0.2, 0], width: 0.04, thickness: 0.004, ornament: {motif: scroll, material: gilding}}
+```
+
+The motifs are `fret`, `wave`, `scroll`, `cloud`, `beads`, `petals`, `leaves` and `zigzag`.
+
+- With `op: paint` the band itself is cut to the motif, in its own `color` or `material`, and the body shows between. Without it the band is the ground, and the motif lies on it in the ornament's `color` or `material`, gold when it names neither.
+- A mapping takes `motif`, `count` for how many go round, `color`, `material`, `relief`, how far it stands up in metres, and `lines: false` to leave out the lines along either side. The relief is drawn into the normal map; it is a fifth of a line's width on a band and 0 on paint when absent.
+- `trim: {width: 0.03, ornament: wave}` runs one along the edges of a panel, a ribbon tube or a band, so along a robe's hem and cuffs.
+- The lines are crisp from about 4 texels wide. A narrow band on a big body wants a larger `-color-texture`, or a smaller `count`.
 
 ### Beards
 
@@ -3113,6 +3180,7 @@ primitives:
 | --- | --- |
 | `gradient` | `stops` along `axis` (`x`, `y`, the default, `z`, or `-x` and so on), from one end of what wears it to the other; or from the point `from` to the point `to`; or outwards `from` a point over `radius` m. On a primitive the points and the axis are in its own coordinates, turning with its `rot`, and a copy and a reflection each get their own; on a material they are the sculpt's, before any `deform`, and the axis spans every primitive that wears it. |
 | `stops` | `[t, '#rrggbb']`, or `{t, color, emissive, strength}`: at t, from 0 to 1, the surface's colour and the light it gives off, `emissive` times `strength` (1). `strength` alone gives off the stop's `color`. Colour and light run on their own: a stop without one of them leaves it to its neighbours. |
+| `edge` | What the colour and light fade to at the grooves between the wearer's [lobes](#lobes-ribs-and-joints): a colour, which also dims the light to a quarter, or `{color, emissive, strength}`. |
 | `glow` | `{from, radius, color, strength}`: a lamp at `from` (the middle of what wears it) gives the surface around it `color` times `strength` (1), falling smoothly to nothing `radius` m away (half the diagonal of its bounds). It adds to the material's `emissive`. |
 
 - The curve through the stops has no corner at any of them, so a glow shows no band. Ends hold their value.
