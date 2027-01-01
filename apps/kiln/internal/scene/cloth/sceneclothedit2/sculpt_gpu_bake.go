@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/gpupace"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
@@ -463,10 +464,10 @@ const (
 	sculptGPUBrick = 1 << 31
 	// sculptGPUBlock is the side in bricks of a block of the brick table.
 	sculptGPUBlock = 8
-	// sculptGPUBakeTexels is the texels of a bake's first dispatch; the next ones aim at sculptGPUBakeTime from how long the ones before took, up to sculptGPUBakeMost texels.
+	// sculptGPUBakeTexels is the texels of a bake's first dispatch; gpupace.Pace sizes the next ones, from sculptGPUBakeLeast to sculptGPUBakeMost.
 	sculptGPUBakeTexels = 1 << 13
+	sculptGPUBakeLeast  = 1 << 10
 	sculptGPUBakeMost   = 1 << 18
-	sculptGPUBakeTime   = 100 * time.Millisecond
 )
 
 // SculptGPUTexel is a texel to bake: its point on the mesh and the unit direction to search in, both in sculpt space, and the tag of its surface.
@@ -585,7 +586,7 @@ func (b *sculptGPUBake) run(ctx context.Context, texels []SculptGPUTexel, put fu
 	if err != nil {
 		return err
 	}
-	bk := &sculptGPUBaker{s: s, e: e, pf: b.pf, fixed: fixed, head: b.header(), batch: sculptGPUBakeTexels}
+	bk := &sculptGPUBaker{s: s, e: e, pf: b.pf, fixed: fixed, head: b.header(), pace: gpupace.Pace{Size: sculptGPUBakeTexels, Least: sculptGPUBakeLeast, Most: sculptGPUBakeMost}}
 	// A surface cut to its group needs its own box in the shader's parameters, so it is baked apart from the others.
 	clipped := slices.ContainsFunc(b.surf, func(sf *sculptGPUBakeSurface) bool { return sf != nil && sf.f.Clip != 0 })
 	if !clipped {
@@ -611,14 +612,14 @@ func (b *sculptGPUBake) run(ctx context.Context, texels []SculptGPUTexel, put fu
 	return nil
 }
 
-// sculptGPUBaker dispatches a packed bake, batch texels at a time.
+// sculptGPUBaker dispatches a packed bake, as many texels at a time as pace says.
 type sculptGPUBaker struct {
 	s     *SculptGPU
 	e     *sculptGPUEntry
 	pf    *sculptGPUField
 	fixed []*gpu.Buffer
 	head  []uint32
-	batch int
+	pace  gpupace.Pace
 }
 
 // bake bakes texels, whose surfaces share the box of f, calling put with each one's index and numbers, from several goroutines at a time.
@@ -628,7 +629,7 @@ func (b *sculptGPUBaker) bake(ctx context.Context, f *SculptField, texels []Scul
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		end := min(at+b.batch, len(texels))
+		end := min(at+b.pace.Size, len(texels))
 		part := texels[at:end]
 		jobs := make([]uint32, len(head)+8*len(part))
 		copy(jobs, head)
@@ -659,9 +660,7 @@ func (b *sculptGPUBaker) bake(ctx context.Context, f *SculptField, texels []Scul
 			return err
 		}
 		at = end
-		if len(part) == b.batch {
-			b.batch = max(sculptGPUMinJobs, min(int(float64(b.batch)*min(4, float64(sculptGPUBakeTime)/float64(max(took, time.Millisecond)))), sculptGPUBakeMost))
-		}
+		b.pace.Took(len(part), took)
 	}
 	return nil
 }
