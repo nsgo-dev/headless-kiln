@@ -79,17 +79,7 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 		} else {
 			s.white = scenecore7.StudioLookOf(b, o.Transparent).Exposure
 		}
-		if s.white.Active() && !o.Transparent {
-			// The backdrop keeps its colour: the renderer draws it into the linear target with the model.
-			sky, restore := b.Environment.SkyColor, s.restoreColor
-			b.Environment.SkyColor = s.white.Behind(sky)
-			s.restoreColor = func() {
-				b.Environment.SkyColor = sky
-				if restore != nil {
-					restore()
-				}
-			}
-		}
+		defer s.liftBackdrop()()
 	}
 	msaa, fromScene := o.MSAA, o.MSAA == 0
 	if fromScene {
@@ -685,6 +675,15 @@ func (s *Session) recordHDR(enc *gpu.Encoder, bg core.Color, dof render3d.DepthO
 // Visible reports whether any part of the scene object objectID survived culling in the most recent frame.
 func (s *Session) Visible(objectID string) bool {
 	return s.r != nil && s.r.Visible(objectID)
+}
+
+// liftBackdrop gives the backdrop the colour that the exposure of a white model turns back into its own, since the renderer draws it into the linear target with the model, until the function it returns is called. It holds only while a session opens or draws: other sessions on the same model would lift it again.
+func (s *Session) liftBackdrop() (restore func()) {
+	sky := s.built.Environment.SkyColor
+	if s.white.Active() && !s.opts.Transparent {
+		s.built.Environment.SkyColor = s.white.Behind(sky)
+	}
+	return func() { s.built.Environment.SkyColor = sky }
 }
 
 // prepareFresh prepares r to draw the scene's current pose, with the emitters of Options.Particles3D, through cam after clearing what r kept from its earlier frames: the level each object drew at, which LOD hysteresis holds inside its deadband, and the visibility and visibility-range hysteresis history. A frame so depends only on the pose, the camera and the session options, never on the frames before it, so frames render the same alone, in any order, or on separate replicas of the scene.

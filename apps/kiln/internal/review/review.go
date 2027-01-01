@@ -52,10 +52,18 @@ type Spot struct {
 type Report struct {
 	Bounds                     math3d.AABB
 	Triangles, Vertices, Parts int
-	Findings                   []Finding
+	// Materials are the triangles of each material, the most first.
+	Materials []MaterialTriangles
+	Findings  []Finding
 	// Plain are the places with the least to look at, no faults, and none for a model measured against a finer one.
 	Plain []Finding
 	Spots []Spot
+}
+
+// MaterialTriangles is how many triangles the parts of one material have, Material being its name in the file, or that of the object for one without a name.
+type MaterialTriangles struct {
+	Material  string `json:"material"`
+	Triangles int    `json:"triangles"`
 }
 
 // Options say what Look compares with and how its fixes name the files.
@@ -105,6 +113,7 @@ func Look(b *scenemodel.Built, o Options) (*Report, error) {
 	for i := range s.parts {
 		rep.Vertices += len(s.parts[i].mesh.Positions)
 	}
+	rep.Materials = s.materials()
 	sides := s.look(s.bounds, sideSize)
 	add := func(f *Finding) {
 		if f != nil {

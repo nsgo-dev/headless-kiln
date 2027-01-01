@@ -2,7 +2,9 @@
 package review
 
 import (
+	"cmp"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -69,6 +71,23 @@ func (e *edge) mid(s *surface) math3d.Vec3 { return s.pos[e.a].Add(s.pos[e.b]).S
 
 // size is the length of the shell's bounding diagonal.
 func (s *shell) size() float64 { return float64(s.bounds.Size().Len()) }
+
+// materials counts the triangles of each material, the most first and by name where they have as many.
+func (s *surface) materials() []MaterialTriangles {
+	count := map[string]int{}
+	for i := range s.faces {
+		p := &s.parts[s.faces[i].part]
+		count[cmp.Or(p.name, p.object)]++
+	}
+	out := make([]MaterialTriangles, 0, len(count))
+	for name, n := range count {
+		out = append(out, MaterialTriangles{name, n})
+	}
+	slices.SortFunc(out, func(a, b MaterialTriangles) int {
+		return cmp.Or(b.Triangles-a.Triangles, cmp.Compare(a.Material, b.Material))
+	})
+	return out
+}
 
 // newSurface reads the finest level of what b draws at its current pose, or level of a chain of levels when it is above 0. Hidden nodes are left out.
 func newSurface(b *scenemodel.Built, level int) *surface {

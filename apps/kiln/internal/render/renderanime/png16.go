@@ -100,6 +100,7 @@ func (s *Session) frame16(cam *scene3d.Camera, fxaa bool) (*image.RGBA64, *image
 	if s.hdrRT == nil {
 		return nil, nil, renderlookdev.Stats{}, errors.New("render: Frame16 requires FormatPNG16")
 	}
+	defer s.liftBackdrop()()
 	start := time.Now()
 	rcam := s.regionCamera(cam)
 	ps, err := s.prepareFresh(s.r, rcam)

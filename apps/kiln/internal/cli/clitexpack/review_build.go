@@ -57,7 +57,7 @@ type reviewBuild struct {
 // reviewInput is one file of a build and what it made.
 type reviewInput struct {
 	file string
-	// glb is the model it made, and built that model loaded, which only a build of several files needs.
+	// glb is the model it made, and built that model loaded, which only the joining of several files needs.
 	glb   string
 	built *scenemodel.Built
 	parts []reviewPart
@@ -86,18 +86,13 @@ func (b *reviewBuild) run(a *cliassemble2.App, dir string) (string, []reviewInpu
 		ds = append(ds, inputs[i].ds...)
 	}
 	ds = b.unusedPairs(ds)
-	for i := range inputs {
-		if inputs[i].err != nil && !diag.HasErrors(ds) {
-			return "", nil, ds, inputs[i].err
-		}
-	}
-	if diag.HasErrors(ds) {
-		return "", nil, ds, nil
+	if err := inputError(inputs, ds); err != nil || diag.HasErrors(ds) {
+		return "", nil, ds, err
 	}
 	glb := inputs[0].glb
 	if len(inputs) > 1 {
-		raw, more, err := b.join(inputs)
-		if ds = append(ds, more...); err != nil {
+		raw, more, err := b.joined(inputs)
+		if ds = append(ds, more...); err != nil || diag.HasErrors(ds) {
 			return "", nil, ds, err
 		}
 		glb = filepath.Join(dir, "joined.glb")
@@ -106,6 +101,42 @@ func (b *reviewBuild) run(a *cliassemble2.App, dir string) (string, []reviewInpu
 		}
 	}
 	return glb, inputs, ds, nil
+}
+
+// inputError is the first error of inputs, when ds do not say what failed.
+func inputError(inputs []reviewInput, ds []diag.Diagnostic) error {
+	if diag.HasErrors(ds) {
+		return nil
+	}
+	for i := range inputs {
+		if inputs[i].err != nil {
+			return inputs[i].err
+		}
+	}
+	return nil
+}
+
+// loadInputs loads the models of inputs, which are built.
+func loadInputs(inputs []reviewInput) ([]diag.Diagnostic, error) {
+	var wg sync.WaitGroup
+	said := make([][]diag.Diagnostic, len(inputs))
+	for i := range inputs {
+		in := &inputs[i]
+		wg.Go(func() {
+			sc, ds, err := climesh.LoadMeshInput(in.glb)
+			if in.err = err; sc == nil || sc.Built == nil || diag.HasErrors(ds) {
+				said[i] = renamed(ds, in.glb, in.file)
+				if in.err == nil && !diag.HasErrors(ds) {
+					in.err = fmt.Errorf("%s built no model", in.file)
+				}
+				return
+			}
+			in.built, in.parts = sc.Built, modelParts(sc.Built)
+		})
+	}
+	wg.Wait()
+	ds := slices.Concat(said...)
+	return ds, inputError(inputs, ds)
 }
 
 // write puts the model at glb, which run made, where it was asked for.
@@ -137,18 +168,6 @@ func (b *reviewBuild) build(a *cliassemble2.App, in *reviewInput, dir string) {
 	default:
 		in.ds, in.err = runQuiet(a, cliassemble3.ConvertCommand, "-o", in.glb, in.file)
 	}
-	if in.err != nil || diag.HasErrors(in.ds) || len(b.files) == 1 {
-		return
-	}
-	sc, ds, err := climesh.LoadMeshInput(in.glb)
-	if in.err = err; sc == nil || sc.Built == nil || diag.HasErrors(ds) {
-		in.ds = append(in.ds, renamed(ds, in.glb, in.file)...)
-		if in.err == nil && !diag.HasErrors(ds) {
-			in.err = fmt.Errorf("%s built no model", in.file)
-		}
-		return
-	}
-	in.built, in.parts = sc.Built, modelParts(sc.Built)
 }
 
 // model builds a file that kiln makes a model from, with the detail of its materials, which the build cache keeps as well.
