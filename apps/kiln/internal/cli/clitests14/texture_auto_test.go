@@ -108,6 +108,14 @@ func TestTextureAuto(t *testing.T) {
 		t.Error("a skipped material's primitive changed")
 	}
 
+	turned := filepath.Join(dir, "turned.glb")
+	if c, stdout, errOut := clitest3.RunCLIForTest(t, "texture", "-auto", flat, "-size", "128", "-grain", "oak=across", "-o", turned); c != 0 {
+		t.Fatal(c, stdout, errOut)
+	}
+	if bytes.Equal(primitive(t, turned, "oak"), primitive(t, out, "oak")) || !bytes.Equal(primitive(t, turned, "iron"), primitive(t, out, "iron")) {
+		t.Error("-grain oak=across turns the oak and nothing else: it did not")
+	}
+
 	again := filepath.Join(dir, "again.glb")
 	run(again)
 	x, _ := os.ReadFile(out)
@@ -130,6 +138,9 @@ func TestTextureAuto(t *testing.T) {
 		{"-auto", flat, "-skip", "brass"},
 		{"-auto", flat, "-as", "iron"},
 		{"-auto", flat, "-as", "iron=cheese"},
+		{"-auto", flat, "-grain", "oak"},
+		{"-auto", flat, "-grain", "oak=sideways"},
+		{"-preset", "wood", "-grain", "oak=up"},
 		{"-auto", flat, "-strength", "3"},
 		{"-preset", "wood", "-skip", "iron"},
 	} {

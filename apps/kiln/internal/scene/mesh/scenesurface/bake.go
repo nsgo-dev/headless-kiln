@@ -141,7 +141,7 @@ func newSkin(p *scenemodel.Part, name string, s Surface) (*skin, error) {
 }
 
 // bakeWear draws the parts of b that surface names a surface for on one atlas, with the wear their shape and o.Wear call for, and gives them its maps. Without wear it draws only the glazed parts. The parts keep their materials' names and get UVs of their own; the maps already hold their colours.
-func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*scenemodel.Part]Surface, name func(*scenemodel.Part) string, res *Result) error {
+func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker, surface map[*scenemodel.Part]Surface, name func(*scenemodel.Part) string, res *Result) error {
 	e := extent(b)
 	if e <= 0 {
 		return nil
@@ -176,7 +176,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 			if q.skin, err = newSkin(p, name(p), s); err != nil {
 				return err
 			}
-			facets = append(facets, q.facets(world, o, e, uint64(len(parts)+1), res)...)
+			facets = append(facets, q.facets(world, o, pick.turn(q.skin.name), e, uint64(len(parts)+1), res)...)
 			tris = append(tris, world...)
 			q.corners = 3 * len(world)
 			parts = append(parts, q)
@@ -215,17 +215,21 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 	}
 	pots.measure(texel)
 	form := newShape(append(slices.Clone(tris), others...), reach, leastTexels*texel)
-	tiles := map[Surface]*tileMips{}
+	tiles := map[tileKey]*tileMips{}
 	for i := range facets {
 		s := facets[i].tile
-		if s == "" || tiles[s] != nil {
+		if s == "" {
 			continue
 		}
-		t, err := draw(ctx, s, Options{Seed: o.Seed, Strength: o.Strength})
+		key := tileKey{s, facets[i].skin.brick(s)}
+		if tiles[key] != nil {
+			continue
+		}
+		t, err := draw(ctx, key, Options{Seed: o.Seed, Strength: o.Strength})
 		if err != nil {
 			return err
 		}
-		tiles[s] = newTileMips(t)
+		tiles[key] = newTileMips(t, facets[i].skin.base)
 	}
 	for _, f := range facets {
 		if f.skin.bodies[f.tile] == nil {
@@ -297,7 +301,7 @@ func cornerOf(m *render3d.Mesh, i int) int {
 }
 
 // facets lays the part's triangles world on the tile that suits each of its pieces, or on its own maps.
-func (q *baked) facets(world [][3]vec, o Options, e float64, part uint64, res *Result) []facet {
+func (q *baked) facets(world [][3]vec, o Options, turn Grain, e float64, part uint64, res *Result) []facet {
 	pos := make([]vec, 0, 3*len(world))
 	for _, t := range world {
 		pos = append(pos, t[0], t[1], t[2])
@@ -310,7 +314,7 @@ func (q *baked) facets(world [][3]vec, o Options, e float64, part uint64, res *R
 		colours = nil
 	}
 	out := make([]facet, len(world))
-	face := facings(pos)
+	drawn := map[Surface]*laid{}
 	for t := range world {
 		f := &out[t]
 		f.skin, f.shell = q.skin, &shells[tri[t]]
@@ -338,16 +342,16 @@ func (q *baked) facets(world [][3]vec, o Options, e float64, part uint64, res *R
 			// The pot draws it (findPots).
 			continue
 		}
-		f.tile = q.skin.surface
-		if f.tile == Wood && f.shell.broad() {
-			f.tile = planks
-		}
+		f.tile = f.shell.suits(q.skin.surface, o.repeat(q.skin.surface, e))
 		f.repeat = o.repeat(f.tile, e)
 		res.note(q.skin.name, f.tile, f.repeat)
-		f.u, f.v = f.shell.side(face[t])
-		for k := range 3 {
-			f.uv[k] = [2]float64{dot(world[t][k], f.u)/f.repeat + f.shell.offset[0], dot(world[t][k], f.v)/f.repeat + f.shell.offset[1]}
+		if drawn[f.tile] == nil {
+			l := lay(pos, tri, shells, f.tile, turn, f.repeat)
+			drawn[f.tile] = &l
 		}
+		l := drawn[f.tile]
+		f.u, f.v = l.u[t], l.v[t]
+		copy(f.uv[:], l.uv[3*t:])
 	}
 	return out
 }
@@ -478,7 +482,7 @@ type wornAtlas struct {
 	texel  float64
 	tris   [][3]vec
 	facets []facet
-	tiles  map[Surface]*tileMips
+	tiles  map[tileKey]*tileMips
 	form   *shape
 }
 
@@ -632,7 +636,7 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 			open = 1 - k.occlusion*(1-s.Sample(uv[0], uv[1], false)[0])
 		}
 	} else {
-		c := w.tiles[f.tile].sample(uv[0], uv[1], w.texel/f.repeat)
+		c := w.tiles[tileKey{f.tile, k.brick(f.tile)}].sample(uv[0], uv[1], w.texel/f.repeat)
 		base = scenelook.RGB{base[0] * c[0], base[1] * c[1], base[2] * c[2]}
 		relief, open = vec{c[3], c[4], c[5]}, c[6]
 		rough, metal = min(1, rough*c[7]), metal*c[8]

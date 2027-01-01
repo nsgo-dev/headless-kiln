@@ -126,7 +126,7 @@ var authorGuides = map[string]*clikit.Guide{
 			"json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Parts of a model, with -auto", Flags: "only skip as strict strength"},
+			{Title: "Parts of a model, with -auto", Flags: "only skip as grain strict strength"},
 			{Title: "Look", Flags: "roughness metallic bump wear-color grime-color edge-wear crevice-grime"},
 			{Title: "3D bake on a model", Flags: "bake-3d apply-to smart-material margin ao curvature normal basecolor"},
 			{Title: "Output", Flags: "name maps-dir tile-preview triplanar mtlx mtlx-shader"},

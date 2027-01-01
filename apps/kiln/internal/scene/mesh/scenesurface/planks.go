@@ -8,8 +8,27 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
-// splitPlanks gives the pieces of wood too broad to be one board the surface planks, and returns surface for the parts b then has. A part of which only some pieces are that broad becomes two, and where a material ends up on both its planks get one of their own, named after it. A part that bends stays whole, and is planks where any piece is broad.
-func splitPlanks(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, name func(*scenemodel.Part) string) map[*scenemodel.Part]Surface {
+// suits is the surface of one piece of a material of s, whose repeat covers repeat metres: a piece of wood too broad to be one board is planks, and one of brick or masonry no larger than a stone of it is that stone.
+func (o *shell) suits(s Surface, repeat float64) Surface {
+	switch {
+	case s == Wood && o.broad():
+		return planks
+	case coursed(s) && !o.walled(s, repeat):
+		return Stone
+	}
+	return s
+}
+
+// mixed reports whether the pieces of a material of s can need two surfaces, and built is the one of them that is made of many boards or stones.
+func mixed(s Surface) (built Surface, ok bool) {
+	if s == Wood {
+		return planks, true
+	}
+	return s, coursed(s)
+}
+
+// split gives each piece of wood, brick and masonry the surface that suits its size, and returns surface for the parts b then has. A part of which only some pieces are broad becomes two, and where a material ends up on both the broad ones get one of their own, named after it. A part that bends stays whole, and is drawn as broad where any piece is.
+func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options, e float64, name func(*scenemodel.Part) string) map[*scenemodel.Part]Surface {
 	out := map[*scenemodel.Part]Surface{}
 	var mesh, material uint32
 	narrow := map[uint32]bool{}
@@ -32,8 +51,13 @@ func splitPlanks(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, name
 		}
 		for i := range was {
 			p := &d.Parts[i]
-			if was[i] != Wood || len(p.Mesh.Positions) == 0 {
+			built, ok := mixed(was[i])
+			if !ok || len(p.Mesh.Positions) == 0 {
 				continue
+			}
+			small := Wood
+			if built != planks {
+				small = Stone
 			}
 			world := math3d.Mat4Identity()
 			if d.Node != nil {
@@ -43,7 +67,7 @@ func splitPlanks(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, name
 			shells := layOut(pos, tri, n, 0)
 			var wide, rest []int
 			for t, s := range tri {
-				if shells[s].broad() {
+				if shells[s].suits(was[i], o.repeat(was[i], e)) == built {
 					wide = append(wide, t)
 				} else {
 					rest = append(rest, t)
@@ -51,24 +75,26 @@ func splitPlanks(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, name
 			}
 			switch {
 			case len(wide) == 0:
+				was[i] = small
 			case len(rest) == 0 || scenecore2.PartSkinned(d, p) || len(d.MorphTargets(i)) > 0 || len(p.LODs) > 0:
-				was[i] = planks
+				was[i] = built
 			default:
 				w, _ := scenescatter.ExtractSubMeshRemap(*p, wide)
 				r, _ := scenescatter.ExtractSubMeshRemap(*p, rest)
 				w.MeshID, r.MeshID = mesh, mesh+1
 				mesh += 2
 				d.Parts[i] = r
-				d.Parts, was = append(d.Parts, w), append(was, planks)
+				was[i] = small
+				d.Parts, was = append(d.Parts, w), append(was, built)
 			}
 		}
 		for i := range d.Parts {
 			p := &d.Parts[i]
 			out[p] = was[i]
 			switch was[i] {
-			case Wood:
+			case Wood, Stone:
 				narrow[p.MaterialID] = true
-			case planks:
+			case planks, Brick, Masonry:
 				boarded = append(boarded, p)
 			}
 		}
@@ -84,7 +110,11 @@ func splitPlanks(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, name
 			own[p.MaterialID] = id
 			material++
 		}
-		p.Material.Name, p.MaterialID = name(p)+"_planks", id
+		suffix := "_courses"
+		if out[p] == planks {
+			suffix = "_planks"
+		}
+		p.Material.Name, p.MaterialID = name(p)+suffix, id
 	}
 	return out
 }

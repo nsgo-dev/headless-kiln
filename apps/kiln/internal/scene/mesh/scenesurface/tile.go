@@ -14,7 +14,8 @@ type tileMips struct {
 	levels [][]tileTexel
 }
 
-func newTileMips(t *tile) *tileMips {
+// newTileMips reads t. Maps that hold the colour base themselves are divided by it, so that every tile multiplies.
+func newTileMips(t *tile, base vec) *tileMips {
 	orm := t.orm.Image.(*image.NRGBA)
 	n := orm.Bounds().Dx()
 	m := &tileMips{size: n}
@@ -28,7 +29,11 @@ func newTileMips(t *tile) *tileMips {
 		c := tileTexel{1, 1, 1, 0, 0, 1, float32(orm.Pix[4*i]) / 255, float32(float64(orm.Pix[4*i+1]) / 255 / max(1e-3, t.roughness)), float32(orm.Pix[4*i+2]) / 255}
 		if colour != nil {
 			for k := range 3 {
-				c[k] = float32(toLinear(float64(colour.Pix[4*i+k])/255) / max(1e-3, mean))
+				by := mean
+				if t.own {
+					by = base[k]
+				}
+				c[k] = float32(toLinear(float64(colour.Pix[4*i+k])/255) / max(1e-3, by))
 				c[3+k] = float32(normal.Pix[4*i+k])/127.5 - 1
 			}
 			c[3], c[4] = c[3]*t.strength, c[4]*t.strength

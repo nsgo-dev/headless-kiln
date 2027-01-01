@@ -21,6 +21,7 @@ type SculptCoat struct {
 	Metallic  *float64 `yaml:"metallic"`  // 0..1
 	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high or noise
 	Amount    *float64 `yaml:"amount"`    // 0..1, how much of the surface it covers (0.5 when nil)
+	Reach     *float64 `yaml:"reach"`     // metres, how wide a hollow or an edge it sees (the document's aoRadius when nil)
 }
 
 // UnmarshalYAML reads a coat's name or its mapping, whose unknown keys the strict decode reports from yamlKeys.
@@ -34,11 +35,11 @@ func (c *SculptCoat) UnmarshalYAML(n *yaml.Node) error {
 		type plain SculptCoat
 		return n.Decode((*plain)(c))
 	}
-	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where and amount", n.Line)}}
+	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where, amount and reach", n.Line)}}
 }
 
 // SculptCoatKeys are the keys a coat's mapping takes.
-var SculptCoatKeys = []string{"name", "color", "roughness", "metallic", "where", "amount"}
+var SculptCoatKeys = []string{"name", "color", "roughness", "metallic", "where", "amount", "reach"}
 
 func (*SculptCoat) yamlKeys() []string { return SculptCoatKeys }
 
@@ -125,6 +126,18 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 				return nil, err
 			}
 			*kv.dst, *kv.has = float64(v), true
+		}
+		if c.Reach != nil {
+			if err := CheckFinite(at("reach"), *c.Reach); err != nil {
+				return nil, err
+			}
+			if *c.Reach <= 0 {
+				return nil, SculptFieldErr(at("reach"), "must be positive metres, got %v", *c.Reach)
+			}
+			if !scenelook.LooksAround(out) {
+				return nil, SculptFieldErrFix(at("reach"), "drop reach, or use where: cavity", "reach is how wide a hollow or an edge the coat sees, and this one looks for neither")
+			}
+			out.Reach = *c.Reach
 		}
 		coats = append(coats, out)
 	}

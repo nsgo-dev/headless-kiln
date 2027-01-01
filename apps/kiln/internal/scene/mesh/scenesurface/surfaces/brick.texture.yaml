@@ -1,0 +1,17 @@
+version: 1
+name: brick
+size: 512
+color: mortar
+roughness: 0.96
+metallic: 1
+bump: 2
+occlusion: 0.7
+layers:
+  - {name: wobble, pattern: fbm, period: 24, octaves: 3, opacity: 0}
+  - {name: sand, pattern: perlin, period: 90, octaves: 3, color: ['#9a958c', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.12}
+  - {name: face, pattern: bricks, period: [4, 12], gap: 0.13, bevel: 0.1, output: mask, warp: wobble, warpAmount: 0.07, opacity: 0}
+  - {name: block, pattern: bricks, period: [4, 12], gap: 0.13, bevel: 0.16, jitter: 0.25, warp: wobble, warpAmount: 0.07, height: 1}
+  - {name: tone, pattern: bricks, period: [4, 12], gap: 0.13, output: cell, warp: wobble, warpAmount: 0.07, mask: face, color: ['brick1', 'brick2', 'brick1', 'brick3', 'brick2', 'brick0', 'brick2'], roughness: [0.84, 0.94]}
+  - {name: burnt, pattern: fbm, period: [7, 14], octaves: 4, levels: [0.3, 0.72], mask: face, color: ['#a39a98', '#ffffff'], blend: multiply, opacity: 0.55, height: 0.2}
+  - {name: grit, pattern: fbm, period: 60, octaves: 3, levels: [0.25, 0.75], mask: face, color: ['#a8a09c', '#ffffff'], blend: multiply, opacity: 0.5, height: 0.14}
+  - {name: pits, pattern: voronoi, period: 48, output: f1, levels: [0.02, 0.2], invert: true, mask: face, height: -0.2, color: '#6b625e', blend: multiply, opacity: 0.35}

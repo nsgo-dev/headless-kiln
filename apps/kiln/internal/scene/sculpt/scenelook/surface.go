@@ -36,6 +36,8 @@ type Point struct {
 	P [3]float64
 	// Up is how far the surface faces up, from -1 to 1, Open the share of the sky it sees, from 0 in a crevice to 1, and Curv the curvature, positive on edges and negative in creases.
 	Up, Open, Curv float64
+	// Around is what the coats see of the whole model, one entry for each of Look.Reaches, or empty where the surface alone says it.
+	Around []Around
 	// Side is the unit normal in P's axes, for patterns that lie on the surface such as a weave.
 	Side [3]float64
 	// Along is the fraction of the primitive's length P lies at, from its first point, or -1 when it has none.

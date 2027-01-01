@@ -1,0 +1,88 @@
+package scenetemple
+
+import (
+	"context"
+	"image"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// hollowSrc is a floor with a tile lying on it, each a surface of its own, in red with a green coat.
+const hollowSrc = `version: 1
+resolution: 48
+aoRadius: 0.08
+color: '#ff0000'
+coats: [{color: '#00ff00', where: cavity, amount: 0.5}]
+groups:
+  - {name: tile, surface: separate}
+primitives:
+  - {shape: box, pos: [0, -0.1, 0], size: [1, 0.2, 1], round: 0.01}
+  - {shape: box, pos: [0, 0.055, 0], size: [0.4, 0.1, 0.4], round: 0.01, group: tile}
+`
+
+// greenOnTop is the share of green in the colour map on the floor's top between the given distances from the tile, and the occlusion there.
+func greenOnTop(t *testing.T, src string, from, to float64) (green, open float64) {
+	t.Helper()
+	f := compilePBRSculpt(t, src)
+	sc, xf := prepSculptForBake(t, f, 256)
+	if _, err := BakeSculptPBRCtx(context.Background(), sc, f, xf, scenesculpt.SculptPBRBakeOptions{Size: 256, BakeAO: true, BakeORM: true, ModulateBaseColor: true}); err != nil {
+		t.Fatal(err)
+	}
+	// Fine enough to meet a strip of 2 cm on the largest triangle.
+	const grid = 151
+	n := 0.0
+	for i := range sc.Built.Drawables[0].Parts {
+		p := &sc.Built.Drawables[0].Parts[i]
+		colour, orm := p.Material.BaseColorTexture.Image, p.Material.OcclusionTexture.Image
+		at := func(img image.Image, u, v float64) (r, g float64) {
+			b := img.Bounds()
+			c, d, _, _ := img.At(min(b.Dx()-1, int(u*float64(b.Dx()))), min(b.Dy()-1, int(v*float64(b.Dy())))).RGBA()
+			return float64(c) / 65535, float64(d) / 65535
+		}
+		m := &p.Mesh
+		for k := 0; k+2 < len(m.Indices); k += 3 {
+			a, b, c := m.Indices[k], m.Indices[k+1], m.Indices[k+2]
+			for i := 1; i < grid; i++ {
+				for j := 1; i+j < grid; j++ {
+					w := [3]float32{float32(i) / grid, float32(j) / grid, float32(grid-i-j) / grid}
+					x := w[0]*m.Positions[a].X + w[1]*m.Positions[b].X + w[2]*m.Positions[c].X
+					y := w[0]*m.Positions[a].Y + w[1]*m.Positions[b].Y + w[2]*m.Positions[c].Y
+					z := w[0]*m.Positions[a].Z + w[1]*m.Positions[b].Z + w[2]*m.Positions[c].Z
+					d := float64(max(x, -x, z, -z)) - 0.2
+					if y > 0.02 || y < -0.02 || d < from || d > to {
+						continue
+					}
+					u := w[0]*m.UVs[a].X + w[1]*m.UVs[b].X + w[2]*m.UVs[c].X
+					v := w[0]*m.UVs[a].Y + w[1]*m.UVs[b].Y + w[2]*m.UVs[c].Y
+					r, g := at(colour, float64(u), float64(v))
+					o, _ := at(orm, float64(u), float64(v))
+					green, open, n = green+g/max(r+g, 1e-6), open+o, n+1
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no samples on the floor")
+	}
+	return green / n, open / n
+}
+
+// TestCoatSeesOtherSurfaces checks that a cavity coat settles where a shell lies on the main solid, that the occlusion is dark there too, and that reach says how wide the strip is.
+func TestCoatSeesOtherSurfaces(t *testing.T) {
+	foot, footOpen := greenOnTop(t, hollowSrc, 0.016, 0.03)
+	away, awayOpen := greenOnTop(t, hollowSrc, 0.13, 0.25)
+	if foot < 0.6 || away > 0.2 {
+		t.Errorf("the coat covers %.2f of the floor at the foot of the tile and %.2f away from it", foot, away)
+	}
+	if footOpen > awayOpen-0.2 {
+		t.Errorf("the floor is open by %.2f at the foot of the tile and by %.2f away from it", footOpen, awayOpen)
+	}
+	mid, _ := greenOnTop(t, hollowSrc, 0.04, 0.06)
+	narrow, _ := greenOnTop(t, strings.Replace(hollowSrc, "amount: 0.5", "amount: 0.5, reach: 0.03", 1), 0.04, 0.06)
+	wide, _ := greenOnTop(t, strings.Replace(hollowSrc, "amount: 0.5", "amount: 0.5, reach: 0.3", 1), 0.04, 0.06)
+	if !(narrow < mid-0.1 && mid < wide-0.2) {
+		t.Errorf("5 cm from the tile a coat with a reach of 3 cm covers %.2f, the usual 8 cm %.2f and 30 cm %.2f", narrow, mid, wide)
+	}
+}

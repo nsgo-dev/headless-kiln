@@ -135,6 +135,12 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	if err != nil {
 		return res, err
 	}
+	var around *hollows
+	if shader != nil {
+		if around, err = newHollows(ctx, f, at, shader.Reaches(), aoRadius); err != nil {
+			return res, err
+		}
+	}
 	var gpuTexels atomic.Int64
 	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
 		row := 0
@@ -145,8 +151,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			w = make([]float64, len(f.Prims))
 		}
 		var under []float64
+		var near hollowView
 		if shader != nil {
 			under = make([]float64, len(f.Prims))
+			near = around.view()
 		}
 		var lastColorKey [4]int64
 		var cKeep *scenesculpt.SculptKeep
@@ -218,13 +226,18 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			}
 
 			if shader != nil {
+				seen := near.at(x, y, &t, ao)
+				if len(seen) > 0 && seen[0].Reach == 0 {
+					// The maps are as dark in the gaps between the surfaces as the coats find them.
+					ao = seen[0].Open
+				}
 				ground := w
 				if shader.Tinted(w) {
 					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
 					ground = under
 					f.SurfaceField(tag).BlendOf(cKeep, sp[0], sp[1], sp[2], 0, ground, nil, scenesculpt.BlendGround)
 				}
-				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv); ok {
+				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv, seen...); ok {
 					_, _, aoDark, curvRough = f.BlendPBR(ground)
 					if normals != nil {
 						normals.Put(x, y, &t, st.Normal)

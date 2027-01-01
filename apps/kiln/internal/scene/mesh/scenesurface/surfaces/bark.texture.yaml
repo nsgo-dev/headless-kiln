@@ -1,0 +1,15 @@
+version: 1
+name: bark
+size: 512
+color: '#ffffff'
+roughness: 0.95
+metallic: 1
+bump: 3.4
+occlusion: 0.9
+layers:
+  - {name: wander, pattern: fbm, period: [8, 4], octaves: 4, opacity: 0}
+  - {name: tone, pattern: fbm, period: [9, 4], octaves: 4, levels: [0.3, 0.7], color: ['#d0c6bb', '#ffffff'], blend: multiply, opacity: 0.6}
+  - {name: fissures, pattern: ridged, period: [15, 3], octaves: 3, warp: wander, warpAmount: 1, levels: [0.42, 0.92], invert: true, height: 1, color: ['#4a3d32', '#a3968a', '#e6ddd4', '#ffffff'], blend: multiply, opacity: 0.95, roughness: [1, 0.9]}
+  - {name: cross, pattern: ridged, period: [9, 16], octaves: 2, warp: wander, warpAmount: 1, levels: [0.72, 0.98], invert: true, mask: fissures, height: 0.3, color: ['#6a5c4e', '#ffffff'], blend: multiply, opacity: 0.5}
+  - {name: ridges, pattern: fbm, period: [44, 7], octaves: 4, warp: wander, warpAmount: 1.5, levels: [0.3, 0.7], height: 0.35, color: ['#8b7d70', '#ffffff'], blend: multiply, opacity: 0.6}
+  - {name: flakes, pattern: fbm, period: [70, 40], octaves: 3, levels: [0.3, 0.7], height: 0.2, color: ['#a3978b', '#ffffff'], blend: multiply, opacity: 0.45}

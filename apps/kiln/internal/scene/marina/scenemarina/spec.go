@@ -47,6 +47,7 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.
 	formspec.Key("metallic", formspec.Num()),
 	formspec.Key("where", formspec.Enum(scenelook.Masks...)).Note("low, high: of detail"),
 	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
+	formspec.Key("reach", formspec.Num()).Def("aoRadius").Note("m; gap seen by cavity, edge"),
 }}
 
 // SculptGradientObj and SculptStopObj are a gradient's mapping and one of its stops.
