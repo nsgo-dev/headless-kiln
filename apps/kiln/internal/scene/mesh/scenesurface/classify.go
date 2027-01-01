@@ -45,7 +45,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Plain}
+var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -137,8 +137,11 @@ func Finish(m *scenemodel.Material) Surface {
 	return Cast
 }
 
-// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name.
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name, except for a sky behind a window.
 func Classify(m *scenemodel.Material) Surface {
+	if m.AlphaMode == render3d.AlphaOpaque && !m.Unlit && heavenly(m) {
+		return Sky
+	}
 	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
 		return Plain
 	}

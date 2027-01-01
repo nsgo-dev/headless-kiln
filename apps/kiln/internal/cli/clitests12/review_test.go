@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/review"
 )
 
 // sharpGearCAD is a steel gear without a chamfer or a fillet anywhere.
@@ -178,5 +179,33 @@ func TestViewsShowSteelAndFillTheTile(t *testing.T) {
 		if code, _, _ := clitest1.RunCapture(t, "views", gear, "-views", bad, "-o", filepath.Join(dir, "bad.png"), "-size", "32", "-device", "cpu"); code != clicore.ExitUsage {
 			t.Errorf("-views %q: exit %d, want ExitUsage", bad, code)
 		}
+	}
+}
+
+// TestReviewNamesThePlainSide holds that a wall with bricks on one face only is clean, and that the review names its bare back for a second pass, in the text and as plainest in the JSON.
+func TestReviewNamesThePlainSide(t *testing.T) {
+	dir := t.TempDir()
+	wall := filepath.Join(dir, "wall.cad.yaml")
+	if err := os.WriteFile(wall, []byte(`version: 1
+materials: {plaster: {color: '#b8b0a0', roughness: 0.9}, brick_a: {color: '#8a4a34', roughness: 0.9}, brick_b: {color: '#6a3828', roughness: 0.9}}
+parts:
+  - {name: wall, material: plaster, primitive: box, size: [2, 2, 0.5], pos: [0, 1, 0]}
+  - {name: bricks, material: brick_a, primitive: box, size: [0.36, 0.17, 0.1], pos: [-0.8, 0.1, 0.27], pattern: [{kind: linear, count: 5, step: [0.4, 0, 0], materials: [brick_a, brick_b]}, {kind: linear, count: 10, step: [0, 0.2, 0]}]}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"review", wall, "-o", filepath.Join(dir, "look.png"), "-size", "40", "-device", "cpu"}
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
+	if code != clicore.ExitOK || !strings.Contains(stdout, "plainest") || !strings.Contains(stdout, "- bare-side: ") || !strings.Contains(stdout, "of the back, mostly plaster, is bare") || !strings.Contains(stdout, wall) {
+		t.Errorf("exit %d\n%s%s", code, stdout, stderr)
+	}
+	code, stdout, stderr = clitest1.RunCapture(t, append(args, "-json")...)
+	if code != clicore.ExitOK {
+		t.Fatal(stdout, stderr)
+	}
+	var doc clitexpack.ReviewResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if len(doc.Findings) != 0 || len(doc.Plainest) == 0 || doc.Plainest[0].Code != review.PlainSide || doc.Plainest[0].Fix == "" {
+		t.Errorf("findings %+v, plainest %+v", doc.Findings, doc.Plainest)
 	}
 }

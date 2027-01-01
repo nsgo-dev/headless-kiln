@@ -220,7 +220,7 @@ func init() {
 		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..6"}, formspec.Param{Name: "crease", Default: "true", Doc: "keep sharp"}, formspec.P("smooth", "true")}, Doc: "Catmull-Clark"},
 		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "cells, longest side"}}},
 		{Name: "draft", Params: []formspec.Param{formspec.P("faces", "sides"), {Name: "angle|angleDeg", Required: true, Doc: ">0 narrows up"}, {Name: "neutral", Default: "bottom"}}},
-		{Name: "bend", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
+		{Name: "bend", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}, Doc: "a group as one, foot fixed"},
 		{Name: "twist", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
 		{Name: "taper", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("factor")}},
 		{Name: "shear", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("amount")}},

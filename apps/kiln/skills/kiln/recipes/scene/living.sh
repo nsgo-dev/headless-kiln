@@ -12,6 +12,6 @@ piece lamp floorlamp -style tripod -textured
 piece shelf bookshelf -style study -width 1.1 -height 2 -wood-color '#946842' -fill 0.75 -props 0.8 -prop-colors $oat,$petrol,$rust -seed 2 -textured
 piece rug rug -style kazak -width 2.6 -depth 1.7 -color '#cbbb9a' -border-color $rust -accent-color $petrol
 piece plant houseplant -style monstera -height 1.15 -pot-color $oat
-kiln cad living-shell.cad.yaml -o a/shell.glb
+kiln cad living-shell.cad.yaml -o a/shell.glb && kiln texture -auto a/shell.glb -skip '*_paint' -o a/shell.glb
 kiln cad living-lid.cad.yaml -o a/lid.glb
 kiln cad living-picture.cad.yaml -o a/picture.glb

@@ -1762,6 +1762,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 
 		case "bend":
 			var ang float64
+			whole := wholeOf(items)
 			okA := true
 			if op.Angle.Set {
 				ang, okA = c.eval(op.Angle, vars, opField+".angle", obj)
@@ -1780,6 +1781,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					Dir:      op.Dir,
 					Angle:    ang,
 					Segments: segs,
+					Frame:    whole,
 				})
 				if err != nil {
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use a smaller bend angle or check axis and dir")
@@ -1790,6 +1792,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 
 		case "twist":
 			var ang float64
+			whole := wholeOf(items)
 			okA := true
 			if op.Angle.Set {
 				ang, okA = c.eval(op.Angle, vars, opField+".angle", obj)
@@ -1807,6 +1810,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 					Axis:     op.Axis,
 					Angle:    ang,
 					Segments: segs,
+					Frame:    whole,
 				})
 				if err != nil {
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check twist angle, axis and segments")
@@ -1820,10 +1824,12 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 			if !okF {
 				return false
 			}
+			whole := wholeOf(items)
 			for i := range items {
 				res, err := cadcore.Taper(items[i].Mesh, cadcore.TaperOptions{
 					Axis:   op.Axis,
 					Factor: fac,
+					Frame:  whole,
 				})
 				if err != nil {
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use a positive taper factor")
@@ -1837,11 +1843,13 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 			if !okA {
 				return false
 			}
+			whole := wholeOf(items)
 			for i := range items {
 				res, err := cadcore.Shear(items[i].Mesh, cadcore.ShearOptions{
 					Axis:   op.Axis,
 					Dir:    op.Dir,
 					Amount: amt,
+					Frame:  whole,
 				})
 				if err != nil {
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check shear amount, axis and dir")

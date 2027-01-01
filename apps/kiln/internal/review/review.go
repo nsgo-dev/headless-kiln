@@ -53,7 +53,9 @@ type Report struct {
 	Bounds                     math3d.AABB
 	Triangles, Vertices, Parts int
 	Findings                   []Finding
-	Spots                      []Spot
+	// Plain are the places with the least to look at, no faults, and none for a model measured against a finer one.
+	Plain []Finding
+	Spots []Spot
 }
 
 // Options say what Look compares with and how its fixes name the files.
@@ -150,6 +152,9 @@ func Look(b *scenemodel.Built, o Options) (*Report, error) {
 			spot.Finding = i + 1
 			rep.Spots = append(rep.Spots, spot)
 		}
+	}
+	if o.Source == nil {
+		rep.Plain = plainest(s, sides, o)
 	}
 	rep.Spots = append(rep.Spots, s.busySpots(sides, rep.Spots, wanted-len(rep.Spots))...)
 	return rep, nil

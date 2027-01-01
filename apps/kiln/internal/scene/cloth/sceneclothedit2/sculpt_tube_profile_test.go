@@ -56,7 +56,7 @@ func TestSculptTubeGeneratedErrors(t *testing.T) {
 		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], profile: feather}`, "primitives[1].profile", "unknown profile"},
 		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1, section: diamond}`, "primitives[1].section", "unknown section"},
 		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1, section: lens, edge: 1.5}`, "primitives[1].edge", "between 0 and 1"},
-		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1, edge: 0.5}`, "primitives[1].edge", "no edge"},
+		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1, section: stadium, edge: 0.5}`, "primitives[1].edge", "no edge"},
 		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0], radius: 0.1, segments: 2}`, "primitives[1].segments", "between 3 and 64"},
 		{`{shape: tube, from: [0, 0, 0], to: [0, 1, 0]}`, "primitives[1].radius", "needs a radius"},
 		{`{shape: tube, width: 0.1, points: [{pos: [0, 0, 0], radius: 0.1}, {pos: [0, 1, 0], radius: 0.1}]}`, "primitives[1].width", "from each point"},

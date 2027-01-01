@@ -11,4 +11,4 @@ piece fireplace fireplace -style victorian
 piece window window -style casement -width 1.4
 piece lantern lantern -style hurricane
 piece books book -style stack
-kiln cad shell.cad.yaml -o a/shell.glb
+kiln cad shell.cad.yaml -o a/shell.glb && kiln texture -auto a/shell.glb -skip '*_paint' -o a/shell.glb

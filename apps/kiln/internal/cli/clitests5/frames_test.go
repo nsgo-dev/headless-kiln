@@ -244,7 +244,7 @@ func TestFramesUsageErrors(t *testing.T) {
 		{"range zero", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-range", "0:2"}, "1 <= A <= B"},
 		{"range past end", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-range", "2:4"}, "-range 2:4 ends past the last frame, 3"},
 		{"only syntax", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-only", "1,,2"}, "-only wants comma-separated"},
-		{"only zero", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-only", "0"}, "1-based"},
+		{"only negative", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-only", "-1"}, "numbers from 1"},
 		{"only past end", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-only", "1,4"}, "-only frame 4 is past the last frame, 3"},
 		{"mp4 with gaps", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-only", "1,3", "-mp4"}, "-mp4 needs consecutive frames, got 1,3"},
 		{"bad size", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-size", "0x5"}, "invalid value"},
@@ -374,6 +374,7 @@ func TestParseSelection(t *testing.T) {
 		{"2:2", "", 4, []int{2}},
 		{"1:4", "", 4, []int{1, 2, 3, 4}},
 		{"", "4, 2,2", 4, []int{2, 4}},
+		{"", "0,3", 4, []int{1, 4}},
 	}
 	for _, tt := range tests {
 		s, err := cliassemble3.ParseSelection(tt.span, tt.only)

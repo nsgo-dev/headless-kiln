@@ -14,6 +14,7 @@ type BendOptions struct {
 	Dir      string  // perpendicular bend direction (default: "x" for y/z, "y" for x)
 	Angle    float64 // total bend angle in radians
 	Segments int     // slices along Axis for smooth bending (default 16 when <= 0)
+	Frame    *BBox   // the box of the whole that m is one part of and that bends as one; nil bends m by itself
 }
 
 // TwistOptions configures twisting a PolyMesh around Axis by Angle radians from min to max bound.
@@ -21,12 +22,14 @@ type TwistOptions struct {
 	Axis     string  // "x", "y" (default), or "z"
 	Angle    float64 // total twist angle in radians
 	Segments int     // slices along Axis for smooth twisting (default 16 when <= 0)
+	Frame    *BBox   // as in BendOptions
 }
 
 // TaperOptions configures linearly tapering the cross-section perpendicular to Axis.
 type TaperOptions struct {
 	Axis   string  // "x", "y" (default), or "z"
 	Factor float64 // cross-section scale at max bound (> 0; 0.5 narrows to 50%, 1.5 flares to 150%)
+	Frame  *BBox   // as in BendOptions
 }
 
 // ShearOptions configures shearing coordinates along Dir proportional to position along Axis.
@@ -34,6 +37,7 @@ type ShearOptions struct {
 	Axis   string  // "x", "y" (default), or "z"
 	Dir    string  // perpendicular displacement axis (default: "x" for y/z, "y" for x)
 	Amount float64 // shear slope (delta_dir / delta_axis)
+	Frame  *BBox   // as in BendOptions
 }
 
 // WireframeOptions configures converting edges of a PolyMesh into watertight solid struts.
@@ -81,7 +85,7 @@ func perpAxes(ax int) (int, int) {
 
 // sliceMeshAlongAxis triangulates m and splits all triangles by segments-1 evenly spaced planes
 // perpendicular to ax so non-linear deformations (bend, twist) curve smoothly while staying watertight.
-func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int) *PolyMesh {
+func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int, frame *BBox) *PolyMesh {
 	tri := NewPolyMesh()
 	tri.Verts = slices.Clone(m.Verts)
 	for k, w := range m.SharpEdges {
@@ -96,7 +100,8 @@ func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int) *PolyMesh {
 	if segments <= 1 {
 		return tri
 	}
-	b := tri.Bounds()
+	own := tri.Bounds()
+	b := frameOr(frame, own)
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo
 	if span < 1e-12 {
@@ -107,6 +112,9 @@ func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int) *PolyMesh {
 	cur := tri
 	for s := 1; s < segments; s++ {
 		plane := lo + span*float64(s)/float64(segments)
+		if frame != nil && (plane <= own.Min.Axis(ax) || plane >= own.Max.Axis(ax)) {
+			continue
+		}
 		next := NewPolyMesh()
 		next.Verts = slices.Clone(cur.Verts)
 		edgeSplit := make(map[EdgeKey]int)
@@ -233,14 +241,14 @@ func Bend(m *PolyMesh, opts BendOptions) (*PolyMesh, error) {
 		return nil, fmt.Errorf("bend: segments must be at most 256, got %d", segs)
 	}
 
-	out := sliceMeshAlongAxis(m, ax, segs)
-	b := out.Bounds()
+	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame)
+	b := frameOr(opts.Frame, out.Bounds())
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo
 	if span < 1e-12 {
 		return out, nil
 	}
-	mid := (lo + hi) * 0.5
+	mid := frameFixed(opts.Frame, lo, hi)
 	cDir := (b.Min.Axis(dirAx) + b.Max.Axis(dirAx)) * 0.5
 	R := span / opts.Angle
 
@@ -249,7 +257,8 @@ func Bend(m *PolyMesh, opts BendOptions) (*PolyMesh, error) {
 		a := p.Axis(ax) - mid
 		d := p.Axis(dirAx) - cDir
 		if 1.0-d/R <= 1e-6 {
-			return nil, fmt.Errorf("bend: angle %.4g deg bends tighter than the part's thickness (bend radius %.4g)", opts.Angle*180/math.Pi, math.Abs(R))
+			reach := max(b.Max.Axis(dirAx)-cDir, cDir-b.Min.Axis(dirAx))
+			return nil, fmt.Errorf("bend: %.4g deg over a length of %.3g folds the inner side, which lies %.3g from the middle; at most %.3g deg fit", math.Abs(opts.Angle)*180/math.Pi, span, reach, math.Floor(0.95*span/reach*180/math.Pi))
 		}
 		phi := a / R
 		r := R - d
@@ -289,8 +298,8 @@ func Twist(m *PolyMesh, opts TwistOptions) (*PolyMesh, error) {
 		return nil, fmt.Errorf("twist: segments must be at most 256, got %d", segs)
 	}
 
-	out := sliceMeshAlongAxis(m, ax, segs)
-	b := out.Bounds()
+	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame)
+	b := frameOr(opts.Frame, out.Bounds())
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo
 	if span < 1e-12 {
@@ -300,10 +309,14 @@ func Twist(m *PolyMesh, opts TwistOptions) (*PolyMesh, error) {
 	cu := (b.Min.Axis(u) + b.Max.Axis(u)) * 0.5
 	cv := (b.Min.Axis(v) + b.Max.Axis(v)) * 0.5
 
+	turnFrom := 0.5
+	if opts.Frame != nil {
+		turnFrom = 0
+	}
 	for vi := range out.Verts {
 		p := out.Verts[vi]
 		t := (p.Axis(ax) - lo) / span
-		phi := (t - 0.5) * opts.Angle
+		phi := (t - turnFrom) * opts.Angle
 		c, s := math.Cos(phi), math.Sin(phi)
 		du, dv := p.Axis(u)-cu, p.Axis(v)-cv
 		p.SetAxis(u, cu+du*c-dv*s)
@@ -336,7 +349,7 @@ func Taper(m *PolyMesh, opts TaperOptions) (*PolyMesh, error) {
 	}
 
 	out := m.Clone()
-	b := out.Bounds()
+	b := frameOr(opts.Frame, out.Bounds())
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo
 	if span < 1e-12 {
@@ -387,8 +400,8 @@ func Shear(m *PolyMesh, opts ShearOptions) (*PolyMesh, error) {
 	}
 
 	out := m.Clone()
-	b := out.Bounds()
-	mid := (b.Min.Axis(ax) + b.Max.Axis(ax)) * 0.5
+	b := frameOr(opts.Frame, out.Bounds())
+	mid := frameFixed(opts.Frame, b.Min.Axis(ax), b.Max.Axis(ax))
 	for vi := range out.Verts {
 		p := out.Verts[vi]
 		p.SetAxis(dirAx, p.Axis(dirAx)+opts.Amount*(p.Axis(ax)-mid))
@@ -568,4 +581,22 @@ func buildStrut(pA, pB Vec3, r float64, segs int) *PolyMesh {
 	mesh.MarkSharpLoop(bot, 1.0)
 	mesh.MarkSharpLoop(top, 1.0)
 	return mesh
+}
+
+// A group is bent, twisted, tapered or sheared as one thing: each of its parts moves as the box around the whole does, and the low end of that box stays where it is, as the foot of a crooked house does. A part by itself is deformed about its own middle.
+
+// frameOr is the box a deformation is measured in: that of the whole, or own without one.
+func frameOr(frame *BBox, own BBox) BBox {
+	if frame == nil {
+		return own
+	}
+	return *frame
+}
+
+// frameFixed is the place along an axis from lo to hi that a deformation leaves where it is.
+func frameFixed(frame *BBox, lo, hi float64) float64 {
+	if frame == nil {
+		return (lo + hi) * 0.5
+	}
+	return lo
 }

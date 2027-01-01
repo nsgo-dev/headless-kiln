@@ -46,6 +46,9 @@ func TestMeshformulaCommand(t *testing.T) {
 	if msg != "" || !doc.Changed() || math.Abs(doc.BoundsMax[1]-doc.BoundsMin[1]-2*size) > 1e-3*size {
 		t.Errorf("-f -: %q, bounds %v to %v of a model %v tall", msg, doc.BoundsMin, doc.BoundsMax, size)
 	}
+	if doc, msg = formula(t, "", "let up = 2; y = y*up;\nx = x*up"); msg != "" || len(doc.Formulas) < 2 || math.Abs(doc.BoundsMax[1]-doc.BoundsMin[1]-2*size) > 1e-3*size || math.Abs(doc.BoundsMax[0]-2*was.BoundsMax[0]) > 1e-3*size {
+		t.Errorf("several in one: %q, %+v, bounds %v to %v", msg, doc.Formulas, doc.BoundsMin, doc.BoundsMax)
+	}
 	if doc, msg = formula(t, "", "delete = h > 0.5"); msg != "" || doc.TrianglesOut == 0 || doc.TrianglesOut >= was.TrianglesOut {
 		t.Errorf("delete: %q, %d of %d triangles left", msg, doc.TrianglesOut, was.TrianglesOut)
 	}

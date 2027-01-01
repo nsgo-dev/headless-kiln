@@ -21,25 +21,25 @@ kiln render living.scene.yaml -renderer pathtrace -device auto -spp 200 -bounces
 kiln export living.scene.yaml -hide lid -o living.glb
 ```
 
-Work on drafts, which take seconds, and deliver the path-traced picture: light that bounces off floor and walls is what makes a room look photographed, and a draft beside it looks like a game viewport. It takes about a minute on a GPU; without one, `-size 960x540 -spp 64`, or deliver the draft.
+Work on drafts, which take seconds, and deliver the path-traced picture: light that bounces makes a room look photographed. It takes about a minute on a GPU; without one, `-size 960x540 -spp 64`, or deliver the draft.
 
-For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest. Without its lid the model is a room to look into from outside; with a ceiling on it, all anyone sees is a dark box.
+For another room change the pieces, the shell's `params` and colours and the positions. Without its lid the model is a room to look into from outside; with a ceiling on it, it is a dark box.
 
 - **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or picture: a few lines of CAD each (`kiln skill hard-surface`).
-- **Colours**: two or three that repeat across sofa, pillows, rug, throw, shelf and picture, beside one tone of wood: change them in one place, the palette line of `living.sh`.
+- **Colours**: two or three that repeat across sofa, rug, throw and picture, beside one tone of wood: the palette line of `living.sh`.
 - **Floor** from `kiln gen mesh floor` (oak, walnut, pine, ash): single boards 18 mm thick, so it lies at `y: -0.018` on the shell. `-along z` runs them towards the camera, which shows them best.
 - **Lived in**: a sofa with `-throw right` and pillows in `-pillow-color a,b,c`, a shelf with `-props 0.8` (vases, bowls, a box, a print among the books), a `houseplant` (monstera, rubber, snake, spider) by the window, something on the table.
-- **Rug** from `kiln gen mesh rug` (kazak, kilim, persian, berber, braided), or with a pattern of your own, placed 5 mm above the floor:
+- **Rug** from `kiln gen mesh rug`, or with a pattern of your own, placed 5 mm above the floor:
 
 ```sh
 kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln gen mesh grid -width 2 -depth 1.5 -o a/rug.glb
 kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -color '#ffffff' -roughness 0.95 -o a/rug.glb >/dev/null
 ```
 
-- **Shell**: the boards' top is y = 0 and the room is open at +Z, where the camera stands, and ceiling and ground reach the outer faces of the walls. The lid closes the room behind the camera too, or the sun comes in there. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. Painted walls stay plain.
+- **Shell**: the boards' top is y = 0 and the room is open at +Z, where the camera stands, and ceiling and ground reach the outer faces of the walls. The lid closes the room behind the camera too, or the sun comes in there. Cut the window hole a little smaller than the frame; a round one with a `cylinder`, `axis: z`.
+- **Outside**: a model is turned round, so its outer walls are finished too: brick in both shells, the tool that cuts the room painting the inside. Behind a window stands a pane of an emissive `dusk_sky` (`color` above, `emissive` below), never a grey void.
 - **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
 - **Contacts**: `check` names each piece that floats, is sunk, stands in a wall or cuts into another, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`.
-- **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
 
 ## A clearing in a forest
 

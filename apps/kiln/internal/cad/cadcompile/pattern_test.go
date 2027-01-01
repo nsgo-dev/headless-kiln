@@ -165,6 +165,13 @@ func TestStandBetween(t *testing.T) {
 	if s := build("{primitive: box, from: [0, 0, 0], to: [0, 4, 0], width: 2}").Bounds().Size(); !near(s, cadcore.Vec3{X: 2, Y: 4, Z: 2}) {
 		t.Errorf("a post with a width alone is %v", s)
 	}
+	// A height or a size beside two points only says again how long the part is.
+	if s := build("{primitive: box, size: [1, 9, 3], from: [0, 0, 0], to: [0, 4, 0]}").Bounds().Size(); !near(s, cadcore.Vec3{X: 1, Y: 4, Z: 3}) {
+		t.Errorf("a post with a size is %v", s)
+	}
+	if s := build("{primitive: cylinder, radius: 1, height: 9, from: [0, 0, 0], to: [0, 4, 0]}").Bounds().Size(); !near(s, cadcore.Vec3{X: 2, Y: 4, Z: 2}) {
+		t.Errorf("a post with a height is %v", s)
+	}
 	// The low end stands on from, and an outline that faces front reads upright.
 	if b := build("{primitive: cylinder, radius: 1, height: 2, from: [0, 0, 5], dir: [0, 0, 1]}").Bounds(); math.Abs(b.Min.Z-5) > 1e-9 || math.Abs(b.Max.Z-7) > 1e-9 {
 		t.Errorf("from and dir: %v", b)
@@ -190,8 +197,7 @@ func TestFamilyErrors(t *testing.T) {
 		{"{primitive: cylinder, to: [0, 1, 0]}", "to", "needs from"},
 		{"{primitive: cylinder, from: [0, 1, 0]}", "from", "needs to"},
 		{"{primitive: cylinder, from: [0, 1, 0], to: [0, 1, 0]}", "to", "same point"},
-		{"{primitive: cylinder, height: 2, from: [0, 0, 0], to: [0, 1, 0]}", "height", "already"},
-		{"{primitive: box, size: [1, 1, 1], from: [0, 0, 0], to: [0, 1, 0]}", "size", "width"},
+		{"{primitive: cylinder, height: 2, from: [0, 0, 0], to: [0, 1, 0]}", "height", "changes nothing"},
 		{"{primitive: sphere, from: [0, 0, 0], to: [0, 1, 0]}", "to", "stretches"},
 		{"{primitive: cylinder, axis: x, dir: [0, 1, 0]}", "axis", "no axis"},
 		{"{primitive: box, pattern: {kind: linear, count: 3, skip: [3]}}", "pattern.skip[0]", "no copy"},
