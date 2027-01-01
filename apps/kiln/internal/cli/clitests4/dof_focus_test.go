@@ -252,7 +252,7 @@ func eyeDiff(a, b *image.RGBA, r image.Rectangle) float64 {
 func TestDOFTurntable(t *testing.T) {
 	turntable := func(args ...string) []*image.RGBA {
 		dir := t.TempDir()
-		base := []string{"turntable", dofFocusScene, "-frames", "2", "-sheet=false", "-device", "cpu", "-size", "64x36", "-o", dir}
+		base := []string{"turntable", dofFocusScene, "-fit", "box", "-frames", "2", "-sheet=false", "-device", "cpu", "-size", "64x36", "-o", dir}
 		if code, _, stderr := clitest1.RunCapture(t, append(base, args...)...); code != clicore.ExitOK {
 			t.Fatalf("turntable %v: exit %d\n%s", args, code, stderr)
 		}

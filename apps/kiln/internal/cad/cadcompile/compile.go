@@ -1418,7 +1418,6 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 			Roughness:    md.Roughness,
 			Metallic:     md.Metallic,
 			Scale:        1,
-			Size:         512,
 			Bump:         td.Bump,
 			EdgeWear:     td.EdgeWear,
 			CreviceGrime: td.CreviceGrime,

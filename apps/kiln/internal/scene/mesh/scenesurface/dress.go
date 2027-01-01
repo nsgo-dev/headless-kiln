@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"slices"
 
@@ -46,6 +47,19 @@ type Options struct {
 	As []As
 	// Strength is how strongly the detail shows, 1 as drawn and 0 not at all.
 	Strength float64
+	// Glazes are the settings of glazed materials that differ from what suits them, by name.
+	Glazes map[string]Glazing
+}
+
+// Glazing is how a pot is glazed.
+type Glazing struct {
+	// Clay is the linear colour of the body below the glaze, zero for buff stoneware or, under white, porcelain.
+	Clay [3]float64
+	// Runs multiplies how wide the glaze ran.
+	Runs float64
+	// Strength and Seed stand in for those of Options.
+	Strength float64
+	Seed     int64
 }
 
 // As gives the materials that Material names, a name or glob, the surface Surface.
@@ -110,7 +124,7 @@ type tile struct {
 	strength           float32
 }
 
-// Dress gives every material of b that has no texture yet the maps of its surface (Classify), keeping its colour, metalness and mean roughness, and lays the parts out along their longest side. It returns the materials in the order they first appear; name tells a part's.
+// Dress gives every material of b that has no texture yet the maps of its surface (Classify), keeping its colour, metalness and mean roughness, and lays the parts out along their longest side. Glazed parts get maps of their own on one atlas, since their glaze follows the form of the pot. It returns the materials in the order they first appear; name tells a part's.
 func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scenemodel.Part) string) (*Result, error) {
 	res := &Result{}
 	pick, err := newPicker(b, o, name)
@@ -137,6 +151,16 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	}
 	if o.Wear > 0 {
 		return res, bakeWear(ctx, b, o, surface, name, res)
+	}
+	if slices.Contains(slices.Collect(maps.Values(surface)), Glaze) {
+		if err := bakeWear(ctx, b, o, surface, name, res); err != nil {
+			return nil, err
+		}
+		for p, s := range surface {
+			if s == Glaze {
+				surface[p] = Kept
+			}
+		}
 	}
 	surface = splitPlanks(b, surface, name)
 	e := extent(b)
@@ -260,6 +284,11 @@ func fade(pix []uint8, strength float64) {
 			pix[i] = uint8(min(255, max(0, math.Round(mean[k]+(float64(v)-mean[k])*strength))))
 		}
 	}
+}
+
+// Linear is the linear colour of the sRGB colour c.
+func Linear(c [3]float64) [3]float64 {
+	return [3]float64{toLinear(c[0]), toLinear(c[1]), toLinear(c[2])}
 }
 
 func toLinear(c float64) float64 {

@@ -133,6 +133,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
 | `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
+| `-paper #rrggbb` |  | #rrggbb colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default a light neutral grey, or the backdrop of a -studio-preset that has one) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-passepartout opacity` |  | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
@@ -273,6 +274,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
 | `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
+| `-paper #rrggbb` |  | #rrggbb colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default a light neutral grey, or the backdrop of a -studio-preset that has one) |
 | `-passepartout opacity` |  | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
@@ -438,12 +440,14 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-denoise` |  | denoise the path-traced frames (needs -renderer pathtrace; on by default for a model file under kiln's studio lights) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
 | `-dof-focus id` |  | depth-of-field focus for any camera, including a free one: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
 | `-dof-range metres` |  | depth of field half-width metres either side of the focus over which the blur ramps to its maximum (positive) |
 | `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
-| `-fit box` | `box` | what the framing keeps in view at every angle: box, the corners of the bounding box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller |
+| `-fit model` | `model` | what the framing keeps in view at every angle: model, the model itself, centred in the frame, box, the corners of its bounding box around the middle of the box, or sphere, the bounding sphere, which leaves a tall, flat or long model smaller |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |
 | `-format format` | `png` | output image format: png, png16, hdr or exr |
 | `-fov degrees` | `40` | camera vertical field of view in degrees (10 to 120); the camera moves to keep the framing, so it changes only the perspective |
@@ -454,18 +458,22 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lights mode` | `auto` | mode of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise |
+| `-lights mode` | `auto` | mode of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part, or for a model file path-traced in the studio, which then turns under lamps, softboxes and a camera that stand still, and world otherwise |
 | `-margin M` | `1.15` | camera distance as a multiple M of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops |
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH |
 | `-msaa N` |  | multisample count N, 1 or 4 (0 is 4 for a model file and follows a scene) |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary |
 | `-o dir` |  | output dir (default out/\<scene name>-turntable) |
+| `-paper #rrggbb` |  | #rrggbb colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default a light neutral grey, or the backdrop of a -studio-preset that has one) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
+| `-renderer backend` | `raster` | renderer backend: raster, or pathtrace for soft light, real reflections and glass, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names |
+| `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw |
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
 | `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
 | `-size N\|WxH` | `480x270` | output size N\|WxH |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-studio-floor` | `true` | stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop |

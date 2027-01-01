@@ -88,6 +88,9 @@ A model file under the studio lights is drawn without a background, and `OutputF
 - `renderlookdev.GroundShadow` traces the key light and the room from a grid of floor texels once per pose, on the CPU on every device; `ApplyStudioFloor` looks the shadow up for each pixel.
 - `GroundShadow.Occlude` darkens the rasterizer's creases by rays from each visible pixel. The path tracer skips it, as it traces the room itself: `rendercore.TraceStudio` hands it the softbox room, of which the environment holds only the baked light, and takes what the room adds behind the model out again. On the GPU, whose path tracer has no environment sampling to aim at the softboxes, it takes `StudioGPUSamples` a pixel instead. `scenecore7.StandOnPaper` makes the paper the lower half of that room for both, so metal reflects it and light bounces off it.
 - `OutputFlags.SetStage` finds the floor's height and the outline a clip's camera frames over all the poses of the run before the first frame, so neither moves from frame to frame.
+- `-paper` replaces the sheet's colour in `NewStudioFloor`, before the paper joins the room, so the picture and the light agree. It is an error where no floor is drawn.
+- A path-traced `kiln turntable` of a model file turns the model (`scenecore2.TurnModel`) and not the camera, since the softbox room does not turn: the highlights and the paper stand still. The engine builds its scene, BVH and textures afresh in each `lightbake.RenderCamera`, so a frame costs that much more than its samples.
+- `mediacore.WriteDitheredGIF` picks between two palette colours per pixel by a blue-noise threshold fixed to the screen, in integers, so a pixel that does not change keeps its colour and every architecture writes the same bytes. `mediacore.WriteGIF`, for pixel art, takes the nearest colour.
 
 ## Concurrency and performance model
 

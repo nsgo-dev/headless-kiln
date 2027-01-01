@@ -9,7 +9,7 @@ import (
 
 // solidWords name what is one stuff all through where Classify takes it for paint, and rustless the metals that do not rust.
 var (
-	solidWords = words("plastic rubber ceramic porcelain vinyl tire tyre tread resin fiberglass hull")
+	solidWords = words("plastic rubber vinyl tire tyre tread resin fiberglass hull")
 	rustless   = words("brass bronze copper gold golden silver chrome chromed aluminum aluminium titanium tin pewter nickel zinc lead stainless galvanized gunmetal")
 )
 
@@ -38,6 +38,8 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 			return scenelook.Plastic, false
 		}
 		return scenelook.PaintedMetal, !has(rustless)
+	case Glaze:
+		return scenelook.Plastic, false
 	case Stone:
 		return scenelook.Stone, false
 	case Leather:

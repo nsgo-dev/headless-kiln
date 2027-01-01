@@ -16,6 +16,8 @@ type ProfileVert struct {
 	// Fillet rounds this corner with a tangent arc of that radius.
 	Fillet     float64
 	FilletSegs int
+	// Curved marks a point that a smooth stretch reaches from the one before it.
+	Curved     bool
 	Span       Span
 	FilletSpan Span
 }
@@ -130,6 +132,9 @@ func ExpandProfile(verts []ProfileVert, closed bool) ([]Vec2, error) {
 		}
 		if v.Arc != nil || at(i+1).Arc != nil {
 			return nil, &ProfileError{Span: v.FilletSpan, Msg: "a fillet rounds a corner between two straight edges, and this point ends or starts an arc", Fix: "give the arc's radius to meet the edge tangentially instead, or fillet a corner between straight edges"}
+		}
+		if v.Curved || at(i+1).Curved {
+			return nil, &ProfileError{Span: v.FilletSpan, Msg: "a fillet rounds a corner between two straight edges, and this point ends or starts a smooth stretch", Fix: "give the smooth stretch another point where it should turn, or fillet a corner between straight edges"}
 		}
 		u1, u2 := at(i-1).P.Sub(v.P), at(i+1).P.Sub(v.P)
 		l1, l2 := u1.Len(), u2.Len()

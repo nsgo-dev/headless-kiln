@@ -50,6 +50,8 @@ type OutputFlags struct {
 	// seedModel is whether -seed also seeds the sculpt or assembly input (kiln render), so the raster renderer takes it too.
 	SeedModel            bool `json:"-" yaml:"-" xml:"-"`
 	studioFloor          bool
+	paperStr             string
+	paper                *color.RGBA
 	stage                stage
 	Transparent          bool
 	Format               string `json:"-" yaml:"-" xml:"-"`
@@ -286,6 +288,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.BoolVar(&o.Studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop")
 	fs.StringVar(&o.studioPreset, "studio-preset", "", "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio)")
 	fs.BoolVar(&o.studioFloor, "studio-floor", true, StudioFloorHelp)
+	fs.StringVar(&o.paperStr, "paper", "", PaperHelp)
 	fs.Float64Var(&o.studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees` (needs -studio or -studio-preset)")
 	fs.StringVar(&o.hdriPath, "hdri", "", "override the scene sky and IBL with an equirectangular .hdr or .exr `file`")
 	fs.Float64Var(&o.hdriRotate, "hdri-rotate", 0, "rotate the -hdri sky and IBL around world Y in `degrees` (needs -hdri)")
@@ -314,6 +317,94 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	o.glareIn.define(fs)
 	o.dofIn.Define(fs)
 	return o
+}
+
+// validateRenderer checks -renderer and the path tracer's flags; set names the flags that were given.
+func (o *OutputFlags) validateRenderer(set map[string]bool, c *clicore.Common) error {
+	switch o.Renderer {
+	case RendererRaster:
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance", "caustics", "transmissive-shadows", "subsurface-walk", "subsurface-anisotropy"} {
+			if set[name] && (name != "seed" || !o.SeedModel) {
+				return clicore.Usagef("-%s needs -renderer pathtrace", name)
+			}
+		}
+	case RendererPathtrace:
+		if o.Transparent && o.Format != rendercore.FormatPNG {
+			return clicore.Usagef("transparent path tracing requires -format png")
+		}
+		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "bg-color", "bg-image", "panorama", "probes", "depth-range"} {
+			if set[name] {
+				if name == "depth-range" && strings.TrimSpace(o.passesStr) != "" {
+					continue
+				}
+				return clicore.Usagef("-%s does not apply to -renderer pathtrace", name)
+			}
+		}
+		if o.Format == rendercore.FormatPNG16 {
+			return clicore.Usagef("-format png16 does not apply to -renderer pathtrace (use png, hdr or exr)")
+		}
+		if err := ValidateAdaptive(o.Adaptive); err != nil {
+			return err
+		}
+		if o.Spp < 1 || o.Spp > lightbake.MaxCameraSamples {
+			return clicore.Usagef("-spp must be between 1 and %d, got %d", lightbake.MaxCameraSamples, o.Spp)
+		}
+		if o.Bounces < 0 || o.Bounces > lightbake.MaxCameraBounces {
+			return clicore.Usagef("-bounces must be between 0 and %d, got %d", lightbake.MaxCameraBounces, o.Bounces)
+		}
+		if o.Seed == 0 {
+			return clicore.Usagef("-seed must be positive")
+		}
+		if set["clamp-radiance"] && (math.IsNaN(o.ClampRadiance) || math.IsInf(o.ClampRadiance, 0) || o.ClampRadiance < 0) {
+			return clicore.Usagef("-clamp-radiance must be finite and non-negative, got %v", o.ClampRadiance)
+		}
+		if o.Caustics && !set["transmissive-shadows"] {
+			o.TransmissiveShadows = true
+		}
+		if set["subsurface-anisotropy"] && !o.SubsurfaceWalk {
+			return clicore.Usagef("-subsurface-anisotropy needs -subsurface-walk")
+		}
+		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
+			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
+		}
+		o.denoiseSet, o.SppSet = set["denoise"], set["spp"]
+		if set["denoise-albedo"] && !o.denoise {
+			return clicore.Usagef("-denoise-albedo needs -denoise")
+		}
+		if set["denoise-filter"] && !o.denoise {
+			return clicore.Usagef("-denoise-filter needs -denoise")
+		}
+		if _, err := renderlookdev.ParseDenoiseFilter(o.denoiseFilter); err != nil {
+			return clicore.Usagef("-%v", err)
+		}
+		if c.Size.W > lightbake.MaxCameraImageSize || c.Size.H > lightbake.MaxCameraImageSize {
+			return clicore.Usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.Size.String())
+		}
+	default:
+		return clicore.Usagef("-renderer must be %q or %q, got %q", RendererRaster, RendererPathtrace, o.Renderer)
+	}
+	return nil
+}
+
+// validatePaper reads -paper, which needs a studio floor to colour.
+func (o *OutputFlags) validatePaper(set map[string]bool) error {
+	if !set["paper"] {
+		return nil
+	}
+	for _, name := range []string{"transparent", "bg-color", "bg-image", "panorama", "stereo", "onion-skin", "holdout"} {
+		if set[name] {
+			return clicore.Usagef("-paper colours the studio floor, which -%s leaves out", name)
+		}
+	}
+	if !o.studioFloor {
+		return clicore.Usagef("-paper colours the studio floor, which -studio-floor=false leaves out")
+	}
+	col, err := ParseNamedHexColor("-paper", o.paperStr)
+	if err != nil {
+		return err
+	}
+	o.paper = &col
+	return nil
 }
 
 func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
@@ -383,67 +474,8 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 			return clicore.Usagef("-motion-blur cannot be used with -fast")
 		}
 	}
-	switch o.Renderer {
-	case RendererRaster:
-		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance", "caustics", "transmissive-shadows", "subsurface-walk", "subsurface-anisotropy"} {
-			if set[name] && (name != "seed" || !o.SeedModel) {
-				return clicore.Usagef("-%s needs -renderer pathtrace", name)
-			}
-		}
-	case RendererPathtrace:
-		if o.Transparent && o.Format != rendercore.FormatPNG {
-			return clicore.Usagef("transparent path tracing requires -format png")
-		}
-		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "bg-color", "bg-image", "panorama", "probes", "depth-range"} {
-			if set[name] {
-				if name == "depth-range" && strings.TrimSpace(o.passesStr) != "" {
-					continue
-				}
-				return clicore.Usagef("-%s does not apply to -renderer pathtrace", name)
-			}
-		}
-		if o.Format == rendercore.FormatPNG16 {
-			return clicore.Usagef("-format png16 does not apply to -renderer pathtrace (use png, hdr or exr)")
-		}
-		if err := ValidateAdaptive(o.Adaptive); err != nil {
-			return err
-		}
-		if o.Spp < 1 || o.Spp > lightbake.MaxCameraSamples {
-			return clicore.Usagef("-spp must be between 1 and %d, got %d", lightbake.MaxCameraSamples, o.Spp)
-		}
-		if o.Bounces < 0 || o.Bounces > lightbake.MaxCameraBounces {
-			return clicore.Usagef("-bounces must be between 0 and %d, got %d", lightbake.MaxCameraBounces, o.Bounces)
-		}
-		if o.Seed == 0 {
-			return clicore.Usagef("-seed must be positive")
-		}
-		if set["clamp-radiance"] && (math.IsNaN(o.ClampRadiance) || math.IsInf(o.ClampRadiance, 0) || o.ClampRadiance < 0) {
-			return clicore.Usagef("-clamp-radiance must be finite and non-negative, got %v", o.ClampRadiance)
-		}
-		if o.Caustics && !set["transmissive-shadows"] {
-			o.TransmissiveShadows = true
-		}
-		if set["subsurface-anisotropy"] && !o.SubsurfaceWalk {
-			return clicore.Usagef("-subsurface-anisotropy needs -subsurface-walk")
-		}
-		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
-			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
-		}
-		o.denoiseSet, o.SppSet = set["denoise"], set["spp"]
-		if set["denoise-albedo"] && !o.denoise {
-			return clicore.Usagef("-denoise-albedo needs -denoise")
-		}
-		if set["denoise-filter"] && !o.denoise {
-			return clicore.Usagef("-denoise-filter needs -denoise")
-		}
-		if _, err := renderlookdev.ParseDenoiseFilter(o.denoiseFilter); err != nil {
-			return clicore.Usagef("-%v", err)
-		}
-		if c.Size.W > lightbake.MaxCameraImageSize || c.Size.H > lightbake.MaxCameraImageSize {
-			return clicore.Usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.Size.String())
-		}
-	default:
-		return clicore.Usagef("-renderer must be %q or %q, got %q", RendererRaster, RendererPathtrace, o.Renderer)
+	if err := o.validateRenderer(set, c); err != nil {
+		return err
 	}
 	o.Probes = strings.ToLower(strings.TrimSpace(o.Probes))
 	if o.Probes != "auto" && o.Probes != "off" {
@@ -894,6 +926,9 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 		if math.IsNaN(o.Convergence) || math.IsInf(o.Convergence, 0) || o.Convergence < 0 {
 			return clicore.Usagef("-convergence must be non-negative, got %v", o.Convergence)
 		}
+	}
+	if err := o.validatePaper(set); err != nil {
+		return err
 	}
 	if strings.TrimSpace(o.bgColorStr) != "" {
 		if o.Transparent {
@@ -2518,9 +2553,13 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			traces := 1
 			if room := scenecore7.StudioRoom(sc.Built); room != nil {
 				if ptOpts.Hardware != nil {
-					gap, err := rendercore.StudioDeviceGap(sc.Built, ptCam, ptOpts)
-					if err != nil {
-						return nil, nil, nil, renderlookdev.Stats{}, err
+					gap := ""
+					if !o.stage.traced {
+						// The first frame of a run says whether the GPU can draw the scene.
+						if gap, err = rendercore.StudioDeviceGap(sc.Built, ptCam, ptOpts); err != nil {
+							return nil, nil, nil, renderlookdev.Stats{}, err
+						}
+						o.stage.traced = gap == ""
 					}
 					if gap != "" {
 						c.PathFallback(gap)
@@ -2530,6 +2569,13 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					}
 				}
 				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room)
+				if err == nil && ptOpts.Hardware != nil && ci.FallbackReason != "" {
+					// Something came into view that the first frame did not have: the CPU draws this frame its own way too.
+					c.PathFallback(ci.FallbackReason)
+					o.stage.traced = false
+					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths, ptOpts.Samples = nil, false, false, o.Spp
+					ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room)
+				}
 			} else if o.drawsBare() {
 				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts)
 				traces = 2

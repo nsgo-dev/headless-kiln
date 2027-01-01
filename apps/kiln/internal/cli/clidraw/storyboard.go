@@ -204,7 +204,7 @@ func defineStoryboard(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			if err := os.MkdirAll(filepath.Dir(animatic), 0o755); err != nil {
 				return err
 			}
-			if err := mediacore.WriteGIFDelays(animatic, panels, mediastoryboard.Delays(shots, clip.FPS), clip.Loop, climesh.ClearRGBA()); err != nil {
+			if err := mediacore.WriteDitheredGIF(animatic, panels, mediastoryboard.Delays(shots, clip.FPS), clip.Loop, climesh.ClearRGBA()); err != nil {
 				return err
 			}
 			doc.Animatic = animatic

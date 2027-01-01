@@ -58,6 +58,8 @@ type facet struct {
 	uv     [3][2]float64
 	u, v   vec
 	tint   [3]vec
+	// pot is the glazed thing it belongs to, or nil.
+	pot *pot
 }
 
 // baked is one part of the bake with its share of the facets.
@@ -137,7 +139,7 @@ func newSkin(p *scenemodel.Part, name string, s Surface) (*skin, error) {
 	return k, nil
 }
 
-// bakeWear draws the parts of b that surface names a surface for on one atlas, with the wear their shape and o.Wear call for, and gives them its maps. The parts keep their materials' names and get UVs of their own; the maps already hold their colours.
+// bakeWear draws the parts of b that surface names a surface for on one atlas, with the wear their shape and o.Wear call for, and gives them its maps. Without wear it draws only the glazed parts. The parts keep their materials' names and get UVs of their own; the maps already hold their colours.
 func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*scenemodel.Part]Surface, name func(*scenemodel.Part) string, res *Result) error {
 	e := extent(b)
 	if e <= 0 {
@@ -163,7 +165,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 			q := &baked{d: d, p: p, first: len(tris), place: at.World, perVtx: at.PerVtx}
 			world := q.triangles()
 			s := surface[p]
-			if s == Plain || s == Kept {
+			if s == Plain || s == Kept || o.Wear <= 0 && s != Glaze {
 				if p.Material.AlphaMode == render3d.AlphaOpaque && p.Material.Transmission == 0 {
 					others = append(others, world...)
 				}
@@ -185,13 +187,24 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 	reach := wearReach(e)
 	uv, size, err := unwrapWorn(tris, o.Size, reach)
 	if err != nil {
+		if small, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
+			what := "-wear"
+			if o.Wear <= 0 {
+				what = "glaze"
+			}
+			return fmt.Errorf("%s: the model's %d UV charts do not fit an atlas of %d texels a side; give a larger -size, or do its parts one after another with -only", what, small.Charts, small.Size)
+		}
 		return err
 	}
 	if err := spread(ctx, b, parts, uv); err != nil {
 		return err
 	}
 	texel := texelSize(tris, uv, size)
-	res.Size, res.Texel = size, texel
+	res.Size = size
+	if o.Wear > 0 {
+		res.Texel = texel
+	}
+	pots := findPots(tris, facets, o, texel)
 	form := newShape(append(slices.Clone(tris), others...), reach, leastTexels*texel)
 	tiles := map[Surface]*tileMips{}
 	for i := range facets {
@@ -211,7 +224,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 			f.skin.bodies[f.tile] = scenelook.NewWorn(body, o.Wear, reach, rusts, o.Seed)
 		}
 	}
-	w := &wornAtlas{size: size, texel: texel, tris: tris, facets: facets, tiles: tiles, form: form}
+	w := &wornAtlas{worn: o.Wear > 0, pots: pots, size: size, texel: texel, tris: tris, facets: facets, tiles: tiles, form: form}
 	maps, err := w.draw(ctx, parts)
 	if err != nil {
 		return err
@@ -312,6 +325,10 @@ func (q *baked) facets(world [][3]vec, o Options, e float64, part uint64, res *R
 			}
 			continue
 		}
+		if q.skin.surface == Glaze {
+			// The pot draws it (findPots).
+			continue
+		}
 		f.tile = q.skin.surface
 		if f.tile == Wood && f.shell.broad() {
 			f.tile = planks
@@ -370,9 +387,6 @@ func unwrapWorn(tris [][3]vec, size int, reach float64) ([]math3d.Vec2, int, err
 	}
 	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, dense, true)
 	if err != nil {
-		if small, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
-			return nil, 0, fmt.Errorf("-wear: the model's %d UV charts do not fit an atlas of %d texels a side; give a larger -size, or wear its parts one after another with -only", small.Charts, small.Size)
-		}
 		return nil, 0, err
 	}
 	if r.PerCorner {
@@ -437,6 +451,8 @@ func texelSize(tris [][3]vec, uv []math3d.Vec2, size int) float64 {
 
 // wornAtlas is the bake of one atlas.
 type wornAtlas struct {
+	worn   bool
+	pots   *bends
 	size   int
 	texel  float64
 	tris   [][3]vec
@@ -571,6 +587,9 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 		}
 		uv[0] += bw[i] * f.uv[i][0]
 		uv[1] += bw[i] * f.uv[i][1]
+	}
+	if f.pot != nil {
+		return w.glazedAt(t, p, n, tint)
 	}
 	base := scenelook.RGB{k.base[0] * tint[0], k.base[1] * tint[1], k.base[2] * tint[2]}
 	rough, metal, open := k.rough, k.metal, 1.0

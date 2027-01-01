@@ -204,7 +204,9 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		for _, af := range clip.Anims {
 			m.AnimFiles = append(m.AnimFiles, mediacore.InputFile{File: af.File, SHA256: mediacore.SHA256(af.Data)})
 		}
-		o.SetStage(in.Sc, clip, climesh.DepthFitTimes(clip), isModel)
+		if err := o.SetStage(in.Sc, clip, climesh.DepthFitTimes(clip), isModel); err != nil {
+			return err
+		}
 		o.FitDepthRange(in.Sc, clip, c, climesh.DepthFitTimes(clip), false)
 		outW, outH := o.OutputSize(c)
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
@@ -459,7 +461,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			m.ContactSheet = ContactName
 		}
 		if f.gif {
-			if err := mediacore.WriteGIF(filepath.Join(f.out, GifName), imgs, clip.FPS, clip.Loop, climesh.ClearRGBA()); err != nil {
+			if err := mediacore.WriteDitheredGIF(filepath.Join(f.out, GifName), imgs, mediacore.GIFDelays(len(imgs), clip.FPS), clip.Loop, climesh.ClearRGBA()); err != nil {
 				return err
 			}
 			m.GIF = GifName

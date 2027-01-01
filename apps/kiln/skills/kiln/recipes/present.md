@@ -9,9 +9,9 @@ kiln render item.glb -orbit 30,15 -size 800x700 -o try.png
 kiln render item.glb -orbit 30,15 -size 800x700 -renderer pathtrace -look high-contrast -json -o shot.png
 ```
 
-A model file needs no scene and no light: it stands on seamless light grey paper under softboxes with one soft shadow, framed to fill the picture. Find the angle with `try.png`. The path-traced picture is denoised and takes a second or two on a GPU with ray queries; leave `-spp` and `-denoise` out. `-look high-contrast` makes the paper whiter and blacks and colours deeper; leave it out where dark parts lose their shape. With `"device": "cpu"` in the JSON the picture takes 20 to 60 seconds: make it once, or deliver the plain render, which has the same paper and shadow. `-transparent` cuts the model out, `-shadow-catcher -transparent` with its shadow.
+A model file needs no scene and no light: it stands on seamless light grey paper under softboxes with one soft shadow, framed to fill the picture. Find the angle with `try.png`. The path-traced picture is denoised and takes a second or two on a GPU with ray queries; leave `-spp` and `-denoise` out. `-look high-contrast` makes the paper whiter and blacks and colours deeper; leave it out where dark parts lose their shape. With `"device": "cpu"` in the JSON the picture takes 20 to 60 seconds: make it once, or deliver the plain render, which has the same paper and shadow. `-paper '#d8cdbd'` gives the paper a colour. `-transparent` cuts the model out, `-shadow-catcher -transparent` with its shadow.
 
-**Paper of another colour, other lights, several things in one picture** need a scene: `present/shot.scene.yaml` (three softboxes and a camera) and `present/backdrop.cad.yaml` (a bowl-shaped backdrop whose colour is `paper`).
+**Other lights or several things in one picture** need a scene: `present/shot.scene.yaml` (three softboxes and a camera) and `present/backdrop.cad.yaml` (a bowl-shaped backdrop whose colour is `paper`).
 
 ```sh
 for f in shot.scene.yaml backdrop.cad.yaml; do kiln skill present/$f > $f; done
@@ -30,10 +30,22 @@ kiln animpose hero-rig.glb -clip walk -t 0.4 -mode rest -strip-anims -o pose.glb
 ## Turntable
 
 ```sh
-kiln turntable hero.glb -frames 36 -fps 18 -size 480x480 -gif -mp4 -o turn 2>/dev/null
+kiln turntable item.glb -renderer pathtrace -paper '#d8cdbd' -frames 48 -fps 16 -elevation 13 -size 600x600 -gif -mp4 -o turn 2>/dev/null
 ```
 
-It writes `anim.gif`, `anim.mp4`, the frames and `contact.png`; look at `contact.png` only. `-transparent` gives cut-out frames, `-elevation 15` looks down.
+The model turns on paper under softboxes that stand still, like a photographed one: real reflections, soft contact shadow, denoised, as large as a whole turn allows. It takes about two minutes on a GPU with ray queries. Check one frame first with `kiln render item.glb -orbit 0,13 -renderer pathtrace -paper '#d8cdbd'`; without such a GPU leave `-renderer pathtrace` out. Pick a muted paper that parts from the model: warm for blue and grey things, cool for wood and brass.
+
+It writes `anim.gif`, `anim.mp4`, the frames and `contact.png`; look at `contact.png` only. `-elevation 30` looks down on it, `-transparent` (without `-gif` and `-mp4`) gives cut-out frames.
+
+**The surfaces make the photograph.** Flat colours look like plastic under any light, so texture the model first. The whole way for a glazed vase on an oak table, from a file to copy from:
+
+```sh
+kiln skill present/vase.cad.yaml > vase.cad.yaml
+kiln cad vase.cad.yaml -o plain.glb && kiln texture -auto plain.glb -o vase.glb
+kiln turntable vase.glb -renderer pathtrace -paper '#d8cdbd' -frames 48 -fps 16 -elevation 13 -size 600x600 -gif -o turn 2>/dev/null
+```
+
+`texture -auto` goes by the names of the materials: `blue_glaze` or `porcelain` runs, thins to a pale lip and stops above a foot of bare clay, `oak_wood` gets grain. `-as name=glaze` says it for another name. Round things are a `revolve` whose profile is `{smooth: [[x, y], ...]}` through 8 to 20 points, not many short straight pieces.
 
 ## Icon
 

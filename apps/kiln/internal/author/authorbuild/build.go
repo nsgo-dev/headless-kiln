@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneoffice"
@@ -308,12 +309,12 @@ func LoadCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[strin
 	return sc, ds, err
 }
 
-// unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way.
+// unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way, and its glazed parts their glaze.
 func UnwrapCAD(sc *sceneclothedit1.Scene) error {
 	if _, err := scenemeshops.UnwrapCADUVs(sc.Built); err != nil {
 		return fmt.Errorf("unwrap UVs: %w", err)
 	}
-	return nil
+	return GlazeCAD(sc.Built, 0)
 }
 
 // BakeCADAO bakes per-part raytraced geometric crevice ambient occlusion onto an unwrapped CAD scene,
@@ -329,6 +330,9 @@ func BakeCADAO(ctx context.Context, sc *sceneclothedit1.Scene, opts sceneproject
 // When maxSize > 0, synthesized map dimensions are capped to maxSize (e.g. for Draft builds).
 func SynthesizeCADTexture(maxSize int) cadcompile.TextureSynthesizer {
 	return func(ctx context.Context, name string, base scenemodel.Material, spec cadcompile.TextureSpec) (scenemodel.Material, error) {
+		if spec.Preset == string(scenesurface.Glaze) {
+			return markGlaze(name, base, spec)
+		}
 		preset, err := sceneproctex.ParseProcTexPreset(spec.Preset)
 		if err != nil {
 			return base, err

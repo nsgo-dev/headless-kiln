@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -235,6 +236,11 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			sceneexportstep.TransformSurfaces(surfaces, rep.Transform)
 			if err := scenemeshops.EnsureNormalTangents(sc.Built); err != nil {
 				return err
+			}
+			if unwrapUV {
+				if err := authorbuild.GlazeCAD(sc.Built, 0); err != nil {
+					return err
+				}
 			}
 		}
 
