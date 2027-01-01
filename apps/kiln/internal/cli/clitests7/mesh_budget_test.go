@@ -2,6 +2,7 @@ package clitests7
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -167,12 +168,16 @@ func TestMeshFreeSeamsReachesBudget(t *testing.T) {
 	// Eight spheres side by side, each its own chart of the texture: cuts that end inside it hold plain decimation. At a dozen triangles a sphere's corners stand a third of its radius out, so the spheres are far enough apart for a corner to name its own.
 	const apart = 4
 	var b strings.Builder
+	b.WriteString("mtllib charts.mtl\nusemtl charts\n")
 	base := 0
 	for k := range 8 {
 		base += objCutSphere(&b, base, [3]float64{float64(k) * apart, 1, 0}, 1, 12, 16, float64(k)/8+0.01, float64(k+1)/8-0.01)
 	}
 	in := filepath.Join(dir, "charts.obj")
 	clitest2.WriteFile(t, in, b.String())
+	// Only a texture makes plain decimation keep the charts.
+	clitest2.WriteFile(t, filepath.Join(dir, "charts.mtl"), "newmtl charts\nmap_Kd charts.png\n")
+	clitest2.WriteFile(t, filepath.Join(dir, "charts.png"), string(clitest1.GenPNG(t, color.RGBA{R: 200, G: 50, B: 50, A: 255})))
 	plain := runMeshJSON(t, in, "-target-tris", "100", "-o", filepath.Join(dir, "plain.glb"))
 	out := filepath.Join(dir, "free.glb")
 	free := runMeshJSON(t, in, "-target-tris", "100", "-free-seams", "-o", out)
@@ -468,7 +473,8 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 	}
 	b.WriteString("usemtl smooth\n")
 	objSphere(&b, base, [3]float64{0, 4, 0}, 1, 24, 32, true, 0, 1)
-	clitest2.WriteFile(t, filepath.Join(dir, "parts.mtl"), "newmtl charts\nKd 0.8 0.2 0.2\nnewmtl smooth\nKd 0.2 0.2 0.8\n")
+	clitest2.WriteFile(t, filepath.Join(dir, "parts.mtl"), "newmtl charts\nKd 0.8 0.2 0.2\nmap_Kd parts.png\nnewmtl smooth\nKd 0.2 0.2 0.8\nmap_Kd parts.png\n")
+	clitest2.WriteFile(t, filepath.Join(dir, "parts.png"), string(clitest1.GenPNG(t, color.RGBA{R: 255, G: 255, B: 255, A: 255})))
 	in := filepath.Join(dir, "parts.obj")
 	clitest2.WriteFile(t, in, b.String())
 
