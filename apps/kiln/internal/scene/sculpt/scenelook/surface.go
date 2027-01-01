@@ -22,6 +22,8 @@ type Kind struct {
 	Vary float64
 	// Grain is set when the pattern runs along the primitive, as bark and horn do, rather than through the sculpt's space.
 	Grain bool
+	// Sheen is the strength of the pale bloom the surface has at grazing angles, in the root of its own colour, when its material sets no sheen.
+	Sheen float64
 	// size is the pattern's length scale in metres for a sculpt whose longest side is span and whose parts of this material are about part thick.
 	size func(span, part float64) float64
 	// draw evaluates the pattern.
@@ -88,6 +90,8 @@ type Look struct {
 	Clay RGB
 	// calm is how the pattern is drawn on a light colour.
 	calm calm
+	// drift is the length scale in metres of the patches of powder, a share of the sculpt.
+	drift float64
 	// grain is the width in metres of the streaks of a coat that is a process.
 	grain float64
 }
@@ -108,8 +112,9 @@ var kinds = []Kind{
 	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: girth(0.21), draw: drawBark},
 	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: girth(0.16), draw: drawWood},
 	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
-	{Name: "leather", Doc: "grained leather, worn on the edges", Color: "#6b4329", Roughness: 0.58, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
+	{Name: "leather", Doc: "grained leather, creased where it bends", Color: "#6b4329", Roughness: 0.5, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
 	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth},
+	{Name: "velvet", Doc: "velvet, felt or baize: an even nap in soft strokes", Color: "#7a1f2b", Roughness: 0.95, AODarken: 0.35, Vary: 0.1, Sheen: 0.35, size: woven(260, 45), draw: drawVelvet},
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
@@ -156,7 +161,7 @@ func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
 // Fit sets the pattern's length scale for a sculpt whose longest side is span, whose parts of this material are about part thick, times the material's own multiplier.
 func (l *Look) Fit(span, part float64) {
 	l.Scale = max(l.Kind.size(span, part)*l.Times, span*1e-4)
-	l.grain = span * processGrain
+	l.grain, l.drift = span*processGrain, span/20
 	for i := range l.Coats {
 		if c := &l.Coats[i]; c.kind.process != nil && c.Reach == 0 {
 			c.Reach = ProcessReach(span)

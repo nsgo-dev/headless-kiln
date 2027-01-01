@@ -203,3 +203,77 @@ func TestCoatsKeepRelief(t *testing.T) {
 		}
 	}
 }
+
+// TestKeptThingsLookClean checks that what people keep well reads as one clean material at the distance of a whole model, where a pixel covers a three-hundredth of it: no blots, cracks or streaks, even where a little dust lies. Weathered surfaces keep their contrast.
+func TestKeptThingsLookClean(t *testing.T) {
+	stray := func(l *Look, base RGB, rough float64) float64 {
+		var ys []float64
+		mean := 0.0
+		for i := range 150 * 150 {
+			in := Point{P: [3]float64{float64(i%150) / 300, 0.31, float64(i/150) / 300}, Up: 0.7, Open: 1, Side: [3]float64{0, 1, 0}, Along: 0.6, Low: -1, Base: base, Rough: rough, Metal: l.Kind.Metallic, Texel: 1.0 / 300}
+			y := l.eval(&in, false).Color.luma()
+			ys, mean = append(ys, y), mean+y/(150*150)
+		}
+		v := 0.0
+		for _, y := range ys {
+			v += (y - mean) * (y - mean) / float64(len(ys))
+		}
+		return math.Sqrt(v) / mean
+	}
+	dust := Coat{Name: "dust", Amount: 0.45}
+	for _, c := range []struct {
+		name   string
+		coats  []Coat
+		base   RGB
+		rough  float64
+		lo, hi float64
+	}{
+		{"leather", nil, RGB{0.19, 0.07, 0.02}, 0.5, 0.005, 0.08},
+		{"leather", nil, RGB{0.87, 0.86, 0.81}, 0.5, 0, 0.03},
+		{"leather", []Coat{dust}, RGB{0.87, 0.86, 0.81}, 0.5, 0, 0.12},
+		{"velvet", nil, RGB{0.19, 0.01, 0.02}, 0.95, 0.01, 0.1},
+		{"cloth", nil, RGB{0.19, 0.17, 0.13}, 0.9, 0, 0.1},
+		{"wood", nil, RGB{0.32, 0.14, 0.05}, 0.3, 0.02, 0.17},
+		{"bark", nil, RGB{0.15, 0.1, 0.06}, 0.9, 0.3, 1},
+		{"stone", nil, RGB{0.25, 0.25, 0.22}, 0.9, 0.12, 1},
+	} {
+		if got := stray(lookOf(c.name, c.coats...), c.base, c.rough); got < c.lo || got > c.hi {
+			t.Errorf("%s of %.2f and roughness %.2f with %d coats strays by %.3f of its brightness, want %.3f to %.3f", c.name, c.base, c.rough, len(c.coats), got, c.lo, c.hi)
+		}
+	}
+}
+
+// TestWearFollowsEdges checks what use leaves along an edge: a soft, even, slightly paler line on wood and leather that is handled, bare splinters once it is old, and chips on paint from the start.
+func TestWearFollowsEdges(t *testing.T) {
+	along := func(b Body, amount float64) (pale, stray float64) {
+		w := NewWorn(b, amount, 0.004, false, 3)
+		base := RGB{0.11, 0.022, 0.008}
+		var ys []float64
+		for i := range 600 {
+			s, _ := w.At(&Point{P: [3]float64{0.1, 0.2, float64(i) * 0.0005}, Side: [3]float64{0, 1, 0}, Base: base, Rough: 0.3, Texel: 0.0005}, Use{Edge: 0.95})
+			ys = append(ys, s.Color.luma()/base.luma())
+			pale += ys[i] / 600
+		}
+		for _, y := range ys {
+			stray += (y - pale) * (y - pale) / 600
+		}
+		return pale, math.Sqrt(stray)
+	}
+	for _, c := range []struct {
+		body             Body
+		amount           float64
+		paleLo, paleHi   float64
+		strayLo, strayHi float64
+	}{
+		{PolishedWood, 0.2, 1.02, 1.6, 0, 0.12},
+		{PolishedWood, 0.4, 1.05, 1.7, 0, 0.12},
+		{Leather, 0.2, 1.02, 1.6, 0, 0.12},
+		{Velvet, 0.3, 1, 1.3, 0, 0.1},
+		{Wood, 1, 1.5, 9, 0.3, 9},
+		{PaintedWood, 0.5, 2, 99, 0.5, 99},
+	} {
+		if pale, stray := along(c.body, c.amount); pale < c.paleLo || pale > c.paleHi || stray < c.strayLo || stray > c.strayHi {
+			t.Errorf("body %d worn by %.1f: the edge has %.2f times the brightness of the face and strays by %.2f, want %.2f to %.2f and %.2f to %.2f", c.body, c.amount, pale, stray, c.paleLo, c.paleHi, c.strayLo, c.strayHi)
+		}
+	}
+}

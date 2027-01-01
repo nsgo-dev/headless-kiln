@@ -1,0 +1,13 @@
+version: 1
+name: polished-wood
+size: 512
+color: '#ffffff'
+roughness: 0.8
+metallic: 1
+bump: 0.08
+occlusion: 0
+layers:
+  - {name: warp, pattern: fbm, period: [5, 2], octaves: 2}
+  - {name: figure, pattern: fbm, period: [7, 2], octaves: 2, warp: warp, warpAmount: 2, levels: [0.25, 0.75], color: ['#dccfc6', '#ffffff'], blend: multiply, opacity: 0.45}
+  - {name: grain, pattern: fbm, period: [64, 2], octaves: 2, warp: warp, warpAmount: 2.5, levels: [0.3, 0.7], height: 0.3, color: ['#b39c8e', '#ffffff'], blend: multiply, opacity: 0.42, roughness: [0.84, 0.77]}
+  - {name: fibre, pattern: fbm, period: [160, 6], octaves: 2, warp: warp, warpAmount: 2.5, levels: [0.3, 0.7], height: 0.15, color: ['#bfaea2', '#ffffff'], blend: multiply, opacity: 0.3}

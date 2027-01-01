@@ -26,12 +26,16 @@ const (
 	Brick   Surface = "brick"
 	Masonry Surface = "masonry"
 	// Bark grows up a trunk and along a branch.
-	Bark    Surface = "bark"
-	Cloth   Surface = "cloth"
+	Bark  Surface = "bark"
+	Cloth Surface = "cloth"
+	// Velvet has a nap in place of a weave, felt and baize too: even, in broad soft strokes, and pale where the eye grazes it.
+	Velvet  Surface = "velvet"
 	Leather Surface = "leather"
 	Rope    Surface = "rope"
 	Foliage Surface = "foliage"
 	Paint   Surface = "paint"
+	// PolishedWood is the wood of furniture, instruments and cases, sanded fine under oil or lacquer: a close, quiet grain in one piece, without boards, cracks or sawn ends.
+	PolishedWood Surface = "polished-wood"
 	// PaintedWood is wood under a coat of paint, through which the grain only just shows.
 	PaintedWood Surface = "painted-wood"
 	// Glaze is the coloured glass on pottery, which Dress draws over the whole pot: it ran down, drew back from the rim and leaves the foot bare.
@@ -45,7 +49,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Sky, Plain}
+var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -56,7 +60,8 @@ var surfaceWords = map[Surface]string{
 	Brick:   "brick bricks brickwork firebrick",
 	Masonry: "masonry ashlar stonework cobble cobblestone cobblestones flagstone flagstones",
 	Bark:    "bark stump branch branches",
-	Cloth:   "cloth fabric velvet canvas linen silk wool cotton denim felt burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
+	Cloth:   "cloth fabric canvas linen silk wool cotton denim burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
+	Velvet:  "velvet velour velveteen felt baize nap plush",
 	Leather: "leather hide rawhide suede strap straps saddle holster",
 	Rope:    "rope ropes twine cord cordage rigging hemp straw thatch",
 	Foliage: "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
@@ -137,7 +142,7 @@ func Finish(m *scenemodel.Material) Surface {
 	return Cast
 }
 
-// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name, except for a sky behind a window.
+// Classify tells the surface of m by the last word of its name that names one ("cast_iron" is metal, "wood_stain_red" wood, "painted_steel" paint, "glazed_clay" glaze) and, without one, by its parameters: metallic is metal, a rough one with a sheen velvet, a rough brown wood, a rough grey stone, a rough green foliage and any other opaque colour paint. A transparent, emissive or unlit material is plain whatever its name, except for a sky behind a window.
 func Classify(m *scenemodel.Material) Surface {
 	if m.AlphaMode == render3d.AlphaOpaque && !m.Unlit && heavenly(m) {
 		return Sky
@@ -157,6 +162,9 @@ func Classify(m *scenemodel.Material) Surface {
 		}
 		if coated && s == Wood {
 			return PaintedWood
+		}
+		if s == Wood && finished(m, words) {
+			return PolishedWood
 		}
 		if coated && s == Metal {
 			return Paint
@@ -178,6 +186,8 @@ func Classify(m *scenemodel.Material) Surface {
 	switch {
 	case m.Metallic >= 0.5:
 		return Metal
+	case m.Roughness >= 0.6 && max(m.Sheen.Color[0], m.Sheen.Color[1], m.Sheen.Color[2]) > 0:
+		return Velvet
 	case m.Roughness >= 0.6 && brown(m):
 		return Wood
 	case m.Roughness >= 0.75 && grey(m):
@@ -186,6 +196,21 @@ func Classify(m *scenemodel.Material) Surface {
 		return Foliage
 	}
 	return Paint
+}
+
+// finishWords in the name of a wood say that it is sanded and lacquered.
+var finishWords = words("polished varnished lacquered veneer veneered")
+
+// timberWords in the name of a wood say that it is rough timber, whatever its gloss.
+var timberWords = words("timber log logs trunk beam beams plank planks board boards endgrain heartwood sapwood driftwood wicker crate barrel stave staves piling cut")
+
+// lacquerTo is the roughness up to which a wood is sanded and sealed, as on furniture. Sawn timber is rougher.
+const lacquerTo = 0.6
+
+// finished reports whether the wood m, whose name has the given words, is polished: by its name, its clearcoat or its gloss.
+func finished(m *scenemodel.Material, name []string) bool {
+	has := func(of map[string]bool) bool { return slices.ContainsFunc(name, func(w string) bool { return of[w] }) }
+	return m.Clearcoat > 0 || has(finishWords) || m.Roughness <= lacquerTo && !has(timberWords)
 }
 
 // splitCamel puts a space before each capital that follows a small letter.
