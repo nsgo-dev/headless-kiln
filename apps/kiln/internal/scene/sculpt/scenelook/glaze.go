@@ -28,26 +28,25 @@ func drawGlaze(s *Sample, in *Point, q [3]float64, l *Look) {
 	broad := l.fbm(in, down, 3.2, 2, 402) * wall
 	thin := l.fbm(in, down, 11, 3, 404) * wall
 	pool := l.fbm(in, q, 1.1, 3, 408)
-	// A run is a narrow ridge between broad quiet stretches, so its two sides are not alike.
-	run := broad + 0.8*thin*step(-0.35, 0.45, broad)
 	edge := step(0.12, 0.85, in.Curv)
+	// A run is a narrow ridge between broad quiet stretches, so its two sides are not alike. It starts below the rim: where the glaze drew back it is too thin to run, and breaks in one even line.
+	run := (broad + 0.8*thin*step(-0.35, 0.45, broad)) * (1 - 0.8*edge)
 	crease := step(0.1, 0.8, max(-in.Curv, 1.3*(1-in.Open)-0.5))
 	thick := 1.08 + 0.34*run + 0.12*pool + 0.42*(0.45-high) - 0.60*edge + 0.40*crease
 
 	bare, bead := 0.0, 0.0
 	if foot := min(footShare*(in.Top-in.Foot), mostFoot); foot > 0 {
-		// The line wavers, and the runs reach further down.
-		line := foot * max(0.25, 1+0.55*noise(scaled(q, 1.3), l.Seed+412)-0.9*max(0, run))
-		w := max(0.12*foot, 0.6*in.Texel)
+		// A wiped line wavers slowly, and only the broad runs creep below it: the thin ones would fray it by a texel or two.
+		line := foot * max(0.4, 1+0.4*noise(scaled(q, 0.8), l.Seed+412)-0.4*max(0, broad))
+		w := max(0.15*foot, in.Texel)
 		bare = step(line+w, line-w, rise)
 		bead = step(line+2.2*foot, line+0.3*foot, rise) * (1 - bare)
 		thick += 0.40 * bead
 	}
 	thick = max(0.06, thick)
 
-	// It lies as smooth as glass: relief any steeper breaks its reflections up into sparks.
-	ripple := 0.0015 * (broad + 0.6*pool)
-	s.Height += l.Scale * ((1-bare)*(0.008+ripple+0.005*bead) + bare*0.004*l.fbm(in, q, 14, 3, 420))
+	// It lies as smooth as glass. Even ripples half a degree steep, the least a normal map of 8 bits can hold, would fray the straight edges of what it reflects and break its highlights up into sparks.
+	s.Height += l.Scale * ((1-bare)*(0.008+0.005*bead) + bare*0.004*l.fbm(in, q, 14, 3, 420))
 	s.Shade = 0.25 * crease
 	if s.heightOnly {
 		return

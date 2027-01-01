@@ -1,6 +1,9 @@
 package scenelook
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // TestGlazeFollowsThePot checks what makes a glaze: it is paler on an edge than on the wall, darker low down and in a crease than high up, stops above a foot of rough clay, and covers all of a thing whose height nobody gave.
 func TestGlazeFollowsThePot(t *testing.T) {
@@ -39,5 +42,40 @@ func TestGlazeFollowsThePot(t *testing.T) {
 	}
 	if all, rough := mean(0, func(in *Point) { in.Foot, in.Top = 0, 0 }); rough > 0.25 || all > 2*wall {
 		t.Errorf("without a height the glaze has brightness %.3f and roughness %.2f at the bottom", all, rough)
+	}
+}
+
+// TestGlazeIsClean checks what shows at full size: the wall is as smooth as glass, the lip where the glaze broke is one even tone, and the line above the foot does not fray.
+func TestGlazeIsClean(t *testing.T) {
+	l := lookOf("glaze")
+	at := func(x, y, curv float64) Point {
+		return Point{P: [3]float64{x, y, 0.4}, Side: [3]float64{0, 0, 1}, Open: 1, Along: -1, Low: -1, Foot: 0, Top: 1, Curv: curv, Base: RGB{0.02, 0.09, 0.42}, Rough: 0.14, Texel: 1.0 / 1024}
+	}
+	pale, deep := 0.0, math.Inf(1)
+	line := 0.0
+	for i := range 1024 {
+		x := float64(i) / 1024
+		in := at(x, 0.5, 0)
+		if _, slope := l.At(&in); slope != [3]float64{} {
+			t.Fatalf("the wall ripples by %v at %.3f", slope, x)
+		}
+		in = at(x, 0.97, 1)
+		s, _ := l.At(&in)
+		pale, deep = max(pale, s.Color.luma()), min(deep, s.Color.luma())
+		// The height at which the clay ends, in this column of texels.
+		top := 0.0
+		for y := 0.0; y < 0.03; y += 1.0 / 4096 {
+			in = at(x, y, 0)
+			if s, _ := l.At(&in); s.Rough > 0.5 {
+				top = y
+			}
+		}
+		if i > 0 && math.Abs(top-line) > 1.5/1024 {
+			t.Errorf("the line above the foot jumps from %.4f to %.4f at %.3f, more than a texel", line, top, x)
+		}
+		line = top
+	}
+	if pale > 1.6*deep {
+		t.Errorf("the lip has brightness %.3f to %.3f, want one even tone", deep, pale)
 	}
 }

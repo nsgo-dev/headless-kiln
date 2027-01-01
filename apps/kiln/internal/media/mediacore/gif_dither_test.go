@@ -114,3 +114,16 @@ func TestDitheredGIFKeepsExactColours(t *testing.T) {
 		}
 	}
 }
+
+// TestDitherLeavesNoSpecks checks that a colour between two close palette colours is mixed from them, and one between two that lie far apart is not, for a few bright pixels among dark ones read as specks.
+func TestDitherLeavesNoSpecks(t *testing.T) {
+	d := newDitherer(color.Palette{color.RGBA{40, 44, 90, 255}, color.RGBA{56, 62, 110, 255}, color.RGBA{230, 235, 250, 255}})
+	if m := d.mix(48, 53, 100); m.a != 0 || m.b != 1 || m.part < ditherArea/3 || m.part > ditherArea*2/3 {
+		t.Errorf("the middle of two close colours is mixed as %+v, want half of each", m)
+	}
+	for _, c := range [][3]int{{80, 88, 135}, {100, 105, 145}, {200, 205, 228}} {
+		if m := d.mix(c[0], c[1], c[2]); m.part > 0 && m.b == 2 {
+			t.Errorf("%v is %d of %d parts of the far brighter colour", c, m.part, ditherArea)
+		}
+	}
+}
