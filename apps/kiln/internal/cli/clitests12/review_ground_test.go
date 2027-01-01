@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,8 +13,44 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
+
+// TestReviewFindsSculptNames shows a primitive and a group of a sculpt by the names its file gives them, also of the .glb built of it, and lists them for a name that is not there.
+func TestReviewFindsSculptNames(t *testing.T) {
+	dir := t.TempDir()
+	src, glb := filepath.Join(dir, "jar.sculpt.yaml"), filepath.Join(dir, "jar.glb")
+	clitest2.WriteFile(t, src, `version: 1
+name: jar
+resolution: 48
+mirror: x
+groups:
+  - {name: handles, k: 0.01}
+primitives:
+  - {name: belly, shape: sphere, pos: [0, 0.2, 0], radius: 0.2}
+  - {name: grip, group: handles, shape: sphere, pos: [0.25, 0.25, 0], radius: 0.04}
+  - {name: crest, shape: sphere, pos: [0, 0.42, 0], radius: 0.05, mirror: false}
+`)
+	sheet := filepath.Join(dir, "look.png")
+	for _, file := range [][]string{{src, "-glb", glb}, {glb}} {
+		code, doc := reviewJSON(t, append(slices.Clip(file), "-o", sheet, "-at", "crest", "-at", "handles", "-at", "grip")...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%s: exit %d %+v", file[0], code, doc.Diagnostics)
+		}
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeReviewAtUnknown {
+				t.Errorf("%s: %s", file[0], d.Message)
+			}
+		}
+	}
+	code, doc := reviewJSON(t, src, "-o", sheet, "-at", "spout")
+	if code != clicore.ExitOK || !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
+		return d.Code == diag.CodeReviewAtUnknown && strings.Contains(d.Message, "belly, handles, grip, crest")
+	}) {
+		t.Errorf("a name that is not there: exit %d %+v", code, doc.Diagnostics)
+	}
+}
 
 // TestReviewStandsAModel reviews a finished model with -ground: the sheet and -glb show it on y = 0, the file stays as it was, and one that stands there already is not moved.
 func TestReviewStandsAModel(t *testing.T) {

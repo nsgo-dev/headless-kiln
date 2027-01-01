@@ -292,7 +292,7 @@ func (l reviewAts) moments(path, name string, in *climesh.RenderInputs, c *clico
 			label += " " + strings.ToUpper(a.label)
 		}
 		cl.clip.Reset()
-		_, _, unknown := reviewAts{a}.places(name, modelParts(b), bonesOf(b), math3d.AABB{})
+		_, _, unknown := reviewAts{a}.places(name, modelParts(b), bonesOf(b), nil, math3d.AABB{})
 		if ds = append(ds, unknown...); len(unknown) > 0 {
 			continue
 		}
@@ -302,7 +302,7 @@ func (l reviewAts) moments(path, name string, in *climesh.RenderInputs, c *clico
 			if err != nil {
 				return nil, err
 			}
-			places, _, _ := reviewAts{a}.places(name, modelParts(b), bonesOf(b), bounds)
+			places, _, _ := reviewAts{a}.places(name, modelParts(b), bonesOf(b), nil, bounds)
 			p := places[0]
 			if p.From.Len() == 0 {
 				p.From = math3d.Vec3{X: 0.75, Y: 0.2, Z: 0.63}

@@ -1,6 +1,7 @@
 package cadcompile
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -89,6 +90,17 @@ func TestOpenRevolveProfileMakesRing(t *testing.T) {
 			t.Errorf("%s has genus %d, want %d", name, g, c.genus)
 		}
 	}
+}
+
+// TestPartialRevolveOfRing revolves a wall, whose outline does not touch the axis, part of the way round: a slice of the ring and not of a solid down to the axis, whether the outline repeats its first point or leaves that to the builder.
+func TestPartialRevolveOfRing(t *testing.T) {
+	const wall = "[9, 0], [5, 4], [1, 6], [1, 5.8], [5, 3.8], [8.8, 0]"
+	slice := func(profile, angle string) float64 {
+		return solid(t, "{primitive: revolve, segments: 64, "+angle+"profile: ["+profile+"]}").Volume
+	}
+	want := slice(wall+", [9, 0]", "") / 16
+	within(t, "a closed outline's slice", slice(wall+", [9, 0]", "angleDeg: 22.5, "), want, 0.01)
+	within(t, "an open outline's slice", slice(wall, "angleDeg: 22.5, "), want, 0.01)
 }
 
 // TestProfileShapesPlaceHolesAndRevolve cuts shape holes at their centres and revolves an off-axis circle into a torus.
@@ -247,5 +259,44 @@ func TestClearanceGrowsTools(t *testing.T) {
 	within(t, "removed volume", plain.Volume-cut.Volume, n*apothem*apothem*math.Tan(math.Pi/n), 1e-9)
 	if _, ds := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - {primitive: box, ops: [{op: bevel, width: 0.1, clearance: 0.1}]}\n")); !diag.HasErrors(ds) {
 		t.Errorf("clearance on bevel parses without error")
+	}
+}
+
+// TestAnchors reads a file that names a value once with & and takes it again with * and <<, like the same file written out, and refuses anchors that hold themselves or multiply past what a file may hold.
+func TestAnchors(t *testing.T) {
+	volumes := func(src string) []float64 {
+		t.Helper()
+		var out []float64
+		for _, p := range mustCompile(t, src).Parts {
+			out = append(out, p.Mesh.CheckTopology().Volume)
+		}
+		return out
+	}
+	named := volumes(`version: 1
+parts:
+  - &ring {name: a, primitive: revolve, profile: &wall [[2, 0], [3, 0], [3, 1], [2, 1]], ops: &bored [{op: subtract, part: {primitive: cylinder, radius: 0.1, height: 9, move: [2.5, 0, 0]}}]}
+  - {name: b, primitive: revolve, segments: 48, profile: *wall, ops: *bored}
+  - {<<: *ring, name: c, segments: 16}
+`)
+	written := volumes(`version: 1
+parts:
+  - {name: a, primitive: revolve, profile: [[2, 0], [3, 0], [3, 1], [2, 1]], ops: [{op: subtract, part: {primitive: cylinder, radius: 0.1, height: 9, move: [2.5, 0, 0]}}]}
+  - {name: b, primitive: revolve, segments: 48, profile: [[2, 0], [3, 0], [3, 1], [2, 1]], ops: [{op: subtract, part: {primitive: cylinder, radius: 0.1, height: 9, move: [2.5, 0, 0]}}]}
+  - {name: c, primitive: revolve, segments: 16, profile: [[2, 0], [3, 0], [3, 1], [2, 1]], ops: [{op: subtract, part: {primitive: cylinder, radius: 0.1, height: 9, move: [2.5, 0, 0]}}]}
+`)
+	if !slices.Equal(named, written) {
+		t.Errorf("with anchors the parts hold %v, written out %v", named, written)
+	}
+	bomb := "version: 1\nparams:\n  a0: &a0 [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]\n"
+	for i := range 9 {
+		bomb += fmt.Sprintf("  a%d: &a%d [%s]\n", i+1, i+1, strings.TrimSuffix(strings.Repeat(fmt.Sprintf("*a%d, ", i), 10), ", "))
+	}
+	for name, src := range map[string]string{
+		"a bomb":               bomb + "parts: [{primitive: box}]\n",
+		"an anchor in its own": "version: 1\nparts: &p [{parts: *p}]\n",
+	} {
+		if _, ds := cadcore.Parse("t.cad.yaml", []byte(src)); !diag.HasErrors(ds) {
+			t.Errorf("%s was read", name)
+		}
 	}
 }

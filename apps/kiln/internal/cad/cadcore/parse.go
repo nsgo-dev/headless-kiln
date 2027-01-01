@@ -218,8 +218,10 @@ type EdgesDecl struct {
 	Set, Off bool
 	// Share is the bevel's width as a share of the part's size and Width the width itself, at most one of them set.
 	Share, Width Expr
-	Segments     Expr
-	Span         Span
+	// Bare is whether Share is the whole entry, as in edges: 0.02.
+	Bare     bool
+	Segments Expr
+	Span     Span
 }
 
 // PartDecl is one solid primitive, template instantiation, or nested group.
@@ -500,6 +502,86 @@ func UnitScale(units string) (float64, bool) {
 	}
 }
 
+// maxAliased is how many values the anchors of one file may stand for, all their repeats counted.
+const maxAliased = 1 << 18
+
+// inlineAliases puts what each *name below root stands for in its place, and the keys a mapping takes over with <<: into the mapping. It returns the alias that holds itself or passes maxAliased, nil when there is none.
+func inlineAliases(root *yaml.Node) *yaml.Node {
+	var bad *yaml.Node
+	count := 0
+	open := map[*yaml.Node]bool{}
+	var inline func(n, by *yaml.Node)
+	inline = func(n, by *yaml.Node) {
+		if by != nil {
+			if count++; count > maxAliased || open[n] {
+				bad = by
+			}
+		}
+		if bad != nil {
+			return
+		}
+		open[n] = true
+		defer delete(open, n)
+		for i, c := range n.Content {
+			from := by
+			if c.Kind == yaml.AliasNode {
+				from, c = c, c.Alias
+				n.Content[i] = c
+			}
+			if inline(c, from); bad != nil {
+				return
+			}
+		}
+		if n.Kind == yaml.MappingNode {
+			mergeKeys(n)
+		}
+	}
+	inline(root, nil)
+	return bad
+}
+
+// mergeKeys replaces the << keys of a mapping by the keys of the mappings they name that it does not set itself, the first of several winning.
+func mergeKeys(n *yaml.Node) {
+	has := map[string]bool{}
+	merges := false
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if merge := n.Content[i].Value == "<<" && n.Content[i].ShortTag() == "!!merge"; merge {
+			merges = true
+		} else {
+			has[n.Content[i].Value] = true
+		}
+	}
+	if !merges {
+		return
+	}
+	var out []*yaml.Node
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+		if k.Value != "<<" || k.ShortTag() != "!!merge" {
+			out = append(out, k, v)
+			continue
+		}
+		from := []*yaml.Node{v}
+		if v.Kind == yaml.SequenceNode {
+			from = v.Content
+		}
+		for _, m := range from {
+			if m.Kind != yaml.MappingNode {
+				// Left where it is, it is reported as the unknown key it then is.
+				out = append(out, k, v)
+				break
+			}
+			for j := 0; j+1 < len(m.Content); j += 2 {
+				if name := m.Content[j].Value; !has[name] {
+					has[name] = true
+					out = append(out, m.Content[j], m.Content[j+1])
+				}
+			}
+		}
+	}
+	n.Content = out
+}
+
 // Parse strictly decodes a *.cad.yaml file and returns line-accurate diagnostics on any schema or syntax error.
 func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 	var root yaml.Node
@@ -516,6 +598,18 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			Column:   1,
 			Message:  "empty CAD document",
 			Fix:      "declare version: 1 and at least one part under parts:",
+		}}
+	}
+	if at := inlineAliases(&root); at != nil {
+		return nil, []diag.Diagnostic{{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     file,
+			Line:     at.Line,
+			Column:   at.Column,
+			Message:  fmt.Sprintf("the anchors of this file repeat more than it can hold, %d values, at *%s", maxAliased, at.Value),
+			Fix:      "name the repeated part a template, under templates:, and use it with use:",
 		}}
 	}
 	top := root.Content[0]
@@ -2777,7 +2871,7 @@ func (p *yamlParser) parseEdges(n *yaml.Node, field string) EdgesDecl {
 			on, _ := p.parseBool(n, field)
 			e.Off = !on
 		} else {
-			e.Share = p.parseExpr(n, field)
+			e.Share, e.Bare = p.parseExpr(n, field), true
 		}
 		return e
 	}

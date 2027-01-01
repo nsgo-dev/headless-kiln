@@ -127,6 +127,28 @@ func TestPartsListCLI(t *testing.T) {
 }
 
 // TestMergeKeepPartsCLI runs kiln merge -keep-parts, which took over kiln parts merge.
+// TestPartsTakesModelAlone checks that kiln parts lists the parts of a model it is given without a subcommand, and filters it when told what to keep.
+func TestPartsTakesModelAlone(t *testing.T) {
+	dir := t.TempDir()
+	model := writePartsFixtureGLB(t, dir, "a.glb")
+	run := func(args ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"parts"}, args...), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("parts %v: exit %d: %s", args, code, stderr.String())
+		}
+		return stdout.String()
+	}
+	if a, b := run(model, "-json"), run("list", model, "-json"); a != b {
+		t.Errorf("a model alone gives\n%s\nand with list\n%s", a, b)
+	}
+	out := filepath.Join(dir, "head.glb")
+	run(model, "-keep", "Head", "-o", out)
+	if said := run(out); !strings.Contains(said, "Head") || strings.Contains(said, "Loose_Props") {
+		t.Errorf("after -keep Head:\n%s", said)
+	}
+}
+
 func TestMergeKeepPartsCLI(t *testing.T) {
 	dir := t.TempDir()
 	a := writePartsFixtureGLB(t, dir, "part_a.glb")
