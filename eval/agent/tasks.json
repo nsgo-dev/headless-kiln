@@ -802,6 +802,244 @@
         ]
       },
       "rubric": "A cute, round white rabbit standing on two feet: long ears with one drooping, red eyes, a jade-green waistcoat with gold trim, a pestle held in its paws and a stone mortar before or beside it, with fur that looks soft. Skinned, with a looping idle and a pounding clip in which the pestle moves with the paws and goes down into the mortar. Penalise missing features, a pestle that leaves the paws or misses the mortar by far, and plain untextured surfaces."
+    },
+    {
+      "id": "41-sextant-case",
+      "category": "original",
+      "held_out": [
+        "sextant"
+      ],
+      "prompt": "I need a showpiece for an explorer's study: an antique brass sextant resting in its open mahogany case. The sextant has a graduated arc, a moving index arm with a clamp, a small telescope, two mirrors, a set of coloured shade glasses and a wooden handle. The case is lined with green velvet, has brass corners, hinges and a latch, and its lid stands open. About 30 cm wide in all. Save it as sextant.glb.",
+      "outputs": [
+        "sextant.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "sextant.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "sextant.glb"
+        },
+        {
+          "type": "stat",
+          "path": "sextant.glb",
+          "field": "max_extent",
+          "min": 0.22,
+          "max": 0.55
+        }
+      ],
+      "review": {
+        "models": [
+          "sextant.glb"
+        ]
+      },
+      "rubric": "Reads at once as a sextant in a case, with every named part: a graduated arc with marks, an index arm pivoting from the top with a clamp at the arc, a telescope, two mirrors, coloured transparent shades, a wooden handle; a mahogany case lined with green velvet, with brass corners, hinges and latch, its lid open. Aged brass, polished wood, velvet and glass can be told apart. Penalise missing parts, parts that float or run through the case, and a crude stack of primitives."
+    },
+    {
+      "id": "42-scarecrow-guard",
+      "category": "character",
+      "held_out": [
+        "scarecrow"
+      ],
+      "prompt": "Make a stylized scarecrow who guards a pumpkin field in our farming game, about 1.7 m tall: a burlap sack head with stitched mouth and button eyes, a floppy pointed hat with a patch, a ragged plaid shirt, a rope belt, patched trousers, and straw sticking out at neck, cuffs and ankles. Give him a skeleton and three animations: a looping idle, a looping wobbly walk and a shooing gesture that waves birds away with both arms. Save it as scarecrow.glb.",
+      "outputs": [
+        "scarecrow.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "scarecrow.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "scarecrow.glb"
+        },
+        {
+          "type": "stat",
+          "path": "scarecrow.glb",
+          "field": "skins",
+          "min": 1
+        },
+        {
+          "type": "stat",
+          "path": "scarecrow.glb",
+          "field": "animations",
+          "min": 3
+        },
+        {
+          "type": "stat",
+          "path": "scarecrow.glb",
+          "field": "height",
+          "min": 1.4,
+          "max": 2.2
+        }
+      ],
+      "review": {
+        "models": [
+          "scarecrow.glb"
+        ]
+      },
+      "rubric": "An appealing, cohesive scarecrow with every named feature: burlap head with stitched mouth and button eyes, floppy pointed hat with a patch, ragged plaid shirt, rope belt, patched trousers, straw at neck, cuffs and ankles. Skinned, with an idle, a walk and a shooing gesture in which both arms sweep. Penalise missing features, parts that stay behind or tear when it moves, and a gesture that cannot be told from the idle."
+    },
+    {
+      "id": "43-crystal-goat",
+      "category": "original",
+      "held_out": [
+        "goat"
+      ],
+      "prompt": "Design a mythical mount for a mountain region in our fantasy game: a big shaggy mountain goat, about 2 m at the shoulder, whose curled horns are made of blue crystal that glows faintly from within. It has a long thick coat and a beard, cloven hooves, a worn leather saddle with a rolled blanket behind it, and small brass bells on its bridle. It stands alert on a rocky outcrop. Keep it under 120,000 triangles and save it as goat.glb.",
+      "outputs": [
+        "goat.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "goat.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "goat.glb"
+        },
+        {
+          "type": "stat",
+          "path": "goat.glb",
+          "field": "triangles",
+          "min": 3000,
+          "max": 120000
+        },
+        {
+          "type": "stat",
+          "path": "goat.glb",
+          "field": "height",
+          "min": 2,
+          "max": 5
+        }
+      ],
+      "review": {
+        "models": [
+          "goat.glb"
+        ]
+      },
+      "rubric": "A believable, majestic goat with right anatomy and every named feature: two curled horns of blue, faintly glowing crystal, a long shaggy coat and a beard, cloven hooves, a leather saddle with a rolled blanket, a bridle with small brass bells, a rocky outcrop under its hooves. 5 needs sculpted form and materials a game could ship; penalise missing features, a stiff or wrong anatomy, hooves that float, and plain untextured primitives."
+    },
+    {
+      "id": "44-noodle-stall",
+      "category": "scene",
+      "held_out": [
+        "noodle"
+      ],
+      "prompt": "Build a small night-time noodle stall on a wet city street: a wooden cart with a cloth awning and red paper lanterns, a steaming pot on a stove, stacked bowls, bottles and a chopstick holder on the counter, three stools in front, a hand-painted sign and puddles on the paving that reflect the lanterns. Export the scene as stall.glb and render an atmospheric picture of it, lit by the lanterns, as stall.png.",
+      "outputs": [
+        "stall.glb",
+        "stall.png"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "stall.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "stall.glb"
+        },
+        {
+          "type": "image",
+          "path": "stall.png",
+          "min_side": 200
+        }
+      ],
+      "review": {
+        "models": [
+          "stall.glb"
+        ],
+        "images": [
+          "stall.png"
+        ]
+      },
+      "rubric": "Every named item is present at a plausible size and sensibly placed without floating or intersecting: cart with cloth awning, red lanterns, pot on a stove, bowls, bottles, chopstick holder, three stools, sign, paving with puddles. The picture is a night scene clearly lit by the warm lanterns, with reflections in the puddles and steam at the pot, yet shows the items. Penalise missing items, a flat or nearly black picture, and noise."
+    },
+    {
+      "id": "45-carousel-music-box",
+      "category": "original",
+      "held_out": [
+        "carousel",
+        "music box"
+      ],
+      "prompt": "I need a collectible for a toy shop level: a wind-up music box with a tiny carousel on top, about 25 cm tall. A round, enamelled base in cream and rose with gold trim and a crank on its side, a striped canopy with a pennant, a mirrored centre column, and four little horses in different colours on twisted brass poles. Add one looping animation in which the carousel turns, the horses go up and down in turn and the crank rotates. Save it as musicbox.glb.",
+      "outputs": [
+        "musicbox.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "musicbox.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "musicbox.glb"
+        },
+        {
+          "type": "stat",
+          "path": "musicbox.glb",
+          "field": "animations",
+          "min": 1
+        },
+        {
+          "type": "stat",
+          "path": "musicbox.glb",
+          "field": "height",
+          "min": 0.18,
+          "max": 0.36
+        }
+      ],
+      "review": {
+        "models": [
+          "musicbox.glb"
+        ]
+      },
+      "rubric": "A charming, finely made music box with every named part: round enamelled base in cream and rose with gold trim, a crank on the side, a striped canopy with a pennant, a mirrored column, four horses in different colours on twisted brass poles. In the clip the platform turns with the horses, which rise and sink out of step, and the crank rotates about its own axis, and it loops. Penalise missing parts, horses that cannot be told as horses, parts that leave their places, and a crude stack of primitives."
+    },
+    {
+      "id": "46-otter-fisher-zh",
+      "category": "original",
+      "held_out": [
+        "otter",
+        "水獭"
+      ],
+      "prompt": "帮我做一个休闲钓鱼游戏的主角：一只圆脸的棕色水獭渔夫，双脚站立，高约 90 厘米。头戴旧草帽，穿深蓝色棉布短褂，腰间挂一个竹编鱼篓，手里握着一根竹钓竿，背后有一条粗粗的长尾巴。肚皮和脸颊是奶油色，毛看起来湿润顺滑，表情憨厚。要带骨骼，并有循环的待机动画和甩竿动画，甩竿时双手不能离开钓竿。保存成 otter.glb。",
+      "outputs": [
+        "otter.glb"
+      ],
+      "checks": [
+        {
+          "type": "exists",
+          "path": "otter.glb"
+        },
+        {
+          "type": "kiln_check",
+          "path": "otter.glb"
+        },
+        {
+          "type": "stat",
+          "path": "otter.glb",
+          "field": "skins",
+          "min": 1
+        },
+        {
+          "type": "stat",
+          "path": "otter.glb",
+          "field": "animations",
+          "min": 2
+        }
+      ],
+      "review": {
+        "models": [
+          "otter.glb"
+        ]
+      },
+      "rubric": "A charming, good-natured otter standing on two feet: round face, brown fur with a cream belly and cheeks that looks sleek, an old straw hat, a dark blue cotton jacket, a woven bamboo creel at the waist, a bamboo fishing rod in its hands, a long thick tail. Skinned, with a looping idle and a casting clip in which the rod swings back and forward and stays in the hands. Penalise missing features, a rod that leaves the hands, and plain untextured surfaces."
     }
   ]
 }
